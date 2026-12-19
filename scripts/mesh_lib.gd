@@ -339,25 +339,6 @@ static func body_mesh() -> ArrayMesh:
 static func body_material() -> ShaderMaterial:
 	return shader_mat("res://shaders/snail_body.gdshader")
 
-## The 30 mm gauge ring with a short handle, at real size.
-static func gauge_ring() -> Node3D:
-	var n := Node3D.new()
-	var steel := std(Color(0.72, 0.74, 0.76), 0.28, 0.9)
-	var t := TorusMesh.new()
-	t.inner_radius = 0.015
-	t.outer_radius = 0.0185
-	t.rings = 40
-	t.ring_segments = 10
-	var ring := mi(t, steel, Vector3.ZERO, Vector3(PI / 2, 0, 0), false)
-	n.add_child(ring)
-	var handle := box(Vector3(0.007, 0.05, 0.003), steel, Vector3(0, -0.04, 0))
-	handle.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	n.add_child(handle)
-	var grip := box(Vector3(0.012, 0.045, 0.008), std(Color(0.12, 0.12, 0.13), 0.7), Vector3(0, -0.075, 0))
-	grip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	n.add_child(grip)
-	return n
-
 ## A plastic bucket with a wire handle; real size (about 26 cm tall).
 static func bucket(col := Color(0.86, 0.42, 0.12)) -> Node3D:
 	var n := Node3D.new()

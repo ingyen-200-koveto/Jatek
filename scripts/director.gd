@@ -13,7 +13,7 @@ var actors: Array = []
 var _paths: Array = []         # per actor: [from, to, start_t, speed, anim, yaw_fixed or NAN]
 var _cam: Array = []           # [from0, at0, from1, at1]
 var _frame := 0
-var _fp_snail := 0
+var _fp_list: Array = []             # the snails the first-person shot picks, in order
 
 func setup(main: Node, name: String) -> void:
 	m = main
@@ -279,28 +279,43 @@ func _team() -> void:
 	_camera_lamp(1.3, 48.0)
 	get_tree().create_timer(2.0).timeout.connect(func(): (actors[3] as RemotePlayer).rig.play("wave", 0.2))
 
-## First person: crouch over a snail, pick it up, ring it, keep it.
+## First person: the headlamp comes on, then a few snails go from the grass to the palm to the bucket.
 func _fp_shot() -> void:
 	var p: Player = m.player
 	if _frame == 12:
 		p.set_lamp(true)
-	if t > 0.4 and _fp_snail == 0:
-		# stand behind the nearest keeper, looking down at it
+	if t > 0.4 and _fp_list.is_empty():
+		# stand behind the nearest Roman snail, with the ones crawling close to it to pick next
 		var best: Snail = null
 		for s in m.field.snails.values():
 			var sn := s as Snail
 			if sn.species == Snail.Species.ROMAN and sn.mm >= 31.0 and (best == null or sn.position.distance_to(p.position) < best.position.distance_to(p.position)):
 				best = sn
 		if best:
-			_fp_snail = best.id
+			_fp_list = [best.id]
+			var near: Array = []
+			for s in m.field.snails.values():
+				var sn := s as Snail
+				var d := sn.position.distance_to(best.position)
+				if sn != best and d < 0.9:
+					near.append([d, sn.id])
+			near.sort_custom(func(a, b): return float(a[0]) < float(b[0]))
+			for e in near.slice(0, 3):
+				_fp_list.append(e[1])
 			var back := Vector3(0.25, 0, 1.0).normalized()
 			p.position = _ground(best.position + back * 1.05)
 			p.yaw = atan2(back.x, back.z)
 			p.pitch = -0.62
-	if _fp_snail != 0:
-		if absf(t - 2.4) < 0.02:
-			p.said.emit("pick", _fp_snail)
-		if absf(t - 4.2) < 0.02 and p.inspecting():
-			p._ring_test()
-		if absf(t - 6.6) < 0.02 and p.inspecting():
-			p._keep()
+	if _fp_list.is_empty():
+		return
+	# picks at 2.0, 3.5, 5.0 and 6.5 s; in between, the view turns to the next one
+	var k := clampi(int((t - 0.5) / 1.5), 0, _fp_list.size() - 1)
+	var sn: Snail = m.field.get_snail(int(_fp_list[k]))
+	if sn and not p.inspecting() and t > 1.0:
+		var to: Vector3 = sn.global_position - p.camera.global_position
+		var w := minf(1.0, get_process_delta_time() * 5.0)
+		p.yaw = lerp_angle(p.yaw, atan2(-to.x, -to.z), w)
+		p.pitch = lerpf(p.pitch, atan2(to.y, Vector2(to.x, to.z).length()) + 0.08, w)
+	for i in _fp_list.size():
+		if absf(t - (2.0 + 1.5 * i)) < 0.02:
+			p.said.emit("pick", _fp_list[i])

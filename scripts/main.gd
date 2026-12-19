@@ -305,7 +305,7 @@ func _unhandled_input(e: InputEvent) -> void:
 # --- nights ----------------------------------------------------------------------------------
 
 func _fresh_stats() -> Dictionary:
-	return {"legal_kg": 0.0, "pay": 0, "small": 0, "wrong": 0, "fines": 0, "late_cut": 0, "squashed": 0, "picked": 0, "giants": 0}
+	return {"kg": 0.0, "pay": 0, "late_cut": 0, "squashed": 0, "picked": 0, "giants": 0}
 
 func _host_start_night() -> void:
 	if Game.season_over():
@@ -532,12 +532,8 @@ func _goal_progress() -> Array:
 	var tgt := float(g.target)
 	match String(g.kind):
 		"kg":
-			var p := float(stats.legal_kg)
+			var p := float(stats.kg)
 			return [p, p >= tgt, false]
-		"clean":
-			var p := float(stats.legal_kg)
-			var failed: bool = int(stats.small) > 0 or int(stats.wrong) > 0
-			return [p, not failed and p >= tgt, failed]
 		"careful":
 			var p := float(stats.picked)
 			var failed: bool = int(stats.squashed) > 0
@@ -547,22 +543,12 @@ func _goal_progress() -> Array:
 			return [p, p >= tgt, false]
 	return [0.0, false, false]
 
-## The buyer's maths for one bucket.
+## The buyer's maths for one bucket: every snail goes on the scale and is paid by weight.
 func _sale(b: Array, price: int) -> Dictionary:
-	var legal := 0.0
-	var small := 0
-	var wrong := 0
+	var kg := 0.0
 	for e in b:
-		var mm := float(e[0])
-		var sp := int(e[1])
-		if sp == Snail.Species.GROVE:
-			wrong += 1
-		elif mm < Game.LEGAL_MM:
-			small += 1
-		else:
-			legal += Snail.weight_g(mm, sp) / 1000.0
-	var pay := int(round(legal * price * Game.bonus_mult()))
-	return {"legal_kg": legal, "small": small, "wrong": wrong, "pay": pay, "fines": small * Game.FINE_SMALL + wrong * Game.FINE_WRONG}
+		kg += Snail.weight_g(float(e[0]), int(e[1])) / 1000.0
+	return {"kg": kg, "pay": int(round(kg * price * Game.bonus_mult()))}
 
 func _host_end_night() -> void:
 	running = false
@@ -573,32 +559,29 @@ func _host_end_night() -> void:
 			continue
 		var s := _sale(b, price)
 		var cut := int(round(s.pay * 0.3))
-		stats.legal_kg += s.legal_kg
+		stats.kg += s.kg
 		stats.pay += s.pay
 		stats.late_cut += cut
-		stats.small += s.small
-		stats.wrong += s.wrong
-		stats.fines += s.fines
-		Game.add_money(int(s.pay) - cut - int(s.fines))
+		Game.add_money(int(s.pay) - cut)
 		buckets[id] = []
 	var gp := _goal_progress()
 	var goal_done: bool = gp[1]
 	var clean := 0
-	if int(stats.small) == 0 and int(stats.wrong) == 0 and float(stats.legal_kg) > 0.0:
+	if int(stats.squashed) == 0 and float(stats.kg) > 0.0:
 		clean = int(round(int(stats.pay) * Game.CLEAN_BONUS))
 	var goal_pay: int = int(night.goal.reward) if goal_done else 0
 	Game.add_money(clean + goal_pay)
-	var total := int(stats.pay) - int(stats.late_cut) - int(stats.fines) + clean + goal_pay
-	Game.total_kg += float(stats.legal_kg)
-	Game.season_kg += float(stats.legal_kg)
-	Game.best_kg = maxf(Game.best_kg, float(stats.legal_kg))
-	Game.add_xp(int(float(stats.legal_kg) * Game.XP_PER_KG) + (Game.XP_PER_GOAL if goal_done else 0))
+	var total := int(stats.pay) - int(stats.late_cut) + clean + goal_pay
+	Game.total_kg += float(stats.kg)
+	Game.season_kg += float(stats.kg)
+	Game.best_kg = maxf(Game.best_kg, float(stats.kg))
+	Game.add_xp(int(float(stats.kg) * Game.XP_PER_KG) + (Game.XP_PER_GOAL if goal_done else 0))
 	var date := Game.date_text()
 	Game.night += 1
 	var season_end := Game.season_over()
 	var d := {
-		"date": date, "price": price, "legal_kg": stats.legal_kg, "pay": stats.pay, "small": stats.small,
-		"wrong": stats.wrong, "late_cut": stats.late_cut, "clean": clean, "goal_pay": goal_pay, "total": total,
+		"date": date, "price": price, "kg": stats.kg, "pay": stats.pay,
+		"late_cut": stats.late_cut, "clean": clean, "goal_pay": goal_pay, "total": total,
 		"squashed": stats.squashed, "goal": night.goal, "goal_done": goal_done, "season_end": season_end,
 		"season_kg": Game.season_kg,
 	}
@@ -626,7 +609,7 @@ func _show_end(d: Dictionary) -> void:
 	RenderingServer.global_shader_parameter_set("lamp_pos", Vector4(0, -100, 0, 0))
 	Game.play_music("shop")
 	Game.play("sold", -3.0)
-	print("[end] total=", d.total, " kg=", d.legal_kg)
+	print("[end] total=", d.total, " kg=", d.kg)
 
 # --- players ---------------------------------------------------------------------------------
 
@@ -766,8 +749,6 @@ func _on_player(kind: String, data: Variant) -> void:
 			Net.to_host("sell")
 		"note_full":
 			_show_hint("hint_full", 5.0, true)
-		"ring":
-			pass
 		"step":
 			pass
 
@@ -866,10 +847,6 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 				s.visible = false
 				if s.holder == Net.me():
 					player.begin_inspect(s.data())
-					if int(s.species) == Snail.Species.GROVE:
-						_show_hint("hint_species", 7.0)
-					elif Game.lv.caliper == 0:
-						_show_hint("hint_ring", 7.0)
 				elif player.candidate == s:
 					player.candidate = null
 		"hog_in":
@@ -918,7 +895,7 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 				ui.notify("bucket", Game.t("n_full_t"), Game.t("n_full"))
 				_show_hint("hint_full", 6.0, true)
 		"giant":
-			ui.notify("star", Game.t("n_giant_t"), Game.t("n_giant") % [Net.player_name(int(data[0])), int(data[1])])
+			ui.notify("star", Game.t("n_giant_t"), Game.t("n_giant") % Net.player_name(int(data[0])))
 			Game.play("chime", -4.0)
 		"sold":
 			if not host:
@@ -928,10 +905,6 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 			Game.play("coin", -6.0)
 			var who := Net.player_name(int(data.by))
 			ui.notify("coin", Game.t("n_sold_t"), Game.t("n_sold") % [who, Game.fmt_kg(float(data.kg)), Game.fmt_money(int(data.net))])
-			if int(data.small) > 0:
-				ui.notify("warn", Game.t("t_small") + "  ×%d" % int(data.small), "−" + Game.fmt_money(int(data.small) * Game.FINE_SMALL))
-			if int(data.wrong) > 0:
-				ui.notify("warn", Game.t("t_wrong") + "  ×%d" % int(data.wrong), "−" + Game.fmt_money(int(data.wrong) * Game.FINE_WRONG))
 		"flash":
 			world.lightning()
 			get_tree().create_timer(float(data)).timeout.connect(func(): Game.play("thunder", -3.0, randf_range(0.85, 1.1)))
@@ -967,9 +940,8 @@ func _host_keep(id: int, from: int) -> void:
 		Net.to_all("giant", [from, mm])
 	_send_stats()
 
-## The snail rake: every crawling keeper (a Roman snail of 30 mm or more) around the one aimed at
-## goes straight into the container; small ones and grove snails slip through the tines.
-## With no keepers there, it is an ordinary pick of the aimed snail.
+## The scoop and the rake: the aimed snail and every crawling snail within the tool's sweep go
+## straight into the container, nearest first, as long as they fit.
 func _host_rake(id: int, from: int) -> void:
 	var s := field.get_snail(id)
 	if s == null or s.state != Snail.State.CRAWL or mode != Mode.PLAY:
@@ -982,14 +954,11 @@ func _host_rake(id: int, from: int) -> void:
 	var found: Array = []
 	for x in field.snails.values():
 		var sn := x as Snail
-		if sn.state != Snail.State.CRAWL or sn.species != Snail.Species.ROMAN or sn.mm < Game.LEGAL_MM:
+		if sn.state != Snail.State.CRAWL:
 			continue
 		var d := Vector2(sn.position.x - s.position.x, sn.position.z - s.position.z).length()
-		if d <= Gear.RAKE_R:
+		if d <= Gear.sweep_r():
 			found.append([d, sn])
-	if found.is_empty():
-		Net.to_all("held", [s.id, from])
-		return
 	found.sort_custom(func(a, c): return float(a[0]) < float(c[0]))
 	var got := 0
 	for f in found:
@@ -1017,18 +986,15 @@ func _host_sell(from: int) -> void:
 	if b.is_empty() or mode != Mode.PLAY:
 		return
 	var s := _sale(b, int(night.info.price))
-	stats.legal_kg += s.legal_kg
+	stats.kg += s.kg
 	stats.pay += s.pay
-	stats.small += s.small
-	stats.wrong += s.wrong
-	stats.fines += s.fines
-	var net := int(s.pay) - int(s.fines)
+	var net := int(s.pay)
 	Game.add_money(net)
 	buckets[from] = []
 	Net.to_peer(from, "bucket", [])
-	Net.to_all("sold", {"by": from, "kg": s.legal_kg, "small": s.small, "wrong": s.wrong, "net": net, "progress": Game.progress_state()})
+	Net.to_all("sold", {"by": from, "kg": s.kg, "net": net, "progress": Game.progress_state()})
 	_send_stats()
-	print("[sell] by=", from, " kg=", s.legal_kg, " net=", net)
+	print("[sell] by=", from, " kg=", s.kg, " net=", net)
 
 func _send_stats() -> void:
 	if Net.is_online():
@@ -1164,8 +1130,6 @@ func _test_hooks() -> void:
 			var y := atan2(back.x, back.z)
 			player.spawn_at(best.position + back, y)
 			player.pitch = -atan2(1.05, float(_args.face_snail))
-	if _args.has("ring_at") and _frames == int(_args.ring_at) and player.inspecting():
-		player._ring_test()
 	if _args.has("autoplay") and mode == Mode.PLAY:
 		_autoplay()
 	if _args.has("dbg_snails") and mode == Mode.PLAY and _frames % 120 == 0:
@@ -1304,4 +1268,4 @@ func _autoplay() -> void:
 		if sn.state == Snail.State.CRAWL and (best == null or sn.position.distance_to(player.position) < best.position.distance_to(player.position)):
 			best = sn
 	if best:
-		player.said.emit("rake" if Gear.rakes() else "pick", best.id)
+		player.said.emit("rake" if Gear.sweeps() else "pick", best.id)

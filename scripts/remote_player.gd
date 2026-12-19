@@ -114,7 +114,7 @@ func _process(dt: float) -> void:
 	rig.lamp.rotation.x = -PI / 2 + 0.25 + clampf(_pitch, -1.2, 0.8) * 0.9
 	if _tool:
 		# the tool rides in the right hand but keeps pointing ahead and down, whatever the arm does
-		var down := -0.62 if Gear.rakes() else -0.7
+		var down := -0.62 if Gear.sweeps() else -0.7
 		if _anim == "pick":
 			down -= 0.25
 		_tool.global_basis = (Basis(Vector3.UP, rotation.y) * Basis(Vector3.RIGHT, down)).scaled(Vector3.ONE * 1.25)

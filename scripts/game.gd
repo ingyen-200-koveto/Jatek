@@ -13,7 +13,6 @@ const SETTINGS_PATH := "user://settings.json"
 const ROUND_LEN := 300.0              # real seconds of one outing
 const CLOCK_START := 20.0             # 20:00 golden dusk ...
 const CLOCK_END := 25.0               # ... to 01:00
-const LEGAL_MM := 30.0
 const GIANT_MM := 40.0
 const SPEED := [3.5, 4.1, 4.8]                        # boots, m/s
 const MUD_SLOW := [0.55, 0.72, 0.86]                  # speed kept in mud
@@ -24,12 +23,9 @@ const UPGRADES := [
 	{"id": "tool", "cost": [3500, 9500, 24000]},                     # see Gear.TOOLS
 	{"id": "lamp", "cost": [1800, 6500]},
 	{"id": "boots", "cost": [1500, 5200]},
-	{"id": "caliper", "cost": [4200]},
 	{"id": "coat", "cost": [3000, 9000]},
 ]
-const BASE_PRICE := 2400              # Ft per kg of legal Roman snails
-const FINE_SMALL := 60                # per undersized snail the buyer finds
-const FINE_WRONG := 40                # per snail of the wrong species
+const BASE_PRICE := 2400              # Ft per kg of snails
 const CLEAN_BONUS := 0.12
 const LEVEL_BONUS := 0.03
 const XP_PER_KG := 25
@@ -46,7 +42,7 @@ var total_kg := 0.0
 var season_kg := 0.0
 var best_kg := 0.0
 var xp := 0
-var lv := {"bucket": 0, "tool": 0, "lamp": 0, "boots": 0, "caliper": 0, "coat": 0}
+var lv := {"bucket": 0, "tool": 0, "lamp": 0, "boots": 0, "coat": 0}
 var settings := {
 	"lang": "hu", "sens": 1.0, "volume": 0.8, "music": 0.6, "fullscreen": false, "fov": 75.0,
 	"name": "", "look": {}, "last_ip": "127.0.0.1", "voice": "open", "voice_vol": 1.0,
@@ -116,14 +112,9 @@ const TXT := {
 	"prompt_full": ["Tele a vödör – vidd a felvásárlóhoz", "Bucket full – take it to the buyer"],
 	"prompt_sell": ["[E] Leadom a vödröt (%s)", "[E] Hand in the bucket (%s)"],
 	"prompt_sell_empty": ["Üres a vödröd", "Your bucket is empty"],
-	"inspect_keys": ["[E] Vödörbe    [Q] Visszateszem    [R] Gyűrűpróba", "[E] Into the bucket    [Q] Put back    [R] Ring test"],
-	"inspect_size": ["Héj: %d mm", "Shell: %d mm"],
-	"inspect_ok30": ["Héj: legalább 30 mm", "Shell: 30 mm or more"],
-	"inspect_lt30": ["Héj: 30 mm alatt", "Shell: under 30 mm"],
-	"inspect_guess": ["Héj: ránézésre… próbáld a gyűrűvel", "Shell: hard to say… try the ring"],
-	"ring_small": ["Átcsúszott a gyűrűn: TÚL KICSI", "Slipped through the ring: TOO SMALL"],
-	"ring_ok": ["Fennakadt a gyűrűn: MEHET", "Caught on the ring: KEEPER"],
-	"species_wrong": ["Ez ligeti csiga, nem éti csiga!", "That's a grove snail, not a Roman snail!"],
+	"inspect_keys": ["[E] Vödörbe", "[E] Into the bucket"],
+	"inspect_weight": ["%d gramm", "%d grams"],
+	"species_grove": ["Ligeti csiga (Cepaea)", "Grove snail (Cepaea)"],
 	"species_ok": ["Éti csiga (Helix pomatia)", "Roman snail (Helix pomatia)"],
 	"giant": ["Óriás!", "A giant!"],
 	"hint_start": ["Keresd a csigákat a fűben, a csalánban és az erdőszélen.", "Look for snails in the grass, the nettles and along the forest edge."],
@@ -131,8 +122,8 @@ const TXT := {
 	"hint_crouch": ["[Ctrl] Óvatos lépés: így nem taposol rá semmire.", "[Ctrl] Careful steps: you won't tread on anything."],
 	"hint_full": ["Tele a vödör! Vidd a felvásárló kocsijához.", "Bucket full! Take it to the buyer's van."],
 	"hint_some": ["%s a vödörben. Szedj még, vagy add le a felvásárlónál.", "%s in the bucket. Pick more or hand it in at the van."],
-	"controls": ["WASD: mozgás · Egér: nézelődés · E: felvétel · Q: visszatesz · R: gyűrű · F: fejlámpa · Ctrl: óvatos lépés · Shift: futás · G: integetés · V: beszéd · Esc: szünet",
-		"WASD: move · Mouse: look · E: pick up · Q: put back · R: ring · F: headlamp · Ctrl: careful steps · Shift: run · G: wave · V: talk · Esc: pause"],
+	"controls": ["WASD: mozgás · Egér: nézelődés · E: felvétel · F: fejlámpa · Ctrl: óvatos lépés · Shift: futás · G: integetés · V: beszéd · Esc: szünet",
+		"WASD: move · Mouse: look · E: pick up · F: headlamp · Ctrl: careful steps · Shift: run · G: wave · V: talk · Esc: pause"],
 	# notifications
 	"n_squash_t": ["Reccs!", "Crunch!"],
 	"n_squash": ["%s rálépett egy csigára.", "%s stepped on a snail."],
@@ -144,7 +135,7 @@ const TXT := {
 	"n_rain_t": ["Rákezdett az eső", "It's raining again"],
 	"n_rain": ["Most jönnek elő igazán a csigák.", "Now the snails really come out."],
 	"n_giant_t": ["Óriáscsiga!", "Giant snail!"],
-	"n_giant": ["%s talált egy %d mm-eset.", "%s found a %d mm one."],
+	"n_giant": ["%s óriáscsigát talált!", "%s found a giant snail!"],
 	"n_sold_t": ["Leadva", "Handed in"],
 	"n_sold": ["%s: %s → %s", "%s: %s → %s"],
 	"n_dark_t": ["Besötétedett", "It's dark now"],
@@ -153,11 +144,9 @@ const TXT := {
 	"night_end": ["Vége az éjszakának", "The night is over"],
 	"ticket": ["FELVÁSÁRLÁSI JEGY", "PURCHASE TICKET"],
 	"t_price": ["Napi ár: %s/kg", "Today's price: %s/kg"],
-	"t_legal": ["Éti csiga, méretes", "Roman snails, legal size"],
-	"t_small": ["Méreten aluli (visszaadva)", "Undersized (handed back)"],
-	"t_wrong": ["Nem éti csiga", "Wrong species"],
+	"t_legal": ["Csiga", "Snails"],
 	"t_fine": ["Levonás", "Deduction"],
-	"t_clean": ["Tiszta tétel bónusz", "Clean batch bonus"],
+	"t_clean": ["Óvatos munka (egy se taposva el)", "Careful work (none stepped on)"],
 	"t_goal": ["Éjszakai feladat", "Night job"],
 	"t_total": ["Összesen", "Total"],
 	"t_squashed": ["Eltaposott csiga: %d", "Snails stepped on: %d"],
@@ -185,11 +174,11 @@ const TXT := {
 	"ct_kocsi": ["Kiskocsi", "Handcart"],
 	"tt_kez": ["Kézzel", "Bare hands"],
 	"tt_csipesz": ["Szedőcsipesz", "Picking tongs"],
-	"tt_kanal": ["Gyűrűs szedőkanál", "Ring scoop"],
+	"tt_kanal": ["Szedőkanál", "Snail scoop"],
 	"tt_gereblye": ["Csigagereblye", "Snail rake"],
 	"td_csipesz": ["Messzebbről eléred a csigát", "Reach snails from further away"],
-	"td_kanal": ["Beépített 30 mm-es gyűrű: rögtön látod a méretet", "Built-in 30 mm ring: see the size at once"],
-	"td_gereblye": ["Egy húzással bent minden méretes éti csiga a környéken", "One sweep pulls in every keeper around"],
+	"td_kanal": ["Egy mozdulattal a mellette mászókat is felveszi", "Scoops up the ones crawling next to it too"],
+	"td_gereblye": ["Egy húzással bent minden csiga a környéken", "One sweep pulls in every snail around"],
 	"voice": ["Hangchat", "Voice chat"],
 	"voice_open": ["Nyitott mikrofon", "Open mic"],
 	"voice_ptt": ["Lenyomva beszél (V)", "Push to talk (V)"],
@@ -202,23 +191,20 @@ const TXT := {
 	"n_hog_ouch": ["Au! Ez szúr.", "Ouch! Prickly."],
 	"prompt_rake": ["[E] Gereblyézés", "[E] Rake them in"],
 	"n_rake_t": ["Gereblye", "Rake"],
-	"n_rake": ["+%d méretes csiga", "+%d keepers"],
-	"n_rake_none": ["Itt nincs méretes éti csiga, nézd meg közelebbről", "No keepers here, take a closer look"],
+	"n_rake": ["+%d csiga", "+%d snails"],
+	"n_rake_none": ["Elcsúszott, próbáld újra", "It slipped away, try again"],
 	"hint_cart": ["A kiskocsi húzza magát utánad. A furgonnál az egészet leadhatod.", "The handcart rolls along behind you. Hand it all in at the van."],
 	"up_lamp": ["Erősebb fejlámpa", "Brighter headlamp"],
 	"up_lamp_d": ["Szélesebb és messzebb világít", "Wider and longer beam"],
 	"up_boots": ["Gumicsizma", "Rubber boots"],
 	"up_boots_d": ["Gyorsabb lépés, a sár kevésbé fog meg", "Faster walking, mud slows you less"],
-	"up_caliper": ["Tolómérő", "Calipers"],
-	"up_caliper_d": ["Milliméterre megmutatja a héj méretét", "Shows the shell size to the millimetre"],
 	"up_coat": ["Esőkabát", "Raincoat"],
 	"up_coat_d": ["+40 másodperc kint minden éjszaka", "+40 seconds outside every night"],
 	# goals
 	"goal_title": ["ÉJSZAKAI FELADAT", "NIGHT JOB"],
-	"goal_kg": ["Adjatok le %s kg méretes csigát", "Hand in %s kg of legal snails"],
-	"goal_clean": ["Adjatok le %s kg-ot egyetlen kicsi nélkül", "Hand in %s kg without a single small one"],
+	"goal_kg": ["Adjatok le %s kg csigát", "Hand in %s kg of snails"],
 	"goal_careful": ["Szedjetek %d csigát, egyet se taposva el", "Pick %d snails without stepping on any"],
-	"goal_big": ["Találjatok %d óriást (40 mm fölött)", "Find %d giants (over 40 mm)"],
+	"goal_big": ["Találjatok %d óriáscsigát", "Find %d giant snails"],
 	"goal_reward": ["Jutalom: %s", "Reward: %s"],
 	"goal_done": ["Teljesítve!", "Done!"],
 	"goal_failed": ["Elúszott", "Missed"],
@@ -246,8 +232,6 @@ const TXT := {
 	"stamp": ["KIFIZETVE", "PAID"],
 	"goal_line_done": ["Feladat teljesítve: %s", "Job done: %s"],
 	"goal_line_missed": ["A feladat most nem jött össze: %s", "Missed the job this time: %s"],
-	"hint_species": ["A sárga, csíkos héjú ligeti csiga. A felvásárló csak az éti csigát veszi át.", "The yellow, banded one is a grove snail. The buyer only takes Roman snails."],
-	"hint_ring": ["Nem biztos? [R] Gyűrűpróba: ha átcsúszik a 30 mm-es gyűrűn, tedd vissza.", "Not sure? [R] Ring test: if it slips through the 30 mm ring, put it back."],
 	"hint_time": ["A felvásárló hajnali egykor indul. Ami addig a vödrödben marad, azért kevesebbet fizet.", "The buyer leaves at 1 am. Whatever is still in your bucket then pays less."],
 	"van_phone": ["Napi áron · készpénzzel", "Daily prices · cash paid"],
 	"t_late": ["Késve leadva (−30%)", "Handed in late (−30%)"],
@@ -288,7 +272,7 @@ const TXT := {
 
 const RANKS := [
 	["Kezdő csigász", "Rookie Picker"], ["Esőjáró", "Rain Walker"], ["Fejlámpás", "Headlamp Hero"],
-	["Bokorfésű", "Bush Comber"], ["Gyűrűmester", "Ring Master"], ["Csigasuttogó", "Snail Whisperer"],
+	["Bokorfésű", "Bush Comber"], ["Esőjáró", "Rain Walker"], ["Csigasuttogó", "Snail Whisperer"],
 	["Vödörkirály", "Bucket King"], ["A tavasz ura", "Lord of Spring"],
 ]
 
@@ -440,7 +424,7 @@ func add_xp(n: int) -> void:
 # --- goals ---------------------------------------------------------------------------------
 
 func goal_for_night(n: int, players: int) -> Dictionary:
-	var kinds := ["kg", "careful", "clean", "big"]
+	var kinds := ["kg", "careful", "big"]
 	var kind: String = kinds[(n - 1 + season) % kinds.size()]
 	var p := clampi(players, 1, 4)
 	var cap: float = Gear.capacity()
@@ -449,9 +433,6 @@ func goal_for_night(n: int, players: int) -> Dictionary:
 		"kg":
 			g.target = snappedf(clampf(cap * 0.9 + 0.12 * n, 1.0, cap * 2.2) * (0.6 + 0.4 * p), 0.25)
 			g.reward = 600 + 90 * n
-		"clean":
-			g.target = snappedf(clampf(cap * 0.6, 0.75, 3.0) * (0.7 + 0.3 * p), 0.25)
-			g.reward = 700 + 80 * n
 		"careful":
 			g.target = (12 + n + 3 * lv.bucket) * (1 + p) / 2
 			g.reward = 650 + 80 * n
@@ -463,8 +444,8 @@ func goal_for_night(n: int, players: int) -> Dictionary:
 
 func goal_text(g: Dictionary) -> String:
 	match g.get("kind", ""):
-		"kg", "clean":
-			return t("goal_" + g.kind) % _num(g.target)
+		"kg":
+			return t("goal_kg") % _num(g.target)
 		"careful", "big":
 			return t("goal_" + g.kind) % int(g.target)
 	return ""
@@ -739,7 +720,7 @@ func _setup_input() -> void:
 	var map := {
 		"move_forward": [KEY_W, KEY_UP], "move_back": [KEY_S, KEY_DOWN],
 		"move_left": [KEY_A, KEY_LEFT], "move_right": [KEY_D, KEY_RIGHT],
-		"interact": [KEY_E], "put_back": [KEY_Q], "ring": [KEY_R], "lamp": [KEY_F],
+		"interact": [KEY_E], "lamp": [KEY_F],
 		"crouch": [KEY_CTRL, KEY_C], "sprint": [KEY_SHIFT], "wave": [KEY_G], "pause": [KEY_ESCAPE],
 		"talk": [KEY_V],
 	}
@@ -753,11 +734,8 @@ func _setup_input() -> void:
 	var mb := InputEventMouseButton.new()
 	mb.button_index = MOUSE_BUTTON_LEFT
 	InputMap.action_add_event("interact", mb)
-	var mr := InputEventMouseButton.new()
-	mr.button_index = MOUSE_BUTTON_RIGHT
-	InputMap.action_add_event("ring", mr)
 	# gamepad: Steam Deck and controllers
-	var pads := {"interact": JOY_BUTTON_A, "put_back": JOY_BUTTON_B, "ring": JOY_BUTTON_X, "lamp": JOY_BUTTON_Y,
+	var pads := {"interact": JOY_BUTTON_A, "lamp": JOY_BUTTON_Y,
 		"crouch": JOY_BUTTON_LEFT_STICK, "sprint": JOY_BUTTON_LEFT_SHOULDER, "wave": JOY_BUTTON_RIGHT_SHOULDER, "pause": JOY_BUTTON_START,
 		"talk": JOY_BUTTON_DPAD_DOWN}
 	for a in pads:

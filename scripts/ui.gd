@@ -33,7 +33,7 @@ const NOTE_COLORS := {
 	"coin": Color(1.0, 0.82, 0.4), "bucket": Color(1.0, 0.6, 0.3), "moon": Color(0.75, 0.8, 1.0),
 	"hog": Color(0.85, 0.68, 0.48), "rake": Color(0.6, 0.85, 0.55),
 }
-const UPGRADE_ICONS := {"bucket": "bucket", "lamp": "lamp", "boots": "boot", "caliper": "ring", "coat": "coat"}
+const UPGRADE_ICONS := {"bucket": "bucket", "lamp": "lamp", "boots": "boot", "coat": "coat"}
 
 var main_ref: Node
 var cam: Camera3D
@@ -83,7 +83,6 @@ var dot: Panel
 var insp_box: PanelContainer
 var insp_species: Label
 var insp_size: Label
-var insp_ring: Label
 var van_mark: Control
 var van_lbl: Label
 var intro_box: VBoxContainer
@@ -455,9 +454,8 @@ func _build_hud() -> void:
 	insp_box.add_child(iv)
 	insp_species = _label("", 22, bold_font, GOLD)
 	insp_size = _label("", 30, title_font)
-	insp_ring = _label("", 22, bold_font)
 	var keys := _label(Game.t("inspect_keys"), 18, body_font, MUTED)
-	for l in [insp_species, insp_size, insp_ring, keys]:
+	for l in [insp_species, insp_size, keys]:
 		(l as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		iv.add_child(l)
 	insp_box.visible = false
@@ -1109,11 +1107,7 @@ func show_end(d: Dictionary) -> void:
 	_ticket.add_child(sub)
 	_ticket.add_child(_rule())
 	_ticket_line(Game.t("t_price") % Game.fmt_money(int(d.price)), "")
-	_ticket_line("%s  %s" % [Game.t("t_legal"), Game.fmt_kg(float(d.legal_kg))], Game.fmt_money(int(d.pay)))
-	if int(d.small) > 0:
-		_ticket_line("%s  ×%d" % [Game.t("t_small"), int(d.small)], "−" + Game.fmt_money(int(d.small) * Game.FINE_SMALL), false, Color(0.6, 0.12, 0.08))
-	if int(d.wrong) > 0:
-		_ticket_line("%s  ×%d" % [Game.t("t_wrong"), int(d.wrong)], "−" + Game.fmt_money(int(d.wrong) * Game.FINE_WRONG), false, Color(0.6, 0.12, 0.08))
+	_ticket_line("%s  %s" % [Game.t("t_legal"), Game.fmt_kg(float(d.kg))], Game.fmt_money(int(d.pay)))
 	if int(d.get("late_cut", 0)) > 0:
 		_ticket_line(Game.t("t_late"), "−" + Game.fmt_money(int(d.late_cut)), false, Color(0.6, 0.12, 0.08))
 	if int(d.clean) > 0:
@@ -1273,26 +1267,10 @@ func update_hud(k: float, time_left: float, player: Player, hint: String) -> voi
 	if player.inspecting():
 		var d := player.held
 		var grove := int(d.sp) == Snail.Species.GROVE
-		insp_species.text = Game.t("species_wrong") if grove else Game.t("species_ok")
-		insp_species.add_theme_color_override("font_color", BAD if grove else GOLD)
-		if Game.lv.caliper > 0:
-			insp_size.text = Game.t("inspect_size") % int(round(float(d.mm)))
-		elif player.ring_result == "ok":
-			insp_size.text = Game.t("inspect_ok30")
-		elif player.ring_result == "small":
-			insp_size.text = Game.t("inspect_lt30")
-		else:
-			insp_size.text = Game.t("inspect_guess")
-		match player.ring_result:
-			"ok":
-				insp_ring.text = Game.t("ring_ok")
-				insp_ring.add_theme_color_override("font_color", OK)
-			"small":
-				insp_ring.text = Game.t("ring_small")
-				insp_ring.add_theme_color_override("font_color", BAD)
-			_:
-				insp_ring.text = ""
-		if float(d.mm) >= Game.GIANT_MM and not grove and Game.lv.caliper > 0:
+		insp_species.text = Game.t("species_grove") if grove else Game.t("species_ok")
+		insp_species.add_theme_color_override("font_color", GOLD)
+		insp_size.text = Game.t("inspect_weight") % int(round(Snail.weight_g(float(d.mm), int(d.sp))))
+		if float(d.mm) >= Game.GIANT_MM and not grove:
 			insp_size.text += "  ·  " + Game.t("giant")
 	_update_van_mark(player)
 

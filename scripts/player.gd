@@ -1,11 +1,12 @@
 class_name Player
 extends CharacterBody3D
-## The local picker in first person: walking, careful steps, the headlamp, picking snails up,
-## checking them with the 30 mm ring, the team's container and picking tool, and stepping on snails.
+## The local picker in first person: walking, careful steps, the headlamp, picking snails up into
+## the team's container with the team's picking tool, and stepping on snails.
 
 const EYE := 1.12
 const EYE_CROUCH := 0.74
 const HAND_POS := Vector3(0.035, -0.13, -0.285)   # the palm the held snail sits on
+const HOLD_T := 0.75                   # a picked snail sits in your palm this long, then goes in the bucket
 const INSPECT_K := 3.2                 # how much bigger the held snail looks (held close to the face)
 const INSPECT_LIGHT := 0.5             # the held snail's own light (see _ready)
 const HELD_LAYER := 8
@@ -33,7 +34,6 @@ var bucket_kg := 0.0
 var candidate: Snail
 var held_id := 0
 var held := {}                         # the held snail's data
-var ring_result := ""                  # "", "small" or "ok" after a ring test
 var prompt := ""
 var near_van := false
 var pending_pick := 0
@@ -51,8 +51,6 @@ var _gear_key := ""
 var _hand: Node3D
 var _insp: Node3D
 var _insp_model: Node3D
-var _ring: Node3D
-var _ring_t := -1.0
 var _insp_t := 0.0
 var _step_acc := 0.0
 var _step_side := 1.0
@@ -194,10 +192,6 @@ func _actions() -> void:
 	if inspecting():
 		if Input.is_action_just_pressed("interact"):
 			_keep()
-		elif Input.is_action_just_pressed("put_back"):
-			_put_back()
-		elif Input.is_action_just_pressed("ring") and _ring_t < 0.0:
-			_ring_test()
 		return
 	if Input.is_action_just_pressed("interact"):
 		if near_van:
@@ -212,8 +206,8 @@ func _actions() -> void:
 			_pending_t = 1.5
 			rig.play("pick", 0.1)
 			_tool_t = 0.0
-			_tool_sweep = Gear.rakes()
-			if Gear.rakes():
+			_tool_sweep = Gear.sweeps()
+			if Gear.sweeps():
 				Game.play("slide", -7.0, 0.7)
 				said.emit("rake", candidate.id)
 			else:
@@ -298,7 +292,7 @@ func _update_look() -> void:
 	elif near_van:
 		prompt = Game.t("prompt_sell") % Game.fmt_kg(bucket_kg) if bucket.size() > 0 else Game.t("prompt_sell_empty")
 	elif candidate:
-		prompt = Game.t("prompt_full") if is_full() else Game.t("prompt_rake" if Gear.rakes() else "prompt_pick")
+		prompt = Game.t("prompt_full") if is_full() else Game.t("prompt_rake" if Gear.sweeps() else "prompt_pick")
 	else:
 		prompt = ""
 
@@ -483,8 +477,8 @@ func _update_view(dt: float) -> void:
 		var r := 1.0 if _insp_t < 2.2 else clampf(1.0 - (_insp_t - 2.2) * 0.35, 0.55, 1.0)
 		body.set_instance_shader_parameter("retract", r)
 		body.set_instance_shader_parameter("crawl", (1.0 - r) * 0.6)
-	if _ring_t >= 0.0:
-		_ring_step(dt)
+	if _insp_t >= HOLD_T:
+		_keep()
 
 func _shell_centre() -> Vector3:
 	# in the held model's frame (metres at real size)
@@ -495,7 +489,6 @@ func _shell_centre() -> Vector3:
 func begin_inspect(d: Dictionary) -> void:
 	held_id = int(d.id)
 	held = d
-	ring_result = ""
 	_insp_t = 0.0
 	pending_pick = 0
 	candidate = null
@@ -503,36 +496,30 @@ func begin_inspect(d: Dictionary) -> void:
 		c.queue_free()
 	_insp_model = Snail.make_model(float(d.mm), int(d.sp), float(d.seed), true)
 	_insp.add_child(_insp_model)
-	_ring = MeshLib.gauge_ring()
-	_ring.rotation = Vector3(-PI / 2 + 0.55, 0.0, 0.0)
-	_ring.visible = false
-	_insp.add_child(_ring)
-	_ring_t = -1.0
 	for c in _insp.find_children("*", "GeometryInstance3D", true, false):
 		(c as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		(c as GeometryInstance3D).layers = HELD_LAYER
 	_hand.visible = true
 	Game.play("pick", -3.0, randf_range(0.95, 1.08))
 	rig.play("inspect", 0.2)
-	if Gear.auto_ring():
-		# the scoop's own 30 mm ring tells the size straight away
-		_ring_test()
 
 func end_inspect() -> void:
 	held_id = 0
 	held = {}
-	_ring_t = -1.0
 	for c in _insp.get_children():
 		c.queue_free()
 	_insp_model = null
-	_ring = null
 	_hand.visible = false
 	rig.play("idle", 0.25)
 
 func _keep() -> void:
+	if not inspecting():
+		return
 	var w := Snail.weight_g(float(held.mm), int(held.sp)) / 1000.0
 	if bucket_kg + w > capacity() + 0.001:
+		# it does not fit any more: back on the ground it goes
 		said.emit("note_full", null)
+		_put_back()
 		return
 	said.emit("keep", held_id)
 	Game.play("plop", -4.0, randf_range(0.9, 1.1))
@@ -545,43 +532,6 @@ func _put_back() -> void:
 	said.emit("drop", {"id": held_id, "pos": p, "yaw": randf() * TAU})
 	Game.play("slide", -8.0, 1.2)
 	end_inspect()
-
-func _ring_test() -> void:
-	_ring_t = 0.0
-	_ring.visible = true
-	ring_result = ""
-	Game.play("click", -10.0, 1.3)
-
-## The ring drops over the shell: it stops on a big enough shell and slips past a small one.
-func _ring_step(dt: float) -> void:
-	_ring_t += dt
-	var mm: float = held.mm
-	var c := _shell_centre()
-	var shell_r := mm * 0.0005
-	var top := c + Vector3(0, 0.035, 0)
-	var catch_y := c.y + sqrt(maxf(0.0, shell_r * shell_r - 0.015 * 0.015)) * 0.9
-	var legal := mm >= Game.LEGAL_MM
-	var y: float
-	var k := minf(1.0, _ring_t / 0.55)
-	k = k * k
-	if legal:
-		y = lerpf(top.y, catch_y, k)
-		if _ring_t >= 0.55 and ring_result == "":
-			ring_result = "ok"
-			Game.play("clink", -4.0, 1.0)
-			said.emit("ring", "ok")
-		if _ring_t > 0.55:
-			y += sin((_ring_t - 0.55) * 30.0) * 0.0015 * exp(-(_ring_t - 0.55) * 8.0)
-	else:
-		y = lerpf(top.y, c.y - shell_r - 0.012, k)
-		if _ring_t >= 0.55 and ring_result == "":
-			ring_result = "small"
-			Game.play("slide", -6.0, 1.4)
-			said.emit("ring", "small")
-	_ring.position = Vector3(c.x, y, c.z)
-	if _ring_t > 2.4:
-		_ring.visible = false
-		_ring_t = -1.0
 
 func _update_rig() -> void:
 	if inspecting():

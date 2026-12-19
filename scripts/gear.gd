@@ -2,7 +2,7 @@ class_name Gear
 extends RefCounted
 ## The team's gear, bought from the night's money: what the snails go into (from a small plastic
 ## bucket up to a handcart pulled behind you) and what they are picked with (from bare hands up to a
-## snail rake that sweeps in every keeper around). Everyone on the team uses the same gear.
+## snail rake that sweeps in every snail around). Everyone on the team uses the same gear.
 
 const CONTAINERS := [
 	{"id": "vodor", "cap": 1.0, "speed": 1.0, "kind": "hand", "icon": "bucket"},
@@ -13,12 +13,11 @@ const CONTAINERS := [
 	{"id": "kocsi", "cap": 7.0, "speed": 0.9, "kind": "cart", "icon": "cart"},
 ]
 const TOOLS := [
-	{"id": "kez", "reach": 2.3, "icon": "glove"},
-	{"id": "csipesz", "reach": 2.9, "icon": "tongs"},
-	{"id": "kanal", "reach": 3.1, "icon": "scoop"},
-	{"id": "gereblye", "reach": 3.2, "icon": "rake"},
+	{"id": "kez", "reach": 2.3, "sweep": 0.0, "icon": "glove"},
+	{"id": "csipesz", "reach": 2.9, "sweep": 0.0, "icon": "tongs"},
+	{"id": "kanal", "reach": 3.1, "sweep": 0.45, "icon": "scoop"},     # takes the close neighbours too
+	{"id": "gereblye", "reach": 3.2, "sweep": 1.1, "icon": "rake"},     # sweeps in everything around
 ]
-const RAKE_R := 1.1             # the rake sweeps in keepers this far around the snail you aim at
 
 static func container_tier() -> int:
 	return clampi(int(Game.lv.get("bucket", 0)), 0, CONTAINERS.size() - 1)
@@ -38,12 +37,12 @@ static func capacity() -> float:
 static func reach() -> float:
 	return float(tool().reach)
 
-## The ring scoop has a 30 mm ring in it: the size shows the moment a snail is picked.
-static func auto_ring() -> bool:
-	return tool_tier() >= 2
+## How far around the aimed snail the tool gathers others in one go (0 = just the one).
+static func sweep_r() -> float:
+	return float(tool().get("sweep", 0.0))
 
-static func rakes() -> bool:
-	return tool_tier() >= 3
+static func sweeps() -> bool:
+	return sweep_r() > 0.0
 
 # --- models ------------------------------------------------------------------------------------
 # Every container model has its bottom centre at the origin and carries metadata:
@@ -368,12 +367,11 @@ static func tool_model(tier: int) -> Node3D:
 			MeshLib.tube_into(st, loop, 0.0035, 0.0035, steel, 6)
 			n.set_meta("tip", Vector3(0, -0.03, -0.47))
 		"kanal":
-			# a wooden handle with a small wire scoop; a 30 mm ring sits in its mouth
+			# a wooden handle with a small wire scoop
 			MeshLib.tube_into(st, [Vector3(0, 0, 0.12), Vector3(0, -0.01, -0.62)], 0.013, 0.011, Color(0.62, 0.44, 0.25), 10)
 			MeshLib.tube_into(st, [Vector3(0, -0.01, -0.6), Vector3(0, -0.012, -0.68)], 0.012, 0.01, steel, 10)
 			var c := Vector3(0, -0.02, -0.74)
 			_flat_ring(st, c, 0.052, 0.004, steel)
-			_flat_ring(st, c + Vector3(0, -0.004, 0), 0.016, 0.003, Color(0.85, 0.66, 0.2))
 			for k in 6:
 				var a := TAU * k / 6.0
 				var pts: Array = []
