@@ -63,7 +63,7 @@ void vertex() {
 	VERTEX.z *= 1.0 + 0.05 * crawl * sin(TIME * 2.6 + seed * 5.0 - VERTEX.z * 9.0) * COLOR.r;
 	// pull in towards the shell, tentacles first
 	float r = clamp(retract * (1.0 + w), 0.0, 1.0);
-	vec3 shell_c = vec3(0.0, 0.25, 0.15);
+	vec3 shell_c = vec3(0.08, 0.42, 0.22);   // inside the shell, just above its mouth
 	VERTEX = mix(VERTEX, shell_c + (VERTEX - shell_c) * 0.25, r);
 	eye = COLOR.g;
 	sole = COLOR.b;
