@@ -238,7 +238,7 @@ func _camera_lamp(energy := 2.4, angle := 34.0) -> void:
 
 ## A handcart rolling along behind its picker, the camera alongside.
 func _cart() -> void:
-	length = 5.5
+	length = 6.0
 	_sky(0.58, 0.45)
 	var a := Vector3(-4.0, 0, 15.5)
 	var b := Vector3(3.0, 0, 13.0)
@@ -252,7 +252,7 @@ func _cart() -> void:
 
 ## All six containers side by side at dusk, a slow pan along the line.
 func _gear() -> void:
-	length = 5.0
+	length = 5.5
 	m._gear_show("side")
 	m.ui.visible = false
 	var mid := Vector3(1.0 + 3.4, 0, 15.0)
@@ -261,7 +261,7 @@ func _gear() -> void:
 
 ## Four friends around a patch of snails, one waves to the camera.
 func _team() -> void:
-	length = 5.0
+	length = 5.5
 	_sky(0.66, 0.5)
 	var c := Vector3(-2.0, 0, 11.5)
 	# an open ring, so nobody stands with their back to the lens

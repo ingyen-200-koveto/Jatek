@@ -64,8 +64,8 @@ def end_card(key_art, lang, path):
 
 
 # Frames to skip after a shot starts. The night sky takes about ten frames to settle after the
-# world switches from its default time, so the lamps shot starts a little later.
-LEAD = {"lamps": 13}
+# world switches from its default time, so the night shots start a little later.
+LEAD = {"lamps": 13, "hog": 12, "team": 13, "gear": 13, "cart": 13}
 
 
 def start_frame(log):
