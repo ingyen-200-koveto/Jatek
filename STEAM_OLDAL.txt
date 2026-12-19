@@ -1,0 +1,100 @@
+CSIGASZEDŐ / SNAIL PICKERS – Steam áruházi oldal anyagai
+=========================================================
+
+Minden kép és a trailer a játék saját motorjából (Godot) renderelve készült,
+a logó a játék betűtípusával (Fredoka, OFL licenc) rajzolva.
+Méretek a Steamworks leírása szerint:
+  https://partner.steamgames.com/doc/store/assets/standard
+  https://partner.steamgames.com/doc/store/assets/libraryassets
+
+
+1) MELYIK FÁJL HOVA KERÜL (Steamworks -> Store Presence -> Graphical Assets)
+---------------------------------------------------------------------------
+ Áruház (Store assets), nyelvenként: hu/ és en/ mappa
+   header_capsule_920x430.png ....... Header Capsule
+   small_capsule_462x174.png ........ Small Capsule
+   main_capsule_1232x706.png ........ Main Capsule
+   vertical_capsule_748x896.png ..... Vertical Capsule
+   page_background_1438x810.png ..... Page Background (szöveg nélkül)
+ Könyvtár (Library assets)
+   library_capsule_600x900.png ...... Library Capsule
+   library_header_920x430.png ....... Library Header
+   library_hero_3840x1240.png ....... Library Hero (szöveg nélkül)
+   library_logo_1280w.png ........... Library Logo (átlátszó PNG)
+ Képernyőképek: kepernyokepek/ mappa, 1920x1080 (legalább 5 kell)
+ Trailer: Csigaszedo_trailer_hu.mp4 és Csigaszedo_trailer_en.mp4
+   (1920x1080, 30 fps, H.264 + AAC – ezt a Steam elfogadja)
+ A magyar képek a magyar nyelvű oldalra, az angolok az alapértelmezettre
+ (Steamworks: minden képnél választható a nyelv).
+
+
+2) RÖVID LEÍRÁS (max. 300 karakter)
+-----------------------------------
+HU:
+Esős tavaszi éjszaka, fejlámpa, vödör, sáros rét. Szedj éti csigát egyedül
+vagy legfeljebb 4 baráttal, mérd le mind a 30 mm-es gyűrűvel, kerüld ki a
+sünit, és add le a zsákmányt a furgonnál. Közelségi hangchattel.
+
+EN:
+A rainy spring night, a headlamp, a bucket and a muddy meadow. Pick Roman
+snails alone or with up to 4 friends, check every shell with the 30 mm ring,
+mind the hedgehog and sell your haul at the van. With proximity voice chat.
+
+
+3) HOSSZÚ LEÍRÁS (About This Game)
+----------------------------------
+HU:
+Magyarországon tavasszal, esős éjszakákon tényleg kimennek az emberek
+csigát szedni. A Csigaszedő erről szól: alkonyattól éjjel egyig jársz a
+falu melletti erdőszélen, és a fejlámpa fényében keresed a nagy, barna házas
+éti csigát.
+
+• Szedd, mérd, válogasd – csak a 30 mm-es vagy nagyobb római csiga vihető, a
+  kicsiket vissza kell tenni, a ligeti csigát a felvásárló nem veszi át.
+• Vigyázz, hova lépsz – a rálépett csiga elvész. Lassan, óvatosan érdemes.
+• Közös játék legfeljebb 4 fővel, közelségi hangchattel: csak azt hallod,
+  aki melletted szed.
+• Egyre nagyobb minden: kisvödörből zománcos vödör, kosár, jutazsák, puttony,
+  végül kiskocsi; kézzel, csipesszel, gyűrűs kanállal vagy csigagereblyével
+  szedsz – és egyre több a pénz.
+• A süni is éhes – ő is csigára vadászik, és ha túl közel mész,
+  összegömbölyödik.
+• Időjárás, éjszakai feladatok, szezonok, saját karakter sok ruhával és
+  kiegészítővel.
+
+EN:
+In Hungary, people really do go out on rainy spring nights to pick snails.
+Snail Pickers is about exactly that: from dusk until one in the morning you
+walk the edge of the woods by a village and look for big brown Roman snails
+in the beam of your headlamp.
+
+• Pick, measure, sort – only Roman snails of 30 mm or more may be kept; the
+  small ones go back, and the buyer won't take grove snails.
+• Watch your step – a snail you tread on is lost. Slow and careful pays.
+• Co-op for up to 4 players with proximity voice chat: you only hear the
+  friends picking next to you.
+• Everything keeps growing: from a small bucket to an enamel bucket, a wicker
+  basket, a jute sack, a back basket and finally a handcart; pick by hand,
+  with tongs, a ring scoop or a snail rake – and earn more and more.
+• The hedgehog is hungry too – it hunts snails as well and rolls into a ball
+  if you get too close.
+• Weather, nightly goals, seasons and your own character with lots of clothes
+  and accessories.
+
+
+4) JAVASOLT CÍMKÉK (Tags)
+-------------------------
+Simulation, Co-op, Online Co-Op, Multiplayer, Casual, Cute, Funny, Relaxing,
+Cozy, Nature, Atmospheric, First-Person, Stylized, 3D, Indie
+
+
+5) FONTOS A FELTÖLTÉS ELŐTT
+---------------------------
+ * Steamworks "Content Survey" -> AI-tartalom: a Steam kéri, hogy jelöld,
+   ha a játék tartalma (kód, modellek, hangok, zene, képek) AI segítségével
+   készült. Ennél a játéknál ez így van, ezt ott be kell jelölni és röviden
+   leírni ("pre-generated content", a játék futás közben nem generál semmit).
+   Ha nem jelölöd, a Valve elutasíthatja vagy levehet a játékot.
+ * Steam App ID kell a Steam-lobbyhoz és a Steam-hanghoz (scripts/net.gd,
+   STEAM_APP_ID), és a GodotSteam bővítmény az addons/ mappába.
+ * Korhatár-besorolás (IARC kérdőív a Steamworksben): erőszak, vér nincs.

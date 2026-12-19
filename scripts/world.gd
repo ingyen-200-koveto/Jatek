@@ -1149,6 +1149,10 @@ func _effects() -> void:
 	gt.width = 8
 	gt.height = 64
 	rm.albedo_texture = gt
+	# a drop right in front of the lens would be a huge bright bar in the headlamp: fade it out up close
+	rm.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+	rm.distance_fade_min_distance = 0.8
+	rm.distance_fade_max_distance = 2.6
 	q.material = rm
 	rain_fx.draw_pass_1 = q
 	rain_fx.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

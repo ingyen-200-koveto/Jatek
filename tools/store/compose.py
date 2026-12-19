@@ -55,13 +55,14 @@ for lang, title in TITLES.items():
     d = os.path.join(out, lang)
     os.makedirs(d, exist_ok=True)
     # store
-    put_logo(lift(cover(wide, 920, 430, 0.5, 0.55)), lg, 0.62, 0.5, 0.2).save(os.path.join(d, "header_capsule_920x430.png"))
+    header = put_logo(lift(cover(wide, 920, 430, 0.5, 0.0)), lg, 0.5, 0.5, 0.2)
+    header.save(os.path.join(d, "header_capsule_920x430.png"))
     put_logo(lift(cover(wide, 462, 174, 0.5, 0.5), 1.18), lg, 0.86, 0.5, 0.5).save(os.path.join(d, "small_capsule_462x174.png"))
     put_logo(lift(cover(wide, 1232, 706, 0.5, 0.55)), lg, 0.56, 0.5, 0.17).save(os.path.join(d, "main_capsule_1232x706.png"))
     put_logo(lift(cover(tall, 748, 896, 0.5, 0.5)), lg, 0.84, 0.5, 0.13).save(os.path.join(d, "vertical_capsule_748x896.png"))
     # library
     put_logo(lift(cover(tall, 600, 900, 0.5, 0.5)), lg, 0.86, 0.5, 0.12).save(os.path.join(d, "library_capsule_600x900.png"))
-    put_logo(lift(cover(wide, 920, 430, 0.5, 0.55)), lg, 0.62, 0.5, 0.2).save(os.path.join(d, "library_header_920x430.png"))
+    header.save(os.path.join(d, "library_header_920x430.png"))
     lw = lg.resize((1280, int(lg.height * 1280 / lg.width)), Image.LANCZOS)
     lw.save(os.path.join(d, "library_logo_1280w.png"))
 

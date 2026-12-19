@@ -131,8 +131,8 @@ const TXT := {
 	"hint_crouch": ["[Ctrl] Óvatos lépés: így nem taposol rá semmire.", "[Ctrl] Careful steps: you won't tread on anything."],
 	"hint_full": ["Tele a vödör! Vidd a felvásárló kocsijához.", "Bucket full! Take it to the buyer's van."],
 	"hint_some": ["%s a vödörben. Szedj még, vagy add le a felvásárlónál.", "%s in the bucket. Pick more or hand it in at the van."],
-	"controls": ["WASD: mozgás · Egér: nézelődés · E: felvétel · Q: visszatesz · R: gyűrű · F: fejlámpa · Ctrl: óvatos lépés · Shift: futás · G: integetés · Esc: szünet",
-		"WASD: move · Mouse: look · E: pick up · Q: put back · R: ring · F: headlamp · Ctrl: careful steps · Shift: run · G: wave · Esc: pause"],
+	"controls": ["WASD: mozgás · Egér: nézelődés · E: felvétel · Q: visszatesz · R: gyűrű · F: fejlámpa · Ctrl: óvatos lépés · Shift: futás · G: integetés · V: beszéd · Esc: szünet",
+		"WASD: move · Mouse: look · E: pick up · Q: put back · R: ring · F: headlamp · Ctrl: careful steps · Shift: run · G: wave · V: talk · Esc: pause"],
 	# notifications
 	"n_squash_t": ["Reccs!", "Crunch!"],
 	"n_squash": ["%s rálépett egy csigára.", "%s stepped on a snail."],

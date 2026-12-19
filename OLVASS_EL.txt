@@ -1,4 +1,4 @@
-CSIGASZEDŐ – teszt verzió 0.3
+CSIGASZEDŐ – teszt verzió 0.4
 ==============================
 
 Indítás: Csigaszedo.exe (Windows 10/11, 64 bit). Nem kell telepíteni.
@@ -29,6 +29,7 @@ IRÁNYÍTÁS
  Ctrl / C / bal kar nyomás . óvatos lépés (így nem lépsz rá csigára)
  Shift / LB ................ futás (a csigák behúzódnak, többet tapossz el)
  G / RB .................... integetés
+ V ......................... beszéd (ha "Lenyomva beszél" a beállítás)
  Esc / Start ............... szünet
 
 KÖZÖS JÁTÉK (CO-OP)
@@ -40,6 +41,33 @@ KÖZÖS JÁTÉK (CO-OP)
      routeren (vagy pl. Radmin VPN / ZeroTier is jó).
  * A Steames verzióban ugyanez Steam-meghívóval megy, port nélkül
    (Steam lobby + "Barát meghívása"). Ehhez kell majd a Steam App ID.
+
+HANGCHAT (KÖZELSÉGI)
+--------------------
+ * Csak azokat hallod, akik közel vannak hozzád, és onnan, ahol állnak:
+   kb. 20 méteren túl már senkit.
+ * Beállítások -> Hangchat: "Nyitott mikrofon" (magától indul, ha beszélsz),
+   "Lenyomva beszél (V)" vagy "Kikapcsolva". Ott állítható a társak hangereje.
+ * Bal lent egy kis zöld mikrofon jelzi, ha a hangod megy; jobb lent a
+   csapatlistában hangszóró jelzi, ki beszél.
+ * Steamen a Steam saját hangrendszerével megy (jobb minőség, kevesebb adat).
+
+FEJLESZTÉSEK
+------------
+Az éjszaka végén a pénzből a csapat közösen vásárol:
+ * Tároló: Kisvödör (1 kg) -> Zománcos vödör (1,6) -> Fonott kosár (2,4)
+   -> Jutazsák (3,5) -> Puttony a hátadon (5) -> Kiskocsi, amit húzol (7 kg).
+   A nagyobbak kicsit lassítanak.
+ * Szedőeszköz: Kézzel -> Szedőcsipesz (messzebbről eléred) -> Gyűrűs
+   szedőkanál (rögtön látod, megvan-e a 30 mm) -> Csigagereblye (egy húzással
+   beszedi a környék összes méretes éti csigáját; a kicsik kihullanak).
+ * Fejlámpa, gumicsizma, tolómérő, esőkabát.
+Minél jobb a felszerelés, annál több csiga jön elő, és annál több a pénz.
+
+A SÜNI
+------
+Éjjel egy sün is kijön a rétre, és ő is csigát eszik. Ha túl közel mész
+hozzá (vagy rohansz), összegömbölyödik, aztán elkocog. Ne lépj rá: szúr!
 
 KARAKTER
 --------
