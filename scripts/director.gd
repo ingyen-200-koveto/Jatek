@@ -247,7 +247,8 @@ func _cart() -> void:
 	_snails(Vector3(-0.5, 0, 14.0), 25, 4.0, 13)
 	_camera_lamp()
 	var gy: float = m.world.ground_y(0.0, 14.0)
-	_cam = [Vector3(-4.2, gy + 1.0, 18.8), a.lerp(b, 0.1) + Vector3(0, gy + 0.6, 0), Vector3(2.0, gy + 1.0, 16.8), a.lerp(b, 0.85) + Vector3(0, gy + 0.6, 0)]
+	# from the forest side over open meadow: there are bushes south of the path at x -5.7 and -2.5
+	_cam = [Vector3(-5.2, gy + 1.0, 11.9), a.lerp(b, 0.1) + Vector3(0, gy + 0.6, 0), Vector3(1.2, gy + 1.05, 10.2), a.lerp(b, 0.85) + Vector3(0, gy + 0.6, 0)]
 	m.menu_cam.fov = 48.0
 
 ## All six containers side by side at dusk, a slow pan along the line.
