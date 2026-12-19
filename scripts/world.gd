@@ -5,6 +5,24 @@ extends Node3D
 const BOUNDS := Rect2(-47.0, -27.5, 90.0, 58.5)   # walkable courtyard (x, z)
 const CHIPPER_POS := Vector3(-38.0, 0.0, 6.0)
 const PLAYGROUND := Vector3(18.0, 0.0, 9.0)
+# layout shared with the minimap
+const BLOCKS := [   # centre, size
+	[Vector3(-28, 0, -36), Vector3(44, 29, 12)],
+	[Vector3(26, 0, -36), Vector3(48, 29, 12)],
+	[Vector3(52, 0, 2), Vector3(12, 15, 52)],
+]
+const PATHS := [    # centre, size, yaw
+	[Vector3(-1, 0, -26.5), Vector3(92, 0, 3.2), 0.0],
+	[Vector3(-41, 0, 2), Vector3(3.2, 0, 56), 0.0],
+	[Vector3(0, 0, 3), Vector3(3.0, 0, 62), 0.62],
+	[Vector3(-20, 0, 6), Vector3(38, 0, 3.0), 0.0],
+	[Vector3(43.5, 0, 2), Vector3(3.0, 0, 56), 0.0],
+]
+const LAMPS := [
+	Vector3(-38, 0, -24.5), Vector3(-18, 0, -24.5), Vector3(2, 0, -24.5), Vector3(22, 0, -24.5), Vector3(40, 0, -24.5),
+	Vector3(-39, 0, -8), Vector3(-39, 0, 18), Vector3(-6, 0, 4), Vector3(9, 0, 20), Vector3(-22, 0, 8),
+	Vector3(41.5, 0, -6), Vector3(41.5, 0, 16), Vector3(-12, 0, 24), Vector3(24, 0, -6),
+]
 
 var rng := RandomNumberGenerator.new()
 var trees_root: Node3D
@@ -210,9 +228,9 @@ func _buildings() -> void:
 	var beige := Color(0.78, 0.74, 0.66)
 	var grey := Color(0.68, 0.7, 0.72)
 	var cream := Color(0.82, 0.78, 0.68)
-	_block(Vector3(-28, 0, -36), Vector3(44, 29, 12), 1.0, beige, Color(0.76, 0.46, 0.3), Vector3(0, 0, 1))
-	_block(Vector3(26, 0, -36), Vector3(48, 29, 12), 2.0, grey, Color(0.28, 0.55, 0.56), Vector3(0, 0, 1))
-	_block(Vector3(52, 0, 2), Vector3(12, 15, 52), 3.0, cream, Color(0.8, 0.62, 0.25), Vector3(-1, 0, 0))
+	_block(BLOCKS[0][0], BLOCKS[0][1], 1.0, beige, Color(0.76, 0.46, 0.3), Vector3(0, 0, 1))
+	_block(BLOCKS[1][0], BLOCKS[1][1], 2.0, grey, Color(0.28, 0.55, 0.56), Vector3(0, 0, 1))
+	_block(BLOCKS[2][0], BLOCKS[2][1], 3.0, cream, Color(0.8, 0.62, 0.25), Vector3(-1, 0, 0))
 
 func _backdrop() -> void:
 	var far := [
@@ -230,14 +248,7 @@ func _backdrop() -> void:
 func _paths() -> void:
 	var asphalt := MeshLib.snowy(Color(0.3, 0.32, 0.36), 0.75, 0.0, 0.25)
 	var road := MeshLib.snowy(Color(0.17, 0.18, 0.21), 0.45, 0.0, 0.15)
-	var segs := [
-		[Vector3(-1, 0, -26.5), Vector3(92, 0, 3.2), 0.0],
-		[Vector3(-41, 0, 2), Vector3(3.2, 0, 56), 0.0],
-		[Vector3(0, 0, 3), Vector3(3.0, 0, 62), 0.62],
-		[Vector3(-20, 0, 6), Vector3(38, 0, 3.0), 0.0],
-		[Vector3(43.5, 0, 2), Vector3(3.0, 0, 56), 0.0],
-	]
-	for s in segs:
+	for s in PATHS:
 		var m := MeshLib.box(Vector3(s[1].x, 0.03, s[1].z), asphalt, s[0] + Vector3(0, 0.005, 0), Vector3(0, s[2], 0))
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(m)
@@ -282,13 +293,8 @@ func _paths() -> void:
 		cx += rng.randf_range(5.2, 6.5)
 
 func _lamps() -> void:
-	var spots := [
-		Vector3(-38, 0, -24.5), Vector3(-18, 0, -24.5), Vector3(2, 0, -24.5), Vector3(22, 0, -24.5), Vector3(40, 0, -24.5),
-		Vector3(-39, 0, -8), Vector3(-39, 0, 18), Vector3(-6, 0, 4), Vector3(9, 0, 20), Vector3(-22, 0, 8),
-		Vector3(41.5, 0, -6), Vector3(41.5, 0, 16), Vector3(-12, 0, 24), Vector3(24, 0, -6),
-	]
 	var i := 0
-	for p in spots:
+	for p in LAMPS:
 		var post := MeshLib.lamp_post()
 		post.position = p
 		post.rotation.y = rng.randf() * TAU

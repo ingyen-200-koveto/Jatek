@@ -97,7 +97,7 @@ func _take(t: TreeActor) -> void:
 		t.gift = null
 	t.has_cat = false
 	if v > 0:
-		Game.add_money(v)
+		v = Game.earn(v, "orn")
 		popup.emit(t.global_position + Vector3(0, 1.2, 0), "+%d" % v, Color(1, 1, 1))
 	t.state = TreeActor.State.KID
 	t.set_collidable(false)

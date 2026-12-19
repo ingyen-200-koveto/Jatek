@@ -15,7 +15,15 @@ const MUTED := Color(0.72, 0.8, 0.75)
 const ACCENT := Color(0.9, 0.22, 0.27)
 const GOLD := Color(1.0, 0.82, 0.4)
 
+const NOTE_COLORS := {
+	"ok": Color(0.36, 0.88, 0.5), "warn": Color(1.0, 0.72, 0.25), "info": Color(0.45, 0.7, 1.0),
+	"danger": Color(1.0, 0.4, 0.42), "star": Color(1.0, 0.82, 0.4), "trophy": Color(1.0, 0.82, 0.4),
+	"gift": Color(1.0, 0.5, 0.45), "cat": Color(0.8, 0.82, 0.92),
+}
+const UPGRADE_ICONS := {"cap": "sled", "boot": "boot", "glove": "glove", "chip": "chip", "lamp": "lamp", "kid": "kid"}
+
 var cam: Camera3D
+var main_ref: Node
 var screen := "menu"
 var _prev_screen := "menu"
 var root: Control
@@ -23,12 +31,38 @@ var theme_res: Theme
 var title_font: FontVariation
 var body_font: FontVariation
 var bold_font: FontVariation
+var caps_font: FontVariation
 
 var hud: Control
 var day_lbl: Label
 var money_lbl: Label
 var trees_lbl: Label
 var time_bar: ProgressBar
+var clock_icon: HudIcon
+var day_pill: PanelContainer
+var goal_card: PanelContainer
+var goal_icon: HudIcon
+var goal_lbl: Label
+var goal_bar: ProgressBar
+var goal_count: Label
+var goal_reward: Label
+var lvl_badge: HudIcon
+var lvl_name: Label
+var lvl_bar: ProgressBar
+var lvl_xp: Label
+var minimap: MiniMap
+var map_caption: Label
+var notes_layer: Control
+var _notes: Array = []
+var banner_holder: CenterContainer
+var banner_box: PanelContainer
+var banner_icon: HudIcon
+var banner_title: Label
+var banner_sub: Label
+var _banner_queue: Array = []
+var _banner_busy := false
+var _goal := {}
+var _low_time := false
 var hint_lbl: Label
 var prompt_lbl: Label
 var ring: Ring
@@ -69,6 +103,7 @@ func _ready() -> void:
 	_fonts()
 	_build()
 	Game.money_changed.connect(func(_v): _refresh_hud_money())
+	Game.xp_changed.connect(_refresh_level)
 
 func _fonts() -> void:
 	var tag_w := TextServerManager.get_primary_interface().name_to_tag("wght")
@@ -83,6 +118,10 @@ func _fonts() -> void:
 	bold_font = FontVariation.new()
 	bold_font.base_font = nunito
 	bold_font.variation_opentype = {tag_w: 800}
+	caps_font = FontVariation.new()
+	caps_font.base_font = nunito
+	caps_font.variation_opentype = {tag_w: 900}
+	caps_font.spacing_glyph = 2
 	theme_res = Theme.new()
 	theme_res.default_font = body_font
 	theme_res.default_font_size = 24
@@ -146,12 +185,40 @@ func _button(text: String, primary := false) -> Button:
 	b.pressed.connect(func(): Game.play("click", -8.0))
 	return b
 
-func _pill(text: String) -> Array:
+func _pill(text: String, icon := "") -> Array:
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", _sb(Color(0.05, 0.12, 0.09, 0.82), 999, 18))
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 10)
+	p.add_child(h)
+	var ic: HudIcon = null
+	if icon != "":
+		ic = HudIcon.make(icon, 28, bold_font)
+		h.add_child(ic)
 	var l := _label(text, 24, bold_font)
-	p.add_child(l)
-	return [p, l]
+	h.add_child(l)
+	return [p, l, ic]
+
+func _card(accent: Color) -> PanelContainer:
+	var p := PanelContainer.new()
+	var sb := _sb(Color(0.04, 0.11, 0.08, 0.84), 16, 16)
+	sb.border_width_left = 5
+	sb.border_color = accent
+	p.add_theme_stylebox_override("panel", sb)
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return p
+
+func _bar(fill: Color, h := 10) -> ProgressBar:
+	var b := ProgressBar.new()
+	b.show_percentage = false
+	b.max_value = 1.0
+	b.custom_minimum_size = Vector2(0, h)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	b.add_theme_stylebox_override("background", _sb(Color(1, 1, 1, 0.1), 6, 0, 0))
+	b.add_theme_stylebox_override("fill", _sb(fill, 6, 0, 0))
+	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return b
 
 # --- construction -------------------------------------------------------------------
 
@@ -177,6 +244,10 @@ func rebuild() -> void:
 	for c in get_children():
 		c.queue_free()
 	_popups.clear()
+	_notes.clear()
+	_banner_queue.clear()
+	_banner_busy = false
+	_low_time = false
 	await get_tree().process_frame
 	_build()
 
@@ -197,8 +268,11 @@ func _build_hud() -> void:
 	top.add_theme_constant_override("separation", 14)
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.add_child(top)
-	var d := _pill(Game.day_name(Game.day))
+	var d := _pill(Game.day_name(Game.day), "clock")
+	day_pill = d[0]
 	day_lbl = d[1]
+	clock_icon = d[2]
+	clock_icon.value = 16.0
 	top.add_child(d[0])
 	time_bar = ProgressBar.new()
 	time_bar.show_percentage = false
@@ -206,16 +280,18 @@ func _build_hud() -> void:
 	time_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	time_bar.custom_minimum_size = Vector2(200, 14)
 	time_bar.add_theme_stylebox_override("background", _sb(Color(0.05, 0.12, 0.09, 0.7), 8, 0, 0))
-	time_bar.add_theme_stylebox_override("fill", _sb(ACCENT, 8, 0, 0))
+	time_bar.add_theme_stylebox_override("fill", _sb(Color(1.0, 0.74, 0.32), 8, 0, 0))
 	time_bar.max_value = 1.0
 	time_bar.value = 1.0
 	top.add_child(time_bar)
-	var m := _pill(Game.fmt_money(Game.money))
+	var m := _pill(Game.fmt_money(Game.money), "coin")
 	money_lbl = m[1]
 	top.add_child(m[0])
-	var t := _pill("")
+	var t := _pill("", "tree")
 	trees_lbl = t[1]
 	top.add_child(t[0])
+	_build_cards()
+	_build_map()
 	hint_lbl = _label("", 24, bold_font)
 	hint_lbl.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	hint_lbl.offset_left = 30
@@ -278,6 +354,120 @@ func _build_hud() -> void:
 	intro_box.add_child(intro_sub)
 	intro_box.modulate.a = 0.0
 	hud.add_child(intro_box)
+	_build_banner()
+
+## Left column: the daily job and the player's rank.
+func _build_cards() -> void:
+	var col := VBoxContainer.new()
+	col.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	col.position = Vector2(28, 92)
+	col.custom_minimum_size.x = 400
+	col.add_theme_constant_override("separation", 12)
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(col)
+	goal_card = _card(GOLD)
+	col.add_child(goal_card)
+	var gv := VBoxContainer.new()
+	gv.add_theme_constant_override("separation", 4)
+	goal_card.add_child(gv)
+	var gh := HBoxContainer.new()
+	gh.add_theme_constant_override("separation", 10)
+	goal_icon = HudIcon.make("target", 26)
+	gh.add_child(goal_icon)
+	gh.add_child(_label(Game.t("goal_title"), 16, caps_font, GOLD))
+	gv.add_child(gh)
+	goal_lbl = _label("", 24, bold_font)
+	goal_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	goal_lbl.custom_minimum_size.x = 360
+	gv.add_child(goal_lbl)
+	var gr := HBoxContainer.new()
+	gr.add_theme_constant_override("separation", 12)
+	goal_bar = _bar(GOLD, 12)
+	gr.add_child(goal_bar)
+	goal_count = _label("", 18, bold_font, INK)
+	gr.add_child(goal_count)
+	gv.add_child(gr)
+	goal_reward = _label("", 18, body_font, MUTED)
+	gv.add_child(goal_reward)
+	var lc := _card(Color(0.45, 0.7, 1.0))
+	col.add_child(lc)
+	var lh := HBoxContainer.new()
+	lh.add_theme_constant_override("separation", 14)
+	lc.add_child(lh)
+	lvl_badge = HudIcon.make("badge", 52, title_font)
+	lh.add_child(lvl_badge)
+	var lv := VBoxContainer.new()
+	lv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lv.add_theme_constant_override("separation", 3)
+	lh.add_child(lv)
+	lvl_name = _label("", 22, bold_font)
+	lv.add_child(lvl_name)
+	lvl_bar = _bar(Color(0.45, 0.7, 1.0), 8)
+	lv.add_child(lvl_bar)
+	lvl_xp = _label("", 16, body_font, MUTED)
+	lv.add_child(lvl_xp)
+	_refresh_level()
+	if not _goal.is_empty():
+		set_goal(_goal)
+
+## Right column: the minimap, how many trees are left, and the notification feed.
+func _build_map() -> void:
+	minimap = MiniMap.new()
+	minimap.main = main_ref
+	minimap.font = bold_font
+	minimap.north = "É" if Game.settings.lang == "hu" else "N"
+	minimap.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	minimap.offset_left = -28 - 340
+	minimap.offset_right = -28
+	minimap.offset_top = 92
+	minimap.offset_bottom = 92 + 246
+	hud.add_child(minimap)
+	map_caption = _label("", 18, bold_font, INK)
+	map_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	map_caption.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	map_caption.offset_left = -28 - 340
+	map_caption.offset_right = -32
+	map_caption.offset_top = 92 + 250
+	map_caption.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
+	map_caption.add_theme_constant_override("shadow_outline_size", 6)
+	hud.add_child(map_caption)
+	notes_layer = Control.new()
+	notes_layer.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	notes_layer.offset_left = -28 - 380
+	notes_layer.offset_right = -28
+	notes_layer.offset_top = 92 + 290
+	notes_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(notes_layer)
+
+func _build_banner() -> void:
+	banner_holder = CenterContainer.new()
+	banner_holder.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	banner_holder.offset_top = 150
+	banner_holder.offset_bottom = 330
+	banner_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(banner_holder)
+	banner_box = PanelContainer.new()
+	var sb := _sb(Color(0.04, 0.11, 0.08, 0.95), 20, 30, 18)
+	sb.border_color = GOLD
+	sb.set_border_width_all(3)
+	sb.shadow_color = Color(0, 0, 0, 0.45)
+	sb.shadow_size = 22
+	banner_box.add_theme_stylebox_override("panel", sb)
+	banner_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	banner_holder.add_child(banner_box)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 22)
+	banner_box.add_child(h)
+	banner_icon = HudIcon.make("star", 72)
+	h.add_child(banner_icon)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 0)
+	h.add_child(v)
+	banner_title = _label("", 52, title_font, GOLD)
+	v.add_child(banner_title)
+	banner_sub = _label("", 24, bold_font, INK)
+	v.add_child(banner_sub)
+	banner_box.modulate.a = 0.0
 
 func _side_panel() -> Array:
 	var holder := Control.new()
@@ -417,6 +607,18 @@ func _build_settings() -> void:
 		Game.save_settings()
 		Game.apply_settings())
 	grid.add_child(vol)
+	grid.add_child(_label(Game.t("music"), 24))
+	var mus := HSlider.new()
+	mus.min_value = 0.0
+	mus.max_value = 1.0
+	mus.step = 0.01
+	mus.value = float(Game.settings.music)
+	mus.custom_minimum_size = Vector2(260, 40)
+	mus.value_changed.connect(func(x):
+		Game.settings.music = x
+		Game.save_settings()
+		Game.apply_settings())
+	grid.add_child(mus)
 	grid.add_child(_label(Game.t("fullscreen"), 24))
 	var fs := CheckButton.new()
 	fs.button_pressed = bool(Game.settings.fullscreen)
@@ -474,11 +676,17 @@ func _build_shop() -> void:
 	mm.pressed.connect(func(): main_menu.emit())
 	row.add_child(mm)
 
-func open_shop(finished_day: int, n: int, earned: int) -> void:
+func open_shop(finished_day: int, n: int, earned: int, goal_line := "") -> void:
 	shop_title.text = Game.t("day_end") % Game.day_name(finished_day)
 	var s := Game.t("summary") % [n, Game.fmt_money(earned), Game.total]
+	if goal_line != "":
+		s += "\n" + goal_line
+	var l := Game.level()
+	s += "\n" + Game.t("rank_line") % [Game.rank_name(l), l]
+	if l > 1:
+		s += " · " + Game.t("bonus") % int(round((Game.bonus_mult() - 1.0) * 100.0))
 	if finished_day == 31:
-		s += " " + Game.t("jan_over")
+		s += "\n" + Game.t("jan_over")
 	shop_sum.text = s
 	shop_next.text = Game.t("start_day") % Game.day_name(Game.day)
 	_fill_shop()
@@ -495,6 +703,7 @@ func _fill_shop() -> void:
 		var cost := Game.upgrade_cost(id)
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 16)
+		row.add_child(HudIcon.make(UPGRADE_ICONS.get(id, "star"), 46))
 		var bg := PanelContainer.new()
 		bg.add_theme_stylebox_override("panel", _sb(Color(1, 1, 1, 0.05), 12, 16))
 		bg.add_child(row)
@@ -542,16 +751,152 @@ func _refresh_hud_money() -> void:
 	if money_lbl:
 		money_lbl.text = Game.fmt_money(Game.money)
 
-func update_hud(time_left: float, total_time: float, chain_n: int, cap: int, hint: String, prompt: String, progress: float) -> void:
+func update_hud(time_left: float, total_time: float, chain_n: int, cap: int, hint: String, prompt: String, progress: float, free_n := -1) -> void:
 	if hud == null:
 		return
-	day_lbl.text = Game.day_name(Game.day)
+	var hours := 16.0 + 4.0 * clampf(1.0 - time_left / total_time, 0.0, 1.0)
+	day_lbl.text = "%s  ·  %02d:%02d" % [Game.day_name(Game.day), int(hours), int(fmod(hours, 1.0) * 60.0)]
+	clock_icon.value = hours
+	clock_icon.queue_redraw()
+	var low := time_left < 30.0
+	if low != _low_time:
+		_low_time = low
+		time_bar.add_theme_stylebox_override("fill", _sb(ACCENT if low else Color(1.0, 0.74, 0.32), 8, 0, 0))
+	day_lbl.add_theme_color_override("font_color", ACCENT.lightened(0.25) if low and fmod(time_left, 1.0) > 0.5 else INK)
 	time_bar.value = time_left / total_time
+	if free_n >= 0:
+		map_caption.text = Game.t("map_trees") % free_n if free_n > 0 else Game.t("map_trees_none")
 	trees_lbl.text = Game.t("trees") % [chain_n, cap]
 	hint_lbl.text = hint
 	prompt_lbl.text = prompt
 	ring.value = progress
 	ring.queue_redraw()
+
+func set_goal(g: Dictionary) -> void:
+	_goal = g
+	if goal_lbl == null or g.is_empty():
+		return
+	goal_lbl.text = Game.goal_text(g)
+	goal_reward.text = Game.t("goal_reward") % Game.fmt_money(g.reward)
+	goal_icon.set_kind("target")
+	goal_bar.add_theme_stylebox_override("fill", _sb(GOLD, 6, 0, 0))
+	update_goal(0, false, false)
+
+func update_goal(progress: float, done: bool, failed: bool) -> void:
+	if goal_bar == null or _goal.is_empty():
+		return
+	var tgt := float(_goal.target)
+	goal_bar.value = clampf(progress / tgt, 0.0, 1.0)
+	if done:
+		goal_count.text = Game.t("goal_done")
+		goal_count.add_theme_color_override("font_color", NOTE_COLORS.ok)
+		if goal_icon.kind != "check":
+			goal_icon.set_kind("check")
+			goal_bar.add_theme_stylebox_override("fill", _sb(NOTE_COLORS.ok, 6, 0, 0))
+	elif failed:
+		goal_count.text = Game.t("goal_failed")
+		goal_count.add_theme_color_override("font_color", MUTED)
+		goal_icon.set_kind("failed")
+	else:
+		goal_count.add_theme_color_override("font_color", INK)
+		if _goal.kind == "orn":
+			goal_count.text = "%d%%" % int(clampf(progress / tgt, 0.0, 1.0) * 100.0)
+		else:
+			goal_count.text = "%d / %d" % [int(progress), int(tgt)]
+
+func _refresh_level() -> void:
+	if lvl_badge == null or not is_instance_valid(lvl_badge):
+		return
+	var info := Game.level_info()
+	lvl_badge.value = info[0]
+	lvl_badge.queue_redraw()
+	lvl_name.text = Game.rank_name(info[0])
+	lvl_bar.value = float(info[1]) / float(info[2])
+	var txt: String = Game.t("xp") % [info[1], info[2]]
+	if info[0] > 1:
+		txt += "  ·  " + Game.t("bonus") % int(round((Game.bonus_mult() - 1.0) * 100.0))
+	lvl_xp.text = txt
+
+## Side notification: kind is ok, warn, info, danger, star, trophy, gift or cat.
+func notify(kind: String, title: String, text := "") -> void:
+	if notes_layer == null:
+		return
+	var col: Color = NOTE_COLORS.get(kind, INK)
+	var p := PanelContainer.new()
+	var sb := _sb(Color(0.04, 0.1, 0.08, 0.9), 14, 14)
+	sb.border_width_left = 6
+	sb.border_color = col
+	p.add_theme_stylebox_override("panel", sb)
+	p.custom_minimum_size.x = 380
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 12)
+	p.add_child(h)
+	h.add_child(HudIcon.make(kind, 38, bold_font))
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 0)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(v)
+	v.add_child(_label(title, 22, bold_font, col))
+	if text != "":
+		var b := _label(text, 18, body_font, MUTED)
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		b.custom_minimum_size.x = 290
+		v.add_child(b)
+	notes_layer.add_child(p)
+	p.position = Vector2(90, 0)
+	p.modulate.a = 0.0
+	_notes.push_front({"p": p, "t": 0.0})
+	while _notes.size() > 4:
+		var old: Dictionary = _notes.pop_back()
+		(old.p as Control).queue_free()
+
+func _update_notes(dt: float) -> void:
+	var y := 0.0
+	for n in _notes.duplicate():
+		var p: Control = n.p
+		if not is_instance_valid(p):
+			_notes.erase(n)
+			continue
+		n.t += dt
+		var h := p.get_combined_minimum_size().y
+		if n.t <= dt:
+			p.position.y = y
+		p.position.y = lerpf(p.position.y, y, minf(1.0, dt * 12.0))
+		p.position.x = lerpf(p.position.x, 0.0, minf(1.0, dt * 14.0))
+		var fade_out := clampf((n.t - 4.2) / 0.5, 0.0, 1.0)
+		p.modulate.a = minf(1.0, n.t / 0.2) * (1.0 - fade_out)
+		if fade_out >= 1.0:
+			p.queue_free()
+			_notes.erase(n)
+			continue
+		y += h + 10.0
+
+## Big centred announcement (level up, job done). Queued so two never overlap.
+func banner(kind: String, title: String, sub: String) -> void:
+	_banner_queue.append([kind, title, sub])
+	if not _banner_busy:
+		_next_banner()
+
+func _next_banner() -> void:
+	if _banner_queue.is_empty() or banner_box == null or not is_instance_valid(banner_box):
+		_banner_busy = false
+		return
+	_banner_busy = true
+	var b: Array = _banner_queue.pop_front()
+	banner_icon.set_kind(b[0])
+	banner_title.text = b[1]
+	banner_sub.text = b[2]
+	var col: Color = NOTE_COLORS.get(b[0], GOLD)
+	banner_title.add_theme_color_override("font_color", col)
+	(banner_box.get_theme_stylebox("panel") as StyleBoxFlat).border_color = col
+	banner_box.scale = Vector2(0.7, 0.7)
+	var tw := create_tween()
+	tw.tween_property(banner_box, "modulate:a", 1.0, 0.2)
+	tw.parallel().tween_property(banner_box, "scale", Vector2.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(2.3)
+	tw.tween_property(banner_box, "modulate:a", 0.0, 0.45)
+	tw.tween_callback(_next_banner)
 
 func show_intro(title: String, sub: String) -> void:
 	intro_title.text = title
@@ -588,6 +933,9 @@ func popup(world_pos: Vector3, text: String, color: Color) -> void:
 	_popups.append({"l": l, "p": world_pos, "t": 0.0, "dy": recent * 34.0})
 
 func _process(dt: float) -> void:
+	_update_notes(dt)
+	if banner_box and banner_box.modulate.a > 0.0:
+		banner_box.pivot_offset = banner_box.size / 2
 	for p in _popups.duplicate():
 		p.t += dt
 		var l: Label = p.l

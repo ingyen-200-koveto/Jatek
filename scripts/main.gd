@@ -14,6 +14,15 @@ var wind: AudioStreamPlayer
 var time_left := 0.0
 var today_n := 0
 var money_at_start := 0
+# today's job and the counters it can depend on
+var goal := {}
+var goal_done := false
+var goal_failed := false
+var today_orn := 0
+var fast_n := 0
+var best_run := 0
+var _warned_time := false
+var _last_free := -1
 var _menu_t := 0.0
 var _args := {}
 var _frames := 0
@@ -46,15 +55,20 @@ func _ready() -> void:
 	player.chipper = chipper
 	world.add_child(player)
 	player.build()
-	player.spawn_at(World.CHIPPER_POS + Vector3(6, 0, 1.5), -PI / 2)
+	player.spawn_at(World.CHIPPER_POS + Vector3(7, 0, 0), -PI / 2)
 	menu_cam = Camera3D.new()
 	menu_cam.fov = 60
 	world.add_child(menu_cam)
 	ui = UI.new()
+	ui.main_ref = self
 	add_child(ui)
 	ui.cam = player.cam
 	player.popup.connect(ui.popup)
-	player.toast.connect(func(t): ui.toast(t))
+	player.toast.connect(func(t): ui.notify("cat", Game.t("n_cat_t"), t))
+	player.found.connect(_on_found)
+	player.delivered.connect(_on_delivered)
+	Game.earned.connect(_on_earned)
+	Game.level_up.connect(_on_level_up)
 	ui.new_game.connect(_on_new_game)
 	ui.continue_game.connect(_start_day)
 	ui.next_day.connect(_start_day)
@@ -103,15 +117,27 @@ func _start_day() -> void:
 		world.spawn_day(Game.day)
 	time_left = Game.day_length()
 	today_n = 0
+	today_orn = 0
+	fast_n = 0
+	best_run = 0
+	goal_done = false
+	goal_failed = false
+	_warned_time = false
+	_last_free = -1
 	money_at_start = Game.money
-	player.spawn_at(World.CHIPPER_POS + Vector3(6, 0, 1.5), -PI / 2)
+	goal = Game.goal_for_day(Game.day, world.free_trees().size())
+	ui.set_goal(goal)
+	Game.play_music("play")
+	Game.music_hurry(false)
+	Game.music_duck(false)
+	player.spawn_at(World.CHIPPER_POS + Vector3(7, 0, 0), -PI / 2)
 	player.cam.current = true
 	player.enabled = true
 	if kid:
 		kid.enabled = true
 	mode = Mode.PLAY
 	ui.show_screen("play")
-	ui.show_intro(Game.day_name(Game.day), Game.t("day_intro"))
+	ui.show_intro(Game.day_name(Game.day), "%s  ·  16:00\n%s: %s" % [Game.t("place"), Game.t("goal_word"), Game.goal_text(goal)])
 	Game.play("chime", -10.0)
 	if not _args.has("auto"):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -128,7 +154,10 @@ func _end_day() -> void:
 	mode = Mode.SHOP
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	Game.play("chime", -6.0)
-	ui.open_shop(finished, today_n, Game.money - money_at_start)
+	Game.play_music("shop")
+	Game.music_hurry(false)
+	var goal_line: String = Game.t("goal_shop_ok") % Game.fmt_money(goal.reward) if goal_done else Game.t("goal_shop_no")
+	ui.open_shop(finished, today_n, Game.money - money_at_start, goal_line)
 
 func _to_menu() -> void:
 	get_tree().paused = false
@@ -144,18 +173,23 @@ func _to_menu() -> void:
 	menu_cam.current = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	ui.show_screen("menu")
+	Game.play_music("menu")
+	Game.music_hurry(false)
+	Game.music_duck(false)
 
 func _pause() -> void:
 	mode = Mode.PAUSE
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	ui.show_screen("pause")
+	Game.music_duck(true)
 
 func _resume() -> void:
 	mode = Mode.PLAY
 	get_tree().paused = false
 	ui.show_screen("play")
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	Game.music_duck(false)
 
 func _unhandled_input(e: InputEvent) -> void:
 	if e.is_action_pressed("pause"):
@@ -175,10 +209,57 @@ func _notification(what: int) -> void:
 		_pause()
 
 func _on_chipped(value: int, at: Vector3) -> void:
-	Game.add_money(value)
+	var v := Game.earn(value, "chip")
+	Game.add_xp(Game.XP_PER_TREE)
 	Game.total += 1
 	today_n += 1
-	ui.popup(at, "+%d" % value, Color(1.0, 0.82, 0.4))
+	if mode == Mode.PLAY and time_left > Game.day_length() * 0.5:
+		fast_n += 1
+	ui.popup(at, "+%d" % v, Color(1.0, 0.82, 0.4))
+
+func _on_earned(v: int, kind: String) -> void:
+	if kind == "orn" and mode == Mode.PLAY:
+		today_orn += v
+
+func _on_found(kind: String, value: int) -> void:
+	match kind:
+		"gift":
+			ui.notify("gift", Game.t("n_gift_t"), "+" + Game.fmt_money(value))
+		"full":
+			if Game.CAP[Game.lv.cap] >= 3:
+				ui.notify("warn", Game.t("n_full_t"), Game.t("n_full"))
+
+func _on_delivered(n: int) -> void:
+	best_run = maxi(best_run, n)
+	if n >= 3:
+		ui.notify("ok", Game.t("n_run_t"), Game.t("n_run") % n)
+
+func _on_level_up(l: int) -> void:
+	Game.play("levelup", -3.0)
+	ui.banner("star", Game.t("level_up"), Game.t("level_up_sub") % [l, Game.rank_name(l), int(round((Game.bonus_mult() - 1.0) * 100.0))])
+
+func _goal_progress() -> float:
+	match goal.get("kind", ""):
+		"chip": return today_n
+		"orn": return today_orn
+		"fast": return fast_n
+		"run": return best_run
+	return 0.0
+
+func _check_goal() -> void:
+	if goal.is_empty():
+		return
+	var p := _goal_progress()
+	if not goal_done and not goal_failed:
+		if p >= float(goal.target):
+			goal_done = true
+			Game.add_money(goal.reward)
+			Game.add_xp(Game.XP_PER_GOAL)
+			Game.play("goal", -3.0)
+			ui.banner("trophy", Game.t("goal_banner"), "%s  ·  +%s" % [Game.goal_text(goal), Game.fmt_money(goal.reward)])
+		elif goal.kind == "fast" and time_left <= Game.day_length() * 0.5:
+			goal_failed = true
+	ui.update_goal(p, goal_done, goal_failed)
 
 func _process(dt: float) -> void:
 	_frames += 1
@@ -194,6 +275,11 @@ func _process(dt: float) -> void:
 			if time_left <= 0.0:
 				_end_day()
 			else:
+				if time_left < 30.0 and not _warned_time and Game.day_length() > 45.0:
+					_warned_time = true
+					ui.notify("warn", Game.t("n_time_t"), Game.t("n_time"))
+					Game.music_hurry(true)
+				_check_goal()
 				_update_hud()
 	_test_hooks()
 
@@ -217,7 +303,10 @@ func _update_hud() -> void:
 		prompt = Game.t("prompt_pick") if player.can_pick() else Game.t("prompt_full")
 	elif n > 0 and player.stripping == null:
 		prompt = ""
-	ui.update_hud(time_left, Game.day_length(), n, cap, hint, prompt, player.strip_progress if player.stripping else 0.0)
+	if free == 0 and _last_free > 0 and n + today_n > 0:
+		ui.notify("ok", Game.t("n_clear_t"), Game.t("n_clear"))
+	_last_free = free
+	ui.update_hud(time_left, Game.day_length(), n, cap, hint, prompt, player.strip_progress if player.stripping else 0.0, free)
 
 # --- automated test hooks (only active with command-line user args) -------------------
 
@@ -277,8 +366,21 @@ func _test_hooks() -> void:
 			if Game.buy(u.id):
 				print("bought ", u.id, " day ", Game.day)
 		_start_day()
+	if _args.has("demo_ui") and mode == Mode.PLAY:
+		var at := int(_args.get("frames", "120"))
+		if _frames == at - 9:
+			ui.notify("gift", Game.t("n_gift_t"), "+500 Ft")
+		if _frames == at - 7:
+			ui.notify("warn", Game.t("n_full_t"), Game.t("n_full"))
+		if _frames == at - 5:
+			ui.notify("ok", Game.t("n_run_t"), Game.t("n_run") % 5)
+		if _frames == at - 6:
+			Game.add_xp(Game.xp_need(Game.level()) - Game.level_info()[1])
+	if _args.has("xp") and _frames == 2:
+		Game.xp = int(_args.xp)
+		Game.xp_changed.emit()
 	if _args.has("quit_at") and _frames == int(_args.quit_at):
-		print("STATE day=", Game.day, " money=", Game.money, " total=", Game.total, " chain=", player.chain.size(), " free=", world.free_trees().size(), " mode=", mode)
+		print("STATE day=", Game.day, " money=", Game.money, " total=", Game.total, " xp=", Game.xp, " level=", Game.level(), " goal=", goal, " done=", goal_done, " chain=", player.chain.size(), " free=", world.free_trees().size(), " mode=", mode)
 		get_tree().quit()
 	if _args.has("shot"):
 		var at := int(_args.get("frames", "120"))

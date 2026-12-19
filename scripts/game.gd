@@ -3,6 +3,9 @@ extends Node
 
 signal money_changed(value: int)
 signal settings_changed
+signal earned(value: int, kind: String)
+signal xp_changed
+signal level_up(level: int)
 
 const SAVE_PATH := "user://save.json"
 const SETTINGS_PATH := "user://settings.json"
@@ -16,6 +19,11 @@ const LAMP := [0, 20, 40]
 const BASE_VALUE := 100
 const DAY_LEN := 120.0
 const MAX_FREE_TREES := 60
+const LEVEL_BONUS := 0.03          # +3% on every forint per level above 1
+const XP_PER_TREE := 6
+const XP_PER_GOAL := 40
+const MUSIC := {"menu": "res://assets/music/menu.ogg", "play": "res://assets/music/play.ogg", "shop": "res://assets/music/shop.ogg"}
+const MUSIC_BASE_DB := -4.0
 
 const UPGRADES := [
 	{"id": "cap", "cost": [800, 2500, 7000, 18000]},
@@ -40,11 +48,17 @@ const ORNAMENTS := [
 var money := 0
 var day := 1
 var total := 0
+var xp := 0
 var lv := {"cap": 0, "boot": 0, "glove": 0, "chip": 0, "lamp": 0, "kid": 0}
-var settings := {"lang": "hu", "sens": 1.0, "volume": 0.8, "fullscreen": false}
+var settings := {"lang": "hu", "sens": 1.0, "volume": 0.8, "music": 0.7, "fullscreen": false}
 
 var _sounds := {}
 var _pool: Array[AudioStreamPlayer] = []
+var _music: Array[AudioStreamPlayer] = []
+var _music_on := 0
+var _music_id := ""
+var _music_bus := -1
+var _duck_tw: Tween
 
 const TXT := {
 	"title": ["Fenyőfa-begyűjtő", "Pine Pickup"],
@@ -60,6 +74,7 @@ const TXT := {
 	"language": ["Nyelv", "Language"],
 	"sensitivity": ["Egér érzékenysége", "Mouse sensitivity"],
 	"volume": ["Hangerő", "Volume"],
+	"music": ["Zene", "Music"],
 	"fullscreen": ["Teljes képernyő", "Fullscreen"],
 	"day_name": ["Január %d.", "January %d"],
 	"bonus_day": ["Ráadásnap %d", "Bonus day %d"],
@@ -102,7 +117,44 @@ const TXT := {
 	"up_kid_d": ["Magától hordja a fákat az aprítóba", "Carries trees to the chipper on his own"],
 	"controls": ["WASD: mozgás · Egér: nézelődés · E: felvétel · Q: kötél elengedése · Shift: futás · Esc: szünet", "WASD: move · Mouse: look · E: pick up · Q: drop rope · Shift: run · Esc: pause"],
 	"day_intro": ["Kikerültek a fák a lakótelepre.", "The trees are out on the estate."],
+	"place": ["Fenyő utcai lakótelep", "Pine Street estate"],
+	"goal_title": ["NAPI FELADAT", "DAILY JOB"],
+	"goal_word": ["Napi feladat", "Daily job"],
+	"goal_chip": ["Darálj le %d fát", "Chip %d trees"],
+	"goal_orn": ["Szedj le %s értékű díszt", "Collect %s of decorations"],
+	"goal_fast": ["Darálj le %d fát 18:00 előtt", "Chip %d trees before 18:00"],
+	"goal_run": ["Vigyél egyszerre %d fát az aprítóba", "Bring %d trees to the chipper in one go"],
+	"goal_reward": ["Jutalom: %s", "Reward: %s"],
+	"goal_done": ["Teljesítve!", "Done!"],
+	"goal_failed": ["Lejárt az idő", "Time's up"],
+	"goal_banner": ["Feladat teljesítve!", "Job done!"],
+	"goal_shop_ok": ["Napi feladat teljesítve, +%s.", "Daily job done, +%s."],
+	"goal_shop_no": ["A napi feladat most nem jött össze.", "The daily job didn't work out this time."],
+	"level_short": ["%d. szint", "Level %d"],
+	"level_up": ["Szintlépés!", "Level up!"],
+	"level_up_sub": ["%d. szint · %s · +%d%% minden bevételre", "Level %d · %s · +%d%% on all earnings"],
+	"xp": ["%d / %d TP", "%d / %d XP"],
+	"bonus": ["+%d%% bevétel", "+%d%% earnings"],
+	"rank_line": ["Rang: %s (%d. szint)", "Rank: %s (level %d)"],
+	"map_trees": ["%d fa vár az udvaron", "%d trees waiting in the yard"],
+	"map_trees_none": ["Az udvar tiszta", "The yard is clear"],
+	"n_full_t": ["Megtelt a kötél", "Rope is full"],
+	"n_full": ["Vidd a fákat az aprítóhoz.", "Take the trees to the chipper."],
+	"n_time_t": ["Fogy az idő!", "Time is running out!"],
+	"n_time": ["Már csak 30 másodperc van hátra.", "Only 30 seconds left."],
+	"n_clear_t": ["Tiszta az udvar", "The yard is clear"],
+	"n_clear": ["Minden fát összeszedtél.", "You picked up every tree."],
+	"n_gift_t": ["Ajándék!", "A present!"],
+	"n_cat_t": ["Miáú!", "Meow!"],
+	"n_run_t": ["Szép fuvar!", "Nice haul!"],
+	"n_run": ["%d fa egy fordulóval.", "%d trees in one trip."],
 }
+
+const RANKS := [
+	["Újonc", "Rookie"], ["Fenyőcipelő", "Tree Lugger"], ["Díszvadász", "Bauble Hunter"],
+	["Udvari segéd", "Yard Helper"], ["Aprítómester", "Chipper Master"], ["Fenyőfa-profi", "Pine Pro"],
+	["Lakótelepi hős", "Estate Hero"], ["A január ura", "Lord of January"],
+]
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -117,10 +169,13 @@ func _ready() -> void:
 			w.loop_begin = 0
 			w.loop_end = int(w.get_length() * w.mix_rate)
 		_sounds[n] = s
+	for n in ["levelup", "goal"]:
+		_sounds[n] = load("res://assets/sounds/%s.ogg" % n)
 	for i in 12:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
 		_pool.append(p)
+	_setup_music()
 	apply_settings()
 
 func t(key: String) -> String:
@@ -144,6 +199,140 @@ func fmt_money(n: float) -> String:
 func add_money(v: int) -> void:
 	money += v
 	money_changed.emit(money)
+
+## Money earned by work: gets the level bonus, gives experience. Returns the amount paid.
+func earn(base: int, kind: String) -> int:
+	var v := int(round(base * bonus_mult()))
+	add_money(v)
+	if kind == "orn":
+		add_xp(int(v / 15.0))
+	earned.emit(v, kind)
+	return v
+
+# --- experience and rank ---------------------------------------------------------------
+
+func bonus_mult() -> float:
+	return 1.0 + LEVEL_BONUS * (level() - 1)
+
+func xp_need(l: int) -> int:
+	return 100 + 60 * (l - 1)
+
+## [level, xp into that level, xp needed for the next one]
+func level_info() -> Array:
+	var l := 1
+	var left := xp
+	while left >= xp_need(l):
+		left -= xp_need(l)
+		l += 1
+	return [l, left, xp_need(l)]
+
+func level() -> int:
+	return level_info()[0]
+
+func rank_name(l: int) -> String:
+	var idx := 1 if settings.lang == "en" else 0
+	if l <= RANKS.size():
+		return RANKS[l - 1][idx]
+	return "%s +%d" % [RANKS[-1][idx], l - RANKS.size()]
+
+func add_xp(n: int) -> void:
+	if n <= 0:
+		return
+	var before := level()
+	xp += n
+	xp_changed.emit()
+	var after := level()
+	if after > before:
+		level_up.emit(after)
+
+# --- daily jobs ---------------------------------------------------------------------------
+
+## The day's job. Kinds: chip (trees chipped), orn (decoration money), fast (trees before 18:00),
+## run (trees fed in one trip, only when the rope holds at least 3).
+func goal_for_day(d: int, free_n: int) -> Dictionary:
+	var cap: int = CAP[lv.cap]
+	var kinds := ["chip", "orn", "fast", "run"]
+	var kind: String = kinds[(d - 1) % kinds.size()]
+	if kind == "run" and cap < 3:
+		kind = "chip"
+	var est := clampi(4 + d + 2 * lv.cap + lv.kid * 3, 4, maxi(4, int(free_n * 0.8)))
+	var g := {"kind": kind, "target": est, "reward": 0}
+	match kind:
+		"chip":
+			g.reward = 200 + 60 * d
+		"orn":
+			g.target = int(round(est * 70 / 50.0)) * 50
+			g.reward = 220 + 60 * d
+		"fast":
+			g.target = maxi(2, int(est * 0.45))
+			g.reward = 260 + 70 * d
+		"run":
+			g.target = cap
+			g.reward = 250 + 60 * d + 40 * cap
+	g.reward = int(round(g.reward / 50.0)) * 50
+	return g
+
+func goal_text(g: Dictionary) -> String:
+	if g.kind == "orn":
+		return t("goal_orn") % fmt_money(g.target)
+	return t("goal_" + g.kind) % g.target
+
+# --- music ------------------------------------------------------------------------------------
+
+func _setup_music() -> void:
+	_music_bus = AudioServer.get_bus_index("Music")
+	if _music_bus == -1:
+		AudioServer.add_bus()
+		_music_bus = AudioServer.bus_count - 1
+		AudioServer.set_bus_name(_music_bus, "Music")
+		AudioServer.set_bus_send(_music_bus, "Master")
+	for i in 2:
+		var p := AudioStreamPlayer.new()
+		p.bus = "Music"
+		p.volume_db = -60.0
+		add_child(p)
+		_music.append(p)
+
+## Cross-fades to another looping track: "menu", "play", "shop" or "" for silence.
+func play_music(id: String, fade := 1.6) -> void:
+	if id == _music_id or _music.is_empty():
+		return
+	_music_id = id
+	var old := _music[_music_on]
+	if old.playing:
+		var tw := create_tween()
+		tw.tween_property(old, "volume_db", -60.0, fade)
+		tw.tween_callback(old.stop)
+	if id == "":
+		return
+	_music_on = 1 - _music_on
+	var p := _music[_music_on]
+	var s = load(MUSIC[id])
+	if s is AudioStreamOggVorbis:
+		s.loop = true
+	p.stream = s
+	p.pitch_scale = 1.0
+	p.volume_db = -40.0
+	p.play()
+	create_tween().tween_property(p, "volume_db", 0.0, fade * 0.7)
+
+## Last half minute of the day: the music speeds up a little.
+func music_hurry(on: bool) -> void:
+	if _music.is_empty():
+		return
+	create_tween().tween_property(_music[_music_on], "pitch_scale", 1.06 if on else 1.0, 1.2)
+
+func music_duck(on: bool) -> void:
+	if _music_bus < 0:
+		return
+	if _duck_tw:
+		_duck_tw.kill()
+	_duck_tw = create_tween()
+	_duck_tw.tween_method(func(db: float): AudioServer.set_bus_volume_db(_music_bus, db),
+		AudioServer.get_bus_volume_db(_music_bus), _music_db() - (9.0 if on else 0.0), 0.4)
+
+func _music_db() -> float:
+	return linear_to_db(maxf(0.0001, float(settings.music))) + MUSIC_BASE_DB
 
 func upgrade_name(id: String) -> String:
 	return t("up_" + id)
@@ -183,6 +372,7 @@ func reset_game() -> void:
 	money = 0
 	day = 1
 	total = 0
+	xp = 0
 	for k in lv.keys():
 		lv[k] = 0
 	save_game()
@@ -191,7 +381,7 @@ func reset_game() -> void:
 func save_game() -> void:
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"money": money, "day": day, "total": total, "lv": lv}))
+		f.store_string(JSON.stringify({"money": money, "day": day, "total": total, "xp": xp, "lv": lv}))
 
 func load_game() -> void:
 	if not FileAccess.file_exists(SAVE_PATH):
@@ -202,6 +392,7 @@ func load_game() -> void:
 	money = int(d.get("money", 0))
 	day = int(d.get("day", 1))
 	total = int(d.get("total", 0))
+	xp = maxi(0, int(d.get("xp", 0)))
 	var l = d.get("lv", {})
 	if typeof(l) == TYPE_DICTIONARY:
 		for k in lv.keys():
@@ -232,6 +423,8 @@ func load_settings() -> void:
 func apply_settings() -> void:
 	var bus := AudioServer.get_bus_index("Master")
 	AudioServer.set_bus_volume_db(bus, linear_to_db(maxf(0.0001, float(settings.volume))))
+	if _music_bus >= 0:
+		AudioServer.set_bus_volume_db(_music_bus, _music_db())
 	if DisplayServer.get_name() != "headless":
 		var want := DisplayServer.WINDOW_MODE_FULLSCREEN if settings.fullscreen else DisplayServer.WINDOW_MODE_WINDOWED
 		if DisplayServer.window_get_mode() != want:
