@@ -15,7 +15,7 @@ MUSIC = "assets/music/menu.ogg"
 SHOTS = [  # name, seconds used, caption hu, caption en
     ("dusk", 6.0, "Esik az eső. Előjönnek a csigák.", "It's raining. The snails are out."),
     ("lamps", 5.5, "Fejlámpa, vödör, vizes rét.", "Headlamp, bucket, wet meadow."),
-    ("fp", 7.6, "Csak a 30 mm-nél nagyobbat viheted.", "Only keep the ones over 30 mm."),
+    ("fp", 7.6, "Mind mehet a vödörbe. Csak rá ne lépj!", "They all go in the bucket. Just don't step on one!"),
     ("hog", 8.6, "A süni is éhes.", "The hedgehog is hungry too."),
     ("team", 4.8, "Legfeljebb 4 fős co-op, közelségi hangchattel.", "Up to 4-player co-op with proximity voice chat."),
     ("gear", 4.8, "Nagyobb vödör, jobb szerszám…", "Bigger buckets, better tools…"),

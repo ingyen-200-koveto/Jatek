@@ -10,7 +10,7 @@ from trailer import start_frame, FPS
 # trailer shot, seconds after the shot's first frame
 PICKS = [
     ("lamps", 3.0),
-    ("fp", 4.6),
+    ("fp", 5.0),
     ("hog", 3.4),
     ("team", 2.6),
     ("cart", 2.8),

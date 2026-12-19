@@ -8,23 +8,17 @@ Ha a Windows SmartScreen szól: "További információ" -> "Futtatás mindenkép
 MIRŐL SZÓL
 ----------
 Tavaszi eső után, alkonytól éjjel egyig csigát szedtek az erdőszélen egy falu
-mellett, egyedül vagy max. 4 fős csapatban. A római csigát (nagy, barna házas)
-vödörbe szeditek, a kicsiket visszateszitek, és az út mellett álló furgonnál a
-felvásárlónak adjátok le a zsákmányt.
+mellett, egyedül vagy max. 4 fős csapatban. Minden csiga mehet a vödörbe, és
+az út mellett álló furgonnál a felvásárló súly szerint fizet érte.
 
-Szabályok (a valódi magyar rendelet alapján, 19/2006 KvVM):
- * csak római csiga (Helix pomatia) szedhető,
- * csak 30 mm-es vagy nagyobb ház – ezt a 30 mm-es gyűrűvel lehet lemérni,
- * a sárga-csíkos ligeti csigát a felvásárló nem veszi át, levonás jár érte,
- * vigyázz, hova lépsz: a rálépett csiga elvész, és a feladatot is elrontja.
+ * Minél több és nagyobb csiga, annál több a pénz.
+ * Vigyázz, hova lépsz: a rálépett csiga elvész, és a feladatot is elrontja.
 
 IRÁNYÍTÁS
 ---------
  WASD / bal kar ............ séta
  egér / jobb kar ........... nézelődés
- E / bal klikk / A ......... csiga felvétele, vödörbe tevés, leadás a furgonnál
- Q / B ..................... csiga visszatétele
- R / jobb klikk / X ........ gyűrűs mérés (30 mm)
+ E / bal klikk / A ......... csiga felvétele, leadás a furgonnál
  F / Y ..................... fejlámpa
  Ctrl / C / bal kar nyomás . óvatos lépés (így nem lépsz rá csigára)
  Shift / LB ................ futás (a csigák behúzódnak, többet tapossz el)
@@ -58,10 +52,10 @@ Az éjszaka végén a pénzből a csapat közösen vásárol:
  * Tároló: Kisvödör (1 kg) -> Zománcos vödör (1,6) -> Fonott kosár (2,4)
    -> Jutazsák (3,5) -> Puttony a hátadon (5) -> Kiskocsi, amit húzol (7 kg).
    A nagyobbak kicsit lassítanak.
- * Szedőeszköz: Kézzel -> Szedőcsipesz (messzebbről eléred) -> Gyűrűs
-   szedőkanál (rögtön látod, megvan-e a 30 mm) -> Csigagereblye (egy húzással
-   beszedi a környék összes méretes éti csigáját; a kicsik kihullanak).
- * Fejlámpa, gumicsizma, tolómérő, esőkabát.
+ * Szedőeszköz: Kézzel -> Szedőcsipesz (messzebbről eléred) -> Szedőkanál
+   (a mellette mászókat is felveszi) -> Csigagereblye (egy húzással beszedi a
+   környék összes csigáját).
+ * Fejlámpa, gumicsizma, esőkabát.
 Minél jobb a felszerelés, annál több csiga jön elő, és annál több a pénz.
 
 A SÜNI
