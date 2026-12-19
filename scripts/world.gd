@@ -1006,7 +1006,10 @@ func _grass() -> void:
 						weeds.append(_xf(jx, jz, rng.randf() * TAU, rng.randf_range(0.8, 1.3)))
 						weed_c.append(tint)
 					else:
-						tufts.append(_xf(jx, jz, rng.randf() * TAU, rng.randf_range(0.75, 1.35)))
+						# grazed meadow out in the open, long grass by the ditch and the forest
+						var tx := _xf(jx, jz, rng.randf() * TAU, rng.randf_range(0.75, 1.35))
+						tx.basis = tx.basis * Basis.from_scale(Vector3(1.0, lerpf(0.5, 1.0, clampf(tall * 1.6, 0.0, 1.0)), 1.0))
+						tufts.append(tx)
 						tuft_c.append(tint)
 					# spring meadow flowers
 					if jz > forest_edge(jx) + 3.0 and jz < DITCH_Z - 2.0 and rng.randf() < 0.05:
@@ -1067,9 +1070,13 @@ func snail_spot(r: RandomNumberGenerator) -> Vector3:
 	return Vector3(0, ground_y(0, 5), 5)
 
 ## A habitat spot within a ring around a point (new snails come out near the pickers too).
-func snail_spot_near(r: RandomNumberGenerator, c: Vector3, rmin: float, rmax: float) -> Vector3:
+## A spot between rmin and rmax from c. With `avoid` (a flat unit vector), skips directions within
+## the cone whose cosine is above `avoid_cos`: the way a picker is looking.
+func snail_spot_near(r: RandomNumberGenerator, c: Vector3, rmin: float, rmax: float, avoid := Vector3.ZERO, avoid_cos := 2.0) -> Vector3:
 	for attempt in 30:
 		var a := r.randf() * TAU
+		if avoid != Vector3.ZERO and Vector3(cos(a), 0, sin(a)).dot(avoid) > avoid_cos:
+			continue
 		var d := r.randf_range(rmin, rmax)
 		var p := Vector2(c.x + cos(a) * d, c.z + sin(a) * d)
 		if not PLAY.grow(-0.8).has_point(p) or p.y > DITCH_Z + 1.5:

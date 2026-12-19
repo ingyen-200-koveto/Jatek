@@ -6,7 +6,6 @@ extends Node3D
 enum Mode { MENU, LOBBY, PLAY, END }
 
 const LINEUP_POS := [Vector3(3.3, 0, 16.6), Vector3(4.5, 0, 16.0), Vector3(5.75, 0, 16.3), Vector3(6.9, 0, 16.9)]
-const MENU_NAMES := ["Marika", "Laci bá", "Zsófi"]
 
 var mode := Mode.MENU
 var world: World
@@ -156,6 +155,7 @@ func _go_menu() -> void:
 	buyer.radio.stop()
 	_score_k = 1.0
 	Game.score_fade(1.0)
+	RenderingServer.global_shader_parameter_set("lamp_pos", Vector4(0, -100, 0, 0))
 	field.clear()
 	world.clear_marks()
 	menu_cam.current = true
@@ -178,8 +178,9 @@ func _menu_lineup() -> void:
 			r.set_look(Game.settings.look)
 			r.set_name_tag(Net.my_name())
 		else:
-			r.set_look(CharRig.random_look(rng))
-			r.set_name_tag(MENU_NAMES[i - 1])
+			var look := CharRig.random_look(rng)
+			r.set_look(look)
+			r.set_name_tag(CharRig.fitting_name(look, rng))
 	_place_lineup()
 
 func _team_lineup() -> void:
@@ -387,6 +388,9 @@ func _process(dt: float) -> void:
 		pos.append((rp as Node3D).global_position)
 	world.set_players(pos)
 	buyer.set_night(world.night_factor())
+	var lp := player.lamp.global_position
+	RenderingServer.global_shader_parameter_set("lamp_pos", Vector4(lp.x, lp.y, lp.z, 1.0 if player.lamp_on and player.lamp.visible else 0.0))
+	RenderingServer.global_shader_parameter_set("lamp_dir", -player.lamp.global_basis.z.normalized())
 	# the score steps back when you walk up to the van and its radio
 	var dv := player.global_position.distance_to(World.SCALE_POS)
 	_score_k = move_toward(_score_k, clampf((dv - 5.0) / 9.0, 0.2, 1.0), dt * 0.7)
@@ -395,6 +399,11 @@ func _process(dt: float) -> void:
 	if Net.is_host() and running:
 		field.set_conditions(rain, Net.players.size(), k)
 		field.near = pos
+		var fwd: Array = [Vector3(-sin(player.yaw), 0, -cos(player.yaw))]
+		for rp in remotes.values():
+			var ry: float = (rp as Node3D).rotation.y
+			fwd.append(Vector3(-sin(ry), 0, -cos(ry)))
+		field.near_fwd = fwd
 		var add := field.host_spawn(dt)
 		if add.size() > 0:
 			Net.to_all("snail_add", add)
@@ -435,7 +444,7 @@ func _menu_camera(dt: float) -> void:
 	_cam_t += dt
 	var gy := world.ground_y(4.5, 18.0)
 	var from := Vector3(3.2 + sin(_cam_t * 0.07) * 0.25, gy + 1.15, 20.6)
-	var at := Vector3(4.2, gy + 0.85, 16.2)
+	var at := Vector3(3.65, gy + 0.85, 16.2)   # aimed a little left so the lineup clears the menu text
 	if _custom_cam:
 		var r: CharRig = lineup[0]
 		if mode == Mode.LOBBY:
@@ -566,6 +575,7 @@ func _show_end(d: Dictionary) -> void:
 	buyer.radio.stop()
 	_score_k = 1.0
 	Game.score_fade(1.0)
+	RenderingServer.global_shader_parameter_set("lamp_pos", Vector4(0, -100, 0, 0))
 	Game.play_music("shop")
 	Game.play("sold", -3.0)
 	print("[end] total=", d.total, " kg=", d.legal_kg)
@@ -893,10 +903,32 @@ func _test_hooks() -> void:
 					best = sn
 		if best:
 			Net.to_all("held", [best.id, Net.me()])
+	if _args.has("face_snail") and mode == Mode.PLAY and _frames == int(_args.get("face_at", "40")):
+		var best: Snail = null
+		for s in field.snails.values():
+			var sn := s as Snail
+			if best == null or sn.position.distance_to(player.position) < best.position.distance_to(player.position):
+				best = sn
+		if best:
+			var a := randf() * TAU
+			var back := Vector3(cos(a), 0, sin(a)) * float(_args.face_snail)
+			var y := atan2(back.x, back.z)
+			player.spawn_at(best.position + back, y)
+			player.pitch = -atan2(1.05, float(_args.face_snail))
 	if _args.has("ring_at") and _frames == int(_args.ring_at) and player.inspecting():
 		player._ring_test()
 	if _args.has("autoplay") and mode == Mode.PLAY:
 		_autoplay()
+	if _args.has("dbg_snails") and mode == Mode.PLAY and _frames % 120 == 0:
+		var p := player.global_position
+		var lamp := 0
+		var fwd := -player.camera.global_basis.z
+		for s in field.snails.values():
+			var sn := s as Snail
+			var to := sn.global_position - player.camera.global_position
+			if to.length() < 6.0 and to.normalized().dot(fwd) > 0.85:
+				lamp += 1
+		print("[snails] total=", field.snails.size(), " r8=", field.count_near(p, 8.0), " r4=", field.count_near(p, 4.0), " in_lamp=", lamp, " want=", field.local_want())
 	if _args.has("end_at") and mode == Mode.PLAY and _real_t > float(_args.end_at) and Net.is_host() and running:
 		t = length
 	if _args.has("shot_end") and mode == Mode.END:

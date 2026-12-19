@@ -433,6 +433,8 @@ func _build_hud() -> void:
 	insp_box.offset_right = -40
 	insp_box.offset_top = -40
 	insp_box.offset_bottom = 130
+	insp_box.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	insp_box.grow_vertical = Control.GROW_DIRECTION_BOTH
 	insp_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.add_child(insp_box)
 	var iv := VBoxContainer.new()
@@ -894,6 +896,10 @@ func _swatch_row(title: String, key: String, colors: Array) -> void:
 		if sel:
 			sb.border_color = Color.WHITE
 			sb.set_border_width_all(3)
+		else:
+			# a faint edge, so dark swatches still show on the dark panel
+			sb.border_color = Color(1, 1, 1, 0.2)
+			sb.set_border_width_all(1)
 		b.add_theme_stylebox_override("normal", sb)
 		var hov := _sb(col.lightened(0.15), 8, 0, 0)
 		hov.border_color = GOLD

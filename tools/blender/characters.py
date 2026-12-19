@@ -475,13 +475,46 @@ def build_facial_hair():
             z = 0.942 - 0.016 * math.sin(math.pi * min(t / 0.75, 1.0)) + 0.045 * max(0.0, t - 0.72) ** 1.3 * 3.2
             pts.append((x, front_y(z, x) - 0.008 + 0.01 * t, z))
         tube(p, pts, lambda t: 0.0135 * (1.0 - t) ** 0.8 + 0.0035, 0.0, WHITE, "head", seg=10)
+    # full beard: a shell along the jaw from sideburn to sideburn, kept below the mouth,
+    # plus a full moustache above it. The mouth always stays visible between the two.
     p = new("fh_szakall")
-    y = front_y(0.84)
-    ellipsoid(p, (0, y + 0.004, 0.835), (0.13, 0.055, 0.085), WHITE, "head", seg=22, rings=12)
+    A = 1.3
+    nu, nv = 30, 10
+    rows = []
+    for iu in range(nu + 1):
+        ang = -A + 2 * A * iu / nu
+        s = abs(ang) / A
+        top = 0.866 + 0.125 * s ** 2
+        bot = 0.752 + 0.17 * s ** 1.6
+        loop = []
+        for iv in range(nv + 1):
+            v = iv / nv
+            z = top + (bot - top) * v
+            bump = 0.004 * math.sin(ang * 21 + v * 5) * math.sin(math.pi * v)
+            off = 0.004 + (0.036 * math.sin(math.pi * v) ** 0.7 + bump) * (1 - s ** 3) ** 0.6
+            loop.append(surf(z, ang, off))
+        for iv in range(nv - 1, 0, -1):
+            v = iv / nv
+            loop.append(surf(top + (bot - top) * v, ang, -0.006))
+        loop.append(loop[0].copy())
+        rows.append(loop)
+    base = len(p.v)
+    p.add_grid(rows, WHITE, "head")
+    nc = len(rows[0])
+    for iu, flip in ((0, True), (nu, False)):
+        ring = [base + iu * nc + i for i in range(nc)]
+        cen = sum((rows[iu][i] for i in range(nc - 1)), Vector((0, 0, 0))) / (nc - 1)
+        p.add_tri_fan(cen, ring, "head", WHITE, True, flip=flip)
     for sx in (1, -1):
-        ellipsoid(p, (sx * 0.14, front_y(0.88, 0.14) + 0.03, 0.88), (0.035, 0.035, 0.06), WHITE, "head", seg=12, rings=8)
+        pts = []
+        for k in range(7):
+            t = k / 6
+            x = sx * (0.004 + 0.085 * t)
+            z = 0.936 - 0.03 * t ** 1.3
+            pts.append((x, front_y(z, x) - 0.006, z))
+        tube(p, pts, lambda t: 0.017 * (1.0 - t) ** 0.6 + 0.005, 0.0, WHITE, "head", seg=10)
     p = new("fh_kecske")
-    ellipsoid(p, (0, front_y(0.84) + 0.002, 0.835), (0.042, 0.03, 0.05), WHITE, "head", seg=12, rings=8)
+    ellipsoid(p, (0, front_y(0.82) + 0.002, 0.82), (0.04, 0.03, 0.055), WHITE, "head", seg=12, rings=8)
 
 
 # --- hair ---------------------------------------------------------------------------------

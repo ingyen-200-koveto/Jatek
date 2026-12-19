@@ -4,7 +4,7 @@ extends Node3D
 ## every machine moves them the same way, and the host nudges the positions back in line now and then.
 
 const MAX_SNAILS := 560
-const LOCAL_R := 8.0           # each picker should always have a few snails around them
+const LOCAL_R := 7.0           # each picker should always have a few snails around them
 const GROVE_SHARE := 0.12
 
 var world: World
@@ -18,6 +18,7 @@ var _rain := 0.5
 var _players := 1
 var _time_k := 0.0
 var near: Array = []           # host: where the pickers are, so some snails come out close by
+var near_fwd: Array = []       # host: which way each of them is looking (flat unit vectors)
 
 func setup(w: World) -> void:
 	world = w
@@ -65,7 +66,7 @@ func _where() -> Vector3:
 ## Host: how many crawling snails each picker should have within LOCAL_R.
 func local_want() -> int:
 	var dark := 0.6 + 0.4 * clampf(_time_k * 2.0, 0.0, 1.0)
-	return int((14.0 + 22.0 * _rain) * dark)
+	return int((16.0 + 24.0 * _rain) * dark)
 
 ## Host: the snails to add this frame (an empty array most frames).
 func host_spawn(dt: float, initial := false) -> Array:
@@ -76,7 +77,7 @@ func host_spawn(dt: float, initial := false) -> Array:
 			out.append(make_snail())
 		for c in near:
 			for i in local_want():
-				out.append(_make_near(c, 2.5, LOCAL_R))
+				out.append(_make_near(c, 1.5, LOCAL_R))
 		return out
 	# Top up around each picker, out of the lamp's reach so nothing pops in under their nose.
 	_local_acc += dt * (0.8 + 1.6 * _rain)
@@ -85,9 +86,12 @@ func host_spawn(dt: float, initial := false) -> Array:
 		if snails.size() + out.size() >= MAX_SNAILS:
 			break
 		var lw := local_want()
-		for c in near:
+		for i in near.size():
+			var c: Vector3 = near[i]
 			if count_near(c, LOCAL_R) + _count_in(out, c, LOCAL_R) < lw:
-				out.append(_make_near(c, LOCAL_R * 0.6, LOCAL_R))
+				# anywhere around them except where they are looking, so nothing pops in under the lamp
+				var fwd: Vector3 = near_fwd[i] if i < near_fwd.size() else Vector3.ZERO
+				out.append(_make_near(c, 1.5, LOCAL_R, fwd, 0.3))
 	if snails.size() + out.size() >= want:
 		return out
 	_spawn_acc += dt * (1.2 + 3.0 * _rain)
@@ -96,9 +100,9 @@ func host_spawn(dt: float, initial := false) -> Array:
 		out.append(make_snail())
 	return out
 
-func _make_near(c: Vector3, rmin: float, rmax: float) -> Dictionary:
+func _make_near(c: Vector3, rmin: float, rmax: float, avoid := Vector3.ZERO, avoid_cos := 2.0) -> Dictionary:
 	var d := make_snail()
-	d["pos"] = world.snail_spot_near(rng, c, rmin, rmax)
+	d["pos"] = world.snail_spot_near(rng, c, rmin, rmax, avoid, avoid_cos)
 	return d
 
 func _count_in(arr: Array, c: Vector3, r: float) -> int:
@@ -183,13 +187,13 @@ func pick_candidate(from: Vector3, dir: Vector3, reach: float) -> Snail:
 		var sn := s as Snail
 		if sn.state != Snail.State.CRAWL:
 			continue
-		var c := sn.global_position + Vector3(0, sn.mm * 0.0006, 0)
+		var c := sn.global_position + Vector3(0, sn.mm * Snail.VIS_K * 0.0006, 0)
 		var to := c - from
 		var along := to.dot(dir)
 		if along < 0.2 or along > reach:
 			continue
 		var off := (to - dir * along).length()
-		var allow := 0.05 + along * 0.06 + sn.mm * 0.001
+		var allow := 0.05 + along * 0.06 + sn.mm * Snail.VIS_K * 0.001
 		if off > allow:
 			continue
 		var score := off / allow + along * 0.08
@@ -206,7 +210,7 @@ func under_foot(p: Vector3, radius: float) -> Array:
 		if sn.state != Snail.State.CRAWL:
 			continue
 		var d := Vector2(sn.position.x - p.x, sn.position.z - p.z).length()
-		if d < radius + sn.mm * 0.0005 and absf(sn.position.y - p.y) < 0.4:
+		if d < radius + sn.mm * Snail.VIS_K * 0.0005 and absf(sn.position.y - p.y) < 0.4:
 			out.append(sn)
 	return out
 

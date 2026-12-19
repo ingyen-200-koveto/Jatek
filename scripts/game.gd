@@ -294,7 +294,9 @@ func _ready() -> void:
 		rng.randomize()
 		settings.look = CharRig.random_look(rng)
 	if String(settings.name).strip_edges() == "":
-		settings.name = ["Pista", "Marika", "Laci", "Zsófi", "Gergő", "Erzsi", "Feri", "Juci"][randi() % 8]
+		var nrng := RandomNumberGenerator.new()
+		nrng.randomize()
+		settings.name = CharRig.fitting_name(settings.look, nrng)
 	apply_settings()
 
 func t(key: String) -> String:

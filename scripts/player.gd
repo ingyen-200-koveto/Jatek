@@ -321,17 +321,31 @@ func _build_view() -> void:
 
 ## A mitten hand and sleeve in the player's own colours.
 func _make_hand() -> Node3D:
+	# a green rubber work glove, palm up, with the sleeve (or bare arm) behind it
 	var look := CharRig.sanitize(Game.settings.look)
 	var skin := MeshLib.std(Color.html(look.skin), 0.6)
 	var sleeve_col := Color.html(look.top_color)
 	var bare: bool = look.top == "triko"
+	var glove := MeshLib.std(Color(0.36, 0.62, 0.3), 0.35)
 	var n := Node3D.new()
-	var palm := MeshLib.sphere(0.05, skin, Vector3.ZERO, 14)
-	palm.scale = Vector3(1.15, 0.55, 1.25)
+	var palm := MeshLib.sphere(0.05, glove, Vector3.ZERO, 16)
+	palm.scale = Vector3(1.15, 0.5, 1.2)
 	n.add_child(palm)
-	var thumb := MeshLib.sphere(0.022, skin, Vector3(-0.05, 0.015, -0.02), 10)
-	thumb.scale = Vector3(1.0, 0.8, 1.5)
-	n.add_child(thumb)
+	for i in 4:
+		var f := CapsuleMesh.new()
+		f.radius = 0.0125
+		f.height = 0.062 - absf(i - 1.5) * 0.008
+		f.radial_segments = 10
+		f.rings = 4
+		var fx := -0.034 + i * 0.0225
+		n.add_child(MeshLib.mi(f, glove, Vector3(fx, 0.006, -0.074), Vector3(-PI / 2 + 0.42, 0.0, 0.0)))
+	var th := CapsuleMesh.new()
+	th.radius = 0.014
+	th.height = 0.055
+	th.radial_segments = 10
+	th.rings = 4
+	n.add_child(MeshLib.mi(th, glove, Vector3(-0.058, 0.014, -0.022), Vector3(-PI / 2 + 0.6, 0.7, 0.0)))
+	n.add_child(MeshLib.cyl(0.05, 0.044, 0.05, glove, Vector3(0.03, -0.034, 0.07), Vector3(1.25, 0, 0.25), 14))
 	var arm := MeshLib.cyl(0.04, 0.045, 0.3, skin if bare else MeshLib.std(sleeve_col, 0.8), Vector3(0.06, -0.06, 0.16), Vector3(1.25, 0, 0.25), 12)
 	n.add_child(arm)
 	for c in n.find_children("*", "GeometryInstance3D", true, false):

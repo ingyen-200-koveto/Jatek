@@ -331,8 +331,21 @@ static func _canopy(st: SurfaceTool, rng: RandomNumberGenerator, centres: Array,
 			var col := c0.lerp(c1, rng.randf() * 0.6 + 0.2) * shade
 			var is_bloom := blossom > 0.0 and depth > 0.75 and rng.randf() < blossom
 			if is_bloom:
-				col = bloom_col
-				sz *= 0.6
+				# a spray of small flowers, not one big white card
+				for k in rng.randi_range(4, 7):
+					var fp := p + t1 * rng.randf_range(-0.05, 0.05) + t2 * rng.randf_range(-0.05, 0.05) + dn * rng.randf_range(0.0, 0.02)
+					var fs := rng.randf_range(0.022, 0.034)
+					var fc := bloom_col * Color(0.82, 0.8, 0.78) * rng.randf_range(0.85, 1.0)
+					fc.a = 0.6 + 0.4 * depth
+					var u1 := t1 * fs
+					var u2 := t2 * fs
+					_v(st, fp - u1, nrm, fc)
+					_v(st, fp - u2, nrm, fc)
+					_v(st, fp + u1, nrm, fc)
+					_v(st, fp - u1, nrm, fc)
+					_v(st, fp + u1, nrm, fc)
+					_v(st, fp + u2, nrm, fc)
+				continue
 			col.a = 0.6 + 0.4 * depth
 			var a := p - t1 * sz.x * 0.5 - t2 * sz.y * 0.5
 			var bb := p + t1 * sz.x * 0.5 - t2 * sz.y * 0.5

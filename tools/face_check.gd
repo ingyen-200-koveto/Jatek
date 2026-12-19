@@ -23,10 +23,10 @@ func _initialize() -> void:
 	sun.light_color = Color(1, 0.85, 0.65)
 	root.add_child(sun)
 	var looks := [
-		{"skin": "6b4128", "hair_color": "b9442a", "fh": "bajusz", "hair": "gondor", "hat": "nincs", "mouth": "mosoly"},
-		{"skin": "f2d0b4", "hair_color": "b9442a", "fh": "bajusz", "hair": "oldalt", "hat": "nincs", "mouth": "vigyor"},
-		{"skin": "4a2c1b", "hair_color": "1d1612", "fh": "kecske", "hair": "tuske", "hat": "nincs", "mouth": "o"},
-		{"skin": "b97a52", "hair_color": "8c8c88", "fh": "szakall", "hair": "kopasz", "hat": "sapka", "mouth": "mosoly"},
+		{"skin": "4a2c1b", "hair_color": "b9442a", "fh": "szakall", "hair": "gondor", "hat": "nincs", "mouth": "vigyor"},
+		{"skin": "6b4128", "hair_color": "1d1612", "fh": "szakall", "hair": "tuske", "hat": "nincs", "mouth": "mosoly"},
+		{"skin": "f2d0b4", "hair_color": "b9442a", "fh": "szakall", "hair": "oldalt", "hat": "nincs", "mouth": "o"},
+		{"skin": "b97a52", "hair_color": "8c8c88", "fh": "szakall", "hair": "kopasz", "hat": "sapka", "mouth": "mosoly", "acc": "sal"},
 	]
 	for i in looks.size():
 		var r := CharRig.new()
@@ -42,7 +42,7 @@ func _initialize() -> void:
 	var cam := Camera3D.new()
 	cam.fov = 32
 	root.add_child(cam)
-	cam.look_at_from_position(Vector3(0, 1.05, 3.0), Vector3(0, 0.98, 0))
+	cam.look_at_from_position(Vector3(0, 1.0, 2.6), Vector3(0, 0.95, 0))
 
 func _process(_dt: float) -> bool:
 	_f += 1

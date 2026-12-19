@@ -77,6 +77,15 @@ static func random_look(rng: RandomNumberGenerator) -> Dictionary:
 		l[k] = PALETTE[rng.randi() % PALETTE.size()].to_html(false)
 	return l
 
+const NAMES_M := ["Laci bá", "Pista", "Gergő", "Feri", "Jóska bá", "Tibi", "Bence"]
+const NAMES_F := ["Marika", "Zsófi", "Erzsi", "Juci", "Kati", "Ilonka", "Panni"]
+
+## A name that suits the look: nobody with a moustache gets called Marika.
+static func fitting_name(l: Dictionary, rng: RandomNumberGenerator) -> String:
+	var bearded := String(l.get("fh", "nincs")) != "nincs"
+	var pool: Array = NAMES_M if bearded or rng.randf() < 0.5 else NAMES_F
+	return pool[rng.randi() % pool.size()]
+
 ## Fills in anything missing or unknown, so looks from other players can never break the rig.
 static func sanitize(l: Dictionary) -> Dictionary:
 	var d := default_look()

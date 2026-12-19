@@ -2,12 +2,16 @@ shader_type spatial;
 // Helix pomatia shell: creamy brown with faint spiral bands and growth lines, wet and glossy.
 render_mode cull_disabled;
 
+global uniform vec4 lamp_pos;   // the local headlamp: xyz = where, w = 1 when on
+global uniform vec3 lamp_dir;
+
 instance uniform vec3 tint = vec3(1.0);
 instance uniform float highlight = 0.0;
 instance uniform float seed = 0.0;
 instance uniform float bands = 0.0;      // 1 = grove snail: yellow with bold dark bands
 
 varying vec3 local_pos;
+varying vec3 world_pos;
 
 float hash(float n) { return fract(sin(n) * 43758.5453); }
 float noise1(float x) {
@@ -18,6 +22,7 @@ float noise1(float x) {
 
 void vertex() {
 	local_pos = VERTEX;
+	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
 void fragment() {
@@ -62,4 +67,11 @@ void fragment() {
 	CLEARCOAT = 0.7;
 	CLEARCOAT_ROUGHNESS = 0.15;
 	EMISSION = vec3(1.0, 0.85, 0.5) * highlight * 0.35;
+	// a wet shell flashes back at the headlamp: this is how pickers spot them at night
+	vec3 tl = world_pos - lamp_pos.xyz;
+	float dl = max(length(tl), 0.001);
+	float cone = smoothstep(0.8, 0.9, dot(tl / dl, lamp_dir));
+	float reach = 1.0 - smoothstep(4.0, 9.0, dl);
+	float facing = pow(clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+	EMISSION += vec3(1.0, 0.92, 0.75) * col * 2.2 * cone * reach * facing * lamp_pos.w;
 }

@@ -4,6 +4,10 @@ extends Node3D
 ## (Cepaea) are smaller, banded, and the buyer doesn't want them.
 
 enum State { CRAWL, HELD, GONE }
+
+## Snails on the ground are drawn this much bigger than life so they can be spotted from standing
+## height. Sizes, weights and the ring test all use the real millimetres.
+const VIS_K := 2.0
 enum Species { ROMAN, GROVE }
 
 var id := 0
@@ -65,7 +69,7 @@ func setup(d: Dictionary) -> void:
 	init_params(body, shell, seed_v, species == Species.GROVE)
 	add_child(body)
 	add_child(shell)
-	scale = Vector3.ONE * mm / 1000.0
+	scale = Vector3.ONE * mm * VIS_K / 1000.0
 	rotation.y = yaw
 	for mi in [body, shell]:
 		(mi as GeometryInstance3D).visibility_range_end = 24.0
@@ -130,7 +134,7 @@ func step(dt: float, t: float, world: World) -> void:
 	var axis := Vector3.UP.cross(n)
 	if axis.length() > 0.001:
 		b = Basis(axis.normalized(), Vector3.UP.angle_to(n)) * b
-	basis = b.scaled(Vector3.ONE * mm / 1000.0)
+	basis = b.scaled(Vector3.ONE * mm * VIS_K / 1000.0)
 	if _trail_acc > 0.022:
 		_trail_acc = 0.0
-		world.trail(p - fwd * mm * 0.0013, yaw, mm / 30.0)
+		world.trail(p - fwd * mm * VIS_K * 0.0013, yaw, mm * VIS_K / 30.0)
