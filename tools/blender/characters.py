@@ -1,0 +1,1063 @@
+# Builds the playable "csigász" characters in Blender and exports one GLB with every
+# customisation part as its own skinned mesh, plus the animations.
+#
+#   blender -b --factory-startup --python tools/blender/characters.py -- assets/characters/csigasz.glb
+#
+# Units are metres, Blender is Z-up and the character faces -Y.
+# Vertex colour alpha = 1 marks a surface the game tints (skin, hair, clothes),
+# alpha = 0 keeps the painted colour (eye whites, soles, buttons).
+# UV.x goes around the body, UV.y up: the game draws cloth patterns with it.
+
+import bpy
+import math
+import random
+import sys
+from mathutils import Vector, Matrix, Euler
+
+OUT = "assets/characters/csigasz.glb"
+if "--" in sys.argv:
+    args = sys.argv[sys.argv.index("--") + 1:]
+    if args:
+        OUT = args[0]
+
+random.seed(7)
+TAU = math.pi * 2.0
+
+# --- body shape ---------------------------------------------------------------------------
+Z0, Z1 = 0.30, 1.34       # bottom and top of the pill
+FLAT = 0.92               # front-to-back squash of the cross-section
+P = 2.4                   # super-ellipse exponent: higher = flatter ends
+
+
+def body_r(z):
+    t = (z - Z0) / (Z1 - Z0)
+    if t <= 0.0 or t >= 1.0:
+        return 0.0
+    s = abs(2.0 * t - 1.0)
+    base = (1.0 - s ** P) ** (1.0 / P)
+    R = 0.264 + (0.22 - 0.264) * t + 0.014 * math.exp(-((t - 0.22) / 0.16) ** 2)
+    return R * base
+
+
+def surf(z, ang, off=0.0):
+    """Point on the body surface (plus an outward offset). ang = 0 faces front (-Y)."""
+    r = body_r(z) + off
+    return Vector((math.sin(ang) * r, -math.cos(ang) * r * FLAT, z))
+
+
+def front_y(z, x=0.0, off=0.0):
+    r = body_r(z) + off
+    k = max(0.0, 1.0 - (x / r) ** 2) if r > 0 else 0.0
+    return -r * FLAT * math.sqrt(k)
+
+
+# --- skeleton -----------------------------------------------------------------------------
+BONES = {
+    # name: (head, tail, parent)
+    "hips": ((0, 0, 0.36), (0, 0, 0.52), None),
+    "spine": ((0, 0, 0.52), (0, 0, 0.80), "hips"),
+    "head": ((0, 0, 0.80), (0, 0, 1.30), "spine"),
+    "lid": ((0, -0.18, 1.05), (0, -0.18, 1.12), "head"),
+    "upper_arm.L": ((0.225, 0, 0.74), (0.30, 0.0, 0.55), "spine"),
+    "forearm.L": ((0.30, 0.0, 0.55), (0.325, -0.02, 0.40), "upper_arm.L"),
+    "hand.L": ((0.325, -0.02, 0.40), (0.33, -0.03, 0.32), "forearm.L"),
+    "upper_arm.R": ((-0.225, 0, 0.74), (-0.30, 0.0, 0.55), "spine"),
+    "forearm.R": ((-0.30, 0.0, 0.55), (-0.325, -0.02, 0.40), "upper_arm.R"),
+    "hand.R": ((-0.325, -0.02, 0.40), (-0.33, -0.03, 0.32), "forearm.R"),
+    "thigh.L": ((0.11, 0, 0.36), (0.115, 0, 0.20), "hips"),
+    "shin.L": ((0.115, 0, 0.20), (0.115, 0, 0.065), "thigh.L"),
+    "foot.L": ((0.115, 0, 0.065), (0.115, -0.11, 0.03), "shin.L"),
+    "thigh.R": ((-0.11, 0, 0.36), (-0.115, 0, 0.20), "hips"),
+    "shin.R": ((-0.115, 0, 0.20), (-0.115, 0, 0.065), "thigh.R"),
+    "foot.R": ((-0.115, 0, 0.065), (-0.115, -0.11, 0.03), "shin.R"),
+}
+CHAINS = {
+    "arm.L": ["upper_arm.L", "forearm.L", "hand.L"],
+    "arm.R": ["upper_arm.R", "forearm.R", "hand.R"],
+    "leg.L": ["thigh.L", "shin.L", "foot.L"],
+    "leg.R": ["thigh.R", "shin.R", "foot.R"],
+}
+
+
+def seg_dist(p, a, b):
+    a = Vector(a)
+    b = Vector(b)
+    ab = b - a
+    t = max(0.0, min(1.0, (p - a).dot(ab) / ab.length_squared))
+    return (p - (a + ab * t)).length
+
+
+def weights(rule, p):
+    if rule in BONES:
+        return {rule: 1.0}
+    if rule == "body":
+        z = p.z
+        def ramp(z, c, w):
+            return max(0.0, min(1.0, (z - (c - w)) / (2 * w)))
+        a = ramp(z, 0.52, 0.08)   # hips -> spine
+        b = ramp(z, 0.82, 0.07)   # spine -> head
+        w = {"hips": 1.0 - a, "spine": a * (1.0 - b), "head": a * b}
+        return {k: v for k, v in w.items() if v > 0.001}
+    chain = CHAINS[rule]
+    ws = []
+    for bn in chain:
+        h, t, _ = BONES[bn]
+        d = seg_dist(p, h, t)
+        ws.append((1.0 / (d + 0.012) ** 4, bn))
+    ws.sort(reverse=True)
+    ws = ws[:2]
+    tot = sum(w for w, _ in ws)
+    return {bn: w / tot for w, bn in ws}
+
+
+# --- mesh building ------------------------------------------------------------------------
+class Part:
+    """Collects geometry for one exported mesh."""
+
+    def __init__(self, name):
+        self.name = name
+        self.v = []
+        self.f = []
+        self.col = []
+        self.uv = []
+        self.w = []
+
+    def add_grid(self, rows, col, rule, tint=True, closed_u=True, uvs=None, flip=False):
+        """rows: list of rows of Vector, all rows the same length. Faces join neighbours."""
+        base = len(self.v)
+        nr = len(rows)
+        nc = len(rows[0])
+        for j, row in enumerate(rows):
+            for i, p in enumerate(row):
+                self.v.append(p)
+                c = col(p) if callable(col) else col
+                self.col.append((c[0], c[1], c[2], 1.0 if tint else 0.0))
+                if uvs:
+                    self.uv.append(uvs[j][i])
+                else:
+                    self.uv.append((i / max(1, nc - 1), p.z))
+                self.w.append(weights(rule if not callable(rule) else rule(p), p))
+        for j in range(nr - 1):
+            for i in range(nc - 1):
+                a = base + j * nc + i
+                b = a + 1
+                c = a + nc + 1
+                d = a + nc
+                self.f.append((a, d, c, b) if not flip else (a, b, c, d))
+
+    def add_tri_fan(self, center, ring_idx, rule, col, tint=True, flip=False):
+        ci = len(self.v)
+        self.v.append(center)
+        self.col.append((col[0], col[1], col[2], 1.0 if tint else 0.0))
+        self.uv.append((0.5, center.z))
+        self.w.append(weights(rule, center))
+        n = len(ring_idx)
+        for i in range(n - 1):
+            a, b = ring_idx[i], ring_idx[i + 1]
+            self.f.append((ci, b, a) if not flip else (ci, a, b))
+
+
+def ellipsoid(part, c, r, col, rule, tint=True, seg=16, rings=10, rot=None, uv_scale=1.0):
+    c = Vector(c)
+    m = rot if rot is not None else Matrix.Identity(3)
+    rows = []
+    uvs = []
+    for j in range(rings + 1):
+        phi = math.pi * j / rings
+        row = []
+        urow = []
+        for i in range(seg + 1):
+            th = TAU * i / seg
+            d = Vector((math.sin(phi) * math.cos(th) * r[0], math.sin(phi) * math.sin(th) * r[1], math.cos(phi) * r[2]))
+            row.append(c + m @ d)
+            urow.append((i / seg * uv_scale, (1.0 - j / rings) * uv_scale))
+        rows.append(row)
+        uvs.append(urow)
+    part.add_grid(rows, col, rule, tint, uvs=uvs)
+
+
+def superquad(part, c, r, col, rule, tint=True, e=0.35, seg=16, rings=10, rot=None):
+    """Rounded box (super-ellipsoid). e small = boxy."""
+    c = Vector(c)
+    m = rot if rot is not None else Matrix.Identity(3)
+
+    def sp(v, ex):
+        return math.copysign(abs(v) ** ex, v)
+    rows = []
+    for j in range(rings + 1):
+        phi = -math.pi / 2 + math.pi * j / rings
+        row = []
+        for i in range(seg + 1):
+            th = -math.pi + TAU * i / seg
+            x = sp(math.cos(phi), e) * sp(math.cos(th), e) * r[0]
+            y = sp(math.cos(phi), e) * sp(math.sin(th), e) * r[1]
+            z = sp(math.sin(phi), e) * r[2]
+            row.append(c + m @ Vector((x, y, z)))
+        rows.append(row)
+    part.add_grid(rows, col, rule, tint, flip=True)
+
+
+def tube(part, pts, r0, r1, col, rule, tint=True, seg=12, caps=True):
+    pts = [Vector(p) for p in pts]
+    n = len(pts)
+    rows = []
+    prev_side = None
+    for k in range(n):
+        p = pts[k]
+        t = (pts[min(k + 1, n - 1)] - pts[max(k - 1, 0)]).normalized()
+        ref = Vector((0, 0, 1)) if abs(t.z) < 0.9 else Vector((1, 0, 0))
+        side = t.cross(ref).normalized()
+        if prev_side is not None:
+            side = (prev_side - t * prev_side.dot(t)).normalized()
+        prev_side = side
+        up = side.cross(t).normalized()
+        rr = r0(k / (n - 1)) if callable(r0) else r0 + (r1 - r0) * (k / (n - 1))
+        row = []
+        for i in range(seg + 1):
+            a = TAU * i / seg
+            row.append(p + (side * math.cos(a) + up * math.sin(a)) * rr)
+        rows.append(row)
+    base = len(part.v)
+    part.add_grid(rows, col, rule, tint, flip=True)
+    if caps:
+        nc = seg + 1
+        part.add_tri_fan(pts[0] - (pts[1] - pts[0]).normalized() * 0.0, [base + i for i in range(nc)], rule, col, tint, flip=True)
+        last = base + (n - 1) * nc
+        part.add_tri_fan(pts[-1], [last + i for i in range(nc)], rule, col, tint, flip=False)
+
+
+def ribbon(part, pts, w, th, wide, col, rule, tint=True, seg=12):
+    """A flat strip along pts: w half-width along `wide`, th half-thickness. Closed at both ends."""
+    pts = [Vector(p) for p in pts]
+    n = len(pts)
+    rows = []
+    for k in range(n):
+        p = pts[k]
+        t = (pts[min(k + 1, n - 1)] - pts[max(k - 1, 0)]).normalized()
+        wd = Vector(wide(k / (n - 1)) if callable(wide) else wide)
+        side = (wd - t * wd.dot(t)).normalized()
+        up = side.cross(t).normalized()
+        ww = w(k / (n - 1)) if callable(w) else w
+        row = []
+        for i in range(seg + 1):
+            a = TAU * i / seg
+            # squarish cross-section: a knitted strip, not a cable
+            cx = math.copysign(abs(math.cos(a)) ** 0.5, math.cos(a))
+            sy = math.copysign(abs(math.sin(a)) ** 0.5, math.sin(a))
+            row.append(p + side * cx * ww + up * sy * th)
+        rows.append(row)
+    base = len(part.v)
+    part.add_grid(rows, col, rule, tint, flip=True)
+    nc = seg + 1
+    c0 = col(pts[0]) if callable(col) else col
+    c1 = col(pts[-1]) if callable(col) else col
+    part.add_tri_fan(pts[0], [base + i for i in range(nc)], rule, c0, tint, flip=True)
+    last = base + (n - 1) * nc
+    part.add_tri_fan(pts[-1], [last + i for i in range(nc)], rule, c1, tint, flip=False)
+
+
+def torus(part, c, R, r, col, rule, tint=True, seg=24, sides=10, rot=None, arc=TAU, a0=0.0):
+    c = Vector(c)
+    m = rot if rot is not None else Matrix.Identity(3)
+    rows = []
+    for j in range(seg + 1):
+        a = a0 + arc * j / seg
+        ring_c = Vector((math.cos(a) * R, math.sin(a) * R, 0))
+        out = Vector((math.cos(a), math.sin(a), 0))
+        row = []
+        for i in range(sides + 1):
+            b = TAU * i / sides
+            row.append(c + m @ (ring_c + out * math.cos(b) * r + Vector((0, 0, math.sin(b) * r))))
+        rows.append(row)
+    part.add_grid(rows, col, rule, tint)
+
+
+def shell(part, z_lo, z_hi, off, col, rule, tint=True, seg=40, rings=14, a_lo=None, a_hi=None,
+          z_lo_fn=None, z_hi_fn=None, flare=0.0, cap_top=False, cap_bottom=False, ang_range=(0.0, TAU)):
+    """A layer that follows the body surface between two heights (per-angle limits allowed)."""
+    rows = []
+    uvs = []
+    for j in range(rings + 1):
+        k = j / rings
+        row = []
+        urow = []
+        for i in range(seg + 1):
+            ang = ang_range[0] + (ang_range[1] - ang_range[0]) * i / seg
+            lo = z_lo_fn(ang) if z_lo_fn else z_lo
+            hi = z_hi_fn(ang) if z_hi_fn else z_hi
+            z = lo + (hi - lo) * k
+            o = off + flare * (1.0 - k) ** 2
+            p = surf(z, ang, o)
+            row.append(p)
+            urow.append((i / seg * 4.0, z * 4.0))
+        rows.append(row)
+        uvs.append(urow)
+    base = len(part.v)
+    part.add_grid(rows, col, rule, tint, uvs=uvs)
+    nc = seg + 1
+    if cap_top:
+        top_c = Vector((0, 0, rows[-1][0].z + 0.0))
+        zt = sum(p.z for p in rows[-1]) / nc
+        part.add_tri_fan(Vector((0, 0, zt)), [base + rings * nc + i for i in range(nc)], rule, col, tint)
+    if cap_bottom:
+        zb = sum(p.z for p in rows[0]) / nc
+        part.add_tri_fan(Vector((0, 0, zb)), [base + i for i in range(nc)], rule, col, tint, flip=True)
+
+
+def lathe(part, profile, col, rule, tint=True, seg=32, center=(0, 0, 0), flat=1.0, rot=None):
+    """profile: list of (radius, z) from bottom to top."""
+    c = Vector(center)
+    m = rot if rot is not None else Matrix.Identity(3)
+    rows = []
+    for (r, z) in profile:
+        row = []
+        for i in range(seg + 1):
+            a = TAU * i / seg
+            row.append(c + m @ Vector((math.sin(a) * r, -math.cos(a) * r * flat, z)))
+        rows.append(row)
+    part.add_grid(rows, col, rule, tint)
+
+
+# --- colours (linear, the game multiplies tinted ones by the chosen colour) -------------
+WHITE = (1, 1, 1)
+EYE_WHITE = (0.92, 0.9, 0.86)
+PUPIL = (0.015, 0.012, 0.012)
+MOUTH = (0.2, 0.05, 0.05)
+TEETH = (0.92, 0.9, 0.84)
+DARK = (0.03, 0.03, 0.035)
+METAL = (0.55, 0.56, 0.58)
+SOLE = (0.04, 0.035, 0.03)
+SOCK = (0.88, 0.88, 0.85)
+
+parts = []
+
+
+def new(name):
+    p = Part(name)
+    parts.append(p)
+    return p
+
+
+# --- base body ----------------------------------------------------------------------------
+def build_body():
+    p = new("body")
+    rows = []
+    n = 44
+    for j in range(1, n):
+        t = j / n
+        z = Z0 + (Z1 - Z0) * (0.5 - 0.5 * math.cos(math.pi * t))
+        row = [surf(z, TAU * i / 48) for i in range(49)]
+        rows.append(row)
+    base = len(p.v)
+    p.add_grid(rows, WHITE, "body")
+    nc = 49
+    p.add_tri_fan(Vector((0, 0, Z0)), [base + i for i in range(nc)], "body", WHITE, flip=True)
+    p.add_tri_fan(Vector((0, 0, Z1)), [base + (n - 2) * nc + i for i in range(nc)], "body", WHITE)
+    # ears
+    for sx in (1, -1):
+        z = 1.0
+        r = body_r(z)
+        ellipsoid(p, (sx * (r - 0.005), 0.015, z), (0.03, 0.045, 0.055), WHITE, "head", seg=12, rings=8)
+    # arms and mitten hands
+    for side, sx in (("L", 1), ("R", -1)):
+        sh, el, wr = Vector(BONES["upper_arm." + side][0]), Vector(BONES["forearm." + side][0]), Vector(BONES["hand." + side][0])
+        pts = [sh + Vector((-sx * 0.03, 0, 0.0)), sh.lerp(el, 0.5), el, el.lerp(wr, 0.5), wr]
+        tube(p, pts, 0.046, 0.038, WHITE, "arm." + side, seg=12)
+        hc = wr + Vector((sx * 0.005, -0.012, -0.045))
+        ellipsoid(p, hc, (0.04, 0.032, 0.058), WHITE, "hand." + side, seg=12, rings=8)
+        ellipsoid(p, hc + Vector((-sx * 0.028, -0.02, 0.018)), (0.014, 0.014, 0.032), WHITE, "hand." + side, seg=8, rings=6,
+                  rot=Euler((0.4, 0, sx * 0.6)).to_matrix())
+        # legs
+        hip, knee, ank = Vector(BONES["thigh." + side][0]), Vector(BONES["shin." + side][0]), Vector(BONES["foot." + side][0])
+        tube(p, [hip + Vector((0, 0, 0.04)), hip, hip.lerp(knee, 0.5), knee, knee.lerp(ank, 0.5), ank], 0.056, 0.046, WHITE, "leg." + side, seg=12)
+    # eyelids (skin), rotated by the "lid" bone in game
+    lid = new("eyelids")
+    for sx in (1, -1):
+        ec = eye_centre(sx)
+        rows = []
+        for j in range(9):
+            el = math.pi / 2 * j / 8          # 0 = equator, pi/2 = top
+            row = []
+            for i in range(25):
+                az = TAU * i / 24
+                d = Vector((math.cos(el) * math.sin(az), -math.cos(el) * math.cos(az), math.sin(el)))
+                row.append(ec + d * 0.0625)
+            rows.append(row)
+        lid.add_grid(rows, WHITE, "lid", flip=True)
+        # a thin rim on the lower edge reads as a lash line
+        torus(lid, ec, 0.0625, 0.0045, (0.08, 0.05, 0.05), "lid", tint=False, seg=24, sides=6,
+              rot=Matrix.Identity(3), arc=math.pi * 1.0, a0=math.pi)
+    # eyes (fixed colours)
+    eyes = new("eyes")
+    for sx in (1, -1):
+        ec = eye_centre(sx)
+        ellipsoid(eyes, ec, (0.058, 0.058, 0.058), EYE_WHITE, "head", tint=False, seg=18, rings=12)
+        d = Vector((-sx * 0.1, -1.0, 0.0)).normalized()
+        pc = ec + d * 0.052
+        rot = Matrix.Rotation(math.atan2(d.x, -d.y), 3, 'Z')
+        ellipsoid(eyes, pc, (0.021, 0.012, 0.025), PUPIL, "head", tint=False, seg=12, rings=8, rot=rot)
+        ellipsoid(eyes, pc + Vector((0.007, -0.011, 0.01)), (0.0065, 0.004, 0.0065), WHITE, "head", tint=False, seg=8, rings=6)
+    # headlamp: strap, housing and a separate lens the game lights up
+    lamp = new("headlamp")
+    zb = 1.205
+    rows = []
+    for j in range(3):
+        z = zb - 0.012 + 0.012 * j
+        rows.append([surf(z, TAU * i / 40, 0.03) for i in range(41)])
+    lamp.add_grid(rows, (0.05, 0.05, 0.06), "head", tint=False)
+    fy = front_y(zb, 0, 0.03)
+    superquad(lamp, (0, fy - 0.018, zb), (0.042, 0.022, 0.028), (0.08, 0.085, 0.09), "head", tint=False, e=0.4)
+    lens = new("lamp_lens")
+    ellipsoid(lens, (0, fy - 0.04, zb), (0.026, 0.006, 0.019), (1.0, 0.95, 0.8), "head", tint=False, seg=14, rings=6)
+
+
+def eye_centre(sx):
+    z = 1.05
+    x = sx * 0.088
+    return Vector((x, front_y(z, x) + 0.022, z))
+
+
+# --- faces --------------------------------------------------------------------------------
+def build_noses():
+    z = 0.975
+    y = front_y(z)
+    p = new("nose_krumpli")
+    ellipsoid(p, (0, y - 0.022, z), (0.052, 0.05, 0.047), WHITE, "head", seg=16, rings=10)
+    ellipsoid(p, (0.03, y - 0.03, z - 0.02), (0.022, 0.02, 0.02), WHITE, "head", seg=10, rings=6)
+    ellipsoid(p, (-0.03, y - 0.03, z - 0.02), (0.022, 0.02, 0.02), WHITE, "head", seg=10, rings=6)
+    p = new("nose_gomb")
+    ellipsoid(p, (0, y - 0.012, z + 0.005), (0.032, 0.03, 0.03), WHITE, "head", seg=14, rings=8)
+    p = new("nose_hosszu")
+    ellipsoid(p, (0, y - 0.05, z - 0.005), (0.034, 0.075, 0.036), WHITE, "head", seg=14, rings=10,
+              rot=Euler((-0.35, 0, 0)).to_matrix())
+
+
+def build_mouths():
+    zc = 0.895
+    p = new("mouth_mosoly")
+    pts = []
+    for k in range(9):
+        x = -0.075 + 0.15 * k / 8
+        z = zc + 0.022 * (x / 0.075) ** 2
+        pts.append((x, front_y(z, x) + 0.002, z))
+    tube(p, pts, 0.0085, 0.0085, MOUTH, "head", tint=False, seg=8)
+    p = new("mouth_vigyor")
+    y = front_y(zc)
+    ellipsoid(p, (0, y + 0.004, zc), (0.068, 0.014, 0.034), MOUTH, "head", tint=False, seg=18, rings=8)
+    ellipsoid(p, (0, y - 0.006, zc + 0.016), (0.056, 0.008, 0.011), TEETH, "head", tint=False, seg=14, rings=6)
+    p = new("mouth_o")
+    torus(p, (0, front_y(zc) - 0.002, zc), 0.017, 0.0052, (0.2, 0.07, 0.06), "head", tint=False, seg=18, sides=8,
+          rot=Matrix.Rotation(math.pi / 2, 3, 'X'))
+    ellipsoid(p, (0, front_y(zc) + 0.003, zc), (0.018, 0.006, 0.018), (0.05, 0.01, 0.01), "head", tint=False, seg=10, rings=6)
+
+
+def build_brows():
+    for name, r in (("brows_vastag", 0.017), ("brows_vekony", 0.0095)):
+        p = new(name)
+        for sx in (1, -1):
+            pts = []
+            for k in range(6):
+                t = k / 5
+                x = sx * (0.04 + 0.1 * t)
+                z = 1.135 + 0.018 * math.sin(math.pi * t) - 0.012 * t
+                pts.append((x, front_y(z, x) - 0.004, z))
+            tube(p, pts, r, r * 0.75, WHITE, "head", seg=8)
+
+
+def build_facial_hair():
+    p = new("fh_bajusz")
+    # a slim handlebar moustache: full under the nose, thin tips curling up past the cheeks
+    for sx in (1, -1):
+        pts = []
+        for k in range(11):
+            t = k / 10
+            x = sx * (0.004 + 0.13 * math.sin(t * math.pi * 0.5))
+            z = 0.942 - 0.016 * math.sin(math.pi * min(t / 0.75, 1.0)) + 0.045 * max(0.0, t - 0.72) ** 1.3 * 3.2
+            pts.append((x, front_y(z, x) - 0.008 + 0.01 * t, z))
+        tube(p, pts, lambda t: 0.0135 * (1.0 - t) ** 0.8 + 0.0035, 0.0, WHITE, "head", seg=10)
+    p = new("fh_szakall")
+    y = front_y(0.84)
+    ellipsoid(p, (0, y + 0.004, 0.835), (0.13, 0.055, 0.085), WHITE, "head", seg=22, rings=12)
+    for sx in (1, -1):
+        ellipsoid(p, (sx * 0.14, front_y(0.88, 0.14) + 0.03, 0.88), (0.035, 0.035, 0.06), WHITE, "head", seg=12, rings=8)
+    p = new("fh_kecske")
+    ellipsoid(p, (0, front_y(0.84) + 0.002, 0.835), (0.042, 0.03, 0.05), WHITE, "head", seg=12, rings=8)
+
+
+# --- hair ---------------------------------------------------------------------------------
+def hairline(ang):
+    c = math.cos(ang)        # 1 at the front, -1 at the back
+    return 1.17 + 0.035 * c if c > 0 else 1.17 + 0.13 * c
+
+
+def hair_cap(p, off=0.018):
+    shell(p, 0, Z1, off, WHITE, "head", seg=40, rings=12, z_lo_fn=hairline, z_hi_fn=lambda a: Z1 - 0.004, cap_top=True)
+
+
+def build_hair():
+    # curly: small balls over the cap, the ones on top go in a separate mesh (hidden under hats)
+    p = new("hair_gondor")
+    px = new("hairx_gondor")
+    hair_cap(p, 0.012)
+    rnd = random.Random(3)
+    for k in range(150):
+        ang = rnd.uniform(0, TAU)
+        lo = hairline(ang)
+        z = rnd.uniform(lo + 0.01, Z1 - 0.01)
+        q = surf(z, ang, 0.03)
+        if z > 1.30:
+            q = Vector((q.x * 0.9, q.y * 0.9, z + 0.012))
+        rr = rnd.uniform(0.024, 0.036)
+        target = px if z > 1.235 else p
+        ellipsoid(target, q, (rr, rr, rr * 0.9), WHITE, "head", seg=8, rings=6)
+    # side part with a front quiff
+    p = new("hair_oldalt")
+    hair_cap(p, 0.022)
+    px = new("hairx_oldalt")
+    ellipsoid(px, (0.05, front_y(1.25) + 0.05, 1.27), (0.15, 0.1, 0.07), WHITE, "head", seg=16, rings=10,
+              rot=Euler((0.3, 0, -0.2)).to_matrix())
+    # ponytail
+    p = new("hair_copf")
+    hair_cap(p, 0.016)
+    back = surf(1.2, math.pi, 0.02)
+    pts = [back + Vector((0, 0.0, 0.03)), back + Vector((0, 0.06, -0.03)), back + Vector((0, 0.09, -0.12)), back + Vector((0, 0.08, -0.25))]
+    tube(p, pts, 0.038, 0.016, WHITE, "head", seg=10)
+    torus(p, back + Vector((0, 0.035, 0.0)), 0.035, 0.009, (0.7, 0.15, 0.2), "head", tint=False, seg=14, sides=6,
+          rot=Matrix.Rotation(0.6, 3, 'X'))
+    # bun
+    p = new("hair_konty")
+    hair_cap(p, 0.016)
+    px = new("hairx_konty")
+    ellipsoid(px, (0, 0.05, Z1 + 0.035), (0.075, 0.075, 0.065), WHITE, "head", seg=14, rings=10)
+    # spiky
+    p = new("hair_tuske")
+    hair_cap(p, 0.014)
+    px = new("hairx_tuske")
+    rnd = random.Random(9)
+    for k in range(34):
+        ang = rnd.uniform(-1.4, 1.4) + (math.pi if k % 3 == 0 else 0.0)
+        z = rnd.uniform(1.22, 1.32)
+        base = surf(z, ang, 0.01)
+        n = (base - Vector((0, 0, 1.05))).normalized()
+        tip = base + n * rnd.uniform(0.05, 0.08)
+        tube(px, [base, base.lerp(tip, 0.5), tip], 0.022, 0.003, WHITE, "head", seg=6)
+
+
+# --- hats ---------------------------------------------------------------------------------
+BAND = (0.06, 0.04, 0.035)
+
+
+def build_hats():
+    zb = 1.232
+    rb = body_r(zb)
+    # felt hat with a band and a pinched top
+    p = new("hat_kalap")
+    prof = [(rb + 0.035, zb), (rb + 0.03, zb + 0.06), (rb + 0.01, zb + 0.13), (rb - 0.03, zb + 0.16), (0.04, zb + 0.145), (0.0, zb + 0.14)]
+    lathe(p, prof, WHITE, "head", seg=36, flat=FLAT)
+    lathe(p, [(rb + 0.036, zb + 0.004), (rb + 0.034, zb + 0.032)], BAND, "head", tint=False, seg=36, flat=FLAT)
+    brim = [(rb + 0.03, zb - 0.002), (rb + 0.07, zb - 0.004), (rb + 0.11, zb + 0.0), (rb + 0.125, zb + 0.016),
+            (rb + 0.115, zb + 0.022), (rb + 0.07, zb + 0.008), (rb + 0.03, zb + 0.01)]
+    lathe(p, brim, WHITE, "head", seg=36, flat=FLAT)
+    # knitted beanie with a folded cuff and a pompom
+    p = new("hat_sapka")
+    z0 = 1.165
+    shell(p, z0 + 0.05, Z1, 0.04, WHITE, "head", seg=36, rings=10, cap_top=True)
+    shell(p, z0, z0 + 0.06, 0.055, WHITE, "head", seg=36, rings=3)
+    shell(p, z0 - 0.002, z0 + 0.06, 0.035, WHITE, "head", seg=36, rings=2)
+    ellipsoid(p, (0, 0, Z1 + 0.07), (0.06, 0.06, 0.055), WHITE, "head", seg=12, rings=8)
+    # baseball cap
+    p = new("hat_baseball")
+    shell(p, 1.205, Z1, 0.03, WHITE, "head", seg=36, rings=10, cap_top=True)
+    ellipsoid(p, (0, 0, Z1 + 0.03), (0.018, 0.018, 0.012), WHITE, "head", seg=8, rings=5)
+    fy = front_y(1.21, 0, 0.03)
+    rows = []
+    for j in range(6):
+        k = j / 5
+        row = []
+        for i in range(17):
+            a = -1.15 + 2.3 * i / 16
+            r = 0.04 + 0.13 * k
+            x = math.sin(a) * (0.2 if k > 0 else 0.2) * (0.6 + 0.4 * k) * 1.05
+            y = fy + 0.02 - math.cos(a) * 0.0 - 0.13 * k * math.cos(a * 0.8)
+            z = 1.215 - 0.035 * k * k
+            row.append(Vector((x, y, z)))
+        rows.append(row)
+    p.add_grid(rows, WHITE, "head")
+    rows2 = [[v + Vector((0, 0, -0.008)) for v in row] for row in rows]
+    p.add_grid(rows2, WHITE, "head", flip=True)
+    # sou'wester rain hat, the brim drops at the back
+    p = new("hat_eso")
+    shell(p, 1.205, Z1, 0.04, WHITE, "head", seg=36, rings=10, cap_top=True)
+    rows = []
+    for j in range(5):
+        k = j / 4
+        row = []
+        for i in range(41):
+            a = TAU * i / 40
+            r = body_r(1.21) + 0.04 + 0.12 * k
+            back = 0.5 - 0.5 * math.cos(a)
+            z = 1.205 - k * (0.02 + 0.09 * back)
+            rr = r + 0.04 * k * back
+            row.append(Vector((math.sin(a) * rr, -math.cos(a) * rr * FLAT, z)))
+        rows.append(row)
+    p.add_grid(rows, WHITE, "head")
+    p.add_grid([[v + Vector((0, 0, -0.007)) for v in row] for row in rows], WHITE, "head", flip=True)
+    # beret
+    p = new("hat_svajci")
+    ellipsoid(p, (0.03, 0.01, Z1 - 0.02), (0.25, 0.24, 0.06), WHITE, "head", seg=28, rings=10,
+              rot=Euler((0.12, -0.18, 0)).to_matrix())
+    ellipsoid(p, (0.045, 0.018, Z1 + 0.045), (0.012, 0.012, 0.022), WHITE, "head", seg=8, rings=5)
+
+
+# --- clothes ------------------------------------------------------------------------------
+def sleeve(p, side, length, r0, r1, col=WHITE, tint=True):
+    sx = 1 if side == "L" else -1
+    sh, el, wr = Vector(BONES["upper_arm." + side][0]), Vector(BONES["forearm." + side][0]), Vector(BONES["hand." + side][0])
+    pts = [sh + Vector((-sx * 0.02, 0, 0.012)), sh.lerp(el, 0.5), el]
+    if length > 1.0:
+        pts += [el.lerp(wr, 0.5), el.lerp(wr, min(1.0, length - 1.0))]
+    else:
+        pts = [sh + Vector((-sx * 0.02, 0, 0.012)), sh.lerp(el, length * 0.5), sh.lerp(el, length)]
+    tube(p, pts, r0, r1, col, "arm." + side, tint=tint, seg=12)
+
+
+def build_tops():
+    # tank top: armholes cut low at the sides, scooped neck
+    p = new("top_triko")
+    def hi(a):
+        s = abs(math.sin(a))
+        c = math.cos(a)
+        return 0.8 - 0.15 * s ** 1.5 - (0.06 * c ** 6 if c > 0 else 0.0)
+    shell(p, 0.42, 0, 0.013, WHITE, "body", seg=44, rings=12, z_hi_fn=hi)
+    # raincoat
+    p = new("top_esokabat")
+    shell(p, 0.25, 0.86, 0.024, WHITE, "body", seg=44, rings=16, flare=0.05)
+    torus(p, (0, 0.04, 0.855), 0.17, 0.035, WHITE, "head", seg=20, sides=8, rot=Matrix.Rotation(-0.2, 3, 'X'),
+          arc=math.pi * 1.3, a0=-0.15 * math.pi)
+    for side in ("L", "R"):
+        sleeve(p, side, 1.9, 0.064, 0.056)
+    for k in range(4):
+        z = 0.78 - k * 0.12
+        ellipsoid(p, (0, front_y(z, 0, 0.03) - 0.004, z), (0.013, 0.006, 0.013), DARK, "body", tint=False, seg=8, rings=5)
+    # hoodie
+    p = new("top_pulcsi")
+    shell(p, 0.37, 0.84, 0.02, WHITE, "body", seg=44, rings=14, flare=0.012)
+    torus(p, (0, 0.06, 0.83), 0.15, 0.045, WHITE, "head", seg=20, sides=8, rot=Matrix.Rotation(-0.35, 3, 'X'),
+          arc=math.pi * 1.2, a0=-0.1 * math.pi)
+    for side in ("L", "R"):
+        sleeve(p, side, 1.92, 0.062, 0.054)
+    for sx in (1, -1):
+        x = sx * 0.05
+        top = Vector((x, front_y(0.8, x, 0.02) - 0.006, 0.8))
+        tube(p, [top, top + Vector((0, -0.004, -0.07)), top + Vector((sx * 0.004, -0.006, -0.12))], 0.0045, 0.0045, (0.85, 0.85, 0.82), "body", tint=False, seg=6)
+    # pocket band
+    shell(p, 0.47, 0.56, 0.026, WHITE, "body", seg=20, rings=3, ang_range=(-0.75, 0.75))
+    # flannel shirt with collar, rolled sleeves and buttons (the game draws the check)
+    p = new("top_ing")
+    shell(p, 0.37, 0.85, 0.018, WHITE, "body", seg=44, rings=14, flare=0.01)
+    for sx in (1, -1):
+        pts = []
+        for k in range(5):
+            t = k / 4
+            a = sx * (0.15 + 0.9 * t)
+            pts.append(surf(0.84 - 0.02 * t, a, 0.03))
+        tube(p, pts, 0.022, 0.018, WHITE, "spine", seg=8)
+    for side in ("L", "R"):
+        sleeve(p, side, 0.95, 0.06, 0.058)
+    for k in range(5):
+        z = 0.8 - k * 0.09
+        ellipsoid(p, (0, front_y(z, 0, 0.02) - 0.003, z), (0.009, 0.004, 0.009), (0.9, 0.88, 0.8), "body", tint=False, seg=8, rings=5)
+    # hi-vis vest over a white tee
+    p = new("top_melleny")
+    shell(p, 0.4, 0.82, 0.012, (0.85, 0.85, 0.83), "body", tint=False, seg=44, rings=12)
+    for side in ("L", "R"):
+        sleeve(p, side, 0.6, 0.058, 0.056, col=(0.85, 0.85, 0.83), tint=False)
+    def vhi(a):
+        return 0.8 - 0.14 * abs(math.sin(a)) ** 1.5
+    shell(p, 0.42, 0, 0.026, WHITE, "body", seg=40, rings=10, z_hi_fn=vhi, ang_range=(0.25, TAU - 0.25))
+    for z in (0.52, 0.62):
+        shell(p, z, z + 0.028, 0.03, (0.75, 0.76, 0.78), "body", tint=False, seg=40, rings=1, ang_range=(0.25, TAU - 0.25))
+
+
+def build_bottoms():
+    def hip_cap(p, top):
+        shell(p, Z0 + 0.012, top, 0.016, WHITE, "body", seg=40, rings=8, cap_bottom=True)
+    p = new("bot_rovid")
+    hip_cap(p, 0.46)
+    for side in ("L", "R"):
+        hip, knee = Vector(BONES["thigh." + side][0]), Vector(BONES["shin." + side][0])
+        tube(p, [hip + Vector((0, 0, 0.03)), hip, hip.lerp(knee, 0.55)], 0.078, 0.074, WHITE, "leg." + side, seg=12)
+    p = new("bot_farmer")
+    hip_cap(p, 0.46)
+    for side in ("L", "R"):
+        hip, knee, ank = Vector(BONES["thigh." + side][0]), Vector(BONES["shin." + side][0]), Vector(BONES["foot." + side][0])
+        tube(p, [hip + Vector((0, 0, 0.03)), hip, hip.lerp(knee, 0.5), knee, knee.lerp(ank, 0.5), ank + Vector((0, 0, 0.012))],
+             0.072, 0.066, WHITE, "leg." + side, seg=12)
+    p = new("bot_kertesz")
+    hip_cap(p, 0.47)
+    for side in ("L", "R"):
+        hip, knee, ank = Vector(BONES["thigh." + side][0]), Vector(BONES["shin." + side][0]), Vector(BONES["foot." + side][0])
+        tube(p, [hip + Vector((0, 0, 0.03)), hip, hip.lerp(knee, 0.5), knee, knee.lerp(ank, 0.5), ank + Vector((0, 0, 0.012))],
+             0.074, 0.068, WHITE, "leg." + side, seg=12)
+    shell(p, 0.44, 0.74, 0.03, WHITE, "body", seg=16, rings=6, ang_range=(-0.62, 0.62))
+    shell(p, 0.44, 0.7, 0.03, WHITE, "body", seg=16, rings=6, ang_range=(math.pi - 0.5, math.pi + 0.5))
+    for sx in (1, -1):
+        a0 = sx * 0.5
+        pts = [surf(0.735, a0, 0.03)]
+        for k in range(1, 7):
+            t = k / 6
+            ang = a0 + sx * (math.pi - 1.0) * t
+            z = 0.735 + 0.12 * math.sin(math.pi * t) ** 0.6 - 0.04 * t
+            pts.append(surf(min(z, 0.86), ang, 0.03 + 0.012 * math.sin(math.pi * t)))
+        tube(p, pts, 0.016, 0.016, WHITE, "spine", seg=6, caps=False)
+        q = surf(0.72, sx * 0.5, 0.034)
+        ellipsoid(p, q, (0.014, 0.006, 0.014), METAL, "body", tint=False, seg=8, rings=5)
+
+
+def build_feet():
+    for name in ("feet_gumicsizma", "feet_szandal", "feet_cipo"):
+        p = new(name)
+        for side in ("L", "R"):
+            sx = 1 if side == "L" else -1
+            ank = Vector(BONES["foot." + side][0])
+            foot_c = Vector((ank.x, -0.04, 0.04))
+            if name == "feet_gumicsizma":
+                tube(p, [Vector((ank.x, 0.0, 0.035)), Vector((ank.x, 0, 0.12)), Vector((ank.x, 0, 0.24))], 0.074, 0.08, WHITE, "leg." + side, seg=14)
+                torus(p, (ank.x, 0, 0.24), 0.08, 0.008, WHITE, "shin." + side, seg=16, sides=6)
+                ellipsoid(p, foot_c, (0.074, 0.12, 0.048), WHITE, "foot." + side, seg=16, rings=10)
+                superquad(p, foot_c + Vector((0, 0, -0.028)), (0.076, 0.122, 0.016), SOLE, "foot." + side, tint=False, e=0.5)
+            elif name == "feet_szandal":
+                tube(p, [Vector((ank.x, 0.0, 0.03)), Vector((ank.x, 0, 0.1)), Vector((ank.x, 0, 0.16))], 0.058, 0.06, SOCK, "leg." + side, tint=False, seg=12)
+                torus(p, (ank.x, 0, 0.16), 0.06, 0.007, (0.7, 0.2, 0.2), "shin." + side, tint=False, seg=14, sides=6)
+                ellipsoid(p, foot_c + Vector((0, -0.005, 0.0)), (0.062, 0.105, 0.04), SOCK, "foot." + side, tint=False, seg=14, rings=8)
+                superquad(p, foot_c + Vector((0, -0.005, -0.03)), (0.07, 0.122, 0.013), WHITE, "foot." + side, e=0.5)
+                for k, yy in enumerate((-0.07, -0.015)):
+                    torus(p, foot_c + Vector((0, yy, -0.012)), 0.06, 0.01, WHITE, "foot." + side, seg=14, sides=6,
+                          rot=Matrix.Rotation(math.pi / 2, 3, 'Y') @ Matrix.Scale(1.0, 3), arc=math.pi, a0=0.0)
+            else:
+                ellipsoid(p, foot_c, (0.07, 0.115, 0.05), WHITE, "foot." + side, seg=16, rings=10)
+                superquad(p, foot_c + Vector((0, 0, -0.03)), (0.073, 0.118, 0.016), (0.9, 0.9, 0.88), "foot." + side, tint=False, e=0.5)
+                for k in range(3):
+                    yy = -0.05 + 0.025 * k
+                    tube(p, [foot_c + Vector((-0.025, yy, 0.044 - 0.004 * k)), foot_c + Vector((0.025, yy, 0.044 - 0.004 * k))],
+                         0.005, 0.005, (0.9, 0.9, 0.88), "foot." + side, tint=False, seg=6)
+
+
+def build_accessories():
+    p = new("acc_szemuveg")
+    for sx in (1, -1):
+        ec = eye_centre(sx)
+        c = ec + Vector((0, -0.062, 0.0))
+        torus(p, c, 0.066, 0.0065, DARK, "head", tint=False, seg=24, sides=6, rot=Matrix.Rotation(math.pi / 2, 3, 'X'))
+        ear = Vector((sx * (body_r(1.03) + 0.005), 0.0, 1.035))
+        tube(p, [c + Vector((sx * 0.066, 0, 0)), Vector((sx * (body_r(1.05) + 0.01), front_y(1.05, sx * 0.17) + 0.04, 1.05)), ear],
+             0.005, 0.005, DARK, "head", tint=False, seg=6)
+    a, b = eye_centre(1) + Vector((-0.066, -0.062, 0.01)), eye_centre(-1) + Vector((0.066, -0.062, 0.01))
+    tube(p, [a, (a + b) / 2 + Vector((0, -0.004, 0.01)), b], 0.005, 0.005, DARK, "head", tint=False, seg=6)
+    p = new("acc_hatizsak")
+    z = 0.66
+    yb = -front_y(z) + 0.06
+    superquad(p, (0, yb, z), (0.17, 0.075, 0.2), (0.22, 0.3, 0.16), "spine", tint=False, e=0.45)
+    superquad(p, (0, yb + 0.07, z - 0.06), (0.12, 0.03, 0.09), (0.18, 0.25, 0.13), "spine", tint=False, e=0.45)
+    tube(p, [(0, yb - 0.02, z + 0.2), (0, yb, z + 0.24), (0, yb + 0.02, z + 0.2)], 0.012, 0.012, (0.1, 0.1, 0.1), "spine", tint=False, seg=6)
+    for sx in (1, -1):
+        pts = [surf(z + 0.18, math.pi - sx * 0.5, 0.03)]
+        for k in range(1, 6):
+            t = k / 5
+            ang = math.pi - sx * (0.5 + 2.1 * t)
+            pts.append(surf(z + 0.18 - 0.36 * t + 0.08 * math.sin(math.pi * t), ang, 0.03))
+        tube(p, pts, 0.014, 0.014, (0.1, 0.1, 0.1), "spine", tint=False, seg=6, caps=False)
+    p = new("acc_sal")
+    rows = []
+    for j in range(5):
+        z = 0.8 + 0.018 * j
+        row = []
+        for i in range(41):
+            ang = TAU * i / 40
+            off = 0.035 + 0.012 * math.sin(math.pi * j / 4)
+            row.append(surf(z, ang, off))
+        rows.append(row)
+    cols = lambda q: (0.7, 0.08, 0.08) if int((q.z - 0.79) / 0.016) % 2 == 0 else (0.9, 0.88, 0.82)
+    p.add_grid(rows, cols, "spine", tint=False)
+    # knot at the front, two knitted tails hanging over the chest, cream fringe at the ends
+    red, cream = (0.7, 0.08, 0.08), (0.9, 0.88, 0.82)
+    stripe = lambda q: red if int((0.84 - q.z) / 0.035) % 3 != 2 else cream
+    knot_c = surf(0.805, 0.42, 0.05)
+    superquad(p, tuple(knot_c), (0.034, 0.026, 0.03), red, "spine", tint=False, e=0.6, seg=12, rings=8)
+    for ang0, z_end, lean in ((0.36, 0.6, -0.06), (0.52, 0.645, 0.08)):
+        pts = []
+        n = 8
+        for k in range(n + 1):
+            t = k / n
+            z = 0.8 - (0.8 - z_end) * t
+            ang = ang0 + lean * t
+            pts.append(surf(z, ang, 0.032 + 0.006 * math.sin(math.pi * t)))
+        wide = lambda t, a0=ang0, l=lean: (math.cos(a0 + l * t), math.sin(a0 + l * t) * FLAT, 0.0)
+        ribbon(p, pts, lambda t: 0.03 + 0.004 * t, 0.007, wide, stripe, "spine", tint=False)
+        end = pts[-1]
+        wv = Vector(wide(1.0)).normalized()
+        for f in range(5):
+            o = end + wv * (-0.026 + 0.013 * f)
+            tube(p, [o, o + Vector((0.0, -0.004, -0.022))], 0.0035, 0.0025, cream, "spine", tint=False, seg=5)
+
+
+# --- make Blender objects -----------------------------------------------------------------
+def make_armature():
+    arm_data = bpy.data.armatures.new("Rig")
+    arm = bpy.data.objects.new("Rig", arm_data)
+    bpy.context.scene.collection.objects.link(arm)
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode='EDIT')
+    eb = arm_data.edit_bones
+    for name, (h, t, parent) in BONES.items():
+        b = eb.new(name)
+        b.head = Vector(h)
+        b.tail = Vector(t)
+        d = (b.tail - b.head).normalized()
+        # keep local X = world X so animation rotations stay readable
+        if d.z > 0.7:
+            b.align_roll(Vector((0, -1, 0)))
+        elif d.z < -0.3:
+            b.align_roll(Vector((0, 1, 0)))
+        else:
+            b.align_roll(Vector((0, 0, 1)))
+        b.use_deform = True
+    for name, (h, t, parent) in BONES.items():
+        if parent:
+            eb[name].parent = eb[parent]
+            eb[name].use_connect = False
+    bpy.ops.object.mode_set(mode='OBJECT')
+    return arm
+
+
+def make_objects(arm):
+    for part in parts:
+        me = bpy.data.meshes.new(part.name)
+        me.from_pydata([tuple(v) for v in part.v], [], part.f)
+        me.update()
+        col = me.color_attributes.new(name="Col", type='FLOAT_COLOR', domain='POINT')
+        for i, c in enumerate(part.col):
+            col.data[i].color = c
+        me.color_attributes.active_color = col
+        uv = me.uv_layers.new(name="UVMap")
+        for loop in me.loops:
+            uv.data[loop.index].uv = part.uv[loop.vertex_index]
+        for poly in me.polygons:
+            poly.use_smooth = True
+        ob = bpy.data.objects.new(part.name, me)
+        bpy.context.scene.collection.objects.link(ob)
+        groups = {}
+        for i, w in enumerate(part.w):
+            for bn, val in w.items():
+                if bn not in groups:
+                    groups[bn] = ob.vertex_groups.new(name=bn)
+                groups[bn].add([i], val, 'REPLACE')
+        ob.parent = arm
+        mod = ob.modifiers.new("Armature", 'ARMATURE')
+        mod.object = arm
+        # merge duplicate seam vertices so normals are smooth across them
+        bpy.context.view_layer.objects.active = ob
+        ob.select_set(True)
+        bpy.ops.object.mode_set(mode='EDIT')
+        bpy.ops.mesh.select_all(action='SELECT')
+        bpy.ops.mesh.remove_doubles(threshold=0.0004)
+        bpy.ops.mesh.normals_make_consistent(inside=False)
+        bpy.ops.object.mode_set(mode='OBJECT')
+        ob.select_set(False)
+
+
+# --- animation ----------------------------------------------------------------------------
+FPS = 30
+
+
+def pose_key(arm, frame, pose):
+    """pose: {bone: (rx, ry, rz)} or {bone: {'rot': (...), 'loc': (...)}}"""
+    for pb in arm.pose.bones:
+        if pb.name == "lid":
+            continue      # the game blinks with this bone
+        spec = pose.get(pb.name, None)
+        rot = (0.0, 0.0, 0.0)
+        loc = (0.0, 0.0, 0.0)
+        if isinstance(spec, dict):
+            rot = spec.get("rot", rot)
+            loc = spec.get("loc", loc)
+        elif spec is not None:
+            rot = spec
+        pb.rotation_mode = 'XYZ'
+        pb.rotation_euler = Euler(rot, 'XYZ')
+        pb.location = Vector(loc)
+        pb.keyframe_insert("rotation_euler", frame=frame)
+        pb.keyframe_insert("location", frame=frame)
+
+
+def make_action(arm, name, frames, fn, loop=True):
+    act = bpy.data.actions.new(name)
+    act.use_fake_user = True
+    arm.animation_data.action = act
+    for f in range(0, frames + 1, 2 if frames > 24 else 1):
+        k = f / frames
+        pose_key(arm, f, fn(k))
+    if (frames % 2) and frames > 24:
+        pose_key(arm, frames, fn(1.0))
+    for fc in act.fcurves:
+        for kp in fc.keyframe_points:
+            kp.interpolation = 'LINEAR' if loop else 'BEZIER'
+    return act
+
+
+S = math.sin
+C = math.cos
+
+
+def walk_pose(k, amp=1.0, lean=0.06, bob=0.022, crouch=0.0):
+    a = TAU * k
+    sw = 0.5 * amp
+    p = {
+        "hips": {"rot": (0.0, 0.07 * amp * S(a), 0.05 * amp * S(a)), "loc": (0.0, -crouch + bob * abs(S(a)) - bob * 0.5, 0.0)},
+        "spine": (lean + 0.03 * S(2 * a), -0.06 * amp * S(a), -0.04 * amp * S(a)),
+        "head": (-lean * 0.5 + 0.02 * S(2 * a + 0.6), 0.0, 0.0),
+        "thigh.L": (-sw * S(a) - crouch * 4.5, 0, 0),
+        "thigh.R": (sw * S(a) - crouch * 4.5, 0, 0),
+        "shin.L": (max(0.0, 0.85 * amp * S(a + 1.4)) + crouch * 8.5, 0, 0),
+        "shin.R": (max(0.0, 0.85 * amp * S(a + 1.4 + math.pi)) + crouch * 8.5, 0, 0),
+        "foot.L": (0.25 * amp * S(a + 0.4) - crouch * 4.0, 0, 0),
+        "foot.R": (-0.25 * amp * S(a + 0.4) - crouch * 4.0, 0, 0),
+        "upper_arm.L": (0.38 * amp * S(a), 0, -0.12),
+        "upper_arm.R": (-0.38 * amp * S(a), 0, 0.12),
+        "forearm.L": (-0.35 - 0.2 * amp * max(0.0, -S(a)), 0, 0),
+        "forearm.R": (-0.35 - 0.2 * amp * max(0.0, S(a)), 0, 0),
+    }
+    return p
+
+
+def idle_pose(k):
+    a = TAU * k
+    return {
+        "hips": {"rot": (0, 0, 0.012 * S(a)), "loc": (0, 0.004 * S(2 * a), 0)},
+        "spine": (0.025 * S(a) + 0.02, 0.0, 0.0),
+        "head": (-0.02 * S(a + 0.8), 0.03 * S(a * 1.0), 0.0),
+        "upper_arm.L": (0.04 * S(a + 0.3), 0, -0.1),
+        "upper_arm.R": (0.04 * S(a + 0.5), 0, 0.1),
+        "forearm.L": (-0.25 - 0.05 * S(a), 0, 0),
+        "forearm.R": (-0.25 - 0.05 * S(a + 0.4), 0, 0),
+    }
+
+
+def crouch_idle(k):
+    a = TAU * k
+    c = 0.11
+    return {
+        "hips": {"rot": (0, 0, 0.01 * S(a)), "loc": (0, -c, 0)},
+        "spine": (0.42 + 0.02 * S(a), 0, 0),
+        "head": (-0.25, 0.04 * S(a), 0),
+        "thigh.L": (-1.05, 0, -0.12),
+        "thigh.R": (-1.05, 0, 0.12),
+        "shin.L": (1.85, 0, 0),
+        "shin.R": (1.85, 0, 0),
+        "foot.L": (-0.8, 0, 0),
+        "foot.R": (-0.8, 0, 0),
+        "upper_arm.L": (-0.35, 0, -0.15),
+        "upper_arm.R": (-0.35, 0, 0.15),
+        "forearm.L": (-0.6, 0, 0),
+        "forearm.R": (-0.6, 0, 0),
+    }
+
+
+def crouch_walk(k):
+    p = crouch_idle(k)
+    a = TAU * k
+    p["thigh.L"] = (-1.05 - 0.28 * S(a), 0, -0.12)
+    p["thigh.R"] = (-1.05 + 0.28 * S(a), 0, 0.12)
+    p["shin.L"] = (1.85 + 0.25 * max(0.0, S(a + 1.2)), 0, 0)
+    p["shin.R"] = (1.85 + 0.25 * max(0.0, -S(a + 1.2)), 0, 0)
+    p["hips"] = {"rot": (0, 0.05 * S(a), 0.05 * S(a)), "loc": (0, -0.11 + 0.01 * abs(S(a)), 0)}
+    return p
+
+
+def pick_pose(k):
+    # bend down, reach with the right hand, come back up
+    e = S(math.pi * min(1.0, k * 1.15)) ** 0.8
+    return {
+        "hips": {"rot": (0, 0, 0), "loc": (0, -0.05 * e, 0)},
+        "spine": (0.75 * e, 0, 0),
+        "head": (0.25 * e, 0, 0),
+        "thigh.L": (-0.45 * e, 0, 0),
+        "thigh.R": (-0.45 * e, 0, 0),
+        "shin.L": (0.8 * e, 0, 0),
+        "shin.R": (0.8 * e, 0, 0),
+        "foot.L": (-0.35 * e, 0, 0),
+        "foot.R": (-0.35 * e, 0, 0),
+        "upper_arm.R": (-1.1 * e, 0, 0.15),
+        "forearm.R": (-0.25 * e, 0, 0),
+        "upper_arm.L": (-0.2 * e, 0, -0.15),
+        "forearm.L": (-0.4, 0, 0),
+    }
+
+
+def inspect_pose(k):
+    a = TAU * k
+    return {
+        "spine": (0.08, 0, 0),
+        "head": (0.32 + 0.02 * S(a), 0.04 * S(a), 0),
+        "upper_arm.R": (-0.95, 0, 0.35),
+        "forearm.R": (-1.35 + 0.05 * S(a), 0, 0.0),
+        "hand.R": (0.3, 0, 0),
+        "upper_arm.L": (-0.85, 0, -0.35),
+        "forearm.L": (-1.3 + 0.05 * S(a + 1), 0, 0.0),
+        "hand.L": (0.3, 0, 0),
+    }
+
+
+def wave_pose(k):
+    a = TAU * k * 3
+    up = min(1.0, k * 6.0) * min(1.0, (1.0 - k) * 6.0)
+    return {
+        "spine": (0.0, 0.0, -0.05 * up),
+        "head": (-0.08 * up, 0.0, 0.08 * up),
+        "upper_arm.R": (-0.2 * up, 0, (2.6) * up),
+        "forearm.R": (-0.6 * up + 0.0, 0.0, 0.45 * S(a) * up),
+        "upper_arm.L": (0.04, 0, -0.1),
+        "forearm.L": (-0.25, 0, 0),
+    }
+
+
+def build_actions(arm):
+    arm.animation_data_create()
+    make_action(arm, "idle", 72, idle_pose)
+    make_action(arm, "walk", 26, lambda k: walk_pose(k))
+    make_action(arm, "run", 18, lambda k: walk_pose(k, amp=1.45, lean=0.2, bob=0.035))
+    make_action(arm, "crouch", 72, crouch_idle)
+    make_action(arm, "crouch_walk", 34, crouch_walk)
+    make_action(arm, "pick", 30, pick_pose, loop=False)
+    make_action(arm, "inspect", 60, inspect_pose)
+    make_action(arm, "wave", 48, wave_pose, loop=False)
+    arm.animation_data.action = bpy.data.actions["idle"]
+
+
+def main():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.context.scene.render.fps = FPS
+    build_body()
+    build_noses()
+    build_mouths()
+    build_brows()
+    build_facial_hair()
+    build_hair()
+    build_hats()
+    build_tops()
+    build_bottoms()
+    build_feet()
+    build_accessories()
+    arm = make_armature()
+    make_objects(arm)
+    build_actions(arm)
+    total = sum(len(p.v) for p in parts)
+    print("parts:", len(parts), "verts:", total)
+    bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', export_colors=True, export_animations=True,
+                              export_animation_mode='ACTIONS', export_force_sampling=True, export_skins=True,
+                              export_morph=False, export_apply=False, export_yup=True, export_def_bones=False,
+                              export_optimize_animation_size=False)
+    print("exported", OUT)
+
+
+main()

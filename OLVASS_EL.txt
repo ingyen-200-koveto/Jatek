@@ -1,0 +1,55 @@
+CSIGASZEDŐ – teszt verzió 0.3
+==============================
+
+Indítás: Csigaszedo.exe (Windows 10/11, 64 bit). Nem kell telepíteni.
+Ha a Windows SmartScreen szól: "További információ" -> "Futtatás mindenképp".
+(Aláíratlan teszt exe, ezért szól. Steamről indítva ilyen nem lesz.)
+
+MIRŐL SZÓL
+----------
+Tavaszi eső után, alkonytól éjjel egyig csigát szedtek az erdőszélen egy falu
+mellett, egyedül vagy max. 4 fős csapatban. A római csigát (nagy, barna házas)
+vödörbe szeditek, a kicsiket visszateszitek, és az út mellett álló furgonnál a
+felvásárlónak adjátok le a zsákmányt.
+
+Szabályok (a valódi magyar rendelet alapján, 19/2006 KvVM):
+ * csak római csiga (Helix pomatia) szedhető,
+ * csak 30 mm-es vagy nagyobb ház – ezt a 30 mm-es gyűrűvel lehet lemérni,
+ * a sárga-csíkos ligeti csigát a felvásárló nem veszi át, levonás jár érte,
+ * vigyázz, hova lépsz: a rálépett csiga elvész, és a feladatot is elrontja.
+
+IRÁNYÍTÁS
+---------
+ WASD / bal kar ............ séta
+ egér / jobb kar ........... nézelődés
+ E / bal klikk / A ......... csiga felvétele, vödörbe tevés, leadás a furgonnál
+ Q / B ..................... csiga visszatétele
+ R / jobb klikk / X ........ gyűrűs mérés (30 mm)
+ F / Y ..................... fejlámpa
+ Ctrl / C / bal kar nyomás . óvatos lépés (így nem lépsz rá csigára)
+ Shift / LB ................ futás (a csigák behúzódnak, többet tapossz el)
+ G / RB .................... integetés
+ Esc / Start ............... szünet
+
+KÖZÖS JÁTÉK (CO-OP)
+-------------------
+ * Ebben a teszt verzióban helyi hálón / IP-címmel megy:
+   - egyikőtök "Csapat indítása" -> a csapat-képernyőn látszik a címe,
+   - a többiek "Csatlakozás" -> beírják a címet -> "Csatlakozás".
+   - Interneten át a házigazdának a 24567-es UDP portot ki kell nyitnia a
+     routeren (vagy pl. Radmin VPN / ZeroTier is jó).
+ * A Steames verzióban ugyanez Steam-meghívóval megy, port nélkül
+   (Steam lobby + "Barát meghívása"). Ehhez kell majd a Steam App ID.
+
+KARAKTER
+--------
+Főmenü -> "Karakter": név, bőrszín, haj és hajszín, szem, orr, száj,
+szemöldök, arcszőrzet, kalap, felső, nadrág, lábbeli (mind külön színnel) és
+kiegészítő. A "Véletlen" gomb dob egy újat. A többiek így látnak téged.
+
+MENTÉS
+------
+A játék magától ment minden éjszaka végén:
+ %APPDATA%\Godot\app_userdata\Csigaszedő\save.json
+
+Visszajelzést, hibát írj meg nekem, és javítom.

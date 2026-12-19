@@ -1,0 +1,1259 @@
+class_name World
+extends Node3D
+## The forest-edge meadow by the road: terrain, plants, props, sky, light, rain,
+## and the queries the game needs (ground height, surface, where snails live).
+
+const PLAY := Rect2(-46.0, -32.0, 92.0, 63.0)        # walkable area (x, z)
+const INNER := Rect2(-58.0, -44.0, 116.0, 88.0)       # detailed terrain
+const STEP := 0.5
+const ROAD_Z := 30.0
+const DITCH_Z := 23.4
+const PAD := Rect2(1.0, 21.0, 13.0, 6.5)              # gravel pull-off where the buyer parks
+const VAN_POS := Vector3(7.5, 0.0, 25.6)
+const SCALE_POS := Vector3(5.2, 0.0, 23.4)
+const SPAWN := Vector3(4.0, 0.0, 21.0)
+const WELL_POS := Vector3(-27.0, 0.0, 5.0)
+const CROSS_POS := Vector3(-20.5, 0.0, 25.4)
+const HIVES_POS := Vector3(19.0, 0.0, -9.0)
+const STAND_POS := Vector3(33.0, 0.0, -14.5)
+const TUB_POS := Vector3(25.0, 0.0, 9.0)
+const TRACK := [Vector2(-16, 34), Vector2(-16.5, 22), Vector2(-14.5, 10), Vector2(-17.5, -2), Vector2(-21, -12), Vector2(-23, -24), Vector2(-24, -40)]
+
+var rng := RandomNumberGenerator.new()
+var env: Environment
+var sky_mat: ShaderMaterial
+var sun: DirectionalLight3D
+var moon: DirectionalLight3D
+var cam_attr: CameraAttributesPractical
+var rain_fx: GPUParticles3D
+var fireflies: GPUParticles3D
+var _noise: FastNoiseLite
+var _noise2: FastNoiseLite
+var _heights := PackedFloat32Array()
+var _hw := 0
+var _hd := 0
+var _blockers: Array = []          # [Vector2 centre, radius] for placing things
+var _habitat: Array = []           # [Vector2 centre, radius, weight] spots snails like
+var _trail_mm: MultiMesh
+var _trail_i := 0
+var _splat_mm: MultiMesh
+var _splat_i := 0
+var _flash := 0.0
+var _flash_t := 0.0
+var _time_k := 0.0
+var _rain := 0.0
+var _night_n := 1
+const TRAIL_MAX := 6000
+const SPLAT_MAX := 160
+
+func build(seed_v := 2026) -> void:
+	rng.seed = seed_v
+	_noise = FastNoiseLite.new()
+	_noise.seed = 11
+	_noise.frequency = 0.025
+	_noise.fractal_octaves = 3
+	_noise2 = FastNoiseLite.new()
+	_noise2.seed = 23
+	_noise2.frequency = 0.11
+	_environment()
+	_terrain()
+	_far_terrain()
+	_props()
+	_trees()
+	_plants()
+	_grass()
+	_bounds()
+	_effects()
+	set_time(0.0)
+	set_rain(0.4)
+
+# --- shape of the land ----------------------------------------------------------------------
+
+func forest_edge(x: float) -> float:
+	return -12.5 + 2.6 * sin(x * 0.083) + 1.6 * sin(x * 0.21 + 1.0)
+
+func _track_dist(x: float, z: float) -> float:
+	var best := 999.0
+	var p := Vector2(x, z)
+	for i in TRACK.size() - 1:
+		var a: Vector2 = TRACK[i]
+		var b: Vector2 = TRACK[i + 1]
+		var ab := b - a
+		var t := clampf((p - a).dot(ab) / ab.length_squared(), 0.0, 1.0)
+		best = minf(best, p.distance_to(a + ab * t))
+	return best
+
+func height(x: float, z: float) -> float:
+	var h := 0.38 * _noise.get_noise_2d(x, z) + 0.1 * _noise2.get_noise_2d(x, z)
+	h += clampf((-z - 4.0) * 0.035, -0.25, 1.6)
+	# far surroundings rise into hills
+	var out := maxf(maxf(absf(x) - 55.0, -z - 45.0), 0.0)
+	h += pow(out / 40.0, 1.6) * 9.0 * (0.6 + 0.4 * _noise.get_noise_2d(x * 0.4, z * 0.4))
+	if z > 45.0:
+		h += (z - 45.0) * 0.015 * (1.0 + _noise.get_noise_2d(x * 0.2, z * 0.2))
+	# the ditch along the road, filled in where the buyer's pull-off crosses it
+	var pad_k := _pad_k(x, z)
+	h -= 0.55 * exp(-pow((z - DITCH_Z) / 1.15, 2.0)) * (1.0 - pad_k)
+	# dirt track: slightly sunk, with two ruts
+	var td := _track_dist(x, z)
+	if td < 2.0:
+		h -= 0.06 * (1.0 - td / 2.0) + 0.04 * exp(-pow((td - 0.65) / 0.16, 2.0))
+	# road and gravel pad are level
+	var road_k := smoothstep(25.8, 27.0, z) * (1.0 - smoothstep(33.2, 34.6, z))
+	var road_h := 0.18 - 0.03 * pow((z - ROAD_Z) / 3.0, 2.0)
+	h = lerpf(h, road_h, road_k)
+	h = lerpf(h, 0.12, pad_k * (1.0 - road_k))
+	return h
+
+func _pad_k(x: float, z: float) -> float:
+	var kx := smoothstep(PAD.position.x - 1.5, PAD.position.x, x) * (1.0 - smoothstep(PAD.end.x, PAD.end.x + 1.5, x))
+	var kz := smoothstep(PAD.position.y - 1.5, PAD.position.y, z)
+	return kx * kz
+
+## Ground mix at a point: r mud, g grass, b leaf litter, a road; and puddle (0..1).
+func surface_mix(x: float, z: float) -> Array:
+	var mud := 0.0
+	var grass := 1.0
+	var leaves := 0.0
+	var road := 0.0
+	var puddle := 0.0
+	var n := _noise2.get_noise_2d(x * 2.3, z * 2.3)
+	var edge := forest_edge(x)
+	var fk := smoothstep(edge + 2.5, edge - 3.0, z)
+	leaves = fk
+	grass = 1.0 - fk * 0.85
+	mud += smoothstep(0.35, 0.7, n) * 0.6 * (1.0 - fk)
+	var td := _track_dist(x, z)
+	if td < 2.2:
+		var rut := exp(-pow((td - 0.65) / 0.3, 2.0))
+		mud += (1.0 - td / 2.2) * 0.8 + rut
+		grass *= 0.2 + 0.8 * smoothstep(0.2, 0.0, rut) * 0.0 + td / 2.2 * 0.6
+		puddle = maxf(puddle, rut * smoothstep(-0.2, 0.4, _noise.get_noise_2d(x * 3.0, z * 3.0)))
+	var dk := exp(-pow((z - DITCH_Z) / 0.9, 2.0))
+	mud += dk * 0.7
+	puddle = maxf(puddle, dk * smoothstep(0.0, 0.5, _noise.get_noise_2d(x * 1.5, z)) * (1.0 - _pad_k(x, z)))
+	var pk := _pad_k(x, z)
+	if pk > 0.0:
+		mud += pk * 1.2
+		road += pk * 0.6
+		grass *= 1.0 - pk
+		puddle = maxf(puddle, pk * smoothstep(0.2, 0.6, _noise.get_noise_2d(x * 2.0, z * 2.0)))
+	var rk := smoothstep(26.2, 27.0, z) * (1.0 - smoothstep(33.4, 34.2, z))
+	road = maxf(road, rk)
+	if rk > 0.0:
+		grass *= 1.0 - rk
+		mud *= 1.0 - rk
+		leaves *= 1.0 - rk
+	# trampled ring around the well and the van
+	var wd := Vector2(x, z).distance_to(Vector2(WELL_POS.x, WELL_POS.z))
+	if wd < 3.5:
+		mud += (1.0 - wd / 3.5) * 0.9
+		puddle = maxf(puddle, smoothstep(2.0, 0.8, wd) * 0.7)
+	return [maxf(mud, 0.0), maxf(grass, 0.0), maxf(leaves, 0.0), road, puddle]
+
+func ground_y(x: float, z: float) -> float:
+	var fx := (x - INNER.position.x) / STEP
+	var fz := (z - INNER.position.y) / STEP
+	if fx < 0.0 or fz < 0.0 or fx >= _hw - 1 or fz >= _hd - 1:
+		return height(x, z)
+	var ix := int(fx)
+	var iz := int(fz)
+	var tx := fx - ix
+	var tz := fz - iz
+	var h00 := _heights[iz * _hw + ix]
+	var h10 := _heights[iz * _hw + ix + 1]
+	var h01 := _heights[(iz + 1) * _hw + ix]
+	var h11 := _heights[(iz + 1) * _hw + ix + 1]
+	# same split as the mesh triangles
+	if tx + tz <= 1.0:
+		return h00 + (h10 - h00) * tx + (h01 - h00) * tz
+	return h11 + (h01 - h11) * (1.0 - tx) + (h10 - h11) * (1.0 - tz)
+
+func ground_normal(x: float, z: float) -> Vector3:
+	var e := 0.25
+	var hx := ground_y(x + e, z) - ground_y(x - e, z)
+	var hz := ground_y(x, z + e) - ground_y(x, z - e)
+	return Vector3(-hx, 2.0 * e, -hz).normalized()
+
+## "mud", "road", "leaves" or "grass", for footsteps and speed.
+func surface(x: float, z: float) -> String:
+	var m := surface_mix(x, z)
+	if m[3] > 0.6:
+		return "road"
+	if m[0] > 0.75 or m[4] > 0.5:
+		return "mud"
+	if m[2] > 0.6:
+		return "leaves"
+	return "grass"
+
+func in_play(x: float, z: float) -> bool:
+	return PLAY.has_point(Vector2(x, z))
+
+# --- atmosphere --------------------------------------------------------------------------
+
+func _environment() -> void:
+	env = Environment.new()
+	env.background_mode = Environment.BG_SKY
+	var sky := Sky.new()
+	sky_mat = ShaderMaterial.new()
+	sky_mat.shader = load("res://shaders/sky.gdshader")
+	sky.sky_material = sky_mat
+	sky.radiance_size = Sky.RADIANCE_SIZE_128
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	env.tonemap_mode = Environment.TONE_MAPPER_AGX
+	env.tonemap_exposure = 1.0
+	env.ssao_enabled = true
+	env.ssao_radius = 0.6
+	env.ssao_intensity = 1.4
+	env.ssao_detail = 0.2
+	env.ssao_sharpness = 0.7
+	env.ssao_light_affect = 0.2
+	env.glow_enabled = true
+	env.glow_intensity = 0.7
+	env.glow_strength = 1.0
+	env.glow_bloom = 0.06
+	env.glow_hdr_threshold = 0.85
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
+	env.set_glow_level(1, 0.6)
+	env.set_glow_level(3, 1.0)
+	env.set_glow_level(5, 0.8)
+	env.fog_enabled = true
+	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
+	env.fog_density = 0.003
+	env.fog_aerial_perspective = 0.35
+	env.fog_sky_affect = 0.25
+	env.volumetric_fog_enabled = true
+	env.volumetric_fog_density = 0.004
+	env.volumetric_fog_anisotropy = 0.55
+	env.volumetric_fog_length = 70.0
+	env.volumetric_fog_ambient_inject = 0.35
+	env.volumetric_fog_sky_affect = 0.0
+	env.adjustment_enabled = true
+	env.adjustment_saturation = 1.22
+	env.adjustment_contrast = 1.06
+	var we := WorldEnvironment.new()
+	we.environment = env
+	cam_attr = CameraAttributesPractical.new()
+	cam_attr.dof_blur_far_enabled = true
+	cam_attr.dof_blur_far_distance = 32.0
+	cam_attr.dof_blur_far_transition = 40.0
+	cam_attr.dof_blur_amount = 0.07
+	we.camera_attributes = cam_attr
+	add_child(we)
+	sun = DirectionalLight3D.new()
+	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 60.0
+	# plain filtered shadows: angular-distance (PCSS) ones come out grainy on things close to the eye
+	sun.shadow_blur = 1.2
+	sun.shadow_normal_bias = 1.6
+	sun.light_angular_distance = 0.0
+	sun.light_volumetric_fog_energy = 0.7
+	add_child(sun)
+	moon = DirectionalLight3D.new()
+	moon.light_color = Color(0.55, 0.65, 1.0)
+	moon.light_energy = 0.0
+	moon.rotation = Vector3(deg_to_rad(-40), deg_to_rad(150), 0)
+	moon.shadow_enabled = false
+	moon.light_specular = 0.25
+	moon.light_volumetric_fog_energy = 0.4
+	add_child(moon)
+
+const KEYS := [
+	# k, sun elevation, sun colour, sun energy, ambient colour, ambient energy, zenith, horizon, fog colour, night, exposure
+	[0.0, 13.0, Color(1.0, 0.74, 0.44), 2.8, Color(0.72, 0.66, 0.6), 0.8, Color(0.36, 0.48, 0.7), Color(1.0, 0.72, 0.45), Color(0.95, 0.72, 0.52), 0.0, 1.0],
+	[0.16, 5.0, Color(1.0, 0.56, 0.28), 2.0, Color(0.6, 0.5, 0.52), 0.6, Color(0.26, 0.32, 0.58), Color(1.0, 0.55, 0.32), Color(0.88, 0.55, 0.42), 0.05, 1.05],
+	[0.28, -2.5, Color(0.95, 0.38, 0.25), 0.25, Color(0.32, 0.32, 0.48), 0.42, Color(0.12, 0.16, 0.36), Color(0.6, 0.34, 0.36), Color(0.38, 0.32, 0.45), 0.35, 1.15],
+	[0.42, -9.0, Color(0.6, 0.4, 0.5), 0.0, Color(0.16, 0.2, 0.34), 0.36, Color(0.035, 0.055, 0.13), Color(0.13, 0.13, 0.22), Color(0.12, 0.14, 0.22), 0.85, 1.3],
+	[1.0, -16.0, Color(0.5, 0.5, 0.6), 0.0, Color(0.12, 0.15, 0.27), 0.33, Color(0.015, 0.022, 0.055), Color(0.06, 0.07, 0.12), Color(0.07, 0.08, 0.14), 1.0, 1.35],
+]
+
+## k: how far into the outing (0 = golden dusk, 1 = deep night).
+func set_time(k: float) -> void:
+	_time_k = clampf(k, 0.0, 1.0)
+	var a: Array = KEYS[0]
+	var b: Array = KEYS[KEYS.size() - 1]
+	for i in KEYS.size() - 1:
+		if _time_k >= KEYS[i][0] and _time_k <= KEYS[i + 1][0]:
+			a = KEYS[i]
+			b = KEYS[i + 1]
+			break
+	var t: float = 0.0 if b[0] == a[0] else (_time_k - a[0]) / (b[0] - a[0])
+	t = t * t * (3.0 - 2.0 * t)
+	var elev: float = lerpf(a[1], b[1], t)
+	var overcast := clampf(_rain * 1.1, 0.0, 0.85)
+	sun.rotation = Vector3(deg_to_rad(-elev), deg_to_rad(-78.0), 0)
+	sun.light_color = (a[2] as Color).lerp(b[2], t)
+	sun.light_energy = lerpf(a[3], b[3], t) * (1.0 - overcast * 0.6)
+	sun.visible = sun.light_energy > 0.01
+	env.ambient_light_color = (a[4] as Color).lerp(b[4], t)
+	env.ambient_light_energy = lerpf(a[5], b[5], t)
+	var night: float = lerpf(a[9], b[9], t)
+	moon.light_energy = 0.13 * night * (1.0 - overcast * 0.5)
+	var zen: Color = (a[6] as Color).lerp(b[6], t)
+	var hor: Color = (a[7] as Color).lerp(b[7], t)
+	var grey := Color(0.4, 0.42, 0.46) * (1.0 - night * 0.85)
+	sky_mat.set_shader_parameter("zenith", zen.lerp(grey, overcast * 0.45))
+	sky_mat.set_shader_parameter("horizon", hor.lerp(grey * 1.2, overcast * 0.35))
+	sky_mat.set_shader_parameter("sun_col", sun.light_color)
+	sky_mat.set_shader_parameter("cloud_lit", (a[7] as Color).lerp(b[7], t).lightened(0.2))
+	sky_mat.set_shader_parameter("cloud_dark", zen.lerp(Color(0.2, 0.2, 0.25), 0.5) * (1.0 - night * 0.6))
+	sky_mat.set_shader_parameter("night", night)
+	sky_mat.set_shader_parameter("ground_col", hor * 0.15)
+	var fog: Color = (a[8] as Color).lerp(b[8], t)
+	env.fog_light_color = fog
+	env.fog_density = 0.0018 + 0.0035 * _rain + 0.002 * night
+	env.volumetric_fog_albedo = fog.lerp(Color(0.8, 0.82, 0.86), 0.5)
+	env.volumetric_fog_emission = fog * 0.06
+	env.volumetric_fog_density = 0.0025 + 0.004 * _rain + 0.004 * night
+	env.tonemap_exposure = lerpf(a[10], b[10], t)
+	cam_attr.dof_blur_far_distance = lerpf(32.0, 18.0, night)
+
+func night_factor() -> float:
+	return clampf((_time_k - 0.2) / 0.25, 0.0, 1.0)
+
+func set_rain(r: float) -> void:
+	_rain = clampf(r, 0.0, 1.0)
+	RenderingServer.global_shader_parameter_set("rain_amount", clampf(0.35 + _rain, 0.0, 1.0))
+	RenderingServer.global_shader_parameter_set("wind_strength", 0.35 + _rain * 0.6)
+	if rain_fx:
+		rain_fx.amount_ratio = clampf(_rain * 1.1 - 0.08, 0.0, 1.0)
+		rain_fx.emitting = rain_fx.amount_ratio > 0.01
+	sky_mat.set_shader_parameter("cloud_cover", 0.35 + _rain * 0.55)
+	set_time(_time_k)
+
+func set_season_night(n: int) -> void:
+	_night_n = n
+	if fireflies:
+		fireflies.emitting = n >= 14
+
+func lightning() -> void:
+	_flash = 1.0
+	_flash_t = 0.0
+
+func set_players(positions: Array) -> void:
+	for i in 4:
+		var v := Vector4(0, -100, 0, 0)
+		if i < positions.size():
+			var p: Vector3 = positions[i]
+			v = Vector4(p.x, p.y, p.z, 1)
+		RenderingServer.global_shader_parameter_set("pp%d" % i, v)
+
+func follow(cam_pos: Vector3) -> void:
+	if rain_fx:
+		rain_fx.global_position = cam_pos + Vector3(0, 9, 0)
+	if fireflies:
+		fireflies.global_position = cam_pos
+
+func _process(dt: float) -> void:
+	if _flash > 0.0:
+		_flash_t += dt
+		var f := 0.0
+		if _flash_t < 0.08 or (_flash_t > 0.18 and _flash_t < 0.26):
+			f = 1.0
+		elif _flash_t < 0.7:
+			f = 0.3 * (1.0 - _flash_t / 0.7)
+		else:
+			_flash = 0.0
+		sky_mat.set_shader_parameter("flash", f)
+		moon.light_energy = 0.13 * night_factor() + f * 2.5
+
+# --- terrain -------------------------------------------------------------------------------
+
+func _terrain() -> void:
+	_hw = int(INNER.size.x / STEP) + 1
+	_hd = int(INNER.size.y / STEP) + 1
+	_heights.resize(_hw * _hd)
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	var cols := PackedColorArray()
+	var uv2 := PackedVector2Array()
+	verts.resize(_hw * _hd)
+	norms.resize(_hw * _hd)
+	cols.resize(_hw * _hd)
+	uv2.resize(_hw * _hd)
+	for j in _hd:
+		var z := INNER.position.y + j * STEP
+		for i in _hw:
+			var x := INNER.position.x + i * STEP
+			var h := height(x, z)
+			_heights[j * _hw + i] = h
+			verts[j * _hw + i] = Vector3(x, h, z)
+			var m := surface_mix(x, z)
+			cols[j * _hw + i] = Color(m[0], m[1], m[2], m[3])
+			uv2[j * _hw + i] = Vector2(m[4], 0)
+	for j in _hd:
+		for i in _hw:
+			var hl := _heights[j * _hw + maxi(i - 1, 0)]
+			var hr := _heights[j * _hw + mini(i + 1, _hw - 1)]
+			var hd := _heights[maxi(j - 1, 0) * _hw + i]
+			var hu := _heights[mini(j + 1, _hd - 1) * _hw + i]
+			norms[j * _hw + i] = Vector3(hl - hr, 2.0 * STEP, hd - hu).normalized()
+	var idx := PackedInt32Array()
+	idx.resize((_hw - 1) * (_hd - 1) * 6)
+	var k := 0
+	for j in _hd - 1:
+		for i in _hw - 1:
+			var a := j * _hw + i
+			idx[k] = a
+			idx[k + 1] = a + 1
+			idx[k + 2] = a + _hw
+			idx[k + 3] = a + 1
+			idx[k + 4] = a + _hw + 1
+			idx[k + 5] = a + _hw
+			k += 6
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = norms
+	arrays[Mesh.ARRAY_COLOR] = cols
+	arrays[Mesh.ARRAY_TEX_UV2] = uv2
+	arrays[Mesh.ARRAY_INDEX] = idx
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var gm := ShaderMaterial.new()
+	gm.shader = load("res://shaders/ground.gdshader")
+	var g := MeshLib.mi(mesh, gm, Vector3.ZERO, Vector3.ZERO, false)
+	add_child(g)
+	# collision: 1 m height field over the detailed area
+	var cw := int(INNER.size.x) + 1
+	var cd := int(INNER.size.y) + 1
+	var data := PackedFloat32Array()
+	data.resize(cw * cd)
+	for j in cd:
+		for i in cw:
+			data[j * cw + i] = _heights[(j * 2) * _hw + i * 2]
+	var shape := HeightMapShape3D.new()
+	shape.map_width = cw
+	shape.map_depth = cd
+	shape.map_data = data
+	var body := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	cs.shape = shape
+	body.add_child(cs)
+	body.position = Vector3(INNER.get_center().x, 0, INNER.get_center().y)
+	add_child(body)
+
+func _far_terrain() -> void:
+	var step := 4.0
+	var x0 := -260.0
+	var z0 := -220.0
+	var nx := 131
+	var nz := 121
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var hv := PackedFloat32Array()
+	hv.resize(nx * nz)
+	for j in nz:
+		for i in nx:
+			hv[j * nx + i] = height(x0 + i * step, z0 + j * step)
+	for j in nz - 1:
+		for i in nx - 1:
+			var cx := x0 + (i + 0.5) * step
+			var cz := z0 + (j + 0.5) * step
+			if INNER.grow(-1.0).has_point(Vector2(cx, cz)):
+				continue
+			var q := [[i, j], [i + 1, j], [i, j + 1], [i + 1, j], [i + 1, j + 1], [i, j + 1]]
+			for c in q:
+				var x: float = x0 + c[0] * step
+				var z: float = z0 + c[1] * step
+				var h := hv[c[1] * nx + c[0]]
+				var hl := hv[c[1] * nx + maxi(c[0] - 1, 0)]
+				var hr := hv[c[1] * nx + mini(c[0] + 1, nx - 1)]
+				var hd := hv[maxi(c[1] - 1, 0) * nx + c[0]]
+				var hu := hv[mini(c[1] + 1, nz - 1) * nx + c[0]]
+				st.set_normal(Vector3(hl - hr, 2.0 * step, hd - hu).normalized())
+				var road := 1.0 if (z > 26.6 and z < 33.6) else 0.0
+				var field := 0.0
+				if z > 40.0:
+					field = 0.5 + 0.5 * sin(x * 0.09 + floor(z / 30.0) * 2.0)
+				st.set_color(Color(0.3 * field, 1.0 - road, 0.6 * (1.0 - field) * float(z < -40.0), road))
+				st.set_uv2(Vector2(0, 0))
+				st.add_vertex(Vector3(x, h - 0.02, z))
+	var gm := ShaderMaterial.new()
+	gm.shader = load("res://shaders/ground.gdshader")
+	add_child(MeshLib.mi(st.commit(), gm, Vector3.ZERO, Vector3.ZERO, false))
+
+func _bounds() -> void:
+	var r := PLAY
+	var h := 6.0
+	MeshLib.static_box(self, Vector3(r.size.x + 2, h, 1), Vector3(r.get_center().x, h / 2, r.position.y - 0.5))
+	MeshLib.static_box(self, Vector3(r.size.x + 2, h, 1), Vector3(r.get_center().x, h / 2, r.end.y + 0.5))
+	MeshLib.static_box(self, Vector3(1, h, r.size.y + 2), Vector3(r.position.x - 0.5, h / 2, r.get_center().y))
+	MeshLib.static_box(self, Vector3(1, h, r.size.y + 2), Vector3(r.end.x + 0.5, h / 2, r.get_center().y))
+
+func _free_spot(p: Vector2, r: float) -> bool:
+	for b in _blockers:
+		if p.distance_to(b[0]) < r + float(b[1]):
+			return false
+	return true
+
+func _block(p: Vector2, r: float) -> void:
+	_blockers.append([p, r])
+
+func _on_ground(n: Node3D, x: float, z: float, yaw := 0.0) -> Node3D:
+	n.position = Vector3(x, ground_y(x, z), z)
+	n.rotation.y = yaw
+	add_child(n)
+	return n
+
+# --- props -----------------------------------------------------------------------------------
+
+func _wood_mat(col := Color(0.42, 0.3, 0.2)) -> Material:
+	return MeshLib.std(col, 0.85)
+
+func _props() -> void:
+	_block(Vector2(VAN_POS.x, VAN_POS.z), 4.5)
+	_block(Vector2(SCALE_POS.x, SCALE_POS.z), 2.0)
+	_block(Vector2(SPAWN.x, SPAWN.z), 1.5)
+	_well()
+	_cross()
+	_hives()
+	_stand()
+	_tub()
+	_logs()
+	_fence()
+	_poles()
+	_sign()
+	_village()
+	_stones()
+
+func _well() -> void:
+	var p := WELL_POS
+	var root := Node3D.new()
+	_on_ground(root, p.x, p.z)
+	_block(Vector2(p.x, p.z), 2.2)
+	var wood := _wood_mat(Color(0.36, 0.27, 0.19))
+	# round curb of stacked planks
+	for i in 3:
+		var t := TorusMesh.new()
+		t.inner_radius = 0.62
+		t.outer_radius = 0.78
+		t.rings = 20
+		t.ring_segments = 6
+		root.add_child(MeshLib.mi(t, wood, Vector3(0, 0.15 + i * 0.2, 0)))
+	var water := MeshLib.cyl(0.62, 0.62, 0.02, MeshLib.std(Color(0.02, 0.03, 0.03), 0.05, 0.0), Vector3(0, 0.3, 0))
+	root.add_child(water)
+	MeshLib.static_cyl(self, 0.8, 1.2, p + Vector3(0, ground_y(p.x, p.z) + 0.6, 0))
+	# forked post and the long sweep with its counterweight
+	var post := Vector3(-2.4, 0, 0.0)
+	root.add_child(MeshLib.cyl(0.13, 0.17, 4.2, wood, post + Vector3(0, 2.1, 0)))
+	root.add_child(MeshLib.cyl(0.07, 0.1, 0.8, wood, post + Vector3(0.18, 4.5, 0), Vector3(0, 0, -0.35)))
+	root.add_child(MeshLib.cyl(0.07, 0.1, 0.8, wood, post + Vector3(-0.18, 4.5, 0), Vector3(0, 0, 0.35)))
+	MeshLib.static_cyl(self, 0.2, 4.0, p + post + Vector3(0, ground_y(p.x, p.z) + 2.0, 0))
+	var pivot := post + Vector3(0, 4.55, 0)
+	var sweep_len := 8.0
+	var ang := 0.42
+	var dir := Vector3(cos(ang), sin(ang), 0)
+	var tip := pivot + dir * (sweep_len * 0.32)
+	var tail := pivot - dir * (sweep_len * 0.68)
+	var sweep := MeshLib.cyl(0.06, 0.1, sweep_len, wood, (tip + tail) / 2, Vector3(0, 0, -PI / 2 + ang))
+	root.add_child(sweep)
+	var weight := MeshLib.box(Vector3(0.5, 0.35, 0.35), MeshLib.std(Color(0.4, 0.38, 0.36), 0.9), tail + Vector3(0.1, -0.2, 0))
+	root.add_child(weight)
+	# the pole and bucket hang over the well
+	var hang := tip
+	var pole_bottom := Vector3(0, 1.1, 0)
+	var pole := MeshLib.cyl(0.035, 0.035, hang.distance_to(pole_bottom), wood, (hang + pole_bottom) / 2, Vector3(0, 0, -atan2(hang.x - pole_bottom.x, hang.y - pole_bottom.y)))
+	root.add_child(pole)
+	var b := MeshLib.bucket(Color(0.32, 0.3, 0.28))
+	b.position = Vector3(0, 0.75, 0)
+	b.scale = Vector3.ONE * 1.2
+	root.add_child(b)
+	# stone trough next to it
+	var trough := MeshLib.box(Vector3(2.2, 0.45, 0.6), MeshLib.std(Color(0.5, 0.48, 0.44), 0.8), Vector3(1.6, 0.22, 1.4), Vector3(0, 0.4, 0))
+	root.add_child(trough)
+	var tw := MeshLib.box(Vector3(2.0, 0.02, 0.45), MeshLib.std(Color(0.05, 0.07, 0.07), 0.05), Vector3(1.6, 0.42, 1.4), Vector3(0, 0.4, 0))
+	root.add_child(tw)
+	MeshLib.static_box(self, Vector3(2.2, 0.6, 0.6), p + Vector3(1.6, ground_y(p.x, p.z) + 0.3, 1.4), 0.4)
+
+func _cross() -> void:
+	var root := Node3D.new()
+	_on_ground(root, CROSS_POS.x, CROSS_POS.z, 0.2)
+	_block(Vector2(CROSS_POS.x, CROSS_POS.z), 1.6)
+	var stone := MeshLib.std(Color(0.62, 0.6, 0.55), 0.85)
+	root.add_child(MeshLib.box(Vector3(0.7, 0.5, 0.7), stone, Vector3(0, 0.25, 0)))
+	root.add_child(MeshLib.box(Vector3(0.5, 0.5, 0.5), stone, Vector3(0, 0.75, 0)))
+	root.add_child(MeshLib.box(Vector3(0.14, 2.2, 0.14), MeshLib.std(Color(0.18, 0.15, 0.14), 0.7), Vector3(0, 2.0, 0)))
+	root.add_child(MeshLib.box(Vector3(0.9, 0.12, 0.12), MeshLib.std(Color(0.18, 0.15, 0.14), 0.7), Vector3(0, 2.6, 0)))
+	root.add_child(MeshLib.box(Vector3(0.42, 0.06, 0.2), MeshLib.std(Color(0.7, 0.62, 0.35), 0.5, 0.6), Vector3(0, 3.02, 0.02)))
+	# a little picket fence around it, and a jar of fresh flowers
+	var wood := _wood_mat(Color(0.82, 0.8, 0.74))
+	for i in 12:
+		var a := TAU * i / 12.0
+		root.add_child(MeshLib.box(Vector3(0.05, 0.55, 0.03), wood, Vector3(cos(a) * 1.05, 0.27, sin(a) * 1.05), Vector3(0, -a, 0)))
+	var jar := MeshLib.cyl(0.05, 0.045, 0.14, MeshLib.std(Color(0.8, 0.9, 0.95), 0.05, 0.0), Vector3(0.12, 1.07, 0.18))
+	root.add_child(jar)
+	for i in 5:
+		root.add_child(MeshLib.sphere(0.03, MeshLib.std([Color(0.9, 0.2, 0.25), Color(1, 0.85, 0.2), Color(0.95, 0.95, 0.9)][i % 3], 0.6), Vector3(0.12 + randf_range(-0.04, 0.04), 1.22, 0.18 + randf_range(-0.04, 0.04)), 8))
+	MeshLib.static_box(self, Vector3(0.7, 3.0, 0.7), CROSS_POS + Vector3(0, ground_y(CROSS_POS.x, CROSS_POS.z) + 1.5, 0))
+
+func _hives() -> void:
+	var cols := [Color(0.25, 0.48, 0.75), Color(0.95, 0.75, 0.2), Color(0.35, 0.6, 0.35), Color(0.82, 0.3, 0.25), Color(0.95, 0.95, 0.9), Color(0.45, 0.65, 0.8)]
+	for i in 6:
+		var x := HIVES_POS.x + i * 1.25
+		var z := HIVES_POS.z + sin(i * 1.7) * 0.2
+		var root := Node3D.new()
+		_on_ground(root, x, z, 0.05 * i)
+		var c: Color = cols[i]
+		root.add_child(MeshLib.box(Vector3(0.6, 0.12, 0.6), _wood_mat(), Vector3(0, 0.25, 0)))
+		for leg in [Vector2(-0.25, -0.25), Vector2(0.25, -0.25), Vector2(-0.25, 0.25), Vector2(0.25, 0.25)]:
+			root.add_child(MeshLib.box(Vector3(0.06, 0.25, 0.06), _wood_mat(), Vector3(leg.x, 0.12, leg.y)))
+		root.add_child(MeshLib.box(Vector3(0.52, 0.32, 0.52), MeshLib.std(c, 0.7), Vector3(0, 0.47, 0)))
+		root.add_child(MeshLib.box(Vector3(0.52, 0.28, 0.52), MeshLib.std(c.darkened(0.1), 0.7), Vector3(0, 0.77, 0)))
+		root.add_child(MeshLib.box(Vector3(0.62, 0.06, 0.62), MeshLib.std(Color(0.5, 0.52, 0.55), 0.4, 0.6), Vector3(0, 0.94, 0)))
+		root.add_child(MeshLib.box(Vector3(0.18, 0.03, 0.02), MeshLib.std(Color(0.05, 0.04, 0.03), 0.9), Vector3(0, 0.35, 0.27)))
+		MeshLib.static_box(self, Vector3(0.6, 1.0, 0.6), Vector3(x, ground_y(x, z) + 0.5, z))
+	_block(Vector2(HIVES_POS.x + 3.0, HIVES_POS.z), 4.5)
+
+func _stand() -> void:
+	var root := Node3D.new()
+	_on_ground(root, STAND_POS.x, STAND_POS.z, 0.6)
+	_block(Vector2(STAND_POS.x, STAND_POS.z), 2.5)
+	var wood := _wood_mat(Color(0.34, 0.26, 0.18))
+	for leg in [Vector2(-0.8, -0.8), Vector2(0.8, -0.8), Vector2(-0.8, 0.8), Vector2(0.8, 0.8)]:
+		root.add_child(MeshLib.cyl(0.07, 0.09, 4.2, wood, Vector3(leg.x * 0.85, 2.1, leg.y * 0.85), Vector3(leg.y * 0.05, 0, -leg.x * 0.05)))
+		MeshLib.static_cyl(self, 0.1, 4.0, Vector3(STAND_POS.x, ground_y(STAND_POS.x, STAND_POS.z) + 2.0, STAND_POS.z) + Basis(Vector3.UP, 0.6) * Vector3(leg.x * 0.85, 0, leg.y * 0.85))
+	root.add_child(MeshLib.box(Vector3(1.6, 0.08, 1.6), wood, Vector3(0, 3.6, 0)))
+	for s in [Vector3(0, 4.05, -0.78), Vector3(-0.78, 4.05, 0), Vector3(0.78, 4.05, 0)]:
+		var w := MeshLib.box(Vector3(1.6 if s.z != 0 else 0.06, 0.9, 0.06 if s.z != 0 else 1.6), wood, s)
+		root.add_child(w)
+	root.add_child(MeshLib.box(Vector3(1.9, 0.08, 1.9), MeshLib.std(Color(0.25, 0.22, 0.2), 0.9), Vector3(0, 4.75, 0), Vector3(0.15, 0, 0)))
+	# ladder
+	for r in 9:
+		root.add_child(MeshLib.box(Vector3(0.5, 0.04, 0.05), wood, Vector3(0, 0.35 + r * 0.38, 1.25 - r * 0.04)))
+	root.add_child(MeshLib.box(Vector3(0.05, 3.7, 0.05), wood, Vector3(-0.25, 1.8, 1.08), Vector3(-0.12, 0, 0)))
+	root.add_child(MeshLib.box(Vector3(0.05, 3.7, 0.05), wood, Vector3(0.25, 1.8, 1.08), Vector3(-0.12, 0, 0)))
+
+func _tub() -> void:
+	var root := Node3D.new()
+	_on_ground(root, TUB_POS.x, TUB_POS.z, 0.4)
+	_block(Vector2(TUB_POS.x, TUB_POS.z), 1.6)
+	var enamel := MeshLib.std(Color(0.88, 0.88, 0.84), 0.2)
+	var outer := MeshLib.sphere(0.5, enamel, Vector3(0, 0.42, 0), 18)
+	outer.scale = Vector3(1.7, 0.75, 0.85)
+	root.add_child(outer)
+	var water := MeshLib.box(Vector3(1.55, 0.02, 0.7), MeshLib.std(Color(0.03, 0.05, 0.05), 0.04), Vector3(0, 0.66, 0))
+	root.add_child(water)
+	var rim := TorusMesh.new()
+	rim.inner_radius = 0.46
+	rim.outer_radius = 0.52
+	var rim_i := MeshLib.mi(rim, enamel, Vector3(0, 0.68, 0))
+	rim_i.scale = Vector3(1.7, 1.0, 0.85)
+	root.add_child(rim_i)
+	for f in [Vector3(-0.6, 0.06, -0.25), Vector3(0.6, 0.06, -0.25), Vector3(-0.6, 0.06, 0.25), Vector3(0.6, 0.06, 0.25)]:
+		root.add_child(MeshLib.sphere(0.07, MeshLib.std(Color(0.3, 0.25, 0.2), 0.4, 0.7), f, 8))
+	MeshLib.static_box(self, Vector3(1.7, 0.7, 0.85), Vector3(TUB_POS.x, ground_y(TUB_POS.x, TUB_POS.z) + 0.35, TUB_POS.z), 0.4)
+
+func _logs() -> void:
+	var p := Vector2(-24.5, -10.5)
+	var root := Node3D.new()
+	_on_ground(root, p.x, p.y, 0.3)
+	_block(p, 2.6)
+	var bark := MeshLib.std(Color(0.3, 0.24, 0.18), 0.9)
+	var ends := MeshLib.std(Color(0.72, 0.58, 0.4), 0.8)
+	var n := 0
+	for row in 3:
+		for i in 4 - row:
+			var x := (i - (3 - row) * 0.5) * 0.42
+			var y := 0.2 + row * 0.36
+			root.add_child(MeshLib.cyl(0.19, 0.2, 2.6, bark, Vector3(x, y, 0), Vector3(PI / 2, 0, 0), 12))
+			root.add_child(MeshLib.cyl(0.18, 0.18, 0.02, ends, Vector3(x, y, 1.3), Vector3(PI / 2, 0, 0), 12))
+			n += 1
+	MeshLib.static_box(self, Vector3(1.8, 1.2, 2.6), Vector3(p.x, ground_y(p.x, p.y) + 0.6, p.y), 0.3)
+
+func _fence() -> void:
+	# an old field fence along the ditch, with gaps where boards have fallen off
+	var wood := _wood_mat(Color(0.4, 0.33, 0.26))
+	var x := -44.0
+	while x < 44.0:
+		if x > PAD.position.x - 2 and x < PAD.end.x + 2 or absf(x - (-16.5)) < 3.0:
+			x += 2.4
+			continue
+		var z := DITCH_Z - 1.9 + sin(x * 0.3) * 0.08
+		var post := MeshLib.box(Vector3(0.1, 1.1, 0.1), wood, Vector3(x, ground_y(x, z) + 0.5, z), Vector3(randf_range(-0.08, 0.08), 0, randf_range(-0.1, 0.1)))
+		add_child(post)
+		if rng.randf() < 0.75:
+			var z2 := DITCH_Z - 1.9 + sin((x + 1.2) * 0.3) * 0.08
+			var y := (ground_y(x, z) + ground_y(x + 2.4, z2)) * 0.5
+			add_child(MeshLib.box(Vector3(2.4, 0.09, 0.03), wood, Vector3(x + 1.2, y + 0.75, z + 0.06), Vector3(0, 0, rng.randf_range(-0.04, 0.04))))
+		if rng.randf() < 0.5:
+			add_child(MeshLib.box(Vector3(2.4, 0.09, 0.03), wood, Vector3(x + 1.2, ground_y(x, z) + 0.4, z + 0.06), Vector3(0, 0, rng.randf_range(-0.08, 0.08))))
+		x += 2.4
+
+func _poles() -> void:
+	var conc := MeshLib.std(Color(0.62, 0.6, 0.57), 0.8)
+	var tops: Array = []
+	var x := -120.0
+	while x <= 120.0:
+		var z := 35.5
+		var y := height(x, z)
+		add_child(MeshLib.box(Vector3(0.22, 8.0, 0.16), conc, Vector3(x, y + 4.0, z)))
+		add_child(MeshLib.box(Vector3(1.4, 0.1, 0.1), conc, Vector3(x, y + 7.6, z)))
+		tops.append(Vector3(x, y + 7.65, z))
+		x += 32.0
+	var wire := MeshLib.std(Color(0.1, 0.1, 0.1), 0.6, 0.4)
+	for i in tops.size() - 1:
+		for off in [-0.6, 0.0, 0.6]:
+			var a: Vector3 = tops[i] + Vector3(0, 0, 0) + Vector3(0, 0.05, 0)
+			var b: Vector3 = tops[i + 1] + Vector3(0, 0.05, 0)
+			a.x += off * 0.0
+			var pts: Array = []
+			for k in 9:
+				var t := float(k) / 8.0
+				var p := a.lerp(b, t) + Vector3(0, -0.9 * sin(PI * t), off)
+				pts.append(p)
+			for k in 8:
+				var p0: Vector3 = pts[k]
+				var p1: Vector3 = pts[k + 1]
+				var mid := (p0 + p1) / 2
+				var l := p0.distance_to(p1)
+				var seg := MeshLib.cyl(0.012, 0.012, l, wire, mid, Vector3(0, 0, -PI / 2 + atan2(p1.y - p0.y, p1.x - p0.x)), 4)
+				seg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				add_child(seg)
+
+func _sign() -> void:
+	var x := -34.0
+	var z := 26.6
+	var root := Node3D.new()
+	_on_ground(root, x, z, PI)
+	var metal := MeshLib.std(Color(0.6, 0.6, 0.62), 0.4, 0.8)
+	root.add_child(MeshLib.box(Vector3(0.08, 2.0, 0.08), metal, Vector3(-0.6, 1.0, 0)))
+	root.add_child(MeshLib.box(Vector3(0.08, 2.0, 0.08), metal, Vector3(0.6, 1.0, 0)))
+	root.add_child(MeshLib.box(Vector3(1.7, 0.6, 0.04), MeshLib.std(Color(0.95, 0.95, 0.95), 0.4), Vector3(0, 1.7, 0)))
+	var l := Label3D.new()
+	l.text = "Tócsás"
+	l.font = load("res://assets/fonts/Nunito.ttf")
+	l.font_size = 96
+	l.pixel_size = 0.0032
+	l.modulate = Color(0.08, 0.08, 0.1)
+	l.outline_size = 0
+	l.position = Vector3(0, 1.7, -0.03)
+	l.rotation.y = PI
+	l.double_sided = false
+	root.add_child(l)
+	var frame := MeshLib.box(Vector3(1.6, 0.5, 0.01), MeshLib.std(Color(0.08, 0.08, 0.1), 0.5), Vector3(0, 1.7, -0.022))
+	frame.visible = false
+	root.add_child(frame)
+	# km stone
+	var km := Node3D.new()
+	_on_ground(km, 14.5, 26.7)
+	km.add_child(MeshLib.box(Vector3(0.25, 0.6, 0.15), MeshLib.std(Color(0.92, 0.92, 0.9), 0.6), Vector3(0, 0.3, 0)))
+	km.add_child(MeshLib.box(Vector3(0.26, 0.12, 0.16), MeshLib.std(Color(0.8, 0.15, 0.12), 0.6), Vector3(0, 0.56, 0)))
+
+func _village() -> void:
+	# lit windows and a church tower across the fields to the south
+	var wall := MeshLib.std(Color(0.75, 0.72, 0.66), 0.9)
+	var roof := MeshLib.std(Color(0.45, 0.2, 0.14), 0.8)
+	var lit := MeshLib.std(Color(1.0, 0.75, 0.4), 0.5, 0.0, Color(1.0, 0.7, 0.35), 3.0)
+	var r := RandomNumberGenerator.new()
+	r.seed = 9
+	for i in 26:
+		var x := r.randf_range(-110, 90)
+		var z := r.randf_range(150, 190)
+		var y := height(x, z)
+		var w := r.randf_range(6, 10)
+		var d := r.randf_range(7, 11)
+		add_child(MeshLib.box(Vector3(w, 3.2, d), wall, Vector3(x, y + 1.6, z)))
+		var rf := MeshLib.box(Vector3(w * 0.75, w * 0.75, d), roof, Vector3(x, y + 3.2, z), Vector3(0, 0, PI / 4))
+		add_child(rf)
+		for k in 2:
+			if r.randf() < 0.65:
+				add_child(MeshLib.box(Vector3(0.9, 0.9, 0.05), lit, Vector3(x - w * 0.25 + k * w * 0.5, y + 1.6, z - d / 2 - 0.03)))
+	var cx := -20.0
+	var cz := 170.0
+	var cy := height(cx, cz)
+	add_child(MeshLib.box(Vector3(5, 18, 5), wall, Vector3(cx, cy + 9, cz)))
+	add_child(MeshLib.cyl(0.0, 3.2, 8, MeshLib.std(Color(0.3, 0.32, 0.3), 0.5, 0.5), Vector3(cx, cy + 22, cz), Vector3.ZERO, 4))
+	add_child(MeshLib.box(Vector3(1.2, 1.2, 0.05), lit, Vector3(cx, cy + 14, cz - 2.53)))
+	add_child(MeshLib.box(Vector3(14, 8, 8), wall, Vector3(cx, cy + 4, cz + 6)))
+
+func _stones() -> void:
+	var stone := MeshLib.std(Color(0.5, 0.49, 0.46), 0.85)
+	for i in 30:
+		var x := rng.randf_range(PLAY.position.x, PLAY.end.x)
+		var z := rng.randf_range(PLAY.position.y, 20.0)
+		if not _free_spot(Vector2(x, z), 1.0):
+			continue
+		var s := MeshLib.sphere(rng.randf_range(0.12, 0.35), stone, Vector3(x, ground_y(x, z) - 0.05, z), 10)
+		s.scale = Vector3(rng.randf_range(0.8, 1.5), rng.randf_range(0.4, 0.8), rng.randf_range(0.8, 1.4))
+		add_child(s)
+		_habitat.append([Vector2(x, z), 0.8, 0.6])
+
+# --- trees and plants ------------------------------------------------------------------------
+
+func _leaf_mat(sway: float, back := Color(0.2, 0.28, 0.06)) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/foliage.gdshader")
+	m.set_shader_parameter("sway", sway)
+	m.set_shader_parameter("back", back)
+	return m
+
+func _bark_mat() -> ShaderMaterial:
+	return MeshLib.shader_mat("res://shaders/bark.gdshader")
+
+## Puts instances of a mesh into MultiMeshes split by chunk, each with its own visibility range.
+func _scatter(mesh: Mesh, mat: Material, xforms: Array, tints: Array, chunk: float, vis_end: float, shadows := false) -> void:
+	var groups := {}
+	for i in xforms.size():
+		var t: Transform3D = xforms[i]
+		var key := Vector2i(int(floor(t.origin.x / chunk)), int(floor(t.origin.z / chunk)))
+		if not groups.has(key):
+			groups[key] = []
+		groups[key].append(i)
+	for key in groups:
+		var ids: Array = groups[key]
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_custom_data = true
+		mm.mesh = mesh
+		mm.instance_count = ids.size()
+		for k in ids.size():
+			mm.set_instance_transform(k, xforms[ids[k]])
+			mm.set_instance_custom_data(k, tints[ids[k]] if tints.size() > 0 else Color(1, 1, 1, 0))
+		var inst := MultiMeshInstance3D.new()
+		inst.multimesh = mm
+		inst.material_override = mat
+		inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if vis_end > 0.0:
+			inst.visibility_range_end = vis_end
+			inst.visibility_range_end_margin = vis_end * 0.15
+			inst.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+		add_child(inst)
+
+func _xf(x: float, z: float, yaw: float, s: float, sink := 0.0, tilt := true) -> Transform3D:
+	var b := Basis(Vector3.UP, yaw).scaled(Vector3.ONE * s)
+	if tilt:
+		var n := ground_normal(x, z)
+		var axis := Vector3.UP.cross(n)
+		if axis.length() > 0.001:
+			b = Basis(axis.normalized(), Vector3.UP.angle_to(n) * 0.7) * b
+	return Transform3D(b, Vector3(x, ground_y(x, z) - sink, z))
+
+func _trees() -> void:
+	var leaf := _leaf_mat(0.08, Color(0.16, 0.22, 0.05))
+	var bark := _bark_mat()
+	var variants := {0: [], 1: [], 2: [], 3: [], 4: [], 5: []}
+	var placed: Array = []
+	# forest: dense behind the edge, thinning into the distance
+	for i in 3800:
+		var x := rng.randf_range(-130, 130)
+		var z := rng.randf_range(-160, 10)
+		var edge := forest_edge(x)
+		var inside := z < edge - 1.5 or absf(x) > 62.0 and z < 18.0
+		if not inside:
+			continue
+		var far := maxf(maxf(absf(x) - 50.0, -z - 45.0), 0.0)
+		var spacing := 3.7 + far * 0.04
+		var ok := true
+		for p in placed:
+			if Vector2(x, z).distance_to(p) < spacing:
+				ok = false
+				break
+		if not ok:
+			continue
+		if not _free_spot(Vector2(x, z), 2.0):
+			continue
+		placed.append(Vector2(x, z))
+		var kind: int = [0, 1, 2, 3][rng.randi() % 4]
+		if z > edge - 5.0 and rng.randf() < 0.5:
+			kind = 3
+		variants[kind].append([x, z, rng.randf() * TAU, rng.randf_range(0.8, 1.25)])
+		_block(Vector2(x, z), 1.2)
+		_habitat.append([Vector2(x, z), 3.0, 0.5])
+	# poplars along the far side of the road, willows by the ditch, two big solitary trees
+	var px := -125.0
+	while px < 125.0:
+		variants[4].append([px + rng.randf_range(-1, 1), 38.5 + rng.randf_range(-0.6, 0.6), rng.randf() * TAU, rng.randf_range(0.9, 1.15)])
+		px += 8.5
+	for w in [Vector2(-38, 21.2), Vector2(-29, 21.6), Vector2(23, 21.3), Vector2(36, 21.5), Vector2(-6, 21.4)]:
+		variants[5].append([w.x, w.y, rng.randf() * TAU, rng.randf_range(0.9, 1.2)])
+		_block(w, 1.5)
+		_habitat.append([w, 2.5, 1.0])
+	for s in [Vector2(-8, 2), Vector2(14, -2)]:
+		variants[0].append([s.x, s.y, rng.randf() * TAU, 1.35])
+		_block(s, 2.5)
+		_habitat.append([s, 4.5, 0.9])
+	for kind in variants:
+		var parts := VegLib.tree(kind)
+		var xf: Array = []
+		for t in variants[kind]:
+			xf.append(_xf(t[0], t[1], t[2], t[3], 0.15, false))
+			if in_play(t[0], t[1]) or PLAY.grow(3.0).has_point(Vector2(t[0], t[1])):
+				var r: float = parts[2] * t[3]
+				MeshLib.static_cyl(self, r, 4.0, Vector3(t[0], ground_y(t[0], t[1]) + 2.0, t[1]))
+		var vis := 160.0 if kind == 4 else 120.0
+		_scatter(parts[1], bark, xf, [], 30.0, vis, true)
+		_scatter(parts[0], leaf if kind != 5 else _leaf_mat(0.1, Color(0.25, 0.3, 0.15)), xf, [], 30.0, vis, true)
+	# hops hanging from the edge trees
+	var vines: Array = []
+	for t in variants[0] + variants[1]:
+		if t[1] > forest_edge(t[0]) - 6.0 and t[1] < forest_edge(t[0]) and rng.randf() < 0.6:
+			var a: float = rng.randf() * TAU
+			vines.append(Transform3D(Basis(Vector3.UP, a), Vector3(t[0] + cos(a) * 2.0, ground_y(t[0], t[1]) + 5.5, t[1] + sin(a) * 2.0 + 1.0)))
+	_scatter(VegLib.vines(), _leaf_mat(0.12), vines, [], 30.0, 70.0, false)
+
+func _plants() -> void:
+	var leaf := _leaf_mat(0.05)
+	var bushes := {0: [], 1: [], 2: []}
+	var burdock: Array = []
+	var ferns: Array = []
+	var nettles: Array = []
+	var garlic: Array = []
+	# bushes: along the forest edge and in a few clumps in the meadow
+	for i in 140:
+		var x := rng.randf_range(-60, 60)
+		var edge := forest_edge(x)
+		var z := edge + rng.randf_range(-2.5, 3.5)
+		if i % 4 == 0:
+			z = rng.randf_range(-6, 19)
+			if rng.randf() < 0.6:
+				continue
+		if not _free_spot(Vector2(x, z), 1.6):
+			continue
+		_block(Vector2(x, z), 1.1)
+		var kind := rng.randi() % 3
+		bushes[kind].append(_xf(x, z, rng.randf() * TAU, rng.randf_range(0.8, 1.4), 0.1))
+		_habitat.append([Vector2(x, z), 2.2, 1.0])
+	# burdock along the edge, the ditch and the track
+	for i in 160:
+		var x := rng.randf_range(PLAY.position.x - 4, PLAY.end.x + 4)
+		var where := rng.randf()
+		var z := 0.0
+		if where < 0.45:
+			z = forest_edge(x) + rng.randf_range(0.0, 5.0)
+		elif where < 0.75:
+			z = DITCH_Z + rng.randf_range(-2.8, -1.0)
+		else:
+			z = rng.randf_range(-10, 20)
+			x = -16.0 + rng.randf_range(-3.5, 3.5) + sin(z * 0.1) * 2.0
+		if not _free_spot(Vector2(x, z), 0.7) or _pad_k(x, z) > 0.1:
+			continue
+		_block(Vector2(x, z), 0.45)
+		burdock.append(_xf(x, z, rng.randf() * TAU, rng.randf_range(0.8, 1.3)))
+		_habitat.append([Vector2(x, z), 1.0, 1.4])
+	# ferns and wild garlic on the forest floor
+	for i in 900:
+		var x := rng.randf_range(-62, 62)
+		var z := rng.randf_range(-48, forest_edge(x) + 1.0)
+		if not _free_spot(Vector2(x, z), 0.4):
+			continue
+		var n := _noise.get_noise_2d(x * 2.0, z * 2.0)
+		if n > 0.05:
+			garlic.append(_xf(x, z, rng.randf() * TAU, rng.randf_range(0.8, 1.3)))
+			if rng.randf() < 0.25:
+				_habitat.append([Vector2(x, z), 0.8, 0.9])
+		elif rng.randf() < 0.5:
+			ferns.append(_xf(x, z, rng.randf() * TAU, rng.randf_range(0.7, 1.3)))
+	# nettle patches
+	for p in 14:
+		var cx := rng.randf_range(-42, 42)
+		var cz := rng.randf_range(forest_edge(cx) - 2.0, 21.0)
+		if p % 3 == 0:
+			cz = DITCH_Z - rng.randf_range(1.5, 2.6)
+		if not _free_spot(Vector2(cx, cz), 1.5) or _pad_k(cx, cz) > 0.1:
+			continue
+		var r := rng.randf_range(1.0, 2.2)
+		_block(Vector2(cx, cz), r * 0.6)
+		_habitat.append([Vector2(cx, cz), r + 1.0, 1.6])
+		for s in int(r * r * 9):
+			var a := rng.randf() * TAU
+			var d := sqrt(rng.randf()) * r
+			var x := cx + cos(a) * d
+			var z := cz + sin(a) * d
+			nettles.append(_xf(x, z, rng.randf() * TAU, rng.randf_range(0.6, 1.2) * (1.0 - 0.3 * d / r)))
+	for kind in bushes:
+		var parts := VegLib.bush(kind)
+		_scatter(parts[0], leaf, bushes[kind], [], 20.0, 90.0, true)
+		_scatter(parts[1], _bark_mat(), bushes[kind], [], 20.0, 60.0, false)
+	_scatter(VegLib.burdock(), _leaf_mat(0.035, Color(0.22, 0.3, 0.07)), burdock, [], 16.0, 55.0, true)
+	_scatter(VegLib.fern(), _leaf_mat(0.05), ferns, [], 16.0, 45.0, false)
+	_scatter(VegLib.nettle(), _leaf_mat(0.04), nettles, [], 16.0, 45.0, false)
+	_scatter(VegLib.wild_garlic(), _leaf_mat(0.03), garlic, [], 16.0, 40.0, false)
+
+func _grass() -> void:
+	var gm := ShaderMaterial.new()
+	gm.shader = load("res://shaders/grass.gdshader")
+	var wm := ShaderMaterial.new()
+	wm.shader = load("res://shaders/grass.gdshader")
+	wm.set_shader_parameter("stiffness", 0.6)
+	var tufts: Array = []
+	var tuft_c: Array = []
+	var weeds: Array = []
+	var weed_c: Array = []
+	var dand: Array = []
+	var clocks: Array = []
+	var area := INNER.grow(-1.0)
+	var spacing := 0.3
+	var z := area.position.y
+	while z < area.end.y:
+		var x := area.position.x
+		while x < area.end.x:
+			var jx := x + rng.randf_range(-0.2, 0.2)
+			var jz := z + rng.randf_range(-0.2, 0.2)
+			var m := surface_mix(jx, jz)
+			var g: float = m[1] / maxf(0.01, m[0] + m[1] + m[2] + m[3])
+			var dens: float = g * g * (1.0 - m[4])
+			var patch := _noise2.get_noise_2d(jx * 1.3, jz * 1.3)
+			dens *= 0.55 + 0.45 * smoothstep(-0.4, 0.3, patch)
+			if rng.randf() < dens:
+				var tall := exp(-pow((jz - DITCH_Z) / 1.6, 2.0)) * (1.0 - _pad_k(jx, jz)) + 0.6 * smoothstep(3.0, 0.0, absf(jz - forest_edge(jx) - 1.5))
+				var near_free := _free_spot(Vector2(jx, jz), 0.15)
+				if near_free:
+					var tint := Color(rng.randf_range(0.8, 1.15), rng.randf_range(0.85, 1.12), rng.randf_range(0.75, 1.1), 1.0)
+					if rng.randf() < tall * 0.45:
+						weeds.append(_xf(jx, jz, rng.randf() * TAU, rng.randf_range(0.8, 1.3)))
+						weed_c.append(tint)
+					else:
+						tufts.append(_xf(jx, jz, rng.randf() * TAU, rng.randf_range(0.75, 1.35)))
+						tuft_c.append(tint)
+					# spring meadow flowers
+					if jz > forest_edge(jx) + 3.0 and jz < DITCH_Z - 2.0 and rng.randf() < 0.05:
+						if rng.randf() < 0.8:
+							dand.append(_xf(jx + 0.1, jz + 0.1, rng.randf() * TAU, rng.randf_range(0.8, 1.2)))
+						else:
+							clocks.append(_xf(jx + 0.1, jz + 0.1, rng.randf() * TAU, rng.randf_range(0.8, 1.2)))
+			x += spacing
+		z += spacing
+	_scatter(VegLib.grass_tuft(), gm, tufts, tuft_c, 8.0, 34.0)
+	# a short carpet between the tufts, only near the player
+	var carpet: Array = []
+	var carpet_c: Array = []
+	var area2 := PLAY.grow(2.0)
+	var cz := area2.position.y
+	while cz < area2.end.y:
+		var cx := area2.position.x
+		while cx < area2.end.x:
+			var jx := cx + rng.randf_range(-0.1, 0.1)
+			var jz := cz + rng.randf_range(-0.1, 0.1)
+			var m2 := surface_mix(jx, jz)
+			var g2: float = m2[1] / maxf(0.01, m2[0] + m2[1] + m2[2] + m2[3])
+			if rng.randf() < g2 * g2 * (1.0 - m2[4]) * (1.0 - _pad_k(jx, jz)):
+				carpet.append(_xf(jx, jz, rng.randf() * TAU, rng.randf_range(0.8, 1.3)))
+				carpet_c.append(Color(rng.randf_range(0.85, 1.1), rng.randf_range(0.9, 1.1), rng.randf_range(0.8, 1.05), 1.0))
+			cx += 0.26
+		cz += 0.26
+	_scatter(VegLib.grass_carpet(), gm, carpet, carpet_c, 6.0, 17.0)
+	_scatter(VegLib.tall_weed(), wm, weeds, weed_c, 8.0, 40.0)
+	var fm := _leaf_mat(0.02)
+	_scatter(VegLib.dandelion(false), fm, dand, [], 10.0, 34.0)
+	_scatter(VegLib.dandelion(true), fm, clocks, [], 10.0, 34.0)
+
+# --- snails' habitat ------------------------------------------------------------------------
+
+## Picks a point snails like: near plants, stones, the edge and the ditch; never on the road.
+func snail_spot(r: RandomNumberGenerator) -> Vector3:
+	for attempt in 40:
+		var p: Vector2
+		if r.randf() < 0.72 and _habitat.size() > 0:
+			var h: Array = _habitat[r.randi() % _habitat.size()]
+			var a := r.randf() * TAU
+			var d := sqrt(r.randf()) * float(h[1])
+			p = (h[0] as Vector2) + Vector2(cos(a), sin(a)) * d
+			if r.randf() > float(h[2]) / 1.6:
+				continue
+		else:
+			p = Vector2(r.randf_range(PLAY.position.x + 1, PLAY.end.x - 1), r.randf_range(PLAY.position.y + 1, DITCH_Z + 1.5))
+		if not PLAY.grow(-0.8).has_point(p):
+			continue
+		var m := surface_mix(p.x, p.y)
+		if m[3] > 0.3 or m[4] > 0.55:
+			continue
+		if not _free_spot(p, 0.0):
+			# inside a plant's footprint is fine for snails, but not inside props
+			pass
+		return Vector3(p.x, ground_y(p.x, p.y), p.y)
+	return Vector3(0, ground_y(0, 5), 5)
+
+## A habitat spot within a ring around a point (new snails come out near the pickers too).
+func snail_spot_near(r: RandomNumberGenerator, c: Vector3, rmin: float, rmax: float) -> Vector3:
+	for attempt in 30:
+		var a := r.randf() * TAU
+		var d := r.randf_range(rmin, rmax)
+		var p := Vector2(c.x + cos(a) * d, c.z + sin(a) * d)
+		if not PLAY.grow(-0.8).has_point(p) or p.y > DITCH_Z + 1.5:
+			continue
+		var m := surface_mix(p.x, p.y)
+		if m[3] > 0.3 or m[4] > 0.55:
+			continue
+		# prefer plants and edges, but anywhere green will do
+		var best := 0.0
+		for h in _habitat:
+			var dd := (h[0] as Vector2).distance_to(p)
+			if dd < float(h[1]) * 1.5:
+				best = maxf(best, float(h[2]))
+		if r.randf() > 0.35 + best * 0.5:
+			continue
+		return Vector3(p.x, ground_y(p.x, p.y), p.y)
+	return snail_spot(r)
+
+# --- effects: rain, slime trails, splats, fireflies ------------------------------------------
+
+func _effects() -> void:
+	rain_fx = GPUParticles3D.new()
+	rain_fx.amount = 7000
+	rain_fx.lifetime = 1.1
+	rain_fx.preprocess = 1.0
+	rain_fx.local_coords = false
+	rain_fx.visibility_aabb = AABB(Vector3(-20, -20, -20), Vector3(40, 30, 40))
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = Vector3(16, 0.5, 16)
+	pm.direction = Vector3(0.08, -1, 0.04)
+	pm.spread = 3.0
+	pm.initial_velocity_min = 11.0
+	pm.initial_velocity_max = 14.0
+	pm.gravity = Vector3(0, -4, 0)
+	pm.particle_flag_align_y = true
+	rain_fx.process_material = pm
+	var q := QuadMesh.new()
+	q.size = Vector2(0.012, 0.45)
+	var rm := StandardMaterial3D.new()
+	rm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	rm.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
+	rm.billboard_keep_scale = true
+	rm.albedo_color = Color(0.78, 0.82, 0.88, 0.32)
+	rm.roughness = 0.15
+	rm.emission_enabled = true
+	rm.emission = Color(0.03, 0.035, 0.05)
+	var gt := GradientTexture2D.new()
+	var gr := Gradient.new()
+	gr.set_color(0, Color(1, 1, 1, 0))
+	gr.add_point(0.5, Color(1, 1, 1, 1))
+	gr.set_color(gr.get_point_count() - 1, Color(1, 1, 1, 0))
+	gt.gradient = gr
+	gt.fill_from = Vector2(0.5, 0)
+	gt.fill_to = Vector2(0.5, 1)
+	gt.width = 8
+	gt.height = 64
+	rm.albedo_texture = gt
+	q.material = rm
+	rain_fx.draw_pass_1 = q
+	rain_fx.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(rain_fx)
+	# slime trails
+	_trail_mm = MultiMesh.new()
+	_trail_mm.transform_format = MultiMesh.TRANSFORM_3D
+	_trail_mm.use_custom_data = true
+	var tq := QuadMesh.new()
+	tq.size = Vector2(0.022, 0.05)
+	tq.orientation = PlaneMesh.FACE_Y
+	_trail_mm.mesh = tq
+	_trail_mm.instance_count = TRAIL_MAX
+	_trail_mm.visible_instance_count = 0
+	var tmat := ShaderMaterial.new()
+	tmat.shader = load("res://shaders/slime.gdshader")
+	var ti := MultiMeshInstance3D.new()
+	ti.multimesh = _trail_mm
+	ti.material_override = tmat
+	ti.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(ti)
+	# squashed snails
+	_splat_mm = MultiMesh.new()
+	_splat_mm.transform_format = MultiMesh.TRANSFORM_3D
+	_splat_mm.mesh = _splat_mesh()
+	_splat_mm.instance_count = SPLAT_MAX
+	_splat_mm.visible_instance_count = 0
+	var si := MultiMeshInstance3D.new()
+	si.multimesh = _splat_mm
+	si.material_override = MeshLib.vc(0.15)
+	si.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(si)
+	# fireflies in June
+	fireflies = GPUParticles3D.new()
+	fireflies.amount = 90
+	fireflies.lifetime = 6.0
+	fireflies.preprocess = 6.0
+	fireflies.local_coords = false
+	fireflies.visibility_aabb = AABB(Vector3(-25, -5, -25), Vector3(50, 12, 50))
+	var fm := ParticleProcessMaterial.new()
+	fm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	fm.emission_box_extents = Vector3(22, 1.2, 22)
+	fm.gravity = Vector3.ZERO
+	fm.initial_velocity_min = 0.05
+	fm.initial_velocity_max = 0.25
+	fm.spread = 180.0
+	fm.turbulence_enabled = true
+	fm.turbulence_noise_strength = 0.6
+	var curve := Curve.new()
+	curve.add_point(Vector2(0, 0))
+	curve.add_point(Vector2(0.2, 1))
+	curve.add_point(Vector2(0.5, 0.2))
+	curve.add_point(Vector2(0.7, 1))
+	curve.add_point(Vector2(1, 0))
+	var ct := CurveTexture.new()
+	ct.curve = curve
+	fm.scale_curve = ct
+	fireflies.process_material = fm
+	var fq := SphereMesh.new()
+	fq.radius = 0.012
+	fq.height = 0.024
+	fq.radial_segments = 6
+	fq.rings = 3
+	var fmat := StandardMaterial3D.new()
+	fmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fmat.albedo_color = Color(0.85, 1.0, 0.4)
+	fmat.emission_enabled = true
+	fmat.emission = Color(0.7, 1.0, 0.3)
+	fmat.emission_energy_multiplier = 6.0
+	fq.material = fmat
+	fireflies.draw_pass_1 = fq
+	fireflies.emitting = false
+	add_child(fireflies)
+
+func _splat_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var r := RandomNumberGenerator.new()
+	r.seed = 4
+	# a glossy dark smear with shell bits on it
+	var n := 14
+	for i in n:
+		var a0 := TAU * i / n
+		var a1 := TAU * (i + 1) / n
+		var r0 := 0.035 * r.randf_range(0.7, 1.3)
+		var r1 := 0.035 * r.randf_range(0.7, 1.3)
+		st.set_normal(Vector3.UP)
+		st.set_color(Color(0.16, 0.14, 0.11))
+		st.add_vertex(Vector3(0, 0.004, 0))
+		st.add_vertex(Vector3(cos(a1) * r1, 0.003, sin(a1) * r1 * 1.4))
+		st.add_vertex(Vector3(cos(a0) * r0, 0.003, sin(a0) * r0 * 1.4))
+	for k in 6:
+		var c := Vector3(r.randf_range(-0.02, 0.02), 0.006, r.randf_range(-0.025, 0.025))
+		var s := r.randf_range(0.006, 0.012)
+		var col := Color(0.5, 0.36, 0.22) if k % 2 == 0 else Color(0.32, 0.2, 0.1)
+		for i in 5:
+			var a0 := TAU * i / 5 + k
+			var a1 := TAU * (i + 1) / 5 + k
+			st.set_normal(Vector3.UP)
+			st.set_color(col)
+			st.add_vertex(c + Vector3(0, 0.002, 0))
+			st.add_vertex(c + Vector3(cos(a1) * s, 0, sin(a1) * s))
+			st.add_vertex(c + Vector3(cos(a0) * s, 0, sin(a0) * s))
+	return st.commit()
+
+## A dab of slime behind a crawling snail (local visuals only).
+func trail(pos: Vector3, yaw: float, size: float) -> void:
+	var i := _trail_i % TRAIL_MAX
+	var n := ground_normal(pos.x, pos.z)
+	var b := Basis(Vector3.UP, yaw).scaled(Vector3(size, 1, size))
+	var axis := Vector3.UP.cross(n)
+	if axis.length() > 0.001:
+		b = Basis(axis.normalized(), Vector3.UP.angle_to(n)) * b
+	_trail_mm.set_instance_transform(i, Transform3D(b, pos + n * 0.006))
+	_trail_mm.set_instance_custom_data(i, Color(1, 1, 1, 1))
+	_trail_i += 1
+	_trail_mm.visible_instance_count = mini(_trail_i, TRAIL_MAX)
+
+func splat(pos: Vector3, yaw: float) -> void:
+	var i := _splat_i % SPLAT_MAX
+	_splat_mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, yaw), Vector3(pos.x, ground_y(pos.x, pos.z) + 0.002, pos.z)))
+	_splat_i += 1
+	_splat_mm.visible_instance_count = mini(_splat_i, SPLAT_MAX)
+
+func clear_marks() -> void:
+	_trail_i = 0
+	_trail_mm.visible_instance_count = 0
+	_splat_i = 0
+	_splat_mm.visible_instance_count = 0

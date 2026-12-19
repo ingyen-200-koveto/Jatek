@@ -1,0 +1,305 @@
+class_name CharRig
+extends Node3D
+## A player character built from the Blender export: shows the chosen parts, colours them,
+## blinks, plays animations and carries a headlamp and the bucket.
+
+const GLB := "res://assets/characters/csigasz.glb"
+const LOOPS := ["idle", "walk", "run", "crouch", "crouch_walk", "inspect"]
+
+# every choice the customiser offers; the first entry is the default
+const OPTIONS := {
+	"hair": ["gondor", "oldalt", "copf", "konty", "tuske", "kopasz"],
+	"eyes": ["almos", "nyugodt", "eber"],
+	"nose": ["krumpli", "gomb", "hosszu"],
+	"mouth": ["mosoly", "vigyor", "o"],
+	"brows": ["vastag", "vekony", "nincs"],
+	"fh": ["nincs", "bajusz", "szakall", "kecske"],
+	"hat": ["kalap", "sapka", "baseball", "eso", "svajci", "nincs"],
+	"top": ["esokabat", "triko", "pulcsi", "ing", "melleny"],
+	"bottom": ["farmer", "rovid", "kertesz"],
+	"feet": ["gumicsizma", "szandal", "cipo"],
+	"acc": ["nincs", "szemuveg", "hatizsak", "sal"],
+}
+const SKINS := [
+	Color("f2d0b4"), Color("e8b894"), Color("d49a73"), Color("b97a52"),
+	Color("8d5a3b"), Color("6b4128"), Color("4a2c1b"), Color("f0c9a8"),
+]
+const PALETTE := [
+	Color("f2c230"), Color("e2672b"), Color("c53a2f"), Color("8e2f4f"), Color("3d6fb6"), Color("2f8f8a"),
+	Color("4d7a32"), Color("2f3f2a"), Color("6b4b2e"), Color("b08a5a"), Color("d8d2c2"), Color("2b2b30"),
+]
+const HAIR_COLORS := [
+	Color("1d1612"), Color("3b2618"), Color("6b4424"), Color("a3703c"), Color("d9b46a"),
+	Color("b9442a"), Color("8c8c88"), Color("e6e2d8"),
+]
+const LID := {"almos": 0.12, "nyugodt": -0.42, "eber": -0.85}
+
+var look := {}
+var skeleton: Skeleton3D
+var anim: AnimationPlayer
+var meshes := {}             # name -> MeshInstance3D
+var lamp: SpotLight3D
+var lamp_on := false
+var bucket_slot: Node3D
+var head_slot: Node3D
+var hand_r_slot: Node3D
+var tag: Label3D
+var _lid_bone := -1
+var _lid_rest := Quaternion.IDENTITY
+var _blink_t := 2.0
+var _blink := 0.0
+var _anim := ""
+var _oneshot := false
+
+static var _scene: PackedScene
+static var _mat: ShaderMaterial
+
+static func default_look() -> Dictionary:
+	var l := {}
+	for k in OPTIONS:
+		l[k] = OPTIONS[k][0]
+	l.skin = SKINS[2].to_html(false)
+	l.hair_color = HAIR_COLORS[1].to_html(false)
+	l.hat_color = Color("6b4b2e").to_html(false)
+	l.top_color = Color("f2c230").to_html(false)
+	l.bottom_color = Color("3d6fb6").to_html(false)
+	l.feet_color = Color("2f5a2a").to_html(false)
+	return l
+
+static func random_look(rng: RandomNumberGenerator) -> Dictionary:
+	var l := default_look()
+	for k in OPTIONS:
+		var o: Array = OPTIONS[k]
+		l[k] = o[rng.randi() % o.size()]
+	l.skin = SKINS[rng.randi() % SKINS.size()].to_html(false)
+	l.hair_color = HAIR_COLORS[rng.randi() % HAIR_COLORS.size()].to_html(false)
+	for k in ["hat_color", "top_color", "bottom_color", "feet_color"]:
+		l[k] = PALETTE[rng.randi() % PALETTE.size()].to_html(false)
+	return l
+
+## Fills in anything missing or unknown, so looks from other players can never break the rig.
+static func sanitize(l: Dictionary) -> Dictionary:
+	var d := default_look()
+	for k in d:
+		if not l.has(k):
+			continue
+		if OPTIONS.has(k):
+			if String(l[k]) in OPTIONS[k]:
+				d[k] = String(l[k])
+		elif typeof(l[k]) == TYPE_STRING and Color.html_is_valid(l[k]):
+			d[k] = l[k]
+	return d
+
+func build() -> void:
+	if _scene == null:
+		_scene = load(GLB)
+	if _mat == null:
+		_mat = ShaderMaterial.new()
+		_mat.shader = load("res://shaders/character.gdshader")
+	var inst := _scene.instantiate()
+	inst.rotation.y = PI       # the export faces +Z, the game's forward is -Z
+	add_child(inst)
+	skeleton = inst.find_children("*", "Skeleton3D", true, false)[0]
+	anim = inst.find_children("*", "AnimationPlayer", true, false)[0]
+	for n in LOOPS:
+		if anim.has_animation(n):
+			anim.get_animation(n).loop_mode = Animation.LOOP_LINEAR
+	anim.animation_finished.connect(func(_n): _oneshot = false)
+	for m in skeleton.find_children("*", "MeshInstance3D", true, false):
+		var mi := m as MeshInstance3D
+		meshes[String(mi.name)] = mi
+		mi.material_override = _mat
+		mi.set_instance_shader_parameter("tint", Vector3.ONE)
+		mi.set_instance_shader_parameter("tint2", Vector3(0.2, 0.2, 0.2))
+		mi.set_instance_shader_parameter("pattern", 0.0)
+		mi.set_instance_shader_parameter("wet", 0.0)
+	_lid_bone = skeleton.find_bone("lid")
+	if _lid_bone >= 0:
+		_lid_rest = skeleton.get_bone_rest(_lid_bone).basis.get_rotation_quaternion()
+	head_slot = _attach("head")
+	hand_r_slot = _attach("hand.R")
+	bucket_slot = _attach("hand.L")
+	# headlamp beam from the lens, pointing where the face points
+	lamp = SpotLight3D.new()
+	lamp.position = Vector3(0, 0.40, 0.24)      # in head-bone space: up the bone, out the front
+	lamp.rotation = Vector3(-PI / 2 + 0.25, 0, 0)
+	lamp.spot_range = 16.0
+	lamp.spot_angle = 26.0
+	lamp.spot_attenuation = 0.8
+	lamp.light_energy = 0.0
+	lamp.light_color = Color(1.0, 0.95, 0.85)
+	lamp.light_volumetric_fog_energy = 1.4
+	lamp.shadow_enabled = false
+	head_slot.add_child(lamp)
+	tag = Label3D.new()
+	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	tag.no_depth_test = false
+	tag.fixed_size = false
+	tag.pixel_size = 0.0021
+	tag.font_size = 60
+	tag.outline_size = 12
+	tag.font = _tag_font()
+	tag.modulate = Color(1, 1, 1, 1)
+	tag.outline_modulate = Color(0.03, 0.03, 0.02, 0.9)
+	tag.alpha_cut = Label3D.ALPHA_CUT_OPAQUE_PREPASS
+	tag.position = Vector3(0, 1.72, 0)
+	tag.visible = false
+	add_child(tag)
+	set_look(default_look())
+	play("idle")
+
+static var _font: FontVariation
+
+static func _tag_font() -> Font:
+	if _font == null:
+		_font = FontVariation.new()
+		_font.base_font = load("res://assets/fonts/Nunito.ttf")
+		_font.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 800}
+	return _font
+
+func _attach(bone: String) -> Node3D:
+	var ba := BoneAttachment3D.new()
+	ba.bone_name = bone
+	skeleton.add_child(ba)
+	var holder := Node3D.new()
+	ba.add_child(holder)
+	return holder
+
+func set_name_tag(text: String) -> void:
+	tag.text = text
+	tag.visible = text != ""
+
+func set_look(l: Dictionary) -> void:
+	look = sanitize(l)
+	var skin := _lin(look.skin)
+	var hair := _lin(look.hair_color)
+	var hat_on: bool = look.hat != "nincs"
+	for n in meshes:
+		var mi: MeshInstance3D = meshes[n]
+		var show := false
+		var tint := Vector3.ONE
+		var pattern := 0.0
+		var tint2 := Vector3(0.1, 0.1, 0.1)
+		match n:
+			"body", "eyelids":
+				show = true
+				tint = skin
+				pattern = 5.0
+			"eyes", "headlamp", "lamp_lens":
+				show = true
+			_:
+				var p: PackedStringArray = n.split("_", true, 1)
+				if p.size() < 2:
+					continue
+				var kind := p[0]
+				var val := p[1]
+				match kind:
+					"nose":
+						show = look.nose == val
+						tint = skin
+						pattern = 5.0
+					"mouth":
+						show = look.mouth == val
+					"brows":
+						show = look.brows == val
+						tint = hair
+						pattern = 6.0
+					"fh":
+						show = look.fh == val
+						tint = hair
+						pattern = 6.0
+					"hair":
+						show = look.hair == val
+						tint = hair
+						pattern = 6.0
+					"hairx":
+						show = look.hair == val and not hat_on
+						tint = hair
+						pattern = 6.0
+					"hat":
+						show = look.hat == val
+						tint = _lin(look.hat_color)
+						pattern = 3.0 if val == "sapka" else (4.0 if val == "eso" else 0.0)
+					"top":
+						show = look.top == val
+						tint = _lin(look.top_color)
+						if val == "ing":
+							pattern = 1.0
+							tint2 = tint * 0.25
+						elif val == "esokabat" or val == "melleny":
+							pattern = 4.0
+						elif val == "pulcsi":
+							pattern = 3.0
+					"bot":
+						show = look.bottom == val
+						tint = _lin(look.bottom_color)
+						pattern = 2.0
+					"feet":
+						show = look.feet == val
+						tint = _lin(look.feet_color)
+						pattern = 4.0 if val == "gumicsizma" else 0.0
+					"acc":
+						show = look.acc == val
+		mi.visible = show
+		mi.set_instance_shader_parameter("tint", tint)
+		mi.set_instance_shader_parameter("tint2", tint2)
+		mi.set_instance_shader_parameter("pattern", pattern)
+	_apply_lid()
+
+func set_wet(w: float) -> void:
+	for n in meshes:
+		(meshes[n] as MeshInstance3D).set_instance_shader_parameter("wet", w)
+
+func set_lamp(on: bool, energy := 2.2, angle := 26.0, reach := 16.0, shadows := false) -> void:
+	lamp_on = on
+	lamp.light_energy = energy if on else 0.0
+	lamp.spot_angle = angle
+	lamp.spot_range = reach
+	lamp.shadow_enabled = shadows and on
+	var lens: MeshInstance3D = meshes.get("lamp_lens")
+	if lens:
+		lens.set_instance_shader_parameter("tint", Vector3(6, 5.5, 4.5) if on else Vector3.ONE)
+		lens.set_instance_shader_parameter("pattern", 0.0)
+
+## Shows this rig only to other people: the first-person player hides their own body
+## but keeps casting its shadow.
+func set_first_person(on: bool) -> void:
+	for n in meshes:
+		var mi: MeshInstance3D = meshes[n]
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if on else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	tag.visible = tag.text != "" and not on
+
+func play(n: String, blend := 0.2, speed := 1.0) -> void:
+	if anim == null or not anim.has_animation(n):
+		return
+	if _oneshot and n in LOOPS:
+		return
+	if n == _anim and anim.is_playing():
+		anim.speed_scale = speed
+		return
+	_anim = n
+	_oneshot = not (n in LOOPS)
+	anim.play(n, blend)
+	anim.speed_scale = speed
+
+func current_anim() -> String:
+	return _anim
+
+func _lin(html: String) -> Vector3:
+	var c := Color.html(html).srgb_to_linear()
+	return Vector3(c.r, c.g, c.b)
+
+func _apply_lid() -> void:
+	if _lid_bone < 0:
+		return
+	var base: float = LID.get(look.get("eyes", "almos"), 0.0)
+	var a: float = lerpf(base, 1.45, _blink)
+	skeleton.set_bone_pose_rotation(_lid_bone, _lid_rest * Quaternion(Vector3.RIGHT, a))
+
+func _process(dt: float) -> void:
+	_blink_t -= dt
+	if _blink_t <= 0.0:
+		_blink_t = randf_range(2.2, 5.5)
+		_blink = 1.0
+	_blink = maxf(0.0, _blink - dt * 7.0)
+	_apply_lid()

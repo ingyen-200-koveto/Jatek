@@ -1,0 +1,73 @@
+shader_type spatial;
+// Terrain: mud, grass, leaf litter and asphalt blended by vertex colour (r, g, b, a),
+// puddles from UV2.x with rain ripples.
+
+global uniform float rain_amount;
+
+varying vec3 wpos;
+varying vec3 wnorm;
+varying vec4 mask;
+varying float puddle;
+
+float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vnoise2(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash2(i), hash2(i + vec2(1, 0)), f.x), mix(hash2(i + vec2(0, 1)), hash2(i + vec2(1, 1)), f.x), f.y);
+}
+
+vec2 ripple(vec2 p, float cell, float speed) {
+	vec2 id = floor(p / cell);
+	vec2 f = p / cell - id;
+	vec2 acc = vec2(0.0);
+	for (int y = -1; y <= 1; y++) {
+		for (int x = -1; x <= 1; x++) {
+			vec2 o = vec2(float(x), float(y));
+			vec2 c = o + vec2(hash2(id + o), hash2(id + o + 17.1));
+			float t = fract(TIME * speed + hash2(id + o + 3.3));
+			vec2 d = f - c;
+			float dist = length(d) * cell;
+			float w = dist - t * 0.15;
+			float ring = sin(clamp(w * 180.0, -3.14159, 3.14159)) * smoothstep(0.025, 0.0, abs(w)) * (1.0 - t);
+			acc += normalize(d + vec2(1e-4)) * ring;
+		}
+	}
+	return acc;
+}
+
+void vertex() {
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wnorm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	mask = COLOR;
+	puddle = UV2.x;
+}
+
+void fragment() {
+	vec2 p = wpos.xz;
+	float n1 = vnoise2(p * 0.35);
+	float n2 = vnoise2(p * 2.2);
+	float n3 = vnoise2(p * 9.0);
+	float n4 = vnoise2(p * 31.0);
+	vec3 grass = mix(vec3(0.11, 0.2, 0.035), vec3(0.2, 0.32, 0.06), n1) * (0.8 + 0.4 * n3);
+	vec3 mud = mix(vec3(0.16, 0.085, 0.04), vec3(0.24, 0.13, 0.06), n2) * (0.85 + 0.3 * n4);
+	vec3 leaves = mix(vec3(0.2, 0.1, 0.035), vec3(0.34, 0.19, 0.07), step(0.55, n3)) * (0.7 + 0.5 * n4);
+	leaves = mix(leaves, vec3(0.08, 0.12, 0.03), smoothstep(0.6, 0.8, n2) * 0.6);
+	vec3 road = vec3(0.09, 0.09, 0.095) * (0.8 + 0.35 * n4) + vec3(0.02) * step(0.82, n3);
+	vec4 m = mask / max(0.001, mask.r + mask.g + mask.b + mask.a);
+	vec3 col = mud * m.r + grass * m.g + leaves * m.b + road * m.a;
+	float wet = rain_amount;
+	float rough = 0.55 * m.r + 0.8 * m.g + 0.7 * m.b + 0.5 * m.a;
+	rough = mix(rough, rough * 0.45, wet);
+	col *= mix(1.0, 0.75, wet * (m.r + m.a));
+	float pd = smoothstep(0.5, 0.62, puddle + (n2 - 0.5) * 0.3);
+	col = mix(col, col * 0.35 + vec3(0.01, 0.012, 0.014), pd);
+	rough = mix(rough, 0.03, pd);
+	vec2 rip = (ripple(p, 0.33, 1.1) + ripple(p + 7.7, 0.21, 1.37)) * wet * pd;
+	vec3 bump = vec3((n3 - 0.5) * 0.3 + (n4 - 0.5) * 0.2, 0.0, (n4 - 0.5) * 0.3) * (1.0 - pd) * (1.0 - m.a * 0.7);
+	vec3 nrm = normalize(wnorm + bump + vec3(rip.x, 0.0, rip.y) * 0.5);
+	NORMAL = normalize((VIEW_MATRIX * vec4(nrm, 0.0)).xyz);
+	ALBEDO = col;
+	ROUGHNESS = clamp(rough, 0.03, 1.0);
+	SPECULAR = 0.5;
+}

@@ -1,0 +1,1460 @@
+class_name UI
+extends CanvasLayer
+## Every screen: main menu, joining, the team lobby, the character editor, settings, pause,
+## the HUD out on the field, and the buyer's ticket with the gear shop after each night.
+
+signal solo
+signal host_team
+signal join_team(address: String)
+signal start_night
+signal invite
+signal leave
+signal resume
+signal quit_game
+signal next_night
+signal buy(id: String)
+signal look_changed
+signal screen_changed(s: String)
+
+const PANEL := Color(0.075, 0.085, 0.08, 0.93)
+const INK := Color(0.97, 0.95, 0.9)
+const MUTED := Color(0.74, 0.73, 0.67)
+const ACCENT := Color(0.9, 0.44, 0.12)
+const GOLD := Color(1.0, 0.82, 0.4)
+const OK := Color(0.45, 0.85, 0.45)
+const BAD := Color(1.0, 0.42, 0.38)
+const PAPER := Color(0.95, 0.92, 0.84)
+const PAPER_INK := Color(0.16, 0.13, 0.11)
+
+const NOTE_COLORS := {
+	"ok": Color(0.45, 0.85, 0.45), "warn": Color(1.0, 0.72, 0.25), "info": Color(0.5, 0.72, 1.0),
+	"danger": Color(1.0, 0.42, 0.38), "star": Color(1.0, 0.82, 0.4), "trophy": Color(1.0, 0.82, 0.4),
+	"snail": Color(0.95, 0.75, 0.5), "rain": Color(0.55, 0.75, 1.0), "people": Color(0.8, 0.85, 0.95),
+	"coin": Color(1.0, 0.82, 0.4), "bucket": Color(1.0, 0.6, 0.3), "moon": Color(0.75, 0.8, 1.0),
+}
+const UPGRADE_ICONS := {"bucket": "bucket", "lamp": "lamp", "boots": "boot", "caliper": "ring", "coat": "coat"}
+
+var main_ref: Node
+var cam: Camera3D
+var screen := "menu"
+var _prev_screen := "menu"
+var root: Control
+var theme_res: Theme
+var title_font: FontVariation
+var body_font: FontVariation
+var bold_font: FontVariation
+var caps_font: FontVariation
+var mono_font: FontVariation
+
+# hud
+var hud: Control
+var date_lbl: Label
+var clock_icon: HudIcon
+var time_bar: ProgressBar
+var money_lbl: Label
+var bucket_lbl: Label
+var bucket_bar: ProgressBar
+var goal_lbl: Label
+var goal_bar: ProgressBar
+var goal_count: Label
+var goal_reward: Label
+var goal_icon: HudIcon
+var weather_lbl: Label
+var weather_sub: Label
+var lvl_badge: HudIcon
+var lvl_name: Label
+var lvl_bar: ProgressBar
+var lvl_xp: Label
+var team_box: VBoxContainer
+var notes_layer: Control
+var _notes: Array = []
+var banner_box: PanelContainer
+var banner_icon: HudIcon
+var banner_title: Label
+var banner_sub: Label
+var _banner_queue: Array = []
+var _banner_busy := false
+var hint_lbl: Label
+var prompt_lbl: Label
+var dot: Panel
+var insp_box: PanelContainer
+var insp_species: Label
+var insp_size: Label
+var insp_ring: Label
+var van_mark: Control
+var van_lbl: Label
+var intro_box: VBoxContainer
+var intro_title: Label
+var intro_sub: Label
+var fade: ColorRect
+var _goal := {}
+var _low := false
+
+# screens
+var menu_box: Control
+var join_box: Control
+var lobby_box: Control
+var custom_box: Control
+var settings_box: Control
+var pause_box: Control
+var end_box: Control
+var _solo_btn: Button
+var _new_btn: Button
+var _confirm_new := false
+var _ip_edit: LineEdit
+var _join_status: Label
+var _lobby_title: Label
+var _lobby_info: Label
+var _lobby_addr: Label
+var _lobby_list: VBoxContainer
+var _lobby_start: Button
+var _lobby_invite: Button
+var _custom_rows: VBoxContainer
+var _name_edit: LineEdit
+var _ticket: VBoxContainer
+var _ticket_title: Label
+var _end_title: Label
+var _end_sub: Label
+var _shop_cash: Label
+var _shop_list: VBoxContainer
+var _end_next: Button
+var _end_wait: Label
+var _last_ticket := {}
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	layer = 10
+	_fonts()
+	_build()
+	Game.money_changed.connect(func(_v): _refresh_money())
+	Game.xp_changed.connect(_refresh_level)
+
+func _fonts() -> void:
+	var tag_w := TextServerManager.get_primary_interface().name_to_tag("wght")
+	var fredoka: FontFile = load("res://assets/fonts/Fredoka.ttf")
+	var nunito: FontFile = load("res://assets/fonts/Nunito.ttf")
+	title_font = FontVariation.new()
+	title_font.base_font = fredoka
+	title_font.variation_opentype = {tag_w: 600}
+	body_font = FontVariation.new()
+	body_font.base_font = nunito
+	body_font.variation_opentype = {tag_w: 500}
+	bold_font = FontVariation.new()
+	bold_font.base_font = nunito
+	bold_font.variation_opentype = {tag_w: 800}
+	caps_font = FontVariation.new()
+	caps_font.base_font = nunito
+	caps_font.variation_opentype = {tag_w: 900}
+	caps_font.spacing_glyph = 2
+	mono_font = FontVariation.new()
+	mono_font.base_font = nunito
+	mono_font.variation_opentype = {tag_w: 700}
+	mono_font.spacing_glyph = 1
+	theme_res = Theme.new()
+	theme_res.default_font = body_font
+	theme_res.default_font_size = 24
+	theme_res.set_color("font_color", "Label", INK)
+	for t in ["Button", "OptionButton", "CheckButton"]:
+		theme_res.set_color("font_color", t, INK)
+		theme_res.set_color("font_hover_color", t, Color.WHITE)
+		theme_res.set_color("font_pressed_color", t, Color.WHITE)
+		theme_res.set_color("font_focus_color", t, Color.WHITE)
+	theme_res.set_color("font_disabled_color", "Button", Color(0.55, 0.55, 0.5))
+	theme_res.set_font("font", "Button", bold_font)
+	theme_res.set_font_size("font_size", "Button", 24)
+	theme_res.set_stylebox("normal", "Button", _sb(Color(1, 1, 1, 0.08), 10))
+	theme_res.set_stylebox("hover", "Button", _sb(Color(1, 1, 1, 0.16), 10))
+	theme_res.set_stylebox("pressed", "Button", _sb(Color(1, 1, 1, 0.22), 10))
+	theme_res.set_stylebox("disabled", "Button", _sb(Color(1, 1, 1, 0.04), 10))
+	var focus := _sb(Color(0, 0, 0, 0), 10)
+	focus.border_color = GOLD
+	focus.set_border_width_all(3)
+	focus.draw_center = false
+	theme_res.set_stylebox("focus", "Button", focus)
+	theme_res.set_stylebox("panel", "PanelContainer", _sb(PANEL, 16, 28))
+	theme_res.set_stylebox("normal", "OptionButton", _sb(Color(1, 1, 1, 0.08), 10))
+	theme_res.set_stylebox("hover", "OptionButton", _sb(Color(1, 1, 1, 0.16), 10))
+	theme_res.set_stylebox("focus", "OptionButton", focus)
+	theme_res.set_stylebox("normal", "LineEdit", _sb(Color(1, 1, 1, 0.1), 10))
+	theme_res.set_stylebox("focus", "LineEdit", focus)
+	theme_res.set_color("font_color", "LineEdit", INK)
+	theme_res.set_font("font", "LineEdit", bold_font)
+	var slider := _sb(Color(1, 1, 1, 0.15), 6)
+	slider.content_margin_top = 4
+	slider.content_margin_bottom = 4
+	theme_res.set_stylebox("slider", "HSlider", slider)
+	theme_res.set_stylebox("grabber_area", "HSlider", _sb(ACCENT, 6, 0, 4))
+	theme_res.set_stylebox("grabber_area_highlight", "HSlider", _sb(ACCENT.lightened(0.15), 6, 0, 4))
+
+func _sb(c: Color, r := 12, pad := 14, vpad := -1) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = c
+	s.set_corner_radius_all(r)
+	s.content_margin_left = pad
+	s.content_margin_right = pad
+	s.content_margin_top = pad * 0.6 if vpad < 0 else vpad
+	s.content_margin_bottom = pad * 0.6 if vpad < 0 else vpad
+	return s
+
+func _label(text: String, size := 24, font: Font = null, color := INK) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", size)
+	if font:
+		l.add_theme_font_override("font", font)
+	l.add_theme_color_override("font_color", color)
+	return l
+
+func _shadowed(l: Label) -> Label:
+	l.add_theme_color_override("font_outline_color", Color(0.02, 0.03, 0.02, 0.85))
+	l.add_theme_constant_override("outline_size", 8)
+	return l
+
+func _button(text: String, primary := false) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = Vector2(340, 58)
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	if primary:
+		b.add_theme_stylebox_override("normal", _sb(ACCENT, 10))
+		b.add_theme_stylebox_override("hover", _sb(ACCENT.lightened(0.12), 10))
+		b.add_theme_stylebox_override("pressed", _sb(ACCENT.darkened(0.15), 10))
+	b.pressed.connect(func(): Game.play("click", -8.0))
+	return b
+
+func _pill(text: String, icon := "") -> Array:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", _sb(Color(0.06, 0.07, 0.06, 0.8), 999, 18))
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 10)
+	p.add_child(h)
+	var ic: HudIcon = null
+	if icon != "":
+		ic = HudIcon.make(icon, 28, bold_font)
+		h.add_child(ic)
+	var l := _label(text, 24, bold_font)
+	h.add_child(l)
+	return [p, l, ic, h]
+
+func _card(accent: Color) -> PanelContainer:
+	var p := PanelContainer.new()
+	var sb := _sb(Color(0.06, 0.07, 0.06, 0.82), 14, 16)
+	sb.border_width_left = 5
+	sb.border_color = accent
+	p.add_theme_stylebox_override("panel", sb)
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return p
+
+func _bar(fill: Color, h := 10) -> ProgressBar:
+	var b := ProgressBar.new()
+	b.show_percentage = false
+	b.max_value = 1.0
+	b.custom_minimum_size = Vector2(0, h)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	b.add_theme_stylebox_override("background", _sb(Color(1, 1, 1, 0.1), 6, 0, 0))
+	b.add_theme_stylebox_override("fill", _sb(fill, 6, 0, 0))
+	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return b
+
+func _gap(h := 16) -> Control:
+	var c := Control.new()
+	c.custom_minimum_size.y = h
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return c
+
+# --- construction ------------------------------------------------------------------------------
+
+func _build() -> void:
+	root = Control.new()
+	root.theme = theme_res
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(root)
+	_build_hud()
+	_build_menu()
+	_build_join()
+	_build_lobby()
+	_build_custom()
+	_build_settings()
+	_build_pause()
+	_build_end()
+	fade = ColorRect.new()
+	fade.color = Color(0.01, 0.015, 0.02, 0.0)
+	fade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(fade)
+	show_screen(screen)
+
+func rebuild() -> void:
+	var s := screen
+	for c in get_children():
+		c.queue_free()
+	_notes.clear()
+	_banner_queue.clear()
+	_banner_busy = false
+	_low = false
+	await get_tree().process_frame
+	_build()
+	show_screen(s)
+	if not _goal.is_empty():
+		set_goal(_goal)
+	if not _last_ticket.is_empty() and s == "end":
+		show_end(_last_ticket)
+
+func _side_panel(width := 700) -> Array:
+	var holder := Control.new()
+	holder.set_anchors_preset(Control.PRESET_FULL_RECT)
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(holder)
+	var gt := GradientTexture2D.new()
+	var g := Gradient.new()
+	g.set_color(0, Color(0.03, 0.035, 0.03, 0.9))
+	g.set_color(1, Color(0.03, 0.035, 0.03, 0.0))
+	gt.gradient = g
+	var tr := TextureRect.new()
+	tr.texture = gt
+	tr.stretch_mode = TextureRect.STRETCH_SCALE
+	tr.set_anchors_preset(Control.PRESET_LEFT_WIDE)
+	tr.offset_right = width + 260
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_child(tr)
+	var v := VBoxContainer.new()
+	v.set_anchors_preset(Control.PRESET_LEFT_WIDE)
+	v.offset_left = 96
+	v.offset_right = 96 + width
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", 14)
+	holder.add_child(v)
+	return [holder, v]
+
+# --- HUD -----------------------------------------------------------------------------------
+
+func _build_hud() -> void:
+	hud = Control.new()
+	hud.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(hud)
+	# a soft vignette, stronger at night
+	var vig := TextureRect.new()
+	var gt := GradientTexture2D.new()
+	gt.fill = GradientTexture2D.FILL_RADIAL
+	gt.fill_from = Vector2(0.5, 0.5)
+	gt.fill_to = Vector2(1.05, 1.05)
+	var g := Gradient.new()
+	g.set_color(0, Color(0, 0, 0, 0.0))
+	g.set_color(1, Color(0, 0, 0, 0.55))
+	g.add_point(0.55, Color(0, 0, 0, 0.0))
+	gt.gradient = g
+	vig.texture = gt
+	vig.stretch_mode = TextureRect.STRETCH_SCALE
+	vig.set_anchors_preset(Control.PRESET_FULL_RECT)
+	vig.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(vig)
+	var top := HBoxContainer.new()
+	top.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	top.offset_left = 28
+	top.offset_right = -28
+	top.offset_top = 24
+	top.add_theme_constant_override("separation", 14)
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(top)
+	var d := _pill("", "clock")
+	date_lbl = d[1]
+	clock_icon = d[2]
+	top.add_child(d[0])
+	time_bar = ProgressBar.new()
+	time_bar.show_percentage = false
+	time_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	time_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	time_bar.custom_minimum_size = Vector2(200, 12)
+	time_bar.add_theme_stylebox_override("background", _sb(Color(0.06, 0.07, 0.06, 0.65), 8, 0, 0))
+	time_bar.add_theme_stylebox_override("fill", _sb(GOLD, 8, 0, 0))
+	time_bar.max_value = 1.0
+	time_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.add_child(time_bar)
+	var m := _pill(Game.fmt_money(Game.money), "coin")
+	money_lbl = m[1]
+	top.add_child(m[0])
+	var b := _pill("", "bucket")
+	bucket_lbl = b[1]
+	bucket_bar = _bar(Color(0.95, 0.55, 0.2), 8)
+	bucket_bar.custom_minimum_size = Vector2(90, 8)
+	(b[3] as HBoxContainer).add_child(bucket_bar)
+	top.add_child(b[0])
+	_build_cards()
+	notes_layer = Control.new()
+	notes_layer.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	notes_layer.offset_left = -28 - 400
+	notes_layer.offset_right = -28
+	notes_layer.offset_top = 96
+	notes_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(notes_layer)
+	team_box = VBoxContainer.new()
+	team_box.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	team_box.offset_left = -330
+	team_box.offset_right = -28
+	team_box.offset_top = -200
+	team_box.offset_bottom = -28
+	team_box.alignment = BoxContainer.ALIGNMENT_END
+	team_box.add_theme_constant_override("separation", 6)
+	team_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(team_box)
+	hint_lbl = _shadowed(_label("", 22, bold_font))
+	hint_lbl.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	hint_lbl.offset_left = 30
+	hint_lbl.offset_right = 640
+	hint_lbl.offset_top = -70
+	hint_lbl.offset_bottom = -28
+	hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hud.add_child(hint_lbl)
+	dot = Panel.new()
+	dot.add_theme_stylebox_override("panel", _sb(Color(1, 1, 1, 0.8), 4, 0, 0))
+	dot.size = Vector2(6, 6)
+	dot.set_anchors_preset(Control.PRESET_CENTER)
+	dot.position -= Vector2(3, 3)
+	dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(dot)
+	prompt_lbl = _shadowed(_label("", 24, bold_font))
+	prompt_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	prompt_lbl.set_anchors_preset(Control.PRESET_CENTER)
+	prompt_lbl.offset_left = -500
+	prompt_lbl.offset_right = 500
+	prompt_lbl.offset_top = 40
+	prompt_lbl.offset_bottom = 80
+	hud.add_child(prompt_lbl)
+	# what you're holding
+	insp_box = PanelContainer.new()
+	insp_box.add_theme_stylebox_override("panel", _sb(Color(0.06, 0.07, 0.06, 0.82), 14, 22))
+	# right of the held snail, so the hand and the shell stay in view
+	insp_box.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
+	insp_box.offset_left = -470
+	insp_box.offset_right = -40
+	insp_box.offset_top = -40
+	insp_box.offset_bottom = 130
+	insp_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(insp_box)
+	var iv := VBoxContainer.new()
+	iv.add_theme_constant_override("separation", 2)
+	iv.alignment = BoxContainer.ALIGNMENT_CENTER
+	insp_box.add_child(iv)
+	insp_species = _label("", 22, bold_font, GOLD)
+	insp_size = _label("", 30, title_font)
+	insp_ring = _label("", 22, bold_font)
+	var keys := _label(Game.t("inspect_keys"), 18, body_font, MUTED)
+	for l in [insp_species, insp_size, insp_ring, keys]:
+		(l as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		iv.add_child(l)
+	insp_box.visible = false
+	# where the buyer is
+	van_mark = Control.new()
+	van_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(van_mark)
+	var vm := HBoxContainer.new()
+	vm.add_theme_constant_override("separation", 6)
+	vm.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	van_mark.add_child(vm)
+	vm.add_child(HudIcon.make("scale", 26))
+	van_lbl = _shadowed(_label("", 18, bold_font, GOLD))
+	vm.add_child(van_lbl)
+	intro_box = VBoxContainer.new()
+	intro_box.set_anchors_preset(Control.PRESET_CENTER)
+	intro_box.offset_left = -700
+	intro_box.offset_right = 700
+	intro_box.offset_top = -200
+	intro_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	intro_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	intro_title = _shadowed(_label("", 96, title_font))
+	intro_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	intro_title.add_theme_constant_override("outline_size", 16)
+	intro_sub = _shadowed(_label("", 30, bold_font))
+	intro_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	intro_box.add_child(intro_title)
+	intro_box.add_child(intro_sub)
+	intro_box.modulate.a = 0.0
+	hud.add_child(intro_box)
+	_build_banner()
+
+func _build_cards() -> void:
+	var col := VBoxContainer.new()
+	col.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	col.position = Vector2(28, 92)
+	col.custom_minimum_size.x = 410
+	col.add_theme_constant_override("separation", 12)
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(col)
+	var gc := _card(GOLD)
+	col.add_child(gc)
+	var gv := VBoxContainer.new()
+	gv.add_theme_constant_override("separation", 4)
+	gc.add_child(gv)
+	var gh := HBoxContainer.new()
+	gh.add_theme_constant_override("separation", 10)
+	goal_icon = HudIcon.make("target", 24)
+	gh.add_child(goal_icon)
+	gh.add_child(_label(Game.t("goal_title"), 15, caps_font, GOLD))
+	gv.add_child(gh)
+	goal_lbl = _label("", 22, bold_font)
+	goal_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	goal_lbl.custom_minimum_size.x = 370
+	gv.add_child(goal_lbl)
+	var gr := HBoxContainer.new()
+	gr.add_theme_constant_override("separation", 12)
+	goal_bar = _bar(GOLD, 10)
+	gr.add_child(goal_bar)
+	goal_count = _label("", 18, bold_font)
+	gr.add_child(goal_count)
+	gv.add_child(gr)
+	goal_reward = _label("", 17, body_font, MUTED)
+	gv.add_child(goal_reward)
+	var wc := _card(Color(0.55, 0.75, 1.0))
+	col.add_child(wc)
+	var wh := HBoxContainer.new()
+	wh.add_theme_constant_override("separation", 12)
+	wc.add_child(wh)
+	wh.add_child(HudIcon.make("rain", 40))
+	var wv := VBoxContainer.new()
+	wv.add_theme_constant_override("separation", 0)
+	wh.add_child(wv)
+	weather_lbl = _label("", 22, bold_font)
+	wv.add_child(weather_lbl)
+	weather_sub = _label("", 17, body_font, MUTED)
+	wv.add_child(weather_sub)
+	var lc := _card(Color(0.95, 0.75, 0.5))
+	col.add_child(lc)
+	var lh := HBoxContainer.new()
+	lh.add_theme_constant_override("separation", 14)
+	lc.add_child(lh)
+	lvl_badge = HudIcon.make("badge", 48, title_font)
+	lh.add_child(lvl_badge)
+	var lv := VBoxContainer.new()
+	lv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lv.add_theme_constant_override("separation", 3)
+	lh.add_child(lv)
+	lvl_name = _label("", 21, bold_font)
+	lv.add_child(lvl_name)
+	lvl_bar = _bar(Color(0.95, 0.75, 0.5), 8)
+	lv.add_child(lvl_bar)
+	lvl_xp = _label("", 16, body_font, MUTED)
+	lv.add_child(lvl_xp)
+	_refresh_level()
+
+func _build_banner() -> void:
+	var holder := CenterContainer.new()
+	holder.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	holder.offset_top = 150
+	holder.offset_bottom = 330
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(holder)
+	banner_box = PanelContainer.new()
+	var sb := _sb(Color(0.06, 0.07, 0.06, 0.95), 18, 30, 18)
+	sb.border_color = GOLD
+	sb.set_border_width_all(3)
+	sb.shadow_color = Color(0, 0, 0, 0.45)
+	sb.shadow_size = 22
+	banner_box.add_theme_stylebox_override("panel", sb)
+	banner_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_child(banner_box)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 22)
+	banner_box.add_child(h)
+	banner_icon = HudIcon.make("star", 70, title_font)
+	h.add_child(banner_icon)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 0)
+	h.add_child(v)
+	banner_title = _label("", 50, title_font, GOLD)
+	v.add_child(banner_title)
+	banner_sub = _label("", 24, bold_font)
+	v.add_child(banner_sub)
+	banner_box.modulate.a = 0.0
+
+# --- menu ----------------------------------------------------------------------------------
+
+func _build_menu() -> void:
+	var sp := _side_panel()
+	menu_box = sp[0]
+	var v: VBoxContainer = sp[1]
+	var t := _label(Game.t("title"), 104, title_font, Color(1.0, 0.93, 0.8))
+	v.add_child(t)
+	var s := _label(Game.t("subtitle"), 25, body_font, MUTED)
+	s.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	s.custom_minimum_size.x = 600
+	v.add_child(s)
+	v.add_child(_gap(18))
+	_solo_btn = _button("", true)
+	_solo_btn.pressed.connect(func(): solo.emit())
+	v.add_child(_solo_btn)
+	var h := _button(Game.t("host"))
+	h.pressed.connect(func(): host_team.emit())
+	v.add_child(h)
+	var j := _button(Game.t("join"))
+	j.pressed.connect(func(): show_screen("join"))
+	v.add_child(j)
+	var c := _button(Game.t("customize"))
+	c.pressed.connect(func(): open_custom("menu"))
+	v.add_child(c)
+	var st := _button(Game.t("settings"))
+	st.pressed.connect(func(): _open_settings("menu"))
+	v.add_child(st)
+	_new_btn = _button(Game.t("new_season"))
+	_new_btn.pressed.connect(_on_new)
+	v.add_child(_new_btn)
+	var q := _button(Game.t("quit"))
+	q.pressed.connect(func(): quit_game.emit())
+	v.add_child(q)
+	for b in [_solo_btn, h, j, c, st, _new_btn, q]:
+		(b as Button).size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	v.add_child(_gap(10))
+	var ctl := _label(Game.t("controls"), 17, body_font, MUTED)
+	ctl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ctl.custom_minimum_size.x = 600
+	v.add_child(ctl)
+	var ver := _label("v0.3 · " + ("Steam" if Net.steam else "LAN/IP"), 14, body_font, Color(1, 1, 1, 0.35))
+	ver.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	ver.offset_left = -300
+	ver.offset_right = -24
+	ver.offset_top = -40
+	ver.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	menu_box.add_child(ver)
+
+func _on_new() -> void:
+	if Game.has_save() and not _confirm_new:
+		_confirm_new = true
+		_new_btn.text = Game.t("new_season_confirm")
+		get_tree().create_timer(3.0).timeout.connect(func():
+			_confirm_new = false
+			if is_instance_valid(_new_btn):
+				_new_btn.text = Game.t("new_season"))
+		return
+	_confirm_new = false
+	Game.reset_game()
+	_refresh_menu()
+
+func _refresh_menu() -> void:
+	var label := Game.t("continue") if Game.has_save() else Game.t("play_solo")
+	_solo_btn.text = "%s  ·  %s" % [label, Game.date_text()]
+	_new_btn.visible = Game.has_save()
+
+func _build_join() -> void:
+	var sp := _side_panel()
+	join_box = sp[0]
+	var v: VBoxContainer = sp[1]
+	v.add_child(_label(Game.t("join"), 80, title_font))
+	var info := _label(Game.t("join_info"), 22, body_font, MUTED)
+	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	info.custom_minimum_size.x = 600
+	v.add_child(info)
+	v.add_child(_label(Game.t("join_ip"), 20, caps_font, GOLD))
+	_ip_edit = LineEdit.new()
+	_ip_edit.text = String(Game.settings.last_ip)
+	_ip_edit.custom_minimum_size = Vector2(420, 58)
+	_ip_edit.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_ip_edit.text_submitted.connect(func(_t): _do_join())
+	v.add_child(_ip_edit)
+	var c := _button(Game.t("connect"), true)
+	c.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	c.pressed.connect(_do_join)
+	v.add_child(c)
+	_join_status = _label("", 22, bold_font, GOLD)
+	_join_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_join_status.custom_minimum_size.x = 600
+	v.add_child(_join_status)
+	var back := _button(Game.t("back"))
+	back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	back.pressed.connect(func(): show_screen("menu"))
+	v.add_child(back)
+
+func _do_join() -> void:
+	var ip := _ip_edit.text.strip_edges()
+	if ip == "":
+		return
+	Game.settings.last_ip = ip
+	Game.save_settings()
+	_join_status.text = Game.t("connecting")
+	_join_status.add_theme_color_override("font_color", GOLD)
+	join_team.emit(ip)
+
+func join_error(reason: String) -> void:
+	if _join_status:
+		_join_status.text = reason
+		_join_status.add_theme_color_override("font_color", BAD)
+
+# --- lobby ---------------------------------------------------------------------------------
+
+func _build_lobby() -> void:
+	var sp := _side_panel()
+	lobby_box = sp[0]
+	var v: VBoxContainer = sp[1]
+	_lobby_title = _label(Game.t("lobby"), 80, title_font)
+	v.add_child(_lobby_title)
+	_lobby_info = _label("", 22, body_font, MUTED)
+	_lobby_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_lobby_info.custom_minimum_size.x = 600
+	v.add_child(_lobby_info)
+	_lobby_addr = _label("", 30, bold_font, GOLD)
+	v.add_child(_lobby_addr)
+	_lobby_invite = _button(Game.t("invite"))
+	_lobby_invite.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_lobby_invite.pressed.connect(func(): invite.emit())
+	v.add_child(_lobby_invite)
+	var lp := PanelContainer.new()
+	lp.add_theme_stylebox_override("panel", _sb(Color(1, 1, 1, 0.05), 12, 18))
+	lp.custom_minimum_size.x = 560
+	lp.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	v.add_child(lp)
+	_lobby_list = VBoxContainer.new()
+	_lobby_list.add_theme_constant_override("separation", 8)
+	lp.add_child(_lobby_list)
+	_lobby_start = _button("", true)
+	_lobby_start.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_lobby_start.pressed.connect(func(): start_night.emit())
+	v.add_child(_lobby_start)
+	var c := _button(Game.t("customize"))
+	c.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	c.pressed.connect(func(): open_custom("lobby"))
+	v.add_child(c)
+	var l := _button(Game.t("leave"))
+	l.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	l.pressed.connect(func(): leave.emit())
+	v.add_child(l)
+
+func refresh_lobby() -> void:
+	if _lobby_list == null:
+		return
+	var host := Net.is_host()
+	_lobby_info.text = Game.t("lobby_host_info") if host else Game.t("lobby_client")
+	_lobby_addr.text = ("%s : %d" % [Net.host_address(), Net.PORT]) if host and not Net.has_steam() else ""
+	_lobby_addr.visible = _lobby_addr.text != ""
+	_lobby_invite.visible = host and Net.has_steam()
+	_lobby_start.visible = host
+	_lobby_start.text = Game.t("start_night") % Game.date_text()
+	for c in _lobby_list.get_children():
+		c.queue_free()
+	var ids: Array = Net.players.keys()
+	ids.sort()
+	for id in ids:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 12)
+		var sw := Panel.new()
+		var look: Dictionary = Net.players[id].look
+		sw.add_theme_stylebox_override("panel", _sb(Color.html(String(look.get("top_color", "f2c230"))), 999, 0, 0))
+		sw.custom_minimum_size = Vector2(22, 22)
+		sw.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(sw)
+		var n := Net.player_name(id)
+		if id == 1:
+			n += "  ·  " + Game.t("leader")
+		if id == Net.me():
+			n += "  (" + Game.t("you") + ")"
+		row.add_child(_label(n, 24, bold_font))
+		_lobby_list.add_child(row)
+	_lobby_list.add_child(_label(Game.t("players") % Net.players.size() + " / 4", 18, body_font, MUTED))
+
+# --- character editor --------------------------------------------------------------------------
+
+func _build_custom() -> void:
+	custom_box = Control.new()
+	custom_box.set_anchors_preset(Control.PRESET_FULL_RECT)
+	custom_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(custom_box)
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", _sb(PANEL, 18, 26))
+	panel.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
+	panel.offset_left = -720
+	panel.offset_right = -60
+	panel.offset_top = 60
+	panel.offset_bottom = -60
+	custom_box.add_child(panel)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	panel.add_child(v)
+	v.add_child(_label(Game.t("customize"), 56, title_font))
+	var nr := HBoxContainer.new()
+	nr.add_theme_constant_override("separation", 12)
+	nr.add_child(_label(Game.t("your_name"), 22, bold_font, MUTED))
+	_name_edit = LineEdit.new()
+	_name_edit.max_length = 16
+	_name_edit.custom_minimum_size = Vector2(300, 50)
+	_name_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_name_edit.text_changed.connect(func(t):
+		Game.settings.name = t
+		look_changed.emit())
+	nr.add_child(_name_edit)
+	var rnd := Button.new()
+	rnd.text = Game.t("randomize")
+	rnd.custom_minimum_size = Vector2(150, 50)
+	rnd.pressed.connect(func():
+		var rng := RandomNumberGenerator.new()
+		rng.randomize()
+		Game.settings.look = CharRig.random_look(rng)
+		_fill_custom()
+		look_changed.emit())
+	nr.add_child(rnd)
+	v.add_child(nr)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	v.add_child(scroll)
+	_custom_rows = VBoxContainer.new()
+	_custom_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_custom_rows.add_theme_constant_override("separation", 8)
+	scroll.add_child(_custom_rows)
+	var done := _button(Game.t("done"), true)
+	done.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	done.size_flags_horizontal = Control.SIZE_FILL
+	done.pressed.connect(func():
+		Game.settings.look = CharRig.sanitize(Game.settings.look)
+		Game.save_settings()
+		look_changed.emit()
+		show_screen(_prev_screen))
+	v.add_child(done)
+
+func open_custom(from: String) -> void:
+	_prev_screen = from
+	_fill_custom()
+	show_screen("custom")
+
+func _fill_custom() -> void:
+	_name_edit.text = String(Game.settings.name)
+	for c in _custom_rows.get_children():
+		c.queue_free()
+	var look := CharRig.sanitize(Game.settings.look)
+	Game.settings.look = look
+	_swatch_row("c_skin", "skin", CharRig.SKINS)
+	_choice_row("c_hair", "hair")
+	_swatch_row("c_hair_color", "hair_color", CharRig.HAIR_COLORS)
+	_choice_row("c_eyes", "eyes")
+	_choice_row("c_nose", "nose")
+	_choice_row("c_mouth", "mouth")
+	_choice_row("c_brows", "brows")
+	_choice_row("c_fh", "fh")
+	_choice_row("c_hat", "hat")
+	_swatch_row("c_hat_color", "hat_color", CharRig.PALETTE)
+	_choice_row("c_top", "top")
+	_swatch_row("c_top_color", "top_color", CharRig.PALETTE)
+	_choice_row("c_bottom", "bottom")
+	_swatch_row("c_bottom_color", "bottom_color", CharRig.PALETTE)
+	_choice_row("c_feet", "feet")
+	_swatch_row("c_feet_color", "feet_color", CharRig.PALETTE)
+	_choice_row("c_acc", "acc")
+
+func _row(title: String) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	var l := _label(Game.t(title), 20, bold_font, MUTED)
+	l.custom_minimum_size.x = 190
+	row.add_child(l)
+	_custom_rows.add_child(row)
+	return row
+
+func _choice_row(title: String, key: String) -> void:
+	var row := _row(title)
+	var opts: Array = CharRig.OPTIONS[key]
+	var val := Label.new()
+	var prev := Button.new()
+	prev.text = "‹"
+	prev.custom_minimum_size = Vector2(50, 44)
+	var next := Button.new()
+	next.text = "›"
+	next.custom_minimum_size = Vector2(50, 44)
+	val.text = Game.opt(String(Game.settings.look[key]))
+	val.add_theme_font_override("font", bold_font)
+	val.add_theme_font_size_override("font_size", 22)
+	val.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	val.custom_minimum_size.x = 250
+	var step := func(d: int):
+		var i: int = opts.find(Game.settings.look[key])
+		i = (i + d + opts.size()) % opts.size()
+		Game.settings.look[key] = opts[i]
+		val.text = Game.opt(String(opts[i]))
+		Game.play("click", -10.0, 1.1)
+		look_changed.emit()
+	prev.pressed.connect(step.bind(-1))
+	next.pressed.connect(step.bind(1))
+	row.add_child(prev)
+	row.add_child(val)
+	row.add_child(next)
+
+func _swatch_row(title: String, key: String, colors: Array) -> void:
+	var row := _row(title)
+	var flow := HFlowContainer.new()
+	flow.add_theme_constant_override("h_separation", 6)
+	flow.add_theme_constant_override("v_separation", 6)
+	flow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(flow)
+	var cur := Color.html(String(Game.settings.look[key]))
+	for c in colors:
+		var col: Color = c
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(34, 34)
+		var sel := col.is_equal_approx(cur) or col.to_html(false) == cur.to_html(false)
+		var sb := _sb(col, 8, 0, 0)
+		if sel:
+			sb.border_color = Color.WHITE
+			sb.set_border_width_all(3)
+		b.add_theme_stylebox_override("normal", sb)
+		var hov := _sb(col.lightened(0.15), 8, 0, 0)
+		hov.border_color = GOLD
+		hov.set_border_width_all(2)
+		b.add_theme_stylebox_override("hover", hov)
+		b.add_theme_stylebox_override("pressed", hov)
+		b.pressed.connect(func():
+			Game.settings.look[key] = col.to_html(false)
+			Game.play("click", -10.0, 1.2)
+			look_changed.emit()
+			_fill_custom.call_deferred())
+		flow.add_child(b)
+
+# --- settings and pause ------------------------------------------------------------------------
+
+func _build_settings() -> void:
+	var sp := _side_panel()
+	settings_box = sp[0]
+	var v: VBoxContainer = sp[1]
+	v.add_child(_label(Game.t("settings"), 80, title_font))
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 24)
+	grid.add_theme_constant_override("v_separation", 16)
+	v.add_child(grid)
+	grid.add_child(_label(Game.t("language"), 24))
+	var lang := OptionButton.new()
+	lang.add_item("Magyar")
+	lang.add_item("English")
+	lang.selected = 1 if Game.settings.lang == "en" else 0
+	lang.custom_minimum_size = Vector2(280, 52)
+	lang.item_selected.connect(func(i):
+		Game.settings.lang = "en" if i == 1 else "hu"
+		Game.save_settings()
+		Game.apply_settings()
+		rebuild())
+	grid.add_child(lang)
+	for s in [["sensitivity", "sens", 0.2, 2.5, 0.05], ["volume", "volume", 0.0, 1.0, 0.01], ["music", "music", 0.0, 1.0, 0.01], ["fov", "fov", 60.0, 100.0, 1.0]]:
+		grid.add_child(_label(Game.t(s[0]), 24))
+		var sl := HSlider.new()
+		sl.min_value = s[2]
+		sl.max_value = s[3]
+		sl.step = s[4]
+		sl.value = float(Game.settings[s[1]])
+		sl.custom_minimum_size = Vector2(280, 40)
+		var key: String = s[1]
+		sl.value_changed.connect(func(x):
+			Game.settings[key] = x
+			Game.save_settings()
+			Game.apply_settings())
+		grid.add_child(sl)
+	grid.add_child(_label(Game.t("fullscreen"), 24))
+	var fs := CheckButton.new()
+	fs.button_pressed = bool(Game.settings.fullscreen)
+	fs.toggled.connect(func(on):
+		Game.settings.fullscreen = on
+		Game.save_settings()
+		Game.apply_settings())
+	grid.add_child(fs)
+	var back := _button(Game.t("back"), true)
+	back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	back.pressed.connect(func(): show_screen(_prev_screen))
+	v.add_child(back)
+
+func _open_settings(from: String) -> void:
+	_prev_screen = from
+	show_screen("settings")
+
+func _build_pause() -> void:
+	var sp := _side_panel()
+	pause_box = sp[0]
+	var v: VBoxContainer = sp[1]
+	v.add_child(_label(Game.t("paused"), 80, title_font))
+	var hint := _label(Game.t("pause_online"), 20, body_font, MUTED)
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint.custom_minimum_size.x = 560
+	hint.name = "OnlineHint"
+	v.add_child(hint)
+	var r := _button(Game.t("resume"), true)
+	r.pressed.connect(func(): resume.emit())
+	v.add_child(r)
+	var s := _button(Game.t("settings"))
+	s.pressed.connect(func(): _open_settings("pause"))
+	v.add_child(s)
+	var m := _button(Game.t("main_menu"))
+	m.pressed.connect(func(): leave.emit())
+	v.add_child(m)
+	var q := _button(Game.t("quit"))
+	q.pressed.connect(func(): quit_game.emit())
+	v.add_child(q)
+	for b in [r, s, m, q]:
+		(b as Button).size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+
+# --- end of the night: the buyer's ticket and the gear shop --------------------------------------
+
+func _build_end() -> void:
+	end_box = Control.new()
+	end_box.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_child(end_box)
+	var dim := ColorRect.new()
+	dim.color = Color(0.01, 0.015, 0.02, 0.6)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	end_box.add_child(dim)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	end_box.add_child(center)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 40)
+	center.add_child(h)
+	# the paper ticket
+	var paper := PanelContainer.new()
+	var psb := _sb(PAPER, 4, 34, 28)
+	psb.shadow_color = Color(0, 0, 0, 0.5)
+	psb.shadow_size = 18
+	psb.shadow_offset = Vector2(6, 8)
+	paper.add_theme_stylebox_override("panel", psb)
+	paper.custom_minimum_size = Vector2(560, 0)
+	paper.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	paper.rotation = -0.015
+	h.add_child(paper)
+	_ticket = VBoxContainer.new()
+	_ticket.add_theme_constant_override("separation", 6)
+	paper.add_child(_ticket)
+	# the right column: what happened, cash and gear
+	var right := PanelContainer.new()
+	right.custom_minimum_size = Vector2(760, 0)
+	h.add_child(right)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	right.add_child(v)
+	_end_title = _label("", 52, title_font)
+	v.add_child(_end_title)
+	_end_sub = _label("", 22, body_font, MUTED)
+	_end_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_end_sub.custom_minimum_size.x = 700
+	v.add_child(_end_sub)
+	_shop_cash = _label("", 30, bold_font, GOLD)
+	v.add_child(_shop_cash)
+	v.add_child(_label(Game.t("upgrades"), 16, caps_font, MUTED))
+	_shop_list = VBoxContainer.new()
+	_shop_list.add_theme_constant_override("separation", 6)
+	v.add_child(_shop_list)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	v.add_child(row)
+	_end_next = _button("", true)
+	_end_next.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_end_next.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_end_next.pressed.connect(func(): next_night.emit())
+	row.add_child(_end_next)
+	_end_wait = _label(Game.t("wait_host"), 22, bold_font, GOLD)
+	_end_wait.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(_end_wait)
+	var mm := _button(Game.t("main_menu"))
+	mm.custom_minimum_size.x = 230
+	mm.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	mm.pressed.connect(func(): leave.emit())
+	row.add_child(mm)
+
+func _ticket_line(a: String, b: String, strong := false, col := PAPER_INK) -> void:
+	var r := HBoxContainer.new()
+	r.add_theme_constant_override("separation", 8)
+	var l := _label(a, 21 if not strong else 24, bold_font if strong else mono_font, col)
+	r.add_child(l)
+	var dots := _label("·  ·  ·  ·  ·  ·  ·  ·  ·  ·  ·  ·  ·  ·  ·  ·  ·  ·  ·  ·  ·  ·  ·", 16, body_font, Color(col, 0.35))
+	dots.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	dots.clip_text = true
+	r.add_child(dots)
+	r.add_child(_label(b, 21 if not strong else 26, bold_font, col))
+	_ticket.add_child(r)
+
+## d: the night's numbers from the host.
+func show_end(d: Dictionary) -> void:
+	_last_ticket = d
+	for c in _ticket.get_children():
+		c.queue_free()
+	var head := _label(Game.t("ticket"), 30, caps_font, PAPER_INK)
+	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_ticket.add_child(head)
+	var sub := _label("%s  ·  %s" % [Game.t("place"), String(d.get("date", ""))], 18, body_font, Color(PAPER_INK, 0.7))
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_ticket.add_child(sub)
+	_ticket.add_child(_rule())
+	_ticket_line(Game.t("t_price") % Game.fmt_money(int(d.price)), "")
+	_ticket_line("%s  %s" % [Game.t("t_legal"), Game.fmt_kg(float(d.legal_kg))], Game.fmt_money(int(d.pay)))
+	if int(d.small) > 0:
+		_ticket_line("%s  ×%d" % [Game.t("t_small"), int(d.small)], "−" + Game.fmt_money(int(d.small) * Game.FINE_SMALL), false, Color(0.6, 0.12, 0.08))
+	if int(d.wrong) > 0:
+		_ticket_line("%s  ×%d" % [Game.t("t_wrong"), int(d.wrong)], "−" + Game.fmt_money(int(d.wrong) * Game.FINE_WRONG), false, Color(0.6, 0.12, 0.08))
+	if int(d.get("late_cut", 0)) > 0:
+		_ticket_line(Game.t("t_late"), "−" + Game.fmt_money(int(d.late_cut)), false, Color(0.6, 0.12, 0.08))
+	if int(d.clean) > 0:
+		_ticket_line(Game.t("t_clean"), "+" + Game.fmt_money(int(d.clean)), false, Color(0.1, 0.42, 0.16))
+	if int(d.goal_pay) > 0:
+		_ticket_line(Game.t("t_goal"), "+" + Game.fmt_money(int(d.goal_pay)), false, Color(0.1, 0.42, 0.16))
+	_ticket.add_child(_rule())
+	_ticket_line(Game.t("t_total"), Game.fmt_money(int(d.total)), true)
+	_ticket.add_child(_gap(6))
+	var sq := _label(Game.t("t_squashed") % int(d.squashed), 18, body_font, Color(PAPER_INK, 0.75))
+	_ticket.add_child(sq)
+	# a rubber stamp, slightly crooked (containers straighten their children, so it sits in a plain holder)
+	var holder := Control.new()
+	holder.custom_minimum_size = Vector2(0, 96)
+	_ticket.add_child(holder)
+	var ink := Color(0.72, 0.12, 0.1, 0.78)
+	var stamp := PanelContainer.new()
+	var ssb := StyleBoxFlat.new()
+	ssb.bg_color = Color(0, 0, 0, 0)
+	ssb.border_color = ink
+	ssb.set_border_width_all(4)
+	ssb.set_corner_radius_all(8)
+	ssb.content_margin_left = 16
+	ssb.content_margin_right = 16
+	ssb.content_margin_top = 2
+	ssb.content_margin_bottom = 2
+	stamp.add_theme_stylebox_override("panel", ssb)
+	stamp.add_child(_label(Game.t("stamp"), 40, caps_font, ink))
+	holder.add_child(stamp)
+	stamp.position = Vector2(250, 18)
+	stamp.rotation = -0.14
+	# right side
+	var season_end := bool(d.get("season_end", false))
+	_end_title.text = Game.t("season_over_t") if season_end else Game.t("night_end")
+	var s := ""
+	if season_end:
+		s = Game.t("season_over") % Game._num(float(d.get("season_kg", 0.0)))
+	else:
+		s = Game.t("goal_line_done") if bool(d.goal_done) else Game.t("goal_line_missed")
+		s = s % Game.goal_text(d.goal)
+	_end_sub.text = s
+	var next_label := Game.t("next_season") % Game.season if season_end else Game.t("next_night") % Game.date_text()
+	_end_next.text = next_label
+	_end_next.visible = Net.is_host()
+	_end_wait.visible = not Net.is_host()
+	fill_shop()
+	show_screen("end")
+	if Net.is_host():
+		_end_next.grab_focus()
+
+func _rule() -> Control:
+	var r := ColorRect.new()
+	r.color = Color(PAPER_INK, 0.35)
+	r.custom_minimum_size = Vector2(0, 2)
+	return r
+
+func fill_shop() -> void:
+	if _shop_list == null:
+		return
+	_shop_cash.text = Game.t("cash") % Game.fmt_money(Game.money)
+	for c in _shop_list.get_children():
+		c.queue_free()
+	for u in Game.UPGRADES:
+		var id: String = u.id
+		var l: int = Game.lv[id]
+		var cost := Game.upgrade_cost(id)
+		var bg := PanelContainer.new()
+		bg.add_theme_stylebox_override("panel", _sb(Color(1, 1, 1, 0.05), 12, 16))
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 16)
+		bg.add_child(row)
+		row.add_child(HudIcon.make(UPGRADE_ICONS.get(id, "star"), 44, bold_font))
+		var info := VBoxContainer.new()
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info.add_theme_constant_override("separation", 0)
+		var nr := HBoxContainer.new()
+		nr.add_child(_label(Game.t("up_" + id), 24, bold_font))
+		var lvl_txt := Game.t("maxed") if cost < 0 else (Game.t("level") % l if l > 0 else Game.t("not_yet"))
+		nr.add_child(_label("   " + lvl_txt, 18, body_font, MUTED))
+		info.add_child(nr)
+		info.add_child(_label(Game.t("maxed") if cost < 0 else Game.upgrade_desc(id), 18, body_font, MUTED))
+		row.add_child(info)
+		var b := _button(Game.t("owned") if cost < 0 else Game.fmt_money(cost), cost >= 0 and Game.money >= cost)
+		b.custom_minimum_size = Vector2(180, 52)
+		b.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.disabled = cost < 0 or Game.money < cost
+		b.pressed.connect(func(): buy.emit(id))
+		row.add_child(b)
+		_shop_list.add_child(bg)
+
+# --- screens -----------------------------------------------------------------------------------
+
+func show_screen(s: String) -> void:
+	screen = s
+	if hud == null:
+		return
+	hud.visible = s == "play"
+	menu_box.visible = s == "menu"
+	join_box.visible = s == "join"
+	lobby_box.visible = s == "lobby"
+	custom_box.visible = s == "custom"
+	settings_box.visible = s == "settings"
+	pause_box.visible = s == "pause"
+	end_box.visible = s == "end"
+	match s:
+		"menu":
+			_refresh_menu()
+			_solo_btn.grab_focus.call_deferred()
+		"join":
+			_join_status.text = ""
+			_ip_edit.grab_focus.call_deferred()
+		"lobby":
+			refresh_lobby()
+		"pause":
+			var hint := pause_box.find_child("OnlineHint", true, false)
+			if hint:
+				(hint as Control).visible = Net.is_online()
+			(pause_box.find_children("*", "Button", true, false)[0] as Button).grab_focus.call_deferred()
+	screen_changed.emit(s)
+
+# --- HUD updates ---------------------------------------------------------------------------
+
+func _refresh_money() -> void:
+	if money_lbl:
+		money_lbl.text = Game.fmt_money(Game.money)
+	if end_box and end_box.visible:
+		fill_shop()
+
+## Called every frame while playing.
+func update_hud(k: float, time_left: float, player: Player, hint: String) -> void:
+	if hud == null or not hud.visible:
+		return
+	var hours := Game.CLOCK_START + (Game.CLOCK_END - Game.CLOCK_START) * clampf(k, 0.0, 1.0)
+	var hh := int(hours) % 24
+	date_lbl.text = "%s  ·  %02d:%02d" % [Game.date_text(), hh, int(fmod(hours, 1.0) * 60.0)]
+	clock_icon.value = hours
+	clock_icon.queue_redraw()
+	time_bar.value = 1.0 - k
+	var low := time_left < 30.0
+	if low != _low:
+		_low = low
+		time_bar.add_theme_stylebox_override("fill", _sb(BAD if low else GOLD, 8, 0, 0))
+	date_lbl.add_theme_color_override("font_color", BAD.lightened(0.2) if low and fmod(time_left, 1.0) > 0.5 else INK)
+	bucket_lbl.text = "%s / %s" % [Game.fmt_kg(player.bucket_kg), Game.fmt_kg(player.capacity())]
+	bucket_bar.value = player.bucket_kg / player.capacity()
+	hint_lbl.text = hint
+	prompt_lbl.text = "" if player.inspecting() else player.prompt
+	dot.visible = not player.inspecting()
+	insp_box.visible = player.inspecting()
+	if player.inspecting():
+		var d := player.held
+		var grove := int(d.sp) == Snail.Species.GROVE
+		insp_species.text = Game.t("species_wrong") if grove else Game.t("species_ok")
+		insp_species.add_theme_color_override("font_color", BAD if grove else GOLD)
+		if Game.lv.caliper > 0:
+			insp_size.text = Game.t("inspect_size") % int(round(float(d.mm)))
+		elif player.ring_result == "ok":
+			insp_size.text = Game.t("inspect_ok30")
+		elif player.ring_result == "small":
+			insp_size.text = Game.t("inspect_lt30")
+		else:
+			insp_size.text = Game.t("inspect_guess")
+		match player.ring_result:
+			"ok":
+				insp_ring.text = Game.t("ring_ok")
+				insp_ring.add_theme_color_override("font_color", OK)
+			"small":
+				insp_ring.text = Game.t("ring_small")
+				insp_ring.add_theme_color_override("font_color", BAD)
+			_:
+				insp_ring.text = ""
+		if float(d.mm) >= Game.GIANT_MM and not grove and Game.lv.caliper > 0:
+			insp_size.text += "  ·  " + Game.t("giant")
+	_update_van_mark(player)
+
+func _update_van_mark(player: Player) -> void:
+	if cam == null:
+		van_mark.visible = false
+		return
+	var p := World.SCALE_POS + Vector3(0, 2.2, 0)
+	p.y += player.world.ground_y(p.x, p.z)
+	var dist := player.global_position.distance_to(p)
+	if dist < 9.0 or cam.is_position_behind(p):
+		van_mark.visible = false
+		return
+	van_mark.visible = true
+	var vp := get_viewport().get_visible_rect().size
+	var sp := cam.unproject_position(p)
+	var k := root.size.x / vp.x if vp.x > 0 else 1.0
+	van_lbl.text = "%s  %d m" % [Game.t("van"), int(dist)]
+	var c := van_mark.get_child(0) as Control
+	van_mark.position = sp * k - Vector2(c.size.x / 2, c.size.y / 2)
+	van_mark.position = van_mark.position.clamp(Vector2(20, 90), root.size - c.size - Vector2(20, 20))
+
+func set_weather(rain: float, snails: int) -> void:
+	if weather_lbl == null:
+		return
+	var w := "w_after"
+	if rain > 0.75:
+		w = "w_pour"
+	elif rain > 0.45:
+		w = "w_rain"
+	elif rain > 0.2:
+		w = "w_drizzle"
+	weather_lbl.text = Game.t(w)
+	var n := "snails_few"
+	if snails > 120:
+		n = "snails_many"
+	elif snails > 60:
+		n = "snails_some"
+	weather_sub.text = Game.t(n)
+
+func set_team(rows: Array) -> void:
+	if team_box == null:
+		return
+	for c in team_box.get_children():
+		c.queue_free()
+	if rows.size() <= 1:
+		return
+	for r in rows:
+		var h := HBoxContainer.new()
+		h.alignment = BoxContainer.ALIGNMENT_END
+		h.add_theme_constant_override("separation", 8)
+		h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var l := _shadowed(_label(String(r[0]), 19, bold_font))
+		h.add_child(l)
+		var b := _bar(Color(0.95, 0.55, 0.2), 8)
+		b.custom_minimum_size = Vector2(80, 8)
+		b.size_flags_horizontal = Control.SIZE_SHRINK_END
+		b.value = float(r[1])
+		h.add_child(b)
+		team_box.add_child(h)
+
+func set_goal(g: Dictionary) -> void:
+	_goal = g
+	if goal_lbl == null or g.is_empty():
+		return
+	goal_lbl.text = Game.goal_text(g)
+	goal_reward.text = Game.t("goal_reward") % Game.fmt_money(int(g.reward))
+	goal_icon.set_kind("target")
+	goal_bar.add_theme_stylebox_override("fill", _sb(GOLD, 6, 0, 0))
+	update_goal(0.0, false, false)
+
+func update_goal(progress: float, done: bool, failed: bool) -> void:
+	if goal_bar == null or _goal.is_empty():
+		return
+	var tgt := float(_goal.target)
+	goal_bar.value = clampf(progress / tgt, 0.0, 1.0)
+	if done:
+		goal_count.text = Game.t("goal_done")
+		goal_count.add_theme_color_override("font_color", OK)
+		if goal_icon.kind != "check":
+			goal_icon.set_kind("check")
+			goal_bar.add_theme_stylebox_override("fill", _sb(OK, 6, 0, 0))
+	elif failed:
+		goal_count.text = Game.t("goal_failed")
+		goal_count.add_theme_color_override("font_color", MUTED)
+		goal_icon.set_kind("failed")
+	else:
+		goal_count.add_theme_color_override("font_color", INK)
+		if _goal.kind == "kg" or _goal.kind == "clean":
+			goal_count.text = "%s / %s" % [Game._num(snappedf(progress, 0.01)), Game._num(tgt)]
+		else:
+			goal_count.text = "%d / %d" % [int(progress), int(tgt)]
+
+func _refresh_level() -> void:
+	if lvl_badge == null or not is_instance_valid(lvl_badge):
+		return
+	var info := Game.level_info()
+	lvl_badge.value = info[0]
+	lvl_badge.queue_redraw()
+	lvl_name.text = Game.rank_name(info[0])
+	lvl_bar.value = float(info[1]) / float(info[2])
+	var txt: String = Game.t("xp") % [info[1], info[2]]
+	if info[0] > 1:
+		txt += "  ·  " + Game.t("bonus") % int(round((Game.bonus_mult() - 1.0) * 100.0))
+	lvl_xp.text = txt
+
+func notify(kind: String, title: String, text := "") -> void:
+	if notes_layer == null:
+		return
+	var col: Color = NOTE_COLORS.get(kind, INK)
+	var p := PanelContainer.new()
+	var sb := _sb(Color(0.06, 0.07, 0.06, 0.88), 12, 14)
+	sb.border_width_left = 6
+	sb.border_color = col
+	p.add_theme_stylebox_override("panel", sb)
+	p.custom_minimum_size.x = 400
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 12)
+	p.add_child(h)
+	h.add_child(HudIcon.make(kind, 36, bold_font))
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 0)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(v)
+	v.add_child(_label(title, 21, bold_font, col))
+	if text != "":
+		var b := _label(text, 17, body_font, MUTED)
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		b.custom_minimum_size.x = 300
+		v.add_child(b)
+	notes_layer.add_child(p)
+	p.position = Vector2(90, 0)
+	p.modulate.a = 0.0
+	_notes.push_front({"p": p, "t": 0.0})
+	while _notes.size() > 4:
+		var old: Dictionary = _notes.pop_back()
+		(old.p as Control).queue_free()
+
+func _update_notes(dt: float) -> void:
+	var y := 0.0
+	for n in _notes.duplicate():
+		var p: Control = n.p
+		if not is_instance_valid(p):
+			_notes.erase(n)
+			continue
+		n.t += dt
+		var h := p.get_combined_minimum_size().y
+		if n.t <= dt:
+			p.position.y = y
+		p.position.y = lerpf(p.position.y, y, minf(1.0, dt * 12.0))
+		p.position.x = lerpf(p.position.x, 0.0, minf(1.0, dt * 14.0))
+		var fade_out := clampf((n.t - 4.5) / 0.5, 0.0, 1.0)
+		p.modulate.a = minf(1.0, n.t / 0.2) * (1.0 - fade_out)
+		if fade_out >= 1.0:
+			p.queue_free()
+			_notes.erase(n)
+			continue
+		y += h + 10.0
+
+func banner(kind: String, title: String, sub: String) -> void:
+	_banner_queue.append([kind, title, sub])
+	if not _banner_busy:
+		_next_banner()
+
+func _next_banner() -> void:
+	if _banner_queue.is_empty() or banner_box == null or not is_instance_valid(banner_box):
+		_banner_busy = false
+		return
+	_banner_busy = true
+	var b: Array = _banner_queue.pop_front()
+	banner_icon.set_kind(b[0])
+	banner_title.text = b[1]
+	banner_sub.text = b[2]
+	var col: Color = NOTE_COLORS.get(b[0], GOLD)
+	banner_title.add_theme_color_override("font_color", col)
+	(banner_box.get_theme_stylebox("panel") as StyleBoxFlat).border_color = col
+	banner_box.scale = Vector2(0.7, 0.7)
+	var tw := create_tween()
+	tw.tween_property(banner_box, "modulate:a", 1.0, 0.2)
+	tw.parallel().tween_property(banner_box, "scale", Vector2.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(2.3)
+	tw.tween_property(banner_box, "modulate:a", 0.0, 0.45)
+	tw.tween_callback(_next_banner)
+
+func show_intro(title: String, sub: String) -> void:
+	intro_title.text = title
+	intro_sub.text = sub
+	var tw := create_tween()
+	intro_box.modulate.a = 0.0
+	tw.tween_property(intro_box, "modulate:a", 1.0, 0.6)
+	tw.tween_interval(2.4)
+	tw.tween_property(intro_box, "modulate:a", 0.0, 0.8)
+
+func fade_to(a: float, d := 0.4) -> Tween:
+	var tw := create_tween()
+	tw.tween_property(fade, "color:a", a, d)
+	return tw
+
+func _process(dt: float) -> void:
+	_update_notes(dt)
+	if banner_box and banner_box.modulate.a > 0.0:
+		banner_box.pivot_offset = banner_box.size / 2

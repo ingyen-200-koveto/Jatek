@@ -1,0 +1,227 @@
+class_name SnailField
+extends Node3D
+## All snails of the night. The host decides where and when snails come out and who gets which;
+## every machine moves them the same way, and the host nudges the positions back in line now and then.
+
+const MAX_SNAILS := 560
+const LOCAL_R := 8.0           # each picker should always have a few snails around them
+const GROVE_SHARE := 0.12
+
+var world: World
+var snails := {}               # id -> Snail
+var time := 0.0                # seconds into the night, kept in step by main
+var rng := RandomNumberGenerator.new()
+var _next_id := 1
+var _spawn_acc := 0.0
+var _local_acc := 0.0
+var _rain := 0.5
+var _players := 1
+var _time_k := 0.0
+var near: Array = []           # host: where the pickers are, so some snails come out close by
+
+func setup(w: World) -> void:
+	world = w
+
+func clear() -> void:
+	for s in snails.values():
+		(s as Node).queue_free()
+	snails.clear()
+	_next_id = 1
+	_spawn_acc = 0.0
+	_local_acc = 0.0
+
+## Host: how many snails should be out right now. Rain brings them out; so do more pickers.
+func target_count() -> int:
+	var dark := 0.55 + 0.45 * clampf(_time_k * 2.0, 0.0, 1.0)
+	var n := (130.0 + 260.0 * _rain) * dark * (0.8 + 0.2 * _players)
+	return mini(MAX_SNAILS, int(n))
+
+func set_conditions(rain: float, players: int, time_k: float) -> void:
+	_rain = rain
+	_players = players
+	_time_k = time_k
+
+## Host: a new snail somewhere it likes. Returns its data for everyone.
+func make_snail() -> Dictionary:
+	var grove := rng.randf() < GROVE_SHARE
+	var mm: float
+	if grove:
+		mm = clampf(rng.randfn(20.5, 2.2), 15.0, 25.0)
+	else:
+		mm = clampf(rng.randfn(31.0, 5.0), 18.0, 47.0)
+	var d := {
+		"id": _next_id, "mm": snappedf(mm, 0.1), "sp": Snail.Species.GROVE if grove else Snail.Species.ROMAN,
+		"seed": snappedf(rng.randf() * 100.0, 0.001), "speed": snappedf(rng.randf_range(0.004, 0.009), 0.0001),
+		"born": snappedf(time, 0.01), "yaw": snappedf(rng.randf() * TAU, 0.001), "pos": _where(),
+	}
+	_next_id += 1
+	return d
+
+func _where() -> Vector3:
+	if near.size() > 0 and rng.randf() < 0.45:
+		return world.snail_spot_near(rng, near[rng.randi() % near.size()], 5.0, 22.0)
+	return world.snail_spot(rng)
+
+## Host: how many crawling snails each picker should have within LOCAL_R.
+func local_want() -> int:
+	var dark := 0.6 + 0.4 * clampf(_time_k * 2.0, 0.0, 1.0)
+	return int((14.0 + 22.0 * _rain) * dark)
+
+## Host: the snails to add this frame (an empty array most frames).
+func host_spawn(dt: float, initial := false) -> Array:
+	var out: Array = []
+	var want := target_count()
+	if initial:
+		for i in int(want * 0.7):
+			out.append(make_snail())
+		for c in near:
+			for i in local_want():
+				out.append(_make_near(c, 2.5, LOCAL_R))
+		return out
+	# Top up around each picker, out of the lamp's reach so nothing pops in under their nose.
+	_local_acc += dt * (0.8 + 1.6 * _rain)
+	while _local_acc >= 1.0:
+		_local_acc -= 1.0
+		if snails.size() + out.size() >= MAX_SNAILS:
+			break
+		var lw := local_want()
+		for c in near:
+			if count_near(c, LOCAL_R) + _count_in(out, c, LOCAL_R) < lw:
+				out.append(_make_near(c, LOCAL_R * 0.6, LOCAL_R))
+	if snails.size() + out.size() >= want:
+		return out
+	_spawn_acc += dt * (1.2 + 3.0 * _rain)
+	while _spawn_acc >= 1.0 and snails.size() + out.size() < want:
+		_spawn_acc -= 1.0
+		out.append(make_snail())
+	return out
+
+func _make_near(c: Vector3, rmin: float, rmax: float) -> Dictionary:
+	var d := make_snail()
+	d["pos"] = world.snail_spot_near(rng, c, rmin, rmax)
+	return d
+
+func _count_in(arr: Array, c: Vector3, r: float) -> int:
+	var n := 0
+	for d in arr:
+		if (d.pos as Vector3).distance_squared_to(c) < r * r:
+			n += 1
+	return n
+
+func add(d: Dictionary) -> Snail:
+	var id := int(d.id)
+	if snails.has(id):
+		return snails[id]
+	var s := Snail.new()
+	add_child(s)
+	s.setup(d)
+	snails[id] = s
+	_next_id = maxi(_next_id, id + 1)
+	return s
+
+func remove(id: int) -> Dictionary:
+	var s: Snail = snails.get(id)
+	if s == null:
+		return {}
+	var d := s.data()
+	snails.erase(id)
+	s.queue_free()
+	return d
+
+func get_snail(id: int) -> Snail:
+	return snails.get(id)
+
+func snapshot() -> Array:
+	var out: Array = []
+	for s in snails.values():
+		var sn := s as Snail
+		var d := sn.data()
+		d["st"] = sn.state
+		d["holder"] = sn.holder
+		out.append(d)
+	return out
+
+func load_snapshot(arr: Array) -> void:
+	clear()
+	for d in arr:
+		var s := add(d)
+		s.state = int(d.get("st", Snail.State.CRAWL))
+		s.holder = int(d.get("holder", 0))
+		s.visible = s.state == Snail.State.CRAWL
+
+## Host: compact positions for drift correction: [id, x, z, yaw, ...]
+func corrections() -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	for s in snails.values():
+		var sn := s as Snail
+		if sn.state == Snail.State.CRAWL:
+			out.append_array([float(sn.id), sn.position.x, sn.position.z, sn.yaw])
+	return out
+
+func apply_corrections(arr: PackedFloat32Array) -> void:
+	var i := 0
+	while i + 3 < arr.size():
+		var s: Snail = snails.get(int(arr[i]))
+		if s and s.state == Snail.State.CRAWL:
+			var p := Vector3(arr[i + 1], 0, arr[i + 2])
+			p.y = world.ground_y(p.x, p.z)
+			if s.position.distance_to(p) > 0.004:
+				s.correct(p, arr[i + 3])
+		i += 4
+
+func _process(dt: float) -> void:
+	if world == null:
+		return
+	for s in snails.values():
+		(s as Snail).step(dt, time, world)
+
+## The crawling snail the player is looking at, if it is within reach.
+func pick_candidate(from: Vector3, dir: Vector3, reach: float) -> Snail:
+	var best: Snail = null
+	var best_score := INF
+	for s in snails.values():
+		var sn := s as Snail
+		if sn.state != Snail.State.CRAWL:
+			continue
+		var c := sn.global_position + Vector3(0, sn.mm * 0.0006, 0)
+		var to := c - from
+		var along := to.dot(dir)
+		if along < 0.2 or along > reach:
+			continue
+		var off := (to - dir * along).length()
+		var allow := 0.05 + along * 0.06 + sn.mm * 0.001
+		if off > allow:
+			continue
+		var score := off / allow + along * 0.08
+		if score < best_score:
+			best_score = score
+			best = sn
+	return best
+
+## Crawling snails under a foot.
+func under_foot(p: Vector3, radius: float) -> Array:
+	var out: Array = []
+	for s in snails.values():
+		var sn := s as Snail
+		if sn.state != Snail.State.CRAWL:
+			continue
+		var d := Vector2(sn.position.x - p.x, sn.position.z - p.z).length()
+		if d < radius + sn.mm * 0.0005 and absf(sn.position.y - p.y) < 0.4:
+			out.append(sn)
+	return out
+
+## Snails pull into their shells when someone stomps past.
+func scare_near(p: Vector3, radius: float, amount: float) -> void:
+	for s in snails.values():
+		var sn := s as Snail
+		if sn.state == Snail.State.CRAWL and sn.position.distance_squared_to(p) < radius * radius:
+			sn.scare(amount)
+
+## Snails within the headlamp cone, for the "look around" hint and the HUD.
+func count_near(p: Vector3, radius: float) -> int:
+	var n := 0
+	for s in snails.values():
+		var sn := s as Snail
+		if sn.state == Snail.State.CRAWL and sn.position.distance_squared_to(p) < radius * radius:
+			n += 1
+	return n

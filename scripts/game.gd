@@ -1,0 +1,709 @@
+extends Node
+## Global state: team progress, settings, the player's look, translations, sounds, music and input.
+
+signal money_changed(value: int)
+signal settings_changed
+signal xp_changed
+signal level_up(level: int)
+
+const SAVE_PATH := "user://save.json"
+const SETTINGS_PATH := "user://settings.json"
+
+const ROUND_LEN := 300.0              # real seconds of one outing
+const CLOCK_START := 20.0             # 20:00 golden dusk ...
+const CLOCK_END := 25.0               # ... to 01:00
+const LEGAL_MM := 30.0
+const GIANT_MM := 40.0
+const CAP := [1.0, 1.6, 2.4, 3.5]                     # bucket, kg (a 30 mm snail is about 17 g)
+const SPEED := [3.5, 4.1, 4.8]                        # boots, m/s
+const MUD_SLOW := [0.55, 0.72, 0.86]                  # speed kept in mud
+const LAMP := [[2.8, 30.0, 15.0], [3.8, 36.0, 20.0], [5.0, 42.0, 26.0]]   # energy, angle, reach
+const COAT := [0.0, 40.0, 80.0]                        # extra seconds
+const UPGRADES := [
+	{"id": "bucket", "cost": [2500, 7000, 16000]},
+	{"id": "lamp", "cost": [1800, 6500]},
+	{"id": "boots", "cost": [1500, 5200]},
+	{"id": "caliper", "cost": [4200]},
+	{"id": "coat", "cost": [3000, 9000]},
+]
+const BASE_PRICE := 2400              # Ft per kg of legal Roman snails
+const FINE_SMALL := 60                # per undersized snail the buyer finds
+const FINE_WRONG := 40                # per snail of the wrong species
+const CLEAN_BONUS := 0.12
+const LEVEL_BONUS := 0.03
+const XP_PER_KG := 25
+const XP_PER_GOAL := 40
+const SEASON_DAYS := 75               # 1 April .. 15 June
+const NIGHT_STEP := 3.5
+const MUSIC := {"menu": "res://assets/music/menu.ogg", "night": "res://assets/music/night.ogg", "shop": "res://assets/music/shop.ogg"}
+const MUSIC_BASE_DB := -5.0
+
+var money := 0
+var season := 1
+var night := 1                        # 1-based within the season
+var total_kg := 0.0
+var season_kg := 0.0
+var best_kg := 0.0
+var xp := 0
+var lv := {"bucket": 0, "lamp": 0, "boots": 0, "caliper": 0, "coat": 0}
+var settings := {
+	"lang": "hu", "sens": 1.0, "volume": 0.8, "music": 0.6, "fullscreen": false, "fov": 75.0,
+	"name": "", "look": {}, "last_ip": "127.0.0.1",
+}
+
+var no_save := false              # test runs never touch the player's save
+var _sounds := {}
+var _pool: Array[AudioStreamPlayer] = []
+var _music: Array[AudioStreamPlayer] = []
+var _music_on := 0
+var _music_id := ""
+var _music_bus := -1
+var _score_bus := -1
+var _duck_tw: Tween
+
+const MONTHS := [
+	["április", "April"], ["május", "May"], ["június", "June"],
+]
+
+const TXT := {
+	"title": ["Csigaszedő", "Snail Pickers"],
+	"subtitle": ["Esik. Előjöttek a csigák. Fogd a vödröt, kapcsold fel a fejlámpát, és vigyázz, hova lépsz.", "It's raining. The snails are out. Grab a bucket, switch on your headlamp and watch your step."],
+	"play_solo": ["Egyedül", "Play solo"],
+	"host": ["Csapat indítása", "Host a team"],
+	"join": ["Csatlakozás", "Join a team"],
+	"customize": ["Karakter", "Character"],
+	"settings": ["Beállítások", "Settings"],
+	"quit": ["Kilépés", "Quit"],
+	"resume": ["Vissza a játékba", "Resume"],
+	"main_menu": ["Főmenü", "Main menu"],
+	"leave": ["Kilépés a csapatból", "Leave the team"],
+	"paused": ["Szünet", "Paused"],
+	"back": ["Vissza", "Back"],
+	"done": ["Kész", "Done"],
+	"language": ["Nyelv", "Language"],
+	"sensitivity": ["Egér érzékenysége", "Mouse sensitivity"],
+	"volume": ["Hangerő", "Volume"],
+	"music": ["Zene", "Music"],
+	"fov": ["Látószög", "Field of view"],
+	"fullscreen": ["Teljes képernyő", "Fullscreen"],
+	"your_name": ["Neved", "Your name"],
+	"randomize": ["Véletlen", "Randomize"],
+	"lobby": ["Csapat", "Team"],
+	"lobby_host_info": ["Barátaid a Steamen meghívással vagy ezzel a címmel tudnak csatlakozni:", "Friends join through a Steam invite or with this address:"],
+	"lobby_wait": ["Várakozás a csapatra… Indulhattok, amikor mindenki itt van.", "Waiting for the team… Start when everyone is here."],
+	"lobby_client": ["Bent vagy! A csapat vezetője indítja az éjszakát.", "You're in! The team leader starts the night."],
+	"start_night": ["Indulás: %s", "Head out: %s"],
+	"invite": ["Barát meghívása (Steam)", "Invite a friend (Steam)"],
+	"join_ip": ["Cím (IP)", "Address (IP)"],
+	"connect": ["Csatlakozás", "Connect"],
+	"connecting": ["Csatlakozás…", "Connecting…"],
+	"conn_failed": ["Nem sikerült csatlakozni. Jó a cím, és fut a csapat?", "Couldn't connect. Is the address right and the team open?"],
+	"host_left": ["A csapat vezetője kilépett.", "The team leader left."],
+	"full_lobby": ["A csapat tele van (4 fő).", "The team is full (4 players)."],
+	"joined_n": ["%s csatlakozott", "%s joined"],
+	"left_n": ["%s kilépett", "%s left"],
+	"new_season_confirm": ["Biztosan újrakezded a szezont? Kattints újra.", "Restart the season? Click again."],
+	"new_season": ["Új szezon", "New season"],
+	"continue": ["Folytatás", "Continue"],
+	"date_fmt": ["%s %d.", "%s %d"],
+	"season_n": ["%d. szezon", "Season %d"],
+	"night_of": ["%d/%d. éjszaka", "night %d of %d"],
+	"place": ["Bükkös-dűlő, erdőszél", "Bükkös field, forest edge"],
+	"intro_rain": ["Eső után. A csigák már mászkálnak.", "After the rain. The snails are on the move."],
+	# hints and prompts
+	"prompt_pick": ["[E] Felveszem", "[E] Pick up"],
+	"prompt_full": ["Tele a vödör – vidd a felvásárlóhoz", "Bucket full – take it to the buyer"],
+	"prompt_sell": ["[E] Leadom a vödröt (%s)", "[E] Hand in the bucket (%s)"],
+	"prompt_sell_empty": ["Üres a vödröd", "Your bucket is empty"],
+	"inspect_keys": ["[E] Vödörbe    [Q] Visszateszem    [R] Gyűrűpróba", "[E] Into the bucket    [Q] Put back    [R] Ring test"],
+	"inspect_size": ["Héj: %d mm", "Shell: %d mm"],
+	"inspect_ok30": ["Héj: legalább 30 mm", "Shell: 30 mm or more"],
+	"inspect_lt30": ["Héj: 30 mm alatt", "Shell: under 30 mm"],
+	"inspect_guess": ["Héj: ránézésre… próbáld a gyűrűvel", "Shell: hard to say… try the ring"],
+	"ring_small": ["Átcsúszott a gyűrűn: TÚL KICSI", "Slipped through the ring: TOO SMALL"],
+	"ring_ok": ["Fennakadt a gyűrűn: MEHET", "Caught on the ring: KEEPER"],
+	"species_wrong": ["Ez ligeti csiga, nem éti csiga!", "That's a grove snail, not a Roman snail!"],
+	"species_ok": ["Éti csiga (Helix pomatia)", "Roman snail (Helix pomatia)"],
+	"giant": ["Óriás!", "A giant!"],
+	"hint_start": ["Keresd a csigákat a fűben, a csalánban és az erdőszélen.", "Look for snails in the grass, the nettles and along the forest edge."],
+	"hint_lamp": ["Sötétedik – [F] fejlámpa", "It's getting dark – [F] headlamp"],
+	"hint_crouch": ["[Ctrl] Óvatos lépés: így nem taposol rá semmire.", "[Ctrl] Careful steps: you won't tread on anything."],
+	"hint_full": ["Tele a vödör! Vidd a felvásárló kocsijához.", "Bucket full! Take it to the buyer's van."],
+	"hint_some": ["%s a vödörben. Szedj még, vagy add le a felvásárlónál.", "%s in the bucket. Pick more or hand it in at the van."],
+	"controls": ["WASD: mozgás · Egér: nézelődés · E: felvétel · Q: visszatesz · R: gyűrű · F: fejlámpa · Ctrl: óvatos lépés · Shift: futás · G: integetés · Esc: szünet",
+		"WASD: move · Mouse: look · E: pick up · Q: put back · R: ring · F: headlamp · Ctrl: careful steps · Shift: run · G: wave · Esc: pause"],
+	# notifications
+	"n_squash_t": ["Reccs!", "Crunch!"],
+	"n_squash": ["%s rálépett egy csigára.", "%s stepped on a snail."],
+	"n_squash_me": ["Rácsigára léptél. Figyelj, hova lépsz!", "You stepped on a snail. Watch your step!"],
+	"n_full_t": ["Tele a vödör", "Bucket full"],
+	"n_full": ["Irány a felvásárló!", "Off to the buyer!"],
+	"n_time_t": ["Fogy az idő!", "Time is running out!"],
+	"n_time": ["A felvásárló 30 másodperc múlva indul.", "The buyer leaves in 30 seconds."],
+	"n_rain_t": ["Rákezdett az eső", "It's raining again"],
+	"n_rain": ["Most jönnek elő igazán a csigák.", "Now the snails really come out."],
+	"n_giant_t": ["Óriáscsiga!", "Giant snail!"],
+	"n_giant": ["%s talált egy %d mm-eset.", "%s found a %d mm one."],
+	"n_sold_t": ["Leadva", "Handed in"],
+	"n_sold": ["%s: %s → %s", "%s: %s → %s"],
+	"n_dark_t": ["Besötétedett", "It's dark now"],
+	"n_dark": ["[F] Fejlámpa be.", "[F] Switch on your headlamp."],
+	# end of night
+	"night_end": ["Vége az éjszakának", "The night is over"],
+	"ticket": ["FELVÁSÁRLÁSI JEGY", "PURCHASE TICKET"],
+	"t_price": ["Napi ár: %s/kg", "Today's price: %s/kg"],
+	"t_legal": ["Éti csiga, méretes", "Roman snails, legal size"],
+	"t_small": ["Méreten aluli (visszaadva)", "Undersized (handed back)"],
+	"t_wrong": ["Nem éti csiga", "Wrong species"],
+	"t_fine": ["Levonás", "Deduction"],
+	"t_clean": ["Tiszta tétel bónusz", "Clean batch bonus"],
+	"t_goal": ["Éjszakai feladat", "Night job"],
+	"t_total": ["Összesen", "Total"],
+	"t_squashed": ["Eltaposott csiga: %d", "Snails stepped on: %d"],
+	"cash": ["Csapatkassza: %s", "Team cash: %s"],
+	"next_night": ["Következő éjszaka: %s", "Next night: %s"],
+	"wait_host": ["A csapat vezetője indítja a következő éjszakát…", "The team leader starts the next night…"],
+	"season_over_t": ["Vége a szezonnak!", "The season is over!"],
+	"season_over": ["Június 15-től tilos a gyűjtés. Ebben a szezonban %s kg csigát adtatok le.", "Picking is closed from 15 June. You handed in %s kg of snails this season."],
+	"next_season": ["Jöhet a következő szezon (%d.)", "On to season %d"],
+	# upgrades
+	"upgrades": ["Felszerelés", "Gear"],
+	"maxed": ["Maximumon", "Maxed"],
+	"level": ["%d. szint", "Level %d"],
+	"not_yet": ["még nincs", "not yet"],
+	"owned": ["Megvan", "Owned"],
+	"up_bucket": ["Nagyobb vödör", "Bigger bucket"],
+	"up_bucket_d": ["%s kg fér bele (most %s kg)", "Holds %s kg (now %s kg)"],
+	"up_lamp": ["Erősebb fejlámpa", "Brighter headlamp"],
+	"up_lamp_d": ["Szélesebb és messzebb világít", "Wider and longer beam"],
+	"up_boots": ["Gumicsizma", "Rubber boots"],
+	"up_boots_d": ["Gyorsabb lépés, a sár kevésbé fog meg", "Faster walking, mud slows you less"],
+	"up_caliper": ["Tolómérő", "Calipers"],
+	"up_caliper_d": ["Milliméterre megmutatja a héj méretét", "Shows the shell size to the millimetre"],
+	"up_coat": ["Esőkabát", "Raincoat"],
+	"up_coat_d": ["+40 másodperc kint minden éjszaka", "+40 seconds outside every night"],
+	# goals
+	"goal_title": ["ÉJSZAKAI FELADAT", "NIGHT JOB"],
+	"goal_kg": ["Adjatok le %s kg méretes csigát", "Hand in %s kg of legal snails"],
+	"goal_clean": ["Adjatok le %s kg-ot egyetlen kicsi nélkül", "Hand in %s kg without a single small one"],
+	"goal_careful": ["Szedjetek %d csigát, egyet se taposva el", "Pick %d snails without stepping on any"],
+	"goal_big": ["Találjatok %d óriást (40 mm fölött)", "Find %d giants (over 40 mm)"],
+	"goal_reward": ["Jutalom: %s", "Reward: %s"],
+	"goal_done": ["Teljesítve!", "Done!"],
+	"goal_failed": ["Elúszott", "Missed"],
+	"goal_banner": ["Feladat teljesítve!", "Job done!"],
+	# levels
+	"level_up": ["Szintlépés!", "Level up!"],
+	"level_up_sub": ["%d. szint · %s · +%d%% minden bevételre", "Level %d · %s · +%d%% on all earnings"],
+	"xp": ["%d / %d TP", "%d / %d XP"],
+	"bonus": ["+%d%% bevétel", "+%d%% earnings"],
+	# weather
+	"weather": ["IDŐJÁRÁS", "WEATHER"],
+	"w_drizzle": ["Szemerkél", "Drizzle"],
+	"w_rain": ["Esik", "Rain"],
+	"w_pour": ["Zuhog", "Pouring"],
+	"w_after": ["Eső után", "After rain"],
+	"snails_few": ["kevés csiga", "few snails"],
+	"snails_some": ["sok csiga", "lots of snails"],
+	"snails_many": ["csigaözön", "snails everywhere"],
+	"bucket": ["vödör", "bucket"],
+	"van": ["Felvásárló", "Buyer"],
+	"join_info": ["Kérd el a csapat vezetőjétől a címet (ugyanazon a hálózaton), vagy fogadd el a meghívását a Steamen.", "Ask the team leader for their address (same network), or accept their invite on Steam."],
+	"leader": ["vezető", "leader"],
+	"you": ["te", "you"],
+	"pause_online": ["A csapatjáték közben nem áll meg az idő.", "Time keeps running while you play with a team."],
+	"stamp": ["KIFIZETVE", "PAID"],
+	"goal_line_done": ["Feladat teljesítve: %s", "Job done: %s"],
+	"goal_line_missed": ["A feladat most nem jött össze: %s", "Missed the job this time: %s"],
+	"hint_species": ["A sárga, csíkos héjú ligeti csiga. A felvásárló csak az éti csigát veszi át.", "The yellow, banded one is a grove snail. The buyer only takes Roman snails."],
+	"hint_ring": ["Nem biztos? [R] Gyűrűpróba: ha átcsúszik a 30 mm-es gyűrűn, tedd vissza.", "Not sure? [R] Ring test: if it slips through the 30 mm ring, put it back."],
+	"hint_time": ["A felvásárló hajnali egykor indul. Ami addig a vödrödben marad, azért kevesebbet fizet.", "The buyer leaves at 1 am. Whatever is still in your bucket then pays less."],
+	"van_phone": ["Napi áron · készpénzzel", "Daily prices · cash paid"],
+	"t_late": ["Késve leadva (−30%)", "Handed in late (−30%)"],
+	"players": ["%d játékos", "%d players"],
+	# customiser
+	"c_skin": ["Bőrszín", "Skin"],
+	"c_hair": ["Haj", "Hair"],
+	"c_hair_color": ["Hajszín", "Hair colour"],
+	"c_eyes": ["Szem", "Eyes"],
+	"c_nose": ["Orr", "Nose"],
+	"c_mouth": ["Száj", "Mouth"],
+	"c_brows": ["Szemöldök", "Brows"],
+	"c_fh": ["Arcszőrzet", "Facial hair"],
+	"c_hat": ["Kalap", "Hat"],
+	"c_hat_color": ["Kalap színe", "Hat colour"],
+	"c_top": ["Felső", "Top"],
+	"c_top_color": ["Felső színe", "Top colour"],
+	"c_bottom": ["Nadrág", "Trousers"],
+	"c_bottom_color": ["Nadrág színe", "Trouser colour"],
+	"c_feet": ["Lábbeli", "Shoes"],
+	"c_feet_color": ["Lábbeli színe", "Shoe colour"],
+	"c_acc": ["Kiegészítő", "Extra"],
+	"o_gondor": ["göndör", "curly"], "o_oldalt": ["oldalra fésült", "side part"], "o_copf": ["copf", "ponytail"],
+	"o_konty": ["konty", "bun"], "o_tuske": ["tüsi", "spiky"], "o_kopasz": ["kopasz", "bald"],
+	"o_almos": ["álmos", "sleepy"], "o_nyugodt": ["nyugodt", "calm"], "o_eber": ["éber", "wide awake"],
+	"o_krumpli": ["krumpliorr", "potato"], "o_gomb": ["gomborr", "button"], "o_hosszu": ["hosszú", "long"],
+	"o_mosoly": ["mosoly", "smile"], "o_vigyor": ["vigyor", "grin"], "o_o": ["csodálkozó", "surprised"],
+	"o_vastag": ["vastag", "bushy"], "o_vekony": ["vékony", "thin"], "o_nincs": ["nincs", "none"],
+	"o_bajusz": ["bajusz", "moustache"], "o_szakall": ["szakáll", "beard"], "o_kecske": ["kecskeszakáll", "goatee"],
+	"o_kalap": ["kalap", "felt hat"], "o_sapka": ["kötött sapka", "beanie"], "o_baseball": ["baseballsapka", "cap"],
+	"o_eso": ["esőkalap", "rain hat"], "o_svajci": ["svájcisapka", "beret"],
+	"o_esokabat": ["esőkabát", "raincoat"], "o_triko": ["trikó", "tank top"], "o_pulcsi": ["kapucnis pulcsi", "hoodie"],
+	"o_ing": ["flanelling", "flannel shirt"], "o_melleny": ["láthatósági mellény", "hi-vis vest"],
+	"o_farmer": ["farmer", "jeans"], "o_rovid": ["rövidnadrág", "shorts"], "o_kertesz": ["kertésznadrág", "dungarees"],
+	"o_gumicsizma": ["gumicsizma", "rubber boots"], "o_szandal": ["szandál zoknival", "sandals with socks"], "o_cipo": ["edzőcipő", "trainers"],
+	"o_szemuveg": ["szemüveg", "glasses"], "o_hatizsak": ["hátizsák", "backpack"], "o_sal": ["sál", "scarf"],
+}
+
+const RANKS := [
+	["Kezdő csigász", "Rookie Picker"], ["Esőjáró", "Rain Walker"], ["Fejlámpás", "Headlamp Hero"],
+	["Bokorfésű", "Bush Comber"], ["Gyűrűmester", "Ring Master"], ["Csigasuttogó", "Snail Whisperer"],
+	["Vödörkirály", "Bucket King"], ["A tavasz ura", "Lord of Spring"],
+]
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_setup_input()
+	load_settings()
+	load_game()
+	var names := ["step_grass1", "step_grass2", "step_grass3", "step_grass4", "step_mud1", "step_mud2", "step_mud3",
+		"crunch", "pick", "plop", "clink", "slide", "click", "coin", "chime", "scale", "thunder", "owl", "switch",
+		"rain_loop", "frogs_loop", "crickets_loop"]
+	for n in names:
+		var path := "res://assets/sounds/%s.wav" % n
+		if not ResourceLoader.exists(path):
+			continue
+		var s: AudioStream = load(path)
+		if n.ends_with("_loop") and s is AudioStreamWAV:
+			var w := s as AudioStreamWAV
+			w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+			w.loop_begin = 0
+			w.loop_end = int(w.get_length() * w.mix_rate)
+		_sounds[n] = s
+	for n in ["levelup", "goal", "sold"]:
+		var p2 := "res://assets/sounds/%s.ogg" % n
+		if ResourceLoader.exists(p2):
+			_sounds[n] = load(p2)
+	for i in 14:
+		var p := AudioStreamPlayer.new()
+		add_child(p)
+		_pool.append(p)
+	_setup_music()
+	if settings.look.is_empty():
+		var rng := RandomNumberGenerator.new()
+		rng.randomize()
+		settings.look = CharRig.random_look(rng)
+	if String(settings.name).strip_edges() == "":
+		settings.name = ["Pista", "Marika", "Laci", "Zsófi", "Gergő", "Erzsi", "Feri", "Juci"][randi() % 8]
+	apply_settings()
+
+func t(key: String) -> String:
+	var idx := 1 if settings.lang == "en" else 0
+	return TXT.get(key, [key, key])[idx]
+
+func opt(val: String) -> String:
+	return t("o_" + val)
+
+# --- calendar -------------------------------------------------------------------------------
+
+func nights_in_season() -> int:
+	return int(floor(SEASON_DAYS / NIGHT_STEP)) + 1
+
+## Days after 1 April for a night of the season.
+func night_offset(n: int) -> int:
+	return mini(SEASON_DAYS, int(round((n - 1) * NIGHT_STEP)))
+
+func date_text(n := -1) -> String:
+	if n < 0:
+		n = night
+	var d := night_offset(n)
+	var month := 0
+	var day := d + 1
+	if day > 30:
+		day -= 30
+		month = 1
+		if day > 31:
+			day -= 31
+			month = 2
+	var idx := 1 if settings.lang == "en" else 0
+	return t("date_fmt") % [MONTHS[month][idx], day]
+
+func season_over() -> bool:
+	return night > nights_in_season()
+
+## The weather of a night: base rain 0..1, whether a shower comes, and the price.
+func night_info(n := -1, s := -1) -> Dictionary:
+	if n < 0:
+		n = night
+	if s < 0:
+		s = season
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(Vector2i(n, s * 101 + 7))
+	var rain := rng.randf_range(0.15, 0.85)
+	var shower := rng.randf() < 0.55
+	var shower_at := rng.randf_range(0.3, 0.65)
+	var price_mult := rng.randf_range(0.88, 1.15) * (1.0 + 0.15 * (s - 1))
+	# early in the season the price is a bit higher, the snails are bigger
+	price_mult *= 1.08 - 0.12 * float(night_offset(n)) / SEASON_DAYS
+	var price := int(round(BASE_PRICE * price_mult / 10.0)) * 10
+	return {"rain": rain, "shower": shower, "shower_at": shower_at, "price": price, "seed": rng.randi()}
+
+# --- money and levels --------------------------------------------------------------------------
+
+func fmt_money(n: float) -> String:
+	var s := str(int(round(absf(n))))
+	var out := ""
+	var c := 0
+	for i in range(s.length() - 1, -1, -1):
+		out = s[i] + out
+		c += 1
+		if c % 3 == 0 and i > 0:
+			out = (" " if settings.lang == "hu" else ",") + out
+	return ("-" if n < 0 else "") + out + " Ft"
+
+func fmt_kg(kg: float) -> String:
+	var s := "%.2f" % kg
+	if settings.lang == "hu":
+		s = s.replace(".", ",")
+	return s + " kg"
+
+func add_money(v: int) -> void:
+	money = maxi(0, money + v)
+	money_changed.emit(money)
+
+func bonus_mult() -> float:
+	return 1.0 + LEVEL_BONUS * (level() - 1)
+
+func xp_need(l: int) -> int:
+	return 100 + 60 * (l - 1)
+
+func level_info() -> Array:
+	var l := 1
+	var left := xp
+	while left >= xp_need(l):
+		left -= xp_need(l)
+		l += 1
+	return [l, left, xp_need(l)]
+
+func level() -> int:
+	return level_info()[0]
+
+func rank_name(l: int) -> String:
+	var idx := 1 if settings.lang == "en" else 0
+	if l <= RANKS.size():
+		return RANKS[l - 1][idx]
+	return "%s +%d" % [RANKS[-1][idx], l - RANKS.size()]
+
+func add_xp(n: int) -> void:
+	if n <= 0:
+		return
+	var before := level()
+	xp += n
+	xp_changed.emit()
+	var after := level()
+	if after > before:
+		level_up.emit(after)
+
+# --- goals ---------------------------------------------------------------------------------
+
+func goal_for_night(n: int, players: int) -> Dictionary:
+	var kinds := ["kg", "careful", "clean", "big"]
+	var kind: String = kinds[(n - 1 + season) % kinds.size()]
+	var p := clampi(players, 1, 4)
+	var cap: float = CAP[lv.bucket]
+	var g := {"kind": kind, "target": 0.0, "reward": 0}
+	match kind:
+		"kg":
+			g.target = snappedf(clampf(cap * 0.9 + 0.12 * n, 1.0, cap * 2.2) * (0.6 + 0.4 * p), 0.25)
+			g.reward = 600 + 90 * n
+		"clean":
+			g.target = snappedf(clampf(cap * 0.6, 0.75, 3.0) * (0.7 + 0.3 * p), 0.25)
+			g.reward = 700 + 80 * n
+		"careful":
+			g.target = (12 + n + 3 * lv.bucket) * (1 + p) / 2
+			g.reward = 650 + 80 * n
+		"big":
+			g.target = clampi(1 + n / 6 + (p - 1) / 2, 1, 5)
+			g.reward = 800 + 90 * n
+	g.reward = int(round(g.reward * (1.0 + 0.2 * (season - 1)) / 50.0)) * 50
+	return g
+
+func goal_text(g: Dictionary) -> String:
+	match g.get("kind", ""):
+		"kg", "clean":
+			return t("goal_" + g.kind) % _num(g.target)
+		"careful", "big":
+			return t("goal_" + g.kind) % int(g.target)
+	return ""
+
+func _num(v: float) -> String:
+	var s := ("%.2f" % v).trim_suffix("0").trim_suffix("0").trim_suffix(".")
+	return s.replace(".", ",") if settings.lang == "hu" else s
+
+# --- upgrades ------------------------------------------------------------------------------
+
+func upgrade_desc(id: String) -> String:
+	var l: int = lv[id]
+	if id == "bucket":
+		return t("up_bucket_d") % [_num(CAP[l + 1]), _num(CAP[l])]
+	return t("up_" + id + "_d")
+
+func upgrade_cost(id: String) -> int:
+	for u in UPGRADES:
+		if u.id == id:
+			var l: int = lv[id]
+			return u.cost[l] if l < u.cost.size() else -1
+	return -1
+
+func can_buy(id: String) -> bool:
+	var c := upgrade_cost(id)
+	return c >= 0 and money >= c
+
+func apply_buy(id: String) -> bool:
+	var c := upgrade_cost(id)
+	if c < 0 or money < c:
+		return false
+	money -= c
+	lv[id] += 1
+	money_changed.emit(money)
+	save_game()
+	return true
+
+func round_length() -> float:
+	return ROUND_LEN + COAT[lv.coat]
+
+func has_save() -> bool:
+	return night > 1 or season > 1 or total_kg > 0.0
+
+func reset_game() -> void:
+	money = 0
+	season = 1
+	night = 1
+	total_kg = 0.0
+	season_kg = 0.0
+	best_kg = 0.0
+	xp = 0
+	for k in lv.keys():
+		lv[k] = 0
+	save_game()
+	money_changed.emit(money)
+
+## Everything clients need to show the same progress as the host.
+func progress_state() -> Dictionary:
+	return {"money": money, "season": season, "night": night, "total_kg": total_kg, "season_kg": season_kg, "xp": xp, "lv": lv.duplicate()}
+
+func apply_progress(d: Dictionary) -> void:
+	money = int(d.get("money", money))
+	season = int(d.get("season", season))
+	night = int(d.get("night", night))
+	total_kg = float(d.get("total_kg", total_kg))
+	season_kg = float(d.get("season_kg", season_kg))
+	var old := level()
+	xp = int(d.get("xp", xp))
+	var l = d.get("lv", {})
+	if typeof(l) == TYPE_DICTIONARY:
+		for k in lv.keys():
+			lv[k] = clampi(int(l.get(k, lv[k])), 0, _max_level(k))
+	money_changed.emit(money)
+	xp_changed.emit()
+	if level() > old:
+		level_up.emit(level())
+
+func save_game() -> void:
+	if no_save:
+		return
+	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if f:
+		var d := progress_state()
+		d["best_kg"] = best_kg
+		f.store_string(JSON.stringify(d))
+
+func load_game() -> void:
+	if no_save:
+		return
+	if not FileAccess.file_exists(SAVE_PATH):
+		return
+	var d = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
+	if typeof(d) != TYPE_DICTIONARY:
+		return
+	money = int(d.get("money", 0))
+	season = maxi(1, int(d.get("season", 1)))
+	night = maxi(1, int(d.get("night", 1)))
+	total_kg = maxf(0.0, float(d.get("total_kg", 0.0)))
+	season_kg = maxf(0.0, float(d.get("season_kg", 0.0)))
+	best_kg = maxf(0.0, float(d.get("best_kg", 0.0)))
+	xp = maxi(0, int(d.get("xp", 0)))
+	var l = d.get("lv", {})
+	if typeof(l) == TYPE_DICTIONARY:
+		for k in lv.keys():
+			lv[k] = clampi(int(l.get(k, 0)), 0, _max_level(k))
+
+func _max_level(id: String) -> int:
+	for u in UPGRADES:
+		if u.id == id:
+			return u.cost.size()
+	return 0
+
+# --- settings --------------------------------------------------------------------------------
+
+func save_settings() -> void:
+	var f := FileAccess.open(SETTINGS_PATH, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(settings))
+
+func load_settings() -> void:
+	if not FileAccess.file_exists(SETTINGS_PATH):
+		settings.lang = "hu" if OS.get_locale_language() == "hu" else "en"
+		return
+	var d = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS_PATH))
+	if typeof(d) == TYPE_DICTIONARY:
+		for k in settings.keys():
+			if d.has(k):
+				settings[k] = d[k]
+	if typeof(settings.look) != TYPE_DICTIONARY:
+		settings.look = {}
+	settings.name = String(settings.name).left(16)
+
+func apply_settings() -> void:
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Master"), linear_to_db(maxf(0.0001, float(settings.volume))))
+	if _music_bus >= 0:
+		AudioServer.set_bus_volume_db(_music_bus, _music_db())
+	if DisplayServer.get_name() != "headless":
+		var want := DisplayServer.WINDOW_MODE_FULLSCREEN if settings.fullscreen else DisplayServer.WINDOW_MODE_WINDOWED
+		if DisplayServer.window_get_mode() != want:
+			DisplayServer.window_set_mode(want)
+	settings_changed.emit()
+
+# --- sound -----------------------------------------------------------------------------------
+
+func sound(n: String) -> AudioStream:
+	return _sounds.get(n)
+
+func play(n: String, vol_db := 0.0, pitch := 1.0) -> void:
+	var s: AudioStream = _sounds.get(n)
+	if s == null:
+		return
+	for p in _pool:
+		if not p.playing:
+			p.stream = s
+			p.volume_db = vol_db
+			p.pitch_scale = pitch
+			p.play()
+			return
+
+## A sound placed in the world (other players' steps, crunches, the van).
+func play_at(n: String, pos: Vector3, parent: Node, vol_db := 0.0, pitch := 1.0) -> void:
+	var s: AudioStream = _sounds.get(n)
+	if s == null or parent == null or not parent.is_inside_tree():
+		return
+	var p := AudioStreamPlayer3D.new()
+	p.stream = s
+	p.volume_db = vol_db
+	p.pitch_scale = pitch
+	p.unit_size = 4.0
+	p.max_distance = 40.0
+	parent.add_child(p)
+	p.global_position = pos
+	p.finished.connect(p.queue_free)
+	p.play()
+
+func _setup_music() -> void:
+	_music_bus = AudioServer.get_bus_index("Music")
+	if _music_bus == -1:
+		AudioServer.add_bus()
+		_music_bus = AudioServer.bus_count - 1
+		AudioServer.set_bus_name(_music_bus, "Music")
+		AudioServer.set_bus_send(_music_bus, "Master")
+	# the score gets its own bus so it can give way to the buyer's radio by the van
+	_score_bus = AudioServer.get_bus_index("Score")
+	if _score_bus == -1:
+		AudioServer.add_bus()
+		_score_bus = AudioServer.bus_count - 1
+		AudioServer.set_bus_name(_score_bus, "Score")
+		AudioServer.set_bus_send(_score_bus, "Music")
+	for i in 2:
+		var p := AudioStreamPlayer.new()
+		p.bus = "Score"
+		p.volume_db = -60.0
+		add_child(p)
+		_music.append(p)
+
+func play_music(id: String, fade := 1.6) -> void:
+	if id == _music_id or _music.is_empty():
+		return
+	_music_id = id
+	var old := _music[_music_on]
+	if old.playing:
+		var tw := create_tween()
+		tw.tween_property(old, "volume_db", -60.0, fade)
+		tw.tween_callback(old.stop)
+	if id == "" or not MUSIC.has(id) or not ResourceLoader.exists(MUSIC[id]):
+		return
+	_music_on = 1 - _music_on
+	var p := _music[_music_on]
+	var s = load(MUSIC[id])
+	if s is AudioStreamOggVorbis:
+		s.loop = true
+	p.stream = s
+	p.pitch_scale = 1.0
+	p.volume_db = -40.0
+	p.play()
+	create_tween().tween_property(p, "volume_db", 0.0, fade * 0.7)
+
+## 1 = full score, lower = quieter (near the radio).
+func score_fade(k: float) -> void:
+	if _score_bus >= 0:
+		AudioServer.set_bus_volume_db(_score_bus, linear_to_db(maxf(0.0001, k)))
+
+func music_duck(on: bool) -> void:
+	if _music_bus < 0:
+		return
+	if _duck_tw:
+		_duck_tw.kill()
+	_duck_tw = create_tween()
+	_duck_tw.tween_method(func(db: float): AudioServer.set_bus_volume_db(_music_bus, db),
+		AudioServer.get_bus_volume_db(_music_bus), _music_db() - (9.0 if on else 0.0), 0.4)
+
+func _music_db() -> float:
+	return linear_to_db(maxf(0.0001, float(settings.music))) + MUSIC_BASE_DB
+
+func _setup_input() -> void:
+	var map := {
+		"move_forward": [KEY_W, KEY_UP], "move_back": [KEY_S, KEY_DOWN],
+		"move_left": [KEY_A, KEY_LEFT], "move_right": [KEY_D, KEY_RIGHT],
+		"interact": [KEY_E], "put_back": [KEY_Q], "ring": [KEY_R], "lamp": [KEY_F],
+		"crouch": [KEY_CTRL, KEY_C], "sprint": [KEY_SHIFT], "wave": [KEY_G], "pause": [KEY_ESCAPE],
+	}
+	for a in map:
+		if not InputMap.has_action(a):
+			InputMap.add_action(a)
+		for k in map[a]:
+			var ev := InputEventKey.new()
+			ev.physical_keycode = k
+			InputMap.action_add_event(a, ev)
+	var mb := InputEventMouseButton.new()
+	mb.button_index = MOUSE_BUTTON_LEFT
+	InputMap.action_add_event("interact", mb)
+	var mr := InputEventMouseButton.new()
+	mr.button_index = MOUSE_BUTTON_RIGHT
+	InputMap.action_add_event("ring", mr)
+	# gamepad: Steam Deck and controllers
+	var pads := {"interact": JOY_BUTTON_A, "put_back": JOY_BUTTON_B, "ring": JOY_BUTTON_X, "lamp": JOY_BUTTON_Y,
+		"crouch": JOY_BUTTON_LEFT_STICK, "sprint": JOY_BUTTON_LEFT_SHOULDER, "wave": JOY_BUTTON_RIGHT_SHOULDER, "pause": JOY_BUTTON_START}
+	for a in pads:
+		var jb := InputEventJoypadButton.new()
+		jb.button_index = pads[a]
+		InputMap.action_add_event(a, jb)
+	for a in [["move_left", JOY_AXIS_LEFT_X, -1.0], ["move_right", JOY_AXIS_LEFT_X, 1.0], ["move_forward", JOY_AXIS_LEFT_Y, -1.0], ["move_back", JOY_AXIS_LEFT_Y, 1.0]]:
+		var jm := InputEventJoypadMotion.new()
+		jm.axis = a[1]
+		jm.axis_value = a[2]
+		InputMap.action_add_event(a[0], jm)
+	for a in ["look_left", "look_right", "look_up", "look_down"]:
+		if not InputMap.has_action(a):
+			InputMap.add_action(a, 0.15)
+	for a in [["look_left", JOY_AXIS_RIGHT_X, -1.0], ["look_right", JOY_AXIS_RIGHT_X, 1.0], ["look_up", JOY_AXIS_RIGHT_Y, -1.0], ["look_down", JOY_AXIS_RIGHT_Y, 1.0]]:
+		var jm2 := InputEventJoypadMotion.new()
+		jm2.axis = a[1]
+		jm2.axis_value = a[2]
+		InputMap.action_add_event(a[0], jm2)
