@@ -148,18 +148,21 @@ const LOOKS := [
 
 # --- shots ---------------------------------------------------------------------------------------
 
-## Dusk, the rain coming on: three pickers walk out from the van onto the meadow.
+## Dusk, the rain coming on: three pickers walk out from the van onto the meadow, towards the lens.
 func _dusk() -> void:
 	length = 6.5
-	_sky(0.3, 0.4)
-	var s := Vector3(4.2, 0, 20.0)
+	_sky(0.2, 0.4)
+	m.buyer.set_night(0.75)
 	for i in 3:
-		var a := s + Vector3(-0.9 + i * 0.9, 0, i * 0.5)
-		_actor(a, PI, LOOKS[i], [0, 2, 3][i], [0, 1, 1][i], true, "walk")
-		_walk(i, a, a + Vector3(-2.6 - i * 0.4, 0, -6.5), 0.2 + i * 0.25, 1.05)
-	_snails(Vector3(2.0, 0, 15.0), 30, 4.0, 11)
-	var gy: float = m.world.ground_y(3.0, 16.0)
-	_cam = [Vector3(7.5, gy + 3.2, 22.0), Vector3(2.5, gy + 0.6, 15.5), Vector3(6.0, gy + 1.6, 18.5), Vector3(1.6, gy + 0.6, 13.0)]
+		var a := Vector3(3.8 + i * 1.0, 0, 20.6 + i * 0.7)
+		var b := Vector3(1.2 + i * 1.35, 0, 15.4 + i * 0.35)
+		_actor(a, 0.0, LOOKS[i], [0, 2, 3][i], [0, 1, 1][i], true, "walk")
+		_walk(i, a, b, 0.15 + i * 0.3, 1.0)
+	_snails(Vector3(2.6, 0, 14.6), 34, 3.2, 11)
+	var gy: float = m.world.ground_y(2.4, 13.0)
+	_cam = [Vector3(2.3, gy + 1.05, 12.4), Vector3(5.4, gy + 1.25, 21.5), Vector3(2.0, gy + 0.85, 11.3), Vector3(4.5, gy + 1.0, 19.0)]
+	m.menu_cam.fov = 50.0
+	_camera_lamp(0.9, 50.0)
 
 ## The key-art moment: three pickers in the rain with their lamps, a slow push in.
 ## Also used for the store's stills (--trailer=lamps --shot=...; add --tall for portrait capsules).
