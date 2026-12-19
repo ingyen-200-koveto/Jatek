@@ -1135,6 +1135,12 @@ func _test_hooks() -> void:
 			player.pitch = -atan2(1.05, float(_args.face_snail))
 	if _args.has("autoplay") and mode == Mode.PLAY:
 		_autoplay()
+	if _args.has("walk") and mode == Mode.PLAY:
+		# test runs: walk ahead, weaving a little, to see what the hands and the container do
+		Input.action_press("move_forward")
+		if _args.walk == "sprint":
+			Input.action_press("sprint")
+		player.yaw += sin(_real_t * 1.3) * get_process_delta_time() * 0.9
 	if _args.has("dbg_snails") and mode == Mode.PLAY and _frames % 120 == 0:
 		var p := player.global_position
 		var lamp := 0

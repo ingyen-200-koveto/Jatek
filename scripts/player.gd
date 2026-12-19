@@ -42,8 +42,15 @@ var _pending_t := 0.0
 var _view: Node3D
 var _cont: Node3D                      # the container in view (none for the back basket and the cart)
 var _cont_shells: Array = []
-var _cont_base := Vector3(-0.3, -0.46, -0.55)
-var _straps: Node3D
+var _cont_base := Vector3(-0.23, -0.16, -0.5)   # the left fist, from the eyes (turns with us, half follows the pitch)
+var _cont_scale := 0.72
+var _cont_yaw := PI / 2 - 0.3          # the handle runs fore and aft through the fist
+var _lhand: Node3D                     # the left fist round the handle, with its sleeve
+var _hang := 0.3                       # fist to the container's bottom
+var _grip_prev := Vector3.INF
+var _grip_vel := Vector3.ZERO
+var _swing := Vector2.ZERO
+var _swing_v := Vector2.ZERO
 var _tool: Node3D
 var _tool_t := -1.0                    # clock of a pick thrust or a rake sweep
 var _tool_sweep := false
@@ -317,53 +324,92 @@ func refresh_gear() -> void:
 	if key == _gear_key or _view == null:
 		return
 	_gear_key = key
-	for n in [_cont, _straps, _tool]:
+	for n in [_cont, _lhand, _tool]:
 		if n:
 			(n as Node).queue_free()
 	_cont = null
-	_straps = null
+	_lhand = null
 	_tool = null
 	_cont_shells = []
 	var c := Gear.container()
 	match String(c.kind):
 		"hand":
+			# a bucket or basket hanging from the left fist by its handle
 			_cont = Gear.container_model(Gear.container_tier())
 			var wide := String(c.id) == "kosar"
-			_cont.scale = Vector3.ONE * (0.74 if wide else 0.85)
-			_cont_base = Vector3(-0.34, -0.47, -0.6) if wide else Vector3(-0.3, -0.46, -0.55)
-			_cont.rotation = Vector3(0.28, 0.5, 0.06)
+			_cont_scale = 0.62 if wide else 0.72
+			_cont_base = Vector3(-0.25, -0.15, -0.55) if wide else Vector3(-0.23, -0.16, -0.5)
+			_cont_yaw = PI / 2 - 0.3
 		"sack":
+			# the sack held by its tied neck
 			_cont = Gear.container_model(Gear.container_tier())
-			_cont.scale = Vector3.ONE * 0.85
-			_cont_base = Vector3(-0.35, -0.55, -0.56)
-			_cont.rotation = Vector3(0.18, 0.4, 0.1)
-		"back":
-			# the back basket is behind us: only its straps show when we look down
-			_straps = Node3D.new()
-			var st := SurfaceTool.new()
-			st.begin(Mesh.PRIMITIVE_TRIANGLES)
-			for sx in [-1.0, 1.0]:
-				MeshLib.tube_into(st, [Vector3(sx * 0.17, -0.25, 0.03), Vector3(sx * 0.16, -0.36, -0.08),
-					Vector3(sx * 0.13, -0.62, -0.12), Vector3(sx * 0.12, -0.86, -0.06)], 0.022, 0.02, Color(0.32, 0.18, 0.09), 6)
-			_straps.add_child(MeshLib.mi(st.commit(), MeshLib.vc(0.7)))
-			_view.add_child(_straps)
+			_cont_scale = 0.7
+			_cont_base = Vector3(-0.24, -0.19, -0.5)
+			_cont_yaw = 0.5
+		# the back basket and the hand cart stay out of sight behind us
 	if _cont:
-		_cont.position = _cont_base
+		_cont.top_level = true
+		_hang = float(_cont.get_meta("grip", 0.4)) * _cont_scale
 		_cont_shells = Gear.add_shells(_cont, 16, 9)
 		_view.add_child(_cont)
+		_lhand = _make_grip_hand(String(c.kind) == "sack")
+		_lhand.top_level = true
+		_view.add_child(_lhand)
+		_grip_prev = Vector3.INF
+		_swing = Vector2.ZERO
+		_swing_v = Vector2.ZERO
 	if Gear.tool_tier() > 0:
 		_tool = Node3D.new()
 		var m := Gear.tool_model(Gear.tool_tier())
 		_tool.add_child(m)
 		_tool.add_child(_make_fist())
 		_tool.position = _tool_base()
-		_tool.rotation = Vector3(-0.38, 0.22, 0.0)
+		_tool.rotation = Vector3(TOOL_PITCH, 0.26, 0.0)
 		_view.add_child(_tool)
 	Gear.no_shadows(_view, 4)
 	_update_fill()
 
+const TOOL_PITCH := -0.16
+
 func _tool_base() -> Vector3:
-	return Vector3(0.25, -0.36, -0.32)
+	# the right fist low on the right, the tool reaching in towards the middle of the view
+	return Vector3(0.2, -0.2, -0.38)
+
+## The left fist closed round a handle (or a sack's neck), with the cuff and sleeve running back
+## and down out of view. Built in the picker's turned frame: -Z ahead, +Y up.
+func _make_grip_hand(neck: bool) -> Node3D:
+	var look := CharRig.sanitize(Game.settings.look)
+	var bare: bool = look.top == "triko"
+	var glove := MeshLib.std(Color(0.36, 0.62, 0.3), 0.35)
+	var n := Node3D.new()
+	var fist := Node3D.new()
+	# long along the handle; round a sack's neck the fist stands upright
+	fist.basis = Basis(Vector3.RIGHT, PI / 2) if neck else Basis(Vector3.UP, _cont_yaw - PI / 2)
+	n.add_child(fist)
+	var palm := MeshLib.sphere(0.042, glove, Vector3.ZERO, 14)
+	palm.scale = Vector3(1.08, 1.12, 1.45)
+	fist.add_child(palm)
+	# the thumb folded over the top, knuckle ridges on the outside
+	var thumb := MeshLib.sphere(0.016, glove, Vector3(0.026, 0.03, -0.02), 10)
+	thumb.scale = Vector3(1.0, 0.8, 1.6)
+	fist.add_child(thumb)
+	for i in 4:
+		var k := MeshLib.sphere(0.0125, glove, Vector3(-0.04, 0.012, -0.042 + i * 0.026), 8)
+		fist.add_child(k)
+	# the forearm runs back, down and out from the wrist
+	var u := Vector3(-0.16, -0.5, 0.85).normalized()
+	var side := u.cross(Vector3.UP).normalized()
+	var fb := Basis(side, u, side.cross(u))
+	var wrist := u * 0.045
+	var cuff := MeshLib.cyl(0.047, 0.042, 0.06, glove)
+	cuff.transform = Transform3D(fb, wrist + u * 0.02)
+	n.add_child(cuff)
+	var sleeve := MeshLib.cyl(0.05, 0.044, 0.36, MeshLib.std(Color.html(look.skin), 0.6) if bare else MeshLib.std(Color.html(look.top_color), 0.8))
+	sleeve.transform = Transform3D(fb, wrist + u * 0.22)
+	n.add_child(sleeve)
+	for c in n.find_children("*", "GeometryInstance3D", true, false):
+		(c as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return n
 
 ## A gloved fist round a tool's grip, with the sleeve behind it.
 func _make_fist() -> Node3D:
@@ -438,7 +484,7 @@ func _update_view(dt: float) -> void:
 	var sway := Vector3(sin(_bob * 0.5) * 0.015, -absf(sin(_bob)) * 0.02, 0) * moving
 	var low := 0.06 if crouching else 0.0
 	if _cont:
-		_cont.position = _cont.position.lerp(_cont_base + Vector3(0, -low, 0) + sway, minf(1.0, dt * 10.0))
+		_carry(dt, sway + Vector3(0, -low, 0))
 	if _tool:
 		_tool.visible = not inspecting()
 		var off := Vector3(-sway.x, sway.y * 0.6 - low, 0)
@@ -462,7 +508,7 @@ func _update_view(dt: float) -> void:
 				if k >= 1.0:
 					_tool_t = -1.0
 		_tool.position = _tool.position.lerp(_tool_base() + off, minf(1.0, dt * 18.0))
-		_tool.rotation.x = lerpf(_tool.rotation.x, -0.38 + rx, minf(1.0, dt * 18.0))
+		_tool.rotation.x = lerpf(_tool.rotation.x, TOOL_PITCH + rx, minf(1.0, dt * 18.0))
 	if not inspecting():
 		return
 	_insp_t += dt
@@ -479,6 +525,30 @@ func _update_view(dt: float) -> void:
 		body.set_instance_shader_parameter("crawl", (1.0 - r) * 0.6)
 	if _insp_t >= HOLD_T:
 		_keep()
+
+## The container hangs plumb from the left fist and swings like a pendulum when the fist speeds up,
+## slows down or turns. The fist turns with us and follows half of the look up or down, so the
+## container stays in view while we look at the ground in front of our feet.
+func _carry(dt: float, off: Vector3) -> void:
+	var yaw_b := Basis(Vector3.UP, yaw)
+	var eye := camera.global_position
+	var grip := eye + yaw_b * (Basis(Vector3.RIGHT, pitch * 0.55) * _cont_base + off)
+	if _grip_prev == Vector3.INF or dt <= 0.0:
+		_grip_prev = grip
+		_grip_vel = Vector3.ZERO
+	var vel := (grip - _grip_prev) / maxf(dt, 0.001)
+	_grip_prev = grip
+	var acc := ((vel - _grip_vel) / maxf(dt, 0.001)).limit_length(14.0)
+	_grip_vel = vel
+	var la := yaw_b.inverse() * acc
+	var w2 := 9.8 / maxf(_hang, 0.12)
+	var push := Vector2(la.z, -la.x) / maxf(_hang, 0.12)
+	_swing_v += (push * 0.7 - _swing * w2 - _swing_v * 6.0) * dt
+	_swing = (_swing + _swing_v * dt).clamp(Vector2(-0.3, -0.22), Vector2(0.3, 0.22))
+	var tilt := yaw_b * Basis(Vector3.RIGHT, _swing.x) * Basis(Vector3.BACK, _swing.y)
+	_cont.global_transform = Transform3D((tilt * Basis(Vector3.UP, _cont_yaw)).scaled(Vector3.ONE * _cont_scale),
+		grip + tilt * Vector3(0, -_hang, 0))
+	_lhand.global_transform = Transform3D(yaw_b, grip)
 
 func _shell_centre() -> Vector3:
 	# in the held model's frame (metres at real size)
