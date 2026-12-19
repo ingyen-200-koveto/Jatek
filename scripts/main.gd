@@ -69,6 +69,8 @@ func _ready() -> void:
 		var g := String(_args.gear).split(",")
 		Game.lv.bucket = clampi(int(g[0]), 0, Gear.CONTAINERS.size() - 1)
 		Game.lv.tool = clampi(int(g[1]) if g.size() > 1 else 0, 0, Gear.TOOLS.size() - 1)
+	if _args.has("money"):
+		Game.money = int(_args.money)
 	world = World.new()
 	world.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(world)
@@ -1177,6 +1179,12 @@ func _test_hooks() -> void:
 				lamp += 1
 		print("[snails] total=", field.snails.size(), " r8=", field.count_near(p, 8.0), " r4=", field.count_near(p, 4.0), " in_lamp=", lamp, " want=", field.local_want())
 	if _args.has("end_at") and mode == Mode.PLAY and _real_t > float(_args.end_at) and Net.is_host() and running:
+		if _args.has("haul"):
+			# store screenshot of the end-of-night ticket: end on a good night's bucket (--haul=snails)
+			var b: Array = buckets.get(Net.me(), [])
+			for i in int(_args.haul):
+				b.append([snappedf(randf_range(30.4, 41.5), 0.1), Snail.Species.ROMAN])
+			buckets[Net.me()] = b
 		t = length
 	if _args.has("shot_end") and mode == Mode.END:
 		_end_frames += 1
