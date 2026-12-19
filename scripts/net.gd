@@ -11,6 +11,7 @@ signal session_started(is_host: bool)
 signal session_ended(reason: String)
 signal join_failed(reason: String)
 signal message(kind: String, from: int, data: Variant)
+signal voice(from: int, data: PackedByteArray)
 
 const PORT := 24567
 const MAX_PLAYERS := 4
@@ -281,6 +282,19 @@ func to_peer(id: int, kind: String, data: Variant = null) -> void:
 		message.emit(kind, me(), data)
 	elif is_online():
 		_r.rpc_id(id, kind, data)
+
+## Voice packets travel on their own channel, so a burst of talk never holds up positions.
+@rpc("any_peer", "call_remote", "unreliable_ordered", 2)
+func _v(data: PackedByteArray) -> void:
+	voice.emit(multiplayer.get_remote_sender_id(), data)
+
+func send_voice(data: PackedByteArray) -> void:
+	if _connected():
+		_v.rpc(data)
+
+func _connected() -> bool:
+	var p := multiplayer.multiplayer_peer
+	return is_online() and p != null and p.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED
 
 ## Frequent, droppable updates to everyone else (positions).
 func stream(kind: String, data: Variant) -> void:

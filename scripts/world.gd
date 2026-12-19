@@ -1095,6 +1095,20 @@ func snail_spot_near(r: RandomNumberGenerator, c: Vector3, rmin: float, rmax: fl
 		return Vector3(p.x, ground_y(p.x, p.y), p.y)
 	return snail_spot(r)
 
+## A spot right beside another snail (they like the same damp patch), or the same spot if none fits.
+func snail_spot_beside(r: RandomNumberGenerator, c: Vector3, rmin: float, rmax: float) -> Vector3:
+	for attempt in 8:
+		var a := r.randf() * TAU
+		var d := r.randf_range(rmin, rmax)
+		var p := Vector2(c.x + cos(a) * d, c.z + sin(a) * d)
+		if not PLAY.grow(-0.8).has_point(p) or p.y > DITCH_Z + 1.5:
+			continue
+		var m := surface_mix(p.x, p.y)
+		if m[3] > 0.3 or m[4] > 0.55:
+			continue
+		return Vector3(p.x, ground_y(p.x, p.y), p.y)
+	return c
+
 # --- effects: rain, slime trails, splats, fireflies ------------------------------------------
 
 func _effects() -> void:

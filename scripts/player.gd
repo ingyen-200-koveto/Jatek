@@ -1,11 +1,10 @@
 class_name Player
 extends CharacterBody3D
 ## The local picker in first person: walking, careful steps, the headlamp, picking snails up,
-## checking them with the 30 mm ring, the bucket in the other hand, and stepping on snails.
+## checking them with the 30 mm ring, the team's container and picking tool, and stepping on snails.
 
 const EYE := 1.12
 const EYE_CROUCH := 0.74
-const REACH := 2.3
 const HAND_POS := Vector3(0.035, -0.13, -0.285)   # the palm the held snail sits on
 const INSPECT_K := 3.2                 # how much bigger the held snail looks (held close to the face)
 
@@ -38,9 +37,14 @@ var pending_pick := 0
 var _pending_t := 0.0
 
 var _view: Node3D
-var _bucket_node: Node3D
-var _fill: Node3D
-var _fill_shells: Array = []
+var _cont: Node3D                      # the container in view (none for the back basket and the cart)
+var _cont_shells: Array = []
+var _cont_base := Vector3(-0.3, -0.46, -0.55)
+var _straps: Node3D
+var _tool: Node3D
+var _tool_t := -1.0                    # clock of a pick thrust or a rake sweep
+var _tool_sweep := false
+var _gear_key := ""
 var _hand: Node3D
 var _insp: Node3D
 var _insp_model: Node3D
@@ -108,7 +112,7 @@ func spawn_at(p: Vector3, facing: float) -> void:
 	velocity = Vector3.ZERO
 
 func capacity() -> float:
-	return Game.CAP[Game.lv.bucket]
+	return Gear.capacity()
 
 func is_full() -> bool:
 	return bucket_kg >= capacity() - 0.02
@@ -190,7 +194,13 @@ func _actions() -> void:
 			pending_pick = candidate.id
 			_pending_t = 1.5
 			rig.play("pick", 0.1)
-			said.emit("pick", candidate.id)
+			_tool_t = 0.0
+			_tool_sweep = Gear.rakes()
+			if Gear.rakes():
+				Game.play("slide", -7.0, 0.7)
+				said.emit("rake", candidate.id)
+			else:
+				said.emit("pick", candidate.id)
 
 # --- moving ----------------------------------------------------------------------------------
 
@@ -202,7 +212,7 @@ func _physics_process(dt: float) -> void:
 		input = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	crouching = enabled and Input.is_action_pressed("crouch")
 	sprinting = enabled and Input.is_action_pressed("sprint") and not crouching and input.y < -0.3 and not inspecting()
-	var speed: float = Game.SPEED[Game.lv.boots]
+	var speed: float = Game.SPEED[Game.lv.boots] * float(Gear.container().speed)
 	if sprinting:
 		speed *= 1.55
 	if crouching:
@@ -259,7 +269,7 @@ func _update_look() -> void:
 	var dir := -camera.global_basis.z
 	var c: Snail = null
 	if not inspecting() and enabled:
-		c = field.pick_candidate(from, dir, REACH)
+		c = field.pick_candidate(from, dir, Gear.reach())
 	if c != candidate:
 		if candidate and is_instance_valid(candidate):
 			candidate.set_highlight(0.0)
@@ -271,7 +281,7 @@ func _update_look() -> void:
 	elif near_van:
 		prompt = Game.t("prompt_sell") % Game.fmt_kg(bucket_kg) if bucket.size() > 0 else Game.t("prompt_sell_empty")
 	elif candidate:
-		prompt = Game.t("prompt_full") if is_full() else Game.t("prompt_pick")
+		prompt = Game.t("prompt_full") if is_full() else Game.t("prompt_rake" if Gear.rakes() else "prompt_pick")
 	else:
 		prompt = ""
 
@@ -280,35 +290,6 @@ func _update_look() -> void:
 func _build_view() -> void:
 	_view = Node3D.new()
 	camera.add_child(_view)
-	_bucket_node = MeshLib.bucket(Color(0.86, 0.42, 0.12))
-	_bucket_node.scale = Vector3.ONE * 0.85
-	_bucket_node.position = Vector3(-0.3, -0.46, -0.55)
-	_bucket_node.rotation = Vector3(0.28, 0.5, 0.06)
-	_view.add_child(_bucket_node)
-	_fill = Node3D.new()
-	_bucket_node.add_child(_fill)
-	var disc := CylinderMesh.new()
-	disc.top_radius = 0.125
-	disc.bottom_radius = 0.11
-	disc.height = 0.02
-	disc.radial_segments = 20
-	_fill.add_child(MeshLib.mi(disc, MeshLib.std(Color(0.16, 0.1, 0.06), 0.4), Vector3.ZERO, Vector3.ZERO, false))
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 9
-	for i in 14:
-		var m := Snail.make_model(rng.randf_range(28, 40), Snail.Species.ROMAN, rng.randf() * 50.0)
-		var a := rng.randf() * TAU
-		var d := sqrt(rng.randf()) * 0.085
-		m.position = Vector3(cos(a) * d, 0.012, sin(a) * d)
-		m.rotation = Vector3(rng.randf_range(-0.6, 0.6), rng.randf() * TAU, rng.randf_range(-0.6, 0.6))
-		var body := m.get_node("Body") as GeometryInstance3D
-		body.set_instance_shader_parameter("retract", 1.0)
-		body.set_instance_shader_parameter("crawl", 0.0)
-		_fill.add_child(m)
-		_fill_shells.append(m)
-	for n in _view.find_children("*", "GeometryInstance3D", true, false):
-		(n as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		(n as GeometryInstance3D).layers = 4
 	_hand = _make_hand()
 	_hand.position = HAND_POS
 	_hand.visible = false
@@ -317,7 +298,75 @@ func _build_view() -> void:
 	_insp.position = Vector3(0.02, -0.085, -0.27)
 	_insp.scale = Vector3.ONE * INSPECT_K
 	_view.add_child(_insp)
+	refresh_gear()
+
+## Builds the container and tool we hold, from what the team has bought.
+func refresh_gear() -> void:
+	var key := "%d/%d" % [Gear.container_tier(), Gear.tool_tier()]
+	if key == _gear_key or _view == null:
+		return
+	_gear_key = key
+	for n in [_cont, _straps, _tool]:
+		if n:
+			(n as Node).queue_free()
+	_cont = null
+	_straps = null
+	_tool = null
+	_cont_shells = []
+	var c := Gear.container()
+	match String(c.kind):
+		"hand":
+			_cont = Gear.container_model(Gear.container_tier())
+			var wide := String(c.id) == "kosar"
+			_cont.scale = Vector3.ONE * (0.74 if wide else 0.85)
+			_cont_base = Vector3(-0.34, -0.47, -0.6) if wide else Vector3(-0.3, -0.46, -0.55)
+			_cont.rotation = Vector3(0.28, 0.5, 0.06)
+		"sack":
+			_cont = Gear.container_model(Gear.container_tier())
+			_cont.scale = Vector3.ONE * 0.85
+			_cont_base = Vector3(-0.31, -0.74, -0.5)
+			_cont.rotation = Vector3(0.18, 0.4, 0.1)
+		"back":
+			# the back basket is behind us: only its straps show when we look down
+			_straps = Node3D.new()
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			for sx in [-1.0, 1.0]:
+				MeshLib.tube_into(st, [Vector3(sx * 0.17, -0.25, 0.03), Vector3(sx * 0.16, -0.36, -0.08),
+					Vector3(sx * 0.13, -0.62, -0.12), Vector3(sx * 0.12, -0.86, -0.06)], 0.022, 0.02, Color(0.32, 0.18, 0.09), 6)
+			_straps.add_child(MeshLib.mi(st.commit(), MeshLib.vc(0.7)))
+			_view.add_child(_straps)
+	if _cont:
+		_cont.position = _cont_base
+		_cont_shells = Gear.add_shells(_cont, 16, 9)
+		_view.add_child(_cont)
+	if Gear.tool_tier() > 0:
+		_tool = Node3D.new()
+		var m := Gear.tool_model(Gear.tool_tier())
+		_tool.add_child(m)
+		_tool.add_child(_make_fist())
+		_tool.position = _tool_base()
+		_tool.rotation = Vector3(-0.38, 0.22, 0.0)
+		_view.add_child(_tool)
+	Gear.no_shadows(_view, 4)
 	_update_fill()
+
+func _tool_base() -> Vector3:
+	return Vector3(0.25, -0.36, -0.32)
+
+## A gloved fist round a tool's grip, with the sleeve behind it.
+func _make_fist() -> Node3D:
+	var look := CharRig.sanitize(Game.settings.look)
+	var bare: bool = look.top == "triko"
+	var glove := MeshLib.std(Color(0.36, 0.62, 0.3), 0.35)
+	var n := Node3D.new()
+	var fist := MeshLib.sphere(0.042, glove, Vector3(0, 0, 0.0), 14)
+	fist.scale = Vector3(1.1, 1.05, 1.5)
+	n.add_child(fist)
+	n.add_child(MeshLib.cyl(0.046, 0.04, 0.05, glove, Vector3(0.01, -0.01, 0.07), Vector3(1.4, 0, 0), 14))
+	var sleeve := MeshLib.std(Color.html(look.skin), 0.6) if bare else MeshLib.std(Color.html(look.top_color), 0.8)
+	n.add_child(MeshLib.cyl(0.04, 0.046, 0.32, sleeve, Vector3(0.03, -0.05, 0.24), Vector3(1.35, 0, 0.1), 12))
+	return n
 
 ## A mitten hand and sleeve in the player's own colours.
 func _make_hand() -> Node3D:
@@ -364,23 +413,45 @@ func refresh_look() -> void:
 		_hand.position = HAND_POS
 		_hand.visible = vis
 		_view.add_child(_hand)
+	_gear_key = ""
+	refresh_gear()
 
 func _update_fill() -> void:
-	if _fill == null:
+	if _cont == null:
 		return
 	var k := clampf(bucket_kg / capacity(), 0.0, 1.0)
-	_fill.visible = bucket.size() > 0
-	_fill.position = Vector3(0, 0.03 + 0.2 * k, 0)
-	var shown := mini(bucket.size(), _fill_shells.size())
-	for i in _fill_shells.size():
-		(_fill_shells[i] as Node3D).visible = i < shown
+	Gear.set_fill(_cont, k, mini(bucket.size(), _cont_shells.size()), _cont_shells)
 
 func _update_view(dt: float) -> void:
-	# the bucket swings a little as we walk and dips when crouching
+	# the container swings a little as we walk and dips when crouching
 	var sway := Vector3(sin(_bob * 0.5) * 0.015, -absf(sin(_bob)) * 0.02, 0) * moving
 	var low := 0.06 if crouching else 0.0
-	_bucket_node.position = _bucket_node.position.lerp(Vector3(-0.3, -0.46 - low, -0.55) + sway, minf(1.0, dt * 10.0))
-	_bucket_node.visible = not inspecting() or true
+	if _cont:
+		_cont.position = _cont.position.lerp(_cont_base + Vector3(0, -low, 0) + sway, minf(1.0, dt * 10.0))
+	if _tool:
+		_tool.visible = not inspecting()
+		var off := Vector3(-sway.x, sway.y * 0.6 - low, 0)
+		var rx := 0.0
+		if _tool_t >= 0.0:
+			_tool_t += dt
+			if _tool_sweep:
+				# push the rake out, then draw it back in
+				var k := clampf(_tool_t / 0.75, 0.0, 1.0)
+				var out := sin(minf(1.0, k * 2.5) * PI * 0.5)
+				var back := smoothstep(0.35, 1.0, k)
+				off += Vector3(0, -0.05 * out * (1.0 - back), -0.22 * out * (1.0 - back) + 0.06 * back * (1.0 - k))
+				rx = -0.28 * out * (1.0 - back)
+				if k >= 1.0:
+					_tool_t = -1.0
+			else:
+				var k := clampf(_tool_t / 0.42, 0.0, 1.0)
+				var th := sin(k * PI)
+				off += Vector3(-0.03 * th, -0.04 * th, -0.16 * th)
+				rx = -0.22 * th
+				if k >= 1.0:
+					_tool_t = -1.0
+		_tool.position = _tool.position.lerp(_tool_base() + off, minf(1.0, dt * 18.0))
+		_tool.rotation.x = lerpf(_tool.rotation.x, -0.38 + rx, minf(1.0, dt * 18.0))
 	if not inspecting():
 		return
 	_insp_t += dt
@@ -426,6 +497,9 @@ func begin_inspect(d: Dictionary) -> void:
 	_hand.visible = true
 	Game.play("pick", -3.0, randf_range(0.95, 1.08))
 	rig.play("inspect", 0.2)
+	if Gear.auto_ring():
+		# the scoop's own 30 mm ring tells the size straight away
+		_ring_test()
 
 func end_inspect() -> void:
 	held_id = 0

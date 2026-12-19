@@ -19,6 +19,8 @@ var _players := 1
 var _time_k := 0.0
 var near: Array = []           # host: where the pickers are, so some snails come out close by
 var near_fwd: Array = []       # host: which way each of them is looking (flat unit vectors)
+var gear_k := 1.0              # host: bigger containers and better tools need more snails to fill them
+const CLUSTER := 0.4           # chance that a new snail comes out with a neighbour or two
 
 func setup(w: World) -> void:
 	world = w
@@ -34,7 +36,7 @@ func clear() -> void:
 ## Host: how many snails should be out right now. Rain brings them out; so do more pickers.
 func target_count() -> int:
 	var dark := 0.55 + 0.45 * clampf(_time_k * 2.0, 0.0, 1.0)
-	var n := (130.0 + 260.0 * _rain) * dark * (0.8 + 0.2 * _players)
+	var n := (130.0 + 260.0 * _rain) * dark * (0.8 + 0.2 * _players) * gear_k
 	return mini(MAX_SNAILS, int(n))
 
 func set_conditions(rain: float, players: int, time_k: float) -> void:
@@ -66,7 +68,7 @@ func _where() -> Vector3:
 ## Host: how many crawling snails each picker should have within LOCAL_R.
 func local_want() -> int:
 	var dark := 0.6 + 0.4 * clampf(_time_k * 2.0, 0.0, 1.0)
-	return int((16.0 + 24.0 * _rain) * dark)
+	return int((16.0 + 24.0 * _rain) * dark * gear_k)
 
 ## Host: the snails to add this frame (an empty array most frames).
 func host_spawn(dt: float, initial := false) -> Array:
@@ -74,10 +76,10 @@ func host_spawn(dt: float, initial := false) -> Array:
 	var want := target_count()
 	if initial:
 		for i in int(want * 0.7):
-			out.append(make_snail())
+			_push(out, make_snail())
 		for c in near:
 			for i in local_want():
-				out.append(_make_near(c, 1.5, LOCAL_R))
+				_push(out, _make_near(c, 1.5, LOCAL_R))
 		return out
 	# Top up around each picker, out of the lamp's reach so nothing pops in under their nose.
 	_local_acc += dt * (0.8 + 1.6 * _rain)
@@ -91,14 +93,24 @@ func host_spawn(dt: float, initial := false) -> Array:
 			if count_near(c, LOCAL_R) + _count_in(out, c, LOCAL_R) < lw:
 				# anywhere around them except where they are looking, so nothing pops in under the lamp
 				var fwd: Vector3 = near_fwd[i] if i < near_fwd.size() else Vector3.ZERO
-				out.append(_make_near(c, 1.5, LOCAL_R, fwd, 0.3))
+				_push(out, _make_near(c, 1.5, LOCAL_R, fwd, 0.3))
 	if snails.size() + out.size() >= want:
 		return out
 	_spawn_acc += dt * (1.2 + 3.0 * _rain)
 	while _spawn_acc >= 1.0 and snails.size() + out.size() < want:
 		_spawn_acc -= 1.0
-		out.append(make_snail())
+		_push(out, make_snail())
 	return out
+
+## Adds a snail, and sometimes a neighbour or two on the same damp patch.
+func _push(out: Array, d: Dictionary) -> void:
+	out.append(d)
+	if rng.randf() >= CLUSTER:
+		return
+	for i in rng.randi_range(1, 2):
+		var e := make_snail()
+		e["pos"] = world.snail_spot_beside(rng, d.pos, 0.12, 0.4)
+		out.append(e)
 
 func _make_near(c: Vector3, rmin: float, rmax: float, avoid := Vector3.ZERO, avoid_cos := 2.0) -> Dictionary:
 	var d := make_snail()

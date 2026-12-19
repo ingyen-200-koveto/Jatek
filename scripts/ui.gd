@@ -31,6 +31,7 @@ const NOTE_COLORS := {
 	"danger": Color(1.0, 0.42, 0.38), "star": Color(1.0, 0.82, 0.4), "trophy": Color(1.0, 0.82, 0.4),
 	"snail": Color(0.95, 0.75, 0.5), "rain": Color(0.55, 0.75, 1.0), "people": Color(0.8, 0.85, 0.95),
 	"coin": Color(1.0, 0.82, 0.4), "bucket": Color(1.0, 0.6, 0.3), "moon": Color(0.75, 0.8, 1.0),
+	"hog": Color(0.85, 0.68, 0.48), "rake": Color(0.6, 0.85, 0.55),
 }
 const UPGRADE_ICONS := {"bucket": "bucket", "lamp": "lamp", "boots": "boot", "caliper": "ring", "coat": "coat"}
 
@@ -53,6 +54,7 @@ var clock_icon: HudIcon
 var time_bar: ProgressBar
 var money_lbl: Label
 var bucket_lbl: Label
+var bucket_icon: HudIcon
 var bucket_bar: ProgressBar
 var goal_lbl: Label
 var goal_bar: ProgressBar
@@ -75,6 +77,7 @@ var banner_sub: Label
 var _banner_queue: Array = []
 var _banner_busy := false
 var hint_lbl: Label
+var mic_icon: HudIcon
 var prompt_lbl: Label
 var dot: Panel
 var insp_box: PanelContainer
@@ -379,6 +382,7 @@ func _build_hud() -> void:
 	top.add_child(m[0])
 	var b := _pill("", "bucket")
 	bucket_lbl = b[1]
+	bucket_icon = b[2]
 	bucket_bar = _bar(Color(0.95, 0.55, 0.2), 8)
 	bucket_bar.custom_minimum_size = Vector2(90, 8)
 	(b[3] as HBoxContainer).add_child(bucket_bar)
@@ -407,6 +411,14 @@ func _build_hud() -> void:
 	hint_lbl.offset_right = 640
 	hint_lbl.offset_top = -70
 	hint_lbl.offset_bottom = -28
+	mic_icon = HudIcon.make("mic", 34)
+	mic_icon.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	mic_icon.offset_left = 30
+	mic_icon.offset_right = 64
+	mic_icon.offset_top = -118
+	mic_icon.offset_bottom = -84
+	mic_icon.visible = false
+	hud.add_child(mic_icon)
 	hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hud.add_child(hint_lbl)
 	dot = Panel.new()
@@ -937,7 +949,7 @@ func _build_settings() -> void:
 		Game.apply_settings()
 		rebuild())
 	grid.add_child(lang)
-	for s in [["sensitivity", "sens", 0.2, 2.5, 0.05], ["volume", "volume", 0.0, 1.0, 0.01], ["music", "music", 0.0, 1.0, 0.01], ["fov", "fov", 60.0, 100.0, 1.0]]:
+	for s in [["sensitivity", "sens", 0.2, 2.5, 0.05], ["volume", "volume", 0.0, 1.0, 0.01], ["music", "music", 0.0, 1.0, 0.01], ["fov", "fov", 60.0, 100.0, 1.0], ["voice_vol", "voice_vol", 0.0, 1.5, 0.01]]:
 		grid.add_child(_label(Game.t(s[0]), 24))
 		var sl := HSlider.new()
 		sl.min_value = s[2]
@@ -951,6 +963,17 @@ func _build_settings() -> void:
 			Game.save_settings()
 			Game.apply_settings())
 		grid.add_child(sl)
+	grid.add_child(_label(Game.t("voice"), 24))
+	var vo := OptionButton.new()
+	var modes := ["open", "ptt", "off"]
+	for m in modes:
+		vo.add_item(Game.t("voice_" + m))
+	vo.selected = maxi(0, modes.find(String(Game.settings.voice)))
+	vo.custom_minimum_size = Vector2(280, 52)
+	vo.item_selected.connect(func(i):
+		Game.settings.voice = modes[i]
+		Game.save_settings())
+	grid.add_child(vo)
 	grid.add_child(_label(Game.t("fullscreen"), 24))
 	var fs := CheckButton.new()
 	fs.button_pressed = bool(Game.settings.fullscreen)
@@ -959,6 +982,8 @@ func _build_settings() -> void:
 		Game.save_settings()
 		Game.apply_settings())
 	grid.add_child(fs)
+	var vh := _label(Game.t("voice_hint"), 18, body_font, MUTED)
+	v.add_child(vh)
 	var back := _button(Game.t("back"), true)
 	back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	back.pressed.connect(func(): show_screen(_prev_screen))
@@ -1160,13 +1185,17 @@ func fill_shop() -> void:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 16)
 		bg.add_child(row)
-		row.add_child(HudIcon.make(UPGRADE_ICONS.get(id, "star"), 44, bold_font))
+		var ic := Game.upgrade_icon(id)
+		row.add_child(HudIcon.make(ic if ic != "" else UPGRADE_ICONS.get(id, "star"), 44, bold_font))
 		var info := VBoxContainer.new()
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		info.add_theme_constant_override("separation", 0)
 		var nr := HBoxContainer.new()
-		nr.add_child(_label(Game.t("up_" + id), 24, bold_font))
+		nr.add_child(_label(Game.upgrade_title(id), 24, bold_font))
 		var lvl_txt := Game.t("maxed") if cost < 0 else (Game.t("level") % l if l > 0 else Game.t("not_yet"))
+		var now := Game.upgrade_now(id)
+		if now != "" and cost >= 0:
+			lvl_txt = now
 		nr.add_child(_label("   " + lvl_txt, 18, body_font, MUTED))
 		info.add_child(nr)
 		info.add_child(_label(Game.t("maxed") if cost < 0 else Game.upgrade_desc(id), 18, body_font, MUTED))
@@ -1233,6 +1262,9 @@ func update_hud(k: float, time_left: float, player: Player, hint: String) -> voi
 		time_bar.add_theme_stylebox_override("fill", _sb(BAD if low else GOLD, 8, 0, 0))
 	date_lbl.add_theme_color_override("font_color", BAD.lightened(0.2) if low and fmod(time_left, 1.0) > 0.5 else INK)
 	bucket_lbl.text = "%s / %s" % [Game.fmt_kg(player.bucket_kg), Game.fmt_kg(player.capacity())]
+	var ck := String(Gear.container().icon)
+	if bucket_icon.kind != ck:
+		bucket_icon.set_kind(ck)
 	bucket_bar.value = player.bucket_kg / player.capacity()
 	hint_lbl.text = hint
 	prompt_lbl.text = "" if player.inspecting() else player.prompt
@@ -1301,6 +1333,13 @@ func set_weather(rain: float, snails: int) -> void:
 		n = "snails_some"
 	weather_sub.text = Game.t(n)
 
+## The microphone mark while our voice goes out to the others.
+func set_mic(on: bool, level: float) -> void:
+	if mic_icon == null:
+		return
+	mic_icon.visible = on
+	mic_icon.modulate.a = 0.55 + 0.45 * clampf(level * 1.5, 0.0, 1.0)
+
 func set_team(rows: Array) -> void:
 	if team_box == null:
 		return
@@ -1313,6 +1352,8 @@ func set_team(rows: Array) -> void:
 		h.alignment = BoxContainer.ALIGNMENT_END
 		h.add_theme_constant_override("separation", 8)
 		h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if r.size() > 2 and bool(r[2]):
+			h.add_child(HudIcon.make("voice", 22))
 		var l := _shadowed(_label(String(r[0]), 19, bold_font))
 		h.add_child(l)
 		var b := _bar(Color(0.95, 0.55, 0.2), 8)

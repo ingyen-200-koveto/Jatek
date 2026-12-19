@@ -5,6 +5,7 @@ signal money_changed(value: int)
 signal settings_changed
 signal xp_changed
 signal level_up(level: int)
+signal gear_changed
 
 const SAVE_PATH := "user://save.json"
 const SETTINGS_PATH := "user://settings.json"
@@ -14,13 +15,13 @@ const CLOCK_START := 20.0             # 20:00 golden dusk ...
 const CLOCK_END := 25.0               # ... to 01:00
 const LEGAL_MM := 30.0
 const GIANT_MM := 40.0
-const CAP := [1.0, 1.6, 2.4, 3.5]                     # bucket, kg (a 30 mm snail is about 17 g)
 const SPEED := [3.5, 4.1, 4.8]                        # boots, m/s
 const MUD_SLOW := [0.55, 0.72, 0.86]                  # speed kept in mud
 const LAMP := [[2.8, 30.0, 15.0], [3.8, 36.0, 20.0], [5.0, 42.0, 26.0]]   # energy, angle, reach
 const COAT := [0.0, 40.0, 80.0]                        # extra seconds
 const UPGRADES := [
-	{"id": "bucket", "cost": [2500, 7000, 16000]},
+	{"id": "bucket", "cost": [2500, 6500, 14000, 26000, 45000]},     # see Gear.CONTAINERS
+	{"id": "tool", "cost": [3500, 9500, 24000]},                     # see Gear.TOOLS
 	{"id": "lamp", "cost": [1800, 6500]},
 	{"id": "boots", "cost": [1500, 5200]},
 	{"id": "caliper", "cost": [4200]},
@@ -45,10 +46,10 @@ var total_kg := 0.0
 var season_kg := 0.0
 var best_kg := 0.0
 var xp := 0
-var lv := {"bucket": 0, "lamp": 0, "boots": 0, "caliper": 0, "coat": 0}
+var lv := {"bucket": 0, "tool": 0, "lamp": 0, "boots": 0, "caliper": 0, "coat": 0}
 var settings := {
 	"lang": "hu", "sens": 1.0, "volume": 0.8, "music": 0.6, "fullscreen": false, "fov": 75.0,
-	"name": "", "look": {}, "last_ip": "127.0.0.1",
+	"name": "", "look": {}, "last_ip": "127.0.0.1", "voice": "open", "voice_vol": 1.0,
 }
 
 var no_save := false              # test runs never touch the player's save
@@ -172,8 +173,38 @@ const TXT := {
 	"level": ["%d. szint", "Level %d"],
 	"not_yet": ["még nincs", "not yet"],
 	"owned": ["Megvan", "Owned"],
-	"up_bucket": ["Nagyobb vödör", "Bigger bucket"],
+	"up_bucket": ["Tároló", "Container"],
 	"up_bucket_d": ["%s kg fér bele (most %s kg)", "Holds %s kg (now %s kg)"],
+	"up_tool": ["Szedőeszköz", "Picking tool"],
+	"now_using": ["most: %s", "now: %s"],
+	"ct_vodor": ["Kisvödör", "Small bucket"],
+	"ct_zomanc": ["Zománcos vödör", "Enamel bucket"],
+	"ct_kosar": ["Fonott kosár", "Wicker basket"],
+	"ct_zsak": ["Jutazsák", "Jute sack"],
+	"ct_puttony": ["Puttony", "Back basket"],
+	"ct_kocsi": ["Kiskocsi", "Handcart"],
+	"tt_kez": ["Kézzel", "Bare hands"],
+	"tt_csipesz": ["Szedőcsipesz", "Picking tongs"],
+	"tt_kanal": ["Gyűrűs szedőkanál", "Ring scoop"],
+	"tt_gereblye": ["Csigagereblye", "Snail rake"],
+	"td_csipesz": ["Messzebbről eléred a csigát", "Reach snails from further away"],
+	"td_kanal": ["Beépített 30 mm-es gyűrű: rögtön látod a méretet", "Built-in 30 mm ring: see the size at once"],
+	"td_gereblye": ["Egy húzással bent minden méretes éti csiga a környéken", "One sweep pulls in every keeper around"],
+	"voice": ["Hangchat", "Voice chat"],
+	"voice_open": ["Nyitott mikrofon", "Open mic"],
+	"voice_ptt": ["Lenyomva beszél (V)", "Push to talk (V)"],
+	"voice_off": ["Kikapcsolva", "Off"],
+	"voice_vol": ["Társak hangereje", "Teammates' volume"],
+	"voice_hint": ["Csak azokat hallod, akik közel vannak hozzád.", "You only hear those standing near you."],
+	"n_hog_t": ["Süni a réten!", "A hedgehog!"],
+	"n_hog": ["Ő is csigára vadászik. Ha túl közel mész, összegömbölyödik.", "It is after the snails too. Get too close and it rolls into a ball."],
+	"n_hog_ate": ["A süni bekapott egy csigát az orrod előtt.", "The hedgehog snapped up a snail right in front of you."],
+	"n_hog_ouch": ["Au! Ez szúr.", "Ouch! Prickly."],
+	"prompt_rake": ["[E] Gereblyézés", "[E] Rake them in"],
+	"n_rake_t": ["Gereblye", "Rake"],
+	"n_rake": ["+%d méretes csiga", "+%d keepers"],
+	"n_rake_none": ["Itt nincs méretes éti csiga, nézd meg közelebbről", "No keepers here, take a closer look"],
+	"hint_cart": ["A kiskocsi húzza magát utánad. A furgonnál az egészet leadhatod.", "The handcart rolls along behind you. Hand it all in at the van."],
 	"up_lamp": ["Erősebb fejlámpa", "Brighter headlamp"],
 	"up_lamp_d": ["Szélesebb és messzebb világít", "Wider and longer beam"],
 	"up_boots": ["Gumicsizma", "Rubber boots"],
@@ -268,7 +299,7 @@ func _ready() -> void:
 	load_game()
 	var names := ["step_grass1", "step_grass2", "step_grass3", "step_grass4", "step_mud1", "step_mud2", "step_mud3",
 		"crunch", "pick", "plop", "clink", "slide", "click", "coin", "chime", "scale", "thunder", "owl", "switch",
-		"rain_loop", "frogs_loop", "crickets_loop"]
+		"rain_loop", "frogs_loop", "crickets_loop", "hog_sniff", "hog_huff", "hog_munch"]
 	for n in names:
 		var path := "res://assets/sounds/%s.wav" % n
 		if not ResourceLoader.exists(path):
@@ -412,7 +443,7 @@ func goal_for_night(n: int, players: int) -> Dictionary:
 	var kinds := ["kg", "careful", "clean", "big"]
 	var kind: String = kinds[(n - 1 + season) % kinds.size()]
 	var p := clampi(players, 1, 4)
-	var cap: float = CAP[lv.bucket]
+	var cap: float = Gear.capacity()
 	var g := {"kind": kind, "target": 0.0, "reward": 0}
 	match kind:
 		"kg":
@@ -447,8 +478,36 @@ func _num(v: float) -> String:
 func upgrade_desc(id: String) -> String:
 	var l: int = lv[id]
 	if id == "bucket":
-		return t("up_bucket_d") % [_num(CAP[l + 1]), _num(CAP[l])]
+		var nxt: Dictionary = Gear.CONTAINERS[mini(l + 1, Gear.CONTAINERS.size() - 1)]
+		return t("up_bucket_d") % [_num(float(nxt.cap)), _num(Gear.capacity())]
+	if id == "tool":
+		return t("td_" + String(Gear.TOOLS[mini(l + 1, Gear.TOOLS.size() - 1)].id))
 	return t("up_" + id + "_d")
+
+## The shop's title for an upgrade: containers and tools are named by what you get next.
+func upgrade_title(id: String) -> String:
+	var l: int = lv[id]
+	if id == "bucket":
+		return t("ct_" + String(Gear.CONTAINERS[mini(l + 1, Gear.CONTAINERS.size() - 1)].id))
+	if id == "tool":
+		return t("tt_" + String(Gear.TOOLS[mini(l + 1, Gear.TOOLS.size() - 1)].id))
+	return t("up_" + id)
+
+func upgrade_icon(id: String) -> String:
+	var l: int = lv[id]
+	if id == "bucket":
+		return String(Gear.CONTAINERS[mini(l + 1, Gear.CONTAINERS.size() - 1)].icon)
+	if id == "tool":
+		return String(Gear.TOOLS[mini(l + 1, Gear.TOOLS.size() - 1)].icon)
+	return ""
+
+## What the team uses now, for the shop's small print.
+func upgrade_now(id: String) -> String:
+	if id == "bucket":
+		return t("now_using") % t("ct_" + String(Gear.container().id))
+	if id == "tool":
+		return t("now_using") % t("tt_" + String(Gear.tool().id))
+	return ""
 
 func upgrade_cost(id: String) -> int:
 	for u in UPGRADES:
@@ -468,6 +527,7 @@ func apply_buy(id: String) -> bool:
 	money -= c
 	lv[id] += 1
 	money_changed.emit(money)
+	gear_changed.emit()
 	save_game()
 	return true
 
@@ -504,8 +564,11 @@ func apply_progress(d: Dictionary) -> void:
 	xp = int(d.get("xp", xp))
 	var l = d.get("lv", {})
 	if typeof(l) == TYPE_DICTIONARY:
+		var before := lv.duplicate()
 		for k in lv.keys():
 			lv[k] = clampi(int(l.get(k, lv[k])), 0, _max_level(k))
+		if lv != before:
+			gear_changed.emit()
 	money_changed.emit(money)
 	xp_changed.emit()
 	if level() > old:
@@ -568,6 +631,9 @@ func load_settings() -> void:
 
 func apply_settings() -> void:
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Master"), linear_to_db(maxf(0.0001, float(settings.volume))))
+	var vb := AudioServer.get_bus_index("Voice")
+	if vb >= 0:
+		AudioServer.set_bus_volume_db(vb, linear_to_db(maxf(0.001, float(settings.voice_vol))))
 	if _music_bus >= 0:
 		AudioServer.set_bus_volume_db(_music_bus, _music_db())
 	if DisplayServer.get_name() != "headless":
@@ -675,6 +741,7 @@ func _setup_input() -> void:
 		"move_left": [KEY_A, KEY_LEFT], "move_right": [KEY_D, KEY_RIGHT],
 		"interact": [KEY_E], "put_back": [KEY_Q], "ring": [KEY_R], "lamp": [KEY_F],
 		"crouch": [KEY_CTRL, KEY_C], "sprint": [KEY_SHIFT], "wave": [KEY_G], "pause": [KEY_ESCAPE],
+		"talk": [KEY_V],
 	}
 	for a in map:
 		if not InputMap.has_action(a):

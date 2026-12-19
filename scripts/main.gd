@@ -23,6 +23,13 @@ var running := false
 var rain := 0.3
 var stats := {}
 var buckets := {}               # host only: peer -> [[mm, species], ...]
+var carts := {}                 # peer -> Cart, while the team pulls handcarts
+var hog: Hedgehog
+var voice: Voice
+var _hog_at := -1.0             # host: when tonight's hedgehog comes out (seconds into the night)
+var _hog_send := 0.0
+var _hog_ouch := 0.0
+var _hog_ate_seen := false
 var last_end := {}
 var _send_t := 0.0
 var _fix_t := 0.0
@@ -43,18 +50,25 @@ var _cam_t := 0.0
 var _wave_t := 3.0
 var _custom_cam := false
 var _args := {}
+var _cam_override: Array = []          # test renders: [from, at] for the menu camera
+var _art_lamps: Array = []
 var _frames := 0
 var _real_t := 0.0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_parse_args()
-	for k in ["auto", "host", "join", "shot", "screen", "autoplay"]:
+	for k in ["auto", "host", "join", "shot", "screen", "autoplay", "trailer", "gear_show"]:
 		if _args.has(k):
 			Game.no_save = true
 			Game.reset_game()
 	if _args.has("lang"):
 		Game.settings.lang = String(_args.lang)
+	if _args.has("gear"):
+		# test runs: --gear=container_tier,tool_tier
+		var g := String(_args.gear).split(",")
+		Game.lv.bucket = clampi(int(g[0]), 0, Gear.CONTAINERS.size() - 1)
+		Game.lv.tool = clampi(int(g[1]) if g.size() > 1 else 0, 0, Gear.TOOLS.size() - 1)
 	world = World.new()
 	world.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(world)
@@ -103,6 +117,10 @@ func _ready() -> void:
 	ui.look_changed.connect(_on_look_changed)
 	ui.screen_changed.connect(_on_screen)
 	Net.message.connect(_on_msg)
+	voice = Voice.new()
+	add_child(voice)
+	voice.anchor_for = func(id: int) -> Node3D:
+		return remotes.get(id) as Node3D if mode == Mode.PLAY else null
 	Net.session_started.connect(_on_session)
 	Net.session_ended.connect(func(reason):
 		_go_menu()
@@ -114,6 +132,7 @@ func _ready() -> void:
 			_go_menu()
 			ui.notify("danger", reason))
 	Net.roster_changed.connect(_on_roster)
+	Game.gear_changed.connect(_on_gear_changed)
 	Game.level_up.connect(func(l):
 		ui.banner("star", Game.t("level_up"), Game.t("level_up_sub") % [l, Game.rank_name(l), int(round((Game.bonus_mult() - 1.0) * 100.0))])
 		Game.play("levelup", -2.0))
@@ -130,6 +149,10 @@ func _ready() -> void:
 		Net.join_ip.call_deferred(String(_args.join))
 	if _args.has("screen"):
 		_test_screen.call_deferred(String(_args.screen))
+	if _args.has("trailer"):
+		var dir := Director.new()
+		dir.setup(self, String(_args.trailer))
+		add_child(dir)
 
 func _parse_args() -> void:
 	for a in OS.get_cmdline_user_args():
@@ -148,6 +171,7 @@ func _go_menu() -> void:
 	get_tree().paused = false
 	mode = Mode.MENU
 	running = false
+	voice.stop()
 	player.enabled = false
 	player.end_inspect()
 	player.position = Vector3(0, -50, 0)
@@ -157,6 +181,7 @@ func _go_menu() -> void:
 	Game.score_fade(1.0)
 	RenderingServer.global_shader_parameter_set("lamp_pos", Vector4(0, -100, 0, 0))
 	field.clear()
+	_clear_hog()
 	world.clear_marks()
 	menu_cam.current = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -233,6 +258,8 @@ func _go_lobby() -> void:
 	Game.play_music("menu")
 
 func _on_session(_is_host: bool) -> void:
+	if Net.is_online():
+		voice.start()
 	if Net.mode == Net.Mode.SOLO:
 		_host_start_night()
 	else:
@@ -297,6 +324,10 @@ func _host_start_night() -> void:
 	Net.to_all("night", d)
 	field.set_conditions(float(info.rain), Net.players.size(), 0.0)
 	field.near = [World.SPAWN]
+	field.gear_k = 1.0 + 0.12 * Gear.container_tier() + 0.15 * Gear.tool_tier()
+	_hog_at = float(d.len) * randf_range(0.12, 0.28)
+	if _args.has("hog"):
+		_hog_at = float(_args.hog)
 	var add := field.host_spawn(0.0, true)
 	Net.to_all("snail_add", add)
 
@@ -309,6 +340,7 @@ func _begin_night(d: Dictionary) -> void:
 	running = true
 	stats = d.get("stats", _fresh_stats())
 	field.clear()
+	_clear_hog()
 	field.time = t
 	world.clear_marks()
 	world.set_season_night(Game.night)
@@ -366,11 +398,18 @@ func _process(dt: float) -> void:
 	_frames += 1
 	_real_t += dt
 	_test_hooks()
+	voice.spatial = mode == Mode.PLAY
 	if get_tree().paused:
 		return
 	_ambience(dt)
 	if mode == Mode.MENU or mode == Mode.LOBBY:
 		_menu_camera(dt)
+		if hog:
+			hog.animate(dt)       # store art: the hedgehog posing on the menu meadow
+		if not _art_lamps.is_empty():
+			var l := _art_lamps[0] as SpotLight3D
+			RenderingServer.global_shader_parameter_set("lamp_pos", Vector4(l.global_position.x, l.global_position.y, l.global_position.z, 1.0))
+			RenderingServer.global_shader_parameter_set("lamp_dir", -l.global_basis.z.normalized())
 		return
 	if mode != Mode.PLAY:
 		return
@@ -421,13 +460,14 @@ func _process(dt: float) -> void:
 			Net.to_all("flash", randf_range(1.2, 3.8))
 		if t >= length:
 			_host_end_night()
+	_hedgehog(dt, pos)
 	_send_t += dt
 	if _send_t > 1.0 / 15.0:
 		_send_t = 0.0
 		Net.stream("pl", player.net_state())
 	_team_t -= dt
 	if _team_t <= 0.0:
-		_team_t = 0.5
+		_team_t = 0.25
 		_update_team()
 		ui.set_weather(rain, field.snails.size())
 	_hints(dt)
@@ -439,9 +479,14 @@ func _process(dt: float) -> void:
 		Game.play("goal", -2.0)
 	ui.cam = player.camera
 	ui.update_hud(k, length - t, player, _hint)
+	ui.set_mic(voice.talking, voice.level)
 
 func _menu_camera(dt: float) -> void:
 	_cam_t += dt
+	if not _cam_override.is_empty():
+		menu_cam.look_at_from_position(_cam_override[0], _cam_override[1], Vector3.UP)
+		world.follow(menu_cam.global_position)
+		return
 	var gy := world.ground_y(4.5, 18.0)
 	var from := Vector3(3.2 + sin(_cam_t * 0.07) * 0.25, gy + 1.2, 21.1)
 	var at := Vector3(3.95, gy + 0.85, 16.2)   # aimed a little left so the lineup clears the menu text
@@ -473,9 +518,10 @@ func _update_team() -> void:
 		if id == Net.me():
 			fill = player.bucket_kg / player.capacity()
 		elif remotes.has(id):
-			fill = (remotes[id] as RemotePlayer)._fill.position.y / 0.24
-		rows.append([Net.player_name(id), clampf(fill, 0.0, 1.0)])
+			fill = (remotes[id] as RemotePlayer).fill_k
+		rows.append([Net.player_name(id), clampf(fill, 0.0, 1.0), voice.is_speaking(id)])
 	ui.set_team(rows)
+	_update_carts()
 
 func _goal_progress() -> Array:
 	var g: Dictionary = night.get("goal", {})
@@ -600,17 +646,113 @@ func _sync_remotes() -> void:
 			remotes[id] = rp
 		else:
 			(remotes[id] as RemotePlayer).set_look(String(info.name), info.look)
+	_sync_carts()
 
 func _clear_remotes() -> void:
 	for rp in remotes.values():
 		(rp as Node).queue_free()
 	remotes.clear()
+	_sync_carts()
+
+func _on_gear_changed() -> void:
+	player.refresh_gear()
+	for rp in remotes.values():
+		(rp as RemotePlayer).refresh_gear()
+	_sync_carts()
+	field.gear_k = 1.0 + 0.12 * Gear.container_tier() + 0.15 * Gear.tool_tier()
+
+# --- the hedgehog ------------------------------------------------------------------------------
+
+func _clear_hog() -> void:
+	if hog:
+		hog.queue_free()
+		hog = null
+	_hog_ate_seen = false
+
+func _make_hog(p: Vector3) -> void:
+	hog = Hedgehog.new()
+	hog.process_mode = Node.PROCESS_MODE_PAUSABLE
+	add_child(hog)
+	hog.setup(world, field, int(night.get("info", {}).get("seed", 7)) + 3)
+	p.y = world.ground_y(p.x, p.z)
+	hog.position = p
+
+func _hedgehog(dt: float, pickers: Array) -> void:
+	if Net.is_host() and running and hog == null and _hog_at >= 0.0 and t >= _hog_at:
+		# out of the hedge somewhere nobody is standing
+		var best := World.SPAWN
+		var rng := RandomNumberGenerator.new()
+		rng.seed = int(t * 1000.0)
+		for i in 24:
+			var c := world.snail_spot(rng)
+			var ok := true
+			for p in pickers:
+				if (p as Vector3).distance_to(c) < 11.0:
+					ok = false
+			best = c
+			if ok:
+				break
+		_make_hog(best)
+		Net.to_all("hog_in", [best.x, best.z])
+	if hog == null:
+		return
+	if Net.is_host():
+		if running:
+			hog.host_step(dt, pickers)
+		_hog_send += dt
+		if _hog_send > 0.1:
+			_hog_send = 0.0
+			Net.stream("hog", hog.net_state())
+	else:
+		hog.follow(dt)
+	hog.animate(dt)
+	# nobody walks through a hedgehog; walking into a curled one hurts a little
+	_hog_ouch -= dt
+	var d := Vector2(player.position.x - hog.position.x, player.position.z - hog.position.z)
+	if d.length() < Hedgehog.BODY_R:
+		var n := d.normalized() if d.length() > 0.01 else Vector2(1, 0)
+		player.position.x = hog.position.x + n.x * Hedgehog.BODY_R
+		player.position.z = hog.position.z + n.y * Hedgehog.BODY_R
+		if hog.curl > 0.6 and not player.crouching and _hog_ouch <= 0.0:
+			_hog_ouch = 8.0
+			ui.notify("hog", Game.t("n_hog_ouch"))
+
+## With the handcart, every picker pulls one; otherwise there are none.
+func _sync_carts() -> void:
+	var want := {}
+	if String(Gear.container().kind) == "cart" and mode != Mode.MENU and mode != Mode.LOBBY:
+		want[Net.me()] = player
+		for id in remotes:
+			want[id] = remotes[id]
+	for id in carts.keys():
+		var c := carts[id] as Cart
+		if not want.has(id) or c.puller != want[id]:
+			c.queue_free()
+			carts.erase(id)
+	for id in want:
+		if not carts.has(id):
+			var c := Cart.new()
+			c.process_mode = Node.PROCESS_MODE_PAUSABLE
+			add_child(c)
+			c.setup(world, want[id])
+			carts[id] = c
+
+func _update_carts() -> void:
+	for id in carts:
+		var c := carts[id] as Cart
+		if id == Net.me():
+			c.set_fill(player.bucket_kg / player.capacity(), mini(player.bucket.size(), c.shells.size()))
+		elif remotes.has(id):
+			var k := (remotes[id] as RemotePlayer).fill_k
+			c.set_fill(k, 0 if k < 0.01 else clampi(int(ceil(k * c.shells.size())), 1, c.shells.size()))
 
 ## Things the local player did.
 func _on_player(kind: String, data: Variant) -> void:
 	match kind:
 		"pick":
 			Net.to_host("pick", data)
+		"rake":
+			Net.to_host("rake", data)
 		"keep":
 			Net.to_host("keep", data)
 		"drop":
@@ -683,6 +825,9 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 					Net.to_all("held", [s.id, from])
 				else:
 					Net.to_peer(from, "pick_fail", data)
+		"rake":
+			if host:
+				_host_rake(int(data), from)
 		"keep":
 			if host:
 				_host_keep(int(data), from)
@@ -725,8 +870,22 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 						_show_hint("hint_ring", 7.0)
 				elif player.candidate == s:
 					player.candidate = null
+		"hog_in":
+			if not host and hog == null and typeof(data) == TYPE_ARRAY:
+				_make_hog(Vector3(float(data[0]), 0, float(data[1])))
+			ui.notify("hog", Game.t("n_hog_t"), Game.t("n_hog"))
+		"hog":
+			if not host and typeof(data) == TYPE_ARRAY and mode == Mode.PLAY:
+				if hog == null:
+					_make_hog(Vector3(float(data[0]), 0, float(data[1])))
+				hog.apply_state(data)
 		"pick_fail":
 			player.pending_pick = 0
+		"raked":
+			player.pending_pick = 0
+			ui.notify("rake", Game.t("n_rake_t"), Game.t("n_rake") % int(data))
+			for i in mini(int(data), 4):
+				get_tree().create_timer(0.08 * i).timeout.connect(func(): Game.play("plop", -6.0, randf_range(0.9, 1.15)))
 		"back":
 			var s := field.get_snail(int(data[0]))
 			if s:
@@ -739,6 +898,10 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 		"gone":
 			var by := int(data[2])
 			var d := field.remove(int(data[0]))
+			if String(data[1]) == "hog" and not d.is_empty() and not _hog_ate_seen:
+				if (d.pos as Vector3).distance_to(player.position) < 5.0:
+					_hog_ate_seen = true
+					ui.notify("hog", Game.t("n_hog_ate"))
 			if String(data[1]) == "squash" and not d.is_empty():
 				if by == Net.me():
 					ui.notify("danger", Game.t("n_squash_t"), Game.t("n_squash_me"))
@@ -786,7 +949,7 @@ func _host_keep(id: int, from: int) -> void:
 	var kg := 0.0
 	for e in b:
 		kg += Snail.weight_g(float(e[0]), int(e[1])) / 1000.0
-	if kg + s.weight() / 1000.0 > Game.CAP[Game.lv.bucket] + 0.001:
+	if kg + s.weight() / 1000.0 > Gear.capacity() + 0.001:
 		Net.to_all("back", [s.id, s.position, s.yaw])
 		Net.to_peer(from, "bucket", b)
 		return
@@ -800,6 +963,51 @@ func _host_keep(id: int, from: int) -> void:
 	if giant:
 		stats.giants += 1
 		Net.to_all("giant", [from, mm])
+	_send_stats()
+
+## The snail rake: every crawling keeper (a Roman snail of 30 mm or more) around the one aimed at
+## goes straight into the container; small ones and grove snails slip through the tines.
+## With no keepers there, it is an ordinary pick of the aimed snail.
+func _host_rake(id: int, from: int) -> void:
+	var s := field.get_snail(id)
+	if s == null or s.state != Snail.State.CRAWL or mode != Mode.PLAY:
+		Net.to_peer(from, "pick_fail", id)
+		return
+	var b: Array = buckets.get(from, [])
+	var kg := 0.0
+	for e in b:
+		kg += Snail.weight_g(float(e[0]), int(e[1])) / 1000.0
+	var found: Array = []
+	for x in field.snails.values():
+		var sn := x as Snail
+		if sn.state != Snail.State.CRAWL or sn.species != Snail.Species.ROMAN or sn.mm < Game.LEGAL_MM:
+			continue
+		var d := Vector2(sn.position.x - s.position.x, sn.position.z - s.position.z).length()
+		if d <= Gear.RAKE_R:
+			found.append([d, sn])
+	if found.is_empty():
+		Net.to_all("held", [s.id, from])
+		return
+	found.sort_custom(func(a, c): return float(a[0]) < float(c[0]))
+	var got := 0
+	for f in found:
+		var sn := f[1] as Snail
+		if kg + sn.weight() / 1000.0 > Gear.capacity() + 0.001:
+			break
+		kg += sn.weight() / 1000.0
+		b.append([snappedf(sn.mm, 0.1), sn.species])
+		got += 1
+		stats.picked += 1
+		Net.to_all("gone", [sn.id, "keep", from])
+		if sn.mm >= Game.GIANT_MM:
+			stats.giants += 1
+			Net.to_all("giant", [from, int(sn.mm)])
+	buckets[from] = b
+	Net.to_peer(from, "bucket", b)
+	if got > 0:
+		Net.to_peer(from, "raked", got)
+	else:
+		Net.to_peer(from, "pick_fail", id)
 	_send_stats()
 
 func _host_sell(from: int) -> void:
@@ -903,6 +1111,43 @@ func _test_hooks() -> void:
 					best = sn
 		if best:
 			Net.to_all("held", [best.id, Net.me()])
+	if _args.has("voice_test"):
+		voice.test_tone = true
+		if _frames % 120 == 0 and Net.is_online():
+			print("[voice] talking=%s rx=%d rms=%.3f heard=%s" % [voice.talking, voice.rx_packets, voice.rx_rms, str(voice.heard.keys())])
+	if _args.has("dbg_hog") and mode == Mode.PLAY and _frames % 60 == 0 and hog:
+		print("[hog] t=%.1f state=%d pos=(%.2f, %.2f) curl=%.2f snails=%d" % [t, hog.state, hog.position.x, hog.position.z, hog.curl, field.snails.size()])
+	if _args.has("hog_near") and mode == Mode.PLAY and hog and _frames == int(_args.hog_near):
+		# test: walk the player up to the hedgehog
+		player.position = hog.position + Vector3(1.2, 0, 0)
+	if _args.has("hog_front") and mode == Mode.PLAY and hog and _frames >= int(_args.hog_front) and _frames < int(_args.hog_front) + 3:
+		# test: set the hedgehog down in front of the camera, side on
+		var f := Vector3(-sin(player.yaw), 0, -cos(player.yaw))
+		var p := player.position + f * float(_args.get("hog_d", "2.3"))
+		p.y = world.ground_y(p.x, p.z)
+		hog.position = p
+		hog.rotation.y = player.yaw + PI / 2 + 0.5
+		hog._target = p + Vector3(-cos(player.yaw), 0, sin(player.yaw)) * 3.0
+	if _args.has("probe") and mode == Mode.PLAY and _frames == 80:
+		# test: which meshes lie under a screen pixel (--probe=x,y on a 1600x900 screen)
+		var xy := String(_args.probe).split(",")
+		var px := Vector2(float(xy[0]), float(xy[1])) * (get_viewport().get_visible_rect().size / Vector2(1600, 900))
+		var o := player.camera.project_ray_origin(px)
+		var dir := player.camera.project_ray_normal(px)
+		var hits: Array = []
+		for g in get_tree().root.find_children("*", "GeometryInstance3D", true, false):
+			var gi := g as GeometryInstance3D
+			if not gi.is_visible_in_tree():
+				continue
+			var bb := gi.global_transform * gi.get_aabb()
+			var hit = bb.intersects_ray(o, dir)
+			if hit != null:
+				hits.append([o.distance_to(hit), str(gi.get_path()), bb.size])
+		hits.sort_custom(func(a, b): return a[0] < b[0])
+		for h in hits.slice(0, 8):
+			print("[probe] %.1f m  %s  %s" % [h[0], h[1], h[2]])
+	if _args.has("gear_show") and mode == Mode.MENU and _frames == 3:
+		_gear_show(String(_args.gear_show))
 	if _args.has("face_snail") and mode == Mode.PLAY and _frames == int(_args.get("face_at", "40")):
 		var best: Snail = null
 		for s in field.snails.values():
@@ -943,6 +1188,42 @@ func _test_hooks() -> void:
 	if _args.has("quit_at") and _real_t > float(_args.quit_at):
 		get_tree().quit()
 
+## Test render: six pickers on the meadow, one with each container (and the tools), seen from aside or behind.
+func _gear_show(view: String) -> void:
+	for r in lineup:
+		(r as CharRig).visible = false
+	var keep := Game.lv.duplicate()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4
+	var base := Vector3(1.0, 0, 15.0)
+	ui.visible = false
+	var yaw := float(_args.get("gear_yaw", PI / 2 + 0.35 if view == "side" else -PI / 2 - 0.45))
+	for i in 6:
+		Game.lv.bucket = i
+		Game.lv.tool = [0, 1, 2, 3, 3, 3][i]
+		var rp := RemotePlayer.new()
+		add_child(rp)
+		var look := CharRig.random_look(rng)
+		rp.setup(100 + i, Game.t("ct_" + String(Gear.CONTAINERS[i].id)), look)
+		var p := base + Vector3(i * 1.35, 0, 0.0)
+		p.y = world.ground_y(p.x, p.z)
+		rp.apply_state([p, yaw, 0.0, "idle", false, false, 0.75, false])
+		if String(Gear.CONTAINERS[i].kind) == "cart":
+			var c := Cart.new()
+			add_child(c)
+			c.setup(world, rp)
+			c.set_fill(0.75, 16)
+	Game.lv = keep
+	var mid := base + Vector3(3.4, 0, 0.0)
+	mid.y = world.ground_y(mid.x, mid.z)
+	_cam_override = [mid + Vector3(0.6, 1.6, 6.0), mid + Vector3(0.6, 0.5, 0.6)]
+	if view.begins_with("close"):
+		# --gear_show=closeN: one picker up close
+		var i := int(view.substr(5))
+		var p := base + Vector3(i * 1.35, 0, 0.0)
+		p.y = world.ground_y(p.x, p.z)
+		_cam_override = [p + Vector3(0.2, 1.0, 2.2), p + Vector3(0.0, 0.45, 0)]
+
 ## A crude picker for the network test: grabs the nearest snail, keeps it, sells when full.
 var _ap_t := 0.0
 var _end_frames := 0
@@ -963,4 +1244,4 @@ func _autoplay() -> void:
 		if sn.state == Snail.State.CRAWL and (best == null or sn.position.distance_to(player.position) < best.position.distance_to(player.position)):
 			best = sn
 	if best:
-		player.said.emit("pick", best.id)
+		player.said.emit("rake" if Gear.rakes() else "pick", best.id)
