@@ -88,12 +88,12 @@ func _build() -> void:
 	face_hair.material_override = hair_mat
 	_head.add_child(face_hair)
 	var wet := MeshLib.std(Color(0.035, 0.03, 0.03), 0.12)
-	wet.specular = 0.8
+	wet.metallic_specular = 0.8
 	var nose := MeshLib.sphere(0.0105, wet, Vector3(0, -0.021, -0.1), 14)
 	nose.scale = Vector3(1.0, 0.85, 0.9)
 	_head.add_child(nose)
 	var eye := MeshLib.std(Color(0.015, 0.012, 0.012), 0.04)
-	eye.specular = 1.0
+	eye.metallic_specular = 1.0
 	eye.clearcoat_enabled = true
 	eye.clearcoat = 1.0
 	eye.clearcoat_roughness = 0.02
@@ -263,17 +263,21 @@ func _loft(st: SurfaceTool, prof: Array, seg: int) -> void:
 	for j in rings.size() - 1:
 		for k in seg:
 			for q in [rings[j][k], rings[j + 1][k], rings[j + 1][k + 1], rings[j][k], rings[j + 1][k + 1], rings[j][k + 1]]:
-				st.set_color(col)
-				st.add_vertex(q)
+				_lv(st, col, q)
 	var last: Array = rings[-1]
 	var tip := Vector3(0, float(prof[-1][1]), float(prof[-1][0]) - 0.004)
 	for k in seg:
-		st.set_color(col)
-		st.add_vertex(last[k])
-		st.set_color(col)
-		st.add_vertex(tip)
-		st.set_color(col)
-		st.add_vertex(last[k + 1])
+		for q in [last[k], tip, last[k + 1]]:
+			_lv(st, col, q)
+
+
+# The ears go into the same SurfaceTool with normals and UVs, so every vertex here carries them too;
+# generate_normals() replaces the placeholder normal afterwards.
+func _lv(st: SurfaceTool, col: Color, q: Vector3) -> void:
+	st.set_color(col)
+	st.set_normal(Vector3.UP)
+	st.set_uv(Vector2.ZERO)
+	st.add_vertex(q)
 
 # --- host: what it does --------------------------------------------------------------------------
 
