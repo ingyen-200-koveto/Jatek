@@ -43,6 +43,9 @@ var lamp_on := false
 var bucket_slot: Node3D
 var head_slot: Node3D
 var hand_r_slot: Node3D
+var back_slot: Node3D          # on the spine, turned so +Z is the picker's back; origin at the spine bone
+var carry_back := false         # a basket on the back: straps on, the backpack accessory off
+var _straps: MeshInstance3D
 var tag: Label3D
 var _lid_bone := -1
 var _lid_rest := Quaternion.IDENTITY
@@ -128,6 +131,8 @@ func build() -> void:
 	head_slot = _attach("head")
 	hand_r_slot = _attach("hand.R")
 	bucket_slot = _attach("hand.L")
+	back_slot = _attach("spine")
+	back_slot.rotation.y = PI
 	# headlamp beam from the lens, pointing where the face points
 	lamp = SpotLight3D.new()
 	lamp.position = Vector3(0, 0.40, 0.24)      # in head-bone space: up the bone, out the front
@@ -248,12 +253,68 @@ func set_look(l: Dictionary) -> void:
 						tint = _lin(look.feet_color)
 						pattern = 4.0 if val == "gumicsizma" else 0.0
 					"acc":
-						show = look.acc == val
+						show = look.acc == val and not (val == "hatizsak" and carry_back)
 		mi.visible = show
 		mi.set_instance_shader_parameter("tint", tint)
 		mi.set_instance_shader_parameter("tint2", tint2)
 		mi.set_instance_shader_parameter("pattern", pattern)
 	_apply_lid()
+
+## Leather straps for a basket worn on the back, and the backpack accessory out of the way.
+func set_carry_back(on: bool) -> void:
+	carry_back = on
+	if on and _straps == null:
+		_straps = MeshLib.mi(_strap_mesh(), MeshLib.vc(0.75), Vector3.ZERO, Vector3.ZERO, false)
+		back_slot.add_child(_straps)
+	if _straps:
+		_straps.visible = on
+	set_look(look)
+
+static var _strap_cache: ArrayMesh
+
+## Two straps that run from the basket's rim round the sides of the body above the arms, down the
+## front and back under the arms to the basket's foot, just outside the clothes. Built in the
+## back slot's frame: the rig's frame moved down to the spine bone (0, 0.52, 0).
+static func _strap_mesh() -> ArrayMesh:
+	if _strap_cache:
+		return _strap_cache
+	# how deep the body is (centre to skin) at a few heights, plus room for a coat
+	var depth := [[0.35, 0.142], [0.45, 0.195], [0.55, 0.221], [0.65, 0.23], [0.75, 0.227], [0.85, 0.221], [0.95, 0.216]]
+	var radius := func(y: float) -> float:
+		var r: float = depth[0][1]
+		for i in depth.size() - 1:
+			var a: Array = depth[i]
+			var b: Array = depth[i + 1]
+			if y >= float(a[0]) and y <= float(b[0]):
+				r = lerpf(a[1], b[1], (y - float(a[0])) / (float(b[0]) - float(a[0])))
+			elif y > float(b[0]):
+				r = b[1]
+		return r + 0.045
+	# (angle from the middle of the back, height): over the side, down the front, back under the arm
+	var path := [[0.42, 0.88], [1.0, 0.86], [1.57, 0.8], [2.2, 0.7], [2.62, 0.6], [2.7, 0.5], [2.3, 0.44], [1.57, 0.42], [0.8, 0.42], [0.42, 0.44]]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for sx in [-1.0, 1.0]:
+		var pts: Array = []
+		for i in path.size() - 1:
+			var a: Array = path[i]
+			var b: Array = path[i + 1]
+			for k in 6:
+				var t := float(k) / 6.0
+				var ang := lerpf(a[0], b[0], t)
+				var y := lerpf(a[1], b[1], t)
+				var r: float = radius.call(y)
+				pts.append(Vector3(sx * sin(ang) * r, y - 0.52, cos(ang) * r))
+		var last: Array = path[-1]
+		var rl: float = radius.call(float(last[1]))
+		pts.append(Vector3(sx * sin(float(last[0])) * rl, float(last[1]) - 0.52, cos(float(last[0])) * rl))
+		MeshLib.tube_into(st, pts, 0.013, 0.013, Color(0.3, 0.17, 0.08), 6, false, false)
+		# a buckle on the front
+		var bk: Vector3 = pts[int(pts.size() * 0.42)]
+		MeshLib.ellipsoid_into(st, bk + Vector3(0, 0, -0.008), Vector3(0.022, 0.026, 0.008), Color(0.55, 0.5, 0.4), 8)
+	st.generate_normals()
+	_strap_cache = st.commit()
+	return _strap_cache
 
 func set_wet(w: float) -> void:
 	for n in meshes:

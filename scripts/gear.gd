@@ -132,6 +132,7 @@ static func container_model(tier: int) -> Node3D:
 			return _cart()
 	var b := MeshLib.bucket(Color(0.86, 0.42, 0.12))
 	_fill_node(b, 0.03, 0.23, 0.11)
+	b.set_meta("grip", 0.415)
 	return b
 
 static func _enamel_bucket() -> Node3D:
@@ -169,6 +170,7 @@ static func _enamel_bucket() -> Node3D:
 	n.add_child(MeshLib.mi(st.commit(), MeshLib.vc(0.35, 0.3)))
 	n.add_child(MeshLib.cyl(0.012, 0.012, 0.09, MeshLib.std(Color(0.55, 0.36, 0.2), 0.7), Vector3(0, 0.44, 0), Vector3(0, 0, PI / 2), 10))
 	_fill_node(n, 0.03, 0.245, 0.12)
+	n.set_meta("grip", 0.44)
 	return n
 
 static func _basket() -> Node3D:
@@ -199,6 +201,7 @@ static func _basket() -> Node3D:
 		MeshLib.tube_into(st, pts, 0.008, 0.008, cane.darkened(0.08 * strand), 6)
 	n.add_child(MeshLib.mi(st.commit(), MeshLib.vc(0.8)))
 	_fill_node(n, 0.03, 0.18, 0.13, 1.3)
+	n.set_meta("grip", 0.415)
 	return n
 
 static func _sack() -> Node3D:
@@ -219,6 +222,7 @@ static func _sack() -> Node3D:
 	body.add_child(MeshLib.mi(st.commit(), MeshLib.vc(0.9)))
 	_fill_node(n, 0.26, 0.36, 0.1)
 	n.set_meta("body", body)
+	n.set_meta("grip", 0.36)
 	return n
 
 static func _back_basket() -> Node3D:
@@ -237,12 +241,6 @@ static func _back_basket() -> Node3D:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_ring_tube(st, 0.215, 0.56, 0.014, Color(0.6, 0.43, 0.22), 1.0, 0.78)
 	_ring_tube(st, 0.17, 0.3, 0.009, Color(0.5, 0.35, 0.17), 1.0, 0.78)
-	# leather shoulder straps on the side that faces the wearer (-Z)
-	var leather := Color(0.32, 0.18, 0.09)
-	for sx in [-1.0, 1.0]:
-		var pts := [Vector3(sx * 0.09, 0.52, -0.16), Vector3(sx * 0.1, 0.66, -0.26), Vector3(sx * 0.11, 0.6, -0.4),
-			Vector3(sx * 0.12, 0.35, -0.42), Vector3(sx * 0.1, 0.12, -0.2)]
-		MeshLib.tube_into(st, pts, 0.016, 0.016, leather, 6)
 	n.add_child(MeshLib.mi(st.commit(), MeshLib.vc(0.7)))
 	_fill_node(n, 0.2, 0.53, 0.15)
 	n.get_meta("fill").scale = Vector3(1, 1, 0.78)

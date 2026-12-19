@@ -1184,7 +1184,7 @@ func _gear_show(view: String) -> void:
 		rp.setup(100 + i, Game.t("ct_" + String(Gear.CONTAINERS[i].id)), look)
 		var p := base + Vector3(i * 1.35, 0, 0.0)
 		p.y = world.ground_y(p.x, p.z)
-		rp.apply_state([p, yaw, 0.0, "idle", false, false, 0.75, false])
+		rp.apply_state([p, yaw, 0.0, String(_args.get("gear_anim", "idle")), false, false, 0.75, false])
 		if String(Gear.CONTAINERS[i].kind) == "cart":
 			var c := Cart.new()
 			add_child(c)
