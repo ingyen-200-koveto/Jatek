@@ -116,7 +116,9 @@ void fragment() {
 	vec3 tl = world_pos - lamp_pos.xyz;
 	float dl = max(length(tl), 0.001);
 	float cone = smoothstep(0.8, 0.9, dot(tl / dl, lamp_dir));
-	float reach = 1.0 - smoothstep(4.0, 9.0, dl);
+	// it shows from a few metres off; within arm's reach the lamp itself lights the shell enough,
+	// and the glint on top would bleach a snail held up to the face
+	float reach = smoothstep(0.7, 2.2, dl) * (1.0 - smoothstep(4.0, 9.0, dl));
 	float facing = pow(clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	EMISSION += vec3(1.0, 0.92, 0.75) * col * 1.8 * cone * reach * facing * lamp_pos.w;
 }

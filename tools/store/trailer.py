@@ -63,9 +63,15 @@ def end_card(key_art, lang, path):
     im.convert("RGB").save(path)
 
 
+# Frames to skip after a shot starts. The night sky takes about ten frames to settle after the
+# world switches from its default time, so the lamps shot starts a little later.
+LEAD = {"lamps": 13}
+
+
 def start_frame(log):
+    shot = os.path.basename(log)[:-4].removesuffix("_en")
     m = re.search(r"start \w+ at frame (\d+)", open(log, encoding="utf-8", errors="ignore").read())
-    return int(m.group(1)) + 3 if m else 6
+    return int(m.group(1)) + LEAD.get(shot, 3) if m else 6
 
 
 def main():

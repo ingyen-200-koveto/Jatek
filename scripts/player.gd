@@ -7,12 +7,15 @@ const EYE := 1.12
 const EYE_CROUCH := 0.74
 const HAND_POS := Vector3(0.035, -0.13, -0.285)   # the palm the held snail sits on
 const INSPECT_K := 3.2                 # how much bigger the held snail looks (held close to the face)
+const INSPECT_LIGHT := 0.5             # the held snail's own light (see _ready)
+const HELD_LAYER := 8
 
 var world: World
 var field: SnailField
 var enabled := true                    # false while a menu covers the screen
 var camera: Camera3D
 var lamp: SpotLight3D
+var _insp_lamp: SpotLight3D
 var rig: CharRig
 var yaw := 0.0
 var pitch := -0.1
@@ -101,6 +104,19 @@ func setup(w: World, f: SnailField) -> void:
 	lamp.shadow_caster_mask = 0xFFFFF & ~(2 | 4)
 	lamp.light_energy = 0.0
 	camera.add_child(lamp)
+	# The snail held up to your face gets a softer light of its own: the headlamp a hand's breadth
+	# away would bleach the shell white and wash out its bands.
+	lamp.light_cull_mask = 0xFFFFF & ~HELD_LAYER
+	_insp_lamp = SpotLight3D.new()
+	_insp_lamp.position = lamp.position
+	_insp_lamp.rotation.x = -0.52
+	_insp_lamp.light_color = lamp.light_color
+	_insp_lamp.spot_angle = 45.0
+	_insp_lamp.spot_range = 1.5
+	_insp_lamp.spot_attenuation = 0.85
+	_insp_lamp.light_cull_mask = HELD_LAYER
+	_insp_lamp.light_energy = 0.0
+	camera.add_child(_insp_lamp)
 	_build_view()
 	Game.settings_changed.connect(func(): camera.fov = float(Game.settings.fov))
 
@@ -128,6 +144,7 @@ func set_lamp(on: bool) -> void:
 	lamp_on = on
 	var l: Array = Game.LAMP[Game.lv.lamp]
 	lamp.light_energy = l[0] if on else 0.0
+	_insp_lamp.light_energy = INSPECT_LIGHT if on else 0.0
 	lamp.spot_angle = l[1]
 	lamp.spot_range = l[2]
 
@@ -493,7 +510,7 @@ func begin_inspect(d: Dictionary) -> void:
 	_ring_t = -1.0
 	for c in _insp.find_children("*", "GeometryInstance3D", true, false):
 		(c as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		(c as GeometryInstance3D).layers = 4
+		(c as GeometryInstance3D).layers = HELD_LAYER
 	_hand.visible = true
 	Game.play("pick", -3.0, randf_range(0.95, 1.08))
 	rig.play("inspect", 0.2)
