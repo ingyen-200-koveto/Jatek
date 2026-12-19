@@ -21,7 +21,9 @@ Méretek a Steamworks leírása szerint:
    library_header_920x430.png ....... Library Header
    library_hero_3840x1240.png ....... Library Hero (szöveg nélkül)
    library_logo_1280w.png ........... Library Logo (átlátszó PNG)
- Képernyőképek: kepernyokepek/ mappa, 1920x1080 (legalább 5 kell)
+ Képernyőképek: kepernyokepek/hu és kepernyokepek/en, 1920x1080
+   (legalább 5 kell; a sorrend a fájlnév szerinti, az első 4 látszik a
+   keresési találatoknál is, ezért ott a legerősebb képek vannak)
  Trailer: Csigaszedo_trailer_hu.mp4 és Csigaszedo_trailer_en.mp4
    (1920x1080, 30 fps, H.264 + AAC – ezt a Steam elfogadja)
  A magyar képek a magyar nyelvű oldalra, az angolok az alapértelmezettre
@@ -32,12 +34,12 @@ Méretek a Steamworks leírása szerint:
 -----------------------------------
 HU:
 Esős tavaszi éjszaka, fejlámpa, vödör, sáros rét. Szedj éti csigát egyedül
-vagy legfeljebb 4 baráttal, mérd le mind a 30 mm-es gyűrűvel, kerüld ki a
+vagy legfeljebb 3 barátoddal, mérd le mind a 30 mm-es gyűrűvel, kerüld ki a
 sünit, és add le a zsákmányt a furgonnál. Közelségi hangchattel.
 
 EN:
 A rainy spring night, a headlamp, a bucket and a muddy meadow. Pick Roman
-snails alone or with up to 4 friends, check every shell with the 30 mm ring,
+snails alone or with up to 3 friends, check every shell with the 30 mm ring,
 mind the hedgehog and sell your haul at the van. With proximity voice chat.
 
 

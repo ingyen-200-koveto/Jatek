@@ -758,7 +758,8 @@ func _setup_input() -> void:
 	InputMap.action_add_event("ring", mr)
 	# gamepad: Steam Deck and controllers
 	var pads := {"interact": JOY_BUTTON_A, "put_back": JOY_BUTTON_B, "ring": JOY_BUTTON_X, "lamp": JOY_BUTTON_Y,
-		"crouch": JOY_BUTTON_LEFT_STICK, "sprint": JOY_BUTTON_LEFT_SHOULDER, "wave": JOY_BUTTON_RIGHT_SHOULDER, "pause": JOY_BUTTON_START}
+		"crouch": JOY_BUTTON_LEFT_STICK, "sprint": JOY_BUTTON_LEFT_SHOULDER, "wave": JOY_BUTTON_RIGHT_SHOULDER, "pause": JOY_BUTTON_START,
+		"talk": JOY_BUTTON_DPAD_DOWN}
 	for a in pads:
 		var jb := InputEventJoypadButton.new()
 		jb.button_index = pads[a]

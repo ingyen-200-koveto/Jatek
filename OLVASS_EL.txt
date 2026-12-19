@@ -29,7 +29,7 @@ IRÁNYÍTÁS
  Ctrl / C / bal kar nyomás . óvatos lépés (így nem lépsz rá csigára)
  Shift / LB ................ futás (a csigák behúzódnak, többet tapossz el)
  G / RB .................... integetés
- V ......................... beszéd (ha "Lenyomva beszél" a beállítás)
+ V / D-pad le .............. beszéd (ha "Lenyomva beszél" a beállítás)
  Esc / Start ............... szünet
 
 KÖZÖS JÁTÉK (CO-OP)

@@ -324,7 +324,7 @@ func refresh_gear() -> void:
 		"sack":
 			_cont = Gear.container_model(Gear.container_tier())
 			_cont.scale = Vector3.ONE * 0.85
-			_cont_base = Vector3(-0.31, -0.74, -0.5)
+			_cont_base = Vector3(-0.35, -0.55, -0.56)
 			_cont.rotation = Vector3(0.18, 0.4, 0.1)
 		"back":
 			# the back basket is behind us: only its straps show when we look down
