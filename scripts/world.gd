@@ -1162,7 +1162,7 @@ func _effects() -> void:
 	_trail_mm.transform_format = MultiMesh.TRANSFORM_3D
 	_trail_mm.use_custom_data = true
 	var tq := QuadMesh.new()
-	tq.size = Vector2(0.022, 0.05)
+	tq.size = Vector2(0.011, 0.045)   # about the width of the foot that left it
 	tq.orientation = PlaneMesh.FACE_Y
 	_trail_mm.mesh = tq
 	_trail_mm.instance_count = TRAIL_MAX

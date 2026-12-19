@@ -1,5 +1,6 @@
 shader_type spatial;
-// Slime trail: a glossy streak that catches the headlamp. Instance colour alpha fades it.
+// Slime trail: a narrow, nearly clear wet streak. It darkens the ground a little and catches the
+// headlamp as small glints; overlapping stamps build it up. Instance colour alpha fades it.
 render_mode blend_mix, depth_draw_never, cull_back, shadows_disabled;
 
 varying float fade;
@@ -10,10 +11,9 @@ void vertex() {
 
 void fragment() {
 	vec2 c = UV - 0.5;
-	float m = smoothstep(0.5, 0.15, length(c * vec2(1.0, 0.45)));
-	ALBEDO = vec3(0.35, 0.36, 0.38);
-	ALPHA = m * 0.45 * fade;
-	ROUGHNESS = 0.04;
-	SPECULAR = 1.0;
-	METALLIC = 0.2;
+	float m = smoothstep(0.5, 0.2, length(c * vec2(1.0, 0.4)));
+	ALBEDO = vec3(0.06, 0.065, 0.07);
+	ALPHA = m * 0.2 * fade;
+	ROUGHNESS = 0.06;
+	SPECULAR = 0.7;
 }

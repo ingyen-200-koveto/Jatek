@@ -82,7 +82,7 @@ static func lathe(profile: Array, seg: int, sx := 1.0, sz := 1.0, wobble := 0.0)
 			var u1 := float(i + 1) / seg
 			var v0 := float(j) / (profile.size() - 1)
 			var v1 := float(j + 1) / (profile.size() - 1)
-			for q in [[p00, u0, v0], [p10, u0, v1], [p11, u1, v1], [p00, u0, v0], [p11, u1, v1], [p01, u1, v0]]:
+			for q in [[p00, u0, v0], [p11, u1, v1], [p10, u0, v1], [p00, u0, v0], [p01, u1, v0], [p11, u1, v1]]:
 				st.set_uv(Vector2(q[1], q[2]))
 				st.add_vertex(q[0])
 	st.generate_normals()

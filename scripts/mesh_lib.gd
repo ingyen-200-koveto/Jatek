@@ -99,6 +99,36 @@ static func static_cyl(parent: Node3D, r: float, h: float, pos: Vector3) -> void
 	body.position = pos
 	parent.add_child(body)
 
+## Turns every triangle so its front face (clockwise in Godot) is on the side its stored normals
+## point to. A double-sided material lights a back face with its normal flipped, so a leaf card
+## wound against its normals would go dark on the side the light falls on.
+static func agree_winding(m: ArrayMesh) -> ArrayMesh:
+	var out := ArrayMesh.new()
+	for si in m.get_surface_count():
+		var arr := m.surface_get_arrays(si)
+		var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		if arr[Mesh.ARRAY_NORMAL] == null or m.surface_get_primitive_type(si) != Mesh.PRIMITIVE_TRIANGLES:
+			out.add_surface_from_arrays(m.surface_get_primitive_type(si), arr)
+			continue
+		var nr: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+		var idx := PackedInt32Array()
+		if arr[Mesh.ARRAY_INDEX] != null:
+			idx = arr[Mesh.ARRAY_INDEX]
+		if idx.is_empty():
+			idx.resize(v.size())
+			for i in v.size():
+				idx[i] = i
+		for t in idx.size() / 3:
+			var i0 := idx[t * 3]
+			var i1 := idx[t * 3 + 1]
+			var i2 := idx[t * 3 + 2]
+			if (v[i2] - v[i0]).cross(v[i1] - v[i0]).dot(nr[i0] + nr[i1] + nr[i2]) < 0.0:
+				idx[t * 3 + 1] = i2
+				idx[t * 3 + 2] = i1
+		arr[Mesh.ARRAY_INDEX] = idx
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return out
+
 ## A tube along a path into a SurfaceTool, radius going from r0 to r1. Vertex colour col,
 ## alpha channel goes 0 -> 1 along the path (used for sway in shaders).
 static func tube_into(st: SurfaceTool, pts: Array, r0: float, r1: float, col: Color, seg := 8, alpha_ramp := false, close_end := true) -> void:
@@ -128,7 +158,7 @@ static func tube_into(st: SurfaceTool, pts: Array, r0: float, r1: float, col: Co
 		var ka: float = rings[i][1]
 		var kb: float = rings[i + 1][1]
 		for s in seg:
-			var quad := [[ra[s], ka], [rb[s], kb], [rb[s + 1], kb], [ra[s], ka], [rb[s + 1], kb], [ra[s + 1], ka]]
+			var quad := [[ra[s], ka], [rb[s + 1], kb], [rb[s], kb], [ra[s], ka], [ra[s + 1], ka], [rb[s + 1], kb]]
 			for q in quad:
 				var c := col
 				if alpha_ramp:
@@ -149,8 +179,8 @@ static func tube_into(st: SurfaceTool, pts: Array, r0: float, r1: float, col: Co
 			st.set_normal(tn)
 			st.set_uv(Vector2(0.5, 1))
 			st.add_vertex(tip + tn * r1 * 0.6)
-			st.add_vertex(last[s + 1][0])
 			st.add_vertex(last[s][0])
+			st.add_vertex(last[s + 1][0])
 
 static func ellipsoid_into(st: SurfaceTool, c: Vector3, r: Vector3, col: Color, seg := 10, basis := Basis()) -> void:
 	var rings := seg / 2 + 1
@@ -257,7 +287,7 @@ static func shell_material() -> ShaderMaterial:
 	return shader_mat("res://shaders/shell.gdshader")
 
 static func body_mesh() -> ArrayMesh:
-	# The soft parts of a crawling Roman snail, shell diameter = 1: a narrow foot with a flat sole
+	# The soft parts of a crawling Roman snail, shell diameter = 1: a broad foot with a flat sole
 	# and a little skirt, a pointed keeled tail behind the shell, a raised neck and a rounded head
 	# with two long eye tentacles (club tips, a black eye on each) and two short feelers below.
 	# Vertex colour: r = foot (crawl wave), g = eye, b = sole, a = how far along a tentacle.
@@ -270,11 +300,11 @@ static func body_mesh() -> ArrayMesh:
 	var grid: Array = []
 	for j in seg_u + 1:
 		var s := float(j) / seg_u          # 0 tail .. 1 head
-		var z := lerpf(1.22, -1.18, s)
+		var z := lerpf(1.02, -1.04, s)
 		# half width: a pointed tail, the widest part under the shell, a slimmer neck, a round head
-		var w := 0.155 * pow(sin(PI * clampf(s * 0.97 + 0.015, 0.0, 1.0)), 0.42) * (0.62 + 0.38 * smoothstep(0.0, 0.45, s))
+		var w := 0.19 * pow(sin(PI * clampf(s * 0.97 + 0.015, 0.0, 1.0)), 0.38) * (0.5 + 0.5 * smoothstep(0.0, 0.45, s))
 		# height above the sole: low tail, hidden middle, the neck rising to the head
-		var h := 0.045 + 0.1 * smoothstep(0.0, 0.35, s) + 0.08 * smoothstep(0.55, 0.85, s)
+		var h := 0.075 + 0.12 * smoothstep(0.0, 0.35, s) + 0.09 * smoothstep(0.55, 0.85, s)
 		h *= pow(sin(PI * clampf(s * 0.985 + 0.0075, 0.0, 1.0)), 0.3)
 		var row: Array = []
 		for i in seg_v + 1:
@@ -285,7 +315,7 @@ static func body_mesh() -> ArrayMesh:
 			var y: float
 			var sole := 0.0
 			if sn >= 0.0:
-				y = pow(sn, 0.8) * h
+				y = pow(sn, 0.62) * h
 				# a low keel along the top of the tail
 				y += 0.018 * exp(-pow(x / maxf(w, 0.001), 2.0) * 14.0) * (1.0 - smoothstep(0.1, 0.4, s))
 			else:
@@ -297,14 +327,15 @@ static func body_mesh() -> ArrayMesh:
 		grid.append(row)
 	for j in seg_u:
 		for i in seg_v:
-			for q in [grid[j][i], grid[j + 1][i], grid[j + 1][i + 1], grid[j][i], grid[j + 1][i + 1], grid[j][i + 1]]:
+			# wound so the outside faces out (Godot's front faces are clockwise)
+			for q in [grid[j][i], grid[j + 1][i + 1], grid[j + 1][i], grid[j][i], grid[j][i + 1], grid[j + 1][i + 1]]:
 				st.set_color(Color(1, 0, q[1], 0))
 				st.set_normal(Vector3.UP)
 				st.set_uv(Vector2(0, 0))
 				st.add_vertex(q[0])
 	# the head: a slightly broader brow over the mouth, with lips
-	ellipsoid_into(st, Vector3(0, 0.165, -1.02), Vector3(0.105, 0.088, 0.16), Color(0, 0, 0, 0), 14)
-	ellipsoid_into(st, Vector3(0, 0.1, -1.15), Vector3(0.09, 0.055, 0.06), Color(0, 0, 0, 0), 10)
+	ellipsoid_into(st, Vector3(0, 0.175, -0.88), Vector3(0.135, 0.1, 0.18), Color(0, 0, 0, 0), 14)
+	ellipsoid_into(st, Vector3(0, 0.1, -1.02), Vector3(0.115, 0.065, 0.075), Color(0, 0, 0, 0), 10)
 	# the mantle and the body inside the shell's mouth, so the mouth is never an empty hole
 	shell_mesh(90, 20)
 	var ap: Array = _cache["aperture"]
@@ -312,14 +343,14 @@ static func body_mesh() -> ArrayMesh:
 	var an: Vector3 = ap[1]
 	var ar: float = ap[2]
 	var ab := Basis((an.cross(Vector3.FORWARD)).normalized(), an, (an.cross(Vector3.FORWARD)).normalized().cross(an))
-	ellipsoid_into(st, ac - an * ar * 0.12, Vector3(ar * 0.93, ar * 0.32, ar * 0.93), Color(0.4, 0, 0, 0), 16, ab)
-	ellipsoid_into(st, (ac + Vector3(0, 0.12, 0.2)) * 0.5 + Vector3(0, 0.04, -0.02), Vector3(0.16, 0.15, 0.3), Color(0.4, 0, 0, 0), 14)
+	ellipsoid_into(st, ac - an * ar * 0.2, Vector3(ar * 0.9, ar * 0.26, ar * 0.9), Color(0.4, 0, 0, 0), 16, ab)
+	ellipsoid_into(st, (ac + Vector3(0, 0.12, 0.2)) * 0.5 + Vector3(0, 0.02, -0.02), Vector3(0.14, 0.13, 0.28), Color(0.4, 0, 0, 0), 14)
 	for sx in [-1.0, 1.0]:
 		# eye tentacles: long, thin, slightly bent, with club tips
 		var up_pts: Array = []
 		for k in 9:
 			var t := float(k) / 8.0
-			up_pts.append(Vector3(sx * (0.06 + 0.15 * t), 0.27 + 0.42 * t - 0.06 * t * t, -1.08 - 0.3 * t + 0.04 * t * t))
+			up_pts.append(Vector3(sx * (0.07 + 0.15 * t), 0.27 + 0.42 * t - 0.06 * t * t, -0.94 - 0.3 * t + 0.04 * t * t))
 		tube_into(st, up_pts, 0.036, 0.017, Color(0, 0, 0, 0), 8, true, false)
 		var tip: Vector3 = up_pts[-1]
 		var dir: Vector3 = (tip - (up_pts[-2] as Vector3)).normalized()
@@ -329,7 +360,7 @@ static func body_mesh() -> ArrayMesh:
 		var lo_pts: Array = []
 		for k in 5:
 			var t2 := float(k) / 4.0
-			lo_pts.append(Vector3(sx * (0.06 + 0.06 * t2), 0.13 - 0.03 * t2, -1.17 - 0.14 * t2))
+			lo_pts.append(Vector3(sx * (0.07 + 0.06 * t2), 0.13 - 0.03 * t2, -1.04 - 0.14 * t2))
 		tube_into(st, lo_pts, 0.03, 0.016, Color(0, 0, 0, 0), 7, true)
 	st.generate_normals()
 	var m := st.commit()

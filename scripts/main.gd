@@ -51,6 +51,7 @@ var _wave_t := 3.0
 var _custom_cam := false
 var _args := {}
 var _cam_override: Array = []          # test renders: [from, at] for the menu camera
+var _zoo_model: Node3D                  # --zoo=orbit: the turning snail
 var _art_lamps: Array = []
 var _frames := 0
 var _real_t := 0.0
@@ -1118,6 +1119,8 @@ func _test_hooks() -> void:
 		_gear_show(String(_args.gear_show))
 	if _args.has("zoo") and mode == Mode.MENU and _frames == 3:
 		_zoo(String(_args.zoo))
+	if _zoo_model:
+		_zoo_model.rotation.y = float(_frames - 4) * PI / 4.0 + float(_args.get("orbit0", "0"))
 	if _args.has("face_snail") and mode == Mode.PLAY and _frames == int(_args.get("face_at", "40")):
 		var best: Snail = null
 		for s in field.snails.values():
@@ -1243,6 +1246,19 @@ func _zoo(view: String) -> void:
 			_cam_override = [sp + Vector3(-0.26, 0.05, 0.02), sp + Vector3(0, 0.03, 0)]
 		"top":
 			_cam_override = [sp + Vector3(0.05, 0.3, 0.12), sp + Vector3(0, 0.0, 0)]
+		"orbit":
+			# one still snail model turning in front of the camera, a new angle every frame
+			for x in field.snails.values():
+				(x as Snail).visible = false
+			hog.visible = false
+			_zoo_model = Snail.make_model(38.0, Snail.Species.ROMAN, 3.7, true)
+			_zoo_model.position = sp
+			add_child(_zoo_model)
+			_cam_override = [sp + Vector3(0.0, 0.05, 0.17), sp + Vector3(0, 0.014, 0)]
+		"player":
+			# what a picker sees standing a step away, looking down into the headlamp beam
+			_cam_override = [sp + Vector3(0.25, 1.1, 0.75), sp + Vector3(0, 0.0, 0)]
+			menu_cam.fov = 70.0
 		_:
 			var f := Vector3(-sin(hog.rotation.y), 0, -cos(hog.rotation.y))
 			var r := f.cross(Vector3.UP)

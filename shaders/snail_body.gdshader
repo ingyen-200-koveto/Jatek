@@ -1,6 +1,7 @@
 shader_type spatial;
-// The soft, wet body of a Roman snail: pale yellowish grey skin covered in elongated tubercles
-// with darker grooves between them, a smoother, paler sole, greyer tentacles with black eyes.
+// The soft, wet body of a Roman snail: greyish brown skin covered in elongated tubercles with dark
+// grooves between them, a smoother, paler sole, greyer tentacles with black eyes. The tubercles
+// are big enough to read from standing height and break the wet sheen into little highlights.
 // Vertex colour: r = foot (crawl wave), g = eye, b = sole, a = how far along a tentacle (sway).
 render_mode cull_back;
 
@@ -12,6 +13,7 @@ instance uniform float highlight = 0.0;
 varying float eye;
 varying float sole;
 varying float tent;
+varying float mantle;
 varying vec3 lpos;
 varying float obj_scale;
 
@@ -68,34 +70,43 @@ void vertex() {
 	eye = COLOR.g;
 	sole = COLOR.b;
 	tent = smoothstep(0.0, 0.15, w);
+	mantle = step(0.2, COLOR.r) * step(COLOR.r, 0.6);
 	lpos = VERTEX;
 	obj_scale = length(MODEL_MATRIX[0].xyz);
 }
 
 void fragment() {
-	// tubercles: stretched along the body, finer on the head and tentacles
-	vec3 q = lpos * vec3(46.0, 50.0, 13.0) + seed;
-	float cw = cells(q);
-	float tub = smoothstep(0.0, 0.5, cw);              // 0 in the grooves, 1 on top of a bump
+	// tubercles: long, flat-topped, in rows that run back and down from the spine to the sole edge,
+	// smaller on the head; narrow grooves between them
+	float headk = smoothstep(-0.7, -0.9, lpos.z);
+	vec3 q = vec3(lpos.x * 15.0, lpos.y * 15.0, (lpos.z + abs(lpos.x) * 0.9 - lpos.y * 0.5) * 7.0);
+	q *= 1.0 + headk * 0.3;
+	float cw = cells(q + seed);
+	float tub = smoothstep(0.0, 0.22, cw);             // 0 in the grooves, 1 on top of a tubercle
+	float tub2 = smoothstep(0.0, 0.5, cells(lpos * vec3(40.0, 44.0, 22.0) + seed * 1.7));
 	float fine = vnoise(lpos * 70.0 + seed);
-	float h = mix(tub * 0.9 + fine * 0.15, fine * 0.25, max(sole, tent * 0.7));
-	vec3 skin = vec3(0.58, 0.53, 0.42);
-	vec3 groove = vec3(0.4, 0.36, 0.29);
-	vec3 col = mix(groove, skin, tub);
-	col *= 0.9 + 0.2 * vnoise(lpos * 6.0 + seed * 2.0);
-	// a faint darker stripe down the back of the neck, paler flanks
-	col *= 1.0 - 0.12 * smoothstep(0.08, 0.0, abs(lpos.x)) * smoothstep(-0.5, -0.9, lpos.z);
-	col = mix(col, vec3(0.66, 0.62, 0.53), sole);
-	col = mix(col, vec3(0.3, 0.28, 0.26) * (0.9 + 0.2 * fine), tent);
+	float smooth_k = max(max(sole, tent * 0.7), mantle);
+	float h = mix(tub * 0.75 + tub2 * 0.2 + fine * 0.1, fine * 0.25 + tub2 * 0.1, smooth_k);
+	vec3 skin = vec3(0.47, 0.42, 0.34);
+	vec3 groove = vec3(0.3, 0.26, 0.2);
+	vec3 col = mix(groove, skin, mix(tub * (0.8 + 0.2 * tub2), 1.0, mantle));
+	col *= 0.88 + 0.24 * vnoise(lpos * 6.0 + seed * 2.0);
+	// a faint darker stripe down the back of the neck, a greyer, darker head
+	col *= 1.0 - 0.12 * smoothstep(0.08, 0.0, abs(lpos.x)) * smoothstep(-0.4, -0.8, lpos.z);
+	col = mix(col, col * vec3(0.82, 0.84, 0.88), smoothstep(-0.55, -0.85, lpos.z));
+	// the mantle collar in the shell mouth: smooth, thick, a little paler and yellower
+	col = mix(col, vec3(0.5, 0.44, 0.34) * (0.88 + 0.2 * fine + 0.1 * tub2), mantle);
+	col = mix(col, vec3(0.55, 0.5, 0.42), sole);
+	col = mix(col, vec3(0.22, 0.205, 0.19) * (0.9 + 0.2 * fine), tent);
 	col = mix(col, vec3(0.03, 0.03, 0.03), eye);
 	ALBEDO = col;
-	NORMAL = bump(VERTEX, NORMAL, h * 0.006 * obj_scale);
+	NORMAL = bump(VERTEX, NORMAL, h * 0.011 * obj_scale);
 	// slime: wet and shiny, glossier in the grooves where it pools
-	ROUGHNESS = mix(0.12, 0.3, tub) - eye * 0.08;
-	SPECULAR = 0.65;
-	CLEARCOAT = 0.3;
-	CLEARCOAT_ROUGHNESS = 0.1;
+	ROUGHNESS = mix(0.24, 0.52, tub * (1.0 - smooth_k * 0.5)) - eye * 0.14;
+	SPECULAR = 0.45;
+	CLEARCOAT = 0.14;
+	CLEARCOAT_ROUGHNESS = 0.25;
 	// light shines through the thin parts
-	BACKLIGHT = vec3(0.3, 0.26, 0.2) * (0.6 + tent * 0.6);
+	BACKLIGHT = vec3(0.16, 0.13, 0.1) * (0.5 + tent * 0.8);
 	EMISSION = vec3(1.0, 0.85, 0.5) * highlight * 0.2;
 }

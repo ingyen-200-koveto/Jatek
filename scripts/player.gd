@@ -263,7 +263,7 @@ func _steps(moved: float) -> void:
 	said.emit("step", [foot, surface, crouching])
 	if crouching:
 		return
-	field.scare_near(position, 2.2 if sprinting else 1.3, 1.0)
+	field.scare_near(position, 1.8 if sprinting else 0.7, 1.0)
 	for s in field.under_foot(foot, 0.2 if sprinting else 0.13):
 		var sn := s as Snail
 		sn.state = Snail.State.GONE

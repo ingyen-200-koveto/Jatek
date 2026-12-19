@@ -17,6 +17,12 @@ float vnoise2(vec2 p) {
 	return mix(mix(hash2(i), hash2(i + vec2(1, 0)), f.x), mix(hash2(i + vec2(0, 1)), hash2(i + vec2(1, 1)), f.x), f.y);
 }
 
+// small lumps in the mud, in metres; the grid is turned so its squares never line up with the view
+float lumps(vec2 p) {
+	vec2 q = mat2(vec2(0.8, -0.6), vec2(0.6, 0.8)) * p;
+	return vnoise2(q * 9.0) * 0.008 + vnoise2(q * 31.0 + 5.3) * 0.0028;
+}
+
 vec2 ripple(vec2 p, float cell, float speed) {
 	vec2 id = floor(p / cell);
 	vec2 f = p / cell - id;
@@ -64,7 +70,11 @@ void fragment() {
 	col = mix(col, col * 0.35 + vec3(0.01, 0.012, 0.014), pd);
 	rough = mix(rough, 0.03, pd);
 	vec2 rip = (ripple(p, 0.33, 1.1) + ripple(p + 7.7, 0.21, 1.37)) * wet * pd;
-	vec3 bump = vec3((n3 - 0.5) * 0.3 + (n4 - 0.5) * 0.2, 0.0, (n4 - 0.5) * 0.3) * (1.0 - pd) * (1.0 - m.a * 0.7);
+	// the normal follows the slope of the lumps (not the noise value itself, which shows its grid)
+	float e = 0.004;
+	float h0 = lumps(p);
+	vec2 slope = vec2(lumps(p + vec2(e, 0.0)) - h0, lumps(p + vec2(0.0, e)) - h0) / e;
+	vec3 bump = vec3(-slope.x, 0.0, -slope.y) * (1.0 - pd) * (1.0 - m.a * 0.7);
 	vec3 nrm = normalize(wnorm + bump + vec3(rip.x, 0.0, rip.y) * 0.5);
 	NORMAL = normalize((VIEW_MATRIX * vec4(nrm, 0.0)).xyz);
 	ALBEDO = col;

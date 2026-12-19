@@ -117,11 +117,12 @@ func _build() -> void:
 			f.position = Vector3(sx * 0.042, 0.0, fz * 0.066)
 			var fs := SurfaceTool.new()
 			fs.begin(Mesh.PRIMITIVE_TRIANGLES)
-			MeshLib.tube_into(fs, [Vector3(0, 0.05, 0.006 * fz), Vector3(0, 0.026, 0), Vector3(0, 0.009, -0.004)], 0.011, 0.008, Color(0.17, 0.12, 0.09), 8)
+			MeshLib.tube_into(fs, [Vector3(0, 0.05, 0.006 * fz), Vector3(0, 0.026, 0), Vector3(0, 0.008, -0.004)], 0.013, 0.006, Color(0.15, 0.1, 0.08), 8)
 			fs.generate_normals()
 			f.add_child(MeshLib.mi(fs.commit(), foot_m))
-			var pad := MeshLib.sphere(0.012, toe_m, Vector3(0, 0.006, -0.008), 10)
-			pad.scale = Vector3(1.05, 0.5, 1.4)
+			# a small narrow foot, not a disc: the toes spread a little at the front
+			var pad := MeshLib.sphere(0.01, toe_m, Vector3(0, 0.005, -0.008), 10)
+			pad.scale = Vector3(0.8, 0.45, 1.15)
 			f.add_child(pad)
 			for k in 5:
 				var ang := (float(k) - 2.0) * 0.32
@@ -250,7 +251,8 @@ func _face_fur(prof: Array) -> MultiMeshInstance3D:
 	mmi.multimesh = mm
 	return mmi
 
-## A smooth tube through elliptical rings [z, y, half width, half height], capped at the end.
+## A smooth tube through elliptical rings [z, y, half width, half height] running towards -z (the
+## nose), capped at the end; wound so the outside faces out.
 func _loft(st: SurfaceTool, prof: Array, seg: int) -> void:
 	var rings: Array = []
 	for p in prof:
@@ -262,12 +264,12 @@ func _loft(st: SurfaceTool, prof: Array, seg: int) -> void:
 	var col := Color(0.34, 0.25, 0.18)
 	for j in rings.size() - 1:
 		for k in seg:
-			for q in [rings[j][k], rings[j + 1][k], rings[j + 1][k + 1], rings[j][k], rings[j + 1][k + 1], rings[j][k + 1]]:
+			for q in [rings[j][k], rings[j + 1][k + 1], rings[j + 1][k], rings[j][k], rings[j][k + 1], rings[j + 1][k + 1]]:
 				_lv(st, col, q)
 	var last: Array = rings[-1]
 	var tip := Vector3(0, float(prof[-1][1]), float(prof[-1][0]) - 0.004)
 	for k in seg:
-		for q in [last[k], tip, last[k + 1]]:
+		for q in [last[k], last[k + 1], tip]:
 			_lv(st, col, q)
 
 

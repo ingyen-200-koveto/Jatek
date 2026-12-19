@@ -1,12 +1,12 @@
 class_name Snail
 extends Node3D
-## One snail on the ground. Roman snails (Helix pomatia) are the ones to collect; grove snails
-## (Cepaea) are smaller, banded, and the buyer doesn't want them.
+## One snail on the ground. Most are Roman snails (Helix pomatia); grove snails (Cepaea) are
+## smaller and banded, and weigh less. Every one of them can be picked and is paid by weight.
 
 enum State { CRAWL, HELD, GONE }
 
 ## Snails on the ground are drawn this much bigger than life so they can be spotted from standing
-## height. Sizes, weights and the ring test all use the real millimetres.
+## height. Sizes and weights use the real millimetres.
 const VIS_K := 2.0
 enum Species { ROMAN, GROVE }
 
@@ -103,9 +103,9 @@ func correct(p: Vector3, y: float) -> void:
 func step(dt: float, t: float, world: World) -> void:
 	if state != State.CRAWL:
 		return
-	_scared = maxf(0.0, _scared - dt * 0.35)
+	_scared = maxf(0.0, _scared - dt * 0.6)
 	var want_retract := 1.0 if _scared > 0.5 else 0.0
-	_retract = move_toward(_retract, want_retract, dt * (2.5 if want_retract > _retract else 0.6))
+	_retract = move_toward(_retract, want_retract, dt * (2.5 if want_retract > _retract else 0.9))
 	body.set_instance_shader_parameter("retract", _retract)
 	body.set_instance_shader_parameter("crawl", 1.0 - _retract)
 	if _retract > 0.05:

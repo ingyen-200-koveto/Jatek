@@ -10,6 +10,10 @@ static func _st() -> SurfaceTool:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	return st
 
+# every mesh here has its normals set by hand; the triangles are turned to agree with them
+static func _done(st: SurfaceTool) -> ArrayMesh:
+	return MeshLib.agree_winding(st.commit())
+
 static func _v(st: SurfaceTool, p: Vector3, n: Vector3, c: Color) -> void:
 	st.set_normal(n)
 	st.set_color(c)
@@ -62,7 +66,7 @@ static func grass_tuft() -> ArrayMesh:
 			tip = Color(0.7, 0.62, 0.32)
 		_blade(st, base, out, h, rng.randf_range(0.007, 0.012), rng.randf_range(0.03, 0.09),
 			Color(0.1, 0.2, 0.04), tip)
-	var m := st.commit()
+	var m := _done(st)
 	_cache.tuft = m
 	return m
 
@@ -79,7 +83,7 @@ static func grass_carpet() -> ArrayMesh:
 		var base := Vector3(rng.randf_range(-0.16, 0.16), 0, rng.randf_range(-0.16, 0.16))
 		_blade(st, base, out, rng.randf_range(0.05, 0.12), rng.randf_range(0.006, 0.01), rng.randf_range(0.01, 0.04),
 			Color(0.12, 0.22, 0.04), Color(0.36, 0.56, 0.12).lerp(Color(0.5, 0.62, 0.2), rng.randf()), 2)
-	var m := st.commit()
+	var m := _done(st)
 	_cache.carpet = m
 	return m
 
@@ -100,7 +104,7 @@ static func tall_weed() -> ArrayMesh:
 		var top := Vector3(cos(a2) * 0.06, rng.randf_range(0.5, 0.7), sin(a2) * 0.06)
 		_tube(st, [Vector3.ZERO, top * 0.5 + Vector3(0, 0, 0), top], 0.004, 0.003, Color(0.35, 0.38, 0.15), 4, true)
 		_ellipsoid(st, top + Vector3(0, 0.05, 0), Vector3(0.012, 0.055, 0.012), Color(0.62, 0.58, 0.32, 1.0), 6)
-	var m := st.commit()
+	var m := _done(st)
 	_cache.weed = m
 	return m
 
@@ -121,7 +125,7 @@ static func dandelion(clock := false) -> ArrayMesh:
 		var a := TAU * i / 5.0 + 0.3
 		_leaf(st, Vector3(0, 0.005, 0), Vector3(cos(a), 0.15, sin(a)).normalized(), 0.11, 0.022, 0.02,
 			Color(0.1, 0.24, 0.05), Color(0.2, 0.4, 0.08), 5, 0.0, 0.4)
-	var m := st.commit()
+	var m := _done(st)
 	_cache[key] = m
 	return m
 
@@ -227,7 +231,7 @@ static func burdock() -> ArrayMesh:
 		var l := rng.randf_range(0.38, 0.55)
 		_leaf(st, stem_end, (out + Vector3(0, rng.randf_range(0.15, 0.5), 0)).normalized(), l, l * 0.42, l * 0.55,
 			Color(0.08, 0.2, 0.04), Color(0.2, 0.38, 0.08), 7, 0.25)
-	var m := st.commit()
+	var m := _done(st)
 	_cache.burdock = m
 	return m
 
@@ -257,7 +261,7 @@ static func fern() -> ArrayMesh:
 			for sgn in [-1.0, 1.0]:
 				var d: Vector3 = (side * sgn + out * 0.35 + Vector3(0, -0.15, 0)).normalized()
 				_leaf(st, p, d, pl, pl * 0.18, pl * 0.15, Color(0.1, 0.27, 0.05), Color(0.27, 0.5, 0.12), 3, 0.0, 0.0)
-	var m := st.commit()
+	var m := _done(st)
 	_cache.fern = m
 	return m
 
@@ -277,7 +281,7 @@ static func nettle() -> ArrayMesh:
 	# drooping flower tassels near the top
 	for sgn in [-1.0, 1.0]:
 		_tube(st, [Vector3(0, h * 0.85, 0), Vector3(sgn * 0.05, h * 0.8, 0.02), Vector3(sgn * 0.08, h * 0.68, 0.03)], 0.004, 0.003, Color(0.35, 0.4, 0.2), 4, true)
-	var m := st.commit()
+	var m := _done(st)
 	_cache.nettle = m
 	return m
 
@@ -298,7 +302,7 @@ static func wild_garlic() -> ArrayMesh:
 			var fa := TAU * f / 9.0
 			var fp := top + Vector3(cos(fa) * 0.025, 0.012 + rng.randf() * 0.01, sin(fa) * 0.025)
 			_ellipsoid(st, fp, Vector3(0.008, 0.005, 0.008), Color(1.3, 1.3, 1.25, 1.0), 6)
-	var m := st.commit()
+	var m := _done(st)
 	_cache.garlic = m
 	return m
 
@@ -381,7 +385,7 @@ static func bush(kind := 0) -> Array:
 	var bloom: float = [0.0, 0.18, 0.1][kind % 3]
 	var bloom_col := Color(1.25, 1.22, 1.15) if kind != 2 else Color(1.2, 1.15, 0.95)
 	_canopy(leaves, rng, centres, radii, 170, Vector2(0.2, 0.14), Color(0.1, 0.25, 0.04), Color(0.25, 0.45, 0.1), bloom, bloom_col)
-	var out := [leaves.commit(), wood.commit()]
+	var out := [_done(leaves), _done(wood)]
 	_cache[key] = out
 	return out
 
@@ -445,7 +449,7 @@ static func tree(kind: int) -> Array:
 	var cards: int = [260, 240, 260, 190, 220, 60][kind]
 	var card: Vector2 = [Vector2(0.85, 0.6), Vector2(0.75, 0.52), Vector2(0.8, 0.55), Vector2(0.55, 0.4), Vector2(0.6, 0.42), Vector2(0.5, 0.09)][kind]
 	_canopy(leaves, rng, centres, radii, cards, card, green0, green1)
-	var out := [leaves.commit(), wood.commit(), trunk_r]
+	var out := [_done(leaves), _done(wood), trunk_r]
 	_cache[key] = out
 	return out
 
@@ -470,6 +474,6 @@ static func vines() -> ArrayMesh:
 			var p: Vector3 = pts[i]
 			var a := rng.randf() * TAU
 			_leaf(st, p, Vector3(cos(a), -0.4, sin(a)), 0.12, 0.06, 0.05, Color(0.1, 0.25, 0.05), Color(0.25, 0.45, 0.1), 3, 0.3)
-	var m := st.commit()
+	var m := _done(st)
 	_cache.vines = m
 	return m

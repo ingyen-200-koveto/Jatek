@@ -54,7 +54,7 @@ func make_snail() -> Dictionary:
 		mm = clampf(rng.randfn(31.0, 5.0), 18.0, 47.0)
 	var d := {
 		"id": _next_id, "mm": snappedf(mm, 0.1), "sp": Snail.Species.GROVE if grove else Snail.Species.ROMAN,
-		"seed": snappedf(rng.randf() * 100.0, 0.001), "speed": snappedf(rng.randf_range(0.004, 0.009), 0.0001),
+		"seed": snappedf(rng.randf() * 100.0, 0.001), "speed": snappedf(rng.randf_range(0.012, 0.02), 0.0001),
 		"born": snappedf(time, 0.01), "yaw": snappedf(rng.randf() * TAU, 0.001), "pos": _where(),
 	}
 	_next_id += 1
