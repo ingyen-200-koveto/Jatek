@@ -4,6 +4,8 @@ extends CharacterBody3D
 
 signal popup(world_pos: Vector3, text: String, color: Color)
 signal toast(text: String)
+signal found(kind: String, value: int)
+signal delivered(n: int)       # trees fed in one go, sent when the rope is empty
 
 var world: World
 var chipper: Chipper
@@ -26,6 +28,7 @@ var _bob := 0.0
 var _step_acc := 0.0
 var _step_foot := 1
 var _feed_cd := 0.0
+var _run := 0
 var _drag: AudioStreamPlayer
 var _shake := 0.0
 var _snow: GPUParticles3D
@@ -282,6 +285,9 @@ func _update_strip(dt: float) -> void:
 		t.set_collidable(false)
 		t.state = TreeActor.State.CHAIN
 		chain.append(t)
+		_run = 0
+		if not can_pick():
+			found.emit("full", chain.size())
 		looking = null
 		Game.play("grab", -3.0, 0.8)
 
@@ -305,8 +311,7 @@ func _update_flying(dt: float) -> void:
 		if k >= 1.0:
 			flying.erase(f)
 			n.queue_free()
-			var v: int = f.value
-			Game.add_money(v)
+			var v: int = Game.earn(f.value, "orn")
 			var txt := "+%d" % v
 			var col := Color(1, 1, 1)
 			match f.kind:
@@ -316,6 +321,7 @@ func _update_flying(dt: float) -> void:
 				"gift":
 					txt = Game.t("gift") % v
 					col = Color(1.0, 0.82, 0.4)
+					found.emit("gift", v)
 				"lights":
 					txt = Game.t("lights") % v
 					col = Color(1.0, 0.82, 0.4)
@@ -410,6 +416,10 @@ func _update_feed(dt: float) -> void:
 		var t: TreeActor = chain.pop_front()
 		chipper.feed(t)
 		_feed_cd = 0.45
+		_run += 1
+		if chain.is_empty():
+			delivered.emit(_run)
+			_run = 0
 
 func near_chipper() -> bool:
 	var m := chipper.mouth()
@@ -433,6 +443,6 @@ func end_day() -> void:
 		looking.set_highlight(false)
 	looking = null
 	for f in flying:
-		Game.add_money(f.value)
+		Game.earn(f.value, "orn")
 		(f.node as Node3D).queue_free()
 	flying.clear()
