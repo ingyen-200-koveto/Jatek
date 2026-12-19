@@ -46,7 +46,7 @@ static func weight_g(size_mm: float, sp: int) -> float:
 static func make_model(size_mm: float, sp: int, seed_f: float, detail := false) -> Node3D:
 	var n := Node3D.new()
 	var b := MeshLib.mi(MeshLib.body_mesh(), MeshLib.body_material())
-	var s := MeshLib.mi(MeshLib.shell_mesh(150, 18) if detail else MeshLib.shell_mesh(56, 10), MeshLib.shell_material(), MeshLib.SHELL_POS)
+	var s := MeshLib.mi(MeshLib.shell_mesh(220, 32) if detail else MeshLib.shell_mesh(90, 20), MeshLib.shell_material(), MeshLib.SHELL_POS)
 	b.name = "Body"
 	s.name = "Shell"
 	init_params(b, s, seed_f, sp == Species.GROVE)
@@ -65,7 +65,7 @@ func setup(d: Dictionary) -> void:
 	yaw = float(d.yaw)
 	position = d.pos
 	body = MeshLib.mi(MeshLib.body_mesh(), MeshLib.body_material())
-	shell = MeshLib.mi(MeshLib.shell_mesh(56, 10), MeshLib.shell_material(), MeshLib.SHELL_POS)
+	shell = MeshLib.mi(MeshLib.shell_mesh(90, 20), MeshLib.shell_material(), MeshLib.SHELL_POS)
 	init_params(body, shell, seed_v, species == Species.GROVE)
 	add_child(body)
 	add_child(shell)

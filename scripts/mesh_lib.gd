@@ -176,44 +176,58 @@ static func ellipsoid_into(st: SurfaceTool, c: Vector3, r: Vector3, col: Color, 
 # --- the snail ----------------------------------------------------------------------------------
 # Units: shell diameter = 1. A snail node is scaled by its real shell diameter in metres.
 
-const SHELL_POS := Vector3(0.0, 0.5, 0.18)
+const SHELL_POS := Vector3(0.0, 0.46, 0.18)
 
 static func shell_mesh(steps := 150, seg := 18) -> ArrayMesh:
+	# Helix pomatia: a globular shell of about four and a half rounded whorls, a low domed spire,
+	# a big body whorl that dips a little just before the wide, slightly flared and thickened lip.
 	var key := "shell%d_%d" % [steps, seg]
 	if _cache.has(key):
 		return _cache[key]
-	var turns := 4.4
-	var expand := 2.05          # whorl radius grows this much per turn
-	var tube_k := 0.86          # tube radius relative to the coil radius
-	var drop := 1.75            # how fast the whorls move down the axis
+	var turns := 4.6
+	var expand := 2.25          # whorl radius grows this much per turn
+	var tube_k := 0.95          # tube radius relative to the coil radius (the umbilicus is closed)
+	var drop := 1.45            # how fast the whorls move down the axis
+	var ell := 1.1              # whorls a touch taller than wide
 	var theta_end := TAU * turns
-	var pts: Array = []
-	var max_r := 0.0
+	# How a crawling snail carries it: the apex up, back and to the left (from the left you see
+	# the spiral), the aperture low on the right, facing down onto the body that comes out of it.
+	var f0 := Vector3(-sin(theta_end), 0, cos(theta_end))
+	var a1 := Vector3(-0.75, 0.45, 0.45).normalized()
+	var f1 := Vector3(0.3, -0.9, 0.0)
+	f1 = (f1 - a1 * f1.dot(a1)).normalized()
+	var m0 := Basis(Vector3.UP, f0, Vector3.UP.cross(f0))
+	var m1 := Basis(a1, f1, a1.cross(f1))
+	var basis := m1 * m0.transposed()
+	var rows: Array = []
 	for i in steps + 1:
 		var u := float(i) / steps
 		var th := theta_end * u
 		var r := pow(expand, th / TAU)
-		pts.append([th, r])
-		max_r = maxf(max_r, r)
-	# aperture faces forward and slightly right; coil axis tilted back
-	var rad_end := Vector3(cos(theta_end), 0, sin(theta_end))
-	var target := Vector3(0.35, 0, -1).normalized()
-	var ang := atan2(-target.z, target.x) - atan2(-rad_end.z, rad_end.x)
-	var basis := Basis(Vector3.RIGHT, 0.5) * Basis(Vector3.UP, ang)
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rows: Array = []
-	for i in steps + 1:
-		var th: float = pts[i][0]
-		var r: float = pts[i][1]
 		var radial := Vector3(cos(th), 0, sin(th))
-		var centre := radial * r + Vector3(0, -drop * r, 0)
-		var tr := tube_k * r
+		var dip := smoothstep(0.88, 1.0, u) * 0.1 * r
+		var centre := radial * r + Vector3(0, -drop * r - dip, 0)
+		var tr := tube_k * r * (1.0 + 0.05 * smoothstep(0.95, 1.0, u))
 		var row: Array = []
 		for s in seg + 1:
 			var a := TAU * float(s) / seg
-			var nrm := radial * cos(a) + Vector3.UP * sin(a)
-			row.append([basis * (centre + nrm * tr), basis * nrm, Vector2(float(i) / steps, float(s) / seg)])
+			var nrm := Vector3(cos(a) * radial.x, sin(a) / ell, cos(a) * radial.z).normalized()
+			row.append([basis * (centre + (radial * cos(a) + Vector3.UP * sin(a) * ell) * tr), basis * nrm, Vector2(u, float(s) / seg)])
+		rows.append(row)
+	# the lip: a few rings that roll the rim over and back inside, so the edge has thickness
+	var th_l := theta_end
+	var r_l := pow(expand, turns)
+	var rad_l := Vector3(cos(th_l), 0, sin(th_l))
+	var fwd := Vector3(-sin(th_l), 0, cos(th_l))
+	var c_l := rad_l * r_l + Vector3(0, -drop * r_l - 0.1 * r_l, 0)
+	for l in [[1.075, 0.012, 0.4, 1.004], [1.06, -0.012, 1.0, 1.008], [0.99, -0.05, 2.0, 1.012]]:
+		var row: Array = []
+		for s in seg + 1:
+			var a := TAU * float(s) / seg
+			var dirv := rad_l * cos(a) + Vector3.UP * sin(a) * ell
+			var out := Vector3(cos(a) * rad_l.x, sin(a) / ell, cos(a) * rad_l.z).normalized()
+			var nrm := out.lerp(fwd, float(l[2])).normalized() if float(l[2]) <= 1.0 else -out
+			row.append([basis * (c_l + dirv * tube_k * r_l * float(l[0]) + fwd * float(l[1]) * r_l), basis * nrm, Vector2(float(l[3]), float(s) / seg)])
 		rows.append(row)
 	# normalise: widest horizontal extent = 1, centred on the origin
 	var lo := Vector3(1e9, 1e9, 1e9)
@@ -225,7 +239,11 @@ static func shell_mesh(steps := 150, seg := 18) -> ArrayMesh:
 	var size := hi - lo
 	var sc := 1.0 / maxf(size.x, size.z)
 	var mid := (lo + hi) * 0.5
-	for i in steps:
+	# where the mouth is, for the body to fill it: [centre, facing, radius] in shell space
+	_cache["aperture"] = [(basis * c_l - mid) * sc, basis * fwd, tube_k * r_l * sc]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in rows.size() - 1:
 		for s in seg:
 			for q in [rows[i][s], rows[i + 1][s], rows[i + 1][s + 1], rows[i][s], rows[i + 1][s + 1], rows[i][s + 1]]:
 				st.set_normal(q[1])
@@ -239,50 +257,80 @@ static func shell_material() -> ShaderMaterial:
 	return shader_mat("res://shaders/shell.gdshader")
 
 static func body_mesh() -> ArrayMesh:
+	# The soft parts of a crawling Roman snail, shell diameter = 1: a narrow foot with a flat sole
+	# and a little skirt, a pointed keeled tail behind the shell, a raised neck and a rounded head
+	# with two long eye tentacles (club tips, a black eye on each) and two short feelers below.
+	# Vertex colour: r = foot (crawl wave), g = eye, b = sole, a = how far along a tentacle.
 	if _cache.has("body"):
 		return _cache.body
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var body_col := Color(1, 0, 0, 0)
-	# foot: a long, low, flat-bottomed slug shape, head at -Z
-	var seg_u := 28
-	var seg_v := 14
+	var seg_u := 44
+	var seg_v := 22
 	var grid: Array = []
 	for j in seg_u + 1:
 		var s := float(j) / seg_u          # 0 tail .. 1 head
-		var z := lerpf(1.25, -1.2, s)
-		var w := 0.27 * pow(sin(PI * clampf(s * 0.92 + 0.04, 0, 1)), 0.55) * (0.55 + 0.45 * s)
-		var h := 0.2 * pow(sin(PI * clampf(s * 0.9 + 0.06, 0, 1)), 0.5) * (0.6 + 0.5 * s)
+		var z := lerpf(1.22, -1.18, s)
+		# half width: a pointed tail, the widest part under the shell, a slimmer neck, a round head
+		var w := 0.155 * pow(sin(PI * clampf(s * 0.97 + 0.015, 0.0, 1.0)), 0.42) * (0.62 + 0.38 * smoothstep(0.0, 0.45, s))
+		# height above the sole: low tail, hidden middle, the neck rising to the head
+		var h := 0.045 + 0.1 * smoothstep(0.0, 0.35, s) + 0.08 * smoothstep(0.55, 0.85, s)
+		h *= pow(sin(PI * clampf(s * 0.985 + 0.0075, 0.0, 1.0)), 0.3)
 		var row: Array = []
 		for i in seg_v + 1:
 			var a := TAU * float(i) / seg_v
-			var y := sin(a) * h
-			y = maxf(y, -0.02)               # flat sole
-			var p := Vector3(cos(a) * w, y + 0.04, z)
-			row.append(p)
+			var c := cos(a)
+			var sn := sin(a)
+			var x := signf(c) * pow(absf(c), 0.75) * w
+			var y: float
+			var sole := 0.0
+			if sn >= 0.0:
+				y = pow(sn, 0.8) * h
+				# a low keel along the top of the tail
+				y += 0.018 * exp(-pow(x / maxf(w, 0.001), 2.0) * 14.0) * (1.0 - smoothstep(0.1, 0.4, s))
+			else:
+				# the sole is flat; its edge sticks out a touch past the sides (the foot fringe)
+				y = sn * 0.012
+				x *= 1.0 + 0.06 * (1.0 + sn)
+				sole = smoothstep(-0.3, -0.8, sn)
+			row.append([Vector3(x, y + 0.03, z), sole])
 		grid.append(row)
 	for j in seg_u:
 		for i in seg_v:
 			for q in [grid[j][i], grid[j + 1][i], grid[j + 1][i + 1], grid[j][i], grid[j + 1][i + 1], grid[j][i + 1]]:
-				st.set_color(body_col)
+				st.set_color(Color(1, 0, q[1], 0))
 				st.set_normal(Vector3.UP)
 				st.set_uv(Vector2(0, 0))
-				st.add_vertex(q)
-	# head bump
-	ellipsoid_into(st, Vector3(0, 0.17, -1.05), Vector3(0.2, 0.15, 0.24), body_col, 12)
-	# tentacles: long upper pair with eyes, short lower pair
+				st.add_vertex(q[0])
+	# the head: a slightly broader brow over the mouth, with lips
+	ellipsoid_into(st, Vector3(0, 0.165, -1.02), Vector3(0.105, 0.088, 0.16), Color(0, 0, 0, 0), 14)
+	ellipsoid_into(st, Vector3(0, 0.1, -1.15), Vector3(0.09, 0.055, 0.06), Color(0, 0, 0, 0), 10)
+	# the mantle and the body inside the shell's mouth, so the mouth is never an empty hole
+	shell_mesh(90, 20)
+	var ap: Array = _cache["aperture"]
+	var ac: Vector3 = SHELL_POS + (ap[0] as Vector3)
+	var an: Vector3 = ap[1]
+	var ar: float = ap[2]
+	var ab := Basis((an.cross(Vector3.FORWARD)).normalized(), an, (an.cross(Vector3.FORWARD)).normalized().cross(an))
+	ellipsoid_into(st, ac - an * ar * 0.12, Vector3(ar * 0.93, ar * 0.32, ar * 0.93), Color(0.4, 0, 0, 0), 16, ab)
+	ellipsoid_into(st, (ac + Vector3(0, 0.12, 0.2)) * 0.5 + Vector3(0, 0.04, -0.02), Vector3(0.16, 0.15, 0.3), Color(0.4, 0, 0, 0), 14)
 	for sx in [-1.0, 1.0]:
+		# eye tentacles: long, thin, slightly bent, with club tips
 		var up_pts: Array = []
-		for k in 7:
-			var t := float(k) / 6.0
-			up_pts.append(Vector3(sx * (0.08 + 0.13 * t), 0.24 + 0.36 * t - 0.05 * t * t, -1.12 - 0.32 * t))
-		tube_into(st, up_pts, 0.04, 0.022, Color(0, 0, 0, 0), 6, true)
-		ellipsoid_into(st, up_pts[-1] + Vector3(0, 0.01, -0.01), Vector3(0.035, 0.035, 0.035), Color(0, 1, 0, 1), 6)
+		for k in 9:
+			var t := float(k) / 8.0
+			up_pts.append(Vector3(sx * (0.06 + 0.15 * t), 0.27 + 0.42 * t - 0.06 * t * t, -1.08 - 0.3 * t + 0.04 * t * t))
+		tube_into(st, up_pts, 0.036, 0.017, Color(0, 0, 0, 0), 8, true, false)
+		var tip: Vector3 = up_pts[-1]
+		var dir: Vector3 = (tip - (up_pts[-2] as Vector3)).normalized()
+		ellipsoid_into(st, tip + dir * 0.012, Vector3(0.027, 0.027, 0.03), Color(0, 0, 0, 1), 8)
+		ellipsoid_into(st, tip + dir * 0.026 + Vector3(0, 0.008, 0), Vector3(0.013, 0.013, 0.012), Color(0, 1, 0, 1), 6)
+		# feelers: short, pointing forward and down
 		var lo_pts: Array = []
-		for k in 4:
-			var t2 := float(k) / 3.0
-			lo_pts.append(Vector3(sx * (0.06 + 0.06 * t2), 0.12 - 0.01 * t2, -1.2 - 0.16 * t2))
-		tube_into(st, lo_pts, 0.032, 0.02, Color(0, 0, 0, 0), 6, true)
+		for k in 5:
+			var t2 := float(k) / 4.0
+			lo_pts.append(Vector3(sx * (0.06 + 0.06 * t2), 0.13 - 0.03 * t2, -1.17 - 0.14 * t2))
+		tube_into(st, lo_pts, 0.03, 0.016, Color(0, 0, 0, 0), 7, true)
 	st.generate_normals()
 	var m := st.commit()
 	_cache.body = m

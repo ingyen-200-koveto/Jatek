@@ -217,9 +217,10 @@ func _hog_setup() -> void:
 	_walk(0, a, c + Vector3(0.5, 0, -0.55), 4.0, 1.1)
 	length = 9.0
 	var gy: float = m.world.ground_y(c.x, c.z)
-	_cam = [c + Vector3(-0.2, gy + 0.35, 1.5), c + Vector3(0.0, gy + 0.1, 0.0), c + Vector3(0.1, gy + 0.45, 1.75), c + Vector3(0.05, gy + 0.12, -0.1)]
+	# the meal sits left of centre; the lens drifts right as the picker comes in
+	_cam = [c + Vector3(-0.55, gy + 0.36, 1.45), c + Vector3(-0.35, gy + 0.1, 0.0), c + Vector3(-0.2, gy + 0.5, 1.85), c + Vector3(-0.05, gy + 0.2, -0.25)]
 	m.menu_cam.fov = 45.0
-	_camera_lamp()
+	_camera_lamp(1.6, 44.0)
 
 ## The camera operator's own headlamp, so the dark meadow in front of the lens is lit.
 func _camera_lamp(energy := 2.4, angle := 34.0) -> void:
@@ -263,7 +264,8 @@ func _team() -> void:
 	length = 5.0
 	_sky(0.66, 0.5)
 	var c := Vector3(-2.0, 0, 11.5)
-	var spots := [Vector3(-1.3, 0, -0.4), Vector3(-0.3, 0, -1.4), Vector3(1.0, 0, -0.9), Vector3(1.4, 0, 0.6)]
+	# an open ring, so nobody stands with their back to the lens
+	var spots := [Vector3(-1.35, 0, 0.1), Vector3(-0.55, 0, -1.15), Vector3(0.75, 0, -1.1), Vector3(1.45, 0, 0.15)]
 	var anims := ["crouch", "inspect", "crouch", "idle"]
 	for i in 4:
 		var p: Vector3 = c + spots[i]
@@ -273,6 +275,7 @@ func _team() -> void:
 	var gy: float = m.world.ground_y(c.x, c.z)
 	_cam = [c + Vector3(0.4, gy + 1.5, 4.6), c + Vector3(0, gy + 0.4, 0), c + Vector3(0.1, gy + 1.1, 3.6), c + Vector3(0, gy + 0.45, 0)]
 	m.menu_cam.fov = 50.0
+	_camera_lamp(1.3, 48.0)
 	get_tree().create_timer(2.0).timeout.connect(func(): (actors[3] as RemotePlayer).rig.play("wave", 0.2))
 
 ## First person: crouch over a snail, pick it up, ring it, keep it.

@@ -42,92 +42,238 @@ func setup(w: World, f: SnailField, seed_v: int) -> void:
 	_build()
 
 # --- the model -----------------------------------------------------------------------------------
+# A European hedgehog at about life size: some 2800 banded spines (pale root, dark brown middle,
+# cream band, brownish tip) lying back over the body, a skirt of coarse brown fur round the sides,
+# a furry pointed face with a wet black nose and small shiny eyes, short legs with clawed feet.
+
+var _spine_mat: ShaderMaterial
 
 func _build() -> void:
 	_body = Node3D.new()
 	_body.position = Vector3(0, 0.085, 0)
 	add_child(_body)
+	var coat_r := Vector3(0.096, 0.076, 0.146)
+	var coat_c := Vector3(0, 0.008, 0.012)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	# the soft underside and the coat the spines grow out of
-	MeshLib.ellipsoid_into(st, Vector3(0, -0.012, 0.0), Vector3(0.088, 0.062, 0.135), Color(0.58, 0.45, 0.33), 14)
-	MeshLib.ellipsoid_into(st, Vector3(0, 0.008, 0.012), Vector3(0.098, 0.078, 0.148), Color(0.24, 0.17, 0.11), 16)
-	# banded spines: dark at the root, a pale band, a dark tip; they lie back towards the tail
-	var n := 0
-	var tries := 0
-	while n < 420 and tries < 4000:
-		tries += 1
-		var u := rng.randf_range(-1.0, 1.0)
-		var a := rng.randf() * TAU
-		var d := Vector3(sqrt(1.0 - u * u) * cos(a), u, sqrt(1.0 - u * u) * sin(a))
-		if d.y < -0.15:
-			continue
-		if d.z < -0.62 and d.y < 0.55:
-			continue          # leave the face clear
-		var base := Vector3(d.x * 0.094, 0.008 + d.y * 0.074, 0.012 + d.z * 0.142)
-		var dir := (d + Vector3(0, 0.15, 0.9)).normalized()
-		var L := rng.randf_range(0.045, 0.062) * (0.75 if d.z < -0.3 else 1.0)
-		_spine(st, base, dir, L, 0.0042)
-		n += 1
+	# the belly and the skin the spines grow out of (seen between them as a grizzled brown)
+	MeshLib.ellipsoid_into(st, Vector3(0, -0.014, 0.0), Vector3(0.086, 0.06, 0.132), Color(0.4, 0.31, 0.23), 18)
+	MeshLib.ellipsoid_into(st, coat_c, coat_r, Color(0.3, 0.23, 0.16, 1.0), 22)
 	st.generate_normals()
-	_body.add_child(MeshLib.mi(st.commit(), MeshLib.vc(0.62)))
-	# the head with its pointed snout
+	_body.add_child(MeshLib.mi(st.commit(), _fur_mat()))
+	_spine_mat = MeshLib.shader_mat("res://shaders/spine.gdshader")
+	_body.add_child(_quills(coat_c, coat_r, 15000, false))
+	var hair_mat := MeshLib.shader_mat("res://shaders/spine.gdshader")
+	hair_mat.set_shader_parameter("hair", 1.0)
+	var skirt := _quills(coat_c, coat_r * Vector3(1.02, 1.0, 1.0), 6500, true)
+	skirt.material_override = hair_mat
+	_body.add_child(skirt)
+	# the head: a furry cone of a face ending in the nose
 	_head = Node3D.new()
-	_head.position = Vector3(0, -0.005, -0.125)
+	_head.position = Vector3(0, -0.008, -0.118)
 	_body.add_child(_head)
 	var hs := SurfaceTool.new()
 	hs.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var face := Color(0.66, 0.53, 0.4)
-	MeshLib.ellipsoid_into(hs, Vector3(0, 0.0, 0.0), Vector3(0.055, 0.05, 0.06), face, 12)
-	MeshLib.tube_into(hs, [Vector3(0, -0.006, -0.035), Vector3(0, -0.016, -0.075), Vector3(0, -0.022, -0.098)], 0.03, 0.011, face.darkened(0.05), 10)
-	MeshLib.ellipsoid_into(hs, Vector3(0, -0.022, -0.103), Vector3(0.012, 0.01, 0.01), Color(0.05, 0.04, 0.04), 8)
+	var prof := [  # z, y, half width, half height
+		[0.03, 0.006, 0.04, 0.038], [0.008, 0.004, 0.044, 0.042], [-0.016, 0.0, 0.043, 0.04], [-0.038, -0.005, 0.036, 0.033],
+		[-0.058, -0.011, 0.027, 0.025], [-0.075, -0.016, 0.018, 0.017], [-0.088, -0.02, 0.012, 0.012], [-0.097, -0.022, 0.009, 0.009]]
+	_loft(hs, prof, 16)
+	# ears: small and round, half hidden in the fur
 	for sx in [-1.0, 1.0]:
-		MeshLib.ellipsoid_into(hs, Vector3(sx * 0.044, 0.04, 0.012), Vector3(0.014, 0.016, 0.007), Color(0.5, 0.36, 0.26), 8,
-			Basis(Vector3.UP, sx * 0.5))
+		MeshLib.ellipsoid_into(hs, Vector3(sx * 0.029, 0.04, -0.008), Vector3(0.008, 0.009, 0.0035), Color(0.22, 0.16, 0.11), 10,
+			Basis(Vector3.UP, sx * 0.7) * Basis(Vector3.FORWARD, sx * 0.3))
 	hs.generate_normals()
-	_head.add_child(MeshLib.mi(hs.commit(), MeshLib.vc(0.7)))
-	var eye := MeshLib.std(Color(0.02, 0.02, 0.025), 0.12)
+	_head.add_child(MeshLib.mi(hs.commit(), _fur_mat(true)))
+	var face_hair := _face_fur(prof)
+	face_hair.material_override = hair_mat
+	_head.add_child(face_hair)
+	var wet := MeshLib.std(Color(0.035, 0.03, 0.03), 0.12)
+	wet.specular = 0.8
+	var nose := MeshLib.sphere(0.0105, wet, Vector3(0, -0.021, -0.1), 14)
+	nose.scale = Vector3(1.0, 0.85, 0.9)
+	_head.add_child(nose)
+	var eye := MeshLib.std(Color(0.015, 0.012, 0.012), 0.04)
+	eye.specular = 1.0
+	eye.clearcoat_enabled = true
+	eye.clearcoat = 1.0
+	eye.clearcoat_roughness = 0.02
 	for sx in [-1.0, 1.0]:
-		_head.add_child(MeshLib.sphere(0.0085, eye, Vector3(sx * 0.03, 0.014, -0.042), 10))
-	var foot := MeshLib.std(Color(0.42, 0.3, 0.22), 0.8)
+		_head.add_child(MeshLib.sphere(0.0062, eye, Vector3(sx * 0.0265, 0.011, -0.046), 12))
+		# whiskers
+		var ws := SurfaceTool.new()
+		ws.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for k in 5:
+			var root := Vector3(sx * 0.012, -0.016 + k * 0.003, -0.082 + k * 0.004)
+			var out := Vector3(sx * 1.0, rng.randf_range(-0.25, 0.2), rng.randf_range(0.1, 0.5)).normalized()
+			MeshLib.tube_into(ws, [root, root + out * 0.014, root + out * 0.03 + Vector3(0, -0.004, 0)], 0.0005, 0.0002, Color(0.1, 0.08, 0.07), 3)
+		_head.add_child(MeshLib.mi(ws.commit(), MeshLib.vc(0.5)))
+	# legs and clawed feet
+	var foot_m := _fur_mat()
+	var toe_m := MeshLib.std(Color(0.3, 0.23, 0.2), 0.6)
+	var claw_m := MeshLib.std(Color(0.06, 0.05, 0.045), 0.35)
 	for fz in [-1.0, 1.0]:
 		for sx in [-1.0, 1.0]:
-			var f := MeshLib.sphere(0.018, foot, Vector3(sx * 0.055, 0.014, fz * 0.07), 8)
-			f.scale = Vector3(1.0, 0.7, 1.4)
+			var f := Node3D.new()
+			f.position = Vector3(sx * 0.042, 0.0, fz * 0.066)
+			var fs := SurfaceTool.new()
+			fs.begin(Mesh.PRIMITIVE_TRIANGLES)
+			MeshLib.tube_into(fs, [Vector3(0, 0.05, 0.006 * fz), Vector3(0, 0.026, 0), Vector3(0, 0.009, -0.004)], 0.011, 0.008, Color(0.17, 0.12, 0.09), 8)
+			fs.generate_normals()
+			f.add_child(MeshLib.mi(fs.commit(), foot_m))
+			var pad := MeshLib.sphere(0.012, toe_m, Vector3(0, 0.006, -0.008), 10)
+			pad.scale = Vector3(1.05, 0.5, 1.4)
+			f.add_child(pad)
+			for k in 5:
+				var ang := (float(k) - 2.0) * 0.32
+				var c := MeshLib.cyl(0.0, 0.0018, 0.007, claw_m, Vector3(sin(ang) * 0.011, 0.004, -0.018 - cos(ang) * 0.004),
+					Vector3(-PI / 2 - 0.25, ang, 0), 5)
+				f.add_child(c)
 			add_child(f)
 			_feet.append(f)
 
-func _spine(st: SurfaceTool, base: Vector3, dir: Vector3, length: float, r: float) -> void:
-	# a thin four-sided cone, coloured in bands along its length
-	var side := dir.cross(Vector3.UP)
-	if side.length() < 0.01:
-		side = Vector3.RIGHT
-	side = side.normalized()
-	var up := side.cross(dir).normalized()
-	var dark := Color(0.16, 0.11, 0.07)
-	var pale := Color(0.86, 0.8, 0.66)
-	var mid := base + dir * length * 0.55
-	var tip := base + dir * length
-	var ring0: Array = []
-	var ring1: Array = []
-	for k in 4:
-		var a := TAU * k / 4.0
-		var o := side * cos(a) + up * sin(a)
-		ring0.append(base + o * r)
-		ring1.append(mid + o * r * 0.55)
-	for k in 4:
-		var k2 := (k + 1) % 4
-		_tri(st, ring0[k], ring0[k2], ring1[k2], dark, dark, pale)
-		_tri(st, ring0[k], ring1[k2], ring1[k], dark, pale, pale)
-		_tri(st, ring1[k], ring1[k2], tip, pale, pale, dark)
+func _fur_mat(face := false) -> ShaderMaterial:
+	var m := MeshLib.shader_mat("res://shaders/fur.gdshader")
+	m.set_shader_parameter("face", 1.0 if face else 0.0)
+	return m
 
-func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, ca: Color, cb: Color, cc: Color) -> void:
-	st.set_color(ca)
-	st.add_vertex(a)
-	st.set_color(cb)
-	st.add_vertex(b)
-	st.set_color(cc)
-	st.add_vertex(c)
+## Spines (or, with hair = true, the coarse fur of the skirt) spread evenly over the coat.
+func _quills(c: Vector3, r: Vector3, n_dirs: int, hair: bool) -> MultiMeshInstance3D:
+	var xf: Array = []
+	var cd: Array = []
+	var golden := PI * (3.0 - sqrt(5.0))
+	for i in n_dirs:
+		var y := 1.0 - 2.0 * (float(i) + 0.5) / n_dirs
+		var rr := sqrt(1.0 - y * y)
+		var th := golden * i
+		var d := Vector3(cos(th) * rr, y, sin(th) * rr)
+		d = (d + Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), rng.randf_range(-1, 1)) * 0.012).normalized()
+		var face := d.z < -0.5 and d.y < 0.42 + (d.z + 0.5) * -0.6
+		var keep := false
+		if hair:
+			# the skirt between the spines and the belly
+			# and the cheeks and throat in front of the spines
+			keep = (d.y > -0.55 and d.y < -0.1 + rng.randf_range(-0.06, 0.06) and not (d.z < -0.82)) or (face and d.y > -0.6)
+		else:
+			keep = d.y > -0.24 + rng.randf_range(-0.07, 0.07) and not face
+		if not keep:
+			continue
+		var base := c + d * r * 0.985
+		var nrm := Vector3(d.x / r.x, d.y / r.y, d.z / r.z).normalized()
+		var back := Vector3(0, -0.15, 1.0) if not hair else Vector3(0, -1.0, 0.35)
+		var t := back - nrm * back.dot(nrm)
+		if t.length() < 0.15:
+			t = Vector3(0, -1, 0.2) - nrm * Vector3(0, -1, 0.2).dot(nrm)
+		t = t.normalized()
+		var lift := rng.randf_range(0.22, 0.48) if not hair else rng.randf_range(0.15, 0.4)
+		var dir := (t * cos(lift) + nrm * sin(lift) + Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), rng.randf_range(-1, 1)) * 0.14).normalized()
+		var L := rng.randf_range(0.021, 0.029)
+		if hair:
+			L = rng.randf_range(0.016, 0.028)
+		elif d.z < -0.3:
+			L *= lerpf(1.0, 0.62, clampf((-d.z - 0.3) / 0.5, 0.0, 1.0))   # short on the brow
+		L *= lerpf(0.7, 1.0, smoothstep(-0.12, 0.2, d.y)) if not hair else 1.0
+		var zb := dir
+		var yb := (nrm - zb * nrm.dot(zb)).normalized()
+		var xb := yb.cross(zb)
+		xf.append(Transform3D(Basis(xb, yb, zb).scaled(Vector3.ONE * L), base))
+		cd.append(Color(rng.randf(), rng.randf(), rng.randf(), 1.0))
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	mm.mesh = _quill_mesh(0.05 if not hair else 0.035)
+	mm.instance_count = xf.size()
+	for i in xf.size():
+		mm.set_instance_transform(i, xf[i])
+		mm.set_instance_custom_data(i, cd[i])
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	mmi.material_override = _spine_mat
+	return mmi
+
+## A three-sided quill one unit long down +Z, thickest at the root.
+static func _quill_mesh(r: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rings := [[0.0, r], [0.45, r * 0.9], [0.8, r * 0.55]]
+	var pts: Array = []
+	for ring in rings:
+		var row: Array = []
+		for k in 3:
+			var a := TAU * k / 3.0
+			row.append([Vector3(cos(a) * float(ring[1]), sin(a) * float(ring[1]), float(ring[0])), Vector3(cos(a), sin(a), 0.0)])
+		pts.append(row)
+	for j in 2:
+		for k in 3:
+			var k2 := (k + 1) % 3
+			for q in [pts[j][k], pts[j + 1][k], pts[j + 1][k2], pts[j][k], pts[j + 1][k2], pts[j][k2]]:
+				st.set_normal(q[1])
+				st.add_vertex(q[0])
+	for k in 3:
+		var k2 := (k + 1) % 3
+		for q in [pts[2][k], [Vector3(0, 0, 1), (pts[2][k][1] + pts[2][k2][1]).normalized()], pts[2][k2]]:
+			st.set_normal(q[1])
+			st.add_vertex(q[0])
+	return st.commit()
+
+## Short hair round the face, lying back from the snout, with longer tufts on the cheeks.
+func _face_fur(prof: Array) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	mm.mesh = _quill_mesh(0.03)
+	var xf: Array = []
+	for i in 1700:
+		var k := rng.randf_range(0.0, 4.6)
+		var j := int(k)
+		var f := k - j
+		var a: Array = prof[j]
+		var b: Array = prof[j + 1]
+		var z := lerpf(a[0], b[0], f)
+		var y := lerpf(a[1], b[1], f)
+		var hw := lerpf(a[2], b[2], f)
+		var hh := lerpf(a[3], b[3], f)
+		var ang := rng.randf() * TAU
+		var nrm := Vector3(cos(ang) / hw, sin(ang) / hh, 0.0).normalized()
+		var base := Vector3(cos(ang) * hw, y + sin(ang) * hh, z)
+		# not over the eyes
+		if base.y > 0.0 and absf(absf(base.x) - 0.0265) < 0.01 and absf(z + 0.046) < 0.012:
+			continue
+		var dir := (Vector3(0, 0, 1) * 0.8 + nrm * 0.45 + Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), 0) * 0.15).normalized()
+		var L := rng.randf_range(0.007, 0.013) * lerpf(1.9, 0.6, k / 4.6)
+		var yb := (nrm - dir * nrm.dot(dir)).normalized()
+		xf.append(Transform3D(Basis(yb.cross(dir), yb, dir).scaled(Vector3.ONE * L), base))
+	mm.instance_count = xf.size()
+	for i in xf.size():
+		mm.set_instance_transform(i, xf[i])
+		mm.set_instance_custom_data(i, Color(rng.randf(), rng.randf(), rng.randf(), 1.0))
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	return mmi
+
+## A smooth tube through elliptical rings [z, y, half width, half height], capped at the end.
+func _loft(st: SurfaceTool, prof: Array, seg: int) -> void:
+	var rings: Array = []
+	for p in prof:
+		var row: Array = []
+		for k in seg + 1:
+			var a := TAU * k / seg
+			row.append(Vector3(cos(a) * float(p[2]), float(p[1]) + sin(a) * float(p[3]), float(p[0])))
+		rings.append(row)
+	var col := Color(0.34, 0.25, 0.18)
+	for j in rings.size() - 1:
+		for k in seg:
+			for q in [rings[j][k], rings[j + 1][k], rings[j + 1][k + 1], rings[j][k], rings[j + 1][k + 1], rings[j][k + 1]]:
+				st.set_color(col)
+				st.add_vertex(q)
+	var last: Array = rings[-1]
+	var tip := Vector3(0, float(prof[-1][1]), float(prof[-1][0]) - 0.004)
+	for k in seg:
+		st.set_color(col)
+		st.add_vertex(last[k])
+		st.set_color(col)
+		st.add_vertex(tip)
+		st.set_color(col)
+		st.add_vertex(last[k + 1])
 
 # --- host: what it does --------------------------------------------------------------------------
 
@@ -283,9 +429,12 @@ func animate(dt: float) -> void:
 	var c := curl * curl * (3.0 - 2.0 * curl)
 	_walk += dt * _speed * 38.0
 	var bob := absf(sin(_walk)) * 0.006 * minf(1.0, _speed * 4.0)
-	_body.position = Vector3(0, lerpf(0.085, 0.092, c) + bob, lerpf(0.0, 0.01, c))
-	_body.scale = Vector3(1.0, 1.0, 1.0).lerp(Vector3(1.1, 1.22, 0.84), c)
-	_body.rotation.x = lerpf(0.0, -0.12, c)
+	# rolling up: the spiny back is pulled forward and down over the face and the belly
+	_body.position = Vector3(0, lerpf(0.085, 0.108, c) + bob, lerpf(0.0, -0.012, c))
+	_body.scale = Vector3(1.0, 1.0, 1.0).lerp(Vector3(1.06, 1.12, 0.8), c)
+	_body.rotation.x = lerpf(0.0, -1.05, c)
+	if _spine_mat:
+		_spine_mat.set_shader_parameter("bristle", c)
 	var sniff := sin(Time.get_ticks_msec() * 0.03) * 0.04 if state != S.CURL and state != S.EAT else 0.0
 	var dip := 0.0
 	if state == S.EAT:

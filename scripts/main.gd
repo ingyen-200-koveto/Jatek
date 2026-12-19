@@ -1148,6 +1148,8 @@ func _test_hooks() -> void:
 			print("[probe] %.1f m  %s  %s" % [h[0], h[1], h[2]])
 	if _args.has("gear_show") and mode == Mode.MENU and _frames == 3:
 		_gear_show(String(_args.gear_show))
+	if _args.has("zoo") and mode == Mode.MENU and _frames == 3:
+		_zoo(String(_args.zoo))
 	if _args.has("face_snail") and mode == Mode.PLAY and _frames == int(_args.get("face_at", "40")):
 		var best: Snail = null
 		for s in field.snails.values():
@@ -1223,6 +1225,56 @@ func _gear_show(view: String) -> void:
 		var p := base + Vector3(i * 1.35, 0, 0.0)
 		p.y = world.ground_y(p.x, p.z)
 		_cam_override = [p + Vector3(0.2, 1.0, 2.2), p + Vector3(0.0, 0.45, 0)]
+
+## Test: a snail and the hedgehog up close under a headlamp (--zoo=snail|hog|curl|side|top).
+func _zoo(view: String) -> void:
+	for r in lineup:
+		(r as CharRig).visible = false
+	ui.visible = false
+	world.set_time(float(_args.get("zoo_k", "0.6")))
+	world.set_rain(0.3)
+	night = {"info": {"seed": 3}}
+	var base := Vector3(3.0, 0, 22.2) if _args.has("zoo_pad") else Vector3(1.0, 0, 14.0)
+	base.y = world.ground_y(base.x, base.z)
+	_make_hog(base)
+	hog.rotation.y = float(_args.get("zoo_yaw", "0.5"))
+	if view == "curl":
+		hog.state = Hedgehog.S.CURL
+		hog.curl = 1.0
+	field.rng.seed = 5
+	var spots := [Vector3(0.42, 0, 0.12), Vector3(0.55, 0, -0.08), Vector3(0.3, 0, 0.3)]
+	var first: Snail = null
+	for i in spots.size():
+		var d: Dictionary = field.make_snail()
+		d["mm"] = [38.0, 33.0, 24.0][i]
+		d["sp"] = Snail.Species.ROMAN if i < 2 else Snail.Species.GROVE
+		d["pos"] = base + spots[i]
+		var sn := field.add(d)
+		if first == null:
+			first = sn
+	var lamp := SpotLight3D.new()
+	lamp.light_color = Color(1.0, 0.95, 0.86)
+	lamp.light_energy = float(_args.get("zoo_e", "1.6"))
+	lamp.spot_angle = 70.0
+	lamp.spot_range = 8.0
+	lamp.shadow_enabled = true
+	lamp.position = Vector3(0.04, 0.04, 0.02)
+	menu_cam.add_child(lamp)
+	_art_lamps.clear()
+	_art_lamps.append(lamp)
+	menu_cam.fov = 35.0
+	var sp := first.global_position
+	match view:
+		"snail":
+			_cam_override = [sp + Vector3(0.16, 0.1, 0.2), sp + Vector3(0, 0.025, 0)]
+		"side":
+			_cam_override = [sp + Vector3(-0.26, 0.05, 0.02), sp + Vector3(0, 0.03, 0)]
+		"top":
+			_cam_override = [sp + Vector3(0.05, 0.3, 0.12), sp + Vector3(0, 0.0, 0)]
+		_:
+			var f := Vector3(-sin(hog.rotation.y), 0, -cos(hog.rotation.y))
+			var r := f.cross(Vector3.UP)
+			_cam_override = [base + f * 0.62 + r * 0.32 + Vector3(0, 0.24, 0), base + Vector3(0, 0.08, 0) + f * 0.04]
 
 ## A crude picker for the network test: grabs the nearest snail, keeps it, sells when full.
 var _ap_t := 0.0
