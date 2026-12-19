@@ -443,8 +443,8 @@ func _process(dt: float) -> void:
 func _menu_camera(dt: float) -> void:
 	_cam_t += dt
 	var gy := world.ground_y(4.5, 18.0)
-	var from := Vector3(3.2 + sin(_cam_t * 0.07) * 0.25, gy + 1.15, 20.6)
-	var at := Vector3(3.65, gy + 0.85, 16.2)   # aimed a little left so the lineup clears the menu text
+	var from := Vector3(3.2 + sin(_cam_t * 0.07) * 0.25, gy + 1.2, 21.1)
+	var at := Vector3(3.95, gy + 0.85, 16.2)   # aimed a little left so the lineup clears the menu text
 	if _custom_cam:
 		var r: CharRig = lineup[0]
 		if mode == Mode.LOBBY:
