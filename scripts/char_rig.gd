@@ -32,7 +32,10 @@ const HAIR_COLORS := [
 	Color("1d1612"), Color("3b2618"), Color("6b4424"), Color("a3703c"), Color("d9b46a"),
 	Color("b9442a"), Color("8c8c88"), Color("e6e2d8"),
 ]
+# eyelid: how far the lid edge sits below (+) or above (-) the middle of the eye, in radians
 const LID := {"almos": 0.12, "nyugodt": -0.42, "eber": -0.85}
+const LID_SHUT := 1.0        # a shut eye: the lash line rests on the bottom of the eyeball
+const LID_CAP := 0.3         # the eyelid mesh reaches this far below its equator (see characters.py)
 
 var look := {}
 var skeleton: Skeleton3D
@@ -51,6 +54,7 @@ var _lid_bone := -1
 var _lid_rest := Quaternion.IDENTITY
 var _blink_t := 2.0
 var _blink := 0.0
+var _blink_age := 9.0
 var _anim := ""
 var _oneshot := false
 
@@ -363,13 +367,22 @@ func _apply_lid() -> void:
 	if _lid_bone < 0:
 		return
 	var base: float = LID.get(look.get("eyes", "almos"), 0.0)
-	var a: float = lerpf(base, 1.45, _blink)
+	var a: float = lerpf(base, LID_SHUT, _blink) - LID_CAP
 	skeleton.set_bone_pose_rotation(_lid_bone, _lid_rest * Quaternion(Vector3.RIGHT, a))
+
+## A blink: shuts quickly, stays shut for a moment, opens a little slower.
+static func blink_amount(t: float) -> float:
+	if t < 0.06:
+		return smoothstep(0.0, 0.06, t)
+	if t < 0.1:
+		return 1.0
+	return 1.0 - smoothstep(0.1, 0.26, t)
 
 func _process(dt: float) -> void:
 	_blink_t -= dt
 	if _blink_t <= 0.0:
 		_blink_t = randf_range(2.2, 5.5)
-		_blink = 1.0
-	_blink = maxf(0.0, _blink - dt * 7.0)
+		_blink_age = 0.0
+	_blink_age += dt
+	_blink = blink_amount(_blink_age)
 	_apply_lid()

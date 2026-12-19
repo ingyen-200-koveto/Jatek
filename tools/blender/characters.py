@@ -51,13 +51,23 @@ def front_y(z, x=0.0, off=0.0):
     return -r * FLAT * math.sqrt(k)
 
 
+# eyes: centres 2.2 cm inside the face. The eyelid is a shell just outside the eyeball and
+# the "lid" bone turns it about the line through both eye centres, so it never cuts the eye.
+EYE_X, EYE_Z = 0.088, 1.05
+EYE_Y = front_y(EYE_Z, EYE_X) + 0.022
+EYE_R = 0.058          # eyeball
+LID_R = 0.0635         # eyelid shell: clears the pupil and the highlight on the eyeball
+LID_CAP = 0.3          # the shell reaches this far (radians) below the equator, so it wraps the
+                       # corners of a shut eye; the game turns the bone back by the same amount
+
+
 # --- skeleton -----------------------------------------------------------------------------
 BONES = {
     # name: (head, tail, parent)
     "hips": ((0, 0, 0.36), (0, 0, 0.52), None),
     "spine": ((0, 0, 0.52), (0, 0, 0.80), "hips"),
     "head": ((0, 0, 0.80), (0, 0, 1.30), "spine"),
-    "lid": ((0, -0.18, 1.05), (0, -0.18, 1.12), "head"),
+    "lid": ((0, EYE_Y, EYE_Z), (0, EYE_Y, EYE_Z + 0.07), "head"),
     "upper_arm.L": ((0.225, 0, 0.74), (0.30, 0.0, 0.55), "spine"),
     "forearm.L": ((0.30, 0.0, 0.55), (0.325, -0.02, 0.40), "upper_arm.L"),
     "hand.L": ((0.325, -0.02, 0.40), (0.33, -0.03, 0.32), "forearm.L"),
@@ -375,28 +385,32 @@ def build_body():
     for sx in (1, -1):
         ec = eye_centre(sx)
         rows = []
-        for j in range(9):
-            el = math.pi / 2 * j / 8          # 0 = equator, pi/2 = top
+        for j in range(10):
+            el = -LID_CAP + (math.pi / 2 + LID_CAP) * j / 9      # from below the equator to the top
             row = []
             for i in range(25):
                 az = TAU * i / 24
                 d = Vector((math.cos(el) * math.sin(az), -math.cos(el) * math.cos(az), math.sin(el)))
-                row.append(ec + d * 0.0625)
+                row.append(ec + d * LID_R)
             rows.append(row)
         lid.add_grid(rows, WHITE, "lid", flip=True)
         # a thin rim on the lower edge reads as a lash line
-        torus(lid, ec, 0.0625, 0.0045, (0.08, 0.05, 0.05), "lid", tint=False, seg=24, sides=6,
+        torus(lid, ec + Vector((0, 0, -LID_R * math.sin(LID_CAP))), LID_R * math.cos(LID_CAP), 0.0045,
+              (0.08, 0.05, 0.05), "lid", tint=False, seg=24, sides=6,
               rot=Matrix.Identity(3), arc=math.pi * 1.0, a0=math.pi)
     # eyes (fixed colours)
     eyes = new("eyes")
     for sx in (1, -1):
         ec = eye_centre(sx)
-        ellipsoid(eyes, ec, (0.058, 0.058, 0.058), EYE_WHITE, "head", tint=False, seg=18, rings=12)
+        ellipsoid(eyes, ec, (EYE_R, EYE_R, EYE_R), EYE_WHITE, "head", tint=False, seg=24, rings=16)
+        # pupil and highlight are thin lenses on the eyeball (they stay under the eyelid shell)
         d = Vector((-sx * 0.1, -1.0, 0.0)).normalized()
-        pc = ec + d * 0.052
+        pc = ec + d * 0.0535
         rot = Matrix.Rotation(math.atan2(d.x, -d.y), 3, 'Z')
-        ellipsoid(eyes, pc, (0.021, 0.012, 0.025), PUPIL, "head", tint=False, seg=12, rings=8, rot=rot)
-        ellipsoid(eyes, pc + Vector((0.007, -0.011, 0.01)), (0.0065, 0.004, 0.0065), WHITE, "head", tint=False, seg=8, rings=6)
+        ellipsoid(eyes, pc, (0.021, 0.0065, 0.025), PUPIL, "head", tint=False, seg=14, rings=8, rot=rot)
+        h = (d * 0.052 + Vector((0.007, -0.004, 0.012))).normalized()
+        hrot = Matrix.Rotation(math.atan2(h.x, -h.y), 3, 'Z') @ Matrix.Rotation(-math.asin(h.z), 3, 'X')
+        ellipsoid(eyes, ec + h * 0.0603, (0.0062, 0.0016, 0.0062), WHITE, "head", tint=False, seg=8, rings=6, rot=hrot)
     # headlamp: strap, housing and a separate lens the game lights up
     lamp = new("headlamp")
     zb = 1.205
@@ -412,9 +426,7 @@ def build_body():
 
 
 def eye_centre(sx):
-    z = 1.05
-    x = sx * 0.088
-    return Vector((x, front_y(z, x) + 0.022, z))
+    return Vector((sx * EYE_X, EYE_Y, EYE_Z))
 
 
 # --- faces --------------------------------------------------------------------------------
