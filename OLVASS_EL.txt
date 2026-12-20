@@ -114,7 +114,8 @@ CSIGABÁZIS
    fúrnak, szikra repül, aztán lerepül a ponyva, és ott áll a busz dudálva.
    Bent: vezetőfülke, konyha, étkezőasztal a naplóval, ágy, 4 terrárium a
    pulton és 6 hely az akváriumban. Be lehet menni, körbe lehet járni.
- * A főmenüben a "Bázis" gombbal egyből hazamehettek.
+ * Ház: a főmenüben a "Ház" gombbal egyből otthon vagy, és rögtön sétálhatsz
+   (nem kell a "Séta" gombot nyomni). Esc: a bázis panelje (napló, kert...).
  * Séta: a bázison a "Séta" gombbal felállsz a csapatpanelről, és körbe-
    sétálhatsz. A lakókocsiba be is mehetsz (lépcső, nyitott ajtó): bent pad,
    kis konyha, napló, a terráriumok a pult fölött. E-vel a dolgokon (térkép-
@@ -137,8 +138,9 @@ a jobb eszközzel gyorsabban hajolsz le és gyorsabban veszed fel a csigát.
 
 A SZARVAS
 ---------
-Éjjel egy őz vagy szarvasbak is kijön az erdőszélről. Nem a csiga kell neki,
-hanem a vödröd! Annak lopakodik a háta mögé, akinél a legtöbb csiga van, és
+Éjjel egy őz vagy szarvasbak is kijön az erdőszélről. Csak ott jön elő, ahol
+csigát szedtek (erdőszél, bükkös, mocsár): a bázison és a pincében nincs.
+Nem a csiga kell neki, hanem a vödröd! Annak lopakodik a háta mögé, akinél a legtöbb csiga van, és
 aki messze jár a furgontól.
  * Ha reccsenést hallasz magad mögött, fordulj meg, és világíts rá: a fénytől
    megdermed, aztán elszalad.

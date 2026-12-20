@@ -321,7 +321,7 @@ const TXT := {
 	"connect": ["Csatlakozás", "Connect"],
 	"connecting": ["Csatlakozás…", "Connecting…"],
 	"conn_failed": ["Nem sikerült csatlakozni. Jó a cím, és fut a csapat?", "Couldn't connect. Is the address right and the team open?"],
-	"menu_home": ["Bázis", "Base"],
+	"menu_home": ["Ház", "Home"],
 	"prompt_scoop": ["[{interact}] Kanalazás", "[{interact}] Scoop them up"],
 	"copy": ["Másolás", "Copy"],
 	"copied": ["Kimásolva!", "Copied!"],

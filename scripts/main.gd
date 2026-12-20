@@ -2114,6 +2114,12 @@ func _test_hooks() -> void:
 					best = sn
 		if best:
 			Net.to_all("held", [best.id, Net.me()])
+	if _args.has("press_home"):
+		# test: press the main menu's Home button, then say where we ended up
+		if mode == Mode.MENU and _frames == int(_args.press_home):
+			ui.go_home.emit()
+		if _frames == int(_args.press_home) + 150:
+			print("[home] mode=%d roam=%s screen=%s map=%s" % [mode, _roam, ui.screen, world.map_id])
 	if _args.has("walk_hold") and mode == Mode.PLAY:
 		# test: keep walking forward and say what happens while a snail sits in the palm
 		Input.action_press("move_forward")
