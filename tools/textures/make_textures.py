@@ -667,10 +667,179 @@ def _paste_leaf(ca, cm, chh, centre, ang, L, kind, r, c):
     chh[ys, xs] = np.maximum(chh[ys, xs] * (1 - m), (0.5 + lh[py, px] * 0.5) * m)
 
 
+# --- materials for the things people made: neutral detail maps, tinted in the game ------------------
+# These come out near grey (about 0.5 linear on average) so one map serves many colours: the game
+# multiplies them by the colour each prop already had.
+
+
+def neutral(alb, target=0.5):
+    lum = alb.mean(axis=-1, keepdims=True)
+    return np.clip(alb / max(float(lum.mean()), 1e-4) * target, 0, 1)
+
+
+def make_wood_planks(n=1024):
+    """Weathered boards across the tile: grain, knots, end joints, gaps, nail heads, grey sun-bleach."""
+    r = np.random.default_rng(201)
+    boards = 8
+    bh = n // boards
+    yy, xx = np.mgrid[0:n, 0:n].astype(np.float64)
+    board = (yy // bh).astype(int)
+    vb = (yy % bh) / bh
+    # each board shifted so the grain does not line up, and cut once somewhere along its length
+    shift = r.integers(0, n, boards)[board]
+    cut = r.integers(0, n, boards)[board]
+    xs = (xx + shift) % n
+    grain = fbm(n, 3.2, 202, sx=10.0)
+    grain = np.take_along_axis(grain, xs.astype(int), axis=1)
+    rings = np.sin((grain * 26.0 + vb * 1.5) * np.pi) * 0.5 + 0.5
+    rings = rings ** 1.6
+    fine = fbm(n, 1.3, 203, sx=25.0, lo=4)
+    fine = np.take_along_axis(fine, xs.astype(int), axis=1)
+    tone = (r.uniform(0.75, 1.2, boards))[board]
+    v = (0.5 + 0.32 * (1 - rings) + 0.18 * fine) * tone
+    # knots: dark ellipses the grain flows round
+    for _ in range(10):
+        cx, cy = r.integers(0, n), r.integers(0, n)
+        rad = r.uniform(6, 14)
+        d = np.hypot(((xx - cx + n / 2) % n - n / 2) / 2.2, (yy - cy + n / 2) % n - n / 2)
+        k = np.exp(-(d / rad) ** 2)
+        v = v * (1 - 0.55 * k) + 0.15 * np.exp(-(d / (rad * 0.45)) ** 2)
+    gap = (np.minimum(vb, 1 - vb) * bh < 2.2)
+    joint = (np.abs(((xx - cut) + n / 2) % n - n / 2) < 1.5)
+    edge = smooth(0, 6, np.minimum(vb, 1 - vb) * bh)
+    v = v * (0.75 + 0.25 * edge)
+    v[gap | joint] *= 0.18
+    h = 0.5 + 0.25 * rings * 0.3 + 0.2 * fine - 0.6 * (gap | joint) + 0.1 * edge
+    # nail heads near the ends of each board
+    for b in range(boards):
+        for nx in (cut[b * bh] + 18, cut[b * bh] - 18):
+            for ny in (b * bh + bh * 0.3, b * bh + bh * 0.7):
+                d = np.hypot(((xx - nx + n / 2) % n - n / 2), (yy - ny + n / 2) % n - n / 2)
+                k = smooth(4.0, 2.5, d)
+                v = v * (1 - k) + 0.22 * k
+                h = h + k * 0.15
+    weather = smooth(0.4, 0.8, fbm(n, 2.0, 204))
+    alb = np.stack([v * 1.06, v * 0.98, v * 0.9], axis=-1)
+    alb = mixc(alb, np.stack([v, v, v], axis=-1) * 1.05, weather * 0.5)
+    rough = 0.72 + 0.2 * weather - 0.1 * rings * 0.3
+    save("wood_planks", neutral(alb), rough, norm01(h), strength=6.0)
+
+
+def make_wood_fine(n=512):
+    """Planed timber for furniture and panelling: fine straight grain, a faint figure, no gaps."""
+    grain = fbm(n, 3.2, 211, sx=10.0)
+    fine = fbm(n, 1.3, 212, sx=25.0, lo=4)
+    rings = (np.sin(grain * 30.0 * np.pi) * 0.5 + 0.5) ** 1.6
+    v = 0.55 + 0.25 * (1 - rings) + 0.2 * fine
+    alb = np.stack([v * 1.05, v * 0.98, v * 0.9], axis=-1)
+    save("wood_fine", neutral(alb), 0.5 + 0.15 * fine, rings * 0.3 + fine * 0.7, strength=2.0)
+
+
+def make_paint(n=512):
+    """Old enamel paint on sheet metal: orange peel, fine scratches, small chips, specks of dirt."""
+    peel = fbm(n, 1.0, 221, lo=40)
+    r = np.random.default_rng(222)
+    v = np.full((n, n), 0.82) + (fbm(n, 2.2, 223) - 0.5) * 0.08
+    h = peel * 0.3
+    rough = 0.35 + 0.15 * fbm(n, 2.0, 224)
+    yy, xx = np.mgrid[0:n, 0:n].astype(np.float64)
+    for _ in range(60):
+        L = r.uniform(20, 90)
+        a = r.uniform(0, np.pi)
+        S = int(L + 6)
+        py, px = np.mgrid[0:S, 0:S].astype(np.float64) - S / 2
+        u = px * math.cos(a) + py * math.sin(a)
+        w = -px * math.sin(a) + py * math.cos(a)
+        m = np.clip(0.8 - np.abs(w), 0, 1) * (np.abs(u) < L / 2) * r.uniform(0.2, 0.5)
+        x0, y0 = r.integers(0, n, 2)
+        wrap_add(v, -m * 0.25, x0, y0, "add")
+        wrap_add(h, -m * 0.2, x0, y0, "add")
+        wrap_add(rough, m * 0.3, x0, y0, "add")
+    chips = smooth(0.86, 0.89, fbm(n, 1.7, 225))
+    v = v * (1 - 0.65 * chips)
+    h = h - chips * 0.3
+    rough = rough + chips * 0.35
+    dirt = smooth(0.6, 0.9, fbm(n, 1.4, 226))
+    v = v * (1 - 0.25 * dirt)
+    alb = np.stack([v, v * 0.995, v * 0.98], axis=-1)
+    save("paint", np.clip(alb, 0, 1), np.clip(rough, 0, 1), norm01(h), strength=2.5)
+
+
+def make_metal(n=512):
+    """Galvanised steel: zinc spangle, a dull sheen, grey-white bloom."""
+    f1, f2, cid = worley(n, 180, 231, jitter=warp(n, 8, 232))
+    tone = np.random.default_rng(233).uniform(0.75, 1.1, 180)[cid]
+    v = 0.6 * tone + 0.1 * fbm(n, 2.0, 234)
+    v = v * (0.92 + 0.08 * smooth(0, 3, f2 - f1))
+    bloom = smooth(0.6, 0.85, fbm(n, 2.2, 235))
+    v = v + bloom * 0.15
+    alb = np.stack([v, v * 1.0, v * 1.02], axis=-1)
+    rough = 0.35 + 0.25 * (1 - tone) + 0.3 * bloom
+    save("metal", np.clip(alb, 0, 1), np.clip(rough, 0, 1), smooth(0, 3, f2 - f1) * 0.3 + tone * 0.2, strength=1.5)
+
+
+def make_rust(n=512):
+    """Rusty steel, in its own colours: orange-brown scale over dark iron, flaking."""
+    a = fbm(n, 2.0, 241)
+    b = fbm(n, 1.0, 242, lo=30)
+    scale = smooth(0.35, 0.65, a)
+    alb = mixc(col(0.05, 0.035, 0.03), col(0.3, 0.12, 0.04), scale)
+    alb = mixc(alb, col(0.45, 0.2, 0.06), smooth(0.6, 0.8, b) * scale)
+    h = a * 0.6 + b * 0.4
+    save("rust", alb, 0.8 + 0.15 * b, h, strength=6.0)
+
+
+def make_fabric(n=512):
+    """Plain woven cloth: warp and weft over and under, with slubs and a little fuzz."""
+    yy, xx = np.mgrid[0:n, 0:n].astype(np.float64)
+    p = 8.0
+    wx = np.sin(xx / p * np.pi) ** 2
+    wy = np.sin(yy / p * np.pi) ** 2
+    over = ((xx // p + yy // p) % 2).astype(bool)
+    h = np.where(over, wx * 0.6 + wy * 0.2, wy * 0.6 + wx * 0.2)
+    slub = fbm(n, 1.2, 251, sx=6.0) * 0.5 + fbm(n, 1.2, 252, sy=6.0) * 0.5
+    v = 0.55 + 0.3 * h + 0.15 * slub
+    alb = np.stack([v, v, v], axis=-1)
+    save("fabric", neutral(alb, 0.55), 0.9 + 0.05 * slub, h, strength=3.0)
+
+
+def make_terracotta(n=512):
+    a = fbm(n, 2.2, 261)
+    b = fbm(n, 0.8, 262, lo=40)
+    alb = mixc(col(0.38, 0.13, 0.06), col(0.52, 0.22, 0.1), a)
+    salt = smooth(0.65, 0.85, fbm(n, 1.8, 263))
+    alb = mixc(alb, col(0.55, 0.5, 0.42), salt * 0.5)
+    save("terracotta", alb, 0.85 + 0.1 * b, a * 0.5 + b * 0.5, strength=3.0)
+
+
+def make_vinyl(n=512):
+    """Caravan floor: worn 1970s vinyl, cream and moss squares set on the diagonal, scuffed."""
+    yy, xx = np.mgrid[0:n, 0:n].astype(np.float64)
+    u = (xx + yy) / n * 4
+    v = (xx - yy) / n * 4
+    chk = ((np.floor(u) + np.floor(v)) % 2).astype(bool)
+    alb = np.where(chk[..., None], col(0.62, 0.56, 0.42), col(0.17, 0.22, 0.12))
+    line = (np.minimum(u % 1, 1 - u % 1) < 0.006) | (np.minimum(v % 1, 1 - v % 1) < 0.006)
+    alb[line] *= 0.5
+    wear = fbm(n, 1.8, 271)
+    scuff = smooth(0.55, 0.85, fbm(n, 1.0, 272, lo=20))
+    alb = alb * (0.85 + 0.25 * wear[..., None]) * (1 - 0.25 * scuff[..., None])
+    save("vinyl", alb, 0.4 + 0.3 * scuff, wear * 0.3 - line * 0.5, strength=2.0)
+
+
+def make_rubber(n=256):
+    a = fbm(n, 1.0, 281, lo=20)
+    v = 0.5 + 0.2 * a
+    alb = np.stack([v, v, v], axis=-1)
+    save("rubber", alb, 0.85 + 0.1 * a, a, strength=1.5)
+
+
 JOBS = {
     "litter": make_litter, "mud": make_mud, "grass": make_grass, "road": make_road, "moss": make_moss,
     "bark_furrowed": make_bark_furrowed, "bark_smooth": make_bark_smooth, "bark_fissured": make_bark_fissured,
     "leaves": make_leaves,
+    "wood_planks": make_wood_planks, "wood_fine": make_wood_fine, "paint": make_paint, "metal": make_metal,
+    "rust": make_rust, "fabric": make_fabric, "terracotta": make_terracotta, "vinyl": make_vinyl, "rubber": make_rubber,
 }
 
 if __name__ == "__main__":

@@ -21,6 +21,67 @@ static func std(color: Color, rough := 0.5, metal := 0.0, emi := Color.BLACK, em
 	_cache[key] = m
 	return m
 
+## How bright each hand-made map is on average (linear), so tex() can hit a prop's old colour.
+const TEX_MEAN := {"wood_planks": 0.5, "wood_fine": 0.5, "paint": 0.78, "metal": 0.62, "fabric": 0.55, "rubber": 0.5}
+
+## A textured material (shaders/surface.gdshader) with the colour a prop had before: the map
+## supplies the grain, paint, weave or rust; color sets the overall tint. Maps not in TEX_MEAN
+## (rust, terracotta, vinyl) keep their own colours and are only multiplied by color.
+static func tex(map: String, color := Color.WHITE, tiles := 1.0, rough := 1.0, metal := 0.0, outdoor := 1.0, vcol := false) -> ShaderMaterial:
+	var key := "tex|%s|%s|%s|%s|%s|%s|%s" % [map, color.to_html(), tiles, rough, metal, outdoor, vcol]
+	if _cache.has(key):
+		return _cache[key]
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/surface.gdshader")
+	m.set_shader_parameter("col_tex", load("res://assets/textures/%s_col.png" % map))
+	m.set_shader_parameter("nrm_tex", load("res://assets/textures/%s_nrm.png" % map))
+	var lin := color.srgb_to_linear()
+	if TEX_MEAN.has(map):
+		lin = lin * (1.0 / float(TEX_MEAN[map]))
+	m.set_shader_parameter("tint", lin.linear_to_srgb())
+	m.set_shader_parameter("tiles", tiles)
+	m.set_shader_parameter("rough_mul", rough)
+	m.set_shader_parameter("metal", metal)
+	m.set_shader_parameter("outdoor", outdoor)
+	m.set_shader_parameter("use_vertex_color", vcol)
+	m.set_meta("surface", true)
+	_cache[key] = m
+	return m
+
+## Indoor version of tex(): rain doesn't darken it.
+static func tex_in(map: String, color := Color.WHITE, tiles := 1.0, rough := 1.0, metal := 0.0) -> ShaderMaterial:
+	return tex(map, color, tiles, rough, metal, 0.0)
+
+const PROPS := "res://assets/props/props.glb"
+static var _props := {}
+
+## A mesh from tools/blender/props.py: tyre, rim, gas_bottle, gas_valve, pot, pot_soil, geranium.
+static func prop(part: String) -> Mesh:
+	if _props.is_empty():
+		var scene: PackedScene = load(PROPS)
+		var root := scene.instantiate()
+		for n in root.find_children("*", "MeshInstance3D", true, false):
+			_props[String(n.name)] = (n as MeshInstance3D).mesh
+		root.free()
+	return _props.get(part)
+
+## Sets which way a textured object's grain runs (0 x, 1 y, 2 z).
+static func grain(mi: MeshInstance3D, axis: int) -> MeshInstance3D:
+	mi.set_instance_shader_parameter("grain_axis", axis)
+	return mi
+
+## Turns the grain of a textured material along a box's longest side.
+static func _grain(mi: MeshInstance3D, size: Vector3) -> void:
+	var mat := mi.material_override
+	if mat == null or not mat.has_meta("surface"):
+		return
+	var axis := 0
+	if size.y > size.x and size.y >= size.z:
+		axis = 1
+	elif size.z > size.x and size.z > size.y:
+		axis = 2
+	mi.set_instance_shader_parameter("grain_axis", axis)
+
 ## Vertex-coloured material (used by merged meshes).
 static func vc(rough := 0.7, metal := 0.0, double_sided := false) -> StandardMaterial3D:
 	var key := "vc|%s|%s|%s" % [rough, metal, double_sided]
@@ -58,11 +119,15 @@ static func mi(mesh: Mesh, mat: Material, pos := Vector3.ZERO, rot := Vector3.ZE
 static func box(size: Vector3, mat: Material, pos := Vector3.ZERO, rot := Vector3.ZERO) -> MeshInstance3D:
 	var b := BoxMesh.new()
 	b.size = size
-	return mi(b, mat, pos, rot)
+	var m := mi(b, mat, pos, rot)
+	_grain(m, size)
+	return m
 
 ## A box with rounded edges and corners (radius r): pressed metal, plastic, cushions.
 static func rbox(size: Vector3, r: float, mat: Material, pos := Vector3.ZERO, rot := Vector3.ZERO) -> MeshInstance3D:
-	return mi(rounded_box(size, r), mat, pos, rot)
+	var m := mi(rounded_box(size, r), mat, pos, rot)
+	_grain(m, size)
+	return m
 
 static func rounded_box(size: Vector3, r: float) -> ArrayMesh:
 	var key := "rbox|%s|%s" % [size, r]
@@ -128,7 +193,9 @@ static func cyl(top: float, bottom: float, h: float, mat: Material, pos := Vecto
 	c.height = h
 	c.radial_segments = seg
 	c.rings = 1
-	return mi(c, mat, pos, rot)
+	var m := mi(c, mat, pos, rot)
+	_grain(m, Vector3(0.0, 1.0, 0.0))
+	return m
 
 static func sphere(r: float, mat: Material, pos := Vector3.ZERO, seg := 16) -> MeshInstance3D:
 	var s := SphereMesh.new()
