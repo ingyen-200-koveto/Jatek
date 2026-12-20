@@ -438,6 +438,11 @@ func _canopy(world: World) -> void:
 	var z1 := 1.15          # the back, by the van
 	var h0 := 2.12
 	var h1 := 2.32
+	# no rain under the canvas
+	var dry := GPUParticlesCollisionBox3D.new()
+	dry.size = Vector3(x1 - x0 + 0.2, h0 - 0.05, z1 - z0 + 0.2)
+	dry.position = Vector3(0, dry.size.y * 0.5, (z0 + z1) * 0.5)
+	root.add_child(dry)
 	var cloth := StandardMaterial3D.new()
 	cloth.albedo_texture = _stripe_tex()
 	cloth.cull_mode = BaseMaterial3D.CULL_DISABLED

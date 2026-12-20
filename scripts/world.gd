@@ -1393,6 +1393,16 @@ func snail_spot_beside(r: RandomNumberGenerator, c: Vector3, rmin: float, rmax: 
 
 # --- effects: rain, slime trails, splats, fireflies ------------------------------------------
 
+## Keeps the rain out from under a roof: a particle collider filling the covered space.
+## `bottom` is the floor in world space, `size` the covered box, turned by `yaw`.
+func shelter(bottom: Vector3, size: Vector3, yaw := 0.0) -> void:
+	var c := GPUParticlesCollisionBox3D.new()
+	c.size = size
+	c.position = bottom + Vector3(0, size.y * 0.5, 0)
+	c.rotation.y = yaw
+	add_child(c)
+
+
 func _effects() -> void:
 	rain_fx = GPUParticles3D.new()
 	rain_fx.amount = 7000
@@ -1409,6 +1419,9 @@ func _effects() -> void:
 	pm.initial_velocity_max = 14.0
 	pm.gravity = Vector3(0, -4, 0)
 	pm.particle_flag_align_y = true
+	# drops vanish when they hit a roof (see shelter())
+	pm.collision_mode = ParticleProcessMaterial.COLLISION_HIDE_ON_CONTACT
+	pm.collision_use_scale = false
 	rain_fx.process_material = pm
 	var q := QuadMesh.new()
 	q.size = Vector2(0.012, 0.45)

@@ -230,6 +230,7 @@ func _shed() -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = 31
 	var front := SHED_D * 0.5
+	shelter(Vector3(0, gy, SHED_Z + 0.1), Vector3(SHED_W + 0.6, 2.8, SHED_D + 0.6))
 	# floor of planks, a little above the ground
 	root.add_child(MeshLib.grain(MeshLib.box(Vector3(SHED_W, 0.12, SHED_D), MeshLib.tex("wood_planks", Color(0.34, 0.27, 0.19), 0.85), Vector3(0, 0.06, 0)), 0))
 	# back and side walls: vertical boards on a dark backing
@@ -856,6 +857,7 @@ func _caravan() -> void:
 	root.position = Vector3(CARAVAN.x, gy, CARAVAN.z)
 	root.rotation.y = CV_YAW
 	add_child(root)
+	shelter(root.position, Vector3(CV_L + 0.1, CV_BOTTOM + CV_H + 0.05, CV_W + 0.1), CV_YAW)
 	var hw := CV_W * 0.5
 	var shell := MeshLib.mi(_caravan_shell(), _shell_mat(), Vector3(0, CV_BOTTOM, 0))
 	root.add_child(shell)

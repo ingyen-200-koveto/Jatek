@@ -71,6 +71,7 @@ var _eye := EYE
 var _sens := 0.0022
 var _wave_cd := 0.0
 var _hint_t := 0.0
+var _wall_k := 0.0                     # 0..1: how close a wall is in front (the gear pulls in so it doesn't go through)
 var slip_t := -1.0                     # >= 0 while we lie in the mud after slipping (seconds into it)
 var _slip_cd := 0.0
 var _slip_v := Vector3.ZERO
@@ -582,11 +583,24 @@ func _update_view(dt: float) -> void:
 	# the container swings a little as we walk and dips when crouching
 	var sway := Vector3(sin(_bob * 0.5) * 0.015, -absf(sin(_bob)) * 0.02, 0) * moving
 	var low := 0.06 if crouching else 0.0
+	# up against a wall, the bucket and the tool come in close and drop a little instead of going through it
+	var want_k := 0.0
+	if is_inside_tree():
+		var eye := camera.global_position
+		var fwd := Vector3(-sin(yaw), 0, -cos(yaw))
+		var q := PhysicsRayQueryParameters3D.create(eye + Vector3(0, -0.15, 0), eye + Vector3(0, -0.15, 0) + fwd * 0.95, 1)
+		q.exclude = [get_rid()]
+		var hit := get_world_3d().direct_space_state.intersect_ray(q)
+		if not hit.is_empty():
+			var d := (hit.position as Vector3).distance_to(eye + Vector3(0, -0.15, 0))
+			want_k = clampf((0.9 - d) / 0.55, 0.0, 1.0)
+	_wall_k = move_toward(_wall_k, want_k, dt * 4.0)
+	var pull := Vector3(0, -0.2, 0.3) * (_wall_k * _wall_k * (3.0 - 2.0 * _wall_k))
 	if _cont:
-		_carry(dt, sway + Vector3(0, -low, 0))
+		_carry(dt, sway + Vector3(0, -low, 0) + pull)
 	if _tool:
 		_tool.visible = not inspecting()
-		var off := Vector3(-sway.x, sway.y * 0.6 - low, 0)
+		var off := Vector3(-sway.x, sway.y * 0.6 - low, 0) + pull
 		var rx := 0.0
 		if _tool_t >= 0.0:
 			_tool_t += dt

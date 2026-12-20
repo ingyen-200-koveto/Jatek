@@ -701,6 +701,8 @@ func _process(dt: float) -> void:
 	if mode == Mode.MENU or mode == Mode.LOBBY:
 		if mode == Mode.LOBBY:
 			_lobby_walk(dt)
+			if _roam:
+				_keep_apart()
 		if not _roam:
 			_menu_camera(dt)
 		if hog:
@@ -721,6 +723,7 @@ func _process(dt: float) -> void:
 		rain = r
 		world.set_rain(rain)
 	world.follow(player.camera.global_position)
+	_keep_apart()
 	var pos: Array = [player.global_position]
 	for rp in remotes.values():
 		pos.append((rp as Node3D).global_position)
@@ -1374,6 +1377,21 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 			ui.fill_shop()
 			ui.refresh_lobby()
 			Game.play("coin", -4.0)
+
+## Pickers don't walk through each other: we step aside from anyone closer than a shoulder width.
+## (Each computer moves only its own picker, so two of them part evenly.)
+func _keep_apart() -> void:
+	for rp in remotes.values():
+		var n := rp as Node3D
+		if n == null or not n.visible:
+			continue
+		var d := Vector2(player.position.x - n.position.x, player.position.z - n.position.z)
+		var l := d.length()
+		if l < 0.52:
+			var dir := d / l if l > 0.01 else Vector2(1, 0).rotated(float(Net.me() % 7))
+			# step out by collision, so it never shoves us into a wall
+			var push := dir * (0.52 - l)
+			player.move_and_collide(Vector3(push.x, 0, push.y))
 
 ## What the buyer says as the scale settles.
 func _quip(kg: float, squashed: int) -> String:
