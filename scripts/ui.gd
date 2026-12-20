@@ -201,6 +201,38 @@ func _fonts() -> void:
 	theme_res.set_stylebox("slider", "HSlider", slider)
 	theme_res.set_stylebox("grabber_area", "HSlider", _sb(ACCENT, 6, 0, 4))
 	theme_res.set_stylebox("grabber_area_highlight", "HSlider", _sb(ACCENT.lightened(0.15), 6, 0, 4))
+	# on/off switches: a pill in the accent colour with the knob to the right, grey with it left
+	var on_tex := _toggle_tex(true)
+	var off_tex := _toggle_tex(false)
+	for k in ["checked", "checked_mirrored", "checked_disabled", "checked_disabled_mirrored"]:
+		theme_res.set_icon(k, "CheckButton", on_tex)
+	for k in ["unchecked", "unchecked_mirrored", "unchecked_disabled", "unchecked_disabled_mirrored"]:
+		theme_res.set_icon(k, "CheckButton", off_tex)
+	for k in ["normal", "pressed", "hover", "hover_pressed", "disabled"]:
+		theme_res.set_stylebox(k, "CheckButton", StyleBoxEmpty.new())
+	theme_res.set_stylebox("focus", "CheckButton", focus)
+
+## A switch drawn at four times its size and scaled down, so its edges are smooth.
+func _toggle_tex(on: bool) -> ImageTexture:
+	var k := 4
+	var w := 60 * k
+	var h := 32 * k
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	var track := ACCENT if on else Color(1, 1, 1, 0.22)
+	var r := h * 0.5
+	var knob_c := Vector2(w - r, r) if on else Vector2(r, r)
+	for y in h:
+		for x in w:
+			var p := Vector2(x + 0.5, y + 0.5)
+			var cx := clampf(p.x, r, w - r)
+			var col := Color(0, 0, 0, 0)
+			if p.distance_to(Vector2(cx, r)) <= r:
+				col = track
+			if p.distance_to(knob_c) <= r - 4.0 * k:
+				col = Color(1, 1, 1) if on else Color(0.9, 0.9, 0.86)
+			img.set_pixel(x, y, col)
+	img.resize(60, 32, Image.INTERPOLATE_LANCZOS)
+	return ImageTexture.create_from_image(img)
 
 func _sb(c: Color, r := 12, pad := 14, vpad := -1) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
@@ -1187,6 +1219,7 @@ func _build_settings() -> void:
 	grid.add_child(vo)
 	grid.add_child(_label(Game.t("fullscreen"), 24))
 	var fs := CheckButton.new()
+	fs.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	fs.button_pressed = bool(Game.settings.fullscreen)
 	fs.toggled.connect(func(on):
 		Game.settings.fullscreen = on
