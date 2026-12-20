@@ -149,6 +149,9 @@ func _ready() -> void:
 		get_tree().create_timer(float(_args.trade_at)).timeout.connect(func():
 			Game.vehicle = 1
 			Game.base_changed.emit())
+	if _args.has("buy_at"):
+		# test runs: --buy_at=secs --buy=id buys it through the host, as the shop button does
+		get_tree().create_timer(float(_args.buy_at)).timeout.connect(func(): Net.to_host("buy", String(_args.get("buy", "bus"))))
 	if _args.has("map"):
 		Game.map = String(_args.map)
 		if not Game.maps.has(Game.map):
@@ -2087,9 +2090,7 @@ func _test_hooks() -> void:
 		player.slip()
 	if _args.has("slip") and _frames == int(_args.slip) + 200:
 		print("[slip] bucket %d, snails %d, awards %s" % [player.bucket.size(), field.snails.size(), str(Game.tally)])
-	# test: --tab=story opens that base tab, --card=N shows notebook page N's card
-	if _args.has("tab") and mode == Mode.LOBBY and _frames == int(_args.get("tab_at", "30")):
-		ui.set_base_tab(String(_args.tab))
+	# test: --card=N shows notebook page N's card (--tab=story opens the tab, in _go_lobby)
 	if _args.has("card") and mode == Mode.LOBBY and _frames == int(_args.get("card_at", "40")):
 		ui.story_card(int(_args.card))
 	if _args.has("roam") and mode == Mode.LOBBY and not _roam and _frames > 20:

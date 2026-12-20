@@ -2890,6 +2890,7 @@ func _burst(at: Vector3, kind: String) -> void:
 ## the size of a bus and is whipped off: the Csigabusz, with a toot of its horn.
 func _trade_up() -> void:
 	_veh_busy = true
+	print("[bus] trading the caravan for the bus")
 	vehicle_show.emit("start")
 	var gy := ground_y(BUS_AT.x, BUS_AT.z)
 	var small := Vector3(CV_L + 0.5, CV_BOTTOM + CV_H + 0.3, CV_W + 0.5)
@@ -2967,4 +2968,5 @@ func _trade_up() -> void:
 		return
 	await get_tree().create_timer(1.2, false).timeout
 	_veh_busy = false
+	print("[bus] here")
 	vehicle_show.emit("done")
