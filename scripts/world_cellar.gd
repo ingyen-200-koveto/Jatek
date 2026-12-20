@@ -40,6 +40,7 @@ func _layout() -> void:
 	field_back = 11.8
 	buyer_style = "cellar"
 	hog_ok = false
+	deer_ok = false
 	outdoors = false
 	damp_min = 0.65
 	water_y = POOL_Y

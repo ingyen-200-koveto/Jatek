@@ -236,6 +236,10 @@ const TXT := {
 	"aw_crunch10_d": ["Lépj rá 10 csigára. Nem dicséret.", "Step on 10 snails. Not a compliment."],
 	"aw_hog3": ["Tüskés barátság", "Prickly friendship"],
 	"aw_hog3_d": ["Szúrjon meg a sün háromszor.", "Get pricked by the hedgehog three times."],
+	"aw_deer5": ["Reflektor", "Spotlight"],
+	"aw_deer5_d": ["Kapd rajta lámpával a szarvast ötször.", "Catch the deer in your lamp five times."],
+	"aw_deer_robbed": ["Hé, az az enyém!", "Hey, that's mine!"],
+	"aw_deer_robbed_d": ["Vigye el egy szarvas a vödrödet.", "Have a deer run off with your bucket."],
 	"aw_shroom10": ["Gombász", "Mushroom fan"],
 	"aw_shroom10_d": ["Egyél meg 10 gombát (csak a játékban!).", "Eat 10 mushrooms (in the game only!)."],
 	"aw_wave50": ["Integetős", "The waver"],
@@ -258,6 +262,41 @@ const TXT := {
 	"tip_10": ["A gombát csak a játékban edd meg. Komolyan.", "Only eat the mushrooms in the game. Seriously."],
 	"tip_11": ["Integetni ingyen van, és a csapat is jobban szed tőle. Állítólag.", "Waving is free, and the team picks faster for it. Reportedly."],
 	"tip_12": ["Egy csiga óránként ötven métert is megtesz, ha nagyon siet.", "A snail can cover fifty metres an hour if it's in a real hurry."],
+	"tip_13": ["A szarvas nem lop. Csak kölcsönveszi a vödröt, és elfelejti visszahozni.", "The deer doesn't steal. It borrows your bucket and forgets to bring it back."],
+	"tip_14": ["Reccsent valami mögötted? Fordulj meg. Most.", "Did a twig snap behind you? Turn round. Now."],
+	"rush_t": ["Csigaroham!", "Snail rush!"],
+	"rush_d": ["Leszakadt az ég – most mind előjönnek. Szedd, amíg tart!", "The sky has opened – they're all coming out now. Pick while it lasts!"],
+	"cb_3": ["Szép!", "Nice!"],
+	"cb_5": ["Csigazápor!", "Snail shower!"],
+	"cb_8": ["Ez már művészet!", "That's art!"],
+	"cb_12": ["Megállíthatatlan!", "Unstoppable!"],
+	"cb_18": ["Csigaszörny!", "Snail monster!"],
+	"cb_25": ["A csigák rettegnek tőled!", "The snails fear you!"],
+	"t_titles": ["Az éjszaka díjai", "Tonight's titles"],
+	"tt_magnet": ["Csigamágnes", "Snail Magnet"],
+	"td_magnet": ["%s · %d csiga", "%s · %d snails"],
+	"tt_deer": ["A szarvas kedvence", "The Deer's Favourite"],
+	"td_deer": ["%s · %d× kirabolva", "%s · robbed %d×"],
+	"tt_crunch": ["Csigaroppantó", "Shell Cruncher"],
+	"td_crunch": ["%s · %d reccs", "%s · %d crunches"],
+	"tt_mud": ["Sárbirkózó", "Mud Wrestler"],
+	"td_mud": ["%s · %d× a sárban", "%s · %d× in the mud"],
+	"tt_storm": ["Villámkezű", "Lightning Hands"],
+	"td_storm": ["%s · %d csiga egy szuszra", "%s · %d snails in one go"],
+	"tt_gourmet": ["Gombaínyenc", "Mushroom Gourmet"],
+	"td_gourmet": ["%s · %d gomba", "%s · %d mushrooms"],
+	"tt_tourist": ["Turista", "The Tourist"],
+	"td_tourist": ["%s · %d csiga, de szép volt a séta", "%s · %d snails, but a lovely walk"],
+	"tt_hunter": ["Vödörvadász", "Bucket Hunter"],
+	"td_hunter": ["%s · %d vödör visszaszerezve", "%s · got %d buckets back"],
+	"tt_trader": ["Nagykereskedő", "Big Trader"],
+	"td_trader": ["%s · %s eladva", "%s · %s sold"],
+	"aw_combo10": ["Villámkéz", "Quick Hands"],
+	"aw_combo10_d": ["Szedj 10 csigát gyorsan egymás után.", "Pick 10 snails in a quick run."],
+	"aw_rush3": ["Viharvadász", "Storm Chaser"],
+	"aw_rush3_d": ["Élj túl 3 csigarohamot.", "Live through 3 snail rushes."],
+	"tip_15": ["Ha gyorsan szedsz egymás után, sorozatot kapsz. Ki bírja tovább?", "Pick quickly one after another to build a run. Who can keep it going longest?"],
+	"tip_16": ["Ha dörög és leszakad az ég, jön a csigaroham. Ilyenkor ne a furgonnál ácsorogj!", "When it thunders and the sky opens, a snail rush is coming. Don't hang about by the van then!"],
 	"safe_mode_t": ["Óvatos indulás", "Safe start"],
 	"safe_mode": ["Legutóbb nem zárult be rendesen a játék, ezért most alacsonyabb grafikával indult. A Beállításokban visszaállíthatod.",
 		"The game didn't close properly last time, so it started with lower graphics. You can change this in Settings."],
@@ -370,6 +409,25 @@ const TXT := {
 	"n_hog": ["Ő is csigára vadászik. Ha túl közel mész, összegömbölyödik.", "It is after the snails too. Get too close and it rolls into a ball."],
 	"n_hog_ate": ["A süni bekapott egy csigát az orrod előtt.", "The hedgehog snapped up a snail right in front of you."],
 	"n_hog_ouch": ["Au! Ez szúr.", "Ouch! Prickly."],
+	"n_deer_t": ["Szarvas a mező szélén!", "A deer at the edge of the field!"],
+	"n_deer": ["Nem a csiga kell neki, hanem a vödröd. Ha reccsenést hallasz, fordulj meg és világíts rá!", "It isn't after the snails. It's after your bucket. If you hear a twig snap, turn round and shine your lamp on it!"],
+	"n_grab_t": ["A szarvas elvitte a vödröt!", "The deer took the bucket!"],
+	"n_grab_me": ["Elfutott vele a sötétbe. Kergesd meg, vagy figyeld, hol ejti el!", "It ran off into the dark with it. Chase it, or watch where it drops it!"],
+	"n_grab_me_n": ["%d csiga kiborult. A többivel elfutott – kergesd meg!", "%d snails tumbled out. It ran off with the rest – chase it!"],
+	"n_grab": ["%s vödrével rohan el egy szarvas!", "A deer is running off with %s's bucket!"],
+	"n_knock_me": ["Beledugta az orrát a kocsiba, és kiborított %d csigát.", "It stuck its nose in the cart and knocked out %d snails."],
+	"n_knock": ["Egy szarvas beleturkált %s kocsijába.", "A deer nosed into %s's cart."],
+	"n_drop_t": ["Elejtette!", "It dropped it!"],
+	"n_drop_me": ["A vödröd %d méterre fekszik a fűben. Menj érte!", "Your bucket is lying in the grass %d m away. Go and get it!"],
+	"n_drop": ["A szarvas elejtette %s vödrét.", "The deer dropped %s's bucket."],
+	"n_back_t": ["Megvan a vödör!", "Got the bucket back!"],
+	"n_back_me": ["Ami benne maradt, az megvan. Szedhetsz tovább.", "Whatever stayed in is still there. Back to picking."],
+	"n_spot_t": ["Lámpafényben!", "Caught in the lamp!"],
+	"n_spot_me": ["Rajtakaptad! Megmerevedett, aztán elugrott.", "Caught it! It froze, then bounded away."],
+	"n_spot": ["%s rávilágított a szarvasra. Elinalt.", "%s caught the deer in the lamp. It's off."],
+	"hint_deer": ["Nincs vödröd – a szarvas vitte el! Ha elejti, a képernyőn látod, hol van.", "No bucket – the deer took it! Once it drops it, the screen shows where."],
+	"prompt_lost": ["Nincs vödröd!", "No bucket!"],
+	"your_bucket": ["Vödröd", "Your bucket"],
 	"prompt_rake": ["[{interact}] Gereblyézés", "[{interact}] Rake them in"],
 	"n_rake_t": ["Gereblye", "Rake"],
 	"n_rake": ["+%d csiga", "+%d snails"],
@@ -555,7 +613,7 @@ func _ready() -> void:
 	load_awards()
 	var names := ["step_grass1", "step_grass2", "step_grass3", "step_grass4", "step_mud1", "step_mud2", "step_mud3",
 		"crunch", "pick", "plop", "clink", "slide", "click", "coin", "chime", "scale", "thunder", "owl", "switch",
-		"rain_loop", "frogs_loop", "crickets_loop", "hog_sniff", "hog_huff", "hog_munch", "drip1", "drip2", "drip3", "pop", "sizzle"]
+		"rain_loop", "frogs_loop", "crickets_loop", "hog_sniff", "hog_huff", "hog_munch", "deer_twig", "deer_bark", "deer_thud", "drip1", "drip2", "drip3", "pop", "sizzle"]
 	for n in names:
 		var path := "res://assets/sounds/%s.wav" % n
 		if not ResourceLoader.exists(path):
@@ -1158,12 +1216,22 @@ const AWARDS := [
 	{"id": "slip10", "stat": "slips", "n": 10, "icon": "boot"},
 	{"id": "crunch10", "stat": "squashed", "n": 10, "icon": "danger"},
 	{"id": "hog3", "stat": "hog", "n": 3, "icon": "hog"},
+	{"id": "deer5", "stat": "deer_spot", "n": 5, "icon": "deer"},
+	{"id": "deer_robbed", "stat": "deer_robbed", "n": 1, "icon": "deer"},
+	{"id": "combo10", "stat": "combo", "n": 10, "icon": "snail"},
+	{"id": "rush3", "stat": "rush", "n": 3, "icon": "rain"},
 	{"id": "shroom10", "stat": "shrooms", "n": 10, "icon": "sh_eye"},
 	{"id": "wave50", "stat": "waves", "n": 50, "icon": "people"},
 ]
 const AWARDS_PATH := "user://awards.json"
 var tally := {}                      # stat -> how many so far
 var awards_got: Array = []           # award ids
+
+## Raise a best-ever stat (a record, not a running count) to v if v beats it.
+func bump_max(stat: String, v: float) -> void:
+	var now := float(tally.get(stat, 0.0))
+	if v > now:
+		bump(stat, v - now)
 
 func bump(stat: String, n := 1.0) -> void:
 	tally[stat] = float(tally.get(stat, 0.0)) + n
@@ -1264,6 +1332,7 @@ var _shadow_q := -1
 ## build_step() between their parts: the card moves on, and the window keeps answering the
 ## system instead of looking frozen while a big place is put together.
 var build_tick := Callable()
+var nan_guard_off := false       # test switch --no_guard: see NaN pixels as the player would without it
 var _last_draw := 0
 
 func build_step(frac: float) -> void:

@@ -29,6 +29,13 @@ func build(world: World) -> void:
 	var gy := world.ground_y(world.van_pos.x, world.van_pos.z)
 	if world.buyer_style == "van":
 		_van(world)
+		# our own old estate, parked behind the van
+		var car := TeamCar.new()
+		add_child(car)
+		car.build()
+		var cp := world.car_pos
+		car.position = Vector3(cp.x, world.ground_y(cp.x, cp.z) + 0.01, cp.z)
+		car.rotation.y = 0.04
 	_table(world)
 	_light(world)
 	if world.buyer_style == "van":
@@ -79,11 +86,11 @@ func _van(world: World) -> void:
 	# the body from props.glb (bonnet, cab, box, arches, the open sliding door), front towards +x
 	van.add_child(MeshLib.mi(MeshLib.prop("van_body"), MeshLib.tex("paint", Color(0.86, 0.84, 0.76), 0.8, 1.0, 0.1, 1.0, true), Vector3.ZERO))
 	van.add_child(MeshLib.box(Vector3(0.03, 0.56, 1.6), glass, Vector3(2.35, 1.43, 0), Vector3(0, 0, 0.33)))
-	van.add_child(MeshLib.box(Vector3(0.024, 0.62, 1.68), rubber, Vector3(2.343, 1.43, 0), Vector3(0, 0, 0.33)))
+	_frame(van, Vector3(2.343, 1.43, 0), Vector3(0, 0, 0.33), Vector2(1.68, 0.62), rubber, true)
 	for wz in [-0.4, 0.35]:
 		van.add_child(MeshLib.box(Vector3(0.02, 0.02, 0.55), dark, Vector3(2.47, 1.17, wz), Vector3(0.25, 0, 0)))
-	for s in [-1.0, 1.0]:
-		van.add_child(MeshLib.box(Vector3(0.84, 0.54, 0.02), rubber, Vector3(1.7, 1.45, 0.959 * s)))
+	for s: float in [-1.0, 1.0]:
+		_frame(van, Vector3(1.7, 1.45, 0.959 * s), Vector3.ZERO, Vector2(0.84, 0.54), rubber, false)
 		van.add_child(MeshLib.box(Vector3(0.8, 0.5, 0.02), glass, Vector3(1.7, 1.45, 0.963 * s)))
 		van.add_child(MeshLib.box(Vector3(4.5, 0.16, 0.012), stripe, Vector3(0.12, 0.85, 0.963 * s)))
 		van.add_child(MeshLib.box(Vector3(0.5, 0.14, 0.012), rust, Vector3(-1.85, 0.62, 0.966 * s)))
@@ -174,7 +181,7 @@ func _van(world: World) -> void:
 	beacon.light_energy = 0.0
 	van.add_child(beacon)
 	# hand-painted sign on both sides (on the field side it's on the slid-back door, smaller)
-	for s in [-1.0, 1.0]:
+	for s: float in [-1.0, 1.0]:
 		var sk := 1.0 if s > 0.0 else 0.5
 		var sx := -0.55 if s > 0.0 else -1.45
 		var sz := 0.968 if s > 0.0 else 1.013
@@ -202,7 +209,112 @@ func _van(world: World) -> void:
 		l2.position = Vector3(sx, 1.02 if s > 0.0 else 1.2, sz * s)
 		l2.rotation.y = 0.0 if s > 0 else PI
 		van.add_child(l2)
+	_van_extras(van)
 	MeshLib.static_box(self, Vector3(4.7, 2.2, 2.0), van.position + Vector3(0.1, 1.1, 0))
+
+## The lived-in bits: a cab you can see into, mud up the sides, a spare wheel on the back door,
+## mud flaps, cargo on the roof, an aerial.
+func _van_extras(van: Node3D) -> void:
+	var dark := MeshLib.tex("paint", Color(0.05, 0.05, 0.05), 2.0, 1.1)
+	var rubber := MeshLib.tex("rubber", Color(0.06, 0.06, 0.06), 2.0)
+	var chrome := MeshLib.tex("metal", Color(0.78, 0.79, 0.8), 3.0, 0.6, 0.9)
+	var seat := MeshLib.tex("fabric", Color(0.3, 0.26, 0.22), 5.0)
+	# glass you can see through, a little tinted, with the cab behind it
+	var see := StandardMaterial3D.new()
+	see.albedo_color = Color(0.12, 0.15, 0.16, 0.45)
+	see.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	see.roughness = 0.08
+	see.metallic_specular = 0.9
+	for c in van.get_children():
+		if c is MeshInstance3D and (c as MeshInstance3D).material_override is StandardMaterial3D:
+			var m := (c as MeshInstance3D).material_override as StandardMaterial3D
+			var big := c is MeshInstance3D and (c as MeshInstance3D).mesh is BoxMesh and ((c as MeshInstance3D).mesh as BoxMesh).size.length() > 0.5
+			if m.albedo_color.is_equal_approx(Color(0.05, 0.07, 0.08)) and (c as Node3D).position.x > 1.0 and big:
+				(c as MeshInstance3D).material_override = see
+	var cab := Node3D.new()
+	van.add_child(cab)
+	cab.add_child(MeshLib.rbox(Vector3(0.36, 0.2, 1.82), 0.04, dark, Vector3(2.2, 1.12, 0)))
+	# rubber mats on the floor over the wheel tunnel and down in the footwell
+	var mat := MeshLib.tex("rubber", Color(0.1, 0.1, 0.09), 3.0)
+	cab.add_child(MeshLib.box(Vector3(0.9, 0.012, 1.8), mat, Vector3(1.57, 0.997, 0)))
+	cab.add_child(MeshLib.box(Vector3(0.38, 0.012, 1.8), mat, Vector3(2.24, 0.562, 0)))
+	for z in [-0.45, 0.45]:
+		cab.add_child(MeshLib.rbox(Vector3(0.5, 0.1, 0.52), 0.04, seat, Vector3(1.68, 1.06, z)))
+		cab.add_child(MeshLib.rbox(Vector3(0.12, 0.46, 0.5), 0.05, seat, Vector3(1.39, 1.33, z), Vector3(0, 0, 0.16)))
+		cab.add_child(MeshLib.rbox(Vector3(0.09, 0.13, 0.28), 0.035, seat, Vector3(1.34, 1.62, z), Vector3(0, 0, 0.16)))
+	# the wheel on the driver's side (the left, towards the field)
+	var wheel := TorusMesh.new()
+	wheel.inner_radius = 0.16
+	wheel.outer_radius = 0.19
+	cab.add_child(MeshLib.mi(wheel, dark, Vector3(1.98, 1.26, -0.45), Vector3(0, 0, PI / 2 - 0.5)))
+	cab.add_child(MeshLib.cyl(0.025, 0.025, 0.3, dark, Vector3(2.08, 1.2, -0.45), Vector3(0, 0, PI / 2 - 0.5), 8))
+	# the radio's green display and two dials
+	cab.add_child(MeshLib.box(Vector3(0.02, 0.04, 0.16), MeshLib.std(Color(0.3, 0.9, 0.5), 0.3, 0.0, Color(0.3, 1.0, 0.5), 1.2), Vector3(2.02, 1.12, 0.05)))
+	for z in [-0.58, -0.32]:
+		cab.add_child(MeshLib.cyl(0.05, 0.05, 0.02, MeshLib.std(Color(0.85, 0.82, 0.7), 0.3, 0.0, Color(1.0, 0.8, 0.5), 0.25), Vector3(2.03, 1.2, z), Vector3(0, 0, PI / 2), 12))
+	# on the dash: a folded newspaper and a little paprika air freshener under the mirror
+	cab.add_child(MeshLib.box(Vector3(0.22, 0.015, 0.3), MeshLib.std(Color(0.85, 0.83, 0.76), 0.9), Vector3(2.2, 1.23, 0.5), Vector3(0, 0.3, 0)))
+	cab.add_child(MeshLib.rbox(Vector3(0.03, 0.06, 0.2), 0.015, dark, Vector3(2.3, 1.68, 0.0)))
+	cab.add_child(MeshLib.cyl(0.002, 0.002, 0.14, MeshLib.std(Color(0.9, 0.9, 0.85), 0.8), Vector3(2.26, 1.58, 0.0), Vector3.ZERO, 4))
+	var pap := MeshLib.sphere(0.03, MeshLib.std(Color(0.8, 0.08, 0.04), 0.35), Vector3(2.26, 1.48, 0.0), 10)
+	pap.scale = Vector3(0.8, 1.6, 0.8)
+	cab.add_child(pap)
+	cab.add_child(MeshLib.cyl(0.006, 0.012, 0.03, MeshLib.std(Color(0.2, 0.45, 0.15), 0.6), Vector3(2.26, 1.535, 0.0), Vector3.ZERO, 6))
+	# a thermos on the passenger seat
+	cab.add_child(MeshLib.cyl(0.045, 0.045, 0.3, MeshLib.std(Color(0.2, 0.36, 0.6), 0.35, 0.3), Vector3(1.7, 1.15, 0.5), Vector3(0, 0, 1.2), 12))
+	# spare wheel on the back door, in a canvas cover with the snail on it
+	var spare := Node3D.new()
+	spare.position = Vector3(-2.3, 1.25, -0.45)
+	van.add_child(spare)
+	spare.add_child(MeshLib.mi(MeshLib.prop("tyre"), MeshLib.tex("rubber", Color(0.08, 0.08, 0.08), 3.0, 1.0, 0.0, 1.0, true), Vector3.ZERO, Vector3(0, 0, PI / 2)))
+	var cover := MeshLib.cyl(0.25, 0.25, 0.03, MeshLib.tex("fabric", Color(0.75, 0.33, 0.12), 4.0), Vector3(-0.09, 0, 0), Vector3(0, 0, PI / 2), 24)
+	spare.add_child(cover)
+	var logo := Label3D.new()
+	logo.text = "@"
+	logo.font = load("res://assets/fonts/Fredoka.ttf")
+	logo.font_size = 160
+	logo.pixel_size = 0.0022
+	logo.modulate = Color(0.95, 0.88, 0.7)
+	logo.outline_size = 0
+	logo.shaded = true
+	logo.double_sided = false
+	logo.position = Vector3(-0.11, 0.0, 0)
+	logo.rotation.y = -PI / 2
+	spare.add_child(logo)
+	spare.add_child(MeshLib.box(Vector3(0.08, 0.05, 0.05), dark, Vector3(0.05, 0.0, 0)))
+	# mud flaps, and mud thrown up from the tracks
+	for s: float in [-1.0, 1.0]:
+		for x in [-1.35, 1.55]:
+			van.add_child(MeshLib.box(Vector3(0.015, 0.24, 0.2), rubber, Vector3(x - 0.5, 0.3, s * 0.86)))
+		van.add_child(TeamCar.mud_decal(Vector3(0.15, 0.5, s * 0.95), Vector3(4.8, 0.7, 0.3), 21 + int(s)))
+	van.add_child(TeamCar.mud_decal(Vector3(-2.2, 0.55, 0), Vector3(0.3, 0.7, 2.0), 25, true))
+	# on the roof: a rolled tarp and two empty crates under a strap
+	var tarp := MeshLib.cyl(0.13, 0.13, 1.3, MeshLib.tex("fabric", Color(0.24, 0.32, 0.22), 4.0), Vector3(-1.2, 2.5, 0), Vector3(PI / 2, 0, 0), 14)
+	van.add_child(tarp)
+	for k in 2:
+		van.add_child(MeshLib.rbox(Vector3(0.5, 0.22, 0.38), 0.02, MeshLib.tex("paint", Color(0.22, 0.5, 0.32) if k == 0 else Color(0.2, 0.42, 0.62), 2.0, 1.3), Vector3(-0.2 + k * 0.56, 2.5, 0.1 - k * 0.15), Vector3(0, k * 0.1 - 0.05, 0)))
+	van.add_child(MeshLib.box(Vector3(1.5, 0.008, 0.035), MeshLib.tex("fabric", Color(0.8, 0.3, 0.1), 6.0), Vector3(-0.6, 2.63, 0.0)))
+	# the aerial on the wing
+	van.add_child(MeshLib.cyl(0.003, 0.004, 0.9, chrome, Vector3(2.0, 1.6, 0.92), Vector3(0, 0, -0.2), 4))
+
+## A rubber window surround: four strips round an opening of `sz` (width, height). `across` = the
+## window faces x (the windscreen), else z (a door window).
+func _frame(parent: Node3D, pos: Vector3, rot: Vector3, sz: Vector2, mat: Material, across: bool) -> void:
+	var f := Node3D.new()
+	f.position = pos
+	f.rotation = rot
+	parent.add_child(f)
+	var t := 0.04
+	if across:
+		for y in [-1.0, 1.0]:
+			f.add_child(MeshLib.box(Vector3(0.024, t, sz.x), mat, Vector3(0, y * (sz.y - t) * 0.5, 0)))
+		for z in [-1.0, 1.0]:
+			f.add_child(MeshLib.box(Vector3(0.024, sz.y, t), mat, Vector3(0, 0, z * (sz.x - t) * 0.5)))
+	else:
+		for y in [-1.0, 1.0]:
+			f.add_child(MeshLib.box(Vector3(sz.x, t, 0.02), mat, Vector3(0, y * (sz.y - t) * 0.5, 0)))
+		for x in [-1.0, 1.0]:
+			f.add_child(MeshLib.box(Vector3(t, sz.y, 0.02), mat, Vector3(x * (sz.x - t) * 0.5, 0, 0)))
 
 func _table(world: World) -> void:
 	var p := world.scale_pos

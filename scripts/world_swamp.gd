@@ -244,6 +244,7 @@ func floor_y(x: float, z: float) -> float:
 
 func _props() -> void:
 	_block(Vector2(van_pos.x, van_pos.z), 4.5)
+	_block(Vector2(car_pos.x, car_pos.z), 3.2)
 	_block(Vector2(scale_pos.x, scale_pos.z), 2.0)
 	_block(Vector2(spawn.x, spawn.z), 1.5)
 	_block(Vector2(4.8, 16.5), 3.2)          # where the team lines up

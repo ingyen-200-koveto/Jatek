@@ -54,7 +54,10 @@ vec3 bump(vec3 pos, vec3 n, float h) {
 	vec3 r2 = cross(n, dpdx);
 	float det = dot(dpdx, r1);
 	vec3 g = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2);
-	return normalize(abs(det) * n - g);
+	vec3 v = abs(det) * n - g;
+	float l2 = dot(v, v);
+	// a zero vector (degenerate derivatives) would give NaN, which glow spreads into black squares
+	return l2 > 1e-24 ? v * inversesqrt(l2) : normalize(n);
 }
 
 void vertex() {

@@ -96,7 +96,7 @@ func _build() -> void:
 	eye.metallic_specular = 1.0
 	eye.clearcoat_enabled = true
 	eye.clearcoat = 1.0
-	eye.clearcoat_roughness = 0.02
+	eye.clearcoat_roughness = 0.12
 	for sx in [-1.0, 1.0]:
 		_head.add_child(MeshLib.sphere(0.0062, eye, Vector3(sx * 0.0265, 0.011, -0.046), 12))
 		# whiskers

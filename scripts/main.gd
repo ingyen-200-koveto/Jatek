@@ -29,6 +29,23 @@ var _hog_at := -1.0             # host: when tonight's hedgehog comes out (secon
 var _hog_send := 0.0
 var _hog_ouch := 0.0
 var _hog_ate_seen := false
+var deer: Deer
+var _deer_at := -1.0            # host: when tonight's deer comes out of the wood
+var _deer_send := 0.0
+var _lost := {}                 # host: peer -> the snails in the bucket the deer ran off with
+var _dropped := {}              # peer -> their bucket, lying where the deer dropped it
+var _fetch_t := 0.0
+var _deer_zoo: Array = []
+## host: what each picker did tonight (peer -> {"keep", "combo", "kg", "squash", "slip", ...}) for the night's titles
+var tally := {}
+var _combo := {}                  # host: peer -> [run of quick picks, time of the last one]
+var _rush_at := -1.0              # host: when tonight's snail rush starts (-1 none)
+var _rush_until := -1.0
+const COMBO_GAP := 5.0            # seconds between keeps that still keep a run going
+const RUSH_SECS := 45.0
+## the night's titles: [id, tally key, least value, the most wins (false: the fewest)]; shown in this order, four at most
+const NIGHT_TITLES := [["magnet", "keep", 5.0, true], ["deer", "robbed", 1.0, true], ["crunch", "squash", 2.0, true], ["mud", "slip", 1.0, true],
+	["storm", "combo", 6.0, true], ["gourmet", "shroom", 2.0, true], ["tourist", "keep", 0.0, false], ["hunter", "fetch", 1.0, true], ["trader", "kg", 1.0, true]]
 var last_end := {}
 var _send_t := 0.0
 var _fix_t := 0.0
@@ -76,6 +93,8 @@ func _ready() -> void:
 		if _args.has(k):
 			Game.no_save = true
 			Game.reset_game()
+	if _args.has("no_guard"):
+		Game.nan_guard_off = true
 	if _args.has("lang"):
 		Game.settings.lang = String(_args.lang)
 		Game.load_lang(Game.settings.lang)
@@ -261,6 +280,7 @@ func _go_menu() -> void:
 	field.clear()
 	shrooms.clear()
 	_clear_hog()
+	_clear_deer()
 	world.clear_marks()
 	menu_cam.current = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -336,6 +356,7 @@ func _go_lobby() -> void:
 	field.clear()
 	shrooms.clear()
 	_clear_hog()
+	_clear_deer()
 	world.clear_marks()
 	world.set_rain(0.18)
 	world.set_time(0.06)
@@ -362,6 +383,7 @@ func _switch_world(id: String) -> void:
 	field.clear()
 	shrooms.clear()
 	_clear_hog()
+	_clear_deer()
 	for c in carts.values():
 		(c as Node).free()
 	carts.clear()
@@ -498,6 +520,15 @@ func _host_start_night() -> void:
 	_hog_at = float(d.len) * randf_range(0.12, 0.28)
 	if _args.has("hog"):
 		_hog_at = float(_args.hog)
+	_deer_at = float(d.len) * randf_range(0.2, 0.36)
+	if _args.has("deer"):
+		_deer_at = float(_args.deer)
+	tally.clear()
+	_combo.clear()
+	# most nights a downpour drives a crowd of snails out, once, somewhere past the middle
+	_rush_at = float(d.len) * randf_range(0.42, 0.72) if randf() < 0.75 else -1.0
+	if _args.has("rush"):
+		_rush_at = float(_args.rush)
 	var add := field.host_spawn(0.0, true)
 	Net.to_all("snail_add", add)
 
@@ -519,6 +550,7 @@ func _begin_night(d: Dictionary) -> void:
 	field.clear()
 	shrooms.clear()
 	_clear_hog()
+	_clear_deer()
 	field.time = t
 	shrooms.load_list(d.get("shrooms", []))
 	_rain_boost = Vector2(-1.0, 0.0)
@@ -707,6 +739,8 @@ func _process(dt: float) -> void:
 			_menu_camera(dt)
 		if hog:
 			hog.animate(dt)       # store art: the hedgehog posing on the menu meadow
+		if not _deer_zoo.is_empty():
+			_deer_zoo_step(dt)
 		if not _art_lamps.is_empty():
 			var l := _art_lamps[0] as SpotLight3D
 			RenderingServer.global_shader_parameter_set("lamp_pos", Vector4(l.global_position.x, l.global_position.y, l.global_position.z, 1.0))
@@ -763,6 +797,10 @@ func _process(dt: float) -> void:
 		if _clock_t > 4.0:
 			_clock_t = 0.0
 			Net.stream("clock", t)
+		if _rush_at >= 0.0 and t >= _rush_at and world.outdoors:
+			_rush_at = -1.0
+			Net.to_all("rush", RUSH_SECS)
+		field.rush = 1.0 if t < _rush_until else 0.0
 		_flash_cd -= dt
 		if rain > 0.7 and world.outdoors and _flash_cd <= 0.0 and randf() < dt * 0.08:
 			_flash_cd = 14.0
@@ -770,6 +808,7 @@ func _process(dt: float) -> void:
 		if t >= length:
 			_host_end_night()
 	_hedgehog(dt, pos)
+	_deer_step(dt, pos)
 	_send_t += dt
 	if _send_t > 1.0 / 15.0:
 		_send_t = 0.0
@@ -893,6 +932,7 @@ func _host_end_night() -> void:
 		if b.is_empty():
 			continue
 		var s := _sale(b, price)
+		_tal(id, "kg", float(s.kg))
 		var cut := int(round(s.pay * 0.3))
 		stats.kg += s.kg
 		stats.pay += s.pay
@@ -924,6 +964,7 @@ func _host_end_night() -> void:
 		"late_cut": stats.late_cut, "clean": clean, "goal_pay": goal_pay, "total": total,
 		"squashed": stats.squashed, "goal": night.goal, "goal_done": goal_done, "season_end": season_end,
 		"season_kg": Game.season_kg, "map": world.map_id, "found": found_list, "home": home,
+		"titles": _night_titles(),
 	}
 	if season_end:
 		Game.season += 1
@@ -954,7 +995,7 @@ func _show_end(d: Dictionary) -> void:
 	RenderingServer.global_shader_parameter_set("lamp_pos", Vector4(0, -100, 0, 0))
 	Game.play_music("shop")
 	Game.play("sold", -3.0)
-	print("[end] total=", d.total, " kg=", d.kg)
+	print("[end] total=", d.total, " kg=", d.kg, " titles=", d.get("titles", []))
 
 # --- players ---------------------------------------------------------------------------------
 
@@ -1048,6 +1089,259 @@ func _hedgehog(dt: float, pickers: Array) -> void:
 			Game.bump("hog")
 			ui.notify("hog", Game.t("n_hog_ouch"))
 
+# --- the deer ----------------------------------------------------------------------------------
+
+func _clear_deer() -> void:
+	if deer:
+		deer.queue_free()
+		deer = null
+	for n in _dropped.values():
+		(n as Node).queue_free()
+	_dropped.clear()
+	_lost.clear()
+	player.set_lost(false)
+	for rp in remotes.values():
+		(rp as RemotePlayer).set_lost(false)
+
+func _make_deer(p: Vector3, buck: bool) -> void:
+	deer = Deer.new()
+	deer.process_mode = Node.PROCESS_MODE_PAUSABLE
+	add_child(deer)
+	deer.setup(world, field, int(night.get("info", {}).get("seed", 7)) + 11, buck)
+	p.y = world.ground_y(p.x, p.z)
+	deer.position = p
+
+func _picker_pos(id: int) -> Vector3:
+	if id == Net.me():
+		return player.global_position
+	if remotes.has(id):
+		return (remotes[id] as Node3D).global_position
+	return deer.global_position if deer else world.spawn
+
+func _near_van(p: Vector3) -> bool:
+	return Vector2(p.x - world.scale_pos.x, p.z - world.scale_pos.z).length() < 7.0
+
+## Host: what the deer can tell about each picker.
+func _deer_view() -> Dictionary:
+	var me := Net.me()
+	var pk := {}
+	pk[me] = {"pos": player.global_position, "eye": player.camera.global_position, "look": -player.camera.global_basis.z,
+		"lamp": player.lamp_on, "sprint": player.sprinting, "n": (buckets.get(me, []) as Array).size(),
+		"busy": player.inspecting() or player.slip_t >= 0.0, "lost": _lost.has(me), "safe": _near_van(player.global_position)}
+	for id in remotes:
+		var rp := remotes[id] as RemotePlayer
+		if not rp.visible:
+			continue
+		pk[id] = {"pos": rp.global_position, "eye": rp.global_position + Vector3(0, 1.6, 0), "look": rp.look_dir(),
+			"lamp": rp.lamp_on, "sprint": rp.running(), "n": (buckets.get(id, []) as Array).size(),
+			"busy": rp.inspecting, "lost": _lost.has(id), "safe": _near_van(rp.global_position)}
+	return pk
+
+func _deer_step(dt: float, pickers: Array) -> void:
+	# walking up to your own dropped bucket picks it up again
+	_fetch_t -= dt
+	var mine: Node3D = _dropped.get(Net.me())
+	player.lost_at = mine.global_position if mine and player.bucket_lost else Vector3.INF
+	if mine and player.bucket_lost and _fetch_t <= 0.0 and player.slip_t < 0.0:
+		if Vector2(player.position.x - mine.position.x, player.position.z - mine.position.z).length() < 1.5:
+			_fetch_t = 1.0
+			Net.to_host("deer_fetch")
+	if Net.is_host() and running and deer == null and _deer_at >= 0.0 and t >= _deer_at and world.deer_ok:
+		# out of the wood somewhere well away from everyone
+		var rng := RandomNumberGenerator.new()
+		rng.seed = int(t * 1000.0) + 77
+		var best := world.spawn
+		var best_d := -1.0
+		for i in 30:
+			var c := world.snail_spot(rng)
+			var dmin := INF
+			for p in pickers:
+				dmin = minf(dmin, (p as Vector3).distance_to(c))
+			if dmin > best_d:
+				best_d = dmin
+				best = c
+			if dmin > 22.0:
+				break
+		var buck := rng.randf() < 0.45
+		_make_deer(best, buck)
+		Net.to_all("deer_in", [best.x, best.z, buck])
+	if deer == null:
+		return
+	if Net.is_host():
+		if running:
+			var ev := deer.host_step(dt, _deer_view())
+			if not ev.is_empty():
+				_host_deer_event(ev)
+		_deer_send += dt
+		if _deer_send > 0.1:
+			_deer_send = 0.0
+			Net.stream("deer", deer.net_state())
+	else:
+		deer.follow(dt)
+	if _args.has("deer_dbg") and _frames % 90 == 0:
+		print("[deer_dbg] t=%.0f state=%d victim=%d at=(%.1f,%.1f) me=(%.1f,%.1f) n=%d lost=%s" % [t, deer.state, deer.victim, deer.position.x, deer.position.z,
+			player.position.x, player.position.z, player.bucket.size(), str(player.bucket_lost)])
+	deer.animate(dt)
+	deer.eyeshine(player.camera.global_position, -player.camera.global_basis.z, player.lamp_on and player.lamp.visible)
+	# nobody walks through a deer
+	var d := Vector2(player.position.x - deer.position.x, player.position.z - deer.position.z)
+	if d.length() < Deer.BODY_R:
+		var n := d.normalized() if d.length() > 0.01 else Vector2(1, 0)
+		player.position.x = deer.position.x + n.x * Deer.BODY_R
+		player.position.z = deer.position.z + n.y * Deer.BODY_R
+
+## Host: the deer did something everyone has to hear about.
+func _host_deer_event(ev: Dictionary) -> void:
+	print("[deer] t=%.0f %s" % [t, str(ev)])
+	if ev.has("grab"):
+		var from := int(ev.grab)
+		var b: Array = buckets.get(from, [])
+		var where := _picker_pos(from)
+		if String(Gear.container().kind) == "cart":
+			# it can't run off with a handcart: it shoves its nose in and knocks a few out
+			var n := mini(b.size(), randi_range(2, 3))
+			var out := []
+			for i in n:
+				out.append(b.pop_back())
+			buckets[from] = b
+			var back := where + Vector3(sin(deer.rotation.y), 0, cos(deer.rotation.y)) * 0.6
+			if not out.is_empty():
+				Net.to_all("snail_add", field.spill(out, back))
+				Net.to_peer(from, "bucket", b)
+			deer.let_go()
+			Net.to_all("deer_knock", [from, n])
+			return
+		# a few tumble out as it snatches the bucket; the rest go with it
+		var n2 := mini(b.size(), randi_range(1, 3))
+		var spill := []
+		for i in n2:
+			spill.append(b.pop_back())
+		_lost[from] = b
+		buckets[from] = []
+		if not spill.is_empty():
+			Net.to_all("snail_add", field.spill(spill, where))
+		Net.to_peer(from, "bucket", [])
+		_tal(from, "robbed")
+		Net.to_all("deer_grab", [from, n2])
+	elif ev.has("drop"):
+		var a: Array = ev.drop
+		var p: Vector3 = a[1]
+		Net.to_all("deer_drop", [int(a[0]), p.x, p.z])
+	elif ev.has("spot"):
+		Net.to_all("deer_spot", int(ev.spot))
+
+func _deer_grabbed(who: int, n: int) -> void:
+	if deer:
+		Game.play_at("clink", deer.global_position + Vector3(0, 0.8, 0), self, 2.0, 0.8)
+	if who == Net.me():
+		player.set_lost(true)
+		Game.bump("deer_robbed")
+		ui.notify("deer", Game.t("n_grab_t"), Game.t("n_grab_me") if n == 0 else Game.t("n_grab_me_n") % n)
+		_show_hint("hint_deer", 8.0, true)
+	else:
+		if remotes.has(who):
+			(remotes[who] as RemotePlayer).set_lost(true)
+		ui.notify("deer", Game.t("n_grab_t"), Game.t("n_grab") % Net.player_name(who))
+
+## The deer let go: the bucket lies on its side out in the field, where its owner can pick it up.
+func _deer_dropped(who: int, p: Vector3) -> void:
+	p.y = world.ground_y(p.x, p.z)
+	if _dropped.has(who):
+		(_dropped[who] as Node).queue_free()
+	var holder := Node3D.new()
+	holder.position = p
+	holder.rotation.y = randf() * TAU
+	add_child(holder)
+	var b := Gear.container_model(Gear.container_tier())
+	var sh := Gear.add_shells(b, 12, who % 97)
+	Gear.set_fill(b, 0.35, 4, sh)
+	var r := 0.13
+	for c in b.find_children("*", "MeshInstance3D", true, false):
+		var ab := (c as MeshInstance3D).get_aabb()
+		r = maxf(r, maxf(ab.size.x, ab.size.z) * 0.5 * absf((c as Node3D).scale.x))
+	b.rotation.z = 1.42
+	b.position.y = minf(r, 0.35) * 0.92
+	holder.add_child(b)
+	_dropped[who] = holder
+	Game.play_at("clink", p + Vector3(0, 0.2, 0), self, 0.0, 0.75)
+	if who == Net.me():
+		var dist := int(player.global_position.distance_to(p))
+		ui.notify("deer", Game.t("n_drop_t"), Game.t("n_drop_me") % dist)
+	elif remotes.has(who):
+		ui.notify("deer", Game.t("n_drop_t"), Game.t("n_drop") % Net.player_name(who))
+
+func _deer_back(who: int) -> void:
+	if _dropped.has(who):
+		(_dropped[who] as Node).queue_free()
+		_dropped.erase(who)
+	if who == Net.me():
+		player.set_lost(false)
+		Game.play("pick", -2.0)
+		Game.bump("deer_back")
+		ui.notify("bucket", Game.t("n_back_t"), Game.t("n_back_me"))
+	elif remotes.has(who):
+		(remotes[who] as RemotePlayer).set_lost(false)
+
+## --deer_zoo: four deer posing on the menu meadow, to check the model.
+func _deer_zoo_make(view: String) -> void:
+	for r in lineup:
+		(r as CharRig).visible = false
+	ui.visible = false
+	world.set_time(float(_args.get("zoo_k", "0.62")))
+	world.set_rain(0.2)
+	night = {"info": {"seed": 3}}
+	var base := Vector3(1.0, 0, 14.0)
+	var poses := [["stand", false, Vector3(-3.4, 0, 0)], ["walk", true, Vector3(-1.9, 0, 0.3)], ["graze", false, Vector3(-0.4, 0, 0)], ["run", true, Vector3(1.1, 0, 0.4)]]
+	for p in poses:
+		var at: Vector3 = base + (p[2] as Vector3)
+		_make_deer(at, bool(p[1]))
+		deer.rotation.y = -PI / 2 if p[0] != "stand" else -1.1
+		deer.set_meta("pose", p[0])
+		_deer_zoo.append(deer)
+	deer = null
+	var lamp := SpotLight3D.new()
+	lamp.light_color = Color(1.0, 0.95, 0.86)
+	lamp.light_energy = float(_args.get("zoo_e", "2.5"))
+	lamp.spot_angle = 40.0
+	lamp.spot_range = 14.0
+	lamp.shadow_enabled = true
+	lamp.position = Vector3(0.04, 0.04, 0.02)
+	menu_cam.add_child(lamp)
+	_art_lamps.clear()
+	_art_lamps.append(lamp)
+	menu_cam.fov = 40.0
+	var gy := world.ground_y(base.x, base.z)
+	match view:
+		"face":
+			# in front of the standing doe (she faces +x, -z), level with her head
+			var dp := base + Vector3(-3.4, gy, 0)
+			_cam_override = [dp + Vector3(1.55, 1.0, -0.1), dp + Vector3(0.45, 0.85, -0.25)]
+		"run":
+			_cam_override = [base + Vector3(0.4, gy + 1.0, 4.2), base + Vector3(1.0, gy + 0.6, 0.4)]
+		_:
+			_cam_override = [base + Vector3(-1.1, gy + 1.1, 5.4), base + Vector3(-1.1, gy + 0.55, 0.0)]
+
+func _deer_zoo_step(dt: float) -> void:
+	for x in _deer_zoo:
+		var d := x as Deer
+		match String(d.get_meta("pose")):
+			"stand":
+				d.state = Deer.S.FREEZE
+				d._look = menu_cam.global_position
+			"walk":
+				d.state = Deer.S.ROAM
+				d._speed = 0.9
+			"graze":
+				d.state = Deer.S.ROAM
+				d._graze = 5.0
+			"run":
+				d.state = Deer.S.FLEE
+				d.carry = 1
+				d._speed = 5.0
+		d._prev_state = d.state
+		d.animate(dt)
+		d.eyeshine(menu_cam.global_position, -menu_cam.global_basis.z, true)
+
 ## With the handcart, every picker pulls one; otherwise there are none.
 func _sync_carts() -> void:
 	var want := {}
@@ -1091,6 +1385,7 @@ func _host_use(id: String, from: int) -> void:
 		Net.to_all("progress", Game.progress_state())
 	elif id.begins_with("sh:") and mode == Mode.PLAY and shrooms.can_eat(id):
 		shrooms.schedule_regrow(t)
+		_tal(from, "shroom")
 		Net.to_all("used", [id, from])
 
 func _used(id: String, from: int) -> void:
@@ -1156,6 +1451,9 @@ func _on_player(kind: String, data: Variant) -> void:
 		"slip":
 			Net.to_host("slip", data)
 			Game.bump("slips")
+		"no_bucket":
+			_show_hint("hint_deer", 6.0, true)
+			Game.play("click", -8.0, 0.7)
 		"step":
 			pass
 
@@ -1232,6 +1530,7 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 				remotes.erase(from)
 			if host:
 				buckets.erase(from)
+				_lost.erase(from)
 				for s in field.snails.values():
 					var sn := s as Snail
 					if sn.state == Snail.State.HELD and sn.holder == from:
@@ -1240,7 +1539,7 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 		"pick":
 			if host:
 				var s := field.get_snail(int(data))
-				if s and s.state == Snail.State.CRAWL and mode == Mode.PLAY:
+				if s and s.state == Snail.State.CRAWL and mode == Mode.PLAY and not _lost.has(from):
 					Net.to_all("held", [s.id, from])
 				else:
 					Net.to_peer(from, "pick_fail", data)
@@ -1266,6 +1565,7 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 				var s := field.get_snail(int(data))
 				if s and s.state == Snail.State.CRAWL:
 					stats.squashed += 1
+					_tal(from, "squash")
 					Net.to_all("gone", [s.id, "squash", from])
 					_send_stats()
 				elif s == null and from != Net.me():
@@ -1303,6 +1603,46 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 			if not host and hog == null and typeof(data) == TYPE_ARRAY:
 				_make_hog(Vector3(float(data[0]), 0, float(data[1])))
 			ui.notify("hog", Game.t("n_hog_t"), Game.t("n_hog"))
+		"deer_in":
+			if not host and deer == null and typeof(data) == TYPE_ARRAY:
+				_make_deer(Vector3(float(data[0]), 0, float(data[1])), bool(data[2]))
+			ui.notify("deer", Game.t("n_deer_t"), Game.t("n_deer"))
+		"deer":
+			if not host and typeof(data) == TYPE_ARRAY and data.size() >= 8 and mode == Mode.PLAY:
+				if deer == null:
+					_make_deer(Vector3(float(data[0]), 0, float(data[1])), bool(data[5]))
+				deer.apply_state(data)
+		"deer_grab":
+			if typeof(data) == TYPE_ARRAY:
+				_deer_grabbed(int(data[0]), int(data[1]))
+		"deer_knock":
+			if typeof(data) == TYPE_ARRAY:
+				var who := int(data[0])
+				if who == Net.me():
+					ui.notify("deer", Game.t("n_grab_t"), Game.t("n_knock_me") % int(data[1]))
+				else:
+					ui.notify("deer", Game.t("n_grab_t"), Game.t("n_knock") % Net.player_name(who))
+		"deer_drop":
+			if typeof(data) == TYPE_ARRAY:
+				_deer_dropped(int(data[0]), Vector3(float(data[1]), 0, float(data[2])))
+		"deer_fetch":
+			if host and _lost.has(from) and _dropped.has(from) and mode == Mode.PLAY:
+				var lb: Array = _lost[from]
+				_lost.erase(from)
+				lb.append_array(buckets.get(from, []))
+				buckets[from] = lb
+				Net.to_peer(from, "bucket", lb)
+				_tal(from, "fetch")
+				Net.to_all("deer_back", from)
+		"deer_back":
+			_deer_back(int(data))
+		"deer_spot":
+			var spotter := int(data)
+			if spotter == Net.me():
+				Game.bump("deer_spot")
+				ui.notify("deer", Game.t("n_spot_t"), Game.t("n_spot_me"))
+			else:
+				ui.notify("deer", Game.t("n_spot_t"), Game.t("n_spot") % Net.player_name(spotter))
 		"hog":
 			if not host and typeof(data) == TYPE_ARRAY and mode == Mode.PLAY:
 				if hog == null:
@@ -1366,6 +1706,12 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 			if int(data.by) == Net.me():
 				Game.bump("kg", float(data.kg))
 			buyer.say(_quip(float(data.kg), int(stats.get("squashed", 0)) if Net.is_host() else 0))
+		"combo":
+			if typeof(data) == TYPE_INT or typeof(data) == TYPE_FLOAT:
+				_on_combo(int(data))
+		"rush":
+			if mode == Mode.PLAY:
+				_rush(float(data))
 		"flash":
 			world.lightning()
 			get_tree().create_timer(float(data)).timeout.connect(func(): Game.play("thunder", -3.0, randf_range(0.85, 1.1)))
@@ -1409,6 +1755,7 @@ func _host_slip(from: int, pos: Vector3) -> void:
 		out.append(b.pop_back())
 	buckets[from] = b
 	stats.slips = int(stats.get("slips", 0)) + 1
+	_tal(from, "slip")
 	if not out.is_empty():
 		Net.to_all("snail_add", field.spill(out, pos))
 		Net.to_peer(from, "bucket", b)
@@ -1426,6 +1773,68 @@ func _slipped(who: int, pos: Vector3, n: int) -> void:
 		rp.fall()
 	Game.play_at("plop", pos + Vector3(0, 0.3, 0), self, 2.0)
 	ui.notify("danger", Game.t("n_slip_t"), Game.t("n_slip") % Net.player_name(who))
+
+## Host: count something a picker did tonight.
+func _tal(from: int, key: String, n := 1.0) -> void:
+	var d: Dictionary = tally.get(from, {})
+	d[key] = float(d.get(key, 0.0)) + n
+	tally[from] = d
+
+## Host: snails kept in quick succession make a run; from three on the picker hears about it.
+func _combo_hit(from: int, n: int) -> void:
+	var c: Array = _combo.get(from, [0, -99.0])
+	var k: int = int(c[0]) + n if t - float(c[1]) < COMBO_GAP else n
+	_combo[from] = [k, t]
+	var d: Dictionary = tally.get(from, {})
+	d["combo"] = maxf(float(d.get("combo", 0.0)), float(k))
+	tally[from] = d
+	if k >= 3:
+		Net.to_peer(from, "combo", k)
+
+## The local picker is on a run.
+func _on_combo(k: int) -> void:
+	ui.combo(k)
+	Game.play("chime", -8.0 + minf(k, 12) * 0.3, 1.0 + minf(k - 3, 14) * 0.045)
+	Game.bump_max("combo", k)
+
+## Everyone: the snail rush. The rain comes down hard, thunder rolls, and snails pour out of the grass.
+func _rush(secs: float) -> void:
+	_rain_boost = Vector2(t, secs)
+	_rush_until = t + secs
+	ui.banner("rain", Game.t("rush_t"), Game.t("rush_d"))
+	world.lightning()
+	get_tree().create_timer(1.4).timeout.connect(func(): Game.play("thunder", -1.0, 0.85))
+	Game.bump("rush")
+	print("[rush] %.0fs at t=%.0f" % [secs, t])
+
+## Host: the funny prizes of the night, from the tallies: [[title id, name, value], ...].
+func _night_titles() -> Array:
+	var out: Array = []
+	var ids: Array = Net.players.keys()
+	var top_keep := 0.0
+	for id in ids:
+		top_keep = maxf(top_keep, float((tally.get(id, {}) as Dictionary).get("keep", 0.0)))
+	for spec in NIGHT_TITLES:
+		var key := String(spec[1])
+		var most: bool = spec[3]
+		var who := -1
+		var best := 0.0
+		for id in ids:
+			var v := float((tally.get(id, {}) as Dictionary).get(key, 0.0))
+			if most and v >= float(spec[2]) and (who < 0 or v > best):
+				who = int(id)
+				best = v
+			elif not most and (who < 0 or v < best):
+				who = int(id)
+				best = v
+		if who < 0:
+			continue
+		if String(spec[0]) == "tourist" and (ids.size() < 2 or top_keep < 12.0 or best > top_keep * 0.35):
+			continue
+		out.append([String(spec[0]), Net.player_name(who), best])
+		if out.size() >= 4:
+			break
+	return out
 
 func _host_keep(id: int, from: int) -> void:
 	var s := field.get_snail(id)
@@ -1449,6 +1858,8 @@ func _host_keep(id: int, from: int) -> void:
 	Net.to_all("gone", [id, "keep", from])
 	Net.to_peer(from, "bucket", b)
 	stats.picked += 1
+	_tal(from, "keep")
+	_combo_hit(from, 1)
 	if giant:
 		stats.giants += 1
 		Net.to_all("giant", [from, mm])
@@ -1458,7 +1869,7 @@ func _host_keep(id: int, from: int) -> void:
 ## straight into the container, nearest first, as long as they fit.
 func _host_rake(id: int, from: int) -> void:
 	var s := field.get_snail(id)
-	if s == null or s.state != Snail.State.CRAWL or mode != Mode.PLAY:
+	if s == null or s.state != Snail.State.CRAWL or mode != Mode.PLAY or _lost.has(from):
 		Net.to_peer(from, "pick_fail", id)
 		return
 	var b: Array = buckets.get(from, [])
@@ -1494,6 +1905,8 @@ func _host_rake(id: int, from: int) -> void:
 	buckets[from] = b
 	Net.to_peer(from, "bucket", b)
 	if got > 0:
+		_tal(from, "keep", got)
+		_combo_hit(from, got)
 		Net.to_peer(from, "raked", got)
 	else:
 		Net.to_peer(from, "pick_fail", id)
@@ -1515,6 +1928,7 @@ func _host_sell(from: int) -> void:
 	var s := _sale(b, int(night.info.price))
 	stats.kg += s.kg
 	stats.pay += s.pay
+	_tal(from, "kg", float(s.kg))
 	var net := int(s.pay)
 	Game.add_money(net)
 	buckets[from] = []
@@ -1710,6 +2124,8 @@ func _test_hooks() -> void:
 		_gear_show(String(_args.gear_show))
 	if _args.has("zoo") and mode == Mode.MENU and _frames == 3:
 		_zoo(String(_args.zoo))
+	if _args.has("deer_zoo") and mode == Mode.MENU and _frames == 3:
+		_deer_zoo_make(String(_args.deer_zoo))
 	if _zoo_model:
 		_zoo_model.rotation.y = float(_frames - 4) * PI / 4.0 + float(_args.get("orbit0", "0"))
 	if _args.has("face_snail") and mode == Mode.PLAY and _frames == int(_args.get("face_at", "40")):
@@ -1790,7 +2206,9 @@ func _test_hooks() -> void:
 			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),
 			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
 			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME)])
-	if _args.has("shot") and shoot:
+	if _args.has("tour"):
+		_tour_step()
+	if _args.has("shot") and shoot and not _args.has("tour"):
 		var img := get_viewport().get_texture().get_image()
 		img.save_png(String(_args.shot))
 		print("[shot] ", _args.shot)
@@ -1800,6 +2218,89 @@ func _test_hooks() -> void:
 		if _args.has("walk") and player:
 			print("[walk] at ", player.position.snapped(Vector3(0.01, 0.01, 0.01)), " deep ", snappedf(player.deep, 0.01))
 		get_tree().quit()
+
+## Test: visit several poses (--tour=x,z,yaw,pitch;x,z,yaw,pitch;...) and save a shot of each.
+## With --nan, an overlay paints every NaN or infinite pixel magenta and the shots are counted.
+var _nan_quad: MeshInstance3D
+func _tour_step() -> void:
+	if player == null or not player.camera.current:
+		return
+	var poses := String(_args.tour).split(";")
+	var every := int(_args.get("tour_every", "40"))
+	var start := int(_args.get("shot_at", "60"))
+	var f := _frames - start
+	if f < 0:
+		return
+	if _args.has("nan") and _nan_quad == null:
+		_nan_quad = MeshInstance3D.new()
+		var q := QuadMesh.new()
+		q.size = Vector2(2, 2)
+		var sm := ShaderMaterial.new()
+		var sh := Shader.new()
+		sh.code = """shader_type spatial;
+render_mode unshaded, depth_test_disabled, cull_disabled, shadows_disabled;
+uniform sampler2D scr : hint_screen_texture, filter_nearest;
+void vertex() { POSITION = vec4(VERTEX.xy, 0.5, 1.0); }
+void fragment() {
+	vec2 px = 1.0 / VIEWPORT_SIZE;
+	float bad = 0.0;
+	for (int y = -3; y <= 3; y++) {
+		for (int x = -3; x <= 3; x++) {
+			vec3 c = textureLod(scr, SCREEN_UV + vec2(float(x), float(y)) * px, 0.0).rgb;
+			// exponent bits all ones = NaN or infinity (isnan() can be optimised away)
+			uvec3 e = floatBitsToUint(c) & uvec3(0x7f800000u);
+			if (e.x == 0x7f800000u || e.y == 0x7f800000u || e.z == 0x7f800000u || max(c.r, max(c.g, c.b)) > 60000.0) { bad = 1.0; }
+		}
+	}
+	ALBEDO = vec3(1.0, 0.0, 1.0);
+	ALPHA = bad;
+}"""
+		sm.shader = sh
+		q.material = sm
+		_nan_quad.mesh = q
+		_nan_quad.extra_cull_margin = 16384.0
+		_nan_quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		player.camera.add_child(_nan_quad)
+		_nan_quad.position = Vector3(0, 0, -0.5)
+		if _args.has("nan_probe"):
+			# positive control: a little box whose colour is 0/0, low in the corner of the view
+			var probe := MeshInstance3D.new()
+			var bm := BoxMesh.new()
+			var ps_k := 0.05 if String(_args.nan_probe) == "1" else float(_args.nan_probe)
+			bm.size = Vector3.ONE * ps_k
+			var pm := ShaderMaterial.new()
+			var ps := Shader.new()
+			ps.code = "shader_type spatial;\nuniform float z = 0.0;\nvoid fragment() { ALBEDO = vec3(z / z); }"
+			pm.shader = ps
+			bm.material = pm
+			probe.mesh = bm
+			player.camera.add_child(probe)
+			probe.position = Vector3(0.18, 0.1, -0.6)
+	var i := f / every
+	if i >= poses.size():
+		get_tree().quit()
+		return
+	if f % every == 0:
+		var p := poses[i].split(",")
+		player.spawn_at(Vector3(float(p[0]), 0, float(p[1])), float(p[2]))
+		if p.size() > 3:
+			player.pitch = float(p[3])
+		if p.size() > 4 and mode == Mode.PLAY:
+			# how far into the night (0 dusk .. 1 deep night)
+			t = float(p[4]) * length
+	if f % every == every - 1:
+		var img := get_viewport().get_texture().get_image()
+		var base := String(_args.get("shot", "user://tour.png")).get_basename()
+		var path := "%s_%d.png" % [base, i]
+		img.save_png(path)
+		var bad := 0
+		if _args.has("nan"):
+			for y in range(0, img.get_height(), 3):
+				for x in range(0, img.get_width(), 3):
+					var c := img.get_pixel(x, y)
+					if c.r > 0.45 and c.b > 0.45 and c.g < 0.5 * minf(c.r, c.b):
+						bad += 1
+		print("[tour] %d %s  bad %d  at %s" % [i, path, bad, poses[i]])
 
 ## Test render: six pickers on the meadow, one with each container (and the tools), seen from aside or behind.
 func _gear_show(view: String) -> void:
@@ -1921,15 +2422,27 @@ func _zoo(view: String) -> void:
 ## A crude picker for the network test: grabs the nearest snail, keeps it, sells when full.
 var _ap_t := 0.0
 var _end_frames := 0
+var _ap_moved := false
+
 func _autoplay() -> void:
 	_ap_t -= get_process_delta_time()
 	if _ap_t > 0.0:
 		return
 	_ap_t = 0.6
+	if _args.has("ap_at") and not _ap_moved:
+		# test: pick out in the field (x,z) instead of beside the van, so the deer has someone to go for
+		_ap_moved = true
+		var ap := String(_args.ap_at).split(",")
+		player.spawn_at(Vector3(float(ap[0]), 0, float(ap[1])), 0.0)
+	if player.bucket_lost:
+		# test: walk (well, hop) over to the dropped bucket once the deer has let go of it
+		if player.lost_at != Vector3.INF:
+			player.spawn_at(player.lost_at + Vector3(0.6, 0, 0), 0.0)
+		return
 	if player.inspecting():
 		player._keep()
 		return
-	if player.bucket.size() >= 5:
+	if player.bucket.size() >= (40 if _args.has("ap_hold") else 5):
 		player.said.emit("sell", null)
 		return
 	var best: Snail = null

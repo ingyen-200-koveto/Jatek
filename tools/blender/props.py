@@ -458,6 +458,11 @@ def van_body():
     # the box's painted inside, a second skin facing in, so the open door shows a room
     inner = [(-2.1, 0.55), (0.98, 0.55), (0.98, 2.16), (-2.1, 2.16)]
     prism(g, inner, -hw + 0.035, hw - 0.035, grey(1.0), flip=True)
+    # and the cab's inside, seen through the windscreen and the door windows
+    # its floor steps up over the front wheel's tunnel (the arch runs right across the body), so the skin
+    # stays inside the outer one; a skin poking out through the arch fools the boolean into a solid cab
+    cab = [(1.1, 0.99), (2.04, 0.99), (2.04, 0.55), (2.44, 0.55), (2.44, 1.02), (2.37, 1.12), (2.18, 1.68), (2.08, 1.74), (1.1, 1.74)]
+    prism(g, cab, -hw + 0.035, hw - 0.035, grey(1.0), flip=True)
     body = mesh_of("van_body", g)
     bev = body.modifiers.new("bevel", 'BEVEL')
     bev.width = 0.075
@@ -472,17 +477,32 @@ def van_body():
     bo.operation = 'DIFFERENCE'
     bo.solver = 'EXACT'
     bo.object = cutter
+    # the windscreen and the two cab door windows, cut right through
+    win_g = Geo()
+    prism(win_g, [(2.27, 1.19), (2.62, 1.19), (2.45, 1.67), (2.1, 1.67)], -0.78, 0.78, grey(1.0))
+    for zs in ((0.8, 1.2), (-1.2, -0.8)):
+        prism(win_g, [(1.31, 1.21), (2.08, 1.21), (2.08, 1.69), (1.31, 1.69)], zs[0], zs[1], grey(1.0))
+    wins = mesh_of("van_wins", win_g)
+    wins.hide_render = True
+    bw = body.modifiers.new("windows", 'BOOLEAN')
+    bw.operation = 'DIFFERENCE'
+    bw.solver = 'EXACT'
+    bw.object = wins
     dg = bpy.context.evaluated_depsgraph_get()
     ev = body.evaluated_get(dg)
     me = bpy.data.meshes.new_from_object(ev)
     bpy.data.objects.remove(body)
     bpy.data.objects.remove(cutter)
+    bpy.data.objects.remove(wins)
     out = Geo()
     for v in me.vertices:
         x, y, z = v.co        # Blender y is the game's -z, Blender z is up
         inside = (-2.1 + 0.01 < x < 0.98 - 0.01) and (0.55 + 0.01 < z < 2.16 - 0.01) and abs(y) < hw - 0.03
+        in_cab = (1.1 - 0.01 < x < 2.44 + 0.01) and (0.55 - 0.01 < z < 1.74 + 0.01) and abs(y) < hw - 0.03
         if inside:
             c = 0.42 + 0.25 * min(1.0, (z - 0.55) / 1.6)
+        elif in_cab:
+            c = 0.22 + 0.1 * min(1.0, (z - 0.55) / 1.2)
         else:
             # road dirt up from the sills and round the arches, a little rain streaking down the back
             k = max(0.0, min(1.0, (0.95 - z) / 0.45))

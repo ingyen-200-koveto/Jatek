@@ -51,7 +51,7 @@ void fragment() {
 	float wet = rain_amount;
 	col *= mix(1.0, 0.72, wet);
 	ALBEDO = col;
-	ROUGHNESS = mix(rough, rough * 0.55, wet);
+	ROUGHNESS = max(mix(rough, rough * 0.55, wet), 0.08);
 	SPECULAR = 0.35;
 	NORMAL_MAP = nm;
 	NORMAL_MAP_DEPTH = 1.0;

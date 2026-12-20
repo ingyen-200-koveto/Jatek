@@ -25,6 +25,7 @@ var _last := 0.0
 var lamp_on := false
 var inspecting := false
 var crouching := false
+var lost := false
 var _fall_t := -1.0              # >= 0 while they lie in the mud after slipping
 
 func setup(id: int, pname: String, look: Dictionary) -> void:
@@ -80,6 +81,7 @@ func refresh_gear() -> void:
 		_shells = Gear.add_shells(container, 10, 17)
 		Gear.set_fill(container, fill_k, _shown(), _shells)
 		Gear.no_shadows(container)
+		container.visible = not lost
 	if Gear.tool_tier() > 0:
 		_tool = Gear.tool_model(Gear.tool_tier())
 		rig.hand_r_slot.add_child(_tool)
@@ -145,6 +147,19 @@ func _process(dt: float) -> void:
 			down -= 0.25
 		_tool.global_basis = (Basis(Vector3.UP, rotation.y) * Basis(Vector3.RIGHT, down)).scaled(Vector3.ONE * 1.25)
 		_tool.visible = not inspecting
+
+## The deer took their container (or they got it back).
+func set_lost(on: bool) -> void:
+	lost = on
+	if container:
+		container.visible = not on
+
+## Where they look (for the deer: is it in their lamp?).
+func look_dir() -> Vector3:
+	return Vector3(-sin(_yaw) * cos(_pitch), sin(_pitch), -cos(_yaw) * cos(_pitch))
+
+func running() -> bool:
+	return _anim == "run"
 
 func fall() -> void:
 	_fall_t = 0.0

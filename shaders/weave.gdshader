@@ -23,7 +23,7 @@ void fragment() {
 	vec3 col = mix(col_b, col_a * v, top);
 	col *= 0.62 + 0.38 * top;
 	ALBEDO = col;
-	ROUGHNESS = mix(rough, rough * 0.55, wet);
+	ROUGHNESS = max(mix(rough, rough * 0.55, wet), 0.08);
 	float nx = over > 0.5 ? (f.x - 0.5) : 0.0;
 	float ny = over < 0.5 ? (f.y - 0.5) : 0.0;
 	NORMAL_MAP = normalize(vec3(0.5 + nx * relief, 0.5 + ny * relief, 1.0));

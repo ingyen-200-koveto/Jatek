@@ -44,7 +44,7 @@ void fragment() {
 	// a touch of warm yellow where clusters catch the light
 	c = mix(c, c * vec3(1.25, 1.15, 0.7), smoothstep(0.62, 0.9, m) * 0.5 * mottle);
 	ALBEDO = c;
-	ROUGHNESS = mix(rough, rough * 0.82, rain_amount);
+	ROUGHNESS = max(mix(rough, rough * 0.82, rain_amount), 0.08);
 	SPECULAR = mix(0.12, 0.24, rain_amount);
 	BACKLIGHT = back;
 }

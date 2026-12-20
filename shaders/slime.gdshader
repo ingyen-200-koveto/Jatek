@@ -14,6 +14,6 @@ void fragment() {
 	float m = smoothstep(0.5, 0.2, length(c * vec2(1.0, 0.4)));
 	ALBEDO = vec3(0.06, 0.065, 0.07);
 	ALPHA = m * 0.2 * fade;
-	ROUGHNESS = 0.06;
+	ROUGHNESS = 0.1;
 	SPECULAR = 0.7;
 }

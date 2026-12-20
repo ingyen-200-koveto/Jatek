@@ -127,9 +127,10 @@ void fragment() {
 		vec2 ss = vec2(sludge(p + vec2(0.02, 0.0)) - s0, sludge(p + vec2(0.0, 0.02)) - s0) / 0.02;
 		bump += vec3(-ss.x, 0.0, -ss.y) * dk * (1.0 - pd);
 	}
-	vec3 nrm = normalize(wnorm + bump + vec3(rip.x, 0.0, rip.y) * 0.5);
+	vec3 nrm = wnorm + bump + vec3(rip.x, 0.0, rip.y) * 0.5;
+	nrm = dot(nrm, nrm) > 1e-12 ? normalize(nrm) : vec3(0.0, 1.0, 0.0);
 	NORMAL = normalize((VIEW_MATRIX * vec4(nrm, 0.0)).xyz);
 	ALBEDO = col;
-	ROUGHNESS = clamp(rough, 0.03, 1.0);
+	ROUGHNESS = clamp(rough, 0.07, 1.0);
 	SPECULAR = 0.5;
 }

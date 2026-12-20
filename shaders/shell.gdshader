@@ -43,7 +43,10 @@ vec3 bump(vec3 pos, vec3 n, float h) {
 	vec3 r2 = cross(n, dpdx);
 	float det = dot(dpdx, r1);
 	vec3 g = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2);
-	return normalize(abs(det) * n - g);
+	vec3 v = abs(det) * n - g;
+	float l2 = dot(v, v);
+	// a zero vector (degenerate derivatives) would give NaN, which glow spreads into black squares
+	return l2 > 1e-24 ? v * inversesqrt(l2) : normalize(n);
 }
 
 void vertex() {
@@ -59,11 +62,11 @@ void fragment() {
 	// growth ridges: irregular, crowded on the early whorls, coarse on the body whorl
 	float g = u * 520.0 + noise1(u * 47.0 + seed * 3.0) * 14.0 + noise1(vv * 5.0 + u * 13.0) * 1.2;
 	float fw = fwidth(g);
-	float ridge = pow(0.5 + 0.5 * sin(g * 6.2831), 3.0) * (1.0 - smoothstep(0.15, 0.4, fw));
+	float ridge = pow(max(0.5 + 0.5 * sin(g * 6.2831), 0.0), 3.0) * (1.0 - smoothstep(0.15, 0.4, fw));
 	ridge *= pow(hash(floor(g) + seed * 13.0), 2.0);   // every growth line its own strength
 	float g2 = u * 140.0 + noise1(u * 23.0 + seed) * 6.0;
 	// coarse ridges come and go: some growth stops are strong, most are faint
-	float coarse = pow(0.5 + 0.5 * sin(g2 * 6.2831), 2.0) * (1.0 - smoothstep(0.2, 0.5, fwidth(g2))) * smoothstep(0.4, 0.9, u);
+	float coarse = pow(max(0.5 + 0.5 * sin(g2 * 6.2831), 0.0), 2.0) * (1.0 - smoothstep(0.2, 0.5, fwidth(g2))) * smoothstep(0.4, 0.9, u);
 	coarse *= smoothstep(0.25, 0.8, noise1(g2 * 0.37 + seed * 7.0));
 	ridge *= 0.45 + 0.55 * noise1(g * 0.11 + seed);
 	float h = ridge * 0.5 + coarse * 0.65;
@@ -162,7 +165,7 @@ void fragment() {
 	// a wet shell flashes back at the headlamp: this is how pickers spot them at night
 	vec3 tl = world_pos - lamp_pos.xyz;
 	float dl = max(length(tl), 0.001);
-	float cone = smoothstep(0.8, 0.9, dot(tl / dl, lamp_dir));
+	float cone = smoothstep(0.8, 0.9, dot(tl / max(dl, 1e-4), lamp_dir));
 	// it shows from a few metres off; within arm's reach the lamp itself lights the shell enough,
 	// and the glint on top would bleach a snail held up to the face
 	float reach = smoothstep(0.7, 2.2, dl) * (1.0 - smoothstep(4.0, 9.0, dl));

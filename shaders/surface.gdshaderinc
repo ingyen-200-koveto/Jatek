@@ -69,12 +69,13 @@ void fragment() {
 	}
 	float wet = rain_amount * outdoor;
 	col *= mix(1.0, 0.8, wet * (1.0 - metal));
-	vec3 n = normalize(on + d);
+	vec3 n = on + d;
+	n = dot(n, n) > 1e-12 ? normalize(n) : vec3(0.0, 1.0, 0.0);
 	if (!FRONT_FACING) {
 		n = -n;
 	}
 	NORMAL = normalize((VIEW_MATRIX * vec4(MODEL_NORMAL_MATRIX * n, 0.0)).xyz);
 	ALBEDO = col;
-	ROUGHNESS = clamp(mix(rough, rough * 0.6, wet), 0.04, 1.0);
+	ROUGHNESS = clamp(mix(rough, rough * 0.6, wet), 0.08, 1.0);
 	METALLIC = metal;
 }

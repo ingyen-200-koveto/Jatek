@@ -69,13 +69,13 @@ void fragment() {
 	vec2 sp = rv.xz / max(rv.y, 0.3);
 	float gap = smoothstep(0.45, 0.85, vnoise2(sp * 0.45 + wpos.xz * 0.12));
 	EMISSION = sky * (0.05 + (0.25 + 0.75 * fres) * gap * 2.4) * (0.8 + 0.4 * h0);
-	ROUGHNESS = 0.05;
+	ROUGHNESS = 0.08;
 	// duckweed: a green skin in sheltered patches, broken up by open leads of black water
 	float dw = duck * smoothstep(0.5, 0.64, vnoise2(wpos.xz * 0.21) * 0.7 + vnoise2(wpos.xz * 1.6) * 0.3);
 	if (dw > 0.0) {
 		float speck = vnoise2(wpos.xz * 40.0);
 		ALBEDO = mix(ALBEDO, vec3(0.11, 0.19, 0.03) * (0.7 + 0.6 * speck), dw);
-		ROUGHNESS = mix(0.05, 0.6, dw);
+		ROUGHNESS = mix(0.08, 0.6, dw);
 		EMISSION *= 1.0 - 0.9 * dw;
 		NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz, dw));
 	}

@@ -68,7 +68,7 @@ void fragment() {
 	vec3 col = mix(base, base * c, tinted);
 	col *= mix(1.0, 0.78, wet * tinted * step(pattern, 3.5) * step(0.5, pattern));
 	ALBEDO = col;
-	ROUGHNESS = mix(rough, rough * 0.6, wet);
+	ROUGHNESS = max(mix(rough, rough * 0.6, wet), 0.08);
 	SPECULAR = spec;
 	RIM = 0.35;
 	RIM_TINT = 0.6;

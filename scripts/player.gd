@@ -42,6 +42,8 @@ var use_target := {}                   # something in the world to use with E (a
 var fx := {}                           # mushroom effects on us: kind -> seconds left
 var fx_len := {}                       # kind -> how long it lasts in all (for the HUD bar)
 var pending_pick := 0
+var bucket_lost := false               # a deer ran off with our container
+var lost_at := Vector3.INF             # where it dropped it (INF while the deer still has it)
 var _pending_t := 0.0
 
 var _view: Node3D
@@ -157,6 +159,19 @@ func set_bucket(arr: Array) -> void:
 		bucket_kg += Snail.weight_g(float(b[0]), int(b[1])) / 1000.0
 	_update_fill()
 
+## The deer took our container (or we got it back): empty-handed until then.
+func set_lost(on: bool) -> void:
+	bucket_lost = on
+	if not on:
+		lost_at = Vector3.INF
+	_apply_lost()
+
+func _apply_lost() -> void:
+	if _cont:
+		_cont.visible = not bucket_lost
+	if _lhand:
+		_lhand.visible = not bucket_lost
+
 func set_lamp(on: bool) -> void:
 	lamp_on = on
 	var l: Array = Game.LAMP[Game.lv.lamp]
@@ -261,6 +276,9 @@ func _actions() -> void:
 		if not candidate and not use_target.is_empty():
 			if not bool(use_target.get("off", false)):
 				said.emit("use", use_target.id)
+			return
+		if candidate and bucket_lost:
+			said.emit("no_bucket", null)
 			return
 		if candidate and pending_pick == 0:
 			if is_full() and not Snail.is_rare(candidate.species):
@@ -389,6 +407,8 @@ func _update_look() -> void:
 		prompt = Game.t("inspect_keys")
 	elif near_van:
 		prompt = Game.t("prompt_sell") % Game.fmt_kg(bucket_kg) if bucket.size() > 0 else Game.t("prompt_sell_empty")
+	elif bucket_lost and (candidate or lost_at == Vector3.INF):
+		prompt = Game.t("prompt_lost")
 	elif candidate:
 		prompt = Game.t("prompt_full") if is_full() else Game.t("prompt_rake" if Gear.sweeps() else "prompt_pick")
 	elif not use_target.is_empty():
@@ -468,6 +488,7 @@ func refresh_gear() -> void:
 		_view.add_child(_tool)
 	Gear.no_shadows(_view, 4)
 	_update_fill()
+	_apply_lost()
 
 const TOOL_PITCH := -0.16
 

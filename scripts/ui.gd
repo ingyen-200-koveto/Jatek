@@ -34,7 +34,7 @@ const NOTE_COLORS := {
 	"danger": Color(1.0, 0.42, 0.38), "star": Color(1.0, 0.82, 0.4), "trophy": Color(1.0, 0.82, 0.4),
 	"snail": Color(0.95, 0.75, 0.5), "rain": Color(0.55, 0.75, 1.0), "people": Color(0.8, 0.85, 0.95),
 	"coin": Color(1.0, 0.82, 0.4), "bucket": Color(1.0, 0.6, 0.3), "moon": Color(0.75, 0.8, 1.0),
-	"hog": Color(0.85, 0.68, 0.48), "rake": Color(0.6, 0.85, 0.55),
+	"hog": Color(0.85, 0.68, 0.48), "rake": Color(0.6, 0.85, 0.55), "deer": Color(0.95, 0.62, 0.38),
 	"sh_eye": FX_COL, "sh_lure": FX_COL, "sh_feather": FX_COL, "sh_rain": FX_COL,
 }
 const FX_COL := Color(0.45, 0.9, 0.75)
@@ -92,6 +92,8 @@ var insp_box: PanelContainer
 var insp_species: Label
 var insp_size: Label
 var van_mark: Control
+var lost_mark: Control           # where the deer dropped our bucket
+var _lost_lbl: Label
 var van_lbl: Label
 var intro_box: VBoxContainer
 var intro_title: Label
@@ -521,6 +523,30 @@ func _build_hud() -> void:
 	vm.add_child(HudIcon.make("scale", 26))
 	van_lbl = _shadowed(_label("", 18, bold_font, GOLD))
 	vm.add_child(van_lbl)
+	# a run of quick picks: a big count that pops under the crosshair and fades
+	_combo_lbl = _shadowed(_label("", 40, title_font, Color(1.0, 0.86, 0.42)))
+	_combo_lbl.add_theme_constant_override("outline_size", 12)
+	_combo_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_combo_lbl.set_anchors_preset(Control.PRESET_CENTER)
+	_combo_lbl.offset_left = -400
+	_combo_lbl.offset_right = 400
+	_combo_lbl.offset_top = 70
+	_combo_lbl.offset_bottom = 130
+	_combo_lbl.pivot_offset = Vector2(400, 30)
+	_combo_lbl.modulate.a = 0.0
+	_combo_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(_combo_lbl)
+	lost_mark = Control.new()
+	lost_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lost_mark.visible = false
+	hud.add_child(lost_mark)
+	var lm := HBoxContainer.new()
+	lm.add_theme_constant_override("separation", 6)
+	lm.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lost_mark.add_child(lm)
+	lm.add_child(HudIcon.make("bucket", 30))
+	_lost_lbl = _shadowed(_label("", 20, bold_font, NOTE_COLORS.deer))
+	lm.add_child(_lost_lbl)
 	intro_box = VBoxContainer.new()
 	intro_box.set_anchors_preset(Control.PRESET_CENTER)
 	intro_box.offset_left = -700
@@ -1664,6 +1690,21 @@ func show_end(d: Dictionary) -> void:
 	_ticket.add_child(_gap(6))
 	var sq := _label(Game.t("t_squashed") % int(d.squashed), 18, body_font, Color(PAPER_INK, 0.75))
 	_ticket.add_child(sq)
+	# the night's titles: who picked most, who the deer liked, who sat in the mud
+	var titles: Array = d.get("titles", [])
+	if not titles.is_empty():
+		_ticket.add_child(_gap(4))
+		_ticket.add_child(_label(Game.t("t_titles"), 17, caps_font, Color(0.55, 0.3, 0.08)))
+		for tt in titles:
+			if typeof(tt) != TYPE_ARRAY or tt.size() < 3:
+				continue
+			var id := String(tt[0])
+			var val: Variant = Game.fmt_kg(float(tt[2])) if id == "trader" else int(tt[2])
+			var row := HBoxContainer.new()
+			row.add_theme_constant_override("separation", 8)
+			row.add_child(_label("★ " + Game.t("tt_" + id), 18, bold_font, Color(0.45, 0.22, 0.05)))
+			row.add_child(_label(Game.t("td_" + id) % [String(tt[1]), val], 17, body_font, Color(PAPER_INK, 0.8)))
+			_ticket.add_child(row)
 	# rare finds go home to the base; the garden grows; the kept snails may have young
 	var found: Array = d.get("found", [])
 	var home: Dictionary = d.get("home", {})
@@ -1845,7 +1886,7 @@ func show_loading(title: String) -> void:
 	if _loading == null:
 		return
 	_loading_lbl.text = title
-	_load_tip.text = Game.t("tip_%d" % randi_range(1, 12))
+	_load_tip.text = Game.t("tip_%d" % randi_range(1, 16))
 	_load_t0 = Time.get_ticks_msec()
 	_loading_progress(0.0)
 	_loading.visible = true
@@ -1993,6 +2034,7 @@ func update_hud(k: float, time_left: float, player: Player, hint: String) -> voi
 			if float(d.mm) >= Game.GIANT_MM and sp == Snail.Species.ROMAN:
 				insp_size.text += "  ·  " + Game.t("giant")
 	_update_van_mark(player)
+	_update_lost_mark(player)
 	_update_fx(player)
 
 func _update_van_mark(player: Player) -> void:
@@ -2013,6 +2055,28 @@ func _update_van_mark(player: Player) -> void:
 	var c := van_mark.get_child(0) as Control
 	van_mark.position = sp * k - Vector2(c.size.x / 2, c.size.y / 2)
 	van_mark.position = van_mark.position.clamp(Vector2(20, 90), root.size - c.size - Vector2(20, 20))
+
+## The bucket the deer dropped: a mark on screen over it, or at the edge pointing the way.
+func _update_lost_mark(player: Player) -> void:
+	if cam == null or not player.bucket_lost or player.lost_at == Vector3.INF:
+		lost_mark.visible = false
+		return
+	var p := player.lost_at + Vector3(0, 0.6, 0)
+	var dist := player.global_position.distance_to(player.lost_at)
+	lost_mark.visible = true
+	_lost_lbl.text = "%s  %d m" % [Game.t("your_bucket"), int(dist)]
+	var vp := get_viewport().get_visible_rect().size
+	var k := root.size.x / vp.x if vp.x > 0 else 1.0
+	var c := lost_mark.get_child(0) as Control
+	var sp: Vector2
+	if cam.is_position_behind(p):
+		# behind us: pinned to the bottom edge, on the side it lies
+		var side := (p - cam.global_position).dot(cam.global_basis.x)
+		sp = Vector2(vp.x * (0.85 if side > 0.0 else 0.15), vp.y)
+	else:
+		sp = cam.unproject_position(p)
+	lost_mark.position = sp * k - Vector2(c.size.x / 2, c.size.y / 2)
+	lost_mark.position = lost_mark.position.clamp(Vector2(20, 90), root.size - c.size - Vector2(20, 60))
 
 func set_weather(rain: float, snails: int) -> void:
 	if weather_lbl == null:
@@ -2108,6 +2172,27 @@ func _refresh_level() -> void:
 	if info[0] > 1:
 		txt += "  ·  " + Game.t("bonus") % int(round((Game.bonus_mult() - 1.0) * 100.0))
 	lvl_xp.text = txt
+
+var _combo_lbl: Label
+var _combo_tw: Tween
+## the word that goes with a run of k quick picks
+const COMBO_WORDS := [[3, "cb_3"], [5, "cb_5"], [8, "cb_8"], [12, "cb_12"], [18, "cb_18"], [25, "cb_25"]]
+
+func combo(k: int) -> void:
+	var word := ""
+	for w in COMBO_WORDS:
+		if k >= int(w[0]):
+			word = Game.t(String(w[1]))
+	_combo_lbl.text = "×%d  %s" % [k, word]
+	_combo_lbl.add_theme_font_size_override("font_size", 34 + mini(k, 20))
+	if _combo_tw:
+		_combo_tw.kill()
+	_combo_lbl.modulate.a = 1.0
+	_combo_lbl.scale = Vector2.ONE * 1.4
+	_combo_tw = create_tween()
+	_combo_tw.tween_property(_combo_lbl, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_combo_tw.tween_interval(1.3)
+	_combo_tw.tween_property(_combo_lbl, "modulate:a", 0.0, 0.6)
 
 func notify(kind: String, title: String, text := "") -> void:
 	if notes_layer == null:

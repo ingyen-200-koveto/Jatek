@@ -12,7 +12,9 @@ static func std(color: Color, rough := 0.5, metal := 0.0, emi := Color.BLACK, em
 		return _cache[key]
 	var m := StandardMaterial3D.new()
 	m.albedo_color = color
-	m.roughness = rough
+	# a near-mirror surface under the headlamp can overflow the HDR buffer; glow then turns
+	# those pixels into black squares
+	m.roughness = maxf(rough, 0.08)
 	m.metallic = metal
 	if emi_e > 0.0:
 		m.emission_enabled = true

@@ -629,6 +629,10 @@ def make_leaves(n=2048, cell=512):
             cnt += sm
         filled[new] = acc[new] / np.maximum(cnt[new], 1)[..., None]
         mask = grown
+    # whatever is still empty takes the nearest leaf's colour, so even the smallest mips stay leafy
+    if not mask.all():
+        _, (iy, ix) = ndimage.distance_transform_edt(~mask, return_indices=True)
+        filled = filled[iy, ix]
     rgb = lin2srgb(filled)
     img = np.concatenate([rgb, alpha[..., None]], axis=-1)
     os.makedirs(OUT, exist_ok=True)

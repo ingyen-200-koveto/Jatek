@@ -251,6 +251,20 @@ func _draw() -> void:
 			draw_arc(_p(0, 0.05), 0.46 * _r, 0.0, PI, 14, mc, 0.11 * _r, true)
 			_line(0, 0.5, 0, 0.85, mc, 0.11)
 			_line(-0.32, 0.88, 0.32, 0.88, mc, 0.11)
+		"deer":
+			# a roe deer's head, front on: big ears, black nose, two little antlers
+			var fur := Color(0.72, 0.46, 0.28)
+			_line(-0.2, -0.42, -0.32, -0.95, Color(0.86, 0.8, 0.68), 0.1)
+			_line(-0.27, -0.72, -0.12, -0.82, Color(0.86, 0.8, 0.68), 0.08)
+			_line(0.2, -0.42, 0.32, -0.95, Color(0.86, 0.8, 0.68), 0.1)
+			_line(0.27, -0.72, 0.12, -0.82, Color(0.86, 0.8, 0.68), 0.08)
+			_poly([[-0.3, -0.5], [-0.92, -0.62], [-0.62, -0.2]], fur.darkened(0.15))
+			_poly([[0.3, -0.5], [0.92, -0.62], [0.62, -0.2]], fur.darkened(0.15))
+			_poly([[-0.42, -0.5], [0.42, -0.5], [0.3, 0.3], [0.16, 0.78], [-0.16, 0.78], [-0.3, 0.3]], fur)
+			_disc(0, 0.72, 0.17, dark)
+			_disc(-0.22, -0.12, 0.08, dark)
+			_disc(0.22, -0.12, 0.08, dark)
+			_poly([[-0.14, 0.86], [0.14, 0.86], [0.0, 0.98]], Color(0.92, 0.9, 0.86))
 		"hog":
 			# a hedgehog from the side: spiny back, pointed snout, little feet
 			var spine := Color(0.36, 0.26, 0.17)

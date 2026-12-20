@@ -27,9 +27,11 @@ var inner := INNER                 # detailed terrain
 var spawn := SPAWN
 var van_pos := VAN_POS
 var scale_pos := SCALE_POS
+var car_pos := VAN_POS + Vector3(-7.2, 0, 0.1)   # the team's own car, parked behind the van
 var field_back := DITCH_Z          # snails stay on the near side of this line (the road is beyond it)
 var buyer_style := "van"           # "van": the buyer's van on the road; "cellar": at the foot of the stairs
 var hog_ok := true                 # the hedgehog comes out here
+var deer_ok := true                # ...and a deer from the wood
 var outdoors := true               # sky, sun, moon and rain
 var mud_spots: Array = []          # deep mud: [Vector2 centre, Vector2 radii, angle]
 var snail_k := 1.0                 # share of the usual snail numbers that come out here
@@ -375,14 +377,57 @@ func in_play(x: float, z: float) -> bool:
 
 # --- atmosphere --------------------------------------------------------------------------
 
+static var _cloud_shape: NoiseTexture2D
+static var _cloud_detail: NoiseTexture2D
+
+## Tileable noise for the sky shader: soft fractal forms, and cell noise for the billowed edges.
+## Made once (on a worker thread, by NoiseTexture2D) and shared by every map.
+static func _cloud_tex(detail: bool) -> NoiseTexture2D:
+	if detail and _cloud_detail:
+		return _cloud_detail
+	if not detail and _cloud_shape:
+		return _cloud_shape
+	var n := FastNoiseLite.new()
+	n.seed = 77 if detail else 41
+	n.fractal_type = FastNoiseLite.FRACTAL_FBM
+	var t := NoiseTexture2D.new()
+	t.seamless = true
+	t.generate_mipmaps = true
+	if detail:
+		n.noise_type = FastNoiseLite.TYPE_CELLULAR
+		n.cellular_distance_function = FastNoiseLite.DISTANCE_EUCLIDEAN
+		n.cellular_return_type = FastNoiseLite.RETURN_DISTANCE
+		n.frequency = 0.045
+		n.fractal_octaves = 3
+		t.invert = true
+		t.width = 256
+		t.height = 256
+	else:
+		n.noise_type = FastNoiseLite.TYPE_PERLIN
+		n.frequency = 0.012
+		n.fractal_octaves = 6
+		n.fractal_gain = 0.5
+		t.width = 512
+		t.height = 512
+	t.noise = n
+	if detail:
+		_cloud_detail = t
+	else:
+		_cloud_shape = t
+	return t
+
 func _environment() -> void:
 	env = Environment.new()
 	env.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
 	sky_mat = ShaderMaterial.new()
 	sky_mat.shader = load("res://shaders/sky.gdshader")
+	sky_mat.set_shader_parameter("shape_tex", _cloud_tex(false))
+	sky_mat.set_shader_parameter("detail_tex", _cloud_tex(true))
 	sky.sky_material = sky_mat
 	sky.radiance_size = Sky.RADIANCE_SIZE_128
+	# the clouds drift, so the reflections follow them, a few faces a frame
+	sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
@@ -420,6 +465,10 @@ func _environment() -> void:
 	env.adjustment_contrast = 1.06
 	var we := WorldEnvironment.new()
 	we.environment = env
+	if not Game.nan_guard_off:
+		var comp := Compositor.new()
+		comp.compositor_effects = [NanGuard.new()]
+		we.compositor = comp
 	cam_attr = CameraAttributesPractical.new()
 	cam_attr.dof_blur_far_enabled = true
 	cam_attr.dof_blur_far_distance = 32.0
@@ -509,6 +558,8 @@ func set_time(k: float) -> void:
 	sky_mat.set_shader_parameter("cloud_dark", zen.lerp(Color(0.2, 0.2, 0.25), 0.5) * (1.0 - night * 0.6))
 	sky_mat.set_shader_parameter("night", night)
 	sky_mat.set_shader_parameter("ground_col", hor * 0.15)
+	sky_mat.set_shader_parameter("sun_dir", sun.transform.basis.z.normalized())
+	sky_mat.set_shader_parameter("moon_dir", moon.transform.basis.z.normalized())
 	var fog: Color = (a[8] as Color).lerp(b[8], t)
 	env.fog_light_color = fog
 	env.fog_density = (0.0018 + 0.0035 * _rain + 0.002 * night) * fog_k
@@ -749,6 +800,7 @@ func _wood_mat(col := Color(0.42, 0.3, 0.2)) -> Material:
 
 func _props() -> void:
 	_block(Vector2(van_pos.x, van_pos.z), 4.5)
+	_block(Vector2(car_pos.x, car_pos.z), 3.2)
 	_block(Vector2(scale_pos.x, scale_pos.z), 2.0)
 	_block(Vector2(spawn.x, spawn.z), 1.5)
 	_well()

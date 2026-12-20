@@ -33,7 +33,7 @@ void fragment() {
 	vec3 col = COLOR.rgb * (0.86 + 0.28 * n);
 	ALBEDO = col;
 	float wet = clamp(rain_amount * 1.2 + slick, 0.0, 1.0);
-	ROUGHNESS = mix(0.72, 0.22, wet) + n * 0.08;
+	ROUGHNESS = max(mix(0.72, 0.22, wet) + n * 0.08, 0.08);
 	SPECULAR = 0.5;
 	BACKLIGHT = col * 0.25;
 	EMISSION = glow_col * COLOR.a * glow * (0.75 + 0.25 * n);

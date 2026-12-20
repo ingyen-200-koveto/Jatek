@@ -95,7 +95,8 @@ void fragment() {
 	vec3 r2 = cross(wn, dpdx);
 	float det = dot(dpdx, r1);
 	vec3 g = sign(det) * (dhdx * r1 + dhdy * r2);
-	vec3 nrm = normalize(abs(det) * wn - g);
+	vec3 nv = abs(det) * wn - g;
+	vec3 nrm = dot(nv, nv) > 1e-24 ? normalize(nv) : wn;
 	NORMAL = normalize((VIEW_MATRIX * vec4(nrm, 0.0)).xyz);
 	ALBEDO = col;
 	ROUGHNESS = mix(mix(0.92, 0.85, stone), 0.4, wet * (1.0 - mk * 0.5));

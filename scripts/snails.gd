@@ -36,9 +36,12 @@ func clear() -> void:
 	_local_acc = 0.0
 
 ## Host: how many snails should be out right now. Rain brings them out; so do more pickers.
+## 1 while a snail rush is on: far more snails come out, and close to the pickers.
+var rush := 0.0
+
 func target_count() -> int:
 	var dark := 0.55 + 0.45 * clampf(_time_k * 2.0, 0.0, 1.0)
-	var n := (130.0 + 260.0 * _rain) * dark * (0.8 + 0.2 * _players) * gear_k * world.snail_k
+	var n := (130.0 + 260.0 * _rain) * dark * (0.8 + 0.2 * _players) * gear_k * world.snail_k * (1.0 + 0.7 * rush)
 	return mini(MAX_SNAILS, int(n))
 
 func set_conditions(rain: float, players: int, time_k: float) -> void:
@@ -90,7 +93,7 @@ func _where() -> Vector3:
 ## Host: how many crawling snails each picker should have within LOCAL_R.
 func local_want() -> int:
 	var dark := 0.6 + 0.4 * clampf(_time_k * 2.0, 0.0, 1.0)
-	return int((16.0 + 24.0 * _rain) * dark * gear_k)
+	return int((16.0 + 24.0 * _rain) * dark * gear_k * (1.0 + 0.9 * rush))
 
 ## Host: the snails to add this frame (an empty array most frames).
 func host_spawn(dt: float, initial := false) -> Array:
