@@ -71,6 +71,17 @@ func make_snail() -> Dictionary:
 	_next_id += 1
 	return d
 
+## Snails that tumbled out of someone's container round c: they land in the grass and crawl off.
+func spill(entries: Array, c: Vector3) -> Array:
+	var out := []
+	for e in entries:
+		var d := make_snail()
+		d["mm"] = float(e[0])
+		d["sp"] = int(e[1])
+		d["pos"] = world.snail_spot_near(rng, c, 0.35, 1.4)
+		out.append(d)
+	return out
+
 func _where() -> Vector3:
 	if near.size() > 0 and rng.randf() < 0.45:
 		return world.snail_spot_near(rng, near[rng.randi() % near.size()], 5.0, 22.0)

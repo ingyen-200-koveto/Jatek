@@ -8,6 +8,7 @@ signal xp_changed
 signal level_up(level: int)
 signal gear_changed
 signal base_changed
+signal award(id: String)
 
 const SAVE_PATH := "user://save.json"
 const SETTINGS_PATH := "user://settings.json"
@@ -186,6 +187,63 @@ const TXT := {
 	"reset_keys": ["Alapértelmezett gombok", "Reset keys"],
 	"keys_hint": ["Kattints egy gombra, majd nyomd meg az újat. Az Esc mindig szünet, a nyilak és a C tartaléknak megmaradnak, amíg szabadok.",
 		"Click a key, then press the new one. Esc always pauses; the arrows and C stay as spares while they are free."],
+	"q_small_1": ["Ennyiért kár volt felkelni. De azért kifizetem.", "Hardly worth getting up for. I'll pay you anyway."],
+	"q_small_2": ["Ez egy csigacsalád, nem szállítmány.", "That's a snail family, not a delivery."],
+	"q_small_3": ["Hoztál csigát, vagy csak beköszöntél?", "Did you bring snails, or just drop by to say hi?"],
+	"q_mid_1": ["Na, ez már valami! Az anyósom is ennyit szed. Egy hét alatt.", "Now that's something! My mother-in-law picks this much too. In a week."],
+	"q_mid_2": ["Szép darabok. Párizsban ezt vajjal és fokhagymával eszik.", "Nice ones. In Paris they eat these with butter and garlic."],
+	"q_mid_3": ["Ne bámuld a mérleget, attól nem lesz nehezebb.", "Staring at the scale won't make it heavier."],
+	"q_big_1": ["Hű! A kocsi rugói is felsóhajtottak.", "Whoa! Even the van's springs sighed."],
+	"q_big_2": ["Ma éjjel te vagy a csigakirály. Már csak a korona hiányzik.", "You're the snail king tonight. All that's missing is the crown."],
+	"q_big_3": ["Ennyi csiga! Holnaptól a lányom is beáll szedni.", "So many! My daughter's joining you from tomorrow."],
+	"q_crunch": ["Hallottam ám a ropogást a mezőről. Azokat nem veszem át.", "I heard the crunching from the field, you know. I don't take those."],
+	"q_empty_1": ["Üres vödörrel? Bátor.", "With an empty bucket? Brave."],
+	"q_empty_2": ["A levegőt nem mérem, fiam.", "I don't weigh air, my friend."],
+	"q_empty_3": ["A csigák a fűben vannak, nem nálam.", "The snails are in the grass, not here."],
+	"tab_awards": ["Kitüntetések", "Awards"],
+	"award_t": ["Kitüntetés!", "Award!"],
+	"award_got": ["Megvan", "Got it"],
+	"awards_info": ["%d / %d megszerezve. Ezek a sajátjaid: ezen a gépen gyűlnek, akárkivel is szedsz.", "%d / %d earned. These are yours: they're kept on this computer, whoever you pick with."],
+	"aw_first": ["Az első", "The first one"],
+	"aw_first_d": ["Szedd fel az első csigádat.", "Pick up your first snail."],
+	"aw_hundred": ["Százas", "A hundred"],
+	"aw_hundred_d": ["Szedj fel 100 csigát.", "Pick up 100 snails."],
+	"aw_thousand": ["Csigaszedő mester", "Master picker"],
+	"aw_thousand_d": ["Szedj fel 1000 csigát.", "Pick up 1000 snails."],
+	"aw_kg50": ["Ötven kiló", "Fifty kilos"],
+	"aw_kg50_d": ["Adj le összesen 50 kg csigát.", "Hand in 50 kg of snails in all."],
+	"aw_kg250": ["Negyed tonna", "A quarter of a tonne"],
+	"aw_kg250_d": ["Adj le összesen 250 kg csigát.", "Hand in 250 kg of snails in all."],
+	"aw_nights10": ["Éjszakai műszak", "Night shift"],
+	"aw_nights10_d": ["Szedj végig 10 éjszakát.", "Pick through 10 nights."],
+	"aw_nights50": ["Az eső barátja", "Friend of the rain"],
+	"aw_nights50_d": ["Szedj végig 50 éjszakát.", "Pick through 50 nights."],
+	"aw_clean": ["Pihekönnyű", "Light-footed"],
+	"aw_clean_d": ["Fejezz be egy éjszakát úgy, hogy a csapat egy csigára sem lép rá.", "Finish a night without the team stepping on a single snail."],
+	"aw_brim": ["Csurig", "Full to the brim"],
+	"aw_brim_d": ["Töltsd tele a vödrödet.", "Fill your container to the top."],
+	"aw_giant5": ["Óriásvadász", "Giant hunter"],
+	"aw_giant5_d": ["Találj 5 óriás csigát.", "Find 5 giant snails."],
+	"aw_rare1": ["Gyűjtő", "Collector"],
+	"aw_rare1_d": ["Találj egy ritka csigát.", "Find a rare snail."],
+	"aw_king": ["Királyi kihallgatás", "Royal audience"],
+	"aw_king_d": ["Találd meg a csigakirályt (balra csavarodó házú).", "Find the snail king (left-coiled shell)."],
+	"aw_slip1": ["Hanyatt!", "Flat on your back!"],
+	"aw_slip1_d": ["Ess hanyatt a sárban. Futás közben könnyű.", "Go flat on your back in the mud. Running helps."],
+	"aw_slip10": ["Sárbirkózó", "Mud wrestler"],
+	"aw_slip10_d": ["Ess hanyatt a sárban 10-szer.", "Go flat on your back in the mud 10 times."],
+	"aw_crunch10": ["Ropogós", "Crunchy"],
+	"aw_crunch10_d": ["Lépj rá 10 csigára. Nem dicséret.", "Step on 10 snails. Not a compliment."],
+	"aw_hog3": ["Tüskés barátság", "Prickly friendship"],
+	"aw_hog3_d": ["Szúrjon meg a sün háromszor.", "Get pricked by the hedgehog three times."],
+	"aw_shroom10": ["Gombász", "Mushroom fan"],
+	"aw_shroom10_d": ["Egyél meg 10 gombát (csak a játékban!).", "Eat 10 mushrooms (in the game only!)."],
+	"aw_wave50": ["Integetős", "The waver"],
+	"aw_wave50_d": ["Integess 50-szer.", "Wave 50 times."],
+	"n_slip_t": ["Huppsz!", "Whoops!"],
+	"n_slip_me": ["Hanyatt estél a sárban, és kiborult %d csiga. Szedd össze őket!", "You went flat on your back in the mud and %d snails flew out. Pick them up!"],
+	"n_slip_me0": ["Hanyatt estél a sárban. Legalább a vödör üres volt.", "Flat on your back in the mud. At least the bucket was empty."],
+	"n_slip": ["%s hanyatt esett a sárban. Ezt mindenki látta.", "%s went flat on their back in the mud. Everyone saw."],
 	"board_title": ["CSIGA-\nFELVÁSÁRLÁS", "SNAILS\nBOUGHT HERE"],
 	"board_price": ["Mai ár:", "Today:"],
 	"tip_1": ["A csiga nem siet. A felvásárló viszont egykor elmegy.", "The snail is in no hurry. The buyer, however, leaves at 1 am."],
@@ -494,6 +552,7 @@ func _ready() -> void:
 	var title: FontFile = load("res://assets/fonts/Fredoka.ttf")
 	title.fallbacks = [load("res://assets/fonts/Nunito.ttf")]
 	load_game()
+	load_awards()
 	var names := ["step_grass1", "step_grass2", "step_grass3", "step_grass4", "step_mud1", "step_mud2", "step_mud3",
 		"crunch", "pick", "plop", "clink", "slide", "click", "coin", "chime", "scale", "thunder", "owl", "switch",
 		"rain_loop", "frogs_loop", "crickets_loop", "hog_sniff", "hog_huff", "hog_munch", "drip1", "drip2", "drip3", "pop", "sizzle"]
@@ -1075,6 +1134,69 @@ func _max_level(id: String) -> int:
 		if u.id == id:
 			return u.cost.size()
 	return 0
+
+# --- awards ----------------------------------------------------------------------------------
+## Each player's own: counted on this computer from what they did, kept in their own file.
+const AWARDS := [
+	{"id": "first", "stat": "picked", "n": 1, "icon": "snail"},
+	{"id": "hundred", "stat": "picked", "n": 100, "icon": "snail"},
+	{"id": "thousand", "stat": "picked", "n": 1000, "icon": "trophy"},
+	{"id": "kg50", "stat": "kg", "n": 50, "icon": "scale"},
+	{"id": "kg250", "stat": "kg", "n": 250, "icon": "trophy"},
+	{"id": "nights10", "stat": "nights", "n": 10, "icon": "moon"},
+	{"id": "nights50", "stat": "nights", "n": 50, "icon": "moon"},
+	{"id": "clean", "stat": "clean", "n": 1, "icon": "sh_feather"},
+	{"id": "brim", "stat": "brim", "n": 1, "icon": "bucket"},
+	{"id": "giant5", "stat": "giants", "n": 5, "icon": "star"},
+	{"id": "rare1", "stat": "rare", "n": 1, "icon": "star"},
+	{"id": "king", "stat": "king", "n": 1, "icon": "trophy"},
+	{"id": "slip1", "stat": "slips", "n": 1, "icon": "boot"},
+	{"id": "slip10", "stat": "slips", "n": 10, "icon": "boot"},
+	{"id": "crunch10", "stat": "squashed", "n": 10, "icon": "danger"},
+	{"id": "hog3", "stat": "hog", "n": 3, "icon": "hog"},
+	{"id": "shroom10", "stat": "shrooms", "n": 10, "icon": "sh_eye"},
+	{"id": "wave50", "stat": "waves", "n": 50, "icon": "people"},
+]
+const AWARDS_PATH := "user://awards.json"
+var tally := {}                      # stat -> how many so far
+var awards_got: Array = []           # award ids
+
+func bump(stat: String, n := 1.0) -> void:
+	tally[stat] = float(tally.get(stat, 0.0)) + n
+	var new_one := false
+	for a in AWARDS:
+		if a.stat == stat and not awards_got.has(a.id) and float(tally[stat]) >= float(a.n):
+			awards_got.append(a.id)
+			new_one = true
+			award.emit(a.id)
+	if new_one:
+		save_awards()
+
+func save_awards() -> void:
+	if no_save:
+		return
+	var f := FileAccess.open(AWARDS_PATH, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify({"tally": tally, "got": awards_got}))
+
+func load_awards() -> void:
+	if not FileAccess.file_exists(AWARDS_PATH):
+		return
+	var d = JSON.parse_string(FileAccess.get_file_as_string(AWARDS_PATH))
+	if typeof(d) != TYPE_DICTIONARY:
+		return
+	if typeof(d.get("tally")) == TYPE_DICTIONARY:
+		tally = d.tally
+	if typeof(d.get("got")) == TYPE_ARRAY:
+		for id in d.got:
+			if typeof(id) == TYPE_STRING and not awards_got.has(id):
+				awards_got.append(id)
+
+func award_def(id: String) -> Dictionary:
+	for a in AWARDS:
+		if a.id == id:
+			return a
+	return {}
 
 # --- settings --------------------------------------------------------------------------------
 

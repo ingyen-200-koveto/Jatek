@@ -811,11 +811,11 @@ func _build_lobby() -> void:
 	tabs.add_theme_constant_override("separation", 6)
 	v.add_child(tabs)
 	_tab_btns.clear()
-	for id in ["team", "garden", "tanks", "shop"]:
+	for id in ["team", "garden", "tanks", "shop", "awards"]:
 		var b := Button.new()
 		b.text = Game.t("tab_" + id)
-		b.custom_minimum_size = Vector2(150, 46)
-		b.add_theme_font_size_override("font_size", 21)
+		b.custom_minimum_size = Vector2(120, 46)
+		b.add_theme_font_size_override("font_size", 19)
 		b.pressed.connect(func():
 			Game.play("click", -8.0)
 			set_base_tab(id))
@@ -891,7 +891,7 @@ func set_roam_prompt(text: String) -> void:
 
 func set_base_tab(id: String) -> void:
 	_base_tab = id
-	base_view.emit({"team": "team", "garden": "garden", "tanks": "caravan", "shop": "team"}[id])
+	base_view.emit({"team": "team", "garden": "garden", "tanks": "caravan", "shop": "team", "awards": "team"}[id])
 	refresh_lobby()
 
 func refresh_lobby() -> void:
@@ -924,6 +924,8 @@ func refresh_lobby() -> void:
 			_tab_tanks()
 		"shop":
 			_fill_upgrades(_tab_box)
+		"awards":
+			_tab_awards()
 
 func _row_panel() -> Array:
 	var bg := PanelContainer.new()
@@ -1053,6 +1055,32 @@ func _tab_tanks() -> void:
 		_tab_box.add_child(_info_row("bucket", Game.t("new_tank"), Game.t("new_tank_d"), Game.fmt_money(tc), Game.money >= tc, func(): buy.emit("tank")))
 	if not Game.aquarium:
 		_tab_box.add_child(_info_row("rain", Game.t("new_aqua"), Game.t("new_aqua_d"), Game.fmt_money(Game.AQUARIUM_COST), Game.money >= Game.AQUARIUM_COST, func(): buy.emit("aquarium")))
+
+func _tab_awards() -> void:
+	var head := _label(Game.t("awards_info") % [Game.awards_got.size(), Game.AWARDS.size()], 18, body_font, MUTED)
+	head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	head.custom_minimum_size.x = 620
+	_tab_box.add_child(head)
+	# earned ones first, then the rest by how close they are
+	var list: Array = []
+	for i in Game.AWARDS.size():
+		var a: Dictionary = Game.AWARDS[i]
+		var got_k := 1.0 if Game.awards_got.has(a.id) else 0.0
+		var frac := minf(1.0, float(Game.tally.get(a.stat, 0.0)) / float(a.n))
+		list.append([got_k * 10.0 + frac - i * 0.0001, a])
+	list.sort_custom(func(x, y): return x[0] > y[0])
+	list = list.map(func(x): return x[1])
+	for a in list:
+		var got: bool = Game.awards_got.has(a.id)
+		var have := minf(float(Game.tally.get(a.stat, 0.0)), float(a.n))
+		var note := Game.t("award_got") if got else ("%s / %s" % [_short_num(have), _short_num(float(a.n))])
+		var row := _info_row(String(a.icon), Game.t("aw_" + a.id), Game.t("aw_" + a.id + "_d"), "", false, Callable(), note, OK if got else MUTED)
+		if not got:
+			row.modulate = Color(1, 1, 1, 0.62)
+		_tab_box.add_child(row)
+
+func _short_num(v: float) -> String:
+	return str(int(v)) if v >= 10.0 or is_equal_approx(v, roundf(v)) else ("%.1f" % v)
 
 # --- character editor --------------------------------------------------------------------------
 

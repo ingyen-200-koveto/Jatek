@@ -71,6 +71,10 @@ var _eye := EYE
 var _sens := 0.0022
 var _wave_cd := 0.0
 var _hint_t := 0.0
+var slip_t := -1.0                     # >= 0 while we lie in the mud after slipping (seconds into it)
+var _slip_cd := 0.0
+var _slip_v := Vector3.ZERO
+const SLIP_LEN := 1.9
 
 signal said(kind: String, data: Variant)   # things the main script turns into messages and HUD notes
 
@@ -192,6 +196,19 @@ func _process(dt: float) -> void:
 	var bk := 1.0 if Game.settings.bob else 0.0
 	camera.position = Vector3(sin(_bob * 0.5) * 0.012 * moving * bk, _eye + absf(sin(_bob)) * 0.028 * moving * bk, 0)
 	camera.rotation = Vector3(pitch, 0, sin(_bob * 0.5) * 0.004 * moving * bk)
+	if slip_t >= 0.0:
+		# feet out front, down on our back looking at the rain, then up again
+		slip_t += dt
+		var down := clampf(slip_t / 0.28, 0.0, 1.0)
+		down = down * down
+		var up := clampf((slip_t - (SLIP_LEN - 0.55)) / 0.55, 0.0, 1.0)
+		var k := down * (1.0 - up * up * (3.0 - 2.0 * up))
+		camera.position.y = lerpf(_eye, 0.32, k)
+		camera.position.z = lerpf(0.0, 0.45, k)
+		camera.rotation.x = lerpf(pitch, 1.15, k)
+		camera.rotation.z = 0.28 * k * sin(slip_t * 2.0 + 0.5)
+		if slip_t >= SLIP_LEN:
+			slip_t = -1.0
 	_update_look()
 	_update_view(dt)
 	_update_rig()
@@ -202,6 +219,16 @@ func _process(dt: float) -> void:
 			fx_len.erase(k)
 			Game.play("plop", -12.0, 0.7)
 
+## Down in the mud: a few snails fly out of the container (main sends them to the host).
+func slip() -> void:
+	slip_t = 0.0
+	_slip_cd = 6.0
+	_slip_v = Vector3(velocity.x, 0, velocity.z) * 1.1
+	sprinting = false
+	Game.play("plop", -1.0, 0.45)
+	Game.play("step_mud%d" % (randi() % 3 + 1), 0.0, 0.8)
+	said.emit("slip", position)
+
 ## A mushroom took effect (eating another of the same kind adds to the time left).
 func add_fx(k: String, secs: float) -> void:
 	var left := minf(float(fx.get(k, 0.0)) + secs, secs * 2.0)
@@ -209,6 +236,8 @@ func add_fx(k: String, secs: float) -> void:
 	fx_len[k] = maxf(left, float(fx_len.get(k, 0.0)))
 
 func _actions() -> void:
+	if slip_t >= 0.0:
+		return
 	if Input.is_action_just_pressed("lamp"):
 		set_lamp(not lamp_on)
 		Game.play("switch", -6.0)
@@ -224,6 +253,9 @@ func _actions() -> void:
 		if near_van:
 			if bucket.size() > 0:
 				said.emit("sell", null)
+			elif _wave_cd <= 0.0:
+				_wave_cd = 2.5
+				said.emit("empty_van", null)
 			return
 		if not candidate and not use_target.is_empty():
 			if not bool(use_target.get("off", false)):
@@ -250,7 +282,7 @@ func _physics_process(dt: float) -> void:
 	if world == null:
 		return
 	var input := Vector2.ZERO
-	if enabled and not inspecting():
+	if enabled and not inspecting() and slip_t < 0.0:
 		input = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	crouching = enabled and Input.is_action_pressed("crouch")
 	deep = world.deep_mud(position.x, position.z)
@@ -277,6 +309,17 @@ func _physics_process(dt: float) -> void:
 	var acc := 14.0 if input.length() > 0.05 else 10.0
 	velocity.x = move_toward(velocity.x, want.x, acc * dt)
 	velocity.z = move_toward(velocity.z, want.z, acc * dt)
+	_slip_cd -= dt
+	if slip_t >= 0.0:
+		# still sliding on along the mud for a moment
+		_slip_v = _slip_v.move_toward(Vector3.ZERO, dt * 3.5)
+		velocity.x = _slip_v.x
+		velocity.z = _slip_v.z
+	elif sprinting and moving > 0.8 and (surface == "mud" or deep > 0.08) and _slip_cd <= 0.0 and not fx.has("feather"):
+		# running on mud: now and then the boots go out from under you (better boots grip better)
+		var rate: float = [0.55, 0.3, 0.14][clampi(Game.lv.boots, 0, 2)]
+		if randf() < rate * dt:
+			slip()
 	velocity.y = 0.0
 	var before := position
 	move_and_slide()

@@ -16,6 +16,8 @@ var _sack_n := 0
 var _lantern: Node3D
 var _lantern_light: OmniLight3D
 var _price_lbl: Label3D
+var _bubble: Label3D
+var _bubble_t := 0.0
 
 func build(world: World) -> void:
 	position = Vector3(0, 0, 0)
@@ -380,6 +382,29 @@ func set_night(n: float) -> void:
 	if _lantern_light:
 		_lantern_light.light_energy = lerpf(0.15, 1.1, clampf(n * 1.5, 0.0, 1.0))
 
+## A line from the buyer, floating over his head for a few seconds.
+func say(text: String) -> void:
+	if npc == null:
+		return
+	if _bubble == null:
+		_bubble = Label3D.new()
+		_bubble.font = load("res://assets/fonts/Nunito.ttf")
+		_bubble.font_size = 40
+		_bubble.pixel_size = 0.0028
+		_bubble.outline_size = 14
+		_bubble.outline_modulate = Color(0.08, 0.06, 0.05, 0.9)
+		_bubble.modulate = Color(1.0, 0.96, 0.88)
+		_bubble.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_bubble.no_depth_test = true
+		_bubble.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_bubble.width = 720
+		_bubble.fixed_size = false
+		_bubble.position = Vector3(0, 2.25, 0)
+		npc.add_child(_bubble)
+	_bubble.text = "„" + text + "”" if Game.settings.lang == "hu" else "\u201c" + text + "\u201d"
+	_bubble_t = 4.5
+	_bubble.visible = true
+
 ## Tonight's price, chalked on the board.
 func set_price(price: int) -> void:
 	if _price_lbl:
@@ -562,6 +587,12 @@ func on_sold() -> void:
 
 func _process(dt: float) -> void:
 	_t += dt
+	if _bubble and _bubble_t > 0.0:
+		_bubble_t -= dt
+		_bubble.modulate.a = clampf(_bubble_t / 0.6, 0.0, 1.0)
+		_bubble.outline_modulate.a = _bubble.modulate.a * 0.9
+		if _bubble_t <= 0.0:
+			_bubble.visible = false
 	if _lantern:
 		_lantern.rotation = Vector3(0.05 * sin(_t * 1.3), 0.0, 0.07 * sin(_t * 0.9 + 1.0))
 	if beacon:

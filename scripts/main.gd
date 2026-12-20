@@ -194,6 +194,9 @@ func _ready() -> void:
 			ui.notify("danger", reason))
 	Net.roster_changed.connect(_on_roster)
 	Game.gear_changed.connect(_on_gear_changed)
+	Game.award.connect(func(id):
+		ui.banner(String(Game.award_def(id).get("icon", "trophy")), Game.t("award_t") + "  " + Game.t("aw_" + id), Game.t("aw_" + id + "_d"))
+		Game.play("goal", -4.0, 1.1))
 	Game.level_up.connect(func(l):
 		ui.banner("star", Game.t("level_up"), Game.t("level_up_sub") % [l, Game.rank_name(l), int(round((Game.bonus_mult() - 1.0) * 100.0))])
 		Game.play("levelup", -2.0))
@@ -458,7 +461,7 @@ func _unhandled_input(e: InputEvent) -> void:
 # --- nights ----------------------------------------------------------------------------------
 
 func _fresh_stats() -> Dictionary:
-	return {"kg": 0.0, "pay": 0, "late_cut": 0, "squashed": 0, "picked": 0, "giants": 0}
+	return {"kg": 0.0, "pay": 0, "late_cut": 0, "squashed": 0, "picked": 0, "giants": 0, "slips": 0}
 
 func _host_start_night() -> void:
 	if _starting:
@@ -928,6 +931,11 @@ func _host_end_night() -> void:
 	Net.to_all("end", d)
 
 func _show_end(d: Dictionary) -> void:
+	if mode != Mode.END:
+		Game.bump("nights")
+		if int(d.get("squashed", 1)) == 0 and float(d.get("kg", 0.0)) > 0.0:
+			Game.bump("clean")
+		Game.save_awards()
 	last_end = d
 	if not Net.is_host():
 		Game.apply_progress(d.progress)
@@ -1034,6 +1042,7 @@ func _hedgehog(dt: float, pickers: Array) -> void:
 		player.position.z = hog.position.z + n.y * Hedgehog.BODY_R
 		if hog.curl > 0.6 and not player.crouching and _hog_ouch <= 0.0:
 			_hog_ouch = 8.0
+			Game.bump("hog")
 			ui.notify("hog", Game.t("n_hog_ouch"))
 
 ## With the handcart, every picker pulls one; otherwise there are none.
@@ -1107,6 +1116,8 @@ func _ate(id: String, from: int) -> void:
 	elif from == Net.me():
 		player.add_fx(k, secs)
 		ui.notify("sh_" + k, Game.t("sh_" + k), Game.t("shd_" + k) % int(secs))
+	if from == Net.me():
+		Game.bump("shrooms")
 	if k == "lure":
 		_lures[from] = maxf(float(_lures.get(from, 0.0)), t) + secs
 	if from == Net.me():
@@ -1135,6 +1146,13 @@ func _on_player(kind: String, data: Variant) -> void:
 				Net.to_host("use", data)
 		"note_full":
 			_show_hint("hint_full", 5.0, true)
+		"wave":
+			Game.bump("waves")
+		"empty_van":
+			buyer.say(Game.t("q_empty_%d" % randi_range(1, 3)))
+		"slip":
+			Net.to_host("slip", data)
+			Game.bump("slips")
 		"step":
 			pass
 
@@ -1152,6 +1170,10 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 			_go_lobby()
 		"rare":
 			if typeof(data) == TYPE_ARRAY:
+				if int(data[0]) == Net.me():
+					Game.bump("rare")
+					if int(data[1]) == Snail.Species.LEFTY:
+						Game.bump("king")
 				var who := Net.player_name(int(data[0]))
 				ui.banner("star", Game.t("rare_t") % Snail.species_name(int(data[1])), Game.t("rare_sub") % [who, Game.fmt_money(Snail.rare_value(int(data[1]), float(data[2])))])
 				Game.play("chime", -2.0, 1.2)
@@ -1245,6 +1267,12 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 					_send_stats()
 				elif s == null and from != Net.me():
 					pass
+		"slip":
+			if host and mode == Mode.PLAY and typeof(data) == TYPE_VECTOR3:
+				_host_slip(from, data)
+		"slipped":
+			if typeof(data) == TYPE_ARRAY:
+				_slipped(int(data[0]), data[1], int(data[2]))
 		"sell":
 			if host:
 				_host_sell(from)
@@ -1296,6 +1324,11 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 		"gone":
 			var by := int(data[2])
 			var d := field.remove(int(data[0]))
+			if by == Net.me():
+				if String(data[1]) == "keep":
+					Game.bump("picked")
+				elif String(data[1]) == "squash":
+					Game.bump("squashed")
 			if String(data[1]) == "hog" and not d.is_empty() and not _hog_ate_seen:
 				if (d.pos as Vector3).distance_to(player.position) < 5.0:
 					_hog_ate_seen = true
@@ -1311,9 +1344,12 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 			var was_full := player.is_full()
 			player.set_bucket(data)
 			if player.is_full() and not was_full:
+				Game.bump("brim")
 				ui.notify("bucket", Game.t("n_full_t"), Game.t("n_full"))
 				_show_hint("hint_full", 6.0, true)
 		"giant":
+			if int(data[0]) == Net.me():
+				Game.bump("giants")
 			ui.notify("star", Game.t("n_giant_t"), Game.t("n_giant") % Net.player_name(int(data[0])))
 			Game.play("chime", -4.0)
 		"sold":
@@ -1324,6 +1360,9 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 			Game.play("coin", -6.0)
 			var who := Net.player_name(int(data.by))
 			ui.notify("coin", Game.t("n_sold_t"), Game.t("n_sold") % [who, Game.fmt_kg(float(data.kg)), Game.fmt_money(int(data.net))])
+			if int(data.by) == Net.me():
+				Game.bump("kg", float(data.kg))
+			buyer.say(_quip(float(data.kg), int(stats.get("squashed", 0)) if Net.is_host() else 0))
 		"flash":
 			world.lightning()
 			get_tree().create_timer(float(data)).timeout.connect(func(): Game.play("thunder", -3.0, randf_range(0.85, 1.1)))
@@ -1335,6 +1374,40 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 			ui.fill_shop()
 			ui.refresh_lobby()
 			Game.play("coin", -4.0)
+
+## What the buyer says as the scale settles.
+func _quip(kg: float, squashed: int) -> String:
+	if squashed > 4 and randf() < 0.5:
+		return Game.t("q_crunch")
+	var tier := "small" if kg < 0.6 else ("big" if kg >= maxf(3.0, Gear.capacity() * 0.8) else "mid")
+	return Game.t("q_%s_%d" % [tier, randi_range(1, 3)])
+
+## Someone went down in the mud: up to three of their snails tumble out around them.
+func _host_slip(from: int, pos: Vector3) -> void:
+	var b: Array = buckets.get(from, [])
+	var n := mini(b.size(), randi_range(1, 3))
+	var out := []
+	for i in n:
+		out.append(b.pop_back())
+	buckets[from] = b
+	stats.slips = int(stats.get("slips", 0)) + 1
+	if not out.is_empty():
+		Net.to_all("snail_add", field.spill(out, pos))
+		Net.to_peer(from, "bucket", b)
+	Net.to_all("slipped", [from, pos, n])
+
+func _slipped(who: int, pos: Vector3, n: int) -> void:
+	if who == Net.me():
+		if n > 0:
+			ui.notify("danger", Game.t("n_slip_t"), Game.t("n_slip_me") % n)
+		else:
+			ui.notify("danger", Game.t("n_slip_t"), Game.t("n_slip_me0"))
+		return
+	var rp = remotes.get(who)
+	if rp:
+		rp.fall()
+	Game.play_at("plop", pos + Vector3(0, 0.3, 0), self, 2.0)
+	ui.notify("danger", Game.t("n_slip_t"), Game.t("n_slip") % Net.player_name(who))
 
 func _host_keep(id: int, from: int) -> void:
 	var s := field.get_snail(id)
@@ -1523,6 +1596,13 @@ func _test_screen(s: String) -> void:
 func _test_hooks() -> void:
 	if _args.is_empty():
 		return
+	if _args.has("slip") and mode == Mode.PLAY and _frames == int(_args.slip) and Net.is_host():
+		# test: a few snails in the bucket, then down in the mud
+		buckets[Net.me()] = [[30.0, 0], [31.5, 0], [22.0, 1]]
+		player.set_bucket(buckets[Net.me()])
+		player.slip()
+	if _args.has("slip") and _frames == int(_args.slip) + 200:
+		print("[slip] bucket %d, snails %d, awards %s" % [player.bucket.size(), field.snails.size(), str(Game.tally)])
 	if _args.has("roam") and mode == Mode.LOBBY and not _roam and _frames > 20:
 		# test: walk about the base from x,z facing yaw (and pitch)
 		_start_roam()

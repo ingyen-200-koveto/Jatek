@@ -25,6 +25,7 @@ var _last := 0.0
 var lamp_on := false
 var inspecting := false
 var crouching := false
+var _fall_t := -1.0              # >= 0 while they lie in the mud after slipping
 
 func setup(id: int, pname: String, look: Dictionary) -> void:
 	peer = id
@@ -119,6 +120,18 @@ func _process(dt: float) -> void:
 	position = position.lerp(_target, minf(1.0, dt * 12.0))
 	_yaw = lerp_angle(_yaw, _target_yaw, minf(1.0, dt * 12.0))
 	rotation.y = _yaw
+	if _fall_t >= 0.0:
+		# feet out front, flat on the back, then up again
+		_fall_t += dt
+		var down := clampf(_fall_t / 0.3, 0.0, 1.0)
+		var up := clampf((_fall_t - 1.35) / 0.55, 0.0, 1.0)
+		var k := down * down * (1.0 - up * up * (3.0 - 2.0 * up))
+		rig.rotation.x = 1.38 * k
+		rig.position.y = 0.12 * k
+		if _fall_t >= 1.9:
+			_fall_t = -1.0
+			rig.rotation.x = 0.0
+			rig.position.y = 0.0
 	if _anim != "" and _anim != rig.current_anim():
 		rig.play(_anim, 0.2)
 	# the beam follows where they look
@@ -132,6 +145,9 @@ func _process(dt: float) -> void:
 			down -= 0.25
 		_tool.global_basis = (Basis(Vector3.UP, rotation.y) * Basis(Vector3.RIGHT, down)).scaled(Vector3.ONE * 1.25)
 		_tool.visible = not inspecting
+
+func fall() -> void:
+	_fall_t = 0.0
 
 ## A bucket, basket or sack carried in the left hand: it hangs plumb from the palm with the handle
 ## running fore and aft, swings like a pendulum when the hand speeds up or slows down, and rests
