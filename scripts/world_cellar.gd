@@ -262,6 +262,7 @@ func _props() -> void:
 	_rock.set_shader_parameter("brick", 0.0)
 	_rock.set_shader_parameter("scale", 0.3)
 	_rock.set_shader_parameter("moss_k", 0.7)
+	_rock.set_shader_parameter("joints", 0.15)
 	_block(Vector2(scale_pos.x, scale_pos.z), 2.0)
 	_block(Vector2(spawn.x, spawn.z), 1.2)
 	_shell()
@@ -408,8 +409,8 @@ func _wall_pt(p: Vector2, t: float, kind: int) -> Vector3:
 		return Vector3(p.x, y, p.y)
 	var n := _wall_n(p)
 	var k := smoothstep(-23.0, -26.5, p.y)
-	var bulge := 0.22 * sin(PI * t) * (0.6 + 0.4 * _noise2.get_noise_2d(p.x * 2.0 + 40.0, p.y * 2.0))
-	bulge += 0.16 * _noise2.get_noise_3d(p.x * 3.5, y * 3.5, p.y * 3.5) + 0.06 * _noise2.get_noise_3d(p.x * 11.0, y * 11.0, p.y * 11.0)
+	var bulge := 0.4 * sin(PI * t) * (0.55 + 0.45 * _noise2.get_noise_2d(p.x * 2.0 + 40.0, p.y * 2.0))
+	bulge += 0.32 * _noise2.get_noise_3d(p.x * 3.0, y * 3.0, p.y * 3.0) + 0.1 * _noise2.get_noise_3d(p.x * 10.0, y * 10.0, p.y * 10.0)
 	return Vector3(p.x, y, p.y) + n * bulge * (0.35 + 0.65 * k)
 
 ## Adds a box (centre and axes in xf) to a merged mesh.
@@ -730,11 +731,11 @@ func _lights() -> void:
 		lamp.add_child(l)
 	var moonlight := SpotLight3D.new()
 	moonlight.light_color = Color(0.55, 0.65, 1.0)
-	moonlight.light_energy = 2.5
+	moonlight.light_energy = 1.1
 	moonlight.spot_range = 16.0
-	moonlight.spot_angle = 22.0
+	moonlight.spot_angle = 17.0
 	moonlight.shadow_enabled = true
-	moonlight.light_volumetric_fog_energy = 3.0
+	moonlight.light_volumetric_fog_energy = 2.2
 	var from := Vector3(0, _stair_y(STAIRS.end.y - 0.2) + 2.5, STAIRS.end.y - 0.4)
 	moonlight.transform = Transform3D(Basis.looking_at(Vector3(-0.2, 0.0, 12.4) - from, Vector3.UP), from)
 	add_child(moonlight)

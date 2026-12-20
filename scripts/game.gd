@@ -382,7 +382,7 @@ func _ready() -> void:
 	load_game()
 	var names := ["step_grass1", "step_grass2", "step_grass3", "step_grass4", "step_mud1", "step_mud2", "step_mud3",
 		"crunch", "pick", "plop", "clink", "slide", "click", "coin", "chime", "scale", "thunder", "owl", "switch",
-		"rain_loop", "frogs_loop", "crickets_loop", "hog_sniff", "hog_huff", "hog_munch"]
+		"rain_loop", "frogs_loop", "crickets_loop", "hog_sniff", "hog_huff", "hog_munch", "drip1", "drip2", "drip3"]
 	for n in names:
 		var path := "res://assets/sounds/%s.wav" % n
 		if not ResourceLoader.exists(path):

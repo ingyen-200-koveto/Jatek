@@ -137,4 +137,14 @@ for c in range(7):
     chirp = (np.sin(2 * np.pi * rate * tt + ph) > 0.3).astype(float) * (np.sin(2 * np.pi * 0.25 * tt + c) > -0.2)
     x += np.sin(2 * np.pi * f0 * tt) * lp(chirp, 0.05) * rng.uniform(0.2, 0.6)
 save('crickets_loop.wav', loopify(x, 0.4), True, peak=0.35)
+# --- drips in the cellar: a drop into a puddle, and the vault answering it
+for k, (f0, f1) in enumerate([(900, 1700), (1150, 2100), (760, 1400)]):
+    n = int(SR * 0.9); x = np.zeros(n)
+    L = int(SR * 0.06); tl = np.arange(L) / SR
+    f = f0 + (f1 - f0) * (tl / 0.06) ** 0.6
+    drop = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-tl / 0.018) * np.minimum(1, tl / 0.0015)
+    x[:L] += drop
+    for d, g in [(0.083, 0.38), (0.151, 0.26), (0.233, 0.17), (0.32, 0.1), (0.43, 0.06)]:
+        a = int(d * SR); x[a:a + L] += g * lp(drop, 0.35)
+    save(f'drip{k + 1}.wav', lp(x, 0.7), peak=0.5)
 print('ok')

@@ -36,6 +36,7 @@ var _clock_t := 0.0
 var _team_t := 0.0
 var _flash_cd := 0.0
 var _owl_t := 25.0
+var _drip_t := 2.0
 var _amb := {}
 var _hints_seen := {}
 var _hint := ""
@@ -1329,8 +1330,17 @@ func _ambience(dt: float) -> void:
 	_owl_t -= dt
 	if _owl_t <= 0.0:
 		_owl_t = randf_range(25.0, 60.0)
-		if nf > 0.6 and mode == Mode.PLAY:
+		if nf > 0.6 and mode == Mode.PLAY and world.outdoors:
 			Game.play_at("owl", player.global_position + Vector3(randf_range(-30, 30), 8, -35), self, -6.0)
+	# underground: water dripping somewhere in the dark, and the vault giving it back
+	_drip_t -= dt
+	if _drip_t <= 0.0:
+		_drip_t = randf_range(1.2, 4.5)
+		if mode == Mode.PLAY and not world.outdoors:
+			var a := randf() * TAU
+			var at := player.global_position + Vector3(cos(a), 0, sin(a)) * randf_range(2.5, 9.0)
+			at.y += randf_range(1.0, 2.0)
+			Game.play_at("drip%d" % randi_range(1, 3), at, self, randf_range(-14.0, -6.0), randf_range(0.9, 1.15))
 
 # --- test switches (used for screenshots and the two-window network test) ---------------------------
 
@@ -1584,6 +1594,21 @@ func _zoo(view: String) -> void:
 			_zoo_model.position = sp
 			add_child(_zoo_model)
 			_cam_override = [sp + Vector3(0.0, 0.05, 0.17), sp + Vector3(0, 0.014, 0)]
+		"rare":
+			# the six rare snails side by side, to check their models
+			for x in field.snails.values():
+				(x as Snail).visible = false
+			hog.visible = false
+			var kinds := [Snail.Species.ALBINO, Snail.Species.LEFTY, Snail.Species.GOLDEN, Snail.Species.GLASS, Snail.Species.POND, Snail.Species.RAMSHORN]
+			for i in kinds.size():
+				var info: Array = Snail.RARE[kinds[i]]
+				var m := Snail.make_model((float(info[3]) + float(info[4])) * 0.5, kinds[i], 3.7 + i, true)
+				var at := sp + Vector3(float(i % 3 - 1) * 0.1, 0.0, float(i / 3) * 0.11 - 0.05)
+				at.y = world.ground_y(at.x, at.z)
+				m.position = at
+				m.rotation.y = 0.9 + float(i) * 0.35
+				add_child(m)
+			_cam_override = [sp + Vector3(0.0, 0.24, 0.36), sp + Vector3(0, 0.0, 0.01)]
 		"player":
 			# what a picker sees standing a step away, looking down into the headlamp beam
 			_cam_override = [sp + Vector3(0.25, 1.1, 0.75), sp + Vector3(0, 0.0, 0)]

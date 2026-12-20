@@ -10,6 +10,7 @@ uniform float brick = 0.0;              // 0 rubble stone, 1 bricks
 uniform vec3 tint : source_color = vec3(1.0);
 uniform float moss_k = 1.0;
 uniform float scale = 1.0;
+uniform float joints = 1.0;             // 1 mortared stones, near 0 bare rock with fine cracks
 
 varying vec3 wp;
 varying vec3 wn;
@@ -70,9 +71,11 @@ void fragment() {
 	uv *= scale;
 	vec2 c = brick > 0.5 ? bricks(uv) : rubble(uv * vec2(4.6, 7.4));
 	float stone = smoothstep(0.03, 0.13, c.x);
+	// bare rock: the joints close to hairline cracks, and the stones run into each other
+	stone = mix(smoothstep(0.0, 0.025, c.x), stone, joints);
 	float n = vn(uv * 13.0) * 0.6 + vn(uv * 41.0) * 0.4;
 	vec3 base = vc.rgb * tint;
-	vec3 col = base * (0.66 + 0.55 * c.y) * (0.85 + 0.3 * n);
+	vec3 col = base * mix(0.86 + 0.25 * c.y, 0.66 + 0.55 * c.y, joints) * (0.85 + 0.3 * n);
 	col = mix(col, col * vec3(1.08, 0.98, 0.86), step(0.7, fract(c.y * 7.3)));
 	vec3 mortar = base * vec3(0.9, 0.88, 0.8) * 0.55;
 	col = mix(mortar, col, stone);
