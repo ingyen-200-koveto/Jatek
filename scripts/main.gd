@@ -1347,6 +1347,9 @@ func _deer_zoo_make(view: String) -> void:
 	world.set_rain(0.2)
 	night = {"info": {"seed": 3}}
 	var base := Vector3(1.0, 0, 14.0)
+	if _args.has("zoo_at"):
+		var za := String(_args.zoo_at).split(",")
+		base = Vector3(float(za[0]), 0, float(za[1]))
 	var poses := [["stand", false, Vector3(-3.4, 0, 0)], ["walk", true, Vector3(-1.9, 0, 0.3)], ["graze", false, Vector3(-0.4, 0, 0)], ["run", true, Vector3(1.1, 0, 0.4)]]
 	for p in poses:
 		var at: Vector3 = base + (p[2] as Vector3)
