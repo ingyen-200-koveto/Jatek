@@ -204,9 +204,11 @@ func _table(world: World) -> void:
 	# a red and white checked oilcloth hanging over the edges
 	var cloth := StandardMaterial3D.new()
 	cloth.albedo_texture = _check_tex()
-	cloth.uv1_scale = Vector3(6, 4, 1)
+	cloth.uv1_scale = Vector3(5, 2.5, 1)
 	cloth.roughness = 0.35
-	t.add_child(MeshLib.box(Vector3(1.56, 0.008, 0.76), cloth, Vector3(0, 0.784, 0)))
+	var cover := PlaneMesh.new()
+	cover.size = Vector2(1.56, 0.76)
+	t.add_child(MeshLib.mi(cover, cloth, Vector3(0, 0.782, 0)))
 	for sz in [-1.0, 1.0]:
 		t.add_child(MeshLib.box(Vector3(1.56, 0.12, 0.006), cloth, Vector3(0, 0.73, sz * 0.381)))
 	for sx in [-1.0, 1.0]:

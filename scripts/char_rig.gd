@@ -38,7 +38,7 @@ const LID := {"almos": 0.12, "nyugodt": -0.42, "eber": -0.85}
 const LID_SHUT := 1.0        # a shut eye: the lash line rests on the bottom of the eyeball
 const LID_CAP := 0.3         # the eyelid mesh reaches this far below its equator (see characters.py)
 # how far the jaw bone turns (radians) at full voice; the hinge sits well behind the mouth
-const JAW_MAX := {"mosoly": 0.11, "vigyor": 0.085, "o": 0.095}
+const JAW_MAX := {"mosoly": 0.12, "vigyor": 0.1, "o": 0.1}
 
 var look := {}
 var skeleton: Skeleton3D
