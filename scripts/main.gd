@@ -797,7 +797,7 @@ func _process(dt: float) -> void:
 		if _clock_t > 4.0:
 			_clock_t = 0.0
 			Net.stream("clock", t)
-		if _rush_at >= 0.0 and t >= _rush_at and world.outdoors:
+		if _rush_at >= 0.0 and t >= _rush_at and t < length - 20.0 and world.outdoors:
 			_rush_at = -1.0
 			Net.to_all("rush", RUSH_SECS)
 		field.rush = 1.0 if t < _rush_until else 0.0

@@ -55,9 +55,16 @@ Between nights the team is at home:
 
 The shed is a workshop (bench and vice, a pegboard with painted tool outlines, a clamp lamp), and its shelves and pegs show the gear the team has bought. The buyer's van has a striped canopy, a hurricane lantern and a chalkboard with the day's price; the buyer has a line for every kind of hand-in.
 
+## The deer, the snail rush and the night's titles
+
+* **The deer**: a roe deer (sometimes a buck) comes out of the wood and goes for whoever carries the most snails far from the van. It sneaks up from behind (listen for a snapping twig); shine your lamp on it and it freezes, then bolts. If it gets the bucket, a few snails spill and it runs into the dark with the rest; chase it and it drops the bucket, or follow the marker to where it left it. No picking without a bucket. It can't carry off a handcart, only nose a few snails out of it.
+* **Snail rush**: most nights, once, somewhere past the middle, the sky opens, lightning flashes and for 45 seconds far more snails crawl out around everyone.
+* **Runs**: keep picking within five seconds of the last snail and a count pops up under the crosshair (×3 Nice!, ×5 Snail shower!, …).
+* **Tonight's titles**: the end-of-night ticket hands out up to four funny titles from what each picker did: Snail Magnet, The Deer's Favourite, Shell Cruncher, Mud Wrestler, Lightning Hands, Mushroom Gourmet, The Tourist, Bucket Hunter, Big Trader.
+
 ## Awards
 
-The team screen has an Awards tab with 18 personal awards (first snail, 100 and 1000 snails, 50 and 250 kg, nights, the snail king, a rare snail, falling in the mud, waving…). They are kept on the player's own computer in `user://awards.json`, whoever they pick with.
+The team screen has an Awards tab with 22 personal awards (first snail, 100 and 1000 snails, 50 and 250 kg, nights, the snail king, a rare snail, falling in the mud, waving, the deer, a run of ten, snail rushes…). They are kept on the player's own computer in `user://awards.json`, whoever they pick with.
 
 ## Settings
 
@@ -124,6 +131,11 @@ Pass these after `--` on the command line:
 * `--solo --roam=x,z,yaw[,pitch]`: walk about the base from there (`--walk_in` walks straight ahead)
 * `--face=0..3 --face_mouth=mosoly|vigyor|o --talk=0..1`: one character's face up close, mouth held open by the amount (`--talk=2` chatters)
 * `--voice_test`: send a hummed test tone on voice chat and print what arrives
+* `--deer=5`: the deer comes out 5 seconds into the night (`--deer_dbg` prints what it is doing)
+* `--rush=60`: the snail rush starts 60 seconds into the night
+* `--autoplay --ap_at=x,z --ap_hold`: the auto-picker stands out in the field and keeps filling its bucket (it hops to a dropped bucket)
+* `--deer_zoo=side|face|run`: four deer posing on the menu meadow (`--zoo_k`, `--zoo_e`: time of night, lamp strength)
+* `--tour="x,z,yaw,pitch[,k];…" --tour_every=40`: screenshots from several spots (`--nan` marks NaN pixels in magenta, `--nan_probe` adds a test box, `--no_guard` turns the black-square guard off)
 
 ## Licences
 

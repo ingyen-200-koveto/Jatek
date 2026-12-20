@@ -1,4 +1,4 @@
-CSIGASZEDŐ – teszt verzió 0.7
+CSIGASZEDŐ – teszt verzió 0.8
 ==============================
 
 Indítás: Csigaszedo.exe (Windows 10/11, 64 bit). Nem kell telepíteni.
@@ -104,6 +104,36 @@ Az éjszaka végén a pénzből a csapat közösen vásárol:
  * Fejlámpa, gumicsizma, esőkabát.
 Minél jobb a felszerelés, annál több csiga jön elő, és annál több a pénz.
 
+A SZARVAS
+---------
+Éjjel egy őz vagy szarvasbak is kijön az erdőszélről. Nem a csiga kell neki,
+hanem a vödröd! Annak lopakodik a háta mögé, akinél a legtöbb csiga van, és
+aki messze jár a furgontól.
+ * Ha reccsenést hallasz magad mögött, fordulj meg, és világíts rá: a fénytől
+   megdermed, aztán elszalad.
+ * Ha elkapja a vödröt, pár csiga kiborul, a többivel elrohan a sötétbe. Fuss
+   utána (ha közel érsz, elejti), vagy figyeld, hol hagyja el. A képernyőn
+   jelzi, merre és milyen messze van a vödröd: menj oda, és visszakapod.
+ * A kiskocsit nem tudja elvinni, csak beletúr, és kiborít pár csigát.
+ * Vödör nélkül nem tudsz szedni, úgyhogy siess!
+
+CSIGAROHAM ÉS SOROZAT
+---------------------
+ * Csigaroham: a legtöbb éjszakán egyszer, valamikor éjfél felé, leszakad az
+   ég, villámlik, és egy jó percig sokkal több csiga mászik elő mindenki
+   körül. Ilyenkor ne a furgonnál ácsorogj!
+ * Sorozat: ha gyorsan, egymás után szedsz (5 másodpercen belül), a kép
+   közepén felugrik a számláló: ×3 Szép!, ×5 Csigazápor!, ×8 Ez már művészet!…
+   Ki bírja a leghosszabbat?
+
+AZ ÉJSZAKA DÍJAI
+----------------
+Az éjszaka végi elszámolón a csapat vicces címeket kap, pl.:
+Csigamágnes (aki a legtöbbet szedte), A szarvas kedvence (akit kiraboltak),
+Csigaroppantó (aki a legtöbbet taposta), Sárbirkózó (aki a sárban esett
+hanyatt), Villámkezű (leghosszabb sorozat), Gombaínyenc, Vödörvadász,
+Nagykereskedő, és ha valaki alig szedett valamit: Turista.
+
 A SÜNI
 ------
 Éjjel egy sün is kijön a rétre, és ő is csigát eszik. Ha túl közel mész
@@ -130,14 +160,20 @@ BÁZIS: MŰHELY ÉS ÁRUSHELY
    polcon, fogason ott van minden felszerelés, amit már megvettetek
    (fejlámpák, esőkabátok, csizmák).
  * A felvásárló furgonja mellett csíkos ponyva, viharlámpa és krétatábla
-   az aznapi kilós árral. A felvásárló minden leadásnál beszól valamit
+   az aznapi kilós árral. A furgon szélvédőjén és oldalablakán belátni a
+   fülkébe (ülések, kormány, rádió, paprikás illatosító), hátul pótkerék,
+   a tetőn ládák. Mellette parkol a csapat öreg, mentazöld kombija
+   csomagtartóval és sáros kerekekkel.
+ * A lakókocsin ereszcsatorna, ajtólámpa, vonóhorog-zár, kábeldob,
+   víztartály, kempingszék és a tetőn csigás szélkakas; bent falióra,
+   égősor és egy horgolt csiga a padon. A felvásárló minden leadásnál beszól valamit
    (kicsi, közepes, nagy szállítmány, eltaposott csigák, üres vödör).
 
 DÍJAK
 -----
-A csapat-képernyő "Díjak" fülén 18 személyes díj gyűjthető (első csiga,
+A csapat-képernyő "Díjak" fülén 22 személyes díj gyűjthető (első csiga,
 100 / 1000 csiga, 50 / 250 kg, éjszakák, csigakirály, ritka csiga, hanyatt
-esés a sárban, integetés…). A díjak a te gépeden maradnak, bárkivel játszol.
+esés a sárban, integetés, szarvas, 10-es sorozat, csigaroham…). A díjak a te gépeden maradnak, bárkivel játszol.
 A betöltőképernyőn vicces tippek váltakoznak.
 
 KARAKTER
@@ -153,6 +189,14 @@ MENTÉS
 A játék magától ment minden éjszaka végén:
  %APPDATA%\Godot\app_userdata\Csigaszedő\save.json
 A díjak és a beállítások ugyanitt vannak (awards.json, settings.json).
+
+ÉG ÉS GRAFIKA
+-------------
+ * Az égen igazi, térbeli felhők úsznak: alkonyatkor a nap festi meg őket,
+   esőben összezárnak és besötétednek, tiszta éjjel a hold világítja őket.
+ * Javítva: a képen néha felvillanó kis fekete kockák. Ha mégis látnál
+   ilyet, küldj róla képet, és írd meg, milyen grafikai beállítással
+   játszol.
 
 HA KIFAGY VAGY BEZÁR
 --------------------

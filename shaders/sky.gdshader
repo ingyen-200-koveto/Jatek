@@ -102,7 +102,7 @@ vec4 clouds(vec3 d, bool cheap) {
 	vec3 amb = mix(amb_top, cloud_dark, 0.35) * (1.0 - oc * 0.35);
 	// under a full rain deck the sunset colours drain to grey
 	float lum = dot(amb, vec3(0.3, 0.55, 0.15));
-	amb = mix(amb, vec3(lum) * vec3(0.95, 0.97, 1.03), oc * 0.65);
+	amb = mix(amb, vec3(lum) * vec3(0.95, 0.97, 1.03), oc * 0.8);
 	float cosv = dot(d, ldir);
 	float phase = hg(cosv, 0.55) * 0.75 + hg(cosv, -0.15) * 0.25;
 
