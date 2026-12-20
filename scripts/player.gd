@@ -345,7 +345,7 @@ func _physics_process(dt: float) -> void:
 	var gy := world.floor_y(position.x, position.z)
 	position.y = gy - 0.07 * deep          # boots sink in
 	var moved := Vector2(position.x - before.x, position.z - before.z).length()
-	moving = clampf(moved / dt / maxf(0.1, Game.SPEED[0]), 0.0, 1.4)
+	moving = clampf(moved / dt / 3.5, 0.0, 1.4)
 	_steps(moved)
 
 func _steps(moved: float) -> void:
@@ -410,7 +410,7 @@ func _update_look() -> void:
 	elif bucket_lost and (candidate or lost_at == Vector3.INF):
 		prompt = Game.t("prompt_lost")
 	elif candidate:
-		prompt = Game.t("prompt_full") if is_full() else Game.t("prompt_rake" if Gear.sweeps() else "prompt_pick")
+		prompt = Game.t("prompt_full") if is_full() else Game.t(String(Gear.tool().get("prompt", "prompt_pick")))
 	elif not use_target.is_empty():
 		prompt = Game.t(String(use_target.prompt))
 		if use_target.has("arg"):
@@ -625,13 +625,25 @@ func _update_view(dt: float) -> void:
 		var rx := 0.0
 		if _tool_t >= 0.0:
 			_tool_t += dt
-			if _tool_sweep:
-				# push the rake out, then draw it back in
-				var k := clampf(_tool_t / 0.75, 0.0, 1.0)
-				var out := sin(minf(1.0, k * 2.5) * PI * 0.5)
-				var back := smoothstep(0.35, 1.0, k)
-				off += Vector3(0, -0.05 * out * (1.0 - back), -0.22 * out * (1.0 - back) + 0.06 * back * (1.0 - k))
-				rx = -0.28 * out * (1.0 - back)
+			if _tool_sweep and String(Gear.tool().id) == "gereblye":
+				# the rake: reach right out, bite into the grass, then two short pulls back towards
+				# your feet with the tines scraping from side to side
+				var k := clampf(_tool_t / 0.9, 0.0, 1.0)
+				var out := sin(minf(1.0, k * 3.0) * PI * 0.5)
+				var back := smoothstep(0.3, 1.0, k)
+				var pulls := sin(clampf((k - 0.3) / 0.7, 0.0, 1.0) * PI * 2.0)
+				off += Vector3(0.05 * pulls * (1.0 - k), -0.09 * out * (1.0 - back), -0.3 * out * (1.0 - back) + 0.08 * back * (1.0 - k))
+				rx = -0.42 * out * (1.0 - back) + 0.1 * back * (1.0 - k)
+				_tool.rotation.z = lerpf(_tool.rotation.z, 0.18 * pulls * (1.0 - k), minf(1.0, dt * 14.0))
+				if k >= 1.0:
+					_tool_t = -1.0
+			elif _tool_sweep:
+				# the scoop: dip the lip under the snails, tip it up and lift
+				var k := clampf(_tool_t / 0.6, 0.0, 1.0)
+				var dip := sin(minf(1.0, k * 2.2) * PI * 0.5)
+				var lift := smoothstep(0.45, 1.0, k)
+				off += Vector3(0, -0.07 * dip * (1.0 - lift) + 0.05 * lift * (1.0 - k), -0.2 * dip * (1.0 - lift))
+				rx = -0.32 * dip * (1.0 - lift) + 0.3 * lift * (1.0 - k)
 				if k >= 1.0:
 					_tool_t = -1.0
 			else:
@@ -641,6 +653,8 @@ func _update_view(dt: float) -> void:
 				rx = -0.22 * th
 				if k >= 1.0:
 					_tool_t = -1.0
+		if _tool_t < 0.0:
+			_tool.rotation.z = lerpf(_tool.rotation.z, 0.0, minf(1.0, dt * 10.0))
 		_tool.position = _tool.position.lerp(_tool_base() + off, minf(1.0, dt * 18.0))
 		_tool.rotation.x = lerpf(_tool.rotation.x, TOOL_PITCH + rx, minf(1.0, dt * 18.0))
 	if not inspecting():
@@ -657,7 +671,7 @@ func _update_view(dt: float) -> void:
 		var r := 1.0 if _insp_t < 2.2 else clampf(1.0 - (_insp_t - 2.2) * 0.35, 0.55, 1.0)
 		body.set_instance_shader_parameter("retract", r)
 		body.set_instance_shader_parameter("crawl", (1.0 - r) * 0.6)
-	if _insp_t >= HOLD_T:
+	if _insp_t >= Gear.hold_t():
 		_keep()
 
 ## The container hangs plumb from the left fist and swings like a pendulum when the fist speeds up,

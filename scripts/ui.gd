@@ -6,6 +6,7 @@ extends CanvasLayer
 signal solo
 signal host_team
 signal join_team(address: String)
+signal go_home
 signal start_night
 signal invite
 signal leave
@@ -119,7 +120,7 @@ var _ip_edit: LineEdit
 var _join_status: Label
 var _lobby_title: Label
 var _lobby_info: Label
-var _lobby_addr: Label
+var _lobby_addr: VBoxContainer      # host: "address  [Copy]" rows (home network, internet)
 var _lobby_list: VBoxContainer
 var _lobby_start: Button
 var _lobby_invite: Button
@@ -728,6 +729,9 @@ func _build_menu() -> void:
 	var j := _button(Game.t("join"))
 	j.pressed.connect(func(): show_screen("join"))
 	v.add_child(j)
+	var hm := _button(Game.t("menu_home"))
+	hm.pressed.connect(func(): go_home.emit())
+	v.add_child(hm)
 	var c := _button(Game.t("customize"))
 	c.pressed.connect(func(): open_custom("menu"))
 	v.add_child(c)
@@ -740,7 +744,7 @@ func _build_menu() -> void:
 	var q := _button(Game.t("quit"))
 	q.pressed.connect(func(): quit_game.emit())
 	v.add_child(q)
-	for b in [_solo_btn, h, j, c, st, _new_btn, q]:
+	for b in [_solo_btn, h, j, hm, c, st, _new_btn, q]:
 		(b as Button).size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	v.add_child(_gap(10))
 	var ctl := _label(Game.t("controls"), 17, body_font, MUTED)
@@ -784,12 +788,28 @@ func _build_join() -> void:
 	info.custom_minimum_size.x = 600
 	v.add_child(info)
 	v.add_child(_label(Game.t("join_ip"), 20, caps_font, GOLD))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	v.add_child(row)
 	_ip_edit = LineEdit.new()
 	_ip_edit.text = String(Game.settings.last_ip)
+	_ip_edit.placeholder_text = "192.168.1.23"
 	_ip_edit.custom_minimum_size = Vector2(420, 58)
 	_ip_edit.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_ip_edit.text_submitted.connect(func(_t): _do_join())
-	v.add_child(_ip_edit)
+	row.add_child(_ip_edit)
+	# what the host copied with their Copy button goes straight in
+	var paste := Button.new()
+	paste.text = Game.t("paste")
+	paste.custom_minimum_size = Vector2(150, 58)
+	paste.add_theme_font_size_override("font_size", 19)
+	paste.pressed.connect(func():
+		Game.play("click", -8.0)
+		var clip := DisplayServer.clipboard_get().strip_edges()
+		if clip != "" and clip.length() < 80:
+			_ip_edit.text = clip
+			_ip_edit.grab_focus())
+	row.add_child(paste)
 	var c := _button(Game.t("connect"), true)
 	c.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	c.pressed.connect(_do_join)
@@ -839,12 +859,14 @@ func _build_lobby() -> void:
 	v.add_child(top)
 	_lobby_cash = _label("", 26, bold_font, GOLD)
 	top.add_child(_lobby_cash)
-	_lobby_addr = _label("", 24, bold_font, Color(0.8, 0.85, 1.0))
-	top.add_child(_lobby_addr)
 	_lobby_invite = _button(Game.t("invite"))
 	_lobby_invite.custom_minimum_size = Vector2(200, 46)
 	_lobby_invite.pressed.connect(func(): invite.emit())
 	top.add_child(_lobby_invite)
+	_lobby_addr = VBoxContainer.new()
+	_lobby_addr.add_theme_constant_override("separation", 4)
+	v.add_child(_lobby_addr)
+	Net.public_address.connect(func(_a): refresh_lobby())
 	# tabs
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 6)
@@ -933,6 +955,63 @@ func set_base_tab(id: String) -> void:
 	base_view.emit({"team": "team", "garden": "garden", "tanks": "caravan", "shop": "team", "awards": "team"}[id])
 	refresh_lobby()
 
+## The host's addresses, each with a copy button: the home-network one for friends on the same
+## wifi, and the internet one once the router has opened the port (or a hint when it would not).
+func _fill_addresses(show: bool) -> void:
+	for ch in _lobby_addr.get_children():
+		ch.queue_free()
+	_lobby_addr.visible = show
+	if not show:
+		return
+	var lan: Array = Net.lan_addresses()
+	if lan.is_empty():
+		lan = ["127.0.0.1"]
+	_addr_row(Game.t("addr_lan"), String(lan[0]))
+	match Net.upnp_state:
+		"open":
+			_addr_row(Game.t("addr_net"), Net.public_ip)
+		"trying":
+			_addr_note(Game.t("addr_trying"))
+		_:
+			_addr_note(Game.t("addr_closed") % Net.PORT)
+
+func _addr_row(caption: String, ip: String) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	_lobby_addr.add_child(row)
+	var cap := _label(caption, 18, body_font, MUTED)
+	cap.custom_minimum_size.x = 150
+	row.add_child(cap)
+	# the address as people should type it: the default port needs no ":24567"
+	var shown := ip if Net.PORT == 24567 else "%s:%d" % [ip, Net.PORT]
+	var box := PanelContainer.new()
+	box.add_theme_stylebox_override("panel", _sb(Color(0, 0, 0, 0.35), 8))
+	row.add_child(box)
+	var l := _label(shown, 24, bold_font, Color(0.86, 0.9, 1.0))
+	l.custom_minimum_size.x = 230
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(l)
+	var b := Button.new()
+	b.text = Game.t("copy")
+	b.custom_minimum_size = Vector2(130, 40)
+	b.add_theme_font_size_override("font_size", 18)
+	b.add_theme_stylebox_override("normal", _sb(Color(1, 1, 1, 0.1), 8))
+	b.add_theme_stylebox_override("hover", _sb(ACCENT, 8))
+	b.pressed.connect(func():
+		DisplayServer.clipboard_set(shown)
+		Game.play("click", -6.0)
+		b.text = Game.t("copied")
+		get_tree().create_timer(1.6).timeout.connect(func():
+			if is_instance_valid(b):
+				b.text = Game.t("copy")))
+	row.add_child(b)
+
+func _addr_note(text: String) -> void:
+	var l := _label(text, 16, body_font, MUTED)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size.x = 640
+	_lobby_addr.add_child(l)
+
 func refresh_lobby() -> void:
 	if _tab_box == null or not is_instance_valid(_tab_box):
 		return
@@ -941,8 +1020,7 @@ func refresh_lobby() -> void:
 		_lobby_info.text = Game.t("base_solo")
 	else:
 		_lobby_info.text = Game.t("lobby_host_info") if host else Game.t("lobby_client")
-	_lobby_addr.text = ("%s : %d" % [Net.host_address(), Net.PORT]) if host and Net.mode != Net.Mode.SOLO and not Net.has_steam() else ""
-	_lobby_addr.visible = _lobby_addr.text != ""
+	_fill_addresses(host and Net.mode == Net.Mode.HOST and not Net.has_steam())
 	_lobby_invite.visible = host and Net.has_steam() and Net.mode != Net.Mode.SOLO
 	_lobby_cash.text = Game.fmt_money(Game.money) + "   ·   " + Game.t("lettuce_n") % Game.lettuce
 	_lobby_start.visible = host

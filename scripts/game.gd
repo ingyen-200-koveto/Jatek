@@ -17,7 +17,7 @@ const ROUND_LEN := 300.0              # real seconds of one outing
 const CLOCK_START := 20.0             # 20:00 golden dusk ...
 const CLOCK_END := 25.0               # ... to 01:00
 const GIANT_MM := 40.0
-const SPEED := [3.5, 4.1, 4.8]                        # boots, m/s
+const SPEED := [2.7, 3.3, 3.9]                        # boots, m/s: a slow start, the boots make you quicker
 const MUD_SLOW := [0.55, 0.72, 0.86]                  # speed kept in mud
 const DEEP_MUD := [0.36, 0.5, 0.64]                   # speed kept in the middle of a deep mud patch
 const LAMP := [[2.8, 30.0, 15.0], [3.8, 36.0, 20.0], [5.0, 42.0, 26.0]]   # energy, angle, reach
@@ -303,7 +303,7 @@ const TXT := {
 	"your_name": ["Neved", "Your name"],
 	"randomize": ["Véletlen", "Randomize"],
 	"lobby": ["Csapat", "Team"],
-	"lobby_host_info": ["Barátaid a Steamen meghívással vagy ezzel a címmel tudnak csatlakozni:", "Friends join through a Steam invite or with this address:"],
+	"lobby_host_info": ["Barátaid Steam-meghívással vagy ezzel a címmel tudnak csatlakozni. Nyomd meg a Másolás gombot, és küldd el nekik:", "Friends join through a Steam invite or with this address. Press Copy and send it to them:"],
 	"lobby_wait": ["Várakozás a csapatra… Indulhattok, amikor mindenki itt van.", "Waiting for the team… Start when everyone is here."],
 	"lobby_client": ["Bent vagy! A csapat vezetője indítja az éjszakát.", "You're in! The team leader starts the night."],
 	"start_night": ["Indulás: %s", "Head out: %s"],
@@ -312,6 +312,17 @@ const TXT := {
 	"connect": ["Csatlakozás", "Connect"],
 	"connecting": ["Csatlakozás…", "Connecting…"],
 	"conn_failed": ["Nem sikerült csatlakozni. Jó a cím, és fut a csapat?", "Couldn't connect. Is the address right and the team open?"],
+	"menu_home": ["Bázis", "Base"],
+	"prompt_scoop": ["[{interact}] Kanalazás", "[{interact}] Scoop them up"],
+	"copy": ["Másolás", "Copy"],
+	"copied": ["Kimásolva!", "Copied!"],
+	"paste": ["Beillesztés", "Paste"],
+	"addr_lan": ["Otthoni hálózat", "Home network"],
+	"addr_net": ["Interneten át", "Over the internet"],
+	"addr_trying": ["Az internetes cím keresése a routeren…", "Asking the router for an internet address…"],
+	"addr_closed": ["Más házból csak akkor tudnak csatlakozni, ha a routeren megnyitod a(z) %d-es UDP portot, vagy közös VPN-t használtok (pl. Radmin, ZeroTier).", "Friends in another house can only join if you open UDP port %d on your router, or you share a VPN (e.g. Radmin, ZeroTier)."],
+	"conn_timeout": ["A csapat nem válaszol. Nézd meg: ugyanazon a wifin vagytok-e, jól írtad-e be a címet, és hogy a vezetőnél a tűzfal engedi-e a játékot.", "The team isn't answering. Check that you're on the same wifi, the address is typed right, and the leader's firewall allows the game."],
+	"conn_bad_addr": ["Ez nem úgy néz ki, mint egy cím. Kérd el a vezetőtől a Másolás gombbal.", "That doesn't look like an address. Ask the leader to send it with the Copy button."],
 	"host_left": ["A csapat vezetője kilépett.", "The team leader left."],
 	"full_lobby": ["A csapat tele van (4 fő).", "The team is full (4 players)."],
 	"joined_n": ["%s csatlakozott", "%s joined"],
@@ -465,7 +476,7 @@ const TXT := {
 	"snails_many": ["csigaözön", "snails everywhere"],
 	"bucket": ["vödör", "bucket"],
 	"van": ["Felvásárló", "Buyer"],
-	"join_info": ["Kérd el a csapat vezetőjétől a címet (ugyanazon a hálózaton), vagy fogadd el a meghívását a Steamen.", "Ask the team leader for their address (same network), or accept their invite on Steam."],
+	"join_info": ["Kérd el a csapat vezetőjétől a címet: a bázison a Másolás gombbal küldheti át neked (pl. Discordon). Steamen elég elfogadni a meghívását.", "Ask the team leader for their address: they can send it from the base with the Copy button (e.g. on Discord). On Steam, just accept their invite."],
 	"leader": ["vezető", "leader"],
 	"you": ["te", "you"],
 	"pause_online": ["A csapatjáték közben nem áll meg az idő.", "Time keeps running while you play with a team."],

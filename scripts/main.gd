@@ -174,6 +174,10 @@ func _ready() -> void:
 	ui.main_ref = self
 	add_child(ui)
 	ui.solo.connect(func(): Net.start_solo())
+	# "Base" on the main menu: straight home, on foot
+	ui.go_home.connect(func():
+		_home_walk = true
+		Net.start_solo())
 	ui.host_team.connect(func(): Net.host())
 	ui.join_team.connect(func(ip): Net.join_ip(ip))
 	ui.start_night.connect(func():
@@ -563,6 +567,8 @@ func _begin_night(d: Dictionary) -> void:
 	world.set_season_night(Game.night)
 	get_tree().paused = false
 	mode = Mode.PLAY
+	# the handcart only comes out at night: the lobby put it away
+	_sync_carts()
 	_roam = false
 	_roamers.clear()
 	player.show_hands(true)
@@ -723,6 +729,9 @@ func _mouths() -> void:
 
 func _process(dt: float) -> void:
 	_frames += 1
+	if _home_walk and mode == Mode.LOBBY and not _roam:
+		_home_walk = false
+		_start_roam()
 	_real_t += dt
 	_test_hooks()
 	voice.spatial = mode == Mode.PLAY
@@ -2423,6 +2432,7 @@ func _zoo(view: String) -> void:
 var _ap_t := 0.0
 var _end_frames := 0
 var _ap_moved := false
+var _home_walk := false          # the main menu's Base button: walk about as soon as the base is up
 
 func _autoplay() -> void:
 	_ap_t -= get_process_delta_time()

@@ -12,6 +12,7 @@ signal session_ended(reason: String)
 signal join_failed(reason: String)
 signal message(kind: String, from: int, data: Variant)
 signal voice(from: int, data: PackedByteArray)
+signal public_address(addr: String)      # the router opened the port (UPnP): friends anywhere can join here
 
 const PORT := 24567
 const MAX_PLAYERS := 4
@@ -25,6 +26,12 @@ var steam: Object = null         # the Steam singleton when available
 var steam_lobby := 0
 var steam_name := ""
 var _pending_lobby := 0
+var public_ip := ""              # host: the address the internet sees, once the router opened the port
+var upnp_state := ""             # host: "" / "trying" / "open" / "closed"
+var _upnp: UPNP = null
+var _upnp_thread: Thread = null
+var _join_t := -1.0              # client: seconds spent waiting for the host to answer
+const JOIN_TIMEOUT := 12.0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -35,9 +42,22 @@ func _ready() -> void:
 	multiplayer.server_disconnected.connect(func(): _end(Game.t("host_left")))
 	_init_steam()
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
 	if steam:
 		steam.call("run_callbacks")
+	if mode == Mode.CLIENT and _join_t >= 0.0:
+		_join_t += dt
+		if _join_t > JOIN_TIMEOUT:
+			_join_t = -1.0
+			print("[net] join timed out")
+			_fail(Game.t("conn_timeout"))
+
+func _exit_tree() -> void:
+	# give the router its port back when the game closes
+	if _upnp_thread:
+		_upnp_thread.wait_to_finish()
+		_upnp_thread = null
+	_close_port()
 
 # --- Steam ---------------------------------------------------------------------------------
 
@@ -142,6 +162,49 @@ func host() -> void:
 		return
 	multiplayer.multiplayer_peer = peer
 	_begin_host()
+	_open_port()
+
+## Ask the router to forward our port (UPnP), on a thread: it can take a few seconds. If it works,
+## friends outside the house can join on the public address; if not, the lobby says what to do.
+func _open_port() -> void:
+	if _upnp_thread != null:
+		return
+	upnp_state = "trying"
+	public_ip = ""
+	_upnp_thread = Thread.new()
+	_upnp_thread.start(_upnp_work)
+
+func _upnp_work() -> void:
+	var u := UPNP.new()
+	var ip := ""
+	if u.discover(2500, 2) == UPNP.UPNP_RESULT_SUCCESS and u.get_gateway() and u.get_gateway().is_valid_gateway():
+		if u.add_port_mapping(PORT, PORT, "Csigaszedo", "UDP", 0) == UPNP.UPNP_RESULT_SUCCESS:
+			ip = u.query_external_address()
+	_upnp_done.call_deferred(u, ip)
+
+func _upnp_done(u: UPNP, ip: String) -> void:
+	if _upnp_thread:
+		_upnp_thread.wait_to_finish()
+		_upnp_thread = null
+	if mode != Mode.HOST:
+		# we left before the router answered
+		if ip != "":
+			u.delete_port_mapping(PORT, "UDP")
+		upnp_state = ""
+		return
+	_upnp = u if ip != "" else null
+	public_ip = ip
+	upnp_state = "open" if ip != "" else "closed"
+	print("[net] router port ", upnp_state, " ", ip)
+	public_address.emit(ip)
+	roster_changed.emit()
+
+func _close_port() -> void:
+	if _upnp:
+		_upnp.delete_port_mapping(PORT, "UDP")
+		_upnp = null
+	public_ip = ""
+	upnp_state = ""
 
 func _begin_host() -> void:
 	mode = Mode.HOST
@@ -151,15 +214,40 @@ func _begin_host() -> void:
 
 func join_ip(address: String) -> void:
 	leave()
+	var a := parse_address(address)
+	if String(a[0]) == "":
+		_fail(Game.t("conn_bad_addr"))
+		return
 	var peer := ENetMultiplayerPeer.new()
-	var err := peer.create_client(address.strip_edges(), PORT)
+	var err := peer.create_client(String(a[0]), int(a[1]))
 	if err != OK:
 		_fail(Game.t("conn_failed"))
 		return
 	multiplayer.multiplayer_peer = peer
 	mode = Mode.CLIENT
+	_join_t = 0.0
+
+## What people paste into the address box: "192.168.1.5", "192.168.1.5 : 24567", "84.2.3.4:24567",
+## with stray spaces or a trailing dot. Returns [host, port].
+static func parse_address(text: String) -> Array:
+	var t := text.strip_edges().replace(" ", "").replace("\t", "").trim_suffix(".")
+	var port := PORT
+	# an IPv4 address or a name with :port on the end (IPv6 has several colons: leave those alone)
+	if t.count(":") == 1:
+		var parts := t.split(":")
+		t = parts[0]
+		if parts[1].is_valid_int() and int(parts[1]) > 0 and int(parts[1]) < 65536:
+			port = int(parts[1])
+	elif t.begins_with("[") and t.contains("]:"):
+		var p2 := t.rsplit("]:", true, 1)
+		t = p2[0].trim_prefix("[")
+		if p2[1].is_valid_int():
+			port = int(p2[1])
+	return [t, port]
 
 func leave() -> void:
+	_join_t = -1.0
+	_close_port()
 	if steam and steam_lobby != 0:
 		steam.call("leaveLobby", steam_lobby)
 		steam_lobby = 0
@@ -187,10 +275,35 @@ func me() -> int:
 	return multiplayer.get_unique_id()
 
 func host_address() -> String:
+	var all := lan_addresses()
+	return String(all[0]) if not all.is_empty() else "127.0.0.1"
+
+## This machine's addresses on the home network, the likeliest first: 192.168.x (home routers),
+## then 10.x, then 172.16-31 (often a virtual adapter: WSL, Hyper-V, Docker). VPN-ish 26.x / 25.x
+## (Radmin, Hamachi) come last so they can still be copied.
+func lan_addresses() -> Array:
+	var scored: Array = []
 	for a in IP.get_local_addresses():
-		if a.begins_with("192.168.") or a.begins_with("10.") or a.begins_with("172."):
-			return a
-	return "127.0.0.1"
+		if not a.is_valid_ip_address() or a.contains(":"):
+			continue
+		var sc := -1
+		if a.begins_with("192.168."):
+			sc = 0
+		elif a.begins_with("10."):
+			sc = 1
+		elif a.begins_with("172."):
+			var b := int(a.split(".")[1])
+			if b >= 16 and b <= 31:
+				sc = 3
+		elif a.begins_with("26.") or a.begins_with("25."):
+			sc = 4
+		if sc >= 0:
+			scored.append([sc, a])
+	scored.sort_custom(func(x, y): return int(x[0]) < int(y[0]) or (int(x[0]) == int(y[0]) and String(x[1]) < String(y[1])))
+	var out: Array = []
+	for e in scored:
+		out.append(e[1])
+	return out
 
 func player_name(id: int) -> String:
 	return String(players.get(id, {}).get("name", "?"))
@@ -213,6 +326,7 @@ func _on_peer_disconnected(id: int) -> void:
 		message.emit("left", id, n)
 
 func _on_connected() -> void:
+	_join_t = -1.0
 	_hello.rpc_id(1, my_name(), Game.settings.look)
 	session_started.emit(false)
 
