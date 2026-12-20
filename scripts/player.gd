@@ -129,6 +129,8 @@ func setup(w: World, f: SnailField) -> void:
 	camera.add_child(_insp_lamp)
 	_build_view()
 	Game.settings_changed.connect(func(): camera.fov = float(Game.settings.fov))
+	Game.graphics_changed.connect(_gfx)
+	_gfx()
 
 func spawn_at(p: Vector3, facing: float) -> void:
 	position = Vector3(p.x, world.floor_y(p.x, p.z), p.z)
@@ -169,7 +171,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var s := _sens * float(Game.settings.sens)
 		yaw -= e.relative.x * s
-		pitch = clampf(pitch - e.relative.y * s, -1.4, 1.3)
+		pitch = clampf(pitch - e.relative.y * s * (-1.0 if Game.settings.invert_y else 1.0), -1.4, 1.3)
 
 func _process(dt: float) -> void:
 	if world == null:
@@ -181,14 +183,15 @@ func _process(dt: float) -> void:
 	if enabled:
 		var look := Input.get_vector("look_left", "look_right", "look_up", "look_down")
 		yaw -= look.x * dt * 2.6 * float(Game.settings.sens)
-		pitch = clampf(pitch - look.y * dt * 2.0 * float(Game.settings.sens), -1.4, 1.3)
+		pitch = clampf(pitch - look.y * dt * 2.0 * float(Game.settings.sens) * (-1.0 if Game.settings.invert_y else 1.0), -1.4, 1.3)
 		_actions()
 	rotation.y = yaw
 	# eye height: crouching, a soft bob while walking
 	_eye = move_toward(_eye, (EYE_CROUCH if crouching else EYE) - 0.05 * deep, dt * 2.2)
 	_bob += dt * moving * (11.0 if sprinting else 8.0) * (0.7 if crouching else 1.0)
-	camera.position = Vector3(sin(_bob * 0.5) * 0.012 * moving, _eye + absf(sin(_bob)) * 0.028 * moving, 0)
-	camera.rotation = Vector3(pitch, 0, sin(_bob * 0.5) * 0.004 * moving)
+	var bk := 1.0 if Game.settings.bob else 0.0
+	camera.position = Vector3(sin(_bob * 0.5) * 0.012 * moving * bk, _eye + absf(sin(_bob)) * 0.028 * moving * bk, 0)
+	camera.rotation = Vector3(pitch, 0, sin(_bob * 0.5) * 0.004 * moving * bk)
 	_update_look()
 	_update_view(dt)
 	_update_rig()
@@ -670,3 +673,9 @@ func _update_rig() -> void:
 ## What other players need to draw us.
 func net_state() -> Array:
 	return [position, yaw, pitch, rig.current_anim(), lamp_on, inspecting(), clampf(bucket_kg / capacity(), 0.0, 1.0), crouching]
+
+## Graphics settings for the player's own light: no headlamp shadows when shadows are off, and
+## the far end of the view a little nearer when the view distance is turned down.
+func _gfx() -> void:
+	lamp.shadow_enabled = int(Game.settings.shadows) >= 1
+	camera.far = lerpf(350.0, 900.0, clampf((float(Game.settings.view) - 0.6) / 0.4, 0.0, 1.0))

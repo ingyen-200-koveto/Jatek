@@ -3,6 +3,7 @@ extends Node
 
 signal money_changed(value: int)
 signal settings_changed
+signal graphics_changed
 signal xp_changed
 signal level_up(level: int)
 signal gear_changed
@@ -59,7 +60,38 @@ var lv := {"bucket": 0, "tool": 0, "lamp": 0, "boots": 0, "coat": 0}
 var settings := {
 	"lang": "hu", "sens": 1.0, "volume": 0.8, "music": 0.6, "fullscreen": false, "fov": 75.0,
 	"name": "", "look": {}, "last_ip": "127.0.0.1", "voice": "open", "voice_vol": 1.0,
+	# graphics ("quality" is a preset name, or "custom" once something is changed by hand)
+	"quality": "", "window": "windowed", "resolution": "", "vsync": true, "max_fps": 0, "bright": 1.0,
+	"res_scale": 1.0, "aa": "msaa2", "shadows": 3, "ssao": true, "glow": true, "vfog": true, "grass": 1.0, "view": 1.0,
+	# controls
+	"keys": {}, "invert_y": false, "bob": true,
 }
+
+## Languages: Hungarian and English are written in the code (TXT); the others are translated
+## from the English text in assets/lang/<code>.json.
+const LANGS := [["hu", "Magyar"], ["en", "English"], ["de", "Deutsch"], ["es", "Español"], ["fr", "Français"], ["pl", "Polski"]]
+var _lang_extra := {}               # code -> {key or English text -> translation}
+
+## Graphics presets. shadows: 0 off, 1 low (2K, hard-ish), 2 medium, 3 high (4K), 4 ultra.
+const QUALITY := ["low", "medium", "high", "ultra"]
+const PRESETS := {
+	"low": {"res_scale": 0.77, "aa": "fxaa", "shadows": 1, "ssao": false, "glow": true, "vfog": false, "grass": 0.5, "view": 0.6},
+	"medium": {"res_scale": 0.9, "aa": "fxaa", "shadows": 2, "ssao": true, "glow": true, "vfog": true, "grass": 0.75, "view": 0.8},
+	"high": {"res_scale": 1.0, "aa": "msaa2", "shadows": 3, "ssao": true, "glow": true, "vfog": true, "grass": 1.0, "view": 1.0},
+	"ultra": {"res_scale": 1.0, "aa": "msaa4", "shadows": 4, "ssao": true, "glow": true, "vfog": true, "grass": 1.0, "view": 1.0},
+}
+const RESOLUTIONS := ["1280x720", "1366x768", "1600x900", "1920x1080", "2560x1440", "3840x2160"]
+const FPS_CAPS := [0, 30, 60, 90, 120, 144, 165, 240]
+
+## Keys the player can change, with their defaults (physical keys, so they sit in the same place
+## on any keyboard layout). Escape stays the pause key so nobody can lock themselves out.
+const REBIND := {
+	"move_forward": KEY_W, "move_back": KEY_S, "move_left": KEY_A, "move_right": KEY_D,
+	"interact": KEY_E, "lamp": KEY_F, "crouch": KEY_CTRL, "sprint": KEY_SHIFT, "wave": KEY_G, "talk": KEY_V,
+}
+const KEY_ALT := {"move_forward": KEY_UP, "move_back": KEY_DOWN, "move_left": KEY_LEFT, "move_right": KEY_RIGHT, "crouch": KEY_C}
+var safe_mode := false              # the last run didn't end cleanly: started one notch lower
+const RUN_FLAG := "user://running.flag"
 
 var no_save := false              # test runs never touch the player's save
 # places, the base and the collection
@@ -104,6 +136,71 @@ const TXT := {
 	"music": ["Zene", "Music"],
 	"fov": ["Látószög", "Field of view"],
 	"fullscreen": ["Teljes képernyő", "Fullscreen"],
+	"tab_general": ["Általános", "General"],
+	"tab_graphics": ["Grafika", "Graphics"],
+	"tab_controls": ["Irányítás", "Controls"],
+	"tab_audio": ["Hang", "Audio"],
+	"quality": ["Grafikai minőség", "Graphics quality"],
+	"q_low": ["Alacsony", "Low"],
+	"q_medium": ["Közepes", "Medium"],
+	"q_high": ["Magas", "High"],
+	"q_ultra": ["Ultra", "Ultra"],
+	"q_custom": ["Egyéni", "Custom"],
+	"window": ["Megjelenítés", "Display mode"],
+	"win_windowed": ["Ablakban", "Windowed"],
+	"win_borderless": ["Keret nélküli teljes képernyő", "Borderless fullscreen"],
+	"win_fullscreen": ["Kizárólagos teljes képernyő", "Exclusive fullscreen"],
+	"win_size": ["Ablakméret", "Window size"],
+	"win_auto": ["Automatikus", "Automatic"],
+	"vsync": ["Függőleges szinkron (VSync)", "VSync"],
+	"max_fps": ["Képkocka-korlát", "Frame rate limit"],
+	"fps_none": ["Nincs korlát", "Unlimited"],
+	"res_scale": ["Renderelési felbontás", "Render resolution"],
+	"aa": ["Élsimítás", "Anti-aliasing"],
+	"off": ["Ki", "Off"],
+	"shadows": ["Árnyékok", "Shadows"],
+	"shq_1": ["Alacsony", "Low"],
+	"shq_2": ["Közepes", "Medium"],
+	"shq_3": ["Magas", "High"],
+	"shq_4": ["Ultra", "Ultra"],
+	"ssao": ["Környezeti takarás (SSAO)", "Ambient occlusion (SSAO)"],
+	"glow": ["Ragyogás", "Glow"],
+	"vfog": ["Térfogati köd", "Volumetric fog"],
+	"view": ["Látótávolság", "View distance"],
+	"grass": ["Fű sűrűsége", "Grass density"],
+	"bright": ["Fényerő", "Brightness"],
+	"next_map": ["A fű és a látótávolság a következő pályától számít.", "Grass and view distance apply from the next map."],
+	"invert_y": ["Függőleges nézés megfordítása", "Invert vertical look"],
+	"bob": ["Fejbillegés járás közben", "Head bob while walking"],
+	"act_move_forward": ["Előre", "Forward"],
+	"act_move_back": ["Hátra", "Back"],
+	"act_move_left": ["Balra", "Left"],
+	"act_move_right": ["Jobbra", "Right"],
+	"act_interact": ["Felvétel / használat", "Pick up / use"],
+	"act_lamp": ["Fejlámpa", "Headlamp"],
+	"act_crouch": ["Óvatos lépés", "Careful steps"],
+	"act_sprint": ["Futás", "Run"],
+	"act_wave": ["Integetés", "Wave"],
+	"act_talk": ["Beszéd (lenyomva)", "Push to talk"],
+	"press_key": ["Nyomj egy gombot…", "Press a key…"],
+	"reset_keys": ["Alapértelmezett gombok", "Reset keys"],
+	"keys_hint": ["Kattints egy gombra, majd nyomd meg az újat. Az Esc mindig szünet, a nyilak és a C tartaléknak megmaradnak, amíg szabadok.",
+		"Click a key, then press the new one. Esc always pauses; the arrows and C stay as spares while they are free."],
+	"tip_1": ["A csiga nem siet. A felvásárló viszont egykor elmegy.", "The snail is in no hurry. The buyer, however, leaves at 1 am."],
+	"tip_2": ["A sün nem kollégád. Csak úgy viselkedik.", "The hedgehog is not your coworker. It only acts like one."],
+	"tip_3": ["Ha ráléptél egy csigára, azt mindenki hallotta. Mindenki.", "If you stepped on a snail, everyone heard it. Everyone."],
+	"tip_4": ["A fejlámpa a fejre kerül, nem a vödörbe.", "The headlamp goes on your head, not in the bucket."],
+	"tip_5": ["Jóska bá szerint régen nagyobbak voltak a csigák. Szerinte régen minden nagyobb volt.", "Jóska bá says the snails used to be bigger. He says everything used to be bigger."],
+	"tip_6": ["A balra csavarodó házú csiga a csigakirály. Illik neki köszönni.", "A left-coiled snail is a snail king. It's polite to say hello."],
+	"tip_7": ["A sár nem ellenség. Csak nagyon ragaszkodó.", "Mud isn't your enemy. It's just very attached to you."],
+	"tip_8": ["Csigát számolni nehéz, ezért mérjük.", "Counting snails is hard. That's why we weigh them."],
+	"tip_9": ["Az eső nem rossz idő. A csigaszedőnek ez a jó idő.", "Rain isn't bad weather. For a snail picker it's the good kind."],
+	"tip_10": ["A gombát csak a játékban edd meg. Komolyan.", "Only eat the mushrooms in the game. Seriously."],
+	"tip_11": ["Integetni ingyen van, és a csapat is jobban szed tőle. Állítólag.", "Waving is free, and the team picks faster for it. Reportedly."],
+	"tip_12": ["Egy csiga óránként ötven métert is megtesz, ha nagyon siet.", "A snail can cover fifty metres an hour if it's in a real hurry."],
+	"safe_mode_t": ["Óvatos indulás", "Safe start"],
+	"safe_mode": ["Legutóbb nem zárult be rendesen a játék, ezért most alacsonyabb grafikával indult. A Beállításokban visszaállíthatod.",
+		"The game didn't close properly last time, so it started with lower graphics. You can change this in Settings."],
 	"your_name": ["Neved", "Your name"],
 	"randomize": ["Véletlen", "Randomize"],
 	"lobby": ["Csapat", "Team"],
@@ -129,11 +226,11 @@ const TXT := {
 	"place": ["Bükkös-dűlő, erdőszél", "Bükkös field, forest edge"],
 	"intro_rain": ["Eső után. A csigák már mászkálnak.", "After the rain. The snails are on the move."],
 	# hints and prompts
-	"prompt_pick": ["[E] Felveszem", "[E] Pick up"],
+	"prompt_pick": ["[{interact}] Felveszem", "[{interact}] Pick up"],
 	"prompt_full": ["Tele a vödör – vidd a felvásárlóhoz", "Bucket full – take it to the buyer"],
-	"prompt_sell": ["[E] Leadom a vödröt (%s)", "[E] Hand in the bucket (%s)"],
+	"prompt_sell": ["[{interact}] Leadom a vödröt (%s)", "[{interact}] Hand in the bucket (%s)"],
 	"prompt_sell_empty": ["Üres a vödröd", "Your bucket is empty"],
-	"inspect_keys": ["[E] Vödörbe", "[E] Into the bucket"],
+	"inspect_keys": ["[{interact}] Vödörbe", "[{interact}] Into the bucket"],
 	"inspect_weight": ["%d gramm", "%d grams"],
 	"species_grove": ["Ligeti csiga (Cepaea)", "Grove snail (Cepaea)"],
 	"species_ok": ["Éti csiga (Helix pomatia)", "Roman snail (Helix pomatia)"],
@@ -142,12 +239,12 @@ const TXT := {
 	"hint_start_erdo": ["A fák alatt sötétebb van. Nézz be a rönkök és kövek mellé, a patakpartra, és az erdészház romjainak falára.", "It's darker under the trees. Look beside the logs and stones, along the stream and on the walls of the old forester's house."],
 	"hint_start_mocsar": ["Maradj a pallón, ahol lehet: a tocsogó lelassít. A vízparton keresd a vízi csigákat.", "Keep to the boardwalk where you can: the water slows you down. Look for water snails at the pool edges."],
 	"hint_start_pince": ["Itt nincs eső és nincs hold: csak a fejlámpád. A nyirkos falak tövében keresd őket.", "No rain and no moon down here: only your headlamp. Look along the foot of the damp walls."],
-	"hint_lamp": ["Sötétedik – [F] fejlámpa", "It's getting dark – [F] headlamp"],
-	"hint_crouch": ["[Ctrl] Óvatos lépés: így nem taposol rá semmire.", "[Ctrl] Careful steps: you won't tread on anything."],
+	"hint_lamp": ["Sötétedik – [{lamp}] fejlámpa", "It's getting dark – [{lamp}] headlamp"],
+	"hint_crouch": ["[{crouch}] Óvatos lépés: így nem taposol rá semmire.", "[{crouch}] Careful steps: you won't tread on anything."],
 	"hint_full": ["Tele a vödör! Vidd a felvásárló kocsijához.", "Bucket full! Take it to the buyer's van."],
 	"hint_some": ["%s a vödörben. Szedj még, vagy add le a felvásárlónál.", "%s in the bucket. Pick more or hand it in at the van."],
-	"controls": ["WASD: mozgás · Egér: nézelődés · E: felvétel · F: fejlámpa · Ctrl: óvatos lépés · Shift: futás · G: integetés · V: beszéd · Esc: szünet",
-		"WASD: move · Mouse: look · E: pick up · F: headlamp · Ctrl: careful steps · Shift: run · G: wave · V: talk · Esc: pause"],
+	"controls": ["{move}: mozgás · Egér: nézelődés · {interact}: felvétel · {lamp}: fejlámpa · {crouch}: óvatos lépés · {sprint}: futás · {wave}: integetés · {talk}: beszéd · {pause}: szünet",
+		"{move}: move · Mouse: look · {interact}: pick up · {lamp}: headlamp · {crouch}: careful steps · {sprint}: run · {wave}: wave · {talk}: talk · {pause}: pause"],
 	# notifications
 	"n_squash_t": ["Reccs!", "Crunch!"],
 	"n_squash": ["%s rálépett egy csigára.", "%s stepped on a snail."],
@@ -163,7 +260,7 @@ const TXT := {
 	"n_sold_t": ["Leadva", "Handed in"],
 	"n_sold": ["%s: %s → %s", "%s: %s → %s"],
 	"n_dark_t": ["Besötétedett", "It's dark now"],
-	"n_dark": ["[F] Fejlámpa be.", "[F] Switch on your headlamp."],
+	"n_dark": ["[{lamp}] Fejlámpa be.", "[{lamp}] Switch on your headlamp."],
 	# end of night
 	"night_end": ["Vége az éjszakának", "The night is over"],
 	"ticket": ["FELVÁSÁRLÁSI JEGY", "PURCHASE TICKET"],
@@ -205,7 +302,7 @@ const TXT := {
 	"td_gereblye": ["Egy húzással bent minden csiga a környéken", "One sweep pulls in every snail around"],
 	"voice": ["Hangchat", "Voice chat"],
 	"voice_open": ["Nyitott mikrofon", "Open mic"],
-	"voice_ptt": ["Lenyomva beszél (V)", "Push to talk (V)"],
+	"voice_ptt": ["Lenyomva beszél ({talk})", "Push to talk ({talk})"],
 	"voice_off": ["Kikapcsolva", "Off"],
 	"voice_vol": ["Társak hangereje", "Teammates' volume"],
 	"voice_hint": ["Csak azokat hallod, akik közel vannak hozzád.", "You only hear those standing near you."],
@@ -213,7 +310,7 @@ const TXT := {
 	"n_hog": ["Ő is csigára vadászik. Ha túl közel mész, összegömbölyödik.", "It is after the snails too. Get too close and it rolls into a ball."],
 	"n_hog_ate": ["A süni bekapott egy csigát az orrod előtt.", "The hedgehog snapped up a snail right in front of you."],
 	"n_hog_ouch": ["Au! Ez szúr.", "Ouch! Prickly."],
-	"prompt_rake": ["[E] Gereblyézés", "[E] Rake them in"],
+	"prompt_rake": ["[{interact}] Gereblyézés", "[{interact}] Rake them in"],
 	"n_rake_t": ["Gereblye", "Rake"],
 	"n_rake": ["+%d csiga", "+%d snails"],
 	"n_rake_none": ["Elcsúszott, próbáld újra", "It slipped away, try again"],
@@ -273,11 +370,11 @@ const TXT := {
 	"walk_short": ["Séta", "Walk"],
 	"lettuce_tag": ["Saláta", "Lettuce"],
 	"walk_tip": ["Sétálj körbe a bázison, nézz be a lakókocsiba", "Walk around the base and step into the caravan"],
-	"walk_keys": ["WASD: séta   ·   Shift: futás   ·   E: használat   ·   Esc: vissza a csapathoz", "WASD: walk   ·   Shift: run   ·   E: use   ·   Esc: back to the team"],
-	"use_tanks": ["[E] A gyűjtemény", "[E] The collection"],
-	"use_board": ["[E] Hová menjünk ma éjjel?", "[E] Where to tonight?"],
-	"use_shed": ["[E] Felszerelés", "[E] Gear"],
-	"use_garden": ["[E] A kert", "[E] The garden"],
+	"walk_keys": ["{move}: séta   ·   {sprint}: futás   ·   {interact}: használat   ·   {pause}: vissza a csapathoz", "{move}: walk   ·   {sprint}: run   ·   {interact}: use   ·   {pause}: back to the team"],
+	"use_tanks": ["[{interact}] A gyűjtemény", "[{interact}] The collection"],
+	"use_board": ["[{interact}] Hová menjünk ma éjjel?", "[{interact}] Where to tonight?"],
+	"use_shed": ["[{interact}] Felszerelés", "[{interact}] Gear"],
+	"use_garden": ["[{interact}] A kert", "[{interact}] The garden"],
 	"lettuce_n": ["%d fej saláta", "%d lettuce"],
 	"start_at": ["Indulás: %s · %s", "Head out: %s · %s"],
 	"places": ["Helyszínek", "Places"],
@@ -302,10 +399,10 @@ const TXT := {
 	"shd_lure": ["%d másodpercig előbújnak körülötted a csigák, és feléd másznak.", "For %d seconds snails come out around you and crawl your way."],
 	"shd_feather": ["%d másodpercig pihekönnyű a lépted: nem taposol el csigát, és nem bújnak el előled.", "For %d seconds you step light as a feather: you can't squash a snail and they don't hide from you."],
 	"shd_rain": ["%s esőt hívott! %d másodpercig zuhog, és több csiga bújik elő.", "%s called the rain! For %d seconds it pours and more snails come out."],
-	"eat_shroom": ["[E] %s megevése", "[E] Eat the %s"],
+	"eat_shroom": ["[{interact}] %s megevése", "[{interact}] Eat the %s"],
 	"shroom_small": ["%s: még kicsi, esőben megnő", "%s: still small, it grows in the rain"],
 	"hint_shroom": ["A játék gombái kitaláltak. A valóságban soha ne egyél olyan gombát, amit szakértő nem ismert fel biztosan!", "The mushrooms in this game are made up. In real life never eat a mushroom an expert hasn't identified for sure!"],
-	"use_hatch": ["[E] Csapóajtó kinyitása", "[E] Open the hatch"],
+	"use_hatch": ["[{interact}] Csapóajtó kinyitása", "[{interact}] Open the hatch"],
 	"found_cellar_t": ["Titkos lejárat!", "A secret way down!"],
 	"found_cellar_sub": ["%s kinyitotta az erdészház csapóajtaját. Új hely a térképen: Titkos pince.", "%s opened the hatch in the forester's house. A new place on the map: the Secret cellar."],
 	"map_secret_d": ["Az öreg bükkösben, a romos erdészháznál mintha üregesen kongana a föld…", "In the old beech wood, by the ruined forester's house, the ground sounds hollow…"],
@@ -336,7 +433,7 @@ const TXT := {
 	"t_hungry": ["Éhes csiga: %d", "Hungry snails: %d"],
 	"rare_t": ["Ritka csiga: %s!", "Rare snail: %s!"],
 	"rare_sub": ["%s találta · kb. %s · hazavisszük a bázisra", "%s found it · about %s · it goes home to the base"],
-	"inspect_rare": ["RITKA · kb. %s · E: hazaviszed", "RARE · about %s · E: take it home"],
+	"inspect_rare": ["RITKA · kb. %s · {interact}: hazaviszed", "RARE · about %s · {interact}: take it home"],
 	"sp_albino": ["Albínó éti csiga", "Albino Roman snail"],
 	"sp_lefty": ["Csigakirály (balra csavarodó)", "Snail king (left-coiled)"],
 	"sp_pond": ["Nagy mocsárcsiga", "Great pond snail"],
@@ -379,7 +476,7 @@ const TXT := {
 
 const RANKS := [
 	["Kezdő csigász", "Rookie Picker"], ["Esőjáró", "Rain Walker"], ["Fejlámpás", "Headlamp Hero"],
-	["Bokorfésű", "Bush Comber"], ["Esőjáró", "Rain Walker"], ["Csigasuttogó", "Snail Whisperer"],
+	["Bokorfésű", "Bush Comber"], ["Sárdagasztó", "Mud Stomper"], ["Csigasuttogó", "Snail Whisperer"],
 	["Vödörkirály", "Bucket King"], ["A tavasz ura", "Lord of Spring"],
 ]
 
@@ -387,10 +484,17 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_setup_input()
 	load_settings()
+	_first_quality()
+	_crash_check()
+	apply_keys()
+	load_lang(settings.lang)
+	# the title font has no ő, ű or Polish letters: those come from the body font
+	var title: FontFile = load("res://assets/fonts/Fredoka.ttf")
+	title.fallbacks = [load("res://assets/fonts/Nunito.ttf")]
 	load_game()
 	var names := ["step_grass1", "step_grass2", "step_grass3", "step_grass4", "step_mud1", "step_mud2", "step_mud3",
 		"crunch", "pick", "plop", "clink", "slide", "click", "coin", "chime", "scale", "thunder", "owl", "switch",
-		"rain_loop", "frogs_loop", "crickets_loop", "hog_sniff", "hog_huff", "hog_munch", "drip1", "drip2", "drip3"]
+		"rain_loop", "frogs_loop", "crickets_loop", "hog_sniff", "hog_huff", "hog_munch", "drip1", "drip2", "drip3", "pop", "sizzle"]
 	for n in names:
 		var path := "res://assets/sounds/%s.wav" % n
 		if not ResourceLoader.exists(path):
@@ -422,8 +526,114 @@ func _ready() -> void:
 	apply_settings()
 
 func t(key: String) -> String:
-	var idx := 1 if settings.lang == "en" else 0
-	return TXT.get(key, [key, key])[idx]
+	var pair: Array = TXT.get(key, [key, key])
+	return keys_in(pick(pair, key))
+
+## The text of a [Hungarian, English] pair in the current language. Other languages look the
+## English text (or the key, when given) up in their file, and fall back to English.
+func pick(pair: Array, key := "") -> String:
+	var lang := String(settings.lang)
+	if lang == "hu":
+		return pair[0]
+	if lang == "en" or not _lang_extra.has(lang):
+		return pair[1]
+	var d: Dictionary = _lang_extra[lang]
+	if key != "" and d.has(key):
+		return d[key]
+	return d.get(pair[1], pair[1])
+
+## Puts the player's own keys in for {interact}, {lamp}, {move} and the like.
+func keys_in(text: String) -> String:
+	if text.find("{") < 0:
+		return text
+	for a in REBIND:
+		var tok := "{%s}" % a
+		if text.find(tok) >= 0:
+			text = text.replace(tok, key_label(a))
+	if text.find("{move}") >= 0:
+		var m := [key_label("move_forward"), key_label("move_left"), key_label("move_back"), key_label("move_right")]
+		text = text.replace("{move}", "WASD" if "".join(m) == "WASD" else "/".join(m))
+	text = text.replace("{pause}", "Esc")
+	return text
+
+func key_code(action: String) -> int:
+	var k = settings.keys.get(action, REBIND.get(action, KEY_NONE))
+	return int(k)
+
+## How the key bound to an action is written on this keyboard.
+func key_label(action: String) -> String:
+	var k := key_code(action)
+	if k == KEY_NONE:
+		return "-"
+	var shown := DisplayServer.keyboard_get_keycode_from_physical(k) if DisplayServer.get_name() != "headless" else k
+	var label := OS.get_keycode_string(shown)
+	if label == "":
+		label = OS.get_keycode_string(k)
+	if k == KEY_CTRL:
+		label = "Ctrl"
+	return label
+
+## Binds the player's keys: the chosen key for each action, plus the arrows / C as spares where
+## they aren't taken by something else.
+func apply_keys() -> void:
+	var used := {}
+	for a in REBIND:
+		used[key_code(a)] = true
+	for a in REBIND:
+		if not InputMap.has_action(a):
+			InputMap.add_action(a)
+		for ev in InputMap.action_get_events(a):
+			if ev is InputEventKey:
+				InputMap.action_erase_event(a, ev)
+		var ek := InputEventKey.new()
+		ek.physical_keycode = key_code(a) as Key
+		InputMap.action_add_event(a, ek)
+		if KEY_ALT.has(a) and not used.has(KEY_ALT[a]):
+			var e2 := InputEventKey.new()
+			e2.physical_keycode = KEY_ALT[a] as Key
+			InputMap.action_add_event(a, e2)
+
+## Sets an action's key; whatever had that key before gets this action's old key.
+func bind_key(action: String, k: int) -> void:
+	var old := key_code(action)
+	for a in REBIND:
+		if a != action and key_code(a) == k:
+			settings.keys[a] = old
+	settings.keys[action] = k
+	apply_keys()
+	save_settings()
+
+func reset_keys() -> void:
+	settings.keys = {}
+	apply_keys()
+	save_settings()
+
+func lang_index() -> int:
+	for i in LANGS.size():
+		if LANGS[i][0] == settings.lang:
+			return i
+	return 1
+
+func set_lang(code: String) -> void:
+	settings.lang = code
+	load_lang(code)
+	save_settings()
+
+## Languages that write 1,5 kg rather than 1.5 kg, and what they put between thousands.
+const _COMMA_LANGS := {"hu": " ", "de": ".", "es": ".", "fr": " ", "pl": " "}
+
+func _decimal(s: String) -> String:
+	return s.replace(".", ",") if _COMMA_LANGS.has(String(settings.lang)) else s
+
+func load_lang(code: String) -> void:
+	if code == "hu" or code == "en" or _lang_extra.has(code):
+		return
+	var path := "res://assets/lang/%s.json" % code
+	if not FileAccess.file_exists(path):
+		return
+	var d = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if typeof(d) == TYPE_DICTIONARY:
+		_lang_extra[code] = d
 
 func opt(val: String) -> String:
 	return t("o_" + val)
@@ -449,8 +659,7 @@ func date_text(n := -1) -> String:
 		if day > 31:
 			day -= 31
 			month = 2
-	var idx := 1 if settings.lang == "en" else 0
-	return t("date_fmt") % [MONTHS[month][idx], day]
+	return t("date_fmt") % [pick(MONTHS[month]), day]
 
 func season_over() -> bool:
 	return night > nights_in_season()
@@ -482,14 +691,11 @@ func fmt_money(n: float) -> String:
 		out = s[i] + out
 		c += 1
 		if c % 3 == 0 and i > 0:
-			out = (" " if settings.lang == "hu" else ",") + out
+			out = String(_COMMA_LANGS.get(String(settings.lang), ",")) + out
 	return ("-" if n < 0 else "") + out + " Ft"
 
 func fmt_kg(kg: float) -> String:
-	var s := "%.2f" % kg
-	if settings.lang == "hu":
-		s = s.replace(".", ",")
-	return s + " kg"
+	return _decimal("%.2f" % kg) + " kg"
 
 func add_money(v: int) -> void:
 	money = maxi(0, money + v)
@@ -513,10 +719,9 @@ func level() -> int:
 	return level_info()[0]
 
 func rank_name(l: int) -> String:
-	var idx := 1 if settings.lang == "en" else 0
 	if l <= RANKS.size():
-		return RANKS[l - 1][idx]
-	return "%s +%d" % [RANKS[-1][idx], l - RANKS.size()]
+		return pick(RANKS[l - 1])
+	return "%s +%d" % [pick(RANKS[-1]), l - RANKS.size()]
 
 func add_xp(n: int) -> void:
 	if n <= 0:
@@ -559,7 +764,7 @@ func goal_text(g: Dictionary) -> String:
 
 func _num(v: float) -> String:
 	var s := ("%.2f" % v).trim_suffix("0").trim_suffix("0").trim_suffix(".")
-	return s.replace(".", ",") if settings.lang == "hu" else s
+	return _decimal(s)
 
 # --- upgrades ------------------------------------------------------------------------------
 
@@ -871,6 +1076,145 @@ func _max_level(id: String) -> int:
 
 # --- settings --------------------------------------------------------------------------------
 
+## First start: pick a preset that suits the graphics card (built-in graphics get "low").
+func _first_quality() -> void:
+	if settings.quality != "":
+		return
+	var q := "high"
+	if DisplayServer.get_name() != "headless":
+		match RenderingServer.get_video_adapter_type():
+			RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU:
+				q = "low"
+			RenderingDevice.DEVICE_TYPE_DISCRETE_GPU:
+				q = "high"
+			_:
+				q = "medium"
+	set_preset(q)
+
+func set_preset(q: String) -> void:
+	settings.quality = q
+	if PRESETS.has(q):
+		for k in PRESETS[q]:
+			settings[k] = PRESETS[q][k]
+
+## If the game didn't get to close itself last time (it froze, or the graphics driver gave up),
+## start a notch lower so it doesn't happen again, and say so on the title screen.
+func _crash_check() -> void:
+	if no_save or OS.has_feature("editor"):
+		return
+	if FileAccess.file_exists(RUN_FLAG):
+		var i := QUALITY.find(String(settings.quality))
+		if i < 0:
+			i = 2
+		if i > 0:
+			set_preset(QUALITY[i - 1])
+			safe_mode = true
+		save_settings()
+	var f := FileAccess.open(RUN_FLAG, FileAccess.WRITE)
+	if f:
+		f.store_string(Time.get_datetime_string_from_system())
+
+## Called on a clean exit: the next start needn't play safe.
+func clean_exit() -> void:
+	if FileAccess.file_exists(RUN_FLAG):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(RUN_FLAG))
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_PREDELETE:
+		clean_exit()
+
+func preset_or_custom(changed_key: String) -> void:
+	if PRESETS.has(settings.quality) and PRESETS[settings.quality].has(changed_key):
+		if PRESETS[settings.quality][changed_key] != settings[changed_key]:
+			settings.quality = "custom"
+
+## Applies the graphics settings to the window and the renderer; the world and the players pick
+## up the rest from graphics_changed (fog, SSAO, shadows of their own lights).
+var _shadow_q := -1
+
+## Set while a full-screen card (the studio card or the loading card) is up. Map builds call
+## build_step() between their parts: the card moves on, and the window keeps answering the
+## system instead of looking frozen while a big place is put together.
+var build_tick := Callable()
+var _last_draw := 0
+
+func build_step(frac: float) -> void:
+	if not build_tick.is_valid():
+		return
+	build_tick.call(frac)
+	if DisplayServer.get_name() == "headless":
+		return
+	var now := Time.get_ticks_msec()
+	if now - _last_draw < 30:
+		return
+	_last_draw = now
+	DisplayServer.process_events()
+	RenderingServer.force_draw(true, 0.0)
+
+func apply_graphics() -> void:
+	var headless := DisplayServer.get_name() == "headless"
+	var vp := get_tree().root
+	var rs := clampf(float(settings.res_scale), 0.5, 1.0)
+	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if rs < 0.99 else Viewport.SCALING_3D_MODE_BILINEAR
+	vp.scaling_3d_scale = rs
+	vp.msaa_3d = Viewport.MSAA_DISABLED
+	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+	vp.use_taa = false
+	match String(settings.aa):
+		"fxaa":
+			vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
+		"msaa2":
+			vp.msaa_3d = Viewport.MSAA_2X
+		"msaa4":
+			vp.msaa_3d = Viewport.MSAA_4X
+		"taa":
+			vp.use_taa = true
+	var q := clampi(int(settings.shadows), 0, 4)
+	if q != _shadow_q:
+		# only when it changes: a new atlas is a big allocation on the graphics card
+		_shadow_q = q
+		RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 2048, 4096, 4096][q], true)
+		vp.positional_shadow_atlas_size = [1024, 2048, 2048, 4096, 4096][q]
+	var soft: RenderingServer.ShadowQuality = [RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, RenderingServer.SHADOW_QUALITY_SOFT_LOW,
+		RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_HIGH][q]
+	RenderingServer.directional_soft_shadow_filter_set_quality(soft)
+	RenderingServer.positional_soft_shadow_filter_set_quality(soft)
+	var vf := 64 if q < 3 else (96 if q == 3 else 128)
+	RenderingServer.environment_set_volumetric_fog_volume_size(vf, vf)
+	vp.mesh_lod_threshold = lerpf(3.0, 1.0, clampf((float(settings.view) - 0.6) / 0.4, 0.0, 1.0))
+	Engine.max_fps = int(settings.max_fps)
+	if not headless:
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if settings.vsync else DisplayServer.VSYNC_DISABLED)
+	graphics_changed.emit()
+
+## How far the scattered plants and trees are drawn, and how thick the grass is, for map builds.
+func view_k() -> float:
+	return clampf(float(settings.view), 0.5, 1.0)
+
+func grass_k() -> float:
+	return clampf(float(settings.grass), 0.25, 1.0)
+
+func _apply_window() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var w := String(settings.window)
+	var mode := DisplayServer.WINDOW_MODE_WINDOWED
+	if w == "fullscreen":
+		mode = DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN
+	elif w == "borderless":
+		mode = DisplayServer.WINDOW_MODE_FULLSCREEN
+	if DisplayServer.window_get_mode() != mode:
+		DisplayServer.window_set_mode(mode)
+	if mode == DisplayServer.WINDOW_MODE_WINDOWED and String(settings.resolution) != "":
+		var p := String(settings.resolution).split("x")
+		if p.size() == 2:
+			var want := Vector2i(int(p[0]), int(p[1]))
+			var scr := DisplayServer.screen_get_usable_rect()
+			want = want.min(scr.size)
+			if DisplayServer.window_get_size() != want:
+				DisplayServer.window_set_size(want)
+				DisplayServer.window_set_position(scr.position + (scr.size - want) / 2)
+
 func save_settings() -> void:
 	var f := FileAccess.open(SETTINGS_PATH, FileAccess.WRITE)
 	if f:
@@ -878,7 +1222,11 @@ func save_settings() -> void:
 
 func load_settings() -> void:
 	if not FileAccess.file_exists(SETTINGS_PATH):
-		settings.lang = "hu" if OS.get_locale_language() == "hu" else "en"
+		var loc := OS.get_locale_language()
+		settings.lang = "en"
+		for l in LANGS:
+			if l[0] == loc:
+				settings.lang = loc
 		return
 	var d = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS_PATH))
 	if typeof(d) == TYPE_DICTIONARY:
@@ -887,20 +1235,29 @@ func load_settings() -> void:
 				settings[k] = d[k]
 	if typeof(settings.look) != TYPE_DICTIONARY:
 		settings.look = {}
+	if typeof(settings.keys) != TYPE_DICTIONARY:
+		settings.keys = {}
+	# older saves kept only a fullscreen switch
+	if typeof(d) == TYPE_DICTIONARY and not d.has("window") and bool(settings.fullscreen):
+		settings.window = "borderless"
+	for k in settings.keys.keys():
+		if not REBIND.has(k):
+			settings.keys.erase(k)
 	settings.name = String(settings.name).left(16)
 
 func apply_settings() -> void:
+	apply_audio()
+	_apply_window()
+	apply_graphics()
+	settings_changed.emit()
+
+func apply_audio() -> void:
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Master"), linear_to_db(maxf(0.0001, float(settings.volume))))
 	var vb := AudioServer.get_bus_index("Voice")
 	if vb >= 0:
 		AudioServer.set_bus_volume_db(vb, linear_to_db(maxf(0.001, float(settings.voice_vol))))
 	if _music_bus >= 0:
 		AudioServer.set_bus_volume_db(_music_bus, _music_db())
-	if DisplayServer.get_name() != "headless":
-		var want := DisplayServer.WINDOW_MODE_FULLSCREEN if settings.fullscreen else DisplayServer.WINDOW_MODE_WINDOWED
-		if DisplayServer.window_get_mode() != want:
-			DisplayServer.window_set_mode(want)
-	settings_changed.emit()
 
 # --- sound -----------------------------------------------------------------------------------
 

@@ -78,6 +78,7 @@ func _ready() -> void:
 			Game.reset_game()
 	if _args.has("lang"):
 		Game.settings.lang = String(_args.lang)
+		Game.load_lang(Game.settings.lang)
 	if _args.has("gear"):
 		# test runs: --gear=container_tier,tool_tier
 		var g := String(_args.gear).split(",")
@@ -97,6 +98,16 @@ func _ready() -> void:
 		for sp in [2, 3, 6, 7, 2, 4, 5, 4]:
 			var r: Array = Snail.RARE[sp]
 			Game.collection.append([sp, (float(r[3]) + float(r[4])) * 0.5, float(sp) * 3.1])
+	# the studio card first, so there's something to look at while the base is built
+	var splash: Splash = null
+	if DisplayServer.get_name() != "headless" and (_args.is_empty() or _args.has("splash")):
+		set_process(false)
+		set_process_unhandled_input(false)
+		splash = Splash.new()
+		add_child(splash)
+		Game.build_tick = func(_f: float): splash.tick()
+		await get_tree().process_frame
+		await get_tree().process_frame
 	# the menu is at the base; test renders of the old menu scene start at the forest edge
 	var first := "bazis"
 	for k in ["gear_show", "zoo", "trailer", "auto", "host", "join", "pose"]:
@@ -152,7 +163,9 @@ func _ready() -> void:
 	ui.invite.connect(func(): Net.invite_friends())
 	ui.leave.connect(_leave)
 	ui.resume.connect(_resume)
-	ui.quit_game.connect(func(): get_tree().quit())
+	ui.quit_game.connect(func():
+		Game.clean_exit()
+		get_tree().quit())
 	ui.next_night.connect(func():
 		if Net.is_host():
 			_host_start_night())
@@ -201,6 +214,15 @@ func _ready() -> void:
 		var dir := Director.new()
 		dir.setup(self, String(_args.trailer))
 		add_child(dir)
+	if splash:
+		Game.build_tick = Callable()
+		set_process(true)
+		set_process_unhandled_input(true)
+		splash.game_ready()
+		if Game.safe_mode:
+			splash.finished.connect(func(): ui.notify("danger", Game.t("safe_mode_t"), Game.t("safe_mode")))
+	elif Game.safe_mode:
+		ui.notify.call_deferred("danger", Game.t("safe_mode_t"), Game.t("safe_mode"))
 
 func _parse_args() -> void:
 	for a in OS.get_cmdline_user_args():
@@ -1490,6 +1512,12 @@ func _test_screen(s: String) -> void:
 			ui.show_screen("join")
 		"settings":
 			ui.show_screen("settings")
+		"loading":
+			ui.show_loading(Maps.title("erdo"))
+			ui._loading_progress(0.55)
+		"settings_graphics", "settings_controls", "settings_audio":
+			ui.show_screen("settings")
+			ui._show_set_tab(s.trim_prefix("settings_"))
 
 func _test_hooks() -> void:
 	if _args.is_empty():

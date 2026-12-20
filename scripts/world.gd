@@ -47,6 +47,7 @@ var rng := RandomNumberGenerator.new()
 var env: Environment
 var sky_mat: ShaderMaterial
 var sun: DirectionalLight3D
+var _vfog_ok := false             # this map uses volumetric fog (the settings may still switch it off)
 var moon: DirectionalLight3D
 var cam_attr: CameraAttributesPractical
 var rain_fx: GPUParticles3D
@@ -75,6 +76,12 @@ var _night_n := 1
 const TRAIL_MAX := 6000
 const SPLAT_MAX := 160
 
+var _step_span := Vector2(0, 1)
+
+## Long build steps (the grass) call this now and then with how far through they are.
+func _sub_step(k: float) -> void:
+	Game.build_step(lerpf(_step_span.x, _step_span.y, clampf(k, 0.0, 1.0)))
+
 func build(seed_v := 2026) -> void:
 	rng.seed = seed_v
 	_noise = FastNoiseLite.new()
@@ -84,19 +91,22 @@ func build(seed_v := 2026) -> void:
 	_noise2 = FastNoiseLite.new()
 	_noise2.seed = 23
 	_noise2.frequency = 0.11
-	_layout()
-	_solid_init()
-	_environment()
-	_terrain()
-	_far_terrain()
-	_props()
-	_trees()
-	_plants()
-	_grass()
-	_bounds()
-	_effects()
+	var t0 := Time.get_ticks_msec()
+	var times := []
+	var steps := [_layout, _solid_init, _environment, _terrain, _far_terrain, _props, _trees, _plants, _grass, _bounds, _effects]
+	for i in steps.size():
+		var step: Callable = steps[i]
+		var ts := Time.get_ticks_msec()
+		_step_span = Vector2(float(i) / steps.size(), (i + 1.0) / steps.size())
+		step.call()
+		times.append("%s %d" % [step.get_method().trim_prefix("_"), Time.get_ticks_msec() - ts])
+		Game.build_step((i + 1.0) / steps.size())
 	set_time(0.0)
 	set_rain(0.4)
+	apply_quality()
+	if not Game.graphics_changed.is_connected(apply_quality):
+		Game.graphics_changed.connect(apply_quality)
+	print("[build] %s %d ms (%s)" % [map_id, Time.get_ticks_msec() - t0, ", ".join(times)])
 
 ## Sets this map's places (play area, spawn, the buyer, deep mud). Maps override it.
 func _layout() -> void:
@@ -399,6 +409,7 @@ func _environment() -> void:
 	env.fog_aerial_perspective = 0.35
 	env.fog_sky_affect = 0.25
 	env.volumetric_fog_enabled = true
+	_vfog_ok = true
 	env.volumetric_fog_density = 0.004
 	env.volumetric_fog_anisotropy = 0.55
 	env.volumetric_fog_length = 70.0
@@ -434,6 +445,28 @@ func _environment() -> void:
 	moon.light_specular = 0.35
 	moon.light_volumetric_fog_energy = 0.6
 	add_child(moon)
+
+## The graphics settings that live in this world: SSAO, glow, volumetric fog, the sun's shadows
+## and the shadows of the lamps placed around the map.
+func apply_quality() -> void:
+	if env == null:
+		return
+	var st := Game.settings
+	var q := clampi(int(st.shadows), 0, 4)
+	env.ssao_enabled = bool(st.ssao)
+	env.glow_enabled = bool(st.glow)
+	env.volumetric_fog_enabled = bool(st.vfog) and _vfog_ok
+	env.adjustment_brightness = clampf(float(st.bright), 0.6, 1.6)
+	if sun:
+		sun.shadow_enabled = q > 0
+		sun.directional_shadow_max_distance = [40.0, 40.0, 50.0, 60.0, 80.0][q]
+	for l in find_children("*", "Light3D", true, false):
+		if l is DirectionalLight3D:
+			continue
+		var light := l as Light3D
+		if not light.has_meta("shadow0"):
+			light.set_meta("shadow0", light.shadow_enabled)
+		light.shadow_enabled = bool(light.get_meta("shadow0")) and q >= 2
 
 const KEYS := [
 	# k, sun elevation, sun colour, sun energy, ambient colour, ambient energy, zenith, horizon, fog colour, night, exposure
@@ -1013,6 +1046,10 @@ func _bark_mat() -> ShaderMaterial:
 ## shadows are always cast by the far mesh, which is plenty for a soft shadow and much cheaper.
 func _scatter(mesh: Mesh, mat: Material, xforms: Array, tints: Array, chunk: float, vis_end: float, shadows := false,
 		lod: Mesh = null, lod_from := 35.0) -> void:
+	# the view distance setting draws everything a little nearer on slower machines
+	var vk := Game.view_k()
+	vis_end *= vk
+	lod_from = minf(lod_from * lerpf(0.75, 1.0, (vk - 0.5) * 2.0), vis_end * 0.6)
 	var groups := {}
 	for i in xforms.size():
 		var t: Transform3D = xforms[i]
@@ -1225,9 +1262,10 @@ func _grass() -> void:
 	var dand: Array = []
 	var clocks: Array = []
 	var area := inner.grow(-1.0)
-	var spacing := 0.3
+	var spacing := 0.3 / sqrt(Game.grass_k())
 	var z := area.position.y
 	while z < area.end.y:
+		_sub_step((z - area.position.y) / maxf(1.0, area.size.y))
 		var x := area.position.x
 		while x < area.end.x:
 			var jx := x + rng.randf_range(-0.2, 0.2)
@@ -1275,8 +1313,8 @@ func _grass() -> void:
 			if rng.randf() < g2 * g2 * (1.0 - m2[4]) * _carpet_k(jx, jz):
 				carpet.append(_xf(jx, jz, rng.randf() * TAU, rng.randf_range(0.8, 1.3)))
 				carpet_c.append(Color(rng.randf_range(0.85, 1.1), rng.randf_range(0.9, 1.1), rng.randf_range(0.8, 1.05), 1.0))
-			cx += 0.26
-		cz += 0.26
+			cx += 0.26 / sqrt(Game.grass_k())
+		cz += 0.26 / sqrt(Game.grass_k())
 	_scatter(VegLib.grass_carpet(), gm, carpet, carpet_c, 6.0, 17.0)
 	_scatter(VegLib.tall_weed(), wm, weeds, weed_c, 8.0, 40.0)
 	var fm := _leaf_mat(0.02)

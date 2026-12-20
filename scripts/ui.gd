@@ -1215,68 +1215,276 @@ func _swatch_row(title: String, key: String, colors: Array) -> void:
 
 # --- settings and pause ------------------------------------------------------------------------
 
+var _set_tab := "general"
+var _set_pages := {}
+var _set_tab_btns := {}
+var _key_btns := {}
+var _rebinding := ""
+var _preset_opt: OptionButton
+
 func _build_settings() -> void:
-	var sp := _side_panel()
+	var sp := _side_panel(860)
 	settings_box = sp[0]
 	var v: VBoxContainer = sp[1]
-	v.add_child(_label(Game.t("settings"), 80, title_font))
-	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 24)
-	grid.add_theme_constant_override("v_separation", 16)
-	v.add_child(grid)
-	grid.add_child(_label(Game.t("language"), 24))
-	var lang := OptionButton.new()
-	lang.add_item("Magyar")
-	lang.add_item("English")
-	lang.selected = 1 if Game.settings.lang == "en" else 0
-	lang.custom_minimum_size = Vector2(280, 52)
-	lang.item_selected.connect(func(i):
-		Game.settings.lang = "en" if i == 1 else "hu"
-		Game.save_settings()
-		Game.apply_settings()
-		rebuild())
-	grid.add_child(lang)
-	for s in [["sensitivity", "sens", 0.2, 2.5, 0.05], ["volume", "volume", 0.0, 1.0, 0.01], ["music", "music", 0.0, 1.0, 0.01], ["fov", "fov", 60.0, 100.0, 1.0], ["voice_vol", "voice_vol", 0.0, 1.5, 0.01]]:
-		grid.add_child(_label(Game.t(s[0]), 24))
-		var sl := HSlider.new()
-		sl.min_value = s[2]
-		sl.max_value = s[3]
-		sl.step = s[4]
-		sl.value = float(Game.settings[s[1]])
-		sl.custom_minimum_size = Vector2(280, 40)
-		var key: String = s[1]
-		sl.value_changed.connect(func(x):
-			Game.settings[key] = x
-			Game.save_settings()
-			Game.apply_settings())
-		grid.add_child(sl)
-	grid.add_child(_label(Game.t("voice"), 24))
-	var vo := OptionButton.new()
-	var modes := ["open", "ptt", "off"]
-	for m in modes:
-		vo.add_item(Game.t("voice_" + m))
-	vo.selected = maxi(0, modes.find(String(Game.settings.voice)))
-	vo.custom_minimum_size = Vector2(280, 52)
-	vo.item_selected.connect(func(i):
-		Game.settings.voice = modes[i]
-		Game.save_settings())
-	grid.add_child(vo)
-	grid.add_child(_label(Game.t("fullscreen"), 24))
-	var fs := CheckButton.new()
-	fs.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	fs.button_pressed = bool(Game.settings.fullscreen)
-	fs.toggled.connect(func(on):
-		Game.settings.fullscreen = on
-		Game.save_settings()
-		Game.apply_settings())
-	grid.add_child(fs)
-	var vh := _label(Game.t("voice_hint"), 18, body_font, MUTED)
-	v.add_child(vh)
+	v.add_child(_label(Game.t("settings"), 64, title_font))
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 6)
+	v.add_child(tabs)
+	var sc := ScrollContainer.new()
+	sc.custom_minimum_size = Vector2(800, 720)
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	v.add_child(sc)
+	var holder := VBoxContainer.new()
+	holder.custom_minimum_size.x = 780
+	sc.add_child(holder)
+	_set_pages.clear()
+	_set_tab_btns.clear()
+	_key_btns.clear()
+	_rebinding = ""
+	for id in ["general", "graphics", "controls", "audio"]:
+		var b := Button.new()
+		b.text = Game.t("tab_" + id)
+		b.custom_minimum_size = Vector2(170, 48)
+		b.add_theme_font_size_override("font_size", 22)
+		b.pressed.connect(func():
+			Game.play("click", -8.0)
+			_show_set_tab(id))
+		tabs.add_child(b)
+		_set_tab_btns[id] = b
+		var page := VBoxContainer.new()
+		page.add_theme_constant_override("separation", 12)
+		holder.add_child(page)
+		_set_pages[id] = page
+	_settings_general(_set_grid(_set_pages.general))
+	_settings_graphics(_set_grid(_set_pages.graphics))
+	_settings_controls(_set_grid(_set_pages.controls))
+	_settings_audio(_set_grid(_set_pages.audio))
 	var back := _button(Game.t("back"), true)
 	back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	back.pressed.connect(func(): show_screen(_prev_screen))
 	v.add_child(back)
+	_show_set_tab(_set_tab)
+
+func _show_set_tab(id: String) -> void:
+	_set_tab = id
+	_rebind_cancel()
+	for k in _set_pages:
+		(_set_pages[k] as Control).visible = k == id
+		var b: Button = _set_tab_btns[k]
+		var on: bool = k == id
+		b.add_theme_stylebox_override("normal", _sb(ACCENT if on else Color(1, 1, 1, 0.08), 10))
+		b.add_theme_stylebox_override("hover", _sb(ACCENT.lightened(0.1) if on else Color(1, 1, 1, 0.16), 10))
+
+func _set_grid(page: VBoxContainer) -> GridContainer:
+	var g := GridContainer.new()
+	g.columns = 2
+	g.add_theme_constant_override("h_separation", 28)
+	g.add_theme_constant_override("v_separation", 8)
+	page.add_child(g)
+	return g
+
+func _set_row(g: GridContainer, key: String, c: Control) -> Control:
+	var l := _label(Game.t(key), 22)
+	l.custom_minimum_size.x = 360
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	g.add_child(l)
+	g.add_child(c)
+	return c
+
+func _set_note(g: GridContainer, key: String) -> void:
+	var l := _label(Game.t(key), 18, body_font, MUTED)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size.x = 760
+	(g.get_parent() as Container).add_child(l)
+
+func _set_opt(items: Array, sel: int, cb: Callable) -> OptionButton:
+	var o := OptionButton.new()
+	for it in items:
+		o.add_item(String(it))
+	o.selected = clampi(sel, 0, items.size() - 1)
+	o.custom_minimum_size = Vector2(380, 44)
+	o.item_selected.connect(cb)
+	return o
+
+func _set_check(on: bool, cb: Callable) -> CheckButton:
+	var c := CheckButton.new()
+	c.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	c.button_pressed = on
+	c.toggled.connect(cb)
+	return c
+
+## A slider with its value written beside it; shown(x) gives that text.
+func _set_slider(lo: float, hi: float, step: float, val: float, shown: Callable, cb: Callable) -> HBoxContainer:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 14)
+	var sl := HSlider.new()
+	sl.min_value = lo
+	sl.max_value = hi
+	sl.step = step
+	sl.value = val
+	sl.custom_minimum_size = Vector2(300, 40)
+	sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(sl)
+	var l := _label(shown.call(val), 20, bold_font, MUTED)
+	l.custom_minimum_size.x = 70
+	h.add_child(l)
+	sl.value_changed.connect(func(x):
+		l.text = shown.call(x)
+		cb.call(x))
+	return h
+
+func _pct(x: float) -> String:
+	return "%d%%" % roundi(x * 100.0)
+
+## Sets one graphics value; a preset becomes "custom" when something in it changes by hand.
+func _gfx_set(key: String, val) -> void:
+	Game.settings[key] = val
+	Game.preset_or_custom(key)
+	Game.save_settings()
+	Game.apply_graphics()
+	if _preset_opt and is_instance_valid(_preset_opt):
+		var i := Game.QUALITY.find(String(Game.settings.quality))
+		_preset_opt.selected = i if i >= 0 else Game.QUALITY.size()
+
+func _settings_general(g: GridContainer) -> void:
+	var names := []
+	for l in Game.LANGS:
+		names.append(l[1])
+	_set_row(g, "language", _set_opt(names, Game.lang_index(), func(i):
+		Game.set_lang(Game.LANGS[i][0])
+		rebuild()))
+	_set_row(g, "fov", _set_slider(60.0, 100.0, 1.0, float(Game.settings.fov), func(x): return "%d°" % roundi(x), func(x):
+		Game.settings.fov = x
+		Game.save_settings()
+		Game.settings_changed.emit()))
+	_set_row(g, "bright", _set_slider(0.6, 1.6, 0.05, float(Game.settings.bright), _pct, func(x): _gfx_set("bright", x)))
+	_set_row(g, "bob", _set_check(bool(Game.settings.bob), func(on):
+		Game.settings.bob = on
+		Game.save_settings()))
+
+func _settings_graphics(g: GridContainer) -> void:
+	var qn := []
+	for q in Game.QUALITY:
+		qn.append(Game.t("q_" + q))
+	qn.append(Game.t("q_custom"))
+	var qi := Game.QUALITY.find(String(Game.settings.quality))
+	_preset_opt = _set_opt(qn, qi if qi >= 0 else qn.size() - 1, func(i):
+		if i >= Game.QUALITY.size():
+			return
+		Game.set_preset(Game.QUALITY[i])
+		Game.save_settings()
+		Game.apply_graphics()
+		rebuild())
+	_preset_opt.set_item_disabled(qn.size() - 1, true)
+	_set_row(g, "quality", _preset_opt)
+	var modes := ["windowed", "borderless", "fullscreen"]
+	var sizes := [""]
+	var scr := DisplayServer.screen_get_size() if DisplayServer.get_name() != "headless" else Vector2i(1920, 1080)
+	for r in Game.RESOLUTIONS:
+		var p := String(r).split("x")
+		if int(p[0]) <= scr.x and int(p[1]) <= scr.y:
+			sizes.append(r)
+	var size_opt := _set_opt(sizes.map(func(r): return Game.t("win_auto") if r == "" else String(r).replace("x", " × ")),
+		maxi(0, sizes.find(String(Game.settings.resolution))), func(i):
+			Game.settings.resolution = sizes[i]
+			Game.save_settings()
+			Game.apply_settings())
+	size_opt.disabled = String(Game.settings.window) != "windowed"
+	_set_row(g, "window", _set_opt(modes.map(func(m): return Game.t("win_" + m)), maxi(0, modes.find(String(Game.settings.window))), func(i):
+		Game.settings.window = modes[i]
+		Game.save_settings()
+		Game.apply_settings()
+		size_opt.disabled = modes[i] != "windowed"))
+	_set_row(g, "win_size", size_opt)
+	_set_row(g, "vsync", _set_check(bool(Game.settings.vsync), func(on): _gfx_set("vsync", on)))
+	_set_row(g, "max_fps", _set_opt(Game.FPS_CAPS.map(func(f): return Game.t("fps_none") if f == 0 else str(f)),
+		maxi(0, Game.FPS_CAPS.find(int(Game.settings.max_fps))), func(i): _gfx_set("max_fps", Game.FPS_CAPS[i])))
+	_set_row(g, "res_scale", _set_slider(0.5, 1.0, 0.05, float(Game.settings.res_scale), _pct, func(x): _gfx_set("res_scale", x)))
+	var aas := ["off", "fxaa", "taa", "msaa2", "msaa4"]
+	var aan := [Game.t("off"), "FXAA", "TAA", "MSAA 2×", "MSAA 4×"]
+	_set_row(g, "aa", _set_opt(aan, maxi(0, aas.find(String(Game.settings.aa))), func(i): _gfx_set("aa", aas[i])))
+	var shn := [Game.t("off")]
+	for i in range(1, 5):
+		shn.append(Game.t("shq_%d" % i))
+	_set_row(g, "shadows", _set_opt(shn, int(Game.settings.shadows), func(i): _gfx_set("shadows", i)))
+	for k in ["ssao", "glow", "vfog"]:
+		var key: String = k
+		_set_row(g, key, _set_check(bool(Game.settings[key]), func(on): _gfx_set(key, on)))
+	_set_row(g, "view", _set_slider(0.5, 1.0, 0.05, float(Game.settings.view), _pct, func(x): _gfx_set("view", x)))
+	_set_row(g, "grass", _set_slider(0.25, 1.0, 0.05, float(Game.settings.grass), _pct, func(x): _gfx_set("grass", x)))
+	_set_note(g, "next_map")
+
+func _settings_controls(g: GridContainer) -> void:
+	_set_row(g, "sensitivity", _set_slider(0.2, 2.5, 0.05, float(Game.settings.sens), func(x): return "%.2f" % x, func(x):
+		Game.settings.sens = x
+		Game.save_settings()))
+	_set_row(g, "invert_y", _set_check(bool(Game.settings.invert_y), func(on):
+		Game.settings.invert_y = on
+		Game.save_settings()))
+	for a in Game.REBIND:
+		var act: String = a
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(220, 42)
+		b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		b.add_theme_font_override("font", bold_font)
+		b.pressed.connect(func():
+			Game.play("click", -8.0)
+			if _rebinding == act:
+				_rebind_cancel()
+			else:
+				_rebind_start(act))
+		_key_btns[act] = b
+		_set_row(g, "act_" + act, b)
+	_refresh_keys()
+	var reset := _button(Game.t("reset_keys"))
+	reset.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	reset.pressed.connect(func():
+		Game.reset_keys()
+		_rebind_cancel())
+	(g.get_parent() as Container).add_child(reset)
+	_set_note(g, "keys_hint")
+
+func _settings_audio(g: GridContainer) -> void:
+	for s in [["volume", "volume", 0.0, 1.0], ["music", "music", 0.0, 1.0], ["voice_vol", "voice_vol", 0.0, 1.5]]:
+		var key: String = s[1]
+		_set_row(g, s[0], _set_slider(s[2], s[3], 0.01, float(Game.settings[key]), _pct, func(x):
+			Game.settings[key] = x
+			Game.save_settings()
+			Game.apply_audio()))
+	var modes := ["open", "ptt", "off"]
+	_set_row(g, "voice", _set_opt(modes.map(func(m): return Game.t("voice_" + m)), maxi(0, modes.find(String(Game.settings.voice))), func(i):
+		Game.settings.voice = modes[i]
+		Game.save_settings()))
+	_set_note(g, "voice_hint")
+
+func _refresh_keys() -> void:
+	for a in _key_btns:
+		var b: Button = _key_btns[a]
+		if is_instance_valid(b):
+			b.text = Game.t("press_key") if a == _rebinding else Game.key_label(a)
+
+func _rebind_start(act: String) -> void:
+	_rebinding = act
+	_refresh_keys()
+
+func _rebind_cancel() -> void:
+	_rebinding = ""
+	_refresh_keys()
+
+## While a key button waits, the next key pressed becomes that action's key (Esc cancels).
+func _input(e: InputEvent) -> void:
+	if _rebinding == "" or not (e is InputEventKey) or not e.pressed or e.echo:
+		return
+	var k := e as InputEventKey
+	get_viewport().set_input_as_handled()
+	if k.keycode == KEY_ESCAPE or k.physical_keycode == KEY_ESCAPE:
+		_rebind_cancel()
+		return
+	var code := int(k.physical_keycode) if k.physical_keycode != KEY_NONE else int(k.keycode)
+	if code == KEY_NONE:
+		return
+	Game.bind_key(_rebinding, code)
+	_rebind_cancel()
 
 func _open_settings(from: String) -> void:
 	_prev_screen = from
@@ -1475,9 +1683,18 @@ func show_end(d: Dictionary) -> void:
 	if Net.is_host():
 		_end_next.grab_focus()
 
+var _load_snail: Node2D
+var _load_trail: Node2D
+var _load_tip: Label
+var _load_t0 := 0
+const LOAD_W := 560.0
+
+## The card shown while a place is built: the place's name, a snail crawling along a slime trail
+## as the build goes on, and a tip. Everything that moves is a Node2D, so it moves even while the
+## build keeps the main loop busy (see Game.build_step).
 func _build_loading() -> void:
 	_loading = ColorRect.new()
-	(_loading as ColorRect).color = Color(0.02, 0.025, 0.03, 1.0)
+	(_loading as ColorRect).color = Color(0.03, 0.035, 0.035, 1.0)
 	_loading.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_loading.visible = false
 	root.add_child(_loading)
@@ -1486,23 +1703,128 @@ func _build_loading() -> void:
 	_loading.add_child(c)
 	var v := VBoxContainer.new()
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
-	v.add_theme_constant_override("separation", 10)
+	v.add_theme_constant_override("separation", 14)
 	c.add_child(v)
-	_loading_lbl = _label("", 64, title_font, Color(1.0, 0.93, 0.8))
+	_loading_lbl = _label("", 72, title_font, Color(1.0, 0.93, 0.8))
 	_loading_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(_loading_lbl)
 	var sub := _label(Game.t("loading"), 22, body_font, MUTED)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(sub)
+	# room for the trail; the Node2Ds hang off this spacer
+	var lane := Control.new()
+	lane.custom_minimum_size = Vector2(LOAD_W + 80.0, 90)
+	v.add_child(lane)
+	var track := Line2D.new()
+	track.points = PackedVector2Array([Vector2(40, 66), Vector2(40 + LOAD_W, 66)])
+	track.width = 4.0
+	track.default_color = Color(1, 1, 1, 0.08)
+	track.begin_cap_mode = Line2D.LINE_CAP_ROUND
+	track.end_cap_mode = Line2D.LINE_CAP_ROUND
+	lane.add_child(track)
+	_load_trail = Node2D.new()
+	_load_trail.position = Vector2(40, 66)
+	lane.add_child(_load_trail)
+	var slime := Line2D.new()
+	slime.points = PackedVector2Array([Vector2(0, 0), Vector2(LOAD_W, 0)])
+	slime.width = 6.0
+	slime.default_color = Color(0.75, 0.85, 0.8, 0.45)
+	_load_trail.add_child(slime)
+	_load_trail.scale = Vector2(0.001, 1)
+	_load_snail = _snail_figure()
+	_load_snail.position = Vector2(40, 66)
+	_load_snail.scale = Vector2(1.4, 1.4)
+	lane.add_child(_load_snail)
+	_load_tip = _label("", 24, body_font, Color(1.0, 0.93, 0.8, 0.8))
+	_load_tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_load_tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_load_tip.custom_minimum_size.x = 760
+	v.add_child(_load_tip)
+
+## A little snail made of flat shapes, facing right, its foot on y = 0.
+func _snail_figure() -> Node2D:
+	var n := Node2D.new()
+	var foot := Polygon2D.new()
+	var pts := PackedVector2Array()
+	for i in 25:
+		var u := i / 24.0
+		var x := lerpf(-46.0, 34.0, u)
+		var h := 9.0 + 9.0 * sin(u * PI * 0.9) + (8.0 if u > 0.78 else 0.0) * (u - 0.78) / 0.22
+		pts.append(Vector2(x, -h))
+	pts.append(Vector2(40, -8))
+	pts.append(Vector2(38, 0))
+	pts.append(Vector2(-52, 0))
+	foot.polygon = pts
+	foot.color = Color(0.78, 0.66, 0.5)
+	foot.antialiased = true
+	n.add_child(foot)
+	for side in [-1.0, 1.0]:
+		var stalk := Line2D.new()
+		stalk.points = PackedVector2Array([Vector2(30, -14), Vector2(36 + side * 4.0, -34), Vector2(40 + side * 7.0, -44)])
+		stalk.width = 4.0
+		stalk.default_color = Color(0.72, 0.6, 0.45) if side > 0 else Color(0.62, 0.5, 0.37)
+		stalk.begin_cap_mode = Line2D.LINE_CAP_ROUND
+		stalk.end_cap_mode = Line2D.LINE_CAP_ROUND
+		n.add_child(stalk)
+		var eye := Polygon2D.new()
+		var ep := PackedVector2Array()
+		for i in 10:
+			ep.append(Vector2(40 + side * 7.0, -45) + Vector2.from_angle(TAU * i / 10.0) * 3.4)
+		eye.polygon = ep
+		eye.color = Color(0.18, 0.13, 0.1)
+		n.add_child(eye)
+	var shell := Polygon2D.new()
+	var sp := PackedVector2Array()
+	for i in 32:
+		sp.append(Vector2(-10, -30) + Vector2.from_angle(TAU * i / 32.0) * 27.0)
+	shell.polygon = sp
+	shell.color = Color(0.56, 0.37, 0.2)
+	shell.antialiased = true
+	n.add_child(shell)
+	var spiral := Line2D.new()
+	var spp := PackedVector2Array()
+	for i in 60:
+		var a := -i * 0.24
+		spp.append(Vector2(-10, -30) + Vector2.from_angle(a) * (23.0 * (1.0 - i / 64.0)))
+	spiral.points = spp
+	spiral.width = 3.0
+	spiral.default_color = Color(0.36, 0.22, 0.12)
+	n.add_child(spiral)
+	var shine := Polygon2D.new()
+	var shp := PackedVector2Array()
+	for i in 12:
+		shp.append(Vector2(-20, -44) + Vector2(cos(TAU * i / 12.0) * 7.0, sin(TAU * i / 12.0) * 3.5))
+	shine.polygon = shp
+	shine.color = Color(1, 0.95, 0.85, 0.35)
+	shine.rotation = 0.0
+	n.add_child(shine)
+	return n
 
 func show_loading(title: String) -> void:
-	if _loading:
-		_loading_lbl.text = title
-		_loading.visible = true
+	if _loading == null:
+		return
+	_loading_lbl.text = title
+	_load_tip.text = Game.t("tip_%d" % randi_range(1, 12))
+	_load_t0 = Time.get_ticks_msec()
+	_loading_progress(0.0)
+	_loading.visible = true
+	Game.build_tick = _loading_progress
 
 func hide_loading() -> void:
 	if _loading:
 		_loading.visible = false
+	if Game.build_tick == Callable(_loading_progress):
+		Game.build_tick = Callable()
+
+func _loading_progress(f: float) -> void:
+	if _load_snail == null:
+		return
+	f = clampf(f, 0.0, 1.0)
+	var t := (Time.get_ticks_msec() - _load_t0) / 1000.0
+	_load_trail.scale = Vector2(maxf(0.001, f), 1.0)
+	_load_snail.position.x = 40.0 + LOAD_W * f
+	# a slow stretch-and-gather as it crawls
+	_load_snail.scale = Vector2(1.0 + 0.06 * sin(t * 5.0), 1.0 - 0.04 * sin(t * 5.0)) * 1.4
 
 func _rule() -> Control:
 	var r := ColorRect.new()
