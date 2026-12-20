@@ -720,7 +720,11 @@ func date_text(n := -1) -> String:
 		if day > 31:
 			day -= 31
 			month = 2
-	return t("date_fmt") % [pick(MONTHS[month]), day]
+	var fmt := t("date_fmt")
+	if fmt.find("{m}") >= 0:
+		# a language file may put the day first: "{d} de {m}"
+		return fmt.replace("{m}", pick(MONTHS[month])).replace("{d}", str(day))
+	return fmt % [pick(MONTHS[month]), day]
 
 func season_over() -> bool:
 	return night > nights_in_season()

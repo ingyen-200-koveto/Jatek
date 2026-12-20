@@ -674,7 +674,19 @@ func _build_menu() -> void:
 	var sp := _side_panel()
 	menu_box = sp[0]
 	var v: VBoxContainer = sp[1]
-	var t := _label(Game.t("title"), 104, title_font, Color(1.0, 0.93, 0.8))
+	# long names in some languages: wrap between words and shrink until the longest word fits
+	var title_txt := Game.t("title")
+	var ts := 104
+	var widest := 0.0
+	for w in title_txt.split(" "):
+		widest = maxf(widest, title_font.get_string_size(w, HORIZONTAL_ALIGNMENT_LEFT, -1, ts).x)
+	while ts > 60 and widest * ts / 104.0 > 640.0:
+		ts -= 4
+	if title_font.get_string_size(title_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, ts).x > 660.0:
+		ts = mini(ts, 88)
+	var t := _label(title_txt, ts, title_font, Color(1.0, 0.93, 0.8))
+	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	t.custom_minimum_size.x = 640
 	v.add_child(t)
 	var s := _label(Game.t("subtitle"), 25, body_font, MUTED)
 	s.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -709,7 +721,8 @@ func _build_menu() -> void:
 	ctl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	ctl.custom_minimum_size.x = 600
 	v.add_child(ctl)
-	var ver := _label("v0.6 · " + ("Steam" if Net.steam else "LAN/IP"), 14, body_font, Color(1, 1, 1, 0.35))
+	var vtxt := "v" + String(ProjectSettings.get_setting("application/config/version", "0.7.0"))
+	var ver := _label(vtxt + " · " + ("Steam" if Net.steam else "LAN/IP"), 14, body_font, Color(1, 1, 1, 0.35))
 	ver.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	ver.offset_left = -300
 	ver.offset_right = -24

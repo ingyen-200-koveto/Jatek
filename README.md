@@ -18,7 +18,9 @@ Made with **Godot 4.8** (GDScript, Forward+). Everything in it is made for this 
 | V / D-pad down | talk (with push-to-talk) |
 | Esc / Start | pause |
 
-Every snail can go in the bucket. A snail you step on is lost and spoils the night's goal.
+Every key can be rebound in Settings → Controls (the arrows and C stay as spares while they are free).
+
+Every snail can go in the bucket. A snail you step on is lost and spoils the night's goal. Sprinting through mud can put you flat on your back, and a few snails fly out of the bucket; rubber boots help.
 
 ## Places
 
@@ -50,6 +52,27 @@ Between nights the team is at home:
 * **Caravan**: the rare snails you find (albino, left-coiled, water snails, glass and golden snails) go home here instead of into the bucket, into terrariums and an aquarium. Keep them, or sell them to a collector.
 * **Team, gear and shop**: buckets, picking tools, headlamp, boots and coat.
 * **Walk**: the "Walk" button leaves the team panel so you can walk about the yard and into the caravan (bench, kitchen, logbook, the tanks on the counter). E on the map board, the shed, the garden or the tanks opens that tab; Esc goes back. Everyone sees who is walking where.
+
+The shed is a workshop (bench and vice, a pegboard with painted tool outlines, a clamp lamp), and its shelves and pegs show the gear the team has bought. The buyer's van has a striped canopy, a hurricane lantern and a chalkboard with the day's price; the buyer has a line for every kind of hand-in.
+
+## Awards
+
+The team screen has an Awards tab with 18 personal awards (first snail, 100 and 1000 snails, 50 and 250 kg, nights, the snail king, a rare snail, falling in the mud, waving…). They are kept on the player's own computer in `user://awards.json`, whoever they pick with.
+
+## Settings
+
+* **General:** language (Hungarian, English, German, Spanish, French, Polish), mouse sensitivity, field of view, invert vertical look, head bob.
+* **Graphics:** a preset (Low / Medium / High / Ultra, chosen from the GPU on first start) and each option on its own: display mode, window size, VSync, frame rate limit, render resolution (FSR), anti-aliasing, shadows, SSAO, glow, volumetric fog, view distance, grass density, brightness.
+* **Controls:** rebinding for every action.
+* **Audio:** volume, music, voice chat.
+
+If the game did not close cleanly last time, it starts one preset lower and says so ("safe start").
+
+Extra languages are plain JSON files in `assets/lang/<code>.json`: each maps a text key (from `Game.TXT`) to its translation, and the English month and rank names to theirs. `date_fmt` may use `{d}` and `{m}` to put the day first.
+
+## Start-up
+
+A short studio card ("PAPRIKASSS presents", a sizzling pepper) plays while the first map builds; any key skips it once the game is ready. Loading between places shows a crawling snail with a slime trail and a tip.
 
 Characters blink, glance about, and move their mouths (lips, teeth, tongue) with the player's voice-chat level.
 
@@ -93,7 +116,11 @@ Pass these after `--` on the command line:
 * `--shot=file.png --shot_at=90`: save a screenshot after 90 frames
 * `--host` / `--join=127.0.0.1`: two-window network test (`--autoplay` makes a window pick and sell by itself)
 * `--end_at=20`: end the night after 20 seconds
-* `--lang=hu|en`: choose the language
+* `--lang=hu|en|de|es|fr|pl`: choose the language
+* `--screen=settings|settings_graphics|settings_controls|settings_audio|loading`: open a screen
+* `--splash --splash_shots=400,800`: the studio card, with screenshots at those milliseconds
+* `--auto --map=szel --slip=120`: fall in the mud after 120 frames (headless check)
+* `--solo --home --tab=awards`: the awards tab
 * `--solo --roam=x,z,yaw[,pitch]`: walk about the base from there (`--walk_in` walks straight ahead)
 * `--face=0..3 --face_mouth=mosoly|vigyor|o --talk=0..1`: one character's face up close, mouth held open by the amount (`--talk=2` chatters)
 * `--voice_test`: send a hummed test tone on voice chat and print what arrives
@@ -102,4 +129,4 @@ Pass these after `--` on the command line:
 
 * Fonts: Fredoka and Nunito, SIL Open Font License (`assets/fonts/OFL-*.txt`)
 * FluidR3_GM soundfont (used to render the music): MIT
-* Everything else: made for this game
+* Everything else: made for this game (all textures are generated in code; no asset packs and no AI-generated art)
