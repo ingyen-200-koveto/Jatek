@@ -12,6 +12,14 @@ uniform float bump = 1.0;
 uniform float outdoor = 1.0;
 uniform bool use_vertex_color = false;
 uniform float panel = 0.0;
+// the Csigabusz's livery, laid on by height in metres: teal below, a rust belt, cream above, a
+// pale roof. Only the outer skin: the inside skin carries a warm vertex colour and keeps it.
+uniform bool livery = false;
+uniform vec3 liv_low : source_color = vec3(0.24, 0.48, 0.45);
+uniform vec3 liv_belt : source_color = vec3(0.72, 0.3, 0.12);
+uniform vec3 liv_high : source_color = vec3(0.91, 0.87, 0.75);
+uniform vec3 liv_roof : source_color = vec3(0.86, 0.86, 0.83);
+uniform vec4 liv_y = vec4(1.2, 1.42, 2.97, 0.0);
 instance uniform int grain_axis = 0;
 // >= 0 overrides grain_axis: for MultiMesh pickets and rails, which can't carry instance uniforms
 uniform int grain_fixed = -1;
@@ -45,6 +53,17 @@ void fragment() {
 	vec3 dz = g == 1 ? vec3(-nz.y, nz.x, 0.0) : vec3(nz.x, -nz.y, 0.0);
 	vec3 d = (dx * w.x + dy * w.y + dz * w.z) * bump;
 	vec3 col = c.rgb * tint;
+	if (livery && vcol.r - vcol.b < 0.08) {
+		float y = op.y;
+		float e = 0.004;
+		vec3 lc = mix(liv_low, liv_belt, smoothstep(liv_y.x - e, liv_y.x + e, y));
+		lc = mix(lc, liv_high, smoothstep(liv_y.y - e, liv_y.y + e, y));
+		// a thin cream line under the belt and a dark one over the skirt
+		lc = mix(lc, liv_high, (1.0 - smoothstep(0.012, 0.016, abs(y - (liv_y.x - 0.05)))) * 0.9);
+		lc = mix(lc, lc * 0.55, 1.0 - smoothstep(0.6, 0.62, y));
+		lc = mix(lc, liv_roof, smoothstep(liv_y.z - e, liv_y.z + e, y) * smoothstep(0.3, 0.7, on.y));
+		col = c.rgb * lc;
+	}
 	if (use_vertex_color) {
 		col *= vcol;
 	}

@@ -29,6 +29,9 @@ const OK := Color(0.45, 0.85, 0.45)
 const BAD := Color(1.0, 0.42, 0.38)
 const PAPER := Color(0.95, 0.92, 0.84)
 const PAPER_INK := Color(0.16, 0.13, 0.11)
+const PAPER_MUTED := Color(0.42, 0.37, 0.3)
+const INK_BLUE := Color(0.13, 0.2, 0.45)      # grandad's fountain pen
+const INK_RED := Color(0.72, 0.16, 0.1)
 
 const NOTE_COLORS := {
 	"ok": Color(0.45, 0.85, 0.45), "warn": Color(1.0, 0.72, 0.25), "info": Color(0.5, 0.72, 1.0),
@@ -52,6 +55,12 @@ var body_font: FontVariation
 var bold_font: FontVariation
 var caps_font: FontVariation
 var mono_font: FontVariation
+var hand_font: FontVariation       # grandad's hand: the body font leaning over
+var _grain: ImageTexture           # paper grain, tiled over the notebook pages
+var _menu_story: Label
+var _story_queue: Array = []
+var _story_open := false
+var cards_held := false            # main holds the notebook cards while the bus is being built
 
 # hud
 var hud: Control
@@ -172,6 +181,11 @@ func _fonts() -> void:
 	mono_font.base_font = nunito
 	mono_font.variation_opentype = {tag_w: 700}
 	mono_font.spacing_glyph = 1
+	hand_font = FontVariation.new()
+	hand_font.base_font = nunito
+	hand_font.variation_opentype = {tag_w: 600}
+	hand_font.variation_transform = Transform2D(Vector2(1, 0), Vector2(-0.2, 1), Vector2.ZERO)
+	hand_font.spacing_glyph = 0
 	theme_res = Theme.new()
 	theme_res.default_font = body_font
 	theme_res.default_font_size = 24
@@ -184,29 +198,62 @@ func _fonts() -> void:
 	theme_res.set_color("font_disabled_color", "Button", Color(0.55, 0.55, 0.5))
 	theme_res.set_font("font", "Button", bold_font)
 	theme_res.set_font_size("font_size", "Button", 24)
-	theme_res.set_stylebox("normal", "Button", _sb(Color(1, 1, 1, 0.08), 10))
-	theme_res.set_stylebox("hover", "Button", _sb(Color(1, 1, 1, 0.16), 10))
-	theme_res.set_stylebox("pressed", "Button", _sb(Color(1, 1, 1, 0.22), 10))
-	theme_res.set_stylebox("disabled", "Button", _sb(Color(1, 1, 1, 0.04), 10))
-	var focus := _sb(Color(0, 0, 0, 0), 10)
-	focus.border_color = GOLD
-	focus.set_border_width_all(3)
-	focus.draw_center = false
-	theme_res.set_stylebox("focus", "Button", focus)
-	theme_res.set_stylebox("panel", "PanelContainer", _sb(PANEL, 16, 28))
-	theme_res.set_stylebox("normal", "OptionButton", _sb(Color(1, 1, 1, 0.08), 10))
-	theme_res.set_stylebox("hover", "OptionButton", _sb(Color(1, 1, 1, 0.16), 10))
-	theme_res.set_stylebox("focus", "OptionButton", focus)
-	theme_res.set_stylebox("normal", "LineEdit", _sb(Color(1, 1, 1, 0.1), 10))
-	theme_res.set_stylebox("focus", "LineEdit", focus)
-	theme_res.set_color("font_color", "LineEdit", INK)
+	var bs := _btn_styles(false)
+	for k in bs:
+		theme_res.set_stylebox(k, "Button", bs[k])
+	var focus: StyleBoxFlat = bs.focus
+	# panels are stitched oilcloth, like the cover of a field notebook
+	theme_res.set_stylebox("panel", "PanelContainer", _stitched(PANEL, 28))
+	for k in ["normal", "hover", "pressed", "disabled", "focus"]:
+		theme_res.set_stylebox(k, "OptionButton", bs[k])
+	theme_res.set_font("font", "OptionButton", bold_font)
+	var pm := _stitched(Color(0.1, 0.11, 0.1, 0.98), 14, true)
+	theme_res.set_stylebox("panel", "PopupMenu", pm)
+	theme_res.set_stylebox("hover", "PopupMenu", _sb(Color(ACCENT, 0.85), 8, 10))
+	theme_res.set_color("font_color", "PopupMenu", INK)
+	theme_res.set_color("font_hover_color", "PopupMenu", Color.WHITE)
+	theme_res.set_font("font", "PopupMenu", bold_font)
+	theme_res.set_font_size("font_size", "PopupMenu", 22)
+	# typing goes on a cream label slip, in ink
+	var slip := _sb(PAPER, 8, 16, 10)
+	slip.border_width_bottom = 3
+	slip.border_color = Color(0.68, 0.6, 0.46)
+	theme_res.set_stylebox("normal", "LineEdit", slip)
+	var slip_f: StyleBoxFlat = slip.duplicate()
+	slip_f.border_color = ACCENT
+	slip_f.border_width_bottom = 4
+	theme_res.set_stylebox("focus", "LineEdit", slip_f)
+	theme_res.set_color("font_color", "LineEdit", PAPER_INK)
+	theme_res.set_color("font_placeholder_color", "LineEdit", Color(PAPER_MUTED, 0.75))
+	theme_res.set_color("caret_color", "LineEdit", INK_BLUE)
+	theme_res.set_color("selection_color", "LineEdit", Color(ACCENT, 0.35))
 	theme_res.set_font("font", "LineEdit", bold_font)
-	var slider := _sb(Color(1, 1, 1, 0.15), 6)
+	# tooltips are little paper tags
+	var tip := _sb(PAPER, 6, 14, 8)
+	tip.shadow_color = Color(0, 0, 0, 0.4)
+	tip.shadow_size = 6
+	tip.shadow_offset = Vector2(0, 3)
+	theme_res.set_stylebox("panel", "TooltipPanel", tip)
+	theme_res.set_color("font_color", "TooltipLabel", PAPER_INK)
+	theme_res.set_font("font", "TooltipLabel", body_font)
+	theme_res.set_font_size("font_size", "TooltipLabel", 19)
+	# scroll bars: a thin cord with a cream bead
+	for sbt in ["VScrollBar", "HScrollBar"]:
+		var track := _sb(Color(1, 1, 1, 0.05), 6, 4, 4)
+		theme_res.set_stylebox("scroll", sbt, track)
+		theme_res.set_stylebox("grabber", sbt, _sb(Color(INK, 0.28), 6, 4, 4))
+		theme_res.set_stylebox("grabber_highlight", sbt, _sb(Color(INK, 0.45), 6, 4, 4))
+		theme_res.set_stylebox("grabber_pressed", sbt, _sb(Color(ACCENT, 0.8), 6, 4, 4))
+	var slider := _sb(Color(0, 0, 0, 0.35), 6)
 	slider.content_margin_top = 4
 	slider.content_margin_bottom = 4
+	slider.border_width_bottom = 1
+	slider.border_color = Color(1, 1, 1, 0.1)
 	theme_res.set_stylebox("slider", "HSlider", slider)
 	theme_res.set_stylebox("grabber_area", "HSlider", _sb(ACCENT, 6, 0, 4))
 	theme_res.set_stylebox("grabber_area_highlight", "HSlider", _sb(ACCENT.lightened(0.15), 6, 0, 4))
+	theme_res.set_icon("grabber", "HSlider", _knob_tex(false))
+	theme_res.set_icon("grabber_highlight", "HSlider", _knob_tex(true))
 	# on/off switches: a pill in the accent colour with the knob to the right, grey with it left
 	var on_tex := _toggle_tex(true)
 	var off_tex := _toggle_tex(false)
@@ -240,6 +287,156 @@ func _toggle_tex(on: bool) -> ImageTexture:
 	img.resize(60, 32, Image.INTERPOLATE_LANCZOS)
 	return ImageTexture.create_from_image(img)
 
+## Buttons are enamel plates on a dark cloth: a little lip under them that goes orange on hover,
+## and they sink when pressed. Primary ones are orange enamel with a cream rim.
+func _btn_styles(primary: bool, left_pad := 14) -> Dictionary:
+	var out := {}
+	var base := ACCENT if primary else Color(0.15, 0.16, 0.14, 0.96)
+	var lip := ACCENT.darkened(0.55) if primary else Color(0.0, 0.0, 0.0, 0.55)
+	var rim := Color(1.0, 0.9, 0.72, 0.5) if primary else Color(1, 1, 1, 0.09)
+	for k in ["normal", "hover", "pressed", "disabled"]:
+		var s := _sb(base, 10)
+		s.content_margin_left = left_pad
+		s.set_border_width_all(2 if primary else 1)
+		s.border_color = rim
+		s.shadow_size = 1
+		s.shadow_offset = Vector2(0, 4)
+		s.shadow_color = lip
+		match k:
+			"hover":
+				s.bg_color = base.lightened(0.12) if primary else Color(0.21, 0.22, 0.19, 0.98)
+				s.shadow_color = ACCENT.darkened(0.6) if primary else ACCENT.darkened(0.25)
+				if not primary:
+					s.border_color = Color(ACCENT, 0.55)
+			"pressed":
+				s.bg_color = base.darkened(0.12)
+				s.shadow_offset = Vector2(0, 1)
+				s.content_margin_top += 3
+				s.content_margin_bottom -= 3
+			"disabled":
+				s.bg_color = Color(0.12, 0.12, 0.11, 0.7)
+				s.border_color = Color(1, 1, 1, 0.05)
+				s.shadow_color = Color(0, 0, 0, 0.25)
+				s.shadow_offset = Vector2(0, 2)
+		out[k] = s
+	var focus := _sb(Color(0, 0, 0, 0), 12)
+	focus.border_color = GOLD
+	focus.set_border_width_all(3)
+	focus.expand_margin_left = 3
+	focus.expand_margin_right = 3
+	focus.expand_margin_top = 3
+	focus.expand_margin_bottom = 3
+	focus.draw_center = false
+	out["focus"] = focus
+	return out
+
+var _tex_cache := {}
+
+## Oilcloth with a running stitch just inside the edge, drawn at three times the size and scaled
+## down so the curves are clean, then nine-sliced with its edges tiled so the stitches keep step.
+func _stitch_tex(bg: Color, small := false) -> ImageTexture:
+	var key := "%s%s" % [bg, small]
+	if _tex_cache.has(key):
+		return _tex_cache[key]
+	var n1 := 64 if small else 96
+	var rad := 12.0 if small else 16.0
+	var inset := 5.0 if small else 7.0
+	var period := 8.0 if small else 12.0
+	var mid0 := n1 / 4.0
+	var k := 3.0
+	var n := int(n1 * k)
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	var half := n * 0.5
+	var stitch := Color(0.96, 0.9, 0.78, 0.26)
+	var hole := Color(0, 0, 0, 0.3)
+	for y in n:
+		for x in n:
+			var p := Vector2(x + 0.5, y + 0.5)
+			var d := _rr_sdf(p, half, rad * k)
+			if d > 0.5 * k:
+				img.set_pixel(x, y, Color(0, 0, 0, 0))
+				continue
+			var c := bg
+			var edge_a := clampf(0.5 - d / k, 0.0, 1.0)
+			# a darker hem and a faint light fold just inside it
+			if d > -1.2 * k:
+				c = c.darkened(0.35)
+			elif d > -2.6 * k:
+				c = c.lightened(0.05)
+			# the stitches: dashes along the inset path, with a shadow of a hole at each end
+			var ds := absf(_rr_sdf(p, half - inset * k, (rad - inset) * k))
+			var along := 0.0
+			var lo := rad * k
+			var hi := n - rad * k
+			if p.x >= lo and p.x <= hi:
+				along = p.x / k - mid0
+			elif p.y >= lo and p.y <= hi:
+				along = p.y / k - mid0
+			else:
+				var cc := Vector2(clampf(p.x, lo, hi), clampf(p.y, lo, hi))
+				along = (p - cc).angle() * (rad - inset)
+			var ph := fposmod(along, period) / period
+			if ds < 1.0 * k and ph < 0.55:
+				var sa := clampf((1.0 * k - ds) / (0.5 * k), 0.0, 1.0)
+				c = c.lerp(Color(stitch, 1.0), stitch.a * sa)
+			elif ds < 1.3 * k and ph < 0.68:
+				c = c.lerp(Color(hole, 1.0), hole.a * 0.5)
+			c.a = bg.a * edge_a
+			img.set_pixel(x, y, c)
+	img.resize(n1, n1, Image.INTERPOLATE_LANCZOS)
+	# a little weave in the cloth, added at full size so it doesn't blur away
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	for y in n1:
+		for x in n1:
+			var c := img.get_pixel(x, y)
+			if c.a > 0.01:
+				var w := 0.012 * (1.0 if (x + y) % 3 == 0 else -0.4) + rng.randf_range(-0.012, 0.012)
+				img.set_pixel(x, y, Color(c.r + w, c.g + w, c.b + w * 0.8, c.a))
+	var t := ImageTexture.create_from_image(img)
+	_tex_cache[key] = t
+	return t
+
+func _rr_sdf(p: Vector2, half: float, r: float) -> float:
+	var q := (p - Vector2(half, half)).abs() - Vector2(half - r, half - r)
+	return Vector2(maxf(q.x, 0.0), maxf(q.y, 0.0)).length() + minf(maxf(q.x, q.y), 0.0) - r
+
+func _stitched(bg: Color, pad := 28, small := false) -> StyleBoxTexture:
+	var s := StyleBoxTexture.new()
+	s.texture = _stitch_tex(bg, small)
+	var m := 16.0 if small else 24.0
+	s.texture_margin_left = m
+	s.texture_margin_right = m
+	s.texture_margin_top = m
+	s.texture_margin_bottom = m
+	s.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT
+	s.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT
+	s.content_margin_left = pad
+	s.content_margin_right = pad
+	s.content_margin_top = pad * 0.75
+	s.content_margin_bottom = pad * 0.75
+	return s
+
+## The slider knob: a cream bead with an orange dot.
+func _knob_tex(hot: bool) -> ImageTexture:
+	var k := 4
+	var n := 28 * k
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	var c := Vector2(n, n) * 0.5
+	for y in n:
+		for x in n:
+			var d := Vector2(x + 0.5, y + 0.5).distance_to(c)
+			var col := Color(0, 0, 0, 0)
+			if d < 12.5 * k:
+				col = Color(0, 0, 0, 0.35)
+			if d < 11.0 * k:
+				col = Color(1.0, 0.96, 0.88) if hot else Color(0.93, 0.89, 0.8)
+			if d < 4.5 * k:
+				col = ACCENT
+			img.set_pixel(x, y, col)
+	img.resize(28, 28, Image.INTERPOLATE_LANCZOS)
+	return ImageTexture.create_from_image(img)
+
 func _sb(c: Color, r := 12, pad := 14, vpad := -1) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.bg_color = c
@@ -264,21 +461,68 @@ func _shadowed(l: Label) -> Label:
 	l.add_theme_constant_override("outline_size", 8)
 	return l
 
-func _button(text: String, primary := false) -> Button:
+func _button(text: String, primary := false, icon := "") -> Button:
 	var b := Button.new()
 	b.text = text
 	b.custom_minimum_size = Vector2(340, 58)
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	if primary or icon != "":
+		var st := _btn_styles(primary, 64 if icon != "" else 14)
+		for k in st:
+			b.add_theme_stylebox_override(k, st[k])
 	if primary:
-		b.add_theme_stylebox_override("normal", _sb(ACCENT, 10))
-		b.add_theme_stylebox_override("hover", _sb(ACCENT.lightened(0.12), 10))
-		b.add_theme_stylebox_override("pressed", _sb(ACCENT.darkened(0.15), 10))
+		b.add_theme_color_override("font_color", Color(1.0, 0.98, 0.93))
+		b.add_theme_color_override("font_outline_color", ACCENT.darkened(0.5))
+		b.add_theme_constant_override("outline_size", 3)
+	if icon != "":
+		var ic := HudIcon.make(icon, 34, bold_font)
+		ic.position = Vector2(16, 12)
+		b.add_child(ic)
+		# a small chevron at the right when it's the one you're on
+		b.draw.connect(func():
+			if b.is_hovered() or b.has_focus():
+				var x := b.size.x - 26.0
+				var y := b.size.y * 0.5 + (2.0 if b.button_pressed else 0.0)
+				var col := Color(1, 1, 1, 0.9) if primary else ACCENT
+				b.draw_polyline(PackedVector2Array([Vector2(x - 6, y - 9), Vector2(x + 3, y), Vector2(x - 6, y + 9)]), col, 3.5, true))
+		b.mouse_entered.connect(b.queue_redraw)
+		b.mouse_exited.connect(b.queue_redraw)
+		b.focus_entered.connect(b.queue_redraw)
+		b.focus_exited.connect(b.queue_redraw)
 	b.pressed.connect(func(): Game.play("click", -8.0))
 	return b
 
+## Index tabs along the top of a notebook: the open one is the page colour with an orange
+## band on top and sits on the page; the others are darker and set back.
+func _tab_style(b: Button, on: bool) -> void:
+	for k in ["normal", "hover", "pressed", "focus"]:
+		var s := _sb(Color(0.14, 0.15, 0.13, 0.97) if on else Color(0.07, 0.08, 0.07, 0.75), 10, 12, 8)
+		s.corner_radius_bottom_left = 0
+		s.corner_radius_bottom_right = 0
+		if on:
+			s.border_width_top = 4
+			s.border_color = ACCENT
+		elif k == "hover":
+			s.bg_color = Color(0.12, 0.13, 0.11, 0.9)
+			s.border_width_top = 2
+			s.border_color = Color(ACCENT, 0.5)
+		if k == "focus":
+			s.draw_center = false
+			s.border_color = GOLD
+			s.set_border_width_all(2)
+		b.add_theme_stylebox_override(k, s)
+	b.add_theme_color_override("font_color", INK if on else MUTED)
+	b.add_theme_color_override("font_hover_color", Color.WHITE)
+
 func _pill(text: String, icon := "") -> Array:
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", _sb(Color(0.06, 0.07, 0.06, 0.8), 999, 18))
+	var psb := _sb(Color(0.06, 0.07, 0.06, 0.82), 999, 18)
+	psb.set_border_width_all(1)
+	psb.border_color = Color(0.96, 0.9, 0.78, 0.14)
+	psb.shadow_size = 1
+	psb.shadow_offset = Vector2(0, 3)
+	psb.shadow_color = Color(0, 0, 0, 0.45)
+	p.add_theme_stylebox_override("panel", psb)
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 10)
@@ -296,6 +540,9 @@ func _card(accent: Color) -> PanelContainer:
 	var sb := _sb(Color(0.06, 0.07, 0.06, 0.82), 14, 16)
 	sb.border_width_left = 5
 	sb.border_color = accent
+	sb.shadow_size = 1
+	sb.shadow_offset = Vector2(0, 3)
+	sb.shadow_color = Color(0, 0, 0, 0.45)
 	p.add_theme_stylebox_override("panel", sb)
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return p
@@ -311,6 +558,73 @@ func _bar(fill: Color, h := 10) -> ProgressBar:
 	b.add_theme_stylebox_override("fill", _sb(fill, 6, 0, 0))
 	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return b
+
+## Paper grain: soft blotches and fibres, mostly transparent, tiled over a page.
+func _grain_tex() -> ImageTexture:
+	if _grain:
+		return _grain
+	var n := 128
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	var noise := FastNoiseLite.new()
+	noise.seed = 11
+	noise.frequency = 0.06
+	noise.fractal_octaves = 3
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	for y in n:
+		for x in n:
+			# tileable: sample the noise on a torus
+			var a := TAU * x / n
+			var b := TAU * y / n
+			var v := noise.get_noise_3d(cos(a) * 20.0, sin(a) * 20.0 + cos(b) * 20.0, sin(b) * 20.0)
+			var speck := 0.08 if rng.randf() < 0.012 else 0.0
+			img.set_pixel(x, y, Color(0.35, 0.25, 0.12, clampf(0.05 + v * 0.1 + speck, 0.0, 0.25)))
+	_grain = ImageTexture.create_from_image(img)
+	return _grain
+
+## A sheet out of grandad's notebook: cream paper with grain, faint blue rules and a red margin,
+## a strip of tape at the top. Returns [panel, vbox].
+func _paper(pad := 26, ruled := true) -> Array:
+	var p := PanelContainer.new()
+	var sb := _sb(PAPER, 4, pad)
+	sb.content_margin_left = pad + (34 if ruled else 0)
+	sb.content_margin_top = pad
+	sb.content_margin_bottom = pad
+	sb.shadow_color = Color(0, 0, 0, 0.4)
+	sb.shadow_size = 12
+	sb.shadow_offset = Vector2(0, 5)
+	p.add_theme_stylebox_override("panel", sb)
+	var grain := _grain_tex()
+	p.draw.connect(func():
+		var r := Rect2(Vector2.ZERO, p.size)
+		p.draw_texture_rect(grain, r, true)
+		if ruled:
+			var y := 58.0
+			while y < p.size.y - 10.0:
+				p.draw_line(Vector2(8, y), Vector2(p.size.x - 8, y), Color(0.35, 0.5, 0.75, 0.16), 1.5)
+				y += 31.0
+			p.draw_line(Vector2(pad + 16, 0), Vector2(pad + 16, p.size.y), Color(0.8, 0.25, 0.2, 0.35), 2.0)
+		# tape across the top
+		p.draw_set_transform(Vector2(p.size.x * 0.5, 2), -0.035, Vector2.ONE)
+		p.draw_rect(Rect2(-62, -14, 124, 30), Color(0.93, 0.88, 0.7, 0.7))
+		p.draw_rect(Rect2(-62, -14, 124, 30), Color(0.6, 0.55, 0.4, 0.25), false, 1.0)
+		p.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE))
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	p.add_child(v)
+	return [p, v]
+
+## A ticked or empty box, drawn in ink.
+func _tick_box(done: bool) -> Control:
+	var c := Control.new()
+	c.custom_minimum_size = Vector2(26, 26)
+	c.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.draw.connect(func():
+		c.draw_rect(Rect2(3, 5, 19, 19), PAPER_INK, false, 2.0)
+		if done:
+			c.draw_polyline(PackedVector2Array([Vector2(6, 13), Vector2(12, 21), Vector2(25, 1)]), INK_RED, 3.5, true))
+	return c
 
 func _gap(h := 16) -> Control:
 	var c := Control.new()
@@ -354,6 +668,9 @@ func rebuild() -> void:
 	await get_tree().process_frame
 	_build()
 	show_screen(s)
+	if _story_open:
+		_story_open = false
+		_next_story_card()
 	if not _goal.is_empty():
 		set_goal(_goal)
 	if not _last_ticket.is_empty() and s == "end":
@@ -376,6 +693,19 @@ func _side_panel(width := 700) -> Array:
 	tr.offset_right = width + 260
 	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	holder.add_child(tr)
+	# the notebook's spine: a stitched seam down the left
+	var seam := Control.new()
+	seam.set_anchors_preset(Control.PRESET_LEFT_WIDE)
+	seam.offset_right = 60
+	seam.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	seam.draw.connect(func():
+		seam.draw_rect(Rect2(0, 0, 34, seam.size.y), Color(0.02, 0.025, 0.02, 0.55))
+		seam.draw_line(Vector2(34, 0), Vector2(34, seam.size.y), Color(1, 1, 1, 0.06), 2.0)
+		var y := 6.0
+		while y < seam.size.y:
+			seam.draw_line(Vector2(46, y), Vector2(46, y + 9), Color(0.96, 0.9, 0.78, 0.22), 2.0)
+			y += 18.0)
+	holder.add_child(seam)
 	var v := VBoxContainer.new()
 	v.set_anchors_preset(Control.PRESET_LEFT_WIDE)
 	v.offset_left = 96
@@ -714,38 +1044,68 @@ func _build_menu() -> void:
 	var t := _label(title_txt, ts, title_font, Color(1.0, 0.93, 0.8))
 	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	t.custom_minimum_size.x = 640
+	t.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.5))
+	t.add_theme_constant_override("shadow_offset_y", 5)
+	t.add_theme_constant_override("shadow_offset_x", 0)
 	v.add_child(t)
+	# a brush stroke under the name, with the slime trail of a snail that has just crossed it
+	var swoosh := Control.new()
+	swoosh.custom_minimum_size = Vector2(560, 22)
+	swoosh.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	swoosh.draw.connect(func():
+		var pts := PackedVector2Array()
+		var pts2 := PackedVector2Array()
+		for i in 41:
+			var f := i / 40.0
+			var x := 4.0 + f * 470.0
+			var y := 9.0 + sin(f * 5.2 + 0.4) * 2.2 - f * 4.0
+			pts.append(Vector2(x, y))
+			pts2.append(Vector2(x + 3.0, y + 4.0 + sin(f * 9.0) * 0.8))
+		swoosh.draw_polyline(pts, ACCENT, 7.0, true)
+		swoosh.draw_polyline(pts2, Color(ACCENT.darkened(0.3), 0.6), 3.0, true)
+		var dots := 0
+		var x2 := 492.0
+		while dots < 4:
+			swoosh.draw_circle(Vector2(x2, 4.0), 2.6 - dots * 0.4, Color(0.75, 0.85, 0.9, 0.55 - dots * 0.1))
+			x2 += 14.0
+			dots += 1)
+	v.add_child(swoosh)
 	var s := _label(Game.t("subtitle"), 25, body_font, MUTED)
 	s.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	s.custom_minimum_size.x = 600
 	v.add_child(s)
+	_menu_story = _label("", 20, hand_font, Color(1.0, 0.86, 0.6))
+	_menu_story.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_menu_story.custom_minimum_size.x = 600
+	v.add_child(_menu_story)
 	v.add_child(_gap(18))
-	_solo_btn = _button("", true)
+	_solo_btn = _button("", true, "snail")
 	_solo_btn.pressed.connect(func(): solo.emit())
 	v.add_child(_solo_btn)
-	var h := _button(Game.t("host"))
+	var h := _button(Game.t("host"), false, "people")
 	h.pressed.connect(func(): host_team.emit())
 	v.add_child(h)
-	var j := _button(Game.t("join"))
+	var j := _button(Game.t("join"), false, "link")
 	j.pressed.connect(func(): show_screen("join"))
 	v.add_child(j)
-	var hm := _button(Game.t("menu_home"))
+	var hm := _button(Game.t("menu_home"), false, "house")
 	hm.pressed.connect(func(): go_home.emit())
 	v.add_child(hm)
-	var c := _button(Game.t("customize"))
+	var c := _button(Game.t("customize"), false, "shirt")
 	c.pressed.connect(func(): open_custom("menu"))
 	v.add_child(c)
-	var st := _button(Game.t("settings"))
+	var st := _button(Game.t("settings"), false, "gear")
 	st.pressed.connect(func(): _open_settings("menu"))
 	v.add_child(st)
-	_new_btn = _button(Game.t("new_season"))
+	_new_btn = _button(Game.t("new_season"), false, "leaf")
 	_new_btn.pressed.connect(_on_new)
 	v.add_child(_new_btn)
-	var q := _button(Game.t("quit"))
+	var q := _button(Game.t("quit"), false, "door")
 	q.pressed.connect(func(): quit_game.emit())
 	v.add_child(q)
 	for b in [_solo_btn, h, j, hm, c, st, _new_btn, q]:
 		(b as Button).size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		(b as Button).custom_minimum_size.x = 420
 	v.add_child(_gap(10))
 	var ctl := _label(Game.t("controls"), 17, body_font, MUTED)
 	ctl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -777,6 +1137,13 @@ func _refresh_menu() -> void:
 	var label := Game.t("continue") if Game.has_save() else Game.t("play_solo")
 	_solo_btn.text = "%s  ·  %s" % [label, Game.date_text()]
 	_new_btn.visible = Game.has_save()
+	if _menu_story:
+		if Game.story_done():
+			_menu_story.text = Game.t("story_end_t")
+		else:
+			var i := int(Game.story.ch)
+			_menu_story.text = Game.t("story_menu") % [i + 1, Game.t("ch_" + String(Game.chapter(i).id) + "_t")]
+		_menu_story.visible = Game.has_save() or int(Game.story.ch) > 0
 
 func _build_join() -> void:
 	var sp := _side_panel()
@@ -841,7 +1208,7 @@ func join_error(reason: String) -> void:
 # --- lobby ---------------------------------------------------------------------------------
 
 func _build_lobby() -> void:
-	var sp := _side_panel(700)
+	var sp := _side_panel(760)
 	lobby_box = sp[0]
 	var v: VBoxContainer = sp[1]
 	v.alignment = BoxContainer.ALIGNMENT_BEGIN
@@ -868,25 +1235,35 @@ func _build_lobby() -> void:
 	v.add_child(_lobby_addr)
 	Net.public_address.connect(func(_a): refresh_lobby())
 	# tabs
+	var book := VBoxContainer.new()
+	book.add_theme_constant_override("separation", 0)
+	book.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(book)
 	var tabs := HBoxContainer.new()
-	tabs.add_theme_constant_override("separation", 6)
-	v.add_child(tabs)
+	tabs.add_theme_constant_override("separation", 4)
+	book.add_child(tabs)
 	_tab_btns.clear()
-	for id in ["team", "garden", "tanks", "shop", "awards"]:
+	for id in ["story", "team", "garden", "tanks", "shop", "awards"]:
 		var b := Button.new()
 		b.text = Game.t("tab_" + id)
-		b.custom_minimum_size = Vector2(120, 46)
-		b.add_theme_font_size_override("font_size", 19)
+		b.custom_minimum_size = Vector2(0, 46)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.clip_text = true
+		b.add_theme_font_size_override("font_size", 18)
 		b.pressed.connect(func():
 			Game.play("click", -8.0)
 			set_base_tab(id))
 		tabs.add_child(b)
 		_tab_btns[id] = b
+	var page := PanelContainer.new()
+	page.add_theme_stylebox_override("panel", _stitched(Color(0.14, 0.15, 0.13, 0.97), 16))
+	page.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	book.add_child(page)
 	var sc := ScrollContainer.new()
-	sc.custom_minimum_size = Vector2(660, 560)
+	sc.custom_minimum_size = Vector2(720, 540)
 	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	v.add_child(sc)
+	page.add_child(sc)
 	_tab_box = VBoxContainer.new()
 	_tab_box.add_theme_constant_override("separation", 8)
 	_tab_box.custom_minimum_size.x = 640
@@ -952,7 +1329,7 @@ func set_roam_prompt(text: String) -> void:
 
 func set_base_tab(id: String) -> void:
 	_base_tab = id
-	base_view.emit({"team": "team", "garden": "garden", "tanks": "caravan", "shop": "team", "awards": "team"}[id])
+	base_view.emit({"story": "caravan", "team": "team", "garden": "garden", "tanks": "caravan", "shop": "team", "awards": "team"}[id])
 	refresh_lobby()
 
 ## The host's addresses, each with a copy button: the home-network one for friends on the same
@@ -1026,13 +1403,14 @@ func refresh_lobby() -> void:
 	_lobby_start.visible = host
 	_lobby_start.text = Game.t("start_at") % [Maps.title(Game.map), Game.date_text()]
 	for id in _tab_btns:
-		var b: Button = _tab_btns[id]
-		var on: bool = id == _base_tab
-		b.add_theme_stylebox_override("normal", _sb(ACCENT if on else Color(1, 1, 1, 0.08), 10))
-		b.add_theme_stylebox_override("hover", _sb(ACCENT.lightened(0.1) if on else Color(1, 1, 1, 0.16), 10))
+		_tab_style(_tab_btns[id], id == _base_tab)
 	for ch in _tab_box.get_children():
 		ch.queue_free()
+	if _tab_btns.has("tanks"):
+		(_tab_btns["tanks"] as Button).text = Game.t("tab_bus") if Game.vehicle >= 1 else Game.t("tab_tanks")
 	match _base_tab:
+		"story":
+			_tab_story()
 		"team":
 			_tab_team()
 		"garden":
@@ -1046,7 +1424,7 @@ func refresh_lobby() -> void:
 
 func _row_panel() -> Array:
 	var bg := PanelContainer.new()
-	bg.add_theme_stylebox_override("panel", _sb(Color(1, 1, 1, 0.05), 12, 14))
+	bg.add_theme_stylebox_override("panel", _stitched(Color(0.2, 0.21, 0.18, 0.95), 18, true))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
 	bg.add_child(row)
@@ -1172,6 +1550,188 @@ func _tab_tanks() -> void:
 		_tab_box.add_child(_info_row("bucket", Game.t("new_tank"), Game.t("new_tank_d"), Game.fmt_money(tc), Game.money >= tc, func(): buy.emit("tank")))
 	if not Game.aquarium:
 		_tab_box.add_child(_info_row("rain", Game.t("new_aqua"), Game.t("new_aqua_d"), Game.fmt_money(Game.AQUARIUM_COST), Game.money >= Game.AQUARIUM_COST, func(): buy.emit("aquarium")))
+	_bus_row()
+
+## The Csigabusz in the shop: for sale from the notebook's sixth page, greyed out before.
+func _bus_row() -> void:
+	if Game.vehicle >= 1:
+		return
+	if Game.bus_for_sale():
+		_tab_box.add_child(_info_row("star", Game.t("tab_bus"), Game.t("bus_d"), Game.fmt_money(Game.BUS_COST), Game.money >= Game.BUS_COST, func(): buy.emit("bus")))
+	else:
+		var row := _info_row("star", Game.t("tab_bus"), Game.t("bus_d"), "", false, Callable(), Game.t("bus_locked"), MUTED)
+		row.modulate = Color(1, 1, 1, 0.6)
+		_tab_box.add_child(row)
+
+# --- grandad's notebook ----------------------------------------------------------------------
+
+func _tab_story() -> void:
+	var total := Game.CHAPTERS.size()
+	var all_done := Game.story_done()
+	var idx := mini(int(Game.story.ch), total - 1)
+	var c := Game.chapter(idx)
+	var pp := _paper()
+	_tab_box.add_child(pp[0])
+	var v: VBoxContainer = pp[1]
+	var page := total if all_done else idx + 1
+	v.add_child(_label((Game.t("story_title") + "  ·  " + Game.t("story_page") % [page, total]).to_upper(), 14, caps_font, PAPER_MUTED))
+	var title := Game.t("story_end_t") if all_done else Game.t("ch_" + String(c.id) + "_t")
+	var tl := _label(title, 40, title_font, PAPER_INK)
+	tl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tl.custom_minimum_size.x = 560
+	v.add_child(tl)
+	var body := _label(Game.t("story_end") if all_done else Game.t("ch_" + String(c.id)), 21, hand_font, INK_BLUE)
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.custom_minimum_size.x = 560
+	v.add_child(body)
+	if not all_done:
+		v.add_child(_gap(6))
+		v.add_child(_label(Game.t("story_tasks").to_upper(), 14, caps_font, PAPER_MUTED))
+		for g in c.goals:
+			v.add_child(_task_row(g))
+		v.add_child(_gap(4))
+		var rw := HBoxContainer.new()
+		rw.add_theme_constant_override("separation", 10)
+		rw.add_child(HudIcon.make("coin", 30, bold_font))
+		rw.add_child(_label(Game.t("story_reward") % Game.fmt_money(int(c.reward)), 19, bold_font, Color(0.45, 0.3, 0.08)))
+		v.add_child(rw)
+	# the pages already done, crossed off in a row under the page
+	if idx > 0 or all_done:
+		var flow := HFlowContainer.new()
+		flow.add_theme_constant_override("h_separation", 18)
+		flow.add_theme_constant_override("v_separation", 4)
+		var last := total if all_done else idx
+		for i in last:
+			flow.add_child(_label("✓ %d. %s" % [i + 1, Game.t("ch_" + String(Game.chapter(i).id) + "_t")], 16, body_font, MUTED))
+		_tab_box.add_child(flow)
+	_bus_row()
+
+func _task_row(g: Array) -> Control:
+	var st := Game.task_state(g)
+	var now := float(st[0])
+	var target := float(st[1])
+	var done := now >= target - 0.0001
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	row.add_child(_tick_box(done))
+	var col := VBoxContainer.new()
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.add_theme_constant_override("separation", 3)
+	var l := _label(Game.task_text(g), 20, bold_font, PAPER_MUTED if done else PAPER_INK)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col.add_child(l)
+	if target > 1.0 and not done:
+		var bar := _bar(INK_BLUE, 6)
+		bar.add_theme_stylebox_override("background", _sb(Color(0.2, 0.15, 0.1, 0.12), 6, 0, 0))
+		bar.value = clampf(now / target, 0.0, 1.0)
+		col.add_child(bar)
+	row.add_child(col)
+	var right := ""
+	if done:
+		right = Game.t("story_done_all")
+	elif target > 1.0:
+		var kind := String(g[0])
+		if kind == "kg" or kind == "best":
+			right = "%s / %s kg" % [Game._num(snappedf(now, 0.1)), Game._num(target)]
+		else:
+			right = "%d / %d" % [int(now), int(target)]
+	var rl := _label(right, 17, mono_font, INK_RED if done else PAPER_MUTED)
+	rl.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	row.add_child(rl)
+	return row
+
+## A page finished: a card from the notebook with the reward and the next page. Queued, one at a time.
+func story_card(done_idx: int) -> void:
+	_story_queue.append(done_idx)
+	if not _story_open:
+		_next_story_card()
+
+func _next_story_card() -> void:
+	if _story_queue.is_empty():
+		_story_open = false
+		return
+	_story_open = true
+	# not in the middle of a night, a fade or the bus show: look again in a moment
+	if cards_held or screen == "play" or screen == "pause" or (is_instance_valid(fade) and fade.color.a > 0.05):
+		get_tree().create_timer(0.5).timeout.connect(_next_story_card)
+		return
+	var i: int = _story_queue.pop_front()
+	var total := Game.CHAPTERS.size()
+	var c := Game.chapter(i)
+	var recapture := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	if recapture:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	var over := Control.new()
+	over.set_anchors_preset(Control.PRESET_FULL_RECT)
+	over.mouse_filter = Control.MOUSE_FILTER_STOP
+	root.add_child(over)
+	var dim := ColorRect.new()
+	dim.color = Color(0.0, 0.01, 0.02, 0.6)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	over.add_child(dim)
+	var cc := CenterContainer.new()
+	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
+	over.add_child(cc)
+	var pp := _paper(34)
+	var card: PanelContainer = pp[0]
+	card.custom_minimum_size = Vector2(680, 0)
+	cc.add_child(card)
+	var v: VBoxContainer = pp[1]
+	v.add_child(_label(Game.t("story_title").to_upper(), 14, caps_font, PAPER_MUTED))
+	v.add_child(_label(Game.t("story_done_t"), 50, title_font, INK_RED))
+	var done_l := _label("✓ " + Game.t("ch_" + String(c.id) + "_t"), 26, bold_font, PAPER_INK)
+	v.add_child(done_l)
+	var rw := HBoxContainer.new()
+	rw.add_theme_constant_override("separation", 12)
+	rw.add_child(HudIcon.make("coin", 40, bold_font))
+	rw.add_child(_label("+" + Game.fmt_money(int(c.reward)), 40, title_font, Color(0.3, 0.45, 0.15)))
+	v.add_child(rw)
+	v.add_child(_gap(6))
+	var next_t := ""
+	var next_body := ""
+	if i + 1 < total:
+		var n := Game.chapter(i + 1)
+		next_t = Game.t("story_next") % Game.t("ch_" + String(n.id) + "_t")
+		next_body = Game.t("ch_" + String(n.id))
+	else:
+		next_t = Game.t("story_end_t")
+		next_body = Game.t("story_end")
+	var nt := _label(next_t, 22, bold_font, PAPER_INK)
+	nt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	nt.custom_minimum_size.x = 580
+	v.add_child(nt)
+	var nb := _label(next_body, 21, hand_font, INK_BLUE)
+	nb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	nb.custom_minimum_size.x = 580
+	v.add_child(nb)
+	v.add_child(_gap(8))
+	var b := _button(Game.t("story_cont"), true)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_END
+	b.custom_minimum_size = Vector2(260, 56)
+	b.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(b)
+	b.pressed.connect(func():
+		var tw := create_tween()
+		tw.tween_property(over, "modulate:a", 0.0, 0.2)
+		tw.tween_callback(func():
+			over.queue_free()
+			if recapture and screen == "roam" and _story_queue.is_empty():
+				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+			if screen == "lobby":
+				refresh_lobby()
+			_next_story_card()))
+	# it lands on the table: in, a little turned, and settles
+	over.modulate.a = 0.0
+	card.pivot_offset = Vector2(340, 260)
+	card.scale = Vector2(0.88, 0.88)
+	card.rotation = -0.04
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(over, "modulate:a", 1.0, 0.25)
+	tw.tween_property(card, "scale", Vector2.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(card, "rotation", 0.012, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	Game.play("slide", -6.0, 1.3)
+	Game.play("chime", -6.0)
+	b.grab_focus.call_deferred()
 
 func _tab_awards() -> void:
 	var head := _label(Game.t("awards_info") % [Game.awards_got.size(), Game.AWARDS.size()], 18, body_font, MUTED)
@@ -1372,15 +1932,21 @@ func _build_settings() -> void:
 	settings_box = sp[0]
 	var v: VBoxContainer = sp[1]
 	v.add_child(_label(Game.t("settings"), 64, title_font))
+	var book := VBoxContainer.new()
+	book.add_theme_constant_override("separation", 0)
+	v.add_child(book)
 	var tabs := HBoxContainer.new()
-	tabs.add_theme_constant_override("separation", 6)
-	v.add_child(tabs)
+	tabs.add_theme_constant_override("separation", 4)
+	book.add_child(tabs)
+	var sheet := PanelContainer.new()
+	sheet.add_theme_stylebox_override("panel", _stitched(Color(0.14, 0.15, 0.13, 0.97), 20))
+	book.add_child(sheet)
 	var sc := ScrollContainer.new()
-	sc.custom_minimum_size = Vector2(800, 720)
+	sc.custom_minimum_size = Vector2(800, 680)
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	v.add_child(sc)
+	sheet.add_child(sc)
 	var holder := VBoxContainer.new()
-	holder.custom_minimum_size.x = 780
+	holder.custom_minimum_size.x = 770
 	sc.add_child(holder)
 	_set_pages.clear()
 	_set_tab_btns.clear()
@@ -1415,10 +1981,7 @@ func _show_set_tab(id: String) -> void:
 	_rebind_cancel()
 	for k in _set_pages:
 		(_set_pages[k] as Control).visible = k == id
-		var b: Button = _set_tab_btns[k]
-		var on: bool = k == id
-		b.add_theme_stylebox_override("normal", _sb(ACCENT if on else Color(1, 1, 1, 0.08), 10))
-		b.add_theme_stylebox_override("hover", _sb(ACCENT.lightened(0.1) if on else Color(1, 1, 1, 0.16), 10))
+		_tab_style(_set_tab_btns[k], k == id)
 
 func _set_grid(page: VBoxContainer) -> GridContainer:
 	var g := GridContainer.new()
@@ -1687,6 +2250,20 @@ func _build_end() -> void:
 	paper.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	paper.rotation = -0.015
 	h.add_child(paper)
+	# the same paper grain as the notebook, and a torn edge along the bottom
+	var grain := _grain_tex()
+	paper.draw.connect(func():
+		paper.draw_texture_rect(grain, Rect2(Vector2.ZERO, paper.size), true)
+		var y := paper.size.y
+		var pts := PackedVector2Array([Vector2(0, y - 2)])
+		var x := 0.0
+		var i := 0
+		while x < paper.size.x:
+			x = minf(x + 9.0, paper.size.x)
+			pts.append(Vector2(x, y + (5.0 if i % 2 == 0 else -1.0)))
+			i += 1
+		pts.append(Vector2(paper.size.x, y - 2))
+		paper.draw_colored_polygon(pts, PAPER))
 	_ticket = VBoxContainer.new()
 	_ticket.add_theme_constant_override("separation", 6)
 	paper.add_child(_ticket)

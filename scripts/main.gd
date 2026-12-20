@@ -105,6 +105,12 @@ func _ready() -> void:
 		Game.lv.tool = clampi(int(g[1]) if g.size() > 1 else 0, 0, Gear.TOOLS.size() - 1)
 	if _args.has("money"):
 		Game.money = int(_args.money)
+	# test runs: --vehicle=1 starts with the bus, --story=N on page N of the notebook,
+	# --trade_at=secs buys the bus then (the tarp show)
+	if _args.has("vehicle"):
+		Game.vehicle = clampi(int(_args.vehicle), 0, 1)
+	if _args.has("story"):
+		Game.story.ch = clampi(int(_args.story), 0, Game.CHAPTERS.size())
 	if _args.has("home"):
 		# test runs: a base with everything bought and one of each rare snail
 		Game.no_save = true
@@ -138,6 +144,11 @@ func _ready() -> void:
 	world.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(world)
 	world.build(2026)
+	_hook_world()
+	if _args.has("trade_at"):
+		get_tree().create_timer(float(_args.trade_at)).timeout.connect(func():
+			Game.vehicle = 1
+			Game.base_changed.emit())
 	if _args.has("map"):
 		Game.map = String(_args.map)
 		if not Game.maps.has(Game.map):
@@ -220,6 +231,7 @@ func _ready() -> void:
 	Game.award.connect(func(id):
 		ui.banner(String(Game.award_def(id).get("icon", "trophy")), Game.t("award_t") + "  " + Game.t("aw_" + id), Game.t("aw_" + id + "_d"))
 		Game.play("goal", -4.0, 1.1))
+	Game.chapter_done.connect(func(i): ui.story_card(i))
 	Game.level_up.connect(func(l):
 		ui.banner("star", Game.t("level_up"), Game.t("level_up_sub") % [l, Game.rank_name(l), int(round((Game.bonus_mult() - 1.0) * 100.0))])
 		Game.play("levelup", -2.0))
@@ -379,6 +391,12 @@ func _go_lobby() -> void:
 	_team_lineup()
 	ui.show_screen("lobby")
 	Game.play_music("menu")
+	# an old save, or a page finished out of sight: grandad's notebook catches up at the base
+	if Net.is_host():
+		var ch := int(Game.story.ch)
+		Game.check_story()
+		if int(Game.story.ch) != ch and Net.is_online():
+			Net.to_all("progress", Game.progress_state())
 
 ## Builds another place and throws the old one away (the base is kept for when the team is back).
 func _switch_world(id: String) -> void:
@@ -407,6 +425,7 @@ func _switch_world(id: String) -> void:
 		add_child(world)
 		world.build(2026)
 	move_child(world, 0)
+	_hook_world()
 	field.setup(world)
 	shrooms.setup(world)
 	buyer.free()
@@ -436,6 +455,7 @@ func _go_world(id: String) -> void:
 	await get_tree().process_frame
 	if world.map_id != id:
 		_switch_world(id)
+		ui.cards_held = false      # a bus show cut short by leaving the base
 	ui.hide_loading()
 	_switching = ""
 
@@ -624,6 +644,28 @@ func _rain_at(k: float) -> float:
 	return clampf(r, 0.0, 1.0)
 
 ## Lobby: leave the team panel and walk about the base, into the caravan and round the garden.
+func _hook_world() -> void:
+	if world is WorldBase and not (world as WorldBase).vehicle_show.is_connected(_on_vehicle_show):
+		(world as WorldBase).vehicle_show.connect(_on_vehicle_show)
+
+## The caravan being traded up for the bus: look at it, keep everyone out of the new walls, cheer.
+func _on_vehicle_show(phase: String) -> void:
+	match phase:
+		"start":
+			if mode == Mode.LOBBY and not _roam:
+				_view = "caravan"
+			ui.cards_held = true
+			ui.notify("star", Game.t("bus_build"))
+		"swap":
+			if _roam and (world as WorldBase).in_vehicle(player.position):
+				player.spawn_at((world as WorldBase).vehicle_exit(), 0.0)
+			if mode == Mode.LOBBY:
+				ui.refresh_lobby()
+		"done":
+			ui.cards_held = false
+			ui.banner("star", Game.t("bus_built_t"), Game.t("bus_built"))
+			Game.play("goal", -4.0, 1.0)
+
 func _start_roam() -> void:
 	if mode != Mode.LOBBY or _roam:
 		return
@@ -959,6 +1001,7 @@ func _host_end_night() -> void:
 	Game.total_kg += float(stats.kg)
 	Game.season_kg += float(stats.kg)
 	Game.best_kg = maxf(Game.best_kg, float(stats.kg))
+	Game.story_night(float(stats.kg), goal_done)
 	Game.add_xp(int(float(stats.kg) * Game.XP_PER_KG) + (Game.XP_PER_GOAL if goal_done else 0))
 	var date := Game.date_text()
 	var home := Game.home_night(found, int(night.info.seed) + 17)
@@ -2044,6 +2087,11 @@ func _test_hooks() -> void:
 		player.slip()
 	if _args.has("slip") and _frames == int(_args.slip) + 200:
 		print("[slip] bucket %d, snails %d, awards %s" % [player.bucket.size(), field.snails.size(), str(Game.tally)])
+	# test: --tab=story opens that base tab, --card=N shows notebook page N's card
+	if _args.has("tab") and mode == Mode.LOBBY and _frames == int(_args.get("tab_at", "30")):
+		ui.set_base_tab(String(_args.tab))
+	if _args.has("card") and mode == Mode.LOBBY and _frames == int(_args.get("card_at", "40")):
+		ui.story_card(int(_args.card))
 	if _args.has("roam") and mode == Mode.LOBBY and not _roam and _frames > 20:
 		# test: walk about the base from x,z facing yaw (and pitch)
 		_start_roam()

@@ -16,6 +16,10 @@ space), so there are no UVs; vertex colour darkens grooves, holes and hollows.
   van_body    the buyer's box van in one piece: bonnet, raked windscreen, low cab, the tall box
               behind, wheel arches, edges rounded; the sliding door on the -z side stands open
               onto the painted inside of the box. Front towards +x, 4.7 m long.
+  bus_body    the Csigabusz, the old coach the caravan is traded up for: a long body with rounded roof
+              edges, a raked windscreen, the folding-door opening, a long serving hatch on the +z side,
+              six windows on the far side, a back window and wheel arches cut through a two-skin
+              shell. Front towards -x, 8.1 m long; the game paints the livery by height.
   geranium    a potted geranium: scalloped leaves with a darker zone, four heads of flowers
               (one-sided leaves and petals: draw it with culling off)
 """
@@ -514,6 +518,121 @@ def van_body():
     return obj("van_body", out, 35)
 
 
+# ---------------------------------------------------------------- the bus
+
+# shared with scripts/world_base.gd (BUS_*): keep the two in step
+BUS_HW = 1.22
+BUS_AXLES = (-2.35, 2.35)
+BUS_WHEEL_Y = 0.525
+BUS_DOOR = (-3.88, -3.06, 0.55, 2.62)
+BUS_HATCH = (-1.65, 2.8, 1.5, 2.58)
+
+
+def offset_poly(prof, d):
+    """Move every corner of a convex anticlockwise outline d inwards."""
+    n = len(prof)
+    out = []
+    for i in range(n):
+        a = Vector((prof[i - 1][0], prof[i - 1][1]))
+        b = Vector((prof[i][0], prof[i][1]))
+        c = Vector((prof[(i + 1) % n][0], prof[(i + 1) % n][1]))
+        e0 = (b - a).normalized()
+        e1 = (c - b).normalized()
+        n0 = Vector((-e0.y, e0.x))       # inward for an anticlockwise outline
+        n1 = Vector((-e1.y, e1.x))
+        m = (n0 + n1).normalized()
+        k = d / max(0.3, m.dot(n0))
+        p = b + m * k
+        out.append((p.x, p.y))
+    return out
+
+
+def circle(xc, yc, r, n=28):
+    return [(xc + r * math.cos(TAU * i / n), yc + r * math.sin(TAU * i / n)) for i in range(n)]
+
+
+def box_cut(g, x0, x1, y0, y1, z0, z1):
+    prism(g, [(x0, y0), (x1, y0), (x1, y1), (x0, y1)], z0, z1, grey(1.0))
+
+
+def bus_body():
+    hw = BUS_HW
+    # the side view, anticlockwise: along the bottom to the back, up it, over the roof, down the raked front
+    prof = [(-4.18, 0.42), (3.76, 0.42), (3.82, 0.55), (3.82, 2.72), (3.77, 2.87), (3.66, 2.97), (3.47, 3.04),
+            (3.2, 3.06), (-3.3, 3.06), (-3.6, 3.035), (-3.83, 2.96), (-3.99, 2.83), (-4.07, 2.66),
+            (-4.23, 1.34), (-4.25, 0.6)]
+    g = Geo()
+    prism(g, prof, -hw, hw, grey(1.0))
+    # the inside skin, 5 cm in: a hollow shell the windows and the door can be cut through
+    inner = offset_poly(prof, 0.05)
+    prism(g, inner, -hw + 0.05, hw - 0.05, (0.62, 0.52, 0.42, 1.0), flip=True)
+    body = mesh_of("bus_body", g)
+    bev = body.modifiers.new("bevel", 'BEVEL')
+    bev.width = 0.13
+    bev.segments = 4
+    bev.limit_method = 'ANGLE'
+    bev.angle_limit = math.radians(35)
+    cut = Geo()
+    # the windscreen, the back window
+    box_cut(cut, -4.7, -3.7, 1.4, 2.56, -1.05, 1.05)
+    box_cut(cut, 3.4, 4.2, 1.96, 2.6, -0.84, 0.84)
+    # the far side: six windows
+    for x0 in (-3.55, -2.4, -1.25, -0.1, 1.05, 2.2):
+        box_cut(cut, x0, x0 + 0.95, 1.62, 2.5, -hw - 0.4, -hw + 0.3)
+    # the yard side: the door, a window, the long hatch, a little window at the back
+    d = BUS_DOOR
+    box_cut(cut, d[0], d[1], d[2], d[3], hw - 0.3, hw + 0.4)
+    box_cut(cut, -2.85, -1.88, 1.62, 2.5, hw - 0.3, hw + 0.4)
+    h = BUS_HATCH
+    box_cut(cut, h[0], h[1], h[2], h[3], hw - 0.3, hw + 0.4)
+    box_cut(cut, 3.0, 3.55, 1.62, 2.5, hw - 0.3, hw + 0.4)
+    # wheel arches, both sides (the back ones wider for the twin tyres)
+    for x in BUS_AXLES:
+        for zs in ((hw - 0.42, hw + 0.4), (-hw - 0.4, -hw + 0.42)):
+            prism(cut, circle(x, BUS_WHEEL_Y, 0.63), zs[0], zs[1], grey(1.0))
+    cutter = mesh_of("bus_cut", cut)
+    cutter.hide_render = True
+    bo = body.modifiers.new("holes", 'BOOLEAN')
+    bo.operation = 'DIFFERENCE'
+    bo.solver = 'EXACT'
+    bo.object = cutter
+    dg = bpy.context.evaluated_depsgraph_get()
+    ev = body.evaluated_get(dg)
+    me = bpy.data.meshes.new_from_object(ev, depsgraph=dg)
+    bpy.data.objects.remove(body)
+    bpy.data.objects.remove(cutter)
+    out = Geo()
+    # which skin each vertex belongs to: the inner one is everything 3 cm inside the outline
+    def inside2d(px, py, poly):
+        c = False
+        n = len(poly)
+        for i in range(n):
+            x1, y1 = poly[i]
+            x2, y2 = poly[(i + 1) % n]
+            if (y1 > py) != (y2 > py) and px < (x2 - x1) * (py - y1) / (y2 - y1) + x1:
+                c = not c
+        return c
+    probe = offset_poly(prof, 0.03)
+    for v in me.vertices:
+        x, y, z = v.co        # Blender y is the game's -z, Blender z is up
+        is_in = inside2d(x, z, probe) and abs(y) < hw - 0.03
+        if is_in:
+            c = (0.62, 0.52, 0.42, 1.0)
+        else:
+            # road dirt up from the sills and round the arches, rain streaks down the back
+            k = max(0.0, min(1.0, (1.05 - z) / 0.6))
+            near = min(abs(x - BUS_AXLES[0]), abs(x - BUS_AXLES[1]))
+            k = max(k, max(0.0, 1.0 - near / 0.9) * max(0.0, min(1.0, (1.4 - z) / 0.6)))
+            g2 = 1.0 - 0.3 * k * k - (0.07 if x > 3.7 and z < 1.6 else 0.0)
+            c = grey(g2)
+        # modelled nose at -x; the game drives it nose to +x, so mirror on the way out
+        out.vert((-x, y, z), c)
+    for p in me.polygons:
+        out.face(tuple(reversed(p.vertices)))
+    bpy.data.meshes.remove(me)
+    return obj("bus_body", out, 35)
+
+
 def main():
     for o in list(bpy.data.objects):
         bpy.data.objects.remove(o)
@@ -524,6 +643,7 @@ def main():
     pot()
     geranium()
     van_body()
+    bus_body()
     bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', export_colors=True, export_normals=True,
                               export_texcoords=False, export_materials='PLACEHOLDER', export_animations=False,
                               export_yup=True)

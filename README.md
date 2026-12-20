@@ -22,6 +22,10 @@ Every key can be rebound in Settings → Controls (the arrows and C stay as spar
 
 Every snail can go in the bucket. A snail you step on is lost and spoils the night's goal. Sprinting through mud can put you flat on your back, and a few snails fly out of the bucket; rubber boots help.
 
+## Grandad's notebook (the story)
+
+Grandad left you his caravan and his notebook. Its seven pages are the game's chapters, each with two or three tasks (hand in so many kilos, reach a place, keep rare snails, build in the garden, buy upgrades, meet nightly goals). When every task on a page is done, the team turns the page, takes a reward from grandad's tin and reads the next chapter: *The inheritance, A garden of our own, The old beech wood, Mud on your boots, What lies beneath, New wheels* and *The Snail Festival*. The notebook is the first tab at the base and lies on the table in the caravan; the main menu shows the page you're on. At the end the Golden Snail goes on the shelf and the season goes on.
+
 ## Places
 
 The host picks where the team goes. New places are bought with the team's money; one has to be found.
@@ -50,6 +54,7 @@ Between nights the team is at home:
 
 * **Garden** (bought once each): lettuce bed, rain barrel, compost heap, greenhouse. Lettuce feeds the kept snails; fed pairs have young.
 * **Caravan**: the rare snails you find (albino, left-coiled, water snails, glass and golden snails) go home here instead of into the bucket, into terrariums and an aquarium. Keep them, or sell them to a collector.
+* **The Snail Bus**: from page 6 of the notebook the caravan can be traded for a painted old bus (45 000 Ft). It goes under a tarp, there's hammering, drilling and sparks, and the tarp flies off to a toot of the horn. Inside: the cab, a kitchen, a dinette with the notebook, a bed across the back, four terrariums on the counter and six places in the aquarium. You can walk round it and in.
 * **Team, gear and shop**: buckets, picking tools, headlamp, boots and coat.
 * **Walk**: the "Walk" button leaves the team panel so you can walk about the yard and into the caravan (bench, kitchen, logbook, the tanks on the counter). E on the map board, the shed, the garden or the tanks opens that tab; Esc goes back. Everyone sees who is walking where.
 
@@ -86,7 +91,7 @@ Characters blink, glance about, and move their mouths (lips, teeth, tongue) with
 ## Co-op
 
 * **Steam:** with the GodotSteam extension installed (see below), "Host a team" opens a friends-only Steam lobby, and "Invite a friend" opens the Steam overlay. Friends join from the invite or the "Join game" button on the friends list.
-* **Without Steam (LAN / direct IP):** "Host a team" opens UDP port 24567, and the lobby shows your address. The others choose "Join a team" and type that address.
+* **Without Steam (LAN / direct IP):** "Host a team" opens UDP port 24567 and asks the router to forward it (UPnP). The lobby shows the home-network address and, once the router agrees, the internet address, each with a Copy button. The others choose "Join a team", paste the address and join; a join that gets no answer gives up after 12 seconds with a hint.
 
 The host is authoritative: the host decides which snails exist, who picked which one, what buckets hold, and the money. Team progress (cash, gear, level, season) is saved on the host. Clients reload their own save when they leave.
 

@@ -1,4 +1,4 @@
-CSIGASZEDŐ – teszt verzió 0.8
+CSIGASZEDŐ – teszt verzió 0.9
 ==============================
 
 Indítás: Csigaszedo.exe (Windows 10/11, 64 bit). Nem kell telepíteni.
@@ -15,6 +15,19 @@ szerint fizet érte. Két éjszaka között hazamentek a saját csigabázisotokr
  * Vigyázz, hova lépsz: a rálépett csiga elvész, és a feladatot is elrontja.
  * Sárban ne rohanj: hanyatt eshetsz, és kirepül pár csiga a vödörből.
    Mindenki látja. A gumicsizma sokat segít.
+
+NAGYAPA NAPLÓJA (A TÖRTÉNET)
+----------------------------
+Nagyapád rád hagyta a lakókocsiját és a naplóját. A naplónak 7 oldala van,
+minden oldalon 2-3 teendő (pl. "adjatok le 15 kg csigát", "jussatok el az
+öreg bükkösbe", "tartsatok 4 ritka csigát"). Ha egy oldal minden teendője
+kész, lapozhattok: jutalmat kaptok nagyapa bádogdobozából, és jön a
+következő fejezet.
+ 1. Az örökség  2. Saját kert  3. Az öreg bükkös  4. Sár a csizmán
+ 5. Ami a föld alatt van  6. Új kerekek  7. Csigafesztivál
+A napló a bázison a "Napló" fülön van, és bent a lakókocsiban, az
+asztalon is (E). A főmenüben látszik, hányadik oldalnál tartotok.
+A végén az Aranycsiga a polcra kerül, de a szezon megy tovább.
 
 IRÁNYÍTÁS
 ---------
@@ -35,9 +48,14 @@ KÖZÖS JÁTÉK (CO-OP)
 -------------------
  * Ebben a teszt verzióban helyi hálón / IP-címmel megy:
    - egyikőtök "Csapat indítása" -> a csapat-képernyőn látszik a címe,
-   - a többiek "Csatlakozás" -> beírják a címet -> "Csatlakozás".
-   - Interneten át a házigazdának a 24567-es UDP portot ki kell nyitnia a
-     routeren (vagy pl. Radmin VPN / ZeroTier is jó).
+     mellette "Másolás" gomb: egy kattintás, és mehet Discordon a többieknek,
+   - a többiek "Csatlakozás" -> "Beillesztés" (vagy beírják) -> "Csatlakozás".
+   - Otthoni wifin a "Helyi hálózat" címet használjátok.
+   - Interneten át: a játék megpróbálja magától kinyitni a 24567-es UDP
+     portot a routeren (UPnP). Ha sikerül, megjelenik az "Internet" cím is.
+     Ha nem, a portot kézzel kell kinyitni, vagy jó a Radmin VPN / ZeroTier.
+   - Ha 12 másodperc alatt nem jön létre a kapcsolat, a játék szól, és
+     megmondja, mit érdemes ellenőrizni.
  * A Steames verzióban ugyanez Steam-meghívóval megy, port nélkül
    (Steam lobby + "Barát meghívása"). Ehhez kell majd a Steam App ID.
 
@@ -86,6 +104,12 @@ CSIGABÁZIS
    üvegcsiga, aranycsiga) nem a vödörbe kerülnek, hanem haza, a lakókocsi
    terráriumaiba és akváriumába. Megtarthatod őket, vagy eladhatod egy
    gyűjtőnek.
+ * Csigabusz: a napló 6. oldalától a lakókocsit lecserélhetitek egy nagy,
+   kifestett buszra (45 000 Ft, "Busz" fül). Ponyva alá kerül, kalapálnak,
+   fúrnak, szikra repül, aztán lerepül a ponyva, és ott áll a busz dudálva.
+   Bent: vezetőfülke, konyha, étkezőasztal a naplóval, ágy, 4 terrárium a
+   pulton és 6 hely az akváriumban. Be lehet menni, körbe lehet járni.
+ * A főmenüben a "Bázis" gombbal egyből hazamehettek.
  * Séta: a bázison a "Séta" gombbal felállsz a csapatpanelről, és körbe-
    sétálhatsz. A lakókocsiba be is mehetsz (lépcső, nyitott ajtó): bent pad,
    kis konyha, napló, a terráriumok a pult fölött. E-vel a dolgokon (térkép-
@@ -103,6 +127,8 @@ Az éjszaka végén a pénzből a csapat közösen vásárol:
    környék összes csigáját).
  * Fejlámpa, gumicsizma, esőkabát.
 Minél jobb a felszerelés, annál több csiga jön elő, és annál több a pénz.
+Az elején lassabban mentek; minden szedőeszköz és minden szint gyorsít:
+a jobb eszközzel gyorsabban hajolsz le és gyorsabban veszed fel a csigát.
 
 A SZARVAS
 ---------

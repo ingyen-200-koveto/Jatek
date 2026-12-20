@@ -29,7 +29,13 @@ const BOARD := Vector3(-4.7, 0.0, -2.6)
 const WALNUT := Vector2(-8.2, 2.2)
 const GARDEN_AT := {"bed": Vector3(6.4, 0, -1.0), "barrel": Vector3(3.75, 0, -5.55), "compost": Vector3(10.0, 0, -4.6), "glass": Vector3(9.2, 0, 2.6)}
 
+signal vehicle_show(phase: String)   # trading the caravan up: "start", "swap" (the bus is there), "done"
+
 var _home: Node3D                    # rebuilt whenever the base changes
+var _veh: Node3D                     # the caravan or the bus with everything of theirs, solids too
+var _veh_root: Node3D                # its body frame
+var _veh_kind := -1                  # which of the two is built (Game.vehicle)
+var _veh_busy := false               # the tarp show is on
 var _kept: Array = []                # [model, tank centre, half size, phase] for the crawling collection
 var _t := 0.0
 
@@ -155,7 +161,7 @@ func _plants() -> void:
 	var burdock: Array = []
 	# lilac and elder along the fence, blossom on some
 	# (the two by the caravan stand clear of its ends, so their crowns don't grow through it)
-	for b in [Vector2(-11.2, -9.3), Vector2(-11.4, 1.6), Vector2(-10.8, 5.5), Vector2(11.4, -8.4), Vector2(11.6, 6.8), Vector2(-6.5, -9.6), Vector2(5.6, -9.7)]:
+	for b in [Vector2(-11.45, -9.55), Vector2(-11.4, 1.6), Vector2(-10.8, 5.5), Vector2(11.4, -8.4), Vector2(11.6, 6.8), Vector2(-6.5, -9.6), Vector2(5.6, -9.7)]:
 		var kind := rng.randi() % 3
 		bushes[kind].append(_xf(b.x, b.y, rng.randf() * TAU, rng.randf_range(0.9, 1.3), 0.1))
 		_block(b, 1.1)
@@ -192,8 +198,11 @@ func _props() -> void:
 	_block(Vector2(0, SHED_Z), 4.0)
 	_block(Vector2(BOARD.x, BOARD.z), 1.2)
 	_block(Vector2(CARAVAN.x, CARAVAN.z), 3.0)
+	# and the bus's length beyond it, so a trade-up never lands on a nettle
+	_block(Vector2(BUS_AT.x, -7.7), 1.5)
+	_block(Vector2(BUS_AT.x, -1.2), 0.9)
 	_shed()
-	_caravan()
+	_build_vehicle()
 	_fence()
 	_board_stand()
 	_bench()
@@ -857,8 +866,12 @@ func _caravan() -> void:
 	var root := Node3D.new()
 	root.position = Vector3(CARAVAN.x, gy, CARAVAN.z)
 	root.rotation.y = CV_YAW
-	add_child(root)
-	shelter(root.position, Vector3(CV_L + 0.1, CV_BOTTOM + CV_H + 0.05, CV_W + 0.1), CV_YAW)
+	_veh.add_child(root)
+	_veh_root = root
+	var cbox := GPUParticlesCollisionBox3D.new()
+	cbox.size = Vector3(CV_L + 0.1, CV_BOTTOM + CV_H + 0.05, CV_W + 0.1)
+	cbox.position = Vector3(0, cbox.size.y * 0.5, 0)
+	root.add_child(cbox)
 	var hw := CV_W * 0.5
 	var shell := MeshLib.mi(_caravan_shell(), _shell_mat(), Vector3(0, CV_BOTTOM, 0))
 	root.add_child(shell)
@@ -1043,6 +1056,39 @@ func _caravan() -> void:
 	_cv_solid(Vector3(ex - DOOR_X.y, 2.6, 0.12), Vector3((DOOR_X.y + ex) * 0.5, 1.3, hw))
 	_cv_solid(Vector3(1.4, 1.0, 0.7), Vector3(-ex - 0.75, 0.5, 0))         # the drawbar and the gas bottle
 	interactables.append({"id": "tanks", "pos": _cv_world(Vector3((HATCH_X.x + HATCH_X.y) * 0.5, COUNTER_Y + 0.25, COUNTER_Z - 0.05)), "r": 1.0, "prompt": "use_tanks", "tab": "tanks"})
+	interactables.append({"id": "notebook", "pos": _cv_world(Vector3(-1.55, CV_FLOOR + 0.82, -hw + 0.38)), "r": 0.8, "prompt": "use_notebook", "tab": "story"})
+
+## Build the team's vehicle as it is now: the old caravan, or the Csigabusz.
+func _build_vehicle() -> void:
+	if _veh:
+		remove_child(_veh)
+		_veh.queue_free()
+	_veh = Node3D.new()
+	_veh.name = "Vehicle"
+	add_child(_veh)
+	interactables = interactables.filter(func(it): return not (String(it.id) in ["tanks", "notebook"]))
+	_veh_kind = Game.vehicle
+	if _veh_kind >= 1:
+		_bus()
+		var at := _bus_world(Vector3(-0.575, 0, 0))
+		cam_views["caravan"] = [_bus_world(Vector3(0.2, 2.15, BUS_HW + 5.4)), at + Vector3(0, 1.75, 0) + Basis(Vector3.UP, CV_YAW) * Vector3(0, 0, 0.9)]
+	else:
+		_caravan()
+		cam_views["caravan"] = [Vector3(-3.9, 1.85, -3.75), Vector3(-8.6, 1.42, -2.95)]
+
+## Where a player standing inside the new vehicle's walls should go: out in front of its hatch.
+func vehicle_exit() -> Vector3:
+	if _veh_kind >= 1:
+		return _bus_world(Vector3(-0.6, 0, BUS_HW + 2.2))
+	return _cv_world(Vector3(-0.5, 0, CV_W * 0.5 + 2.0))
+
+## Whether a point is inside the vehicle's body (its walls, not its doorway step).
+func in_vehicle(p: Vector3) -> bool:
+	if _veh_kind >= 1:
+		var l := Basis(Vector3.UP, CV_YAW).inverse() * (p - Vector3(BUS_AT.x, p.y, BUS_AT.z))
+		return l.x > BUS_BACK - 0.3 and l.x < BUS_FRONT + 0.3 and absf(l.z) < BUS_HW + 0.3
+	var c := Basis(Vector3.UP, CV_YAW).inverse() * (p - Vector3(CARAVAN.x, p.y, CARAVAN.z))
+	return absf(c.x) < CV_L * 0.5 + 0.3 and absf(c.z) < CV_W * 0.5 + 0.3
 
 ## The caravan lived in: gutters and drip rails, a porch light, road dirt, a hitch lock, the hook-up
 ## cable on its reel, a water roller, a chock, a camping chair, a flue and a snail on the weathervane;
@@ -1253,7 +1299,7 @@ func _potted(parent: Node3D, pos: Vector3, s: float, yaw: float, outdoor: bool) 
 
 ## A box to bump into, given in the caravan's own frame.
 func _cv_solid(size: Vector3, local: Vector3, yaw := 0.0) -> void:
-	MeshLib.static_box(self, size, _cv_world(local), CV_YAW + yaw)
+	MeshLib.static_box(_veh, size, _cv_world(local), CV_YAW + yaw)
 
 func _cv_world(local: Vector3) -> Vector3:
 	return Vector3(CARAVAN.x, ground_y(CARAVAN.x, CARAVAN.z), CARAVAN.z) + Basis(Vector3.UP, CV_YAW) * local
@@ -1267,12 +1313,25 @@ func floor_y(x: float, z: float) -> float:
 	var hw := CV_W * 0.5
 	if absf(x) < SHED_W * 0.5 and absf(z - SHED_Z) < SHED_D * 0.5:
 		return gy + 0.12
+	if _veh_kind >= 1:
+		return _bus_floor(x, z, gy)
 	if absf(lx) < CV_L * 0.5 - 0.1 and lz > -hw and lz < hw + 0.02:
 		return ground_y(CARAVAN.x, CARAVAN.z) + CV_FLOOR + 0.02
 	var dcx := (DOOR_X.x + DOOR_X.y) * 0.5
 	if absf(lx - dcx) < 0.42 and lz >= hw + 0.02 and lz < hw + 0.66:
 		var k := clampf((hw + 0.66 - lz) / 0.64, 0.0, 1.0)
 		return lerpf(gy, ground_y(CARAVAN.x, CARAVAN.z) + CV_FLOOR + 0.02, k)
+	return gy
+
+## The bus's floor inside, and the step box up to its door.
+func _bus_floor(x: float, z: float, gy: float) -> float:
+	var l := Basis(Vector3.UP, CV_YAW).inverse() * Vector3(x - BUS_AT.x, 0, z - BUS_AT.z)
+	var base := ground_y(BUS_AT.x, BUS_AT.z)
+	if l.x > BUS_BACK + 0.05 and l.x < BUS_FRONT - 0.1 and absf(l.z) < BUS_HW + 0.02:
+		return base + BUS_FLOOR + 0.02
+	if l.x > BUS_DOOR.x - 0.05 and l.x < BUS_DOOR.y + 0.05 and l.z >= BUS_HW + 0.02 and l.z < BUS_HW + 0.7:
+		var k := clampf((BUS_HW + 0.7 - l.z) / 0.68, 0.0, 1.0)
+		return lerpf(gy, base + BUS_FLOOR + 0.02, k)
 	return gy
 
 ## Inside the caravan: panelling round the hatch and the door, a bench under the front window,
@@ -1471,6 +1530,11 @@ func _caravan_inside(root: Node3D) -> void:
 func refresh_home() -> void:
 	if _home == null:
 		return
+	if _veh != null and Game.vehicle != _veh_kind and not _veh_busy:
+		if Game.vehicle > _veh_kind and is_inside_tree():
+			_trade_up()
+			return
+		_build_vehicle()
 	for c in _home.get_children():
 		c.queue_free()
 	_kept.clear()
@@ -1735,10 +1799,15 @@ func _glass_mat() -> StandardMaterial3D:
 
 ## The tanks on the caravan's counter, and every kept snail in its own tank.
 func _tanks() -> void:
+	var bus := _veh_kind >= 1
+	var at := BUS_AT if bus else CARAVAN
 	var root := Node3D.new()
-	root.position = Vector3(CARAVAN.x, ground_y(CARAVAN.x, CARAVAN.z), CARAVAN.z)
+	root.position = Vector3(at.x, ground_y(at.x, at.z), at.z)
 	root.rotation.y = CV_YAW
 	_home.add_child(root)
+	var tank_at: Array = BUS_TANK_AT if bus else TANK_AT
+	var cy := BUS_COUNTER_Y if bus else COUNTER_Y
+	var cz := BUS_COUNTER_Z if bus else COUNTER_Z
 	var land: Array = []
 	var water: Array = []
 	for e in Game.collection:
@@ -1746,17 +1815,46 @@ func _tanks() -> void:
 			water.append(e)
 		else:
 			land.append(e)
-	for i in mini(Game.tanks, TANK_AT.size()):
-		var c := Vector3(TANK_AT[i], COUNTER_Y, COUNTER_Z)
+	for i in mini(Game.tanks, tank_at.size()):
+		var c := Vector3(float(tank_at[i]), cy, cz)
 		_terrarium(root, c)
 		var mine := land.slice(i * Game.TANK_SLOTS, (i + 1) * Game.TANK_SLOTS)
 		for k in mine.size():
-			_put_snail(root, mine[k], c + Vector3(0, 0.06, 0), Vector2(0.31, 0.13), k)
+			_put_snail(root, mine[k], c + Vector3(0, 0.06, 0), Vector2(0.31, 0.13), k, Game.TANK_SLOTS)
 	if Game.aquarium:
-		var ca := Vector3(AQUA_AT, COUNTER_Y, COUNTER_Z)
+		var ca := Vector3(BUS_AQUA_AT if bus else AQUA_AT, cy, cz)
 		_aquarium(root, ca)
-		for k in water.size():
-			_put_snail(root, water[k], ca + Vector3(0, 0.05, 0), Vector2(0.35, 0.13), k)
+		var n := mini(water.size(), Game.slots(true))
+		for k in n:
+			_put_snail(root, water[k], ca + Vector3(0, 0.05, 0), Vector2(0.35, 0.13), k, maxi(4, n))
+	# the Golden Snail and grandad's photo, once the notebook is finished
+	if Game.story_done():
+		if bus:
+			_cup(root, Vector3(0.62, BUS_FLOOR + 0.74, -BUS_HW + 0.24))
+		else:
+			_cup(root, Vector3(-0.3, CV_FLOOR + 1.64, -CV_W * 0.5 + 0.15))
+			_photo(root, Vector3(-0.3, CV_FLOOR + 1.92, -CV_W * 0.5 + 0.05), 0.0)
+
+## The Golden Snail: a gilt snail on a little wooden plinth with a brass plate.
+func _cup(parent: Node3D, at: Vector3) -> void:
+	var gold := MeshLib.std(Color(1.0, 0.76, 0.3), 0.22, 1.0)
+	parent.add_child(MeshLib.box(Vector3(0.14, 0.05, 0.1), MeshLib.tex_in("wood_fine", Color(0.35, 0.22, 0.12), 3.0), at + Vector3(0, 0.025, 0)))
+	parent.add_child(MeshLib.box(Vector3(0.08, 0.025, 0.004), MeshLib.std(Color(0.85, 0.68, 0.35), 0.3, 0.9), at + Vector3(0, 0.025, 0.052)))
+	parent.add_child(MeshLib.cyl(0.02, 0.03, 0.06, gold, at + Vector3(0, 0.08, 0), Vector3.ZERO, 12))
+	var body := MeshLib.sphere(0.05, gold, at + Vector3(0.01, 0.13, 0), 12)
+	body.scale = Vector3(1.6, 0.45, 0.7)
+	parent.add_child(body)
+	var shell := MeshLib.sphere(0.045, gold, at + Vector3(-0.012, 0.175, 0), 14)
+	shell.scale = Vector3(1.0, 1.0, 0.7)
+	parent.add_child(shell)
+	for e: float in [-1.0, 1.0]:
+		parent.add_child(MeshLib.cyl(0.004, 0.004, 0.04, gold, at + Vector3(0.075, 0.16, e * 0.012), Vector3(0, 0, -0.4), 6))
+	var shine := OmniLight3D.new()
+	shine.position = at + Vector3(0.1, 0.3, 0.15)
+	shine.light_color = Color(1.0, 0.85, 0.55)
+	shine.light_energy = 0.25
+	shine.omni_range = 0.8
+	parent.add_child(shine)
 
 func _terrarium(parent: Node3D, c: Vector3) -> void:
 	var root := Node3D.new()
@@ -1816,10 +1914,10 @@ func _aquarium(parent: Node3D, c: Vector3) -> void:
 	bulb.omni_range = 0.9
 	root.add_child(bulb)
 
-func _put_snail(parent: Node3D, e: Array, c: Vector3, half: Vector2, k: int) -> void:
+func _put_snail(parent: Node3D, e: Array, c: Vector3, half: Vector2, k: int, n := 4) -> void:
 	var sp := int(e[0])
 	var m := Snail.make_model(float(e[1]) * 3.0, sp, float(e[2]))
-	m.position = c + Vector3(-half.x + (k + 0.5) * half.x * 2.0 / 4.0, 0, sin(k * 2.1) * half.y)
+	m.position = c + Vector3(-half.x + (k + 0.5) * half.x * 2.0 / float(n), 0, sin(k * 2.1) * half.y)
 	m.rotation.y = k * 1.9
 	parent.add_child(m)
 	_kept.append([m, c, half, float(k) * 1.7 + float(e[2])])
@@ -1886,3 +1984,987 @@ func _process(dt: float) -> void:
 		var d := nxt - p
 		if d.length() > 0.0001:
 			m.rotation.y = atan2(-d.x, -d.z)
+# --- the Csigabusz -------------------------------------------------------------------------------
+# The old coach the caravan is traded up for (Game.vehicle 1). The body is bus_body from
+# tools/blender/props.py: here its front is towards +x, and the folding door and the long serving
+# hatch are on the yard side (+z), the near side for traffic on the right.
+
+## Where the bus stands and its outline (in its own frame, metres above the ground under it).
+const BUS_AT := Vector3(-9.4, 0.0, -4.55)
+const BUS_HW := 1.22
+const BUS_FRONT := 4.25
+const BUS_BACK := -3.82
+const BUS_ROOF := 3.06
+const BUS_FLOOR := 0.62
+const BUS_AXLES := [2.35, -2.35]
+const BUS_WHEEL_Y := 0.525
+const BUS_DOOR := Vector2(3.06, 3.88)
+const BUS_DOOR_TOP := 2.62
+const BUS_HATCH := Vector2(-2.8, 1.65)
+const BUS_HATCH_Y := Vector2(1.5, 2.58)
+const BUS_WIN_Y := Vector2(1.62, 2.5)
+const BUS_FAR_WINS := [[2.6, 3.55], [1.45, 2.4], [0.3, 1.25], [-0.85, 0.1], [-2.0, -1.05], [-3.15, -2.2]]
+const BUS_YARD_WINS := [[1.88, 2.85], [-3.55, -3.0]]
+const BUS_COUNTER_Y := 1.48
+const BUS_COUNTER_Z := 0.9
+const BUS_TANK_AT := [-2.33, -1.45, -0.57, 0.31]
+const BUS_AQUA_AT := 1.2
+
+func _bus_world(local: Vector3) -> Vector3:
+	return Vector3(BUS_AT.x, ground_y(BUS_AT.x, BUS_AT.z), BUS_AT.z) + Basis(Vector3.UP, CV_YAW) * local
+
+func _bus_solid(size: Vector3, local: Vector3, yaw := 0.0) -> void:
+	MeshLib.static_box(_veh, size, _bus_world(local), CV_YAW + yaw)
+
+## The painted shell: the shader lays the livery on by height (teal, a rust belt, cream, a pale
+## roof), the paint map adds orange peel and chips, and the panel seams run across it.
+func _bus_mat() -> ShaderMaterial:
+	var m: ShaderMaterial = MeshLib.tex("paint", Color.WHITE, 0.8, 1.0, 0.15, 1.0, true).duplicate()
+	m.set_shader_parameter("panel", 1.15)
+	m.set_shader_parameter("livery", true)
+	return m
+
+func _see_glass() -> StandardMaterial3D:
+	var see := StandardMaterial3D.new()
+	see.albedo_color = Color(0.12, 0.15, 0.16, 0.42)
+	see.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	see.roughness = 0.06
+	see.metallic_specular = 0.9
+	return see
+
+## A rubber surround for a window cut in a side (across false) or an end (across true).
+func _bus_frame(root: Node3D, c: Vector3, w: float, h: float, across: bool, mat: Material) -> void:
+	var t := 0.045
+	if across:
+		for y: float in [-1.0, 1.0]:
+			root.add_child(MeshLib.box(Vector3(0.03, t, w + t), mat, c + Vector3(0, y * (h + t) * 0.5, 0)))
+		for z: float in [-1.0, 1.0]:
+			root.add_child(MeshLib.box(Vector3(0.03, h + t * 2.0, t), mat, c + Vector3(0, 0, z * (w + t) * 0.5)))
+	else:
+		for y: float in [-1.0, 1.0]:
+			root.add_child(MeshLib.box(Vector3(w + t, t, 0.03), mat, c + Vector3(0, y * (h + t) * 0.5, 0)))
+		for x: float in [-1.0, 1.0]:
+			root.add_child(MeshLib.box(Vector3(t, h + t * 2.0, 0.03), mat, c + Vector3(x * (w + t) * 0.5, 0, 0)))
+
+func _bus() -> void:
+	var gy := ground_y(BUS_AT.x, BUS_AT.z)
+	var root := Node3D.new()
+	root.position = Vector3(BUS_AT.x, gy, BUS_AT.z)
+	root.rotation.y = CV_YAW
+	_veh.add_child(root)
+	_veh_root = root
+	var hw := BUS_HW
+	var c := GPUParticlesCollisionBox3D.new()
+	c.size = Vector3(BUS_FRONT - BUS_BACK + 0.1, BUS_ROOF + 0.05, hw * 2.0 + 0.1)
+	c.position = Vector3((BUS_FRONT + BUS_BACK) * 0.5, c.size.y * 0.5, 0)
+	root.add_child(c)
+	root.add_child(MeshLib.mi(MeshLib.prop("bus_body"), _bus_mat()))
+	var chrome := MeshLib.tex("metal", Color(0.8, 0.81, 0.82), 3.0, 0.55, 0.9)
+	var alu := MeshLib.tex("metal", Color(0.72, 0.73, 0.72), 2.0, 1.25, 0.55)
+	var dark := MeshLib.tex("paint", Color(0.07, 0.08, 0.08), 1.5, 0.9, 0.2)
+	var rubber := MeshLib.tex("rubber", Color(0.06, 0.06, 0.06), 2.0)
+	var see := _see_glass()
+	var cream := MeshLib.tex("paint", Color(0.9, 0.86, 0.74), 1.0, 1.0, 0.15)
+	var red_lens := MeshLib.std(Color(0.6, 0.05, 0.03), 0.3, 0.0, Color(0.7, 0.05, 0.02), 0.6)
+	var amber := MeshLib.std(Color(1.0, 0.55, 0.1), 0.3, 0.0, Color(1.0, 0.45, 0.05), 0.4)
+	var lamp_glass := MeshLib.std(Color(1.0, 0.96, 0.85), 0.15, 0.0, Color(1.0, 0.9, 0.7), 0.8)
+	# --- glass in rubber, all round
+	var wy := (BUS_WIN_Y.x + BUS_WIN_Y.y) * 0.5
+	var wh := BUS_WIN_Y.y - BUS_WIN_Y.x
+	for w in BUS_FAR_WINS:
+		var cx := (float(w[0]) + float(w[1])) * 0.5
+		var ww := float(w[1]) - float(w[0])
+		root.add_child(MeshLib.box(Vector3(ww, wh, 0.012), see, Vector3(cx, wy, -hw + 0.02)))
+		_bus_frame(root, Vector3(cx, wy, -hw - 0.005), ww, wh, false, rubber)
+		# a drip rail over each
+		root.add_child(MeshLib.box(Vector3(ww + 0.12, 0.02, 0.03), alu, Vector3(cx, BUS_WIN_Y.y + 0.07, -hw - 0.02)))
+	for w in BUS_YARD_WINS:
+		var cx := (float(w[0]) + float(w[1])) * 0.5
+		var ww := float(w[1]) - float(w[0])
+		root.add_child(MeshLib.box(Vector3(ww, wh, 0.012), see, Vector3(cx, wy, hw - 0.02)))
+		_bus_frame(root, Vector3(cx, wy, hw + 0.005), ww, wh, false, rubber)
+		root.add_child(MeshLib.box(Vector3(ww + 0.12, 0.02, 0.03), alu, Vector3(cx, BUS_WIN_Y.y + 0.07, hw + 0.02)))
+	# the windscreen, in two halves on a pillar, raked back like the front
+	var rake := atan2(0.16, 1.3)
+	var ws := Node3D.new()
+	ws.position = Vector3(BUS_FRONT - 0.1, 1.98, 0)
+	ws.rotation.z = rake
+	root.add_child(ws)
+	ws.add_child(MeshLib.box(Vector3(0.014, 1.16, 2.1), see, Vector3(0.02, 0, 0)))
+	_bus_frame(ws, Vector3(0.045, 0, 0), 2.1, 1.16, true, rubber)
+	ws.add_child(MeshLib.box(Vector3(0.04, 1.18, 0.05), rubber, Vector3(0.05, 0, 0)))
+	# wipers, parked on the bottom rubber
+	for s: float in [-1.0, 1.0]:
+		ws.add_child(MeshLib.box(Vector3(0.025, 0.02, 0.78), dark, Vector3(0.08, -0.52, s * 0.5 - 0.1), Vector3(0.05, 0, 0)))
+		ws.add_child(MeshLib.cyl(0.02, 0.02, 0.05, dark, Vector3(0.08, -0.55, s * 0.5 + 0.3), Vector3(0, 0, PI / 2), 8))
+	# the back window
+	root.add_child(MeshLib.box(Vector3(0.012, 0.64, 1.68), see, Vector3(BUS_BACK + 0.03, 2.28, 0)))
+	_bus_frame(root, Vector3(BUS_BACK - 0.005, 2.28, 0), 1.68, 0.64, true, rubber)
+	# --- the destination box over the windscreen: lit, and it says where this bus goes now
+	root.add_child(MeshLib.box(Vector3(0.05, 0.24, 1.6), dark, Vector3(BUS_FRONT - 0.165, 2.75, 0)))
+	root.add_child(MeshLib.box(Vector3(0.02, 0.19, 1.52), MeshLib.std(Color(0.1, 0.09, 0.06), 0.3, 0.0, Color(1.0, 0.7, 0.3), 0.25), Vector3(BUS_FRONT - 0.135, 2.75, 0)))
+	var dest := _bus_label("CSIGABUSZ", 64, Color(1.0, 0.78, 0.35))
+	dest.position = Vector3(BUS_FRONT - 0.12, 2.75, 0)
+	dest.rotation.y = PI / 2
+	dest.shaded = false
+	root.add_child(dest)
+	# --- the face: a chrome grille, four round lamps, indicators, a bumper with the number plate
+	var face_x := BUS_FRONT + 0.005
+	for i in 5:
+		root.add_child(MeshLib.box(Vector3(0.03, 0.025, 1.0), chrome, Vector3(face_x, 0.72 + i * 0.065, 0)))
+	root.add_child(MeshLib.box(Vector3(0.02, 0.34, 1.04), dark, Vector3(face_x - 0.01, 0.85, 0)))
+	for s: float in [-1.0, 1.0]:
+		for k in 2:
+			var lz := s * (0.8 + k * 0.19)
+			root.add_child(MeshLib.cyl(0.085, 0.085, 0.05, chrome, Vector3(face_x + 0.005, 0.86, lz), Vector3(0, 0, PI / 2), 18))
+			root.add_child(MeshLib.cyl(0.07, 0.07, 0.03, lamp_glass, Vector3(face_x + 0.025, 0.86, lz), Vector3(0, 0, PI / 2), 18))
+		root.add_child(MeshLib.rbox(Vector3(0.04, 0.07, 0.14), 0.02, amber, Vector3(face_x + 0.01, 0.66, s * 0.86)))
+		# the mirrors on long arms, out ahead of the windscreen corners
+		var arm0 := Vector3(BUS_FRONT - 0.35, 2.45, s * (hw + 0.02))
+		var arm1 := Vector3(BUS_FRONT + 0.28, 2.3, s * (hw + 0.3))
+		var am := (arm0 + arm1) * 0.5
+		var arm := MeshLib.cyl(0.016, 0.016, arm0.distance_to(arm1), chrome, am)
+		arm.basis = Basis(Quaternion(Vector3.UP, (arm1 - arm0).normalized()))
+		root.add_child(arm)
+		root.add_child(MeshLib.cyl(0.016, 0.016, 0.42, chrome, arm1 + Vector3(0, -0.2, 0), Vector3.ZERO, 8))
+		root.add_child(MeshLib.rbox(Vector3(0.05, 0.3, 0.18), 0.03, dark, arm1 + Vector3(0.0, -0.38, 0)))
+		root.add_child(MeshLib.box(Vector3(0.012, 0.26, 0.15), MeshLib.std(Color(0.5, 0.55, 0.58), 0.05, 0.9), arm1 + Vector3(-0.03, -0.38, 0)))
+	# bumpers front and back: a chrome bar over a dark one
+	for e: float in [1.0, -1.0]:
+		var bx := (BUS_FRONT + 0.06) if e > 0.0 else (BUS_BACK - 0.06)
+		root.add_child(MeshLib.rbox(Vector3(0.1, 0.16, hw * 2.0 + 0.04), 0.04, dark, Vector3(bx, 0.5, 0)))
+		root.add_child(MeshLib.rbox(Vector3(0.06, 0.06, hw * 2.0), 0.025, chrome, Vector3(bx + e * 0.04, 0.53, 0)))
+		root.add_child(MeshLib.box(Vector3(0.012, 0.11, 0.52), MeshLib.tex("paint", Color(0.94, 0.94, 0.9), 3.0), Vector3(bx + e * 0.055, 0.44, 0)))
+		var plate := _bus_label("CSG-108", 40, Color(0.05, 0.05, 0.05))
+		plate.pixel_size = 0.0018
+		plate.position = Vector3(bx + e * 0.063, 0.44, 0)
+		plate.rotation.y = PI / 2 if e > 0.0 else -PI / 2
+		root.add_child(plate)
+	# the back: tall tail lamps, the engine's louvres, a ladder to the roof, the exhaust
+	for s: float in [-1.0, 1.0]:
+		root.add_child(MeshLib.rbox(Vector3(0.04, 0.34, 0.14), 0.03, red_lens, Vector3(BUS_BACK - 0.01, 1.05, s * (hw - 0.14))))
+		root.add_child(MeshLib.rbox(Vector3(0.04, 0.1, 0.14), 0.02, amber, Vector3(BUS_BACK - 0.01, 0.8, s * (hw - 0.14))))
+	for i in 7:
+		root.add_child(MeshLib.box(Vector3(0.03, 0.03, 1.1), dark, Vector3(BUS_BACK - 0.012, 0.72 + i * 0.07, 0.25)))
+	for s: float in [-1.0, 1.0]:
+		root.add_child(MeshLib.cyl(0.018, 0.018, 2.3, chrome, Vector3(BUS_BACK - 0.08, 1.95, -0.55 + s * 0.2), Vector3.ZERO, 8))
+	for i in 8:
+		root.add_child(MeshLib.cyl(0.013, 0.013, 0.4, chrome, Vector3(BUS_BACK - 0.08, 1.0 + i * 0.27, -0.55), Vector3(PI / 2, 0, 0), 6))
+	root.add_child(MeshLib.cyl(0.045, 0.045, 0.3, MeshLib.tex("metal", Color(0.3, 0.27, 0.24), 3.0, 0.8, 0.6), Vector3(BUS_BACK + 0.1, 0.3, -hw + 0.3), Vector3(0, 0, PI / 2), 10))
+	# --- a chrome belt down both sides, gutters along the roof, marker lights along the skirt
+	for s: float in [-1.0, 1.0]:
+		root.add_child(MeshLib.box(Vector3(BUS_FRONT - BUS_BACK - 0.3, 0.035, 0.02), chrome, Vector3((BUS_FRONT + BUS_BACK) * 0.5, 1.34, s * (hw + 0.008))))
+		root.add_child(MeshLib.box(Vector3(BUS_FRONT - BUS_BACK - 0.8, 0.03, 0.03), alu, Vector3((BUS_FRONT + BUS_BACK) * 0.5 - 0.1, BUS_ROOF - 0.1, s * (hw + 0.012))))
+		for k in 4:
+			root.add_child(MeshLib.rbox(Vector3(0.09, 0.05, 0.03), 0.015, amber, Vector3(-2.9 + k * 1.95, 0.5, s * (hw + 0.01))))
+	# --- wheels: one tyre a side at the front, twins at the back, mud flaps behind each
+	var rim_col := Color(0.82, 0.8, 0.74)
+	for ax in BUS_AXLES:
+		var x := float(ax)
+		var twin := x < 0.0
+		for s: float in [-1.0, 1.0]:
+			if twin:
+				MeshLib.wheel(root, Vector3(x, BUS_WHEEL_Y, s * (hw - 0.14)), s, 1.75, 0.95, rim_col)
+				MeshLib.wheel(root, Vector3(x, BUS_WHEEL_Y, s * (hw - 0.44)), s, 1.75, 0.95, rim_col)
+			else:
+				MeshLib.wheel(root, Vector3(x, BUS_WHEEL_Y, s * (hw - 0.17)), s, 1.75, 1.0, rim_col)
+			# the dark well behind the wheel, so the arch doesn't show into the bus
+			root.add_child(MeshLib.box(Vector3(1.32, 0.03, 0.62), dark, Vector3(x, 1.16, s * (hw - 0.33))))
+			root.add_child(MeshLib.box(Vector3(1.32, 0.74, 0.03), dark, Vector3(x, 0.79, s * (hw - 0.66))))
+			for e: float in [-1.0, 1.0]:
+				root.add_child(MeshLib.box(Vector3(0.03, 0.74, 0.62), dark, Vector3(x + e * 0.66, 0.79, s * (hw - 0.33))))
+			root.add_child(MeshLib.box(Vector3(0.02, 0.3, 0.34), rubber, Vector3(x - 0.72, 0.28, s * (hw - 0.2))))
+	# --- the folding door, folded open against the front post
+	var dw := BUS_DOOR.y - BUS_DOOR.x
+	for k in 2:
+		var leaf := Node3D.new()
+		leaf.position = Vector3(BUS_DOOR.y - 0.03 - k * 0.07, 0, hw + 0.02 + k * 0.03)
+		leaf.rotation.y = -PI / 2 + 0.1 + k * 0.12
+		root.add_child(leaf)
+		var lw := dw * 0.5 - 0.02
+		leaf.add_child(MeshLib.box(Vector3(lw, 1.95, 0.03), alu, Vector3(-lw * 0.5, BUS_FLOOR + 1.0, 0)))
+		leaf.add_child(MeshLib.box(Vector3(lw - 0.1, 1.5, 0.036), see, Vector3(-lw * 0.5, BUS_FLOOR + 1.12, 0)))
+		leaf.add_child(MeshLib.box(Vector3(lw - 0.06, 0.05, 0.04), rubber, Vector3(-lw * 0.5, BUS_FLOOR + 0.33, 0)))
+	_bus_frame(root, Vector3((BUS_DOOR.x + BUS_DOOR.y) * 0.5, (0.55 + BUS_DOOR_TOP) * 0.5, hw + 0.005), dw, BUS_DOOR_TOP - 0.55, false, rubber)
+	# a step box in front of the door, a doormat, the porch lamp
+	var dcx := (BUS_DOOR.x + BUS_DOOR.y) * 0.5
+	var tread := _plank_mat(Color(0.42, 0.32, 0.22))
+	root.add_child(MeshLib.box(Vector3(0.86, 0.3, 0.42), tread, Vector3(dcx, 0.15, hw + 0.24)))
+	root.add_child(MeshLib.box(Vector3(0.6, 0.012, 0.42), MeshLib.tex("fabric", Color(0.42, 0.3, 0.16), 3.0), Vector3(dcx, 0.006, hw + 0.75)))
+	root.add_child(MeshLib.box(Vector3(dw - 0.04, 0.05, hw * 0.0 + 0.3), rubber, Vector3(dcx, 0.6, hw - 0.12)))
+	root.add_child(MeshLib.rbox(Vector3(0.2, 0.09, 0.07), 0.02, dark, Vector3(dcx, BUS_DOOR_TOP + 0.14, hw + 0.035)))
+	root.add_child(MeshLib.rbox(Vector3(0.17, 0.065, 0.03), 0.015, MeshLib.std(Color(1.0, 0.92, 0.75), 0.4, 0.0, Color(1.0, 0.78, 0.45), 3.0), Vector3(dcx, BUS_DOOR_TOP + 0.14, hw + 0.075)))
+	var porch := OmniLight3D.new()
+	porch.position = Vector3(dcx, BUS_DOOR_TOP + 0.05, hw + 0.4)
+	porch.light_color = Color(1.0, 0.78, 0.5)
+	porch.light_energy = 0.8
+	porch.omni_range = 3.5
+	porch.omni_attenuation = 1.6
+	root.add_child(porch)
+	for k in 2:
+		_potted(root, Vector3(BUS_DOOR.x - 0.35 - k * 0.5, 0.0, hw + 0.32), 1.0, k * 2.1, true)
+	# --- the serving hatch: a trim round it, the flap propped up as an awning with lights on its edge
+	var hx0 := BUS_HATCH.x
+	var hx1 := BUS_HATCH.y
+	var hcx := (hx0 + hx1) * 0.5
+	var hl := hx1 - hx0
+	for y in [BUS_HATCH_Y.x, BUS_HATCH_Y.y]:
+		root.add_child(MeshLib.box(Vector3(hl + 0.08, 0.04, 0.03), alu, Vector3(hcx, y, hw + 0.01)))
+	for x in [hx0, hx1]:
+		root.add_child(MeshLib.box(Vector3(0.04, BUS_HATCH_Y.y - BUS_HATCH_Y.x + 0.04, 0.03), alu, Vector3(x, (BUS_HATCH_Y.x + BUS_HATCH_Y.y) * 0.5, hw + 0.01)))
+	# the outside ledge under it, where the snails are shown off
+	root.add_child(MeshLib.box(Vector3(hl + 0.1, 0.045, 0.24), MeshLib.tex("wood_fine", Color(0.55, 0.42, 0.28)), Vector3(hcx, BUS_HATCH_Y.x - 0.03, hw + 0.12)))
+	for x in [hx0 + 0.3, hcx, hx1 - 0.3]:
+		root.add_child(MeshLib.box(Vector3(0.03, 0.22, 0.03), alu, Vector3(x, BUS_HATCH_Y.x - 0.15, hw + 0.12), Vector3(0.75, 0, 0)))
+	var flap := Node3D.new()
+	flap.position = Vector3(hcx, BUS_HATCH_Y.y + 0.02, hw + 0.02)
+	flap.rotation.x = -1.25
+	root.add_child(flap)
+	var flap_h := BUS_HATCH_Y.y - BUS_HATCH_Y.x + 0.06
+	# striped canvas on the underside, the body's paint on top
+	flap.add_child(MeshLib.box(Vector3(hl + 0.06, flap_h, 0.035), cream, Vector3(0, -flap_h * 0.5, 0)))
+	var stripe_a := MeshLib.tex("fabric", Color(0.86, 0.42, 0.14), 4.0)
+	var stripe_b := MeshLib.tex("fabric", Color(0.93, 0.89, 0.8), 4.0)
+	var n_str := 9
+	for i in n_str:
+		var sx := -hl * 0.5 + (i + 0.5) * hl / n_str
+		flap.add_child(MeshLib.box(Vector3(hl / n_str, flap_h - 0.04, 0.01), stripe_a if i % 2 == 0 else stripe_b, Vector3(sx, -flap_h * 0.5, 0.024)))
+	# a scalloped valance hanging from the edge
+	for i in 18:
+		var vx := -hl * 0.5 + (i + 0.5) * hl / 18.0
+		var tab := MeshLib.cyl(hl / 36.0, hl / 36.0, 0.012, stripe_a if (i >> 1) % 2 == 0 else stripe_b, Vector3(vx, -flap_h - 0.02, 0.0), Vector3(PI / 2, 0, 0), 12)
+		flap.add_child(tab)
+	flap.add_child(MeshLib.box(Vector3(hl + 0.07, 0.05, 0.045), alu, Vector3(0, -flap_h, 0)))
+	var tip := Vector3(0, -flap_h * cos(1.25), flap_h * sin(1.25))
+	for x in [hx0 + 0.2, hcx, hx1 - 0.2]:
+		var top := Vector3(x, BUS_HATCH_Y.y + 0.02, hw + 0.02) + tip + Vector3(0, -0.02, -0.03)
+		var foot := Vector3(x, BUS_HATCH_Y.x - 0.3, hw + 0.03)
+		var strut := MeshLib.cyl(0.016, 0.016, top.distance_to(foot), alu, (top + foot) * 0.5, Vector3(atan2(top.z - foot.z, top.y - foot.y), 0, 0), 6)
+		root.add_child(strut)
+	var bead := MeshLib.std(Color(1, 0.85, 0.6), 0.3, 0.0, Color(1.0, 0.72, 0.38), 5.0)
+	var edge_y := BUS_HATCH_Y.y + 0.02 + tip.y - 0.08
+	var edge_z := hw + 0.02 + tip.z
+	for i in 24:
+		var t := float(i) / 23.0
+		var bx := lerpf(hx0 + 0.05, hx1 - 0.05, t)
+		root.add_child(MeshLib.sphere(0.022, bead, Vector3(bx, edge_y - 0.08 * sin(fmod(t * 4.0, 1.0) * PI), edge_z), 8))
+	var glow := OmniLight3D.new()
+	glow.position = Vector3(hcx, BUS_HATCH_Y.y - 0.1, hw + 0.7)
+	glow.light_color = Color(1.0, 0.75, 0.45)
+	glow.light_energy = 0.6
+	glow.omni_range = 3.5
+	root.add_child(glow)
+	# --- signwriting: the name down the far side, a painted snail on the back
+	var far_name := _bus_label("Csigabusz", 150, Color(0.95, 0.9, 0.78))
+	far_name.position = Vector3(0.3, 0.98, -hw - 0.012)
+	far_name.rotation.y = PI
+	far_name.outline_size = 14
+	far_name.outline_modulate = Color(0.45, 0.17, 0.08)
+	root.add_child(far_name)
+	var far_sub := _bus_label("· csigaszedők bázisa ·", 56, Color(0.95, 0.9, 0.78))
+	far_sub.position = Vector3(0.3, 0.68, -hw - 0.012)
+	far_sub.rotation.y = PI
+	root.add_child(far_sub)
+	var near_name := _bus_label("Csigabusz", 110, Color(0.95, 0.9, 0.78))
+	near_name.position = Vector3(-0.6, 0.95, hw + 0.012)
+	near_name.outline_size = 12
+	near_name.outline_modulate = Color(0.45, 0.17, 0.08)
+	root.add_child(near_name)
+	_painted_snail(root, Vector3(BUS_BACK - 0.012, 1.52, 0.55), -PI / 2, 0.28)
+	_painted_snail(root, Vector3(-1.3, 0.95, -hw - 0.012), PI, 0.26)
+	# --- the roof: a rack with crates and a folded ladder, a vent, and the mascot
+	var rack := MeshLib.tex("metal", Color(0.25, 0.25, 0.24), 2.0, 0.8, 0.6)
+	for s: float in [-1.0, 1.0]:
+		root.add_child(MeshLib.box(Vector3(3.6, 0.04, 0.04), rack, Vector3(-1.7, BUS_ROOF + 0.15, s * 0.95)))
+		for k in 5:
+			root.add_child(MeshLib.box(Vector3(0.04, 0.15, 0.04), rack, Vector3(-3.4 + k * 0.85, BUS_ROOF + 0.075, s * 0.95)))
+	for k in 5:
+		root.add_child(MeshLib.box(Vector3(0.035, 0.035, 1.9), rack, Vector3(-3.4 + k * 0.85, BUS_ROOF + 0.15, 0)))
+	var crate := MeshLib.tex("paint", Color(0.2, 0.42, 0.22), 2.0, 0.8, 0.1)
+	for i in 3:
+		root.add_child(MeshLib.box(Vector3(0.55, 0.3, 0.38), crate, Vector3(-3.0 + i * 0.6, BUS_ROOF + 0.32, -0.45 + (i % 2) * 0.1), Vector3(0, 0.08 * i, 0)))
+	root.add_child(MeshLib.box(Vector3(1.6, 0.05, 0.42), MeshLib.tex("wood_fine", Color(0.62, 0.5, 0.34)), Vector3(-1.6, BUS_ROOF + 0.2, 0.45)))
+	for i in 6:
+		root.add_child(MeshLib.box(Vector3(0.03, 0.06, 0.42), MeshLib.tex("wood_fine", Color(0.55, 0.42, 0.28)), Vector3(-2.3 + i * 0.28, BUS_ROOF + 0.23, 0.45)))
+	root.add_child(MeshLib.rbox(Vector3(0.6, 0.12, 0.6), 0.04, MeshLib.tex("paint", Color(0.85, 0.85, 0.8), 1.5), Vector3(1.2, BUS_ROOF + 0.05, 0)))
+	_bus_mascot(root, Vector3(2.0, BUS_ROOF + 0.02, 0))
+	# road dirt round the arches and along the skirt
+	for ax in BUS_AXLES:
+		for s: float in [-1.0, 1.0]:
+			root.add_child(TeamCar.mud_decal(Vector3(float(ax) - 0.55 * s * 0.0 - 0.75, 0.62, s * (hw + 0.02)), Vector3(0.9, 0.42, 0.08), 21 + int(float(ax) * 3.0 + s)))
+	root.add_child(TeamCar.mud_decal(Vector3(BUS_BACK - 0.03, 0.75, 0), Vector3(0.12, 0.6, 2.2), 27, true))
+	_bus_inside(root)
+	_bus_yard(root)
+	# walls to bump into, with the doorway open; the step box; the mirrors and the bumpers
+	var ln := BUS_FRONT - BUS_BACK
+	var mx := (BUS_FRONT + BUS_BACK) * 0.5
+	_bus_solid(Vector3(ln, 3.0, 0.12), Vector3(mx, 1.5, -hw + 0.04))
+	_bus_solid(Vector3(0.14, 3.0, hw * 2.0), Vector3(BUS_FRONT - 0.12, 1.5, 0))
+	_bus_solid(Vector3(0.14, 3.0, hw * 2.0), Vector3(BUS_BACK + 0.05, 1.5, 0))
+	_bus_solid(Vector3(BUS_DOOR.x - BUS_BACK, 3.0, 0.12), Vector3((BUS_DOOR.x + BUS_BACK) * 0.5, 1.5, hw - 0.04))
+	_bus_solid(Vector3(BUS_FRONT - BUS_DOOR.y, 3.0, 0.12), Vector3((BUS_FRONT + BUS_DOOR.y) * 0.5, 1.5, hw - 0.04))
+	_bus_solid(Vector3(0.3, 1.0, hw * 2.0 + 0.1), Vector3(BUS_FRONT + 0.1, 0.5, 0))
+	_bus_solid(Vector3(0.3, 1.0, hw * 2.0 + 0.1), Vector3(BUS_BACK - 0.1, 0.5, 0))
+	interactables.append({"id": "tanks", "pos": _bus_world(Vector3(hcx, BUS_COUNTER_Y + 0.25, BUS_COUNTER_Z - 0.05)), "r": 1.2, "prompt": "use_tanks", "tab": "tanks"})
+
+func _bus_label(text: String, size: int, col: Color) -> Label3D:
+	var l := Label3D.new()
+	l.text = text
+	l.font = load("res://assets/fonts/Fredoka.ttf")
+	l.font_size = size
+	l.pixel_size = 0.0022
+	l.modulate = col
+	l.outline_size = 0
+	l.shaded = true
+	l.double_sided = false
+	return l
+
+## A snail painted by hand: a spiral of shell on a soft body, as flat strips on the side.
+func _painted_snail(root: Node3D, at: Vector3, yaw: float, s: float) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var shell := Color(0.86, 0.45, 0.16)
+	var line := Color(0.45, 0.17, 0.08)
+	var body := Color(0.93, 0.86, 0.66)
+	# the body: a long rounded blob along the bottom, the head up at the front with two stalks
+	var pts: Array = []
+	for i in 25:
+		var a := PI + PI * float(i) / 24.0
+		pts.append(Vector2(cos(a) * 1.35, -0.55 + sin(a) * 0.22 * -1.0))
+	_flat_poly(st, pts, body)
+	# the shell: filled disc, then the spiral drawn over it
+	var disc: Array = []
+	for i in 32:
+		var a := TAU * float(i) / 32.0
+		disc.append(Vector2(-0.15 + cos(a) * 0.62, 0.1 + sin(a) * 0.62))
+	_flat_poly(st, disc, shell, 0.002)
+	var prev := Vector2(-0.15, 0.1)
+	for i in range(1, 90):
+		var a := float(i) * 0.2
+		var r := 0.58 * float(i) / 89.0
+		var p := Vector2(-0.15 + cos(a) * r, 0.1 + sin(a) * r)
+		_flat_line(st, prev, p, 0.035, line, 0.004)
+		prev = p
+	for k in 2:
+		var b := Vector2(1.0 + k * 0.12, -0.5)
+		var e := Vector2(1.15 + k * 0.22, 0.05)
+		_flat_line(st, b, e, 0.05, body, 0.001)
+		var dot: Array = []
+		for i in 12:
+			var a := TAU * float(i) / 12.0
+			dot.append(e + Vector2(cos(a), sin(a)) * 0.07)
+		_flat_poly(st, dot, line, 0.003)
+	var m := MeshLib.mi(st.commit(), MeshLib.vc(0.6, 0.0, true), at, Vector3(0, yaw, 0), false)
+	m.scale = Vector3.ONE * s
+	root.add_child(m)
+
+## A filled outline in the x-y plane, facing +z, a hair proud of the paint.
+func _flat_poly(st: SurfaceTool, pts: Array, col: Color, z := 0.0) -> void:
+	var c := Vector2.ZERO
+	for p in pts:
+		c += p
+	c /= float(pts.size())
+	for i in pts.size():
+		var a: Vector2 = pts[i]
+		var b: Vector2 = pts[(i + 1) % pts.size()]
+		for q in [c, a, b]:
+			st.set_normal(Vector3(0, 0, 1))
+			st.set_color(col)
+			st.add_vertex(Vector3(q.x, q.y, z))
+
+func _flat_line(st: SurfaceTool, a: Vector2, b: Vector2, w: float, col: Color, z := 0.0) -> void:
+	var d := (b - a).normalized()
+	var n := Vector2(-d.y, d.x) * w * 0.5
+	var q := [a - n, b - n, b + n, a + n]
+	for k in [0, 1, 2, 0, 2, 3]:
+		var p: Vector2 = q[k]
+		st.set_normal(Vector3(0, 0, 1))
+		st.set_color(col)
+		st.add_vertex(Vector3(p.x, p.y, z))
+
+## Inside the bus: a plank floor and a runner, panelled walls, the driver's corner with its wheel
+## and dashboard, the long counter under the hatch, a little kitchen by the door, a dinette with
+## the notebook on the table, a shelf, a wardrobe, and grandad's bed across the back.
+func _bus_inside(root: Node3D) -> void:
+	var hw := BUS_HW
+	var ft := BUS_FLOOR + 0.02
+	var zi := hw - 0.06
+	var ceil_y := BUS_ROOF - 0.08
+	var panel := _panel_mat(Color(0.5, 0.39, 0.27))
+	var trim := MeshLib.tex_in("wood_fine", Color(0.36, 0.26, 0.17), 1.5)
+	var top_wood := MeshLib.tex_in("wood_fine", Color(0.6, 0.46, 0.3))
+	var cream := MeshLib.tex_in("paint", Color(0.88, 0.85, 0.76), 1.5)
+	var mint := MeshLib.tex_in("paint", Color(0.36, 0.58, 0.53), 1.5)
+	var rust := MeshLib.tex_in("paint", Color(0.72, 0.33, 0.14), 1.5)
+	var metal := MeshLib.tex_in("metal", Color(0.62, 0.63, 0.62), 3.0, 0.6, 0.8)
+	var chrome := MeshLib.tex_in("metal", Color(0.8, 0.81, 0.82), 3.0, 0.5, 0.9)
+	var black := MeshLib.tex_in("paint", Color(0.05, 0.05, 0.05), 2.0)
+	var leather := MeshLib.tex_in("fabric", Color(0.42, 0.2, 0.12), 4.0, 0.7)
+	var x0 := BUS_BACK + 0.06
+	var x1 := BUS_FRONT - 0.12
+	# the floor: boards, and a woven runner down the aisle
+	root.add_child(MeshLib.grain(MeshLib.box(Vector3(x1 - x0, 0.04, zi * 2.0), MeshLib.tex_in("wood_planks", Color(0.62, 0.48, 0.33), 1.2), Vector3((x0 + x1) * 0.5, BUS_FLOOR, 0)), 0))
+	root.add_child(MeshLib.box(Vector3(5.6, 0.012, 0.7), MeshLib.tex_in("fabric", Color(0.62, 0.22, 0.14), 3.0), Vector3(0.05, ft + 0.006, 0.12)))
+	for e: float in [-1.0, 1.0]:
+		root.add_child(MeshLib.box(Vector3(5.6, 0.013, 0.05), MeshLib.tex_in("fabric", Color(0.9, 0.82, 0.55), 3.0), Vector3(0.05, ft + 0.007, 0.12 + e * 0.3)))
+	# the ceiling, two long lamps and a roof hatch
+	root.add_child(MeshLib.box(Vector3(x1 - x0 - 0.3, 0.03, zi * 2.0 - 0.2), cream, Vector3((x0 + x1) * 0.5 - 0.1, ceil_y, 0)))
+	var tube := MeshLib.std(Color(1.0, 0.95, 0.85), 0.3, 0.0, Color(1.0, 0.85, 0.6), 2.2)
+	for lx: float in [-1.6, 1.3]:
+		root.add_child(MeshLib.rbox(Vector3(1.0, 0.05, 0.16), 0.02, tube, Vector3(lx, ceil_y - 0.03, 0.1)))
+		var l := OmniLight3D.new()
+		l.position = Vector3(lx, ceil_y - 0.25, 0.1)
+		l.light_color = Color(1.0, 0.8, 0.56)
+		l.light_energy = 0.9
+		l.omni_range = 4.2
+		l.omni_attenuation = 1.3
+		root.add_child(l)
+	root.add_child(MeshLib.box(Vector3(0.56, 0.05, 0.56), trim, Vector3(1.2, ceil_y - 0.02, 0)))
+	# panelled walls: under and over the windows, and the posts between them
+	_bus_wall(root, -zi, BUS_FAR_WINS, [], panel, trim)
+	_bus_wall(root, zi, BUS_YARD_WINS, [[BUS_HATCH.x, BUS_HATCH.y, BUS_HATCH_Y.x, BUS_HATCH_Y.y], [BUS_DOOR.x, BUS_DOOR.y, ft, BUS_DOOR_TOP]], panel, trim)
+	# the back wall round its window
+	var bx := BUS_BACK + 0.06
+	root.add_child(MeshLib.grain(MeshLib.box(Vector3(0.03, 1.32, zi * 2.0), panel, Vector3(bx, ft + 0.66, 0)), 1))
+	root.add_child(MeshLib.grain(MeshLib.box(Vector3(0.03, ceil_y - 2.62, zi * 2.0), panel, Vector3(bx, (ceil_y + 2.62) * 0.5, 0)), 1))
+	for e: float in [-1.0, 1.0]:
+		root.add_child(MeshLib.grain(MeshLib.box(Vector3(0.03, 0.7, zi - 0.86), panel, Vector3(bx, 2.28, e * (zi + 0.86) * 0.5)), 1))
+	# fairy lights along both eaves
+	var bead := MeshLib.std(Color(1, 0.85, 0.6), 0.3, 0.0, Color(1.0, 0.72, 0.38), 4.0)
+	for s: float in [-1.0, 1.0]:
+		for i in 30:
+			var t := float(i) / 29.0
+			var lx := lerpf(BUS_BACK + 0.4, BUS_FRONT - 1.2, t)
+			root.add_child(MeshLib.sphere(0.018, bead, Vector3(lx, ceil_y - 0.05 - 0.05 * sin(fmod(t * 7.0, 1.0) * PI), s * (zi - 0.06)), 6))
+	# --- the driver's corner (left, the far side): seat, wheel, dashboard with dials
+	var seat_x := 3.4
+	var seat_z := -0.62
+	root.add_child(MeshLib.box(Vector3(0.36, 0.36, 0.36), black, Vector3(seat_x, ft + 0.18, seat_z)))
+	root.add_child(MeshLib.rbox(Vector3(0.5, 0.12, 0.5), 0.05, leather, Vector3(seat_x, ft + 0.42, seat_z)))
+	root.add_child(MeshLib.rbox(Vector3(0.12, 0.62, 0.5), 0.05, leather, Vector3(seat_x - 0.26, ft + 0.78, seat_z), Vector3(0, 0, -0.12)))
+	root.add_child(MeshLib.rbox(Vector3(0.1, 0.16, 0.3), 0.04, leather, Vector3(seat_x - 0.32, ft + 1.17, seat_z), Vector3(0, 0, -0.12)))
+	var dash_x := 3.98
+	root.add_child(MeshLib.rbox(Vector3(0.36, 0.42, zi * 2.0), 0.06, MeshLib.tex_in("paint", Color(0.16, 0.16, 0.15), 2.0), Vector3(dash_x, ft + 0.58, 0)))
+	root.add_child(MeshLib.rbox(Vector3(0.5, 0.06, zi * 2.0), 0.03, black, Vector3(dash_x - 0.04, ft + 0.82, 0)))
+	var dial := MeshLib.std(Color(0.9, 0.88, 0.8), 0.4, 0.0, Color(0.9, 0.75, 0.45), 0.4)
+	for i in 3:
+		var dz := seat_z - 0.18 + i * 0.18
+		root.add_child(MeshLib.cyl(0.06, 0.06, 0.02, chrome, Vector3(dash_x - 0.19, ft + 0.72, dz), Vector3(0, 0, PI / 2 - 0.5), 16))
+		root.add_child(MeshLib.cyl(0.05, 0.05, 0.022, dial, Vector3(dash_x - 0.195, ft + 0.72, dz), Vector3(0, 0, PI / 2 - 0.5), 16))
+	# the big thin wheel on its column
+	var wheel := TorusMesh.new()
+	wheel.inner_radius = 0.2
+	wheel.outer_radius = 0.225
+	wheel.rings = 32
+	wheel.ring_segments = 8
+	var wh := MeshLib.mi(wheel, black, Vector3(3.68, ft + 0.92, seat_z), Vector3(0, 0, 0.95))
+	root.add_child(wh)
+	root.add_child(MeshLib.cyl(0.03, 0.03, 0.5, black, Vector3(3.82, ft + 0.75, seat_z), Vector3(0, 0, 0.95), 8))
+	for k in 3:
+		var sp := MeshLib.box(Vector3(0.02, 0.2, 0.025), black, Vector3(3.68, ft + 0.92, seat_z), Vector3(k * TAU / 3.0, 0, 0.95))
+		root.add_child(sp)
+	# a knitted snail on the dashboard, the gear stick, a cassette radio
+	_knit_snail(root, Vector3(dash_x - 0.08, ft + 0.86, 0.35), 0.4)
+	root.add_child(MeshLib.cyl(0.012, 0.012, 0.5, chrome, Vector3(3.55, ft + 0.25, -0.15), Vector3(0, 0, 0.3), 6))
+	root.add_child(MeshLib.sphere(0.04, black, Vector3(3.48, ft + 0.49, -0.15), 10))
+	root.add_child(MeshLib.box(Vector3(0.05, 0.08, 0.26), black, Vector3(dash_x - 0.18, ft + 0.6, 0.0)))
+	root.add_child(MeshLib.box(Vector3(0.01, 0.02, 0.1), dial, Vector3(dash_x - 0.21, ft + 0.62, 0.05)))
+	# a chrome rail and a low screen behind the driver
+	root.add_child(MeshLib.cyl(0.02, 0.02, 0.9, chrome, Vector3(3.0, ft + 0.95, -0.7), Vector3(PI / 2, 0, 0), 8))
+	root.add_child(MeshLib.box(Vector3(0.03, 0.8, 0.9), MeshLib.tex_in("wood_fine", Color(0.45, 0.33, 0.22)), Vector3(3.0, ft + 0.4, -0.7)))
+	# --- the counter under the hatch and the kitchen run, cupboards under them
+	var cz0 := 0.6
+	var cx0 := -2.82
+	var cx1 := 3.0
+	var ch := BUS_COUNTER_Y - ft
+	root.add_child(MeshLib.box(Vector3(cx1 - cx0, ch - 0.05, zi - cz0), cream, Vector3((cx0 + cx1) * 0.5, ft + (ch - 0.05) * 0.5, (cz0 + zi) * 0.5)))
+	root.add_child(MeshLib.box(Vector3(cx1 - cx0 + 0.04, 0.05, zi - cz0 + 0.05), top_wood, Vector3((cx0 + cx1) * 0.5, BUS_COUNTER_Y - 0.025, (cz0 + zi) * 0.5 - 0.02)))
+	var nd := int(round((cx1 - cx0) / 0.58))
+	for i in nd:
+		var door_x := cx0 + (i + 0.5) * (cx1 - cx0) / nd
+		root.add_child(MeshLib.box(Vector3((cx1 - cx0) / nd - 0.05, ch - 0.2, 0.02), mint, Vector3(door_x, ft + (ch - 0.05) * 0.5, cz0 - 0.01)))
+		root.add_child(MeshLib.cyl(0.018, 0.018, 0.03, chrome, Vector3(door_x + 0.18 * (1 if i % 2 == 0 else -1), ft + ch - 0.2, cz0 - 0.03), Vector3(PI / 2, 0, 0), 10))
+	_bus_solid(Vector3(cx1 - cx0, 1.6, zi - cz0 + 0.06), Vector3((cx0 + cx1) * 0.5, 0.8, (cz0 + zi) * 0.5))
+	# the kitchen: a basin and tap under the window, a two-ring stove, a kettle, pans on a rail
+	var kx := 2.35
+	root.add_child(MeshLib.box(Vector3(0.42, 0.02, 0.34), metal, Vector3(kx, BUS_COUNTER_Y + 0.002, 0.88)))
+	root.add_child(MeshLib.box(Vector3(0.36, 0.03, 0.28), MeshLib.std(Color(0.3, 0.32, 0.33), 0.2, 0.8), Vector3(kx, BUS_COUNTER_Y - 0.004, 0.88)))
+	root.add_child(MeshLib.cyl(0.012, 0.012, 0.22, chrome, Vector3(kx, BUS_COUNTER_Y + 0.11, 1.06), Vector3.ZERO, 8))
+	root.add_child(MeshLib.cyl(0.01, 0.01, 0.14, chrome, Vector3(kx, BUS_COUNTER_Y + 0.21, 1.0), Vector3(PI / 2, 0, 0), 8))
+	for k in 2:
+		root.add_child(MeshLib.cyl(0.09, 0.09, 0.015, black, Vector3(1.85 + k * 0.0, BUS_COUNTER_Y + 0.01, 0.75 + k * 0.3), Vector3.ZERO, 16))
+	var enamel_red := MeshLib.tex_in("paint", Color(0.85, 0.2, 0.12), 2.0, 0.4)
+	var kettle := MeshLib.cyl(0.06, 0.095, 0.15, enamel_red, Vector3(1.85, BUS_COUNTER_Y + 0.09, 0.75), Vector3.ZERO, 14)
+	root.add_child(kettle)
+	# its lid and knob, the spout towards the window and the handle over the top
+	var kt := Vector3(1.85, BUS_COUNTER_Y + 0.165, 0.75)
+	root.add_child(MeshLib.cyl(0.045, 0.06, 0.02, enamel_red, kt + Vector3(0, 0.005, 0), Vector3.ZERO, 14))
+	root.add_child(MeshLib.sphere(0.018, black, kt + Vector3(0, 0.03, 0)))
+	root.add_child(MeshLib.cyl(0.012, 0.02, 0.12, enamel_red, Vector3(1.85, BUS_COUNTER_Y + 0.12, 0.75 + 0.1), Vector3(0.9, 0, 0), 8))
+	for e: float in [-1.0, 1.0]:
+		root.add_child(MeshLib.cyl(0.007, 0.007, 0.09, black, kt + Vector3(e * 0.05, 0.04, -0.01), Vector3(0, 0, -e * 0.5), 6))
+	root.add_child(MeshLib.cyl(0.012, 0.012, 0.1, black, kt + Vector3(0, 0.08, -0.01), Vector3(0, 0, PI / 2), 8))
+	root.add_child(MeshLib.box(Vector3(1.1, 0.02, 0.02), chrome, Vector3(2.35, 2.62, zi - 0.05)))
+	for k in 3:
+		root.add_child(MeshLib.cyl(0.09 - k * 0.01, 0.09 - k * 0.01, 0.05, MeshLib.tex_in("metal", Color(0.75, 0.5, 0.3), 2.0, 0.5, 0.8), Vector3(1.95 + k * 0.38, 2.47, zi - 0.08), Vector3(PI / 2, 0, 0), 14))
+	# a lettuce, jars and a mug along the counter's back
+	var leaf := MeshLib.mi(_lettuce_mesh(), MeshLib.vc(0.6), Vector3(2.68, BUS_COUNTER_Y + 0.02, 0.74))
+	leaf.scale = Vector3.ONE * 0.9
+	root.add_child(leaf)
+	var jar := MeshLib.std(Color(0.75, 0.82, 0.8), 0.1)
+	for i in 3:
+		root.add_child(MeshLib.cyl(0.05, 0.05, 0.15, jar, Vector3(2.88, BUS_COUNTER_Y + 0.075, 1.07 - i * 0.12), Vector3.ZERO, 10))
+	# --- the dinette on the far side: two benches, the table, grandad's notebook on it
+	var tz := -0.82
+	var dx := -0.65
+	for e: float in [-1.0, 1.0]:
+		var bench_x := dx + e * 0.7
+		root.add_child(MeshLib.box(Vector3(0.5, 0.42, 0.72), panel, Vector3(bench_x, ft + 0.21, tz)))
+		root.add_child(MeshLib.rbox(Vector3(0.5, 0.1, 0.72), 0.04, rust, Vector3(bench_x, ft + 0.47, tz)))
+		root.add_child(MeshLib.rbox(Vector3(0.1, 0.5, 0.72), 0.04, rust, Vector3(bench_x + e * 0.22, ft + 0.8, tz)))
+	root.add_child(MeshLib.box(Vector3(0.86, 0.04, 0.68), top_wood, Vector3(dx, ft + 0.74, tz + 0.05)))
+	root.add_child(MeshLib.cyl(0.03, 0.03, 0.72, metal, Vector3(dx, ft + 0.36, tz + 0.2), Vector3.ZERO, 8))
+	_notebook(root, Vector3(dx - 0.08, ft + 0.76, tz + 0.08), 0.25)
+	root.add_child(MeshLib.cyl(0.04, 0.036, 0.09, MeshLib.std(Color(0.2, 0.42, 0.62), 0.4), Vector3(dx + 0.25, ft + 0.805, tz - 0.12), Vector3.ZERO, 12))
+	root.add_child(MeshLib.cyl(0.035, 0.035, 0.01, chrome, Vector3(dx - 0.28, ft + 0.765, tz + 0.22), Vector3.ZERO, 14))
+	_bus_solid(Vector3(1.95, 1.2, 0.8), Vector3(dx, 0.6, tz - 0.02))
+	interactables.append({"id": "notebook", "pos": _bus_world(Vector3(dx - 0.08, ft + 0.85, tz + 0.08)), "r": 0.9, "prompt": "use_notebook", "tab": "story"})
+	# grandad's photo on the post between two windows
+	_photo(root, Vector3(-0.95, 2.06, -zi + 0.02), 0.0)
+	# the back wheel's well on the far side, boxed in as a seat with a cushion and a rug over it
+	var wl := float(BUS_AXLES[1])
+	root.add_child(MeshLib.box(Vector3(1.3, 0.6, 0.66), panel, Vector3(wl, ft + 0.3, -zi + 0.33)))
+	root.add_child(MeshLib.rbox(Vector3(1.26, 0.1, 0.62), 0.04, MeshLib.tex_in("fabric", Color(0.3, 0.5, 0.46), 4.0), Vector3(wl, ft + 0.65, -zi + 0.33)))
+	root.add_child(MeshLib.box(Vector3(0.5, 0.02, 0.6), MeshLib.tex_in("fabric", Color(0.85, 0.75, 0.5), 5.0), Vector3(wl + 0.3, ft + 0.71, -zi + 0.34), Vector3(0, 0.2, 0)))
+	_bus_solid(Vector3(1.3, 1.2, 0.7), Vector3(wl, 0.6, -zi + 0.33))
+	# --- a low shelf under the windows: books, jars of shells, the radio, a fern
+	var sx0 := 0.35
+	var sx1 := 1.6
+	root.add_child(MeshLib.box(Vector3(sx1 - sx0, 0.68, 0.36), panel, Vector3((sx0 + sx1) * 0.5, ft + 0.34, -zi + 0.18)))
+	root.add_child(MeshLib.box(Vector3(sx1 - sx0 + 0.04, 0.04, 0.4), top_wood, Vector3((sx0 + sx1) * 0.5, ft + 0.7, -zi + 0.2)))
+	var spines := [Color(0.5, 0.12, 0.1), Color(0.15, 0.3, 0.45), Color(0.25, 0.4, 0.2), Color(0.6, 0.48, 0.2), Color(0.3, 0.2, 0.35)]
+	for i in 7:
+		var bh := 0.2 + fmod(i * 0.37, 1.0) * 0.08
+		root.add_child(MeshLib.box(Vector3(0.045, bh, 0.16), MeshLib.std(spines[i % spines.size()], 0.8), Vector3(sx0 + 0.1 + i * 0.05, ft + 0.72 + bh * 0.5, -zi + 0.14), Vector3(0, 0, 0.04 * (i % 3 - 1))))
+	for i in 3:
+		root.add_child(MeshLib.cyl(0.045, 0.045, 0.14, jar, Vector3(0.8 + i * 0.12, ft + 0.79, -zi + 0.16), Vector3.ZERO, 10))
+	root.add_child(MeshLib.box(Vector3(0.24, 0.15, 0.12), MeshLib.tex_in("wood_fine", Color(0.45, 0.3, 0.18), 2.0, 0.6), Vector3(1.38, ft + 0.795, -zi + 0.16)))
+	_bus_solid(Vector3(sx1 - sx0, 1.0, 0.42), Vector3((sx0 + sx1) * 0.5, 0.5, -zi + 0.2))
+	# --- the wardrobe by the driver: coats on hooks, boots under them
+	var wx0 := 1.65
+	var wx1 := 2.95
+	var wf := float(BUS_AXLES[0])
+	root.add_child(MeshLib.box(Vector3(1.32, 0.6, 0.66), panel, Vector3(wf, ft + 0.3, -zi + 0.33)))
+	root.add_child(MeshLib.box(Vector3(1.34, 0.03, 0.68), trim, Vector3(wf, ft + 0.615, -zi + 0.33)))
+	root.add_child(MeshLib.box(Vector3(wx1 - wx0, 0.04, 0.04), chrome, Vector3((wx0 + wx1) * 0.5, 2.3, -zi + 0.25)))
+	var coats := [Color(0.75, 0.55, 0.1), Color(0.2, 0.32, 0.25), Color(0.55, 0.15, 0.12)]
+	for i in 3:
+		var cx := wx0 + 0.25 + i * 0.42
+		var coat := MeshLib.rbox(Vector3(0.36, 0.8, 0.14), 0.06, MeshLib.tex_in("fabric", coats[i], 4.0), Vector3(cx, 1.85, -zi + 0.22), Vector3(0, 0, 0.03 * (i - 1)))
+		root.add_child(coat)
+		root.add_child(MeshLib.rbox(Vector3(0.13, 0.28, 0.12), 0.04, MeshLib.tex_in("rubber", Color(0.1, 0.2, 0.12), 3.0), Vector3(cx - 0.07, ft + 0.77, -zi + 0.28)))
+		root.add_child(MeshLib.rbox(Vector3(0.13, 0.28, 0.12), 0.04, MeshLib.tex_in("rubber", Color(0.1, 0.2, 0.12), 3.0), Vector3(cx + 0.08, ft + 0.77, -zi + 0.26)))
+	_bus_solid(Vector3(wx1 - wx0, 2.0, 0.56), Vector3((wx0 + wx1) * 0.5, 1.0, -zi + 0.28))
+	_bus_solid(Vector3(0.9, 1.4, 0.8), Vector3(3.45, 0.7, -0.66))
+	_bus_solid(Vector3(0.36, 1.6, zi * 2.0), Vector3(dash_x + 0.06, 0.8, 0))
+	# --- grandad's bed across the back: a quilt in patches, two pillows, a reading lamp
+	var bed_x0 := BUS_BACK + 0.08
+	var bed_x1 := -2.86
+	var bcx := (bed_x0 + bed_x1) * 0.5
+	var bw := bed_x1 - bed_x0
+	root.add_child(MeshLib.box(Vector3(bw, 0.42, zi * 2.0), panel, Vector3(bcx, ft + 0.21, 0)))
+	root.add_child(MeshLib.rbox(Vector3(bw - 0.04, 0.16, zi * 2.0 - 0.04), 0.06, MeshLib.tex_in("fabric", Color(0.9, 0.88, 0.82), 4.0), Vector3(bcx, ft + 0.5, 0)))
+	var patches := [Color(0.62, 0.22, 0.14), Color(0.9, 0.78, 0.45), Color(0.3, 0.5, 0.46), Color(0.85, 0.85, 0.78), Color(0.45, 0.3, 0.5)]
+	for i in 4:
+		for j in 7:
+			if j < 2:
+				continue
+			var pz := -zi + 0.02 + (j + 0.5) * (zi * 2.0 - 0.04) / 7.0
+			var px := bed_x0 + 0.02 + (i + 0.5) * (bw - 0.04) / 4.0
+			root.add_child(MeshLib.box(Vector3((bw - 0.04) / 4.0 - 0.006, 0.03, (zi * 2.0 - 0.04) / 7.0 - 0.006), MeshLib.tex_in("fabric", patches[(i * 3 + j) % patches.size()], 5.0), Vector3(px, ft + 0.595, pz)))
+	for e: float in [-1.0, 1.0]:
+		root.add_child(MeshLib.rbox(Vector3(0.36, 0.12, 0.5), 0.05, MeshLib.tex_in("fabric", Color(0.95, 0.94, 0.9), 5.0), Vector3(bcx + e * 0.2, ft + 0.64, -zi + 0.32)))
+	_knit_snail(root, Vector3(bcx + 0.05, ft + 0.62, 0.25), 0.9)
+	root.add_child(MeshLib.cyl(0.015, 0.015, 0.3, chrome, Vector3(bed_x0 + 0.1, 2.05, -zi + 0.1), Vector3(0, 0, 0.6), 6))
+	root.add_child(MeshLib.cyl(0.04, 0.08, 0.1, MeshLib.tex_in("paint", Color(0.2, 0.42, 0.38), 2.0), Vector3(bed_x0 + 0.22, 1.95, -zi + 0.1), Vector3(0, 0, 0.6), 12))
+	_bus_solid(Vector3(bw + 0.04, 1.2, zi * 2.0), Vector3(bcx, 0.6, 0))
+
+## A panelled wall at z, with holes for windows ([x0, x1] at the window height) and for other
+## openings ([x0, x1, y0, y1]).
+func _bus_wall(root: Node3D, z: float, wins: Array, others: Array, panel: Material, trim: Material) -> void:
+	var ft := BUS_FLOOR + 0.02
+	var ceil_y := BUS_ROOF - 0.1
+	var holes: Array = []
+	for w in wins:
+		holes.append([float(w[0]), float(w[1]), BUS_WIN_Y.x, BUS_WIN_Y.y])
+	for o in others:
+		holes.append([float(o[0]), float(o[1]), float(o[2]), float(o[3])])
+	# cut the wall into bands by every hole edge in height, then fill each band between the holes
+	var ys := [ft, ceil_y]
+	for h in holes:
+		ys.append(h[2])
+		ys.append(h[3])
+	ys.sort()
+	var x0 := BUS_BACK + 0.1
+	var x1 := BUS_FRONT - 0.25
+	for i in ys.size() - 1:
+		var y0: float = ys[i]
+		var y1: float = ys[i + 1]
+		if y1 - y0 < 0.01:
+			continue
+		var mid := (y0 + y1) * 0.5
+		var cuts: Array = []
+		for h in holes:
+			if mid > float(h[2]) and mid < float(h[3]):
+				cuts.append(Vector2(float(h[0]), float(h[1])))
+		cuts.sort_custom(func(a, b): return a.x < b.x)
+		var from := x0
+		for cut in cuts:
+			if cut.x - from > 0.02:
+				root.add_child(MeshLib.grain(MeshLib.box(Vector3(cut.x - from, y1 - y0, 0.03), panel, Vector3((from + cut.x) * 0.5, mid, z)), 1))
+			from = maxf(from, cut.y)
+		if x1 - from > 0.02:
+			root.add_child(MeshLib.grain(MeshLib.box(Vector3(x1 - from, y1 - y0, 0.03), panel, Vector3((from + x1) * 0.5, mid, z)), 1))
+	# a dado rail along it
+	var s := signf(z)
+	root.add_child(MeshLib.box(Vector3(x1 - x0, 0.035, 0.03), trim, Vector3((x0 + x1) * 0.5, BUS_WIN_Y.x - 0.04, z - s * 0.02)))
+
+## Grandad's notebook: a fat green book lying open, lines of ink on its pages.
+func _notebook(root: Node3D, at: Vector3, yaw: float) -> void:
+	var page := MeshLib.std(Color(0.93, 0.9, 0.8), 0.9)
+	for sd: float in [-1.0, 1.0]:
+		root.add_child(MeshLib.box(Vector3(0.14, 0.014, 0.2), page, at + Vector3(sd * 0.072, 0.008, 0), Vector3(0, yaw, sd * 0.06)))
+	root.add_child(MeshLib.box(Vector3(0.3, 0.008, 0.21), MeshLib.std(Color(0.22, 0.32, 0.2), 0.7), at, Vector3(0, yaw, 0)))
+	for li in 5:
+		root.add_child(MeshLib.box(Vector3(0.1, 0.002, 0.006), MeshLib.std(Color(0.2, 0.22, 0.4), 0.9), at + Vector3(0.07, 0.0165, -0.06 + li * 0.03), Vector3(0, yaw, 0)))
+		root.add_child(MeshLib.box(Vector3(0.1, 0.002, 0.006), MeshLib.std(Color(0.2, 0.22, 0.4), 0.9), at + Vector3(-0.07, 0.0165, -0.06 + li * 0.03), Vector3(0, yaw, 0)))
+
+## A framed photo on the wall: grandad, sepia, holding up a cup.
+func _photo(root: Node3D, at: Vector3, yaw: float) -> void:
+	var f := Node3D.new()
+	f.position = at
+	f.rotation.y = yaw
+	root.add_child(f)
+	f.add_child(MeshLib.box(Vector3(0.26, 0.32, 0.02), MeshLib.tex_in("wood_fine", Color(0.42, 0.28, 0.16), 3.0), Vector3(0, 0, 0)))
+	f.add_child(MeshLib.box(Vector3(0.2, 0.26, 0.005), MeshLib.std(Color(0.62, 0.5, 0.36), 0.8), Vector3(0, 0, 0.011)))
+	# a figure in sepia: head, shoulders, the cup held up
+	var ink := MeshLib.std(Color(0.3, 0.22, 0.15), 0.9)
+	f.add_child(MeshLib.sphere(0.03, ink, Vector3(0, 0.04, 0.014), 10))
+	var sh := MeshLib.sphere(0.065, ink, Vector3(0, -0.07, 0.014), 10)
+	sh.scale = Vector3(1.0, 0.7, 0.1)
+	f.add_child(sh)
+	f.add_child(MeshLib.box(Vector3(0.035, 0.035, 0.004), MeshLib.std(Color(0.85, 0.7, 0.35), 0.4, 0.6), Vector3(0.055, 0.075, 0.016)))
+
+## A knitted snail toy: a striped wool shell on a soft body.
+func _knit_snail(root: Node3D, at: Vector3, s: float) -> void:
+	var n := Node3D.new()
+	n.position = at
+	n.scale = Vector3.ONE * s
+	root.add_child(n)
+	var wool_a := MeshLib.tex_in("fabric", Color(0.85, 0.4, 0.15), 8.0)
+	var wool_b := MeshLib.tex_in("fabric", Color(0.95, 0.85, 0.55), 8.0)
+	var body := MeshLib.sphere(0.1, MeshLib.tex_in("fabric", Color(0.55, 0.7, 0.4), 8.0), Vector3(0.02, 0.04, 0), 14)
+	body.scale = Vector3(1.8, 0.5, 0.7)
+	n.add_child(body)
+	for k in 4:
+		var r := 0.12 - k * 0.025
+		var ring := MeshLib.sphere(r, wool_a if k % 2 == 0 else wool_b, Vector3(-0.04 + k * 0.012, 0.13 + k * 0.01, 0.0), 14)
+		ring.scale = Vector3(1.0, 1.0, 0.75 - k * 0.08)
+		n.add_child(ring)
+	for e: float in [-1.0, 1.0]:
+		n.add_child(MeshLib.cyl(0.008, 0.008, 0.08, MeshLib.tex_in("fabric", Color(0.55, 0.7, 0.4), 8.0), Vector3(0.18, 0.1, e * 0.025), Vector3(0, 0, -0.3), 6))
+		n.add_child(MeshLib.sphere(0.014, MeshLib.std(Color(0.05, 0.05, 0.05), 0.4), Vector3(0.195, 0.14, e * 0.025), 8))
+
+## The roof mascot: a snail the size of a calf, on a little plinth, looking the way the bus goes.
+func _bus_mascot(root: Node3D, at: Vector3) -> void:
+	root.add_child(MeshLib.rbox(Vector3(1.1, 0.08, 0.7), 0.03, MeshLib.tex("metal", Color(0.25, 0.25, 0.24), 2.0, 0.8, 0.6), at + Vector3(0, 0.04, 0)))
+	var m := Snail.make_model(1500.0, 0, 0.37, true)
+	m.position = at + Vector3(0.05, 0.08, 0)
+	m.rotation.y = -PI / 2
+	root.add_child(m)
+	# painted fibreglass, not a real shell: warm caramel with the bands showing through
+	var sh := m.get_node_or_null("Shell") as GeometryInstance3D
+	if sh:
+		sh.set_instance_shader_parameter("tint", Vector3(1.35, 0.78, 0.42))
+
+## Outside the bus: two camping chairs and a folding table by the back end, the hook-up cable to its
+## reel, the water roller, chocks under the wheels.
+func _bus_yard(root: Node3D) -> void:
+	var hw := BUS_HW
+	var alu := MeshLib.tex("metal", Color(0.72, 0.73, 0.72), 2.0, 1.25, 0.55)
+	var dark := MeshLib.tex("paint", Color(0.07, 0.08, 0.08), 1.5, 0.9, 0.2)
+	var yellow := MeshLib.tex("paint", Color(0.95, 0.72, 0.08), 1.5, 0.7, 0.1)
+	var canvas := [MeshLib.tex("fabric", Color(0.2, 0.42, 0.4), 4.0), MeshLib.tex("fabric", Color(0.72, 0.3, 0.12), 4.0)]
+	for k in 2:
+		var chair := Node3D.new()
+		chair.position = Vector3(-3.0 + k * 0.85, 0.0, hw + 1.25 + k * 0.15)
+		chair.rotation.y = 0.5 - k * 0.8
+		root.add_child(chair)
+		var cv: Material = canvas[k]
+		chair.add_child(MeshLib.box(Vector3(0.48, 0.025, 0.42), cv, Vector3(0, 0.42, 0.02), Vector3(-0.08, 0, 0)))
+		chair.add_child(MeshLib.box(Vector3(0.48, 0.5, 0.025), cv, Vector3(0, 0.68, -0.22), Vector3(-0.25, 0, 0)))
+		for e: float in [-1.0, 1.0]:
+			chair.add_child(MeshLib.cyl(0.011, 0.011, 0.62, alu, Vector3(e * 0.25, 0.3, 0.02), Vector3(0.62, 0, 0), 6))
+			chair.add_child(MeshLib.cyl(0.011, 0.011, 0.62, alu, Vector3(e * 0.25, 0.3, 0.02), Vector3(-0.62, 0, 0), 6))
+			chair.add_child(MeshLib.box(Vector3(0.04, 0.025, 0.4), dark, Vector3(e * 0.27, 0.6, 0.0)))
+		_bus_solid(Vector3(0.6, 0.9, 0.6), chair.position + Vector3(0, 0.45, 0))
+	# the little table between them with two mugs and a thermos
+	var tp := Vector3(-2.55, 0.0, hw + 1.75)
+	root.add_child(MeshLib.box(Vector3(0.6, 0.03, 0.45), MeshLib.tex("wood_fine", Color(0.6, 0.46, 0.3)), tp + Vector3(0, 0.6, 0)))
+	for e: float in [-1.0, 1.0]:
+		root.add_child(MeshLib.cyl(0.012, 0.012, 0.72, alu, tp + Vector3(e * 0.22, 0.3, 0), Vector3(0.5, 0, 0), 6))
+		root.add_child(MeshLib.cyl(0.012, 0.012, 0.72, alu, tp + Vector3(e * 0.22, 0.3, 0), Vector3(-0.5, 0, 0), 6))
+	root.add_child(MeshLib.cyl(0.04, 0.035, 0.1, MeshLib.tex("paint", Color(0.75, 0.18, 0.12), 2.0), tp + Vector3(-0.12, 0.665, 0.05), Vector3.ZERO, 12))
+	root.add_child(MeshLib.cyl(0.04, 0.035, 0.1, MeshLib.tex("paint", Color(0.9, 0.86, 0.74), 2.0), tp + Vector3(0.1, 0.665, -0.08), Vector3.ZERO, 12))
+	root.add_child(MeshLib.cyl(0.045, 0.045, 0.3, MeshLib.tex("metal", Color(0.3, 0.45, 0.35), 2.0, 0.5, 0.6), tp + Vector3(0.2, 0.765, 0.1), Vector3.ZERO, 12))
+	_bus_solid(Vector3(0.7, 0.8, 0.55), tp + Vector3(0, 0.4, 0))
+	# chocks
+	for ax in BUS_AXLES:
+		root.add_child(MeshLib.box(Vector3(0.17, 0.11, 0.2), yellow, Vector3(float(ax) - 0.55, 0.055, hw - 0.17), Vector3(0, 0, 0.45)))
+	# the hook-up cable from a socket on the back to its reel on the grass
+	root.add_child(MeshLib.rbox(Vector3(0.03, 0.12, 0.1), 0.015, MeshLib.tex("paint", Color(0.85, 0.85, 0.82), 2.0), Vector3(BUS_BACK - 0.012, 1.0, 0.75)))
+	var reel_at := Vector3(BUS_BACK - 1.0, 0.0, 1.4)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	MeshLib.tube_into(st, [Vector3(BUS_BACK - 0.03, 0.97, 0.75), Vector3(BUS_BACK - 0.1, 0.8, 0.78), Vector3(BUS_BACK - 0.2, 0.3, 0.85),
+			Vector3(BUS_BACK - 0.3, 0.02, 0.92), Vector3(BUS_BACK - 0.55, 0.018, 1.05), Vector3(BUS_BACK - 0.8, 0.05, 1.25),
+			reel_at + Vector3(0.1, 0.2, 0.0)], 0.011, 0.011, Color(0.75, 0.16, 0.02), 6)
+	root.add_child(MeshLib.mi(st.commit(), MeshLib.vc(0.6)))
+	var orange := MeshLib.tex("paint", Color(0.92, 0.4, 0.08), 1.5, 0.8, 0.1)
+	var reel := Node3D.new()
+	reel.position = reel_at
+	reel.rotation.y = 1.1
+	root.add_child(reel)
+	for e: float in [-1.0, 1.0]:
+		reel.add_child(MeshLib.cyl(0.17, 0.17, 0.02, orange, Vector3(e * 0.1, 0.19, 0), Vector3(0, 0, PI / 2), 18))
+		reel.add_child(MeshLib.box(Vector3(0.02, 0.36, 0.03), dark, Vector3(e * 0.125, 0.18, 0)))
+	reel.add_child(MeshLib.cyl(0.12, 0.12, 0.19, MeshLib.tex("rubber", Color(0.75, 0.2, 0.03), 4.0), Vector3(0, 0.19, 0), Vector3(0, 0, PI / 2), 16))
+	_bus_solid(Vector3(0.36, 0.4, 0.36), reel_at + Vector3(0, 0.2, 0))
+
+# --- trading up: the tarp show -------------------------------------------------------------------
+
+## A blue tarp thrown over something: a rounded box that hangs in folds to the ground, `size` long,
+## high and wide, with a hem of brass eyelets. Origin on the ground under its middle.
+func _tarp_mesh(size: Vector3) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var nu := 72
+	var nv := 18
+	var grid: Array = []
+	for j in nv + 1:
+		var phi := PI * 0.5 * float(j) / nv          # 0 at the hem, PI/2 on top
+		var row: Array = []
+		for i in nu:
+			var th := TAU * float(i) / nu
+			var cx := cos(th)
+			var cz := sin(th)
+			var cp := cos(phi)
+			# a superellipsoid: boxy sides, rounded edges and top
+			var px := signf(cx) * pow(absf(cx) * cp, 0.28) * size.x * 0.5
+			var pz := signf(cz) * pow(absf(cz) * cp, 0.28) * size.z * 0.5
+			var py := pow(sin(phi), 0.4) * size.y
+			# folds hanging down, deeper towards the hem; the hem flares out a little
+			var low := 1.0 - float(j) / nv
+			var fold := sin(th * 23.0 + sin(th * 5.0) * 2.0) * 0.06 * low * low + sin(th * 9.0 + 1.3) * 0.03 * low
+			var out := Vector2(px, pz)
+			var dirn := out.normalized() if out.length() > 0.001 else Vector2.ZERO
+			out += dirn * (fold + 0.12 * pow(low, 4.0))
+			row.append(Vector3(out.x, py + (0.04 * sin(th * 13.0) * (1.0 - low) if j > 0 else 0.0), out.y))
+		grid.append(row)
+	var col := Color(1, 1, 1)
+	for j in nv:
+		for i in nu:
+			var a: Vector3 = grid[j][i]
+			var b: Vector3 = grid[j][(i + 1) % nu]
+			var c: Vector3 = grid[j + 1][(i + 1) % nu]
+			var d: Vector3 = grid[j + 1][i]
+			for p in [a, c, b, a, d, c]:
+				st.set_color(col)
+				st.add_vertex(p)
+	st.generate_normals()
+	return st.commit()
+
+## The tarp node: the cloth, and brass eyelets along the hem.
+func _tarp(size: Vector3) -> Node3D:
+	var n := Node3D.new()
+	var m := MeshLib.tex("fabric", Color(0.16, 0.34, 0.66), 2.5, 0.9).duplicate() as ShaderMaterial
+	m.shader = load("res://shaders/surface_2s.gdshader")
+	n.add_child(MeshLib.mi(_tarp_mesh(size), m))
+	var brass := MeshLib.std(Color(0.8, 0.62, 0.3), 0.35, 0.8)
+	for i in 28:
+		var th := TAU * float(i) / 28.0
+		var cx := cos(th)
+		var cz := sin(th)
+		var p := Vector3(signf(cx) * pow(absf(cx), 0.28) * size.x * 0.5, 0.1, signf(cz) * pow(absf(cz), 0.28) * size.z * 0.5) * 1.03
+		n.add_child(MeshLib.sphere(0.03, brass, p, 6))
+	return n
+
+## A one-shot spray: sparks from a grinder, sawdust, or confetti.
+func _burst(at: Vector3, kind: String) -> void:
+	var p := CPUParticles3D.new()
+	p.one_shot = true
+	p.explosiveness = 0.9
+	p.local_coords = false
+	var q := QuadMesh.new()
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mat.vertex_color_use_as_albedo = true
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	match kind:
+		"sparks":
+			p.amount = 40
+			p.lifetime = 0.6
+			q.size = Vector2(0.025, 0.025)
+			p.direction = Vector3(0, 1, 0)
+			p.spread = 70.0
+			p.initial_velocity_min = 2.5
+			p.initial_velocity_max = 5.0
+			p.gravity = Vector3(0, -9.0, 0)
+			p.color = Color(1.0, 0.75, 0.3)
+			mat.emission_enabled = true
+			mat.emission = Color(1.0, 0.6, 0.2)
+			mat.emission_energy_multiplier = 6.0
+		"dust":
+			p.amount = 50
+			p.lifetime = 1.4
+			q.size = Vector2(0.3, 0.3)
+			p.direction = Vector3(0, 0.3, 0)
+			p.spread = 180.0
+			p.initial_velocity_min = 0.8
+			p.initial_velocity_max = 2.2
+			p.gravity = Vector3(0, -0.3, 0)
+			p.damping_min = 1.5
+			p.damping_max = 2.5
+			p.scale_amount_min = 0.6
+			p.scale_amount_max = 1.6
+			p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+			p.emission_box_extents = Vector3(3.5, 0.1, 1.4)
+			p.color = Color(0.62, 0.55, 0.45, 0.35)
+			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			# soft round puffs, not squares
+			var puff := GradientTexture2D.new()
+			puff.fill = GradientTexture2D.FILL_RADIAL
+			puff.fill_from = Vector2(0.5, 0.5)
+			puff.fill_to = Vector2(1.0, 0.5)
+			puff.width = 64
+			puff.height = 64
+			var pg := Gradient.new()
+			pg.set_color(0, Color(1, 1, 1, 1))
+			pg.set_color(1, Color(1, 1, 1, 0))
+			pg.add_point(0.45, Color(1, 1, 1, 0.6))
+			puff.gradient = pg
+			mat.albedo_texture = puff
+			var fade := Gradient.new()
+			fade.set_color(0, Color(1, 1, 1, 0.5))
+			fade.set_color(1, Color(1, 1, 1, 0.0))
+			p.color_ramp = fade
+		"confetti":
+			p.amount = 220
+			p.lifetime = 3.2
+			q.size = Vector2(0.05, 0.035)
+			p.direction = Vector3(0, 1, 0)
+			p.spread = 50.0
+			p.initial_velocity_min = 5.0
+			p.initial_velocity_max = 9.0
+			p.gravity = Vector3(0, -3.0, 0)
+			p.damping_min = 1.0
+			p.damping_max = 2.0
+			p.angular_velocity_min = -720.0
+			p.angular_velocity_max = 720.0
+			p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+			p.emission_box_extents = Vector3(3.0, 0.2, 1.0)
+			mat.billboard_mode = BaseMaterial3D.BILLBOARD_DISABLED
+			var hues := Gradient.new()
+			hues.offsets = PackedFloat32Array([0.0, 0.25, 0.5, 0.75, 1.0])
+			hues.colors = PackedColorArray([Color(0.95, 0.3, 0.2), Color(1.0, 0.8, 0.2), Color(0.3, 0.75, 0.45), Color(0.3, 0.55, 0.95), Color(0.9, 0.45, 0.8)])
+			p.color_initial_ramp = hues
+	q.material = mat
+	p.mesh = q
+	p.position = at
+	add_child(p)
+	p.emitting = true
+	get_tree().create_timer(p.lifetime + 0.5).timeout.connect(p.queue_free)
+
+## The caravan goes under a tarp, there's hammering and drilling and sparks, the tarp swells to
+## the size of a bus and is whipped off: the Csigabusz, with a toot of its horn.
+func _trade_up() -> void:
+	_veh_busy = true
+	vehicle_show.emit("start")
+	var gy := ground_y(BUS_AT.x, BUS_AT.z)
+	var small := Vector3(CV_L + 0.5, CV_BOTTOM + CV_H + 0.3, CV_W + 0.5)
+	var big := Vector3(BUS_FRONT - BUS_BACK + 0.6, BUS_ROOF + 0.35, BUS_HW * 2.0 + 0.6)
+	var tarp := _tarp(big)
+	var from := Vector3(CARAVAN.x, gy, CARAVAN.z)
+	var to := _bus_world(Vector3((BUS_FRONT + BUS_BACK) * 0.5, 0, 0))
+	tarp.position = from + Vector3(0, 5.0, 0)
+	tarp.rotation.y = CV_YAW
+	tarp.scale = Vector3(small.x / big.x, small.y / big.y, small.z / big.z)
+	add_child(tarp)
+	Game.play("tarp", -2.0, 0.9)
+	var tw := create_tween()
+	tw.tween_property(tarp, "position", from, 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	await tw.finished
+	_burst(from + Vector3(0, 0.1, 0), "dust")
+	# packed away under the cloth: nothing of it (awning, lights) pokes out any more
+	if is_instance_valid(_veh):
+		_veh.visible = false
+	# work going on under it: knocks, the drill, sparks, the cloth jumping
+	var rr := RandomNumberGenerator.new()
+	rr.seed = 7
+	var t := 0.0
+	var next_hit := 0.2
+	var grow_from := 1.4
+	var grow_len := 1.6
+	var swapped := false
+	while t < 4.6:
+		var dt := get_process_delta_time()
+		t += dt
+		var k := clampf((t - grow_from) / grow_len, 0.0, 1.0)
+		k = k * k * (3.0 - 2.0 * k)
+		var base_s := Vector3(small.x / big.x, small.y / big.y, small.z / big.z).lerp(Vector3.ONE, k)
+		var wob := sin(t * 23.0) * 0.012 + sin(t * 37.0) * 0.008
+		tarp.scale = base_s * Vector3(1.0 + wob, 1.0 - wob * 1.5, 1.0 + wob)
+		tarp.position = from.lerp(to, k)
+		tarp.rotation.z = sin(t * 17.0) * 0.006
+		if t >= next_hit:
+			var spot := tarp.position + Basis(Vector3.UP, CV_YAW) * Vector3(rr.randf_range(-0.4, 0.4) * big.x * base_s.x, rr.randf_range(0.4, 0.95) * big.y * base_s.y, (big.z * 0.5 + 0.05) * base_s.z * (1.0 if rr.randf() < 0.6 else -1.0))
+			if rr.randf() < 0.3:
+				Game.play("drill", -6.0, rr.randf_range(0.9, 1.15))
+				next_hit = t + rr.randf_range(0.6, 0.9)
+			else:
+				Game.play("hammer", -4.0, rr.randf_range(0.85, 1.2))
+				next_hit = t + rr.randf_range(0.18, 0.4)
+			_burst(spot, "sparks")
+		if not swapped and t > grow_from + grow_len + 0.1:
+			swapped = true
+			_build_vehicle()
+			refresh_home()
+			if is_instance_valid(_veh):
+				_veh.visible = false
+			vehicle_show.emit("swap")
+		if not is_inside_tree():
+			return
+		await get_tree().process_frame
+	if not swapped:
+		_build_vehicle()
+		refresh_home()
+		vehicle_show.emit("swap")
+	if is_instance_valid(_veh):
+		_veh.visible = true
+	# off it comes
+	Game.play("tarp", -1.0, 1.1)
+	var off := create_tween().set_parallel(true)
+	off.tween_property(tarp, "position", tarp.position + Basis(Vector3.UP, CV_YAW) * Vector3(-3.0, 6.0, -2.0), 0.9).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	off.tween_property(tarp, "rotation", Vector3(0.9, CV_YAW + 0.8, 0.5), 0.9)
+	off.tween_property(tarp, "scale", Vector3(0.6, 0.15, 0.6), 0.9)
+	_burst(to + Vector3(0, BUS_ROOF + 0.3, 0), "confetti")
+	_burst(to + Vector3(0, 0.1, 0), "dust")
+	await off.finished
+	tarp.queue_free()
+	Game.play("horn", -2.0)
+	if not is_inside_tree():
+		return
+	await get_tree().create_timer(1.2, false).timeout
+	_veh_busy = false
+	vehicle_show.emit("done")

@@ -171,11 +171,12 @@ func _open_port() -> void:
 		return
 	upnp_state = "trying"
 	public_ip = ""
-	_upnp_thread = Thread.new()
-	_upnp_thread.start(_upnp_work)
-
-func _upnp_work() -> void:
+	# made here, on the main thread; only the slow asking happens on the other one
 	var u := UPNP.new()
+	_upnp_thread = Thread.new()
+	_upnp_thread.start(_upnp_work.bind(u))
+
+func _upnp_work(u: UPNP) -> void:
 	var ip := ""
 	if u.discover(2500, 2) == UPNP.UPNP_RESULT_SUCCESS and u.get_gateway() and u.get_gateway().is_valid_gateway():
 		if u.add_port_mapping(PORT, PORT, "Csigaszedo", "UDP", 0) == UPNP.UPNP_RESULT_SUCCESS:

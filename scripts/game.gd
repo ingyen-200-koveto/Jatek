@@ -9,6 +9,7 @@ signal level_up(level: int)
 signal gear_changed
 signal base_changed
 signal award(id: String)
+signal chapter_done(ch: int)          # a page of grandad's notebook was finished (its index)
 
 const SAVE_PATH := "user://save.json"
 const SETTINGS_PATH := "user://settings.json"
@@ -37,7 +38,12 @@ const GARDEN := [
 	{"id": "glass", "cost": 16000},      # greenhouse: +6 heads, twice the young
 ]
 const LETTUCE := {"bed": 4, "barrel": 3, "glass": 6}
-const TANK_COST := [4000, 9000]        # the second and the third terrarium
+const TANK_COST := [4000, 9000, 14000] # the second, the third and (in the bus) the fourth terrarium
+## The Csigabusz: the old coach the caravan is traded up for. Room for a fourth terrarium and a
+## bigger aquarium; it goes on sale from the sixth page of the notebook.
+const BUS_COST := 45000
+const BUS_CHAPTER := 5
+const AQUA_SLOTS := [4, 6]           # aquarium places: caravan, bus
 const AQUARIUM_COST := 6000
 const TANK_SLOTS := 4
 const BASE_PRICE := 2400              # Ft per kg of snails
@@ -103,6 +109,9 @@ var lettuce := 0                   # heads of lettuce in the shed
 var collection: Array = []         # snails kept at the base: [species, mm, seed]
 var tanks := 1                     # terrariums on the shelf
 var aquarium := false
+var vehicle := 0                   # 0 the old caravan, 1 the Csigabusz
+## Grandad's notebook: the page the team is on and the team's own counts for its tasks.
+var story := {"ch": 0, "nights": 0, "goals": 0, "best": 0.0}
 var _sounds := {}
 var _pool: Array[AudioStreamPlayer] = []
 var _music: Array[AudioStreamPlayer] = []
@@ -323,6 +332,50 @@ const TXT := {
 	"addr_closed": ["Más házból csak akkor tudnak csatlakozni, ha a routeren megnyitod a(z) %d-es UDP portot, vagy közös VPN-t használtok (pl. Radmin, ZeroTier).", "Friends in another house can only join if you open UDP port %d on your router, or you share a VPN (e.g. Radmin, ZeroTier)."],
 	"conn_timeout": ["A csapat nem válaszol. Nézd meg: ugyanazon a wifin vagytok-e, jól írtad-e be a címet, és hogy a vezetőnél a tűzfal engedi-e a játékot.", "The team isn't answering. Check that you're on the same wifi, the address is typed right, and the leader's firewall allows the game."],
 	"conn_bad_addr": ["Ez nem úgy néz ki, mint egy cím. Kérd el a vezetőtől a Másolás gombbal.", "That doesn't look like an address. Ask the leader to send it with the Copy button."],
+	"tab_story": ["Napló", "Notebook"],
+	"tab_bus": ["Csigabusz", "Snail Bus"],
+	"story_title": ["Nagyapa naplója", "Grandad's notebook"],
+	"story_page": ["%d. oldal a %d-ből", "Page %d of %d"],
+	"story_tasks": ["Teendők", "To do"],
+	"story_reward": ["Jutalom nagyapa bádogdobozából: %s", "Reward from grandad's tin: %s"],
+	"story_done_t": ["Egy oldallal beljebb!", "Page done!"],
+	"story_next": ["Következő oldal: %s", "Next page: %s"],
+	"story_cont": ["Lapozok", "Turn the page"],
+	"story_read": ["Elolvasom", "Read it"],
+	"story_menu": ["Napló, %d. oldal: %s", "Notebook, page %d: %s"],
+	"story_end_t": ["A napló végére értetek", "You've reached the end of the notebook"],
+	"story_end": ["Az Aranycsiga ott áll a polcon, nagyapa fényképe mellett. Ő most csak annyit mondana: na, ugye. A szezon megy tovább, a csigák nem fogynak el, és a csapat már a tiétek.", "The Golden Snail stands on the shelf next to grandad's photo. He'd only say: told you so. The season goes on, the snails won't run out, and the team is yours now."],
+	"story_done_all": ["Kész", "Done"],
+	"task_kg": ["Adjatok le összesen %s kg csigát", "Hand in %s kg of snails all told"],
+	"task_nights": ["Menjetek ki %d éjszakára", "Go out for %d nights"],
+	"task_goals": ["Teljesítsetek %d éjszakai célt", "Meet %d nightly goals"],
+	"task_best": ["Egyetlen éjszaka alatt %s kg", "%s kg in a single night"],
+	"task_upgrades": ["Vegyetek %d fejlesztést a fészerben", "Buy %d upgrades in the shed"],
+	"task_level": ["Érjétek el a(z) %d. szintet", "Reach level %d"],
+	"task_kept": ["Tartsatok %d ritka csigát a bázison", "Keep %d rare snails at the base"],
+	"task_garden": ["Építsétek meg a kertben: %s", "Build in the garden: %s"],
+	"task_map": ["Jussatok el ide: %s", "Get to: %s"],
+	"task_bus": ["Cseréljétek le a lakókocsit a Csigabuszra", "Trade the caravan for the Snail Bus"],
+	"bus_d": ["Az öreg busz a falu széléről, kibővítve: négy terrárium fér a pultra, hat hely az akváriumban, ágy, konyha és egy hatalmas csiga a tetején.", "The old bus from the edge of the village, done up: four terrariums on the counter, six places in the aquarium, a bed, a kitchen and a giant snail on the roof."],
+	"bus_locked": ["A napló 6. oldalától vehető meg.", "For sale from page 6 of the notebook."],
+	"bus_build": ["Szerelik a Csigabuszt…", "The Snail Bus is being fitted out…"],
+	"bus_built_t": ["Megérkezett a Csigabusz!", "The Snail Bus is here!"],
+	"bus_built": ["Négy terrárium, nagyobb akvárium. Nézzetek be!", "Four terrariums, a bigger aquarium. Go and have a look!"],
+	"use_notebook": ["[{interact}] Nagyapa naplója", "[{interact}] Grandad's notebook"],
+	"ch_inherit_t": ["Az örökség", "The inheritance"],
+	"ch_inherit": ["Ha ezt olvasod, a lakókocsi már a tiéd. Vigyázz rá, negyven évig hordta a csigáimat. Az első szabály: esőben indulj, és a kicsiket hagyd meg. Szedj pár kilót, hogy lássam, értesz hozzá!", "If you're reading this, the caravan is yours. Look after it: it carried my snails for forty years. Rule one: go out when it rains, and leave the little ones. Pick a few kilos, so I know you've got the knack!"],
+	"ch_garden_t": ["Saját kert", "A garden of our own"],
+	"ch_garden": ["A csiga nem csak pénz. Van, amelyiket meg kell tartani: a ritkákat. Ültess salátát, mert a vendégnek enni is kell, és tégy egy szép példányt az üveg mögé.", "Snails aren't just money. Some are worth keeping: the rare ones. Plant some lettuce, because guests have to eat, and put a fine one behind the glass."],
+	"ch_forest_t": ["Az öreg bükkös", "The old beech wood"],
+	"ch_forest": ["A bükkösben laknak a legszebb példányok, de ott lakik a szarvas is. Tavaly kétszer lopta el a vödrömet. Ne nevess! Aki ott egy éjszaka alatt megtölt egy vödröt, az már igazi csigász.", "The finest snails live in the beech wood, but so does the deer. It stole my bucket twice last year. Don't laugh! Whoever fills a bucket there in one night is a real picker."],
+	"ch_swamp_t": ["Sár a csizmán", "Mud on your boots"],
+	"ch_swamp": ["A mocsárban a csizma többet ér, mint a vödör. Aki ott nem csúszik el, az bárhol megáll. És teljesítsétek, amit a felvásárló kér: szereti, ha egy csapatra lehet számítani.", "In the marsh, boots are worth more than buckets. Whoever stays on their feet there can stand anywhere. And do what the buyer asks: he likes a team he can count on."],
+	"ch_cellar_t": ["Ami a föld alatt van", "What lies beneath"],
+	"ch_cellar": ["Apámtól tudom: az öreg bükkösben, a romos erdészház alatt van egy pince. Olyan csigák élnek ott, amilyeneket senki nem látott. Ha kong a föld a lépted alatt, jó helyen jársz.", "My father told me: in the old beech wood, under the ruined forester's house, there's a cellar. Snails live there that nobody has ever seen. If the ground sounds hollow under your feet, you're in the right place."],
+	"ch_wheels_t": ["Új kerekek", "New wheels"],
+	"ch_wheels": ["Az öreg lakókocsi szűk lesz nektek. A falu szélén áll egy régi busz, évek óta eladó; mondd, hogy az unokám vagy, és jó áron megkapod. Abba egy egész csigamúzeum belefér.", "The old caravan is getting cramped. There's an old bus at the edge of the village that's been for sale for years; say you're my grandchild and you'll get a good price. A whole snail museum would fit in it."],
+	"ch_festival_t": ["Csigafesztivál", "The Snail Festival"],
+	"ch_festival": ["Nyár elején csigafesztivál van a faluban, és a legjobb csapat kapja az Aranycsigát. Én 1987-ben nyertem, azóta üresen vár a következőre. Mutasd meg nekik, kinek az unokája vagy!", "Early every summer the village holds a snail festival, and the best team gets the Golden Snail. I won it in 1987; it's been waiting for the next one ever since. Show them whose grandchild you are!"],
 	"host_left": ["A csapat vezetője kilépett.", "The team leader left."],
 	"full_lobby": ["A csapat tele van (4 fő).", "The team is full (4 players)."],
 	"joined_n": ["%s csatlakozott", "%s joined"],
@@ -622,9 +675,10 @@ func _ready() -> void:
 	title.fallbacks = [load("res://assets/fonts/Nunito.ttf")]
 	load_game()
 	load_awards()
+	_story_live = true
 	var names := ["step_grass1", "step_grass2", "step_grass3", "step_grass4", "step_mud1", "step_mud2", "step_mud3",
 		"crunch", "pick", "plop", "clink", "slide", "click", "coin", "chime", "scale", "thunder", "owl", "switch",
-		"rain_loop", "frogs_loop", "crickets_loop", "hog_sniff", "hog_huff", "hog_munch", "deer_twig", "deer_bark", "deer_thud", "drip1", "drip2", "drip3", "pop", "sizzle"]
+		"rain_loop", "frogs_loop", "crickets_loop", "hog_sniff", "hog_huff", "hog_munch", "deer_twig", "deer_bark", "deer_thud", "drip1", "drip2", "drip3", "pop", "sizzle", "hammer", "drill", "tarp", "horn"]
 	for n in names:
 		var path := "res://assets/sounds/%s.wav" % n
 		if not ResourceLoader.exists(path):
@@ -980,6 +1034,14 @@ func apply_buy(id: String, by_host := true) -> bool:
 			money -= tc
 			tanks += 1
 			return _spent()
+		"bus":
+			if vehicle >= 1 or not bus_for_sale() or money < BUS_COST:
+				return false
+			money -= BUS_COST
+			vehicle = 1
+			base_changed.emit()
+			check_story()
+			return _spent()
 		"aquarium":
 			if aquarium or money < AQUARIUM_COST:
 				return false
@@ -1006,12 +1068,14 @@ func apply_buy(id: String, by_host := true) -> bool:
 		return false
 	money -= c
 	lv[id] += 1
+	check_story()
 	money_changed.emit(money)
 	gear_changed.emit()
 	save_game()
 	return true
 
 func _spent() -> bool:
+	check_story()
 	money_changed.emit(money)
 	save_game()
 	return true
@@ -1026,11 +1090,15 @@ func garden_cost(id: String) -> int:
 
 ## The next terrarium's price, or -1 when the shelf is full.
 func tank_cost() -> int:
-	return TANK_COST[tanks - 1] if tanks - 1 < TANK_COST.size() else -1
+	return TANK_COST[tanks - 1] if tanks < max_tanks() else -1
+
+## Three terrariums fit on the caravan's counter, four on the bus's.
+func max_tanks() -> int:
+	return 4 if vehicle >= 1 else 3
 
 func slots(water: bool) -> int:
 	if water:
-		return TANK_SLOTS if aquarium else 0
+		return int(AQUA_SLOTS[clampi(vehicle, 0, 1)]) if aquarium else 0
 	return tanks * TANK_SLOTS
 
 func kept_in(water: bool) -> int:
@@ -1114,6 +1182,8 @@ func reset_game() -> void:
 	collection = []
 	tanks = 1
 	aquarium = false
+	vehicle = 0
+	story = {"ch": 0, "nights": 0, "goals": 0, "best": 0.0}
 	save_game()
 	money_changed.emit(money)
 
@@ -1121,7 +1191,7 @@ func reset_game() -> void:
 func progress_state() -> Dictionary:
 	return {"money": money, "season": season, "night": night, "total_kg": total_kg, "season_kg": season_kg, "xp": xp, "lv": lv.duplicate(),
 		"maps": maps.duplicate(), "map": map, "garden": garden.duplicate(), "lettuce": lettuce,
-		"collection": collection.duplicate(true), "tanks": tanks, "aquarium": aquarium}
+		"collection": collection.duplicate(true), "tanks": tanks, "aquarium": aquarium, "vehicle": vehicle, "story": story.duplicate()}
 
 func apply_progress(d: Dictionary) -> void:
 	money = int(d.get("money", money))
@@ -1169,8 +1239,17 @@ func _read_home(d: Dictionary) -> void:
 		for e in c:
 			if typeof(e) == TYPE_ARRAY and e.size() >= 3 and Snail.RARE.has(int(e[0])):
 				collection.append([int(e[0]), float(e[1]), float(e[2])])
-	tanks = clampi(int(d.get("tanks", tanks)), 1, TANK_COST.size() + 1)
+	vehicle = clampi(int(d.get("vehicle", vehicle)), 0, 1)
+	tanks = clampi(int(d.get("tanks", tanks)), 1, max_tanks())
 	aquarium = bool(d.get("aquarium", aquarium))
+	var sd = d.get("story", null)
+	if typeof(sd) == TYPE_DICTIONARY:
+		var old_ch := int(story.ch)
+		story = {"ch": clampi(int(sd.get("ch", 0)), 0, CHAPTERS.size()), "nights": maxi(0, int(sd.get("nights", 0))),
+			"goals": maxi(0, int(sd.get("goals", 0))), "best": maxf(0.0, float(sd.get("best", 0.0)))}
+		# a client hears the host finish a page (one step: joining a team further on shows no pile of pages)
+		if int(story.ch) == old_ch + 1 and _story_live:
+			chapter_done.emit(old_ch)
 
 func save_game() -> void:
 	if no_save:
@@ -1195,6 +1274,7 @@ func load_game() -> void:
 	total_kg = maxf(0.0, float(d.get("total_kg", 0.0)))
 	season_kg = maxf(0.0, float(d.get("season_kg", 0.0)))
 	best_kg = maxf(0.0, float(d.get("best_kg", 0.0)))
+	story.best = maxf(float(story.best), best_kg)
 	xp = maxi(0, int(d.get("xp", 0)))
 	var l = d.get("lv", {})
 	if typeof(l) == TYPE_DICTIONARY:
@@ -1207,6 +1287,113 @@ func _max_level(id: String) -> int:
 		if u.id == id:
 			return u.cost.size()
 	return 0
+
+# --- the story: grandad's notebook ---------------------------------------------------------------
+## Seven pages of the notebook that came with the caravan: a few lines from him, three things to
+## do, money from his tin when they're done. The team works through them together (the host keeps
+## count); the last page is the village snail festival and the golden snail he won in '87.
+## A task is [kind, target]: kg handed in all told, nights out, nightly goals met, the best night's
+## kg, upgrades bought, the team's level, rare snails kept, a garden piece, a place, the bus.
+const CHAPTERS := [
+	{"id": "inherit", "reward": 1500, "goals": [["kg", 3.0], ["nights", 2], ["upgrades", 1]]},
+	{"id": "garden", "reward": 3000, "goals": [["garden", "bed"], ["kept", 1], ["kg", 15.0]]},
+	{"id": "forest", "reward": 5000, "goals": [["map", "erdo"], ["best", 4.0], ["level", 4]]},
+	{"id": "swamp", "reward": 8000, "goals": [["map", "mocsar"], ["goals", 5], ["kg", 60.0]]},
+	{"id": "cellar", "reward": 10000, "goals": [["map", "pince"], ["kept", 4], ["upgrades", 8]]},
+	{"id": "wheels", "reward": 15000, "goals": [["bus", 1], ["garden", "glass"], ["kg", 150.0]]},
+	{"id": "festival", "reward": 25000, "goals": [["best", 9.0], ["kept", 8], ["kg", 300.0]]},
+]
+var _story_live := false             # set once the game is running, so loading a save doesn't replay pages
+
+func story_done() -> bool:
+	return int(story.ch) >= CHAPTERS.size()
+
+func bus_for_sale() -> bool:
+	return vehicle == 0 and int(story.ch) >= BUS_CHAPTER
+
+func chapter(i := -1) -> Dictionary:
+	if i < 0:
+		i = int(story.ch)
+	return CHAPTERS[clampi(i, 0, CHAPTERS.size() - 1)]
+
+## How far a task is: [now, target] as numbers (yes/no tasks are 0 or 1 of 1).
+func task_state(g: Array) -> Array:
+	var kind := String(g[0])
+	match kind:
+		"kg":
+			return [total_kg, float(g[1])]
+		"nights":
+			return [float(story.nights), float(g[1])]
+		"goals":
+			return [float(story.goals), float(g[1])]
+		"best":
+			return [maxf(float(story.best), best_kg), float(g[1])]
+		"upgrades":
+			var n := 0
+			for k in lv:
+				n += int(lv[k])
+			return [float(n), float(g[1])]
+		"level":
+			return [float(level()), float(g[1])]
+		"kept":
+			return [float(collection.size()), float(g[1])]
+		"garden":
+			return [1.0 if garden.has(String(g[1])) else 0.0, 1.0]
+		"map":
+			return [1.0 if maps.has(String(g[1])) else 0.0, 1.0]
+		"bus":
+			return [float(vehicle), 1.0]
+	return [0.0, 1.0]
+
+func task_done(g: Array) -> bool:
+	var s := task_state(g)
+	return float(s[0]) >= float(s[1]) - 0.0001
+
+func task_text(g: Array) -> String:
+	var kind := String(g[0])
+	match kind:
+		"kg", "best":
+			return t("task_" + kind) % _num(float(g[1]))
+		"garden":
+			return t("task_garden") % t("g_" + String(g[1]))
+		"map":
+			return t("task_map") % Maps.title(String(g[1]))
+		"bus":
+			return t("task_bus")
+	return t("task_" + kind) % int(g[1])
+
+## The host: finish every page whose tasks are all done, and pay out from grandad's tin.
+## Runs after a night and after anything is bought.
+func check_story() -> void:
+	if not Net.is_host():
+		return
+	var moved := false
+	while not story_done():
+		var c := chapter()
+		var all := true
+		for g in c.goals:
+			if not task_done(g):
+				all = false
+				break
+		if not all:
+			break
+		money += int(c.reward)
+		var done := int(story.ch)
+		story.ch = done + 1
+		moved = true
+		print("[story] page ", done + 1, " done, +", c.reward)
+		chapter_done.emit(done)
+	if moved:
+		money_changed.emit(money)
+		save_game()
+
+## After a night (host): the notebook's counts.
+func story_night(kg: float, goal_met: bool) -> void:
+	story.nights = int(story.nights) + 1
+	if goal_met:
+		story.goals = int(story.goals) + 1
+	story.best = maxf(float(story.best), kg)
+	check_story()
 
 # --- awards ----------------------------------------------------------------------------------
 ## Each player's own: counted on this computer from what they did, kept in their own file.
