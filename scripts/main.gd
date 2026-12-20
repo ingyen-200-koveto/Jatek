@@ -317,13 +317,14 @@ func _menu_lineup() -> void:
 	for i in 4:
 		var r: CharRig = lineup[i]
 		r.visible = true
+		# no names over their heads on the title screen: just the crew standing about
 		if i == 0:
 			r.set_look(Game.settings.look)
-			r.set_name_tag(Net.my_name())
 		else:
 			var look := CharRig.random_look(rng)
 			r.set_look(look)
-			r.set_name_tag(CharRig.fitting_name(look, rng))
+			CharRig.fitting_name(look, rng)    # still drawn, so the same faces stand there as before
+		r.set_name_tag("")
 	_place_lineup()
 
 func _team_lineup() -> void:
@@ -356,7 +357,7 @@ func _on_look_changed() -> void:
 			ids.sort()
 			r = lineup[maxi(0, ids.find(Net.me()))]
 		r.set_look(Game.settings.look)
-		r.set_name_tag(Net.my_name())
+		r.set_name_tag(Net.my_name() if mode == Mode.LOBBY else "")
 	player.refresh_look()
 	if Net.is_online():
 		Net.update_look()
@@ -2110,6 +2111,11 @@ func _test_hooks() -> void:
 					best = sn
 		if best:
 			Net.to_all("held", [best.id, Net.me()])
+	if _args.has("walk_hold") and mode == Mode.PLAY:
+		# test: keep walking forward and say what happens while a snail sits in the palm
+		Input.action_press("move_forward")
+		if player.inspecting() and _frames % 5 == 0:
+			print("[hold] pos=%s anim=%s moving=%.2f" % [player.position.snapped(Vector3(0.01, 0.01, 0.01)), player.rig.current_anim(), player.moving])
 	if _args.has("dbg_roam") and mode == Mode.LOBBY and _frames % 60 == 0:
 		var seen: Array = []
 		for id in remotes:

@@ -5,7 +5,9 @@ extends Node3D
 ## a headlamp and the bucket.
 
 const GLB := "res://assets/characters/csigasz.glb"
-const LOOPS := ["idle", "walk", "run", "crouch", "crouch_walk", "inspect"]
+const LOOPS := ["idle", "walk", "run", "crouch", "crouch_walk", "inspect", "inspect_walk"]
+# the bones the inspect pose holds still while the legs walk on underneath
+const HOLD_BONES := ["spine", "head", "upper_arm.L", "upper_arm.R", "forearm.L", "forearm.R", "hand.L", "hand.R"]
 
 # every choice the customiser offers; the first entry is the default
 const OPTIONS := {
@@ -132,6 +134,7 @@ func build() -> void:
 	add_child(inst)
 	skeleton = inst.find_children("*", "Skeleton3D", true, false)[0]
 	anim = inst.find_children("*", "AnimationPlayer", true, false)[0]
+	_make_inspect_walk()
 	for n in LOOPS:
 		if anim.has_animation(n):
 			anim.get_animation(n).loop_mode = Animation.LOOP_LINEAR
@@ -207,6 +210,27 @@ func _attach(bone: String) -> Node3D:
 	var holder := Node3D.new()
 	ba.add_child(holder)
 	return holder
+
+## Walking along with a snail held up in both hands: the hips and legs from the walk, the spine,
+## head and arms from the inspect pose.
+func _make_inspect_walk() -> void:
+	if anim.has_animation("inspect_walk") or not anim.has_animation("walk") or not anim.has_animation("inspect"):
+		return
+	var insp := anim.get_animation("inspect")
+	var mix := anim.get_animation("walk").duplicate(true) as Animation
+	for t in range(mix.get_track_count() - 1, -1, -1):
+		if mix.track_get_path(t).get_concatenated_subnames() in HOLD_BONES:
+			mix.remove_track(t)
+	for t in insp.get_track_count():
+		if not (insp.track_get_path(t).get_concatenated_subnames() in HOLD_BONES) or insp.track_get_key_count(t) == 0:
+			continue
+		var n := mix.add_track(insp.track_get_type(t))
+		mix.track_set_path(n, insp.track_get_path(t))
+		mix.track_insert_key(n, 0.0, insp.track_get_key_value(t, 0))
+	mix.loop_mode = Animation.LOOP_LINEAR
+	var lib := anim.get_animation_library(anim.get_animation_library_list()[0])
+	if not lib.has_animation("inspect_walk"):
+		lib.add_animation("inspect_walk", mix)
 
 func set_name_tag(text: String) -> void:
 	tag.text = text

@@ -301,12 +301,13 @@ func _physics_process(dt: float) -> void:
 	if world == null:
 		return
 	var input := Vector2.ZERO
-	if enabled and not inspecting() and slip_t < 0.0:
+	# a snail in the palm does not stop you: walk on while it goes into the bucket
+	if enabled and slip_t < 0.0:
 		input = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	crouching = enabled and Input.is_action_pressed("crouch")
 	deep = world.deep_mud(position.x, position.z)
 	# nobody runs through deep mud: every step sucks at the boots
-	sprinting = enabled and Input.is_action_pressed("sprint") and not crouching and input.y < -0.3 and not inspecting() and deep < 0.4
+	sprinting = enabled and Input.is_action_pressed("sprint") and not crouching and input.y < -0.3 and deep < 0.4
 	var speed: float = Game.SPEED[Game.lv.boots] * float(Gear.container().speed)
 	if sprinting:
 		speed *= 1.55
@@ -753,7 +754,10 @@ func _put_back() -> void:
 
 func _update_rig() -> void:
 	if inspecting():
-		rig.play("inspect", 0.2)
+		if moving > 0.1:
+			rig.play("inspect_walk", 0.2, clampf(moving, 0.6, 1.3))
+		else:
+			rig.play("inspect", 0.2)
 		return
 	var a := "idle"
 	if crouching:

@@ -51,6 +51,11 @@ KÖZÖS JÁTÉK (CO-OP)
      mellette "Másolás" gomb: egy kattintás, és mehet Discordon a többieknek,
    - a többiek "Csatlakozás" -> "Beillesztés" (vagy beírják) -> "Csatlakozás".
    - Otthoni wifin a "Helyi hálózat" címet használjátok.
+   - Windowson az első "Csapat indítása"-nál felugrik a tűzfal ablaka:
+     pipáld be a "Magánhálózatok" négyzetet, és nyomj "Hozzáférés
+     engedélyezése" gombot. Ha véletlenül a Mégsére kattintottál:
+     Start -> "Alkalmazás engedélyezése a Windows tűzfalon" -> Csigaszedo
+     -> pipa a Magán (és ha kell, a Nyilvános) oszlopba.
    - Interneten át: a játék megpróbálja magától kinyitni a 24567-es UDP
      portot a routeren (UPnP). Ha sikerül, megjelenik az "Internet" cím is.
      Ha nem, a portot kézzel kell kinyitni, vagy jó a Radmin VPN / ZeroTier.
