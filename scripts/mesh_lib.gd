@@ -65,6 +65,44 @@ static func prop(part: String) -> Mesh:
 		root.free()
 	return _props.get(part)
 
+## A wheel from props.glb, tyre and steel rim, on an axle along z. side +1 / -1: which way the
+## hub cap faces. s scales it (1 = 0.6 m across), w widens the tyre.
+static func wheel(parent: Node3D, pos: Vector3, side: float, s := 1.0, w := 1.0, rim_col := Color(0.66, 0.66, 0.63)) -> void:
+	var rot := Vector3(side * PI / 2, 0, 0)
+	var tyre := mi(prop("tyre"), tex("rubber", Color(0.08, 0.08, 0.08), 3.0, 1.0, 0.0, 1.0, true), pos, rot)
+	tyre.scale = Vector3(s, s * w, s)
+	parent.add_child(tyre)
+	var rim := mi(prop("rim"), tex("paint", rim_col, 3.0, 0.7, 0.6, 1.0, true), pos, rot)
+	rim.scale = Vector3(s, s * w, s)
+	parent.add_child(rim)
+
+## A corrugated sheet w wide (x) and d long (z), waves pitch apart and amp high, centred.
+## Vertex colour darkens the last 15 cm of the low (+z) end where the rain runs off.
+static func corrugated(w: float, d: float, pitch := 0.076, amp := 0.009) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := int(ceil(w / pitch * 8.0))
+	var zs := [-d * 0.5, d * 0.5 - 0.15, d * 0.5]
+	for i in n:
+		var x0 := -w * 0.5 + w * float(i) / n
+		var x1 := -w * 0.5 + w * float(i + 1) / n
+		var p0 := TAU * (x0 + w * 0.5) / pitch
+		var p1 := TAU * (x1 + w * 0.5) / pitch
+		var y0 := amp * sin(p0)
+		var y1 := amp * sin(p1)
+		var n0 := Vector3(-amp * TAU / pitch * cos(p0), 1.0, 0.0).normalized()
+		var n1 := Vector3(-amp * TAU / pitch * cos(p1), 1.0, 0.0).normalized()
+		for k in zs.size() - 1:
+			var za: float = zs[k]
+			var zb: float = zs[k + 1]
+			var ca := Color(1, 1, 1) if k == 0 else Color(1, 1, 1)
+			var cb := Color(1, 1, 1) if k == 0 else Color(0.62, 0.6, 0.58)
+			for v in [[x0, y0, za, n0, ca], [x1, y1, zb, n1, cb], [x1, y1, za, n1, ca], [x0, y0, za, n0, ca], [x0, y0, zb, n0, cb], [x1, y1, zb, n1, cb]]:
+				st.set_normal(v[3])
+				st.set_color(v[4])
+				st.add_vertex(Vector3(v[0], v[1], v[2]))
+	return st.commit()
+
 ## Sets which way a textured object's grain runs (0 x, 1 y, 2 z).
 static func grain(mi: MeshInstance3D, axis: int) -> MeshInstance3D:
 	mi.set_instance_shader_parameter("grain_axis", axis)

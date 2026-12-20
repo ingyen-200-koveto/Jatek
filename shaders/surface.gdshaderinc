@@ -13,13 +13,16 @@ uniform float outdoor = 1.0;
 uniform bool use_vertex_color = false;
 uniform float panel = 0.0;
 instance uniform int grain_axis = 0;
+// >= 0 overrides grain_axis: for MultiMesh pickets and rails, which can't carry instance uniforms
+uniform int grain_fixed = -1;
 
 varying vec3 op;
 varying vec3 on;
 varying vec3 vcol;
 
 void vertex() {
-	op = VERTEX;
+	// in metres even when the object (or a MultiMesh instance) is scaled
+	op = VERTEX * vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
 	on = NORMAL;
 	vcol = COLOR.rgb;
 }
@@ -28,7 +31,7 @@ void fragment() {
 	vec3 w = pow(abs(on), vec3(6.0));
 	w /= max(w.x + w.y + w.z, 1e-4);
 	vec3 p = op * tiles;
-	int g = grain_axis;
+	int g = grain_fixed >= 0 ? grain_fixed : grain_axis;
 	vec2 uvx = g == 1 ? p.yz : p.zy;
 	vec2 uvy = g == 2 ? p.zx : p.xz;
 	vec2 uvz = g == 1 ? p.yx : p.xy;
@@ -70,7 +73,7 @@ void fragment() {
 	if (!FRONT_FACING) {
 		n = -n;
 	}
-	NORMAL = normalize((VIEW_MATRIX * (MODEL_MATRIX * vec4(n, 0.0))).xyz);
+	NORMAL = normalize((VIEW_MATRIX * vec4(MODEL_NORMAL_MATRIX * n, 0.0)).xyz);
 	ALBEDO = col;
 	ROUGHNESS = clamp(mix(rough, rough * 0.6, wet), 0.04, 1.0);
 	METALLIC = metal;

@@ -711,7 +711,7 @@ func _on_ground(n: Node3D, x: float, z: float, yaw := 0.0) -> Node3D:
 # --- props -----------------------------------------------------------------------------------
 
 func _wood_mat(col := Color(0.42, 0.3, 0.2)) -> Material:
-	return MeshLib.std(col, 0.85)
+	return MeshLib.tex("wood_fine", col)
 
 func _props() -> void:
 	_block(Vector2(van_pos.x, van_pos.z), 4.5)
@@ -866,16 +866,14 @@ func _logs() -> void:
 	var root := Node3D.new()
 	_on_ground(root, p.x, p.y, 0.3)
 	_block(p, 2.6)
-	var bark := MeshLib.std(Color(0.3, 0.24, 0.18), 0.9)
-	var ends := MeshLib.std(Color(0.72, 0.58, 0.4), 0.8)
-	var n := 0
+	var bark := MeshLib.tex("bark_furrowed", Color(0.9, 0.85, 0.8), 1.6)
+	var ends := MeshLib.tex("wood_fine", Color(0.72, 0.58, 0.4), 3.0)
 	for row in 3:
 		for i in 4 - row:
 			var x := (i - (3 - row) * 0.5) * 0.42
 			var y := 0.2 + row * 0.36
-			root.add_child(MeshLib.cyl(0.19, 0.2, 2.6, bark, Vector3(x, y, 0), Vector3(PI / 2, 0, 0), 12))
-			root.add_child(MeshLib.cyl(0.18, 0.18, 0.02, ends, Vector3(x, y, 1.3), Vector3(PI / 2, 0, 0), 12))
-			n += 1
+			root.add_child(MeshLib.grain(MeshLib.cyl(0.19, 0.2, 2.6, bark, Vector3(x, y, 0), Vector3(PI / 2, 0, 0), 14), 0))
+			root.add_child(MeshLib.cyl(0.18, 0.18, 0.02, ends, Vector3(x, y, 1.3), Vector3(PI / 2, 0, 0), 14))
 	MeshLib.static_box(self, Vector3(1.8, 1.2, 2.6), Vector3(p.x, ground_y(p.x, p.y) + 0.6, p.y), 0.3)
 	solid_box(p, Vector2(0.9, 1.3), 0.3)
 

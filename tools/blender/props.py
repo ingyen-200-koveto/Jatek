@@ -13,6 +13,9 @@ space), so there are no UVs; vertex colour darkens grooves, holes and hollows.
   gas_bottle  11 kg propane bottle with its foot ring and a collar with two hand holes
   gas_valve   the brass valve and its handwheel
   pot         terracotta flower pot with a rolled lip;  pot_soil  the soil in it
+  van_body    the buyer's box van in one piece: bonnet, raked windscreen, low cab, the tall box
+              behind, wheel arches, edges rounded; the sliding door on the -z side stands open
+              onto the painted inside of the box. Front towards +x, 4.7 m long.
   geranium    a potted geranium: scalloped leaves with a darker zone, four heads of flowers
               (one-sided leaves and petals: draw it with culling off)
 """
@@ -401,6 +404,96 @@ def geranium():
     return obj("geranium", g, 80)
 
 
+# ---------------------------------------------------------------- the van
+
+def prism(g, prof, z0, z1, col, flip=False):
+    """prof [(x, y)] anticlockwise, extruded from z0 to z1 (Blender: x, -z, y so the game sees x, y, z)."""
+    n = len(prof)
+    a = [g.vert((x, -z0, y), col) for x, y in prof]
+    b = [g.vert((x, -z1, y), col) for x, y in prof]
+    if not flip:
+        g.face(tuple(reversed(a)))
+        g.face(tuple(b))
+    else:
+        g.face(tuple(a))
+        g.face(tuple(reversed(b)))
+    for i in range(n):
+        j = (i + 1) % n
+        q = (a[i], a[j], b[j], b[i])
+        g.face(tuple(reversed(q)) if flip else q)
+
+
+def arch(xc, yc, r, y_cut, steps=14):
+    dx = math.sqrt(r * r - (y_cut - yc) ** 2)
+    a0 = math.atan2(y_cut - yc, -dx)      # left foot (angle near pi)
+    a1 = math.atan2(y_cut - yc, dx)       # right foot (angle near 0)
+    pts = []
+    for i in range(steps + 1):
+        t = a0 + (a1 - a0 - TAU if a1 - a0 > 0 else a1 - a0) * i / steps
+        pts.append((xc + r * math.cos(t), yc + r * math.sin(t)))
+    return pts
+
+
+def mesh_of(name, g):
+    me = bpy.data.meshes.new(name + "_tmp")
+    me.from_pydata(g.v, [], g.f)
+    me.update()
+    ob = bpy.data.objects.new(name + "_tmp", me)
+    bpy.context.scene.collection.objects.link(ob)
+    return ob
+
+
+def van_body():
+    y0 = 0.48
+    hw = 0.96
+    bottom = [(-2.15, y0)]
+    for xc in (-1.35, 1.55):
+        bottom += arch(xc, 0.40, 0.45, y0)
+    bottom += [(2.52, y0)]
+    top = [(2.52, 0.98), (2.5, 1.06), (2.44, 1.13), (2.24, 1.72), (2.12, 1.79), (1.2, 1.81), (1.05, 1.81),
+           (1.05, 2.22), (-2.15, 2.22)]
+    prof = bottom + top
+    g = Geo()
+    prism(g, prof, -hw, hw, grey(1.0))
+    # the box's painted inside, a second skin facing in, so the open door shows a room
+    inner = [(-2.1, 0.55), (0.98, 0.55), (0.98, 2.16), (-2.1, 2.16)]
+    prism(g, inner, -hw + 0.035, hw - 0.035, grey(1.0), flip=True)
+    body = mesh_of("van_body", g)
+    bev = body.modifiers.new("bevel", 'BEVEL')
+    bev.width = 0.075
+    bev.segments = 3
+    bev.limit_method = 'ANGLE'
+    bev.angle_limit = math.radians(35)
+    cut_g = Geo()
+    prism(cut_g, [(-0.85, 0.6), (0.42, 0.6), (0.42, 2.02), (-0.85, 2.02)], -1.3, -0.9, grey(1.0))
+    cutter = mesh_of("van_cut", cut_g)
+    cutter.hide_render = True
+    bo = body.modifiers.new("door", 'BOOLEAN')
+    bo.operation = 'DIFFERENCE'
+    bo.solver = 'EXACT'
+    bo.object = cutter
+    dg = bpy.context.evaluated_depsgraph_get()
+    ev = body.evaluated_get(dg)
+    me = bpy.data.meshes.new_from_object(ev)
+    bpy.data.objects.remove(body)
+    bpy.data.objects.remove(cutter)
+    out = Geo()
+    for v in me.vertices:
+        x, y, z = v.co        # Blender y is the game's -z, Blender z is up
+        inside = (-2.1 + 0.01 < x < 0.98 - 0.01) and (0.55 + 0.01 < z < 2.16 - 0.01) and abs(y) < hw - 0.03
+        if inside:
+            c = 0.42 + 0.25 * min(1.0, (z - 0.55) / 1.6)
+        else:
+            # road dirt up from the sills and round the arches, a little rain streaking down the back
+            k = max(0.0, min(1.0, (0.95 - z) / 0.45))
+            c = 1.0 - 0.28 * k * k - (0.08 if x < -2.1 and z < 1.2 else 0.0)
+        out.vert((x, y, z), grey(c))
+    for p in me.polygons:
+        out.face(tuple(p.vertices))
+    bpy.data.meshes.remove(me)
+    return obj("van_body", out, 35)
+
+
 def main():
     for o in list(bpy.data.objects):
         bpy.data.objects.remove(o)
@@ -410,6 +503,7 @@ def main():
     gas_valve()
     pot()
     geranium()
+    van_body()
     bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', export_colors=True, export_normals=True,
                               export_texcoords=False, export_materials='PLACEHOLDER', export_animations=False,
                               export_yup=True)
