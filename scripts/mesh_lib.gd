@@ -60,6 +60,67 @@ static func box(size: Vector3, mat: Material, pos := Vector3.ZERO, rot := Vector
 	b.size = size
 	return mi(b, mat, pos, rot)
 
+## A box with rounded edges and corners (radius r): pressed metal, plastic, cushions.
+static func rbox(size: Vector3, r: float, mat: Material, pos := Vector3.ZERO, rot := Vector3.ZERO) -> MeshInstance3D:
+	return mi(rounded_box(size, r), mat, pos, rot)
+
+static func rounded_box(size: Vector3, r: float) -> ArrayMesh:
+	var key := "rbox|%s|%s" % [size, r]
+	if _cache.has(key):
+		return _cache[key]
+	var h := size * 0.5
+	r = minf(r, minf(h.x, minf(h.y, h.z)) * 0.98)
+	var inner := h - Vector3(r, r, r)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# each face of a cube is a grid; every grid point is pulled onto the rounded shape, and the
+	# grid lines are placed so the rounded edges get even steps of angle
+	var faces := [[Vector3.RIGHT, Vector3.UP, Vector3.BACK], [Vector3.LEFT, Vector3.UP, Vector3.FORWARD],
+		[Vector3.UP, Vector3.BACK, Vector3.RIGHT], [Vector3.DOWN, Vector3.FORWARD, Vector3.RIGHT],
+		[Vector3.BACK, Vector3.UP, Vector3.LEFT], [Vector3.FORWARD, Vector3.UP, Vector3.RIGHT]]
+	for f in faces:
+		var nrm: Vector3 = f[0]
+		var u: Vector3 = f[1]
+		var v: Vector3 = f[2]
+		var su := _round_steps(absf(u.dot(h)), absf(u.dot(inner)), r)
+		var sv := _round_steps(absf(v.dot(h)), absf(v.dot(inner)), r)
+		var hn := absf(nrm.dot(h))
+		var pts: Array = []
+		var nrs: Array = []
+		for b in su:
+			for a in sv:
+				var p: Vector3 = nrm * hn + u * float(b) + v * float(a)
+				var c := p.clamp(-inner, inner)
+				var d := p - c
+				var dn := d.normalized() if d.length() > 1e-6 else nrm
+				pts.append(c + dn * r)
+				nrs.append(dn)
+		var m := sv.size()
+		for j in su.size() - 1:
+			for i in m - 1:
+				var q := [j * m + i, j * m + i + 1, (j + 1) * m + i + 1, (j + 1) * m + i]
+				var tri := [0, 1, 2, 0, 2, 3]
+				var a0: Vector3 = pts[q[0]]
+				if (Vector3(pts[q[1]]) - a0).cross(Vector3(pts[q[2]]) - a0).dot(nrm) > 0.0:
+					tri = [0, 2, 1, 0, 3, 2]
+				for k in tri:
+					st.set_normal(nrs[q[k]])
+					st.add_vertex(pts[q[k]])
+	var mesh := st.commit()
+	_cache[key] = mesh
+	return mesh
+
+## Grid positions across one face: three steps round each edge, one flat span between.
+static func _round_steps(half: float, inner: float, r: float) -> Array:
+	var out: Array = []
+	for k in range(3, 0, -1):
+		out.append(-(inner + r * tan(PI / 4.0 * k / 3.0)))
+	out.append(-inner)
+	out.append(inner)
+	for k in range(1, 4):
+		out.append(inner + r * tan(PI / 4.0 * k / 3.0))
+	return out
+
 static func cyl(top: float, bottom: float, h: float, mat: Material, pos := Vector3.ZERO, rot := Vector3.ZERO, seg := 16) -> MeshInstance3D:
 	var c := CylinderMesh.new()
 	c.top_radius = top

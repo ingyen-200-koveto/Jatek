@@ -17,6 +17,7 @@ var mode := "open"                    # "open", "ptt" (hold V) or "off"
 var talking := false                  # we are sending right now
 var level := 0.0                      # our own mic level, 0..1, for the HUD
 var heard := {}                       # peer -> seconds since their last voice packet
+var peer_level := {}                  # peer -> how loud their last voice packets were, 0..1
 var anchor_for: Callable              # peer -> Node3D to speak from (or null), given by main
 var spatial := false                  # true while on the meadow
 var test_tone := false                # test runs: send a hummed tone instead of the microphone
@@ -93,6 +94,8 @@ func stop() -> void:
 func _process(dt: float) -> void:
 	for id in heard.keys():
 		heard[id] = float(heard[id]) + dt
+		if float(heard[id]) > 0.12:
+			peer_level[id] = move_toward(float(peer_level.get(id, 0.0)), 0.0, dt * 5.0)
 	mode = String(Game.settings.get("voice", "open"))
 	if not Net.is_online() or mode == "off":
 		talking = false
@@ -199,6 +202,7 @@ func _on_voice(from: int, data: PackedByteArray) -> void:
 	for s in pcm:
 		sq += s * s
 	rx_rms = sqrt(sq / maxf(1.0, pcm.size()))
+	peer_level[from] = lerpf(float(peer_level.get(from, 0.0)), clampf(rx_rms * 8.0, 0.0, 1.0), 0.6)
 	var p := _peer(from, rate)
 	var g: AudioStreamGeneratorPlayback = p.g3 if spatial and p.p3 != null else p.g2
 	if g == null:
@@ -283,6 +287,14 @@ func _voice_bus() -> String:
 	return "Voice"
 
 ## Is this teammate talking right now (for the speaking marks)?
+## How loud a player is talking right now (0 when silent): moves their character's mouth.
+func level_of(id: int) -> float:
+	if id == Net.me():
+		return maxf(level, 0.3) if talking else 0.0
+	if not is_speaking(id):
+		return 0.0
+	return maxf(float(peer_level.get(id, 0.0)), 0.2)
+
 func is_speaking(id: int) -> bool:
 	if id == Net.me():
 		return talking

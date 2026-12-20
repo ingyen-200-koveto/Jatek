@@ -353,6 +353,11 @@ func _update_look() -> void:
 
 # --- first-person view: bucket, hand, held snail -----------------------------------------------
 
+## Hands and container in view, or empty-handed (walking about the base).
+func show_hands(on: bool) -> void:
+	if _view:
+		_view.visible = on
+
 func _build_view() -> void:
 	_view = Node3D.new()
 	camera.add_child(_view)

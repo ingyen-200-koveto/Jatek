@@ -61,7 +61,7 @@ falu melletti erdőszélen, és a fejlámpa fényében keresed a nagy, barna há
   szóval minél több, annál jobb.
 • Vigyázz, hova lépsz – a rálépett csiga elvész. Lassan, óvatosan érdemes.
 • Közös játék legfeljebb 4 fővel, közelségi hangchattel: csak azt hallod,
-  aki melletted szed.
+  aki melletted szed – és a karaktere szája is mozog, amikor beszél.
 • Egyre nagyobb minden: kisvödörből zománcos vödör, kosár, jutazsák, puttony,
   végül kiskocsi; kézzel, csipesszel, szedőkanállal vagy csigagereblyével
   szedsz – és egyre több a pénz.
@@ -74,6 +74,7 @@ falu melletti erdőszélen, és a fejlámpa fényében keresed a nagy, barna há
   csalogatás, pihekönnyű lépés, esőhívás. (A játék gombái kitaláltak!)
 • Saját csigabázis fejleszthető kerttel, és egy lakókocsi terráriumokkal és
   akváriummal: a ritka csigákat megtarthatod, vagy eladhatod egy gyűjtőnek.
+  A bázison szabadon sétálhattok, a lakókocsiba be is lehet menni.
 • Időjárás, éjszakai feladatok, szezonok, saját karakter sok ruhával és
   kiegészítővel.
 
@@ -87,7 +88,7 @@ in the beam of your headlamp.
   the more you pick, the better.
 • Watch your step – a snail you tread on is lost. Slow and careful pays.
 • Co-op for up to 4 players with proximity voice chat: you only hear the
-  friends picking next to you.
+  friends picking next to you – and their character's mouth moves as they talk.
 • Everything keeps growing: from a small bucket to an enamel bucket, a wicker
   basket, a jute sack, a back basket and finally a handcart; pick by hand,
   with tongs, a snail scoop or a snail rake – and earn more and more.
@@ -101,6 +102,7 @@ in the beam of your headlamp.
   are made up!)
 • Your own snail base with a garden to upgrade, and a caravan with terrariums
   and an aquarium: keep the rare snails you find, or sell them to a collector.
+  Walk about the base together and step inside the caravan.
 • Weather, nightly goals, seasons and your own character with lots of clothes
   and accessories.
 

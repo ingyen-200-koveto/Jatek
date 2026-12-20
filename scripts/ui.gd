@@ -17,6 +17,7 @@ signal look_changed
 signal screen_changed(s: String)
 signal go_base
 signal base_view(v: String)
+signal walk_base
 
 const PANEL := Color(0.075, 0.085, 0.08, 0.93)
 const INK := Color(0.97, 0.95, 0.9)
@@ -103,6 +104,8 @@ var _low := false
 var menu_box: Control
 var join_box: Control
 var lobby_box: Control
+var roam_box: Control
+var _roam_prompt: Label
 var custom_box: Control
 var settings_box: Control
 var pause_box: Control
@@ -328,6 +331,7 @@ func _build() -> void:
 	_build_settings()
 	_build_pause()
 	_build_end()
+	_build_roam()
 	_build_loading()
 	fade = ColorRect.new()
 	fade.color = Color(0.01, 0.015, 0.02, 0.0)
@@ -705,7 +709,7 @@ func _build_menu() -> void:
 	ctl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	ctl.custom_minimum_size.x = 600
 	v.add_child(ctl)
-	var ver := _label("v0.5 · " + ("Steam" if Net.steam else "LAN/IP"), 14, body_font, Color(1, 1, 1, 0.35))
+	var ver := _label("v0.6 · " + ("Steam" if Net.steam else "LAN/IP"), 14, body_font, Color(1, 1, 1, 0.35))
 	ver.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	ver.offset_left = -300
 	ver.offset_right = -24
@@ -838,11 +842,52 @@ func _build_lobby() -> void:
 	c.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	c.pressed.connect(func(): open_custom("lobby"))
 	row.add_child(c)
+	var wk := _button(Game.t("walk_short"))
+	wk.custom_minimum_size = Vector2(110, 58)
+	wk.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	wk.tooltip_text = Game.t("walk_tip")
+	wk.pressed.connect(func(): walk_base.emit())
+	row.add_child(wk)
 	var l := _button(Game.t("leave_short"))
 	l.custom_minimum_size = Vector2(120, 58)
 	l.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.pressed.connect(func(): leave.emit())
 	row.add_child(l)
+
+## Walking about the base: just a dot to aim with, what E would do, and how to get back.
+func _build_roam() -> void:
+	roam_box = Control.new()
+	roam_box.set_anchors_preset(Control.PRESET_FULL_RECT)
+	roam_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	roam_box.visible = false
+	root.add_child(roam_box)
+	var d := Panel.new()
+	d.add_theme_stylebox_override("panel", _sb(Color(1, 1, 1, 0.8), 4, 0, 0))
+	d.size = Vector2(6, 6)
+	d.set_anchors_preset(Control.PRESET_CENTER)
+	d.position -= Vector2(3, 3)
+	d.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	roam_box.add_child(d)
+	_roam_prompt = _shadowed(_label("", 24, bold_font))
+	_roam_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_roam_prompt.set_anchors_preset(Control.PRESET_CENTER)
+	_roam_prompt.offset_left = -500
+	_roam_prompt.offset_right = 500
+	_roam_prompt.offset_top = 40
+	_roam_prompt.offset_bottom = 80
+	roam_box.add_child(_roam_prompt)
+	var keys := _shadowed(_label(Game.t("walk_keys"), 19, body_font, MUTED))
+	keys.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	keys.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	keys.offset_left = -600
+	keys.offset_right = 600
+	keys.offset_top = -64
+	keys.offset_bottom = -30
+	roam_box.add_child(keys)
+
+func set_roam_prompt(text: String) -> void:
+	if _roam_prompt:
+		_roam_prompt.text = text
 
 func set_base_tab(id: String) -> void:
 	_base_tab = id
@@ -1520,6 +1565,8 @@ func show_screen(s: String) -> void:
 	settings_box.visible = s == "settings"
 	pause_box.visible = s == "pause"
 	end_box.visible = s == "end"
+	if roam_box:
+		roam_box.visible = s == "roam"
 	match s:
 		"menu":
 			_refresh_menu()

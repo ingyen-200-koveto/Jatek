@@ -1,4 +1,4 @@
-CSIGASZEDŐ – teszt verzió 0.5
+CSIGASZEDŐ – teszt verzió 0.6
 ==============================
 
 Indítás: Csigaszedo.exe (Windows 10/11, 64 bit). Nem kell telepíteni.
@@ -82,6 +82,11 @@ CSIGABÁZIS
    üvegcsiga, aranycsiga) nem a vödörbe kerülnek, hanem haza, a lakókocsi
    terráriumaiba és akváriumába. Megtarthatod őket, vagy eladhatod egy
    gyűjtőnek.
+ * Séta: a bázison a "Séta" gombbal felállsz a csapatpanelről, és körbe-
+   sétálhatsz. A lakókocsiba be is mehetsz (lépcső, nyitott ajtó): bent pad,
+   kis konyha, napló, a terráriumok a pult fölött. E-vel a dolgokon (térkép-
+   tábla, fészer, kert, gyűjtemény) a panel megfelelő füle nyílik meg.
+   Esc: vissza a csapathoz. A többiek is látják, ki merre sétál.
 
 FEJLESZTÉSEK
 ------------
@@ -105,6 +110,8 @@ KARAKTER
 Főmenü -> "Karakter": név, bőrszín, haj és hajszín, szem, orr, száj,
 szemöldök, arcszőrzet, kalap, felső, nadrág, lábbeli (mind külön színnel) és
 kiegészítő. A "Véletlen" gomb dob egy újat. A többiek így látnak téged.
+A karakterek pislognak, néha oldalra néznek, és ha valaki beszél a hangchaten,
+a karaktere szája mozog (fogak, nyelv is látszik), a hangerő szerint.
 
 MENTÉS
 ------

@@ -60,6 +60,12 @@ LID_R = 0.0635         # eyelid shell: clears the pupil and the highlight on the
 LID_CAP = 0.3          # the shell reaches this far (radians) below the equator, so it wraps the
                        # corners of a shut eye; the game turns the bone back by the same amount
 
+# mouth: the lips frame an opening onto a dark mouth with teeth and a tongue. The "jaw" bone
+# turns about a hinge well behind the mouth, so the lower lip drops when the player talks.
+MOUTH_Z = 0.895
+JAW_Y = front_y(MOUTH_Z) + 0.15
+JAW_Z = MOUTH_Z + 0.03
+
 
 # --- skeleton -----------------------------------------------------------------------------
 BONES = {
@@ -68,6 +74,9 @@ BONES = {
     "spine": ((0, 0, 0.52), (0, 0, 0.80), "hips"),
     "head": ((0, 0, 0.80), (0, 0, 1.30), "spine"),
     "lid": ((0, EYE_Y, EYE_Z), (0, EYE_Y, EYE_Z + 0.07), "head"),
+    "jaw": ((0, JAW_Y, JAW_Z), (0, JAW_Y, JAW_Z + 0.07), "head"),
+    "eye.L": ((EYE_X, EYE_Y, EYE_Z), (EYE_X, EYE_Y, EYE_Z + 0.05), "head"),
+    "eye.R": ((-EYE_X, EYE_Y, EYE_Z), (-EYE_X, EYE_Y, EYE_Z + 0.05), "head"),
     "upper_arm.L": ((0.225, 0, 0.74), (0.30, 0.0, 0.55), "spine"),
     "forearm.L": ((0.30, 0.0, 0.55), (0.325, -0.02, 0.40), "upper_arm.L"),
     "hand.L": ((0.325, -0.02, 0.40), (0.33, -0.03, 0.32), "forearm.L"),
@@ -98,6 +107,10 @@ def seg_dist(p, a, b):
 
 
 def weights(rule, p):
+    if isinstance(rule, dict):
+        return rule
+    if callable(rule):
+        return weights(rule(p), p)
     if rule in BONES:
         return {rule: 1.0}
     if rule == "body":
@@ -334,6 +347,13 @@ EYE_WHITE = (0.92, 0.9, 0.86)
 PUPIL = (0.015, 0.012, 0.012)
 MOUTH = (0.2, 0.05, 0.05)
 TEETH = (0.92, 0.9, 0.84)
+IRIS = (0.2, 0.13, 0.08)
+LIP = (0.9, 0.74, 0.72)        # times the skin colour: a touch rosier than the face
+LIP_IN = (0.56, 0.32, 0.32)    # the wet inner edge
+MOUTH_EDGE = (0.21, 0.06, 0.06)
+MOUTH_DEEP = (0.035, 0.009, 0.011)
+TONGUE = (0.62, 0.27, 0.29)
+TOOTH = (0.87, 0.84, 0.77)
 DARK = (0.03, 0.03, 0.035)
 METAL = (0.55, 0.56, 0.58)
 SOLE = (0.04, 0.035, 0.03)
@@ -407,7 +427,10 @@ def build_body():
         d = Vector((-sx * 0.1, -1.0, 0.0)).normalized()
         pc = ec + d * 0.0535
         rot = Matrix.Rotation(math.atan2(d.x, -d.y), 3, 'Z')
-        ellipsoid(eyes, pc, (0.021, 0.0065, 0.025), PUPIL, "head", tint=False, seg=14, rings=8, rot=rot)
+        eb = "eye.L" if sx > 0 else "eye.R"
+        ellipsoid(eyes, pc, (0.021, 0.0065, 0.025), PUPIL, eb, tint=False, seg=14, rings=8, rot=rot)
+        # a brown iris lens just under the pupil: shows as a thin ring around it
+        ellipsoid(eyes, ec + d * 0.0515, (0.027, 0.0065, 0.030), IRIS, eb, tint=False, seg=18, rings=8, rot=rot)
         h = (d * 0.052 + Vector((0.007, -0.004, 0.012))).normalized()
         hrot = Matrix.Rotation(math.atan2(h.x, -h.y), 3, 'Z') @ Matrix.Rotation(-math.asin(h.z), 3, 'X')
         ellipsoid(eyes, ec + h * 0.0603, (0.0062, 0.0016, 0.0062), WHITE, "head", tint=False, seg=8, rings=6, rot=hrot)
@@ -444,23 +467,188 @@ def build_noses():
               rot=Euler((-0.35, 0, 0)).to_matrix())
 
 
+def face_pt(x, z, off):
+    return Vector((x, front_y(z, x, off), z))
+
+
+def jaw_w(k):
+    k = max(0.0, min(1.0, k))
+    w = {}
+    if k < 0.999:
+        w["head"] = 1.0 - k
+    if k > 0.001:
+        w["jaw"] = k
+    return w
+
+
+def grid_raw(part, rows, cols, ws, tint=True):
+    base = len(part.v)
+    nr, nc = len(rows), len(rows[0])
+    for j in range(nr):
+        for i in range(nc):
+            part.v.append(rows[j][i])
+            c = cols[j][i]
+            part.col.append((c[0], c[1], c[2], 1.0 if tint else 0.0))
+            part.uv.append((i / (nc - 1), j / (nr - 1)))
+            part.w.append(ws[j][i])
+    for j in range(nr - 1):
+        for i in range(nc - 1):
+            a = base + j * nc + i
+            part.f.append((a, a + 1, a + nc + 1, a + nc))
+
+
+def mix3(a, b, t):
+    return tuple(a[i] + (b[i] - a[i]) * t for i in range(3))
+
+
+def build_mouth(name, w, U, L, ru, rl, rc, du, dl, up_teeth, lo_teeth, tongue_show, corner_k, rnd=False):
+    """One mouth style. U(x), L(x): the upper and lower edge of the opening at rest, for |x| <= w.
+    Lips (skin-tinted) frame it; inside sit a dark mouth, upper and lower teeth and a tongue.
+    The lower lip, lower teeth and the bottom of the mouth ride the jaw bone, less so at the corners."""
+    p = new(name)
+    zc = MOUTH_Z
+
+    def fall(x):
+        return 1.0 - corner_k * min(1.0, (x / w) ** 2)
+
+    def shape(x):
+        return 1.0 if rnd else math.sqrt(max(0.0, 1.0 - (x / w) ** 2))
+
+    def rw_u(x):
+        return rc + (ru - rc) * shape(x)
+
+    def rw_l(x):
+        return rc + (rl - rc) * shape(x)
+
+    # --- lips: one loop around the opening ---
+    N = 16
+    xs = [-w * math.cos(math.pi * k / N) for k in range(N + 1)]
+    edge = []
+    for k, x in enumerate(xs):
+        side = 0 if k in (0, N) else 1
+        edge.append((x, U(x), side))
+    for k in range(N - 1, 0, -1):
+        edge.append((xs[k], L(xs[k]), -1))
+    n = len(edge)
+    SEG = 14
+    rows, cols, ws = [], [], []
+    for k in range(n + 1):
+        x, z, side = edge[k % n]
+        xp, zp, _ = edge[(k - 1) % n]
+        xn, zn, _ = edge[(k + 1) % n]
+        tx, tz = xn - xp, zn - zp
+        tl = math.hypot(tx, tz)
+        nx, nz = -tz / tl, tx / tl                       # outward, away from the opening
+        if side > 0:
+            rw, rd, wj = rw_u(x), du * (0.45 + 0.55 * shape(x)), 0.0
+        elif side < 0:
+            rw, rd, wj = rw_l(x), dl * (0.45 + 0.55 * shape(x)), fall(x)
+        else:
+            rw, rd, wj = rc, 0.45 * min(du, dl), 0.5 * fall(x)
+        cx, cz = x + nx * rw, z + nz * rw
+        row, crow, wrow = [], [], []
+        for b in range(SEG + 1):
+            a = TAU * b / SEG
+            ox, oz = cx - nx * math.cos(a) * rw, cz - nz * math.cos(a) * rw
+            off = 0.0008 + math.sin(a) * rd
+            row.append(face_pt(ox, oz, off))
+            t_in = max(0.0, math.cos(a)) ** 1.5
+            t_out = max(0.0, -math.cos(a)) ** 1.2
+            c = mix3(LIP, LIP_IN, t_in)
+            c = mix3(c, WHITE, t_out)
+            crow.append(c)
+            wrow.append(jaw_w(wj))
+        rows.append(row)
+        cols.append(crow)
+        ws.append(wrow)
+    grid_raw(p, rows, cols, ws, tint=True)
+
+    # --- the inside of the mouth: a dark pillow tucked under the lips, stretched by the jaw ---
+    W = w + 0.6 * rc
+    NA, NB = 18, 16
+    rows, cols, ws = [], [], []
+    for ia in range(NA + 1):
+        a = math.pi * ia / NA
+        x = -W * math.cos(a)
+        xx = max(-w, min(w, x))
+        top = U(xx) + 0.6 * rw_u(xx)
+        bot = L(xx) - 0.6 * rw_l(xx)
+        mid, hh = 0.5 * (top + bot), 0.5 * (top - bot)
+        s = math.sin(a) ** 0.4
+        row, crow, wrow = [], [], []
+        for ib in range(NB + 1):
+            b = TAU * ib / NB
+            z = mid + math.sin(b) * hh * s
+            off = (-0.0025 + 0.0045 * 0.5 * (1.0 - math.cos(b))) * s
+            row.append(face_pt(x, z, off))
+            t = (top - z) / max(top - bot, 0.004)
+            wrow.append(jaw_w(max(0.0, min(1.0, t)) * fall(xx)))
+            k = min(1.0, (x / W) ** 2 + ((z - mid) / max(hh, 1e-4)) ** 2)
+            crow.append(mix3(MOUTH_DEEP, MOUTH_EDGE, k ** 1.4))
+        rows.append(row)
+        cols.append(crow)
+        ws.append(wrow)
+    grid_raw(p, rows, cols, ws, tint=False)
+
+    # --- teeth: separate rounded teeth following the lip line, set back behind the lips ---
+    def teeth(count, span, show, hide, upper):
+        tw = 2.0 * span / count
+        for i in range(count):
+            x = -span + tw * (i + 0.5)
+            q = abs(x) / span
+            sh = show * (1.0 - 0.45 * q * q)
+            h = sh + hide
+            if upper:
+                zt = U(x) - sh + 0.5 * h
+                wt = {"head": 1.0}
+            else:
+                zt = L(x) + sh - 0.5 * h
+                wt = jaw_w(fall(x))
+            th = math.asin(max(-0.9, min(0.9, x / body_r(zt))))
+            rot = Matrix.Rotation(th, 3, 'Z')
+            superquad(p, face_pt(x, zt, 0.0012), (0.5 * tw - 0.0006, 0.0031, 0.5 * h), TOOTH, wt,
+                      tint=False, e=0.5, seg=10, rings=8, rot=rot)
+
+    teeth(up_teeth[0], up_teeth[1] * w, up_teeth[2], 0.0065, True)
+    teeth(lo_teeth[0], lo_teeth[1] * w, lo_teeth[2], 0.0055, False)
+
+    # --- tongue: rides the jaw only part of the way, so it shows more the wider the mouth opens ---
+    rx = min(0.6 * w, 0.032)
+    rz = 0.009
+    ztop = L(0.0) + tongue_show
+    tc = face_pt(0.0, ztop - rz, -0.0006)
+
+    def tcol(q):
+        u = max(0.0, min(1.0, (q.z - (ztop - 2 * rz)) / (2 * rz)))
+        return mix3(mix3(TONGUE, MOUTH_DEEP, 0.55), TONGUE, u)
+
+    ellipsoid(p, tc, (rx, 0.0045, rz), tcol, jaw_w(0.55), tint=False, seg=16, rings=8)
+
+
 def build_mouths():
-    zc = 0.895
-    p = new("mouth_mosoly")
-    pts = []
-    for k in range(9):
-        x = -0.075 + 0.15 * k / 8
-        z = zc + 0.022 * (x / 0.075) ** 2
-        pts.append((x, front_y(z, x) + 0.002, z))
-    tube(p, pts, 0.0085, 0.0085, MOUTH, "head", tint=False, seg=8)
-    p = new("mouth_vigyor")
-    y = front_y(zc)
-    ellipsoid(p, (0, y + 0.004, zc), (0.068, 0.014, 0.034), MOUTH, "head", tint=False, seg=18, rings=8)
-    ellipsoid(p, (0, y - 0.006, zc + 0.016), (0.056, 0.008, 0.011), TEETH, "head", tint=False, seg=14, rings=6)
-    p = new("mouth_o")
-    torus(p, (0, front_y(zc) - 0.002, zc), 0.017, 0.0052, (0.2, 0.07, 0.06), "head", tint=False, seg=18, sides=8,
-          rot=Matrix.Rotation(math.pi / 2, 3, 'X'))
-    ellipsoid(p, (0, front_y(zc) + 0.003, zc), (0.018, 0.006, 0.018), (0.05, 0.01, 0.01), "head", tint=False, seg=10, rings=6)
+    zc = MOUTH_Z
+    # mosoly: a closed, gentle smile
+    w = 0.052
+    build_mouth("mouth_mosoly", w,
+                lambda x: zc + 0.0025 + 0.013 * (x / w) ** 2,
+                lambda x: zc + 0.0025 + 0.013 * (x / w) ** 2 - 0.0018 * max(0.0, 1.0 - (x / w) ** 2) ** 0.8,
+                ru=0.0042, rl=0.0058, rc=0.002, du=0.0042, dl=0.0052,
+                up_teeth=(6, 0.55, 0.0004), lo_teeth=(6, 0.5, -0.0008), tongue_show=-0.003, corner_k=0.8)
+    # vigyor: a wide grin, teeth showing
+    w2 = 0.06
+    build_mouth("mouth_vigyor", w2,
+                lambda x: zc + 0.008 + 0.01 * (x / w2) ** 2,
+                lambda x: zc + 0.008 + 0.01 * (x / w2) ** 2 - 0.022 * max(0.0, 1.0 - (x / w2) ** 2) ** 0.55,
+                ru=0.004, rl=0.0058, rc=0.0024, du=0.004, dl=0.005,
+                up_teeth=(8, 0.66, 0.0055), lo_teeth=(8, 0.55, 0.0025), tongue_show=0.006, corner_k=0.85)
+    # o: a round "oh"
+    w3 = 0.018
+    zo = zc - 0.004
+    build_mouth("mouth_o", w3,
+                lambda x: zo + 0.021 * math.sqrt(max(0.0, 1.0 - (x / w3) ** 2)),
+                lambda x: zo - 0.021 * math.sqrt(max(0.0, 1.0 - (x / w3) ** 2)),
+                ru=0.0055, rl=0.0058, rc=0.0055, du=0.0055, dl=0.0058,
+                up_teeth=(4, 0.62, 0.003), lo_teeth=(4, 0.55, 0.0015), tongue_show=0.007, corner_k=0.0, rnd=True)
 
 
 def build_brows():
@@ -913,13 +1101,14 @@ def make_objects(arm):
 
 # --- animation ----------------------------------------------------------------------------
 FPS = 30
+GAME_BONES = ("lid", "jaw", "eye.L", "eye.R")
 
 
 def pose_key(arm, frame, pose):
     """pose: {bone: (rx, ry, rz)} or {bone: {'rot': (...), 'loc': (...)}}"""
     for pb in arm.pose.bones:
-        if pb.name == "lid":
-            continue      # the game blinks with this bone
+        if pb.name in GAME_BONES:
+            continue      # the game blinks, talks and looks around with these
         spec = pose.get(pb.name, None)
         rot = (0.0, 0.0, 0.0)
         loc = (0.0, 0.0, 0.0)

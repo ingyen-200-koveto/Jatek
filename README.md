@@ -49,6 +49,9 @@ Between nights the team is at home:
 * **Garden** (bought once each): lettuce bed, rain barrel, compost heap, greenhouse. Lettuce feeds the kept snails; fed pairs have young.
 * **Caravan**: the rare snails you find (albino, left-coiled, water snails, glass and golden snails) go home here instead of into the bucket, into terrariums and an aquarium. Keep them, or sell them to a collector.
 * **Team, gear and shop**: buckets, picking tools, headlamp, boots and coat.
+* **Walk**: the "Walk" button leaves the team panel so you can walk about the yard and into the caravan (bench, kitchen, logbook, the tanks on the counter). E on the map board, the shed, the garden or the tanks opens that tab; Esc goes back. Everyone sees who is walking where.
+
+Characters blink, glance about, and move their mouths (lips, teeth, tongue) with the player's voice-chat level.
 
 ## Co-op
 
@@ -91,6 +94,9 @@ Pass these after `--` on the command line:
 * `--host` / `--join=127.0.0.1`: two-window network test (`--autoplay` makes a window pick and sell by itself)
 * `--end_at=20`: end the night after 20 seconds
 * `--lang=hu|en`: choose the language
+* `--solo --roam=x,z,yaw[,pitch]`: walk about the base from there (`--walk_in` walks straight ahead)
+* `--face=0..3 --face_mouth=mosoly|vigyor|o --talk=0..1`: one character's face up close, mouth held open by the amount (`--talk=2` chatters)
+* `--voice_test`: send a hummed test tone on voice chat and print what arrives
 
 ## Licences
 

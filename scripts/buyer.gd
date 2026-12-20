@@ -67,31 +67,96 @@ func _van(world: World) -> void:
 	var glass := _mat(Color(0.05, 0.07, 0.08), 0.08, 0.3)
 	var rubber := _mat(Color(0.06, 0.06, 0.06), 0.85)
 	var chrome := _mat(Color(0.75, 0.76, 0.78), 0.25, 0.9)
-	# cargo box and cab, front towards +x
-	van.add_child(MeshLib.box(Vector3(3.2, 1.7, 1.9), paint, Vector3(-0.55, 1.35, 0)))
-	van.add_child(MeshLib.box(Vector3(1.35, 1.25, 1.86), paint, Vector3(1.7, 1.12, 0)))
-	van.add_child(MeshLib.box(Vector3(0.9, 0.5, 1.8), paint, Vector3(1.95, 0.72, 0), Vector3(0, 0, 0.0)))
-	van.add_child(MeshLib.box(Vector3(0.05, 0.55, 1.6), glass, Vector3(2.38, 1.45, 0), Vector3(0, 0, 0.35)))
+	var dark := _mat(Color(0.05, 0.05, 0.05), 0.7)
+	# cargo box and cab, front towards +x: pressed panels with rounded edges
+	van.add_child(MeshLib.rbox(Vector3(3.2, 1.72, 1.92), 0.12, paint, Vector3(-0.55, 1.36, 0)))
+	van.add_child(MeshLib.rbox(Vector3(1.3, 1.22, 1.88), 0.16, paint, Vector3(1.68, 1.12, 0)))
+	van.add_child(MeshLib.rbox(Vector3(0.66, 0.56, 1.84), 0.13, paint, Vector3(2.18, 0.78, 0)))
+	van.add_child(MeshLib.box(Vector3(0.05, 0.58, 1.62), glass, Vector3(2.36, 1.43, 0), Vector3(0, 0, 0.35)))
+	van.add_child(MeshLib.rbox(Vector3(0.04, 0.66, 1.72), 0.03, dark, Vector3(2.345, 1.43, 0), Vector3(0, 0, 0.35)))
+	for wz in [-0.4, 0.35]:
+		van.add_child(MeshLib.box(Vector3(0.02, 0.02, 0.55), dark, Vector3(2.47, 1.17, wz), Vector3(0.25, 0, 0)))
 	for s in [-1.0, 1.0]:
-		van.add_child(MeshLib.box(Vector3(0.8, 0.5, 0.02), glass, Vector3(1.75, 1.45, 0.935 * s)))
-		van.add_child(MeshLib.box(Vector3(4.55, 0.16, 0.02), stripe, Vector3(0.12, 0.85, 0.955 * s)))
-		van.add_child(MeshLib.box(Vector3(0.5, 0.14, 0.02), rust, Vector3(-1.9, 0.62, 0.952 * s)))
+		van.add_child(MeshLib.box(Vector3(0.8, 0.5, 0.02), glass, Vector3(1.75, 1.45, 0.945 * s)))
+		van.add_child(MeshLib.box(Vector3(4.6, 0.16, 0.02), stripe, Vector3(0.12, 0.85, 0.958 * s)))
+		van.add_child(MeshLib.box(Vector3(0.5, 0.14, 0.02), rust, Vector3(-1.9, 0.62, 0.955 * s)))
+		# cab door: seams, handle, mirror on its arm
+		for sx in [1.08, 2.22]:
+			van.add_child(MeshLib.box(Vector3(0.012, 1.1, 0.01), dark, Vector3(sx, 1.12, 0.946 * s)))
+		van.add_child(MeshLib.rbox(Vector3(0.14, 0.035, 0.03), 0.012, chrome, Vector3(1.28, 1.16, 0.95 * s)))
+		van.add_child(MeshLib.cyl(0.012, 0.012, 0.16, dark, Vector3(2.12, 1.38, 1.0 * s), Vector3(PI / 2, 0, 0), 6))
+		van.add_child(MeshLib.rbox(Vector3(0.05, 0.22, 0.14), 0.02, dark, Vector3(2.12, 1.42, 1.1 * s)))
+		van.add_child(MeshLib.box(Vector3(0.01, 0.18, 0.11), glass, Vector3(2.09, 1.42, 1.1 * s)))
+		van.add_child(MeshLib.cyl(0.035, 0.035, 0.02, dark, Vector3(-1.6, 1.0, 0.958 * s), Vector3(PI / 2, 0, 0), 10))
 		for x in [-1.35, 1.55]:
-			var w := MeshLib.cyl(0.36, 0.36, 0.24, rubber, Vector3(x, 0.36, 0.86 * s), Vector3(PI / 2, 0, 0), 18)
+			# a dark wheel well behind each wheel, tyre, rim and nuts
+			van.add_child(MeshLib.cyl(0.44, 0.44, 0.05, dark, Vector3(x, 0.4, 0.93 * s), Vector3(PI / 2, 0, 0), 18))
+			var w := MeshLib.cyl(0.36, 0.36, 0.24, rubber, Vector3(x, 0.36, 0.86 * s), Vector3(PI / 2, 0, 0), 20)
 			van.add_child(w)
-			van.add_child(MeshLib.cyl(0.18, 0.18, 0.25, chrome, Vector3(x, 0.36, 0.865 * s), Vector3(PI / 2, 0, 0), 12))
-	# headlights, bumpers
-	for z in [-0.65, 0.65]:
-		van.add_child(MeshLib.cyl(0.12, 0.12, 0.05, MeshLib.std(Color(1, 0.95, 0.8), 0.2, 0.0, Color(1.0, 0.9, 0.7), 2.0), Vector3(2.42, 0.78, z), Vector3(0, 0, PI / 2), 14))
+			van.add_child(MeshLib.cyl(0.19, 0.19, 0.25, chrome, Vector3(x, 0.36, 0.865 * s), Vector3(PI / 2, 0, 0), 14))
+			van.add_child(MeshLib.cyl(0.06, 0.07, 0.27, _mat(Color(0.3, 0.3, 0.32), 0.4, 0.8), Vector3(x, 0.36, 0.87 * s), Vector3(PI / 2, 0, 0), 10))
+			for k in 5:
+				var a := TAU * k / 5.0
+				van.add_child(MeshLib.sphere(0.014, dark, Vector3(x + cos(a) * 0.11, 0.36 + sin(a) * 0.11, 0.995 * s), 6))
+		van.add_child(MeshLib.box(Vector3(0.02, 0.26, 0.2), dark, Vector3(-1.85, 0.3, 0.88 * s)))
+	# the face: grille with slats, round lamps in chrome rims, indicators, bumpers and plates
+	van.add_child(MeshLib.rbox(Vector3(0.04, 0.28, 0.92), 0.03, dark, Vector3(2.515, 0.82, 0)))
+	for k in 4:
+		van.add_child(MeshLib.box(Vector3(0.02, 0.02, 0.86), chrome, Vector3(2.535, 0.72 + k * 0.065, 0)))
+	for z in [-0.68, 0.68]:
+		van.add_child(MeshLib.cyl(0.115, 0.115, 0.05, MeshLib.std(Color(1, 0.95, 0.8), 0.2, 0.0, Color(1.0, 0.9, 0.7), 2.0), Vector3(2.5, 0.82, z), Vector3(0, 0, PI / 2), 16))
+		var rim := TorusMesh.new()
+		rim.inner_radius = 0.11
+		rim.outer_radius = 0.135
+		van.add_child(MeshLib.mi(rim, chrome, Vector3(2.51, 0.82, z), Vector3(0, 0, PI / 2)))
+		van.add_child(MeshLib.rbox(Vector3(0.03, 0.06, 0.12), 0.015, MeshLib.std(Color(1.0, 0.55, 0.1), 0.3, 0.0, Color(1.0, 0.45, 0.05), 0.4), Vector3(2.5, 0.62, z * 1.12)))
 		van.add_child(MeshLib.box(Vector3(0.05, 0.12, 0.2), MeshLib.std(Color(0.6, 0.05, 0.03), 0.3, 0.0, Color(0.8, 0.05, 0.02), 1.2), Vector3(-2.16, 0.85, z)))
-	van.add_child(MeshLib.box(Vector3(0.12, 0.14, 1.95), chrome, Vector3(2.45, 0.45, 0)))
-	van.add_child(MeshLib.box(Vector3(0.12, 0.14, 1.95), rubber, Vector3(-2.2, 0.45, 0)))
+		van.add_child(MeshLib.box(Vector3(0.05, 0.06, 0.2), MeshLib.std(Color(1.0, 0.55, 0.1), 0.3, 0.0, Color(1.0, 0.45, 0.05), 0.3), Vector3(-2.16, 0.72, z)))
+	van.add_child(MeshLib.rbox(Vector3(0.14, 0.15, 1.98), 0.05, chrome, Vector3(2.52, 0.45, 0)))
+	van.add_child(MeshLib.rbox(Vector3(0.14, 0.15, 1.98), 0.05, rubber, Vector3(-2.2, 0.45, 0)))
+	for plate in [[Vector3(2.6, 0.46, 0), PI / 2], [Vector3(-2.28, 0.62, 0), -PI / 2]]:
+		var pp: Vector3 = plate[0]
+		van.add_child(MeshLib.box(Vector3(0.012, 0.11, 0.52), _mat(Color(0.94, 0.94, 0.9), 0.4), pp, Vector3(0, 0, 0)))
+		van.add_child(MeshLib.box(Vector3(0.01, 0.11, 0.04), _mat(Color(0.1, 0.25, 0.6), 0.4), pp + Vector3(0.002 * signf(pp.x), 0, -0.235 * signf(pp.x))))
+		var pl := Label3D.new()
+		pl.text = "CSG-042"
+		pl.font = load("res://assets/fonts/Nunito.ttf")
+		pl.font_size = 40
+		pl.pixel_size = 0.0018
+		pl.modulate = Color(0.05, 0.05, 0.05)
+		pl.outline_size = 0
+		pl.shaded = true
+		pl.double_sided = false
+		pl.position = pp + Vector3(0.008 * signf(pp.x), 0, 0.02 * signf(pp.x))
+		pl.rotation.y = plate[1]
+		van.add_child(pl)
+	# the back doors: the split, hinges and a handle
+	van.add_child(MeshLib.box(Vector3(0.01, 1.56, 0.012), dark, Vector3(-2.155, 1.36, 0)))
+	for hz in [-0.9, 0.9]:
+		for hy in [0.85, 1.85]:
+			van.add_child(MeshLib.box(Vector3(0.03, 0.08, 0.05), dark, Vector3(-2.16, hy, hz)))
+	van.add_child(MeshLib.rbox(Vector3(0.03, 0.04, 0.16), 0.012, chrome, Vector3(-2.17, 1.25, 0.12)))
+	van.add_child(MeshLib.cyl(0.03, 0.03, 0.3, _mat(Color(0.25, 0.25, 0.25), 0.5, 0.7), Vector3(-2.1, 0.32, 0.55), Vector3(0, 0, PI / 2), 8))
 	# the open sliding door faces the field (-z) and shows crates inside
 	van.add_child(MeshLib.box(Vector3(1.2, 1.5, 0.02), _mat(Color(0.12, 0.1, 0.08), 0.9), Vector3(-0.2, 1.25, -0.952)))
 	for i in 3:
 		van.add_child(MeshLib.box(Vector3(0.5, 0.28, 0.36), _mat(Color(0.2, 0.42, 0.62), 0.6), Vector3(-0.45 + i * 0.05, 0.75 + i * 0.29, -0.6)))
-	# roof rack with a ladder and the orange beacon
-	van.add_child(MeshLib.box(Vector3(2.6, 0.05, 1.5), chrome, Vector3(-0.5, 2.26, 0)))
+	# the slid-back door, its rail, and a rack of shelves inside
+	van.add_child(MeshLib.rbox(Vector3(1.22, 1.52, 0.04), 0.03, paint, Vector3(-1.4, 1.27, -0.99)))
+	van.add_child(MeshLib.box(Vector3(2.6, 0.03, 0.03), chrome, Vector3(-0.8, 2.06, -0.975)))
+	for k in 3:
+		van.add_child(MeshLib.box(Vector3(1.1, 0.025, 0.4), _mat(Color(0.5, 0.4, 0.28), 0.8), Vector3(-0.2, 0.95 + k * 0.42, 0.65)))
+	# roof rack: rails, crossbars and a ladder; the orange beacon on the cab
+	for rz in [-0.7, 0.7]:
+		van.add_child(MeshLib.cyl(0.018, 0.018, 2.7, chrome, Vector3(-0.55, 2.3, rz), Vector3(0, 0, PI / 2), 8))
+		for rx in [-1.8, 0.7]:
+			van.add_child(MeshLib.box(Vector3(0.04, 0.1, 0.04), dark, Vector3(rx, 2.25, rz)))
+	for k in 5:
+		van.add_child(MeshLib.cyl(0.014, 0.014, 1.4, chrome, Vector3(-1.8 + k * 0.62, 2.3, 0), Vector3(PI / 2, 0, 0), 6))
+	for lz in [-0.22, 0.22]:
+		van.add_child(MeshLib.box(Vector3(2.3, 0.04, 0.04), _mat(Color(0.62, 0.63, 0.64), 0.35, 0.8), Vector3(-0.55, 2.36, lz)))
+	for k in 8:
+		van.add_child(MeshLib.cyl(0.012, 0.012, 0.44, _mat(Color(0.62, 0.63, 0.64), 0.35, 0.8), Vector3(-1.6 + k * 0.29, 2.36, 0), Vector3(PI / 2, 0, 0), 6))
 	beacon_mesh = MeshLib.cyl(0.09, 0.11, 0.14, MeshLib.std(Color(1.0, 0.5, 0.1), 0.3, 0.0, Color(1.0, 0.45, 0.05), 0.5), Vector3(1.6, 1.82, 0), Vector3.ZERO, 12)
 	van.add_child(beacon_mesh)
 	beacon = OmniLight3D.new()
@@ -136,6 +201,48 @@ func _table(world: World) -> void:
 	var top := _mat(Color(0.88, 0.86, 0.8), 0.5)
 	var leg := _mat(Color(0.55, 0.56, 0.58), 0.4, 0.8)
 	t.add_child(MeshLib.box(Vector3(1.5, 0.04, 0.7), top, Vector3(0, 0.76, 0)))
+	# a red and white checked oilcloth hanging over the edges
+	var cloth := StandardMaterial3D.new()
+	cloth.albedo_texture = _check_tex()
+	cloth.uv1_scale = Vector3(6, 4, 1)
+	cloth.roughness = 0.35
+	t.add_child(MeshLib.box(Vector3(1.56, 0.008, 0.76), cloth, Vector3(0, 0.784, 0)))
+	for sz in [-1.0, 1.0]:
+		t.add_child(MeshLib.box(Vector3(1.56, 0.12, 0.006), cloth, Vector3(0, 0.73, sz * 0.381)))
+	for sx in [-1.0, 1.0]:
+		t.add_child(MeshLib.box(Vector3(0.006, 0.12, 0.76), cloth, Vector3(sx * 0.781, 0.73, 0)))
+	# the ledger, open, with a pencil; a tin cash box; a mug
+	var page := _mat(Color(0.93, 0.9, 0.8), 0.9)
+	for sd in [-1.0, 1.0]:
+		t.add_child(MeshLib.box(Vector3(0.16, 0.012, 0.22), page, Vector3(0.18 + sd * 0.082, 0.797, 0.12), Vector3(0, -0.15, sd * 0.05)))
+	t.add_child(MeshLib.box(Vector3(0.34, 0.008, 0.23), _mat(Color(0.18, 0.22, 0.35), 0.7), Vector3(0.18, 0.791, 0.12), Vector3(0, -0.15, 0)))
+	for li in 6:
+		t.add_child(MeshLib.box(Vector3(0.11, 0.002, 0.005), _mat(Color(0.3, 0.32, 0.45), 0.9), Vector3(0.26, 0.806, 0.05 + li * 0.028), Vector3(0, -0.15, 0)))
+	t.add_child(MeshLib.cyl(0.005, 0.005, 0.16, _mat(Color(0.9, 0.75, 0.2), 0.5), Vector3(0.35, 0.8, 0.25), Vector3(PI / 2, 0.5, 0), 6))
+	var tin := _mat(Color(0.3, 0.42, 0.36), 0.4, 0.6)
+	t.add_child(MeshLib.rbox(Vector3(0.26, 0.09, 0.18), 0.015, tin, Vector3(0.52, 0.835, 0.15)))
+	t.add_child(MeshLib.box(Vector3(0.08, 0.015, 0.02), _mat(Color(0.7, 0.7, 0.7), 0.3, 0.9), Vector3(0.52, 0.887, 0.15)))
+	t.add_child(MeshLib.cyl(0.04, 0.036, 0.09, _mat(Color(0.95, 0.94, 0.9), 0.3), Vector3(0.62, 0.835, -0.2), Vector3.ZERO, 12))
+	t.add_child(MeshLib.cyl(0.033, 0.033, 0.004, _mat(Color(0.25, 0.14, 0.06), 0.15), Vector3(0.62, 0.877, -0.2), Vector3.ZERO, 12))
+	# a folding chair behind the table
+	var chair := Node3D.new()
+	chair.position = Vector3(0.3, 0, 0.75)
+	chair.rotation.y = 0.25
+	t.add_child(chair)
+	var tube := _mat(Color(0.3, 0.31, 0.33), 0.4, 0.8)
+	var canvas := _mat(Color(0.2, 0.36, 0.3), 0.9)
+	chair.add_child(MeshLib.rbox(Vector3(0.42, 0.04, 0.38), 0.015, canvas, Vector3(0, 0.45, 0)))
+	chair.add_child(MeshLib.rbox(Vector3(0.42, 0.3, 0.03), 0.015, canvas, Vector3(0, 0.75, 0.2), Vector3(-0.12, 0, 0)))
+	for cx in [-0.2, 0.2]:
+		chair.add_child(MeshLib.cyl(0.012, 0.012, 0.95, tube, Vector3(cx, 0.47, 0.06), Vector3(0.45, 0, 0), 6))
+		chair.add_child(MeshLib.cyl(0.012, 0.012, 0.62, tube, Vector3(cx, 0.3, -0.02), Vector3(-0.5, 0, 0), 6))
+	# empty snail crates stacked by the table
+	var crate := _mat(Color(0.22, 0.5, 0.32), 0.55)
+	for k in 3:
+		var cp := Vector3(-0.95, 0.1 + k * 0.205, -0.05 + (k % 2) * 0.03)
+		t.add_child(MeshLib.rbox(Vector3(0.5, 0.2, 0.36), 0.02, crate, cp, Vector3(0, k * 0.06, 0)))
+		for h in 4:
+			t.add_child(MeshLib.box(Vector3(0.07, 0.05, 0.37), dark_slot(), cp + Vector3(-0.15 + h * 0.1, 0.03, 0), Vector3(0, k * 0.06, 0)))
 	for x in [-0.68, 0.68]:
 		for z in [-0.3, 0.3]:
 			t.add_child(MeshLib.cyl(0.015, 0.015, 0.76, leg, Vector3(x, 0.38, z)))
@@ -148,6 +255,13 @@ func _table(world: World) -> void:
 	sc.add_child(MeshLib.cyl(0.03, 0.04, 0.22, _mat(Color(0.2, 0.36, 0.55), 0.4, 0.2), Vector3(0, 0.15, 0.17)))
 	var dial := MeshLib.cyl(0.11, 0.11, 0.05, _mat(Color(0.95, 0.94, 0.9), 0.3), Vector3(0, 0.33, 0.17), Vector3(PI / 2, 0, 0), 24)
 	sc.add_child(dial)
+	for k in 12:
+		var a := TAU * k / 12.0
+		sc.add_child(MeshLib.box(Vector3(0.004, 0.016 if k % 3 == 0 else 0.009, 0.003), _mat(Color(0.1, 0.1, 0.1), 0.5), Vector3(sin(a) * 0.088, 0.33 + cos(a) * 0.088, 0.143), Vector3(0, 0, -a)))
+	var bez := TorusMesh.new()
+	bez.inner_radius = 0.105
+	bez.outer_radius = 0.122
+	sc.add_child(MeshLib.mi(bez, _mat(Color(0.75, 0.76, 0.78), 0.25, 0.9), Vector3(0, 0.33, 0.165), Vector3(PI / 2, 0, 0)))
 	scale_dial = Node3D.new()
 	scale_dial.position = Vector3(0, 0.33, 0.14)
 	sc.add_child(scale_dial)
@@ -161,6 +275,32 @@ func _table(world: World) -> void:
 	for i in 3:
 		_add_sack()
 	MeshLib.static_box(self, Vector3(1.5, 0.8, 0.7), t.position + Vector3(0, 0.4, 0))
+
+func dark_slot() -> StandardMaterial3D:
+	return _mat(Color(0.05, 0.12, 0.07), 0.7)
+
+static var _check: ImageTexture
+
+## The oilcloth pattern: red and white checks with a softer red where the threads cross.
+static func _check_tex() -> ImageTexture:
+	if _check:
+		return _check
+	var img := Image.create(32, 32, false, Image.FORMAT_RGB8)
+	var red := Color(0.72, 0.12, 0.1)
+	var white := Color(0.95, 0.93, 0.88)
+	for y in 32:
+		for x in 32:
+			var a := (x / 16) % 2
+			var b := (y / 16) % 2
+			var c := white
+			if a == 1 and b == 1:
+				c = red
+			elif a == 1 or b == 1:
+				c = red.lerp(white, 0.55)
+			img.set_pixel(x, y, c)
+	img.generate_mipmaps()
+	_check = ImageTexture.create_from_image(img)
+	return _check
 
 ## A red net sack full of snails, stacked by the table.
 func _add_sack() -> void:

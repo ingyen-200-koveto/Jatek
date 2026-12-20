@@ -1,7 +1,8 @@
 class_name CharRig
 extends Node3D
 ## A player character built from the Blender export: shows the chosen parts, colours them,
-## blinks, plays animations and carries a headlamp and the bucket.
+## blinks, looks around, moves its mouth when the player talks, plays animations and carries
+## a headlamp and the bucket.
 
 const GLB := "res://assets/characters/csigasz.glb"
 const LOOPS := ["idle", "walk", "run", "crouch", "crouch_walk", "inspect"]
@@ -36,6 +37,8 @@ const HAIR_COLORS := [
 const LID := {"almos": 0.12, "nyugodt": -0.42, "eber": -0.85}
 const LID_SHUT := 1.0        # a shut eye: the lash line rests on the bottom of the eyeball
 const LID_CAP := 0.3         # the eyelid mesh reaches this far below its equator (see characters.py)
+# how far the jaw bone turns (radians) at full voice; the hinge sits well behind the mouth
+const JAW_MAX := {"mosoly": 0.11, "vigyor": 0.085, "o": 0.095}
 
 var look := {}
 var skeleton: Skeleton3D
@@ -55,6 +58,18 @@ var _lid_rest := Quaternion.IDENTITY
 var _blink_t := 2.0
 var _blink := 0.0
 var _blink_age := 9.0
+var talk := 0.0                 # voice level of this player right now, 0..1 (set by main)
+var mouth_force := -1.0         # test renders: hold the jaw this far open
+var _jaw_bone := -1
+var _jaw_rest := Quaternion.IDENTITY
+var _jaw := 0.0
+var _syl := 0.0
+var _syl_t := 0.0
+var _eye_bones: Array[int] = []
+var _eye_rest: Array[Quaternion] = []
+var _gaze := Vector2.ZERO        # x: turn to the side, y: down
+var _gaze_to := Vector2.ZERO
+var _gaze_t := 1.0
 var _anim := ""
 var _oneshot := false
 
@@ -132,6 +147,16 @@ func build() -> void:
 	_lid_bone = skeleton.find_bone("lid")
 	if _lid_bone >= 0:
 		_lid_rest = skeleton.get_bone_rest(_lid_bone).basis.get_rotation_quaternion()
+	_jaw_bone = skeleton.find_bone("jaw")
+	if _jaw_bone >= 0:
+		_jaw_rest = skeleton.get_bone_rest(_jaw_bone).basis.get_rotation_quaternion()
+	for bn in ["eye.L", "eye.R"]:
+		var bi := skeleton.find_bone(bn)
+		if bi >= 0:
+			_eye_bones.append(bi)
+			_eye_rest.append(skeleton.get_bone_rest(bi).basis.get_rotation_quaternion())
+	_blink_t = randf_range(0.5, 4.0)
+	_gaze_t = randf_range(0.3, 2.0)
 	head_slot = _attach("head")
 	hand_r_slot = _attach("hand.R")
 	bucket_slot = _attach("hand.L")
@@ -218,6 +243,8 @@ func set_look(l: Dictionary) -> void:
 						pattern = 5.0
 					"mouth":
 						show = look.mouth == val
+						tint = skin
+						pattern = 5.0
 					"brows":
 						show = look.brows == val
 						tint = hair
@@ -366,7 +393,7 @@ func _lin(html: String) -> Vector3:
 func _apply_lid() -> void:
 	if _lid_bone < 0:
 		return
-	var base: float = LID.get(look.get("eyes", "almos"), 0.0)
+	var base: float = LID.get(look.get("eyes", "almos"), 0.0) + _gaze.y * 0.6   # the lid follows the eye
 	var a: float = lerpf(base, LID_SHUT, _blink) - LID_CAP
 	skeleton.set_bone_pose_rotation(_lid_bone, _lid_rest * Quaternion(Vector3.RIGHT, a))
 
@@ -381,8 +408,51 @@ static func blink_amount(t: float) -> float:
 func _process(dt: float) -> void:
 	_blink_t -= dt
 	if _blink_t <= 0.0:
-		_blink_t = randf_range(2.2, 5.5)
+		# now and then a quick double blink
+		_blink_t = 0.34 if randf() < 0.15 else randf_range(2.0, 5.5)
 		_blink_age = 0.0
 	_blink_age += dt
 	_blink = blink_amount(_blink_age)
+	_look_around(dt)
 	_apply_lid()
+	_talk(dt)
+
+## Small, quick eye movements: glance aside, back to the middle, sometimes with a blink.
+func _look_around(dt: float) -> void:
+	if _eye_bones.is_empty():
+		return
+	_gaze_t -= dt
+	if _gaze_t <= 0.0:
+		_gaze_t = randf_range(0.5, 2.6)
+		var r := randf()
+		if r < 0.3:
+			_gaze_to = Vector2.ZERO
+		elif r < 0.75:
+			_gaze_to = Vector2(randf_range(-0.14, 0.14), randf_range(-0.05, 0.08))
+		else:
+			_gaze_to = Vector2(randf_range(-0.3, 0.3), randf_range(-0.08, 0.14))
+			if randf() < 0.35 and _blink_age > 0.4:
+				_blink_age = 0.0
+	_gaze = _gaze.lerp(_gaze_to, minf(1.0, dt * 24.0))
+	for i in _eye_bones.size():
+		var q := Quaternion(Vector3.UP, _gaze.x) * Quaternion(Vector3.RIGHT, _gaze.y)
+		skeleton.set_bone_pose_rotation(_eye_bones[i], _eye_rest[i] * q)
+
+## The jaw follows the voice: a new "syllable" every tenth of a second or so, opening wider
+## the louder the player speaks, and closing between words.
+func _talk(dt: float) -> void:
+	if _jaw_bone < 0:
+		return
+	var want := 0.0
+	if mouth_force >= 0.0:
+		want = mouth_force
+	elif talk > 0.02:
+		_syl_t -= dt
+		if _syl_t <= 0.0:
+			_syl_t = randf_range(0.07, 0.17)
+			_syl = 0.12 if randf() < 0.2 else randf_range(0.35, 1.0)
+		want = _syl * clampf(0.4 + talk * 1.3, 0.0, 1.0)
+	var rate := 22.0 if want > _jaw else 14.0
+	_jaw = lerpf(_jaw, want, minf(1.0, dt * rate)) if mouth_force < 0.0 else want
+	var a: float = JAW_MAX.get(look.get("mouth", "mosoly"), 0.1) * _jaw
+	skeleton.set_bone_pose_rotation(_jaw_bone, _jaw_rest * Quaternion(Vector3.RIGHT, a))

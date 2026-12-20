@@ -58,6 +58,8 @@ var _real_t := 0.0
 var _loop_mode := -1
 var _loop_t := 0.0
 var _view := "team"                     # which of the world's menu camera views is shown
+var _roam := false                      # lobby: walking about the base instead of the team panel
+var _roamers := {}                      # lobby: peer -> when we last heard where they walk
 var _cam_at := Vector3.ZERO
 var _switching := ""                    # the place being built right now
 var _starting := false                  # host: a night is being set up
@@ -158,6 +160,7 @@ func _ready() -> void:
 		if Net.is_host():
 			Net.to_all("base", null))
 	ui.base_view.connect(func(v): _view = v)
+	ui.walk_base.connect(_start_roam)
 	ui.buy.connect(func(id): Net.to_host("buy", id))
 	ui.look_changed.connect(_on_look_changed)
 	ui.screen_changed.connect(_on_screen)
@@ -217,6 +220,9 @@ func _go_menu() -> void:
 			Game.load_game()
 	get_tree().paused = false
 	mode = Mode.MENU
+	_roam = false
+	_roamers.clear()
+	player.show_hands(true)
 	running = false
 	voice.stop()
 	player.enabled = false
@@ -298,6 +304,10 @@ func _go_lobby() -> void:
 	if world.map_id != "bazis":
 		await _go_world("bazis")
 	mode = Mode.LOBBY
+	_roam = false
+	_roamers.clear()
+	player.show_hands(true)
+	_clear_remotes()
 	field.clear()
 	shrooms.clear()
 	_clear_hog()
@@ -408,7 +418,9 @@ func _resume() -> void:
 
 func _unhandled_input(e: InputEvent) -> void:
 	if e.is_action_pressed("pause"):
-		if mode == Mode.PLAY and ui.screen == "play":
+		if mode == Mode.LOBBY and _roam:
+			_stop_roam("")
+		elif mode == Mode.PLAY and ui.screen == "play":
 			player.enabled = false
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 			if Net.mode == Net.Mode.SOLO:
@@ -493,6 +505,9 @@ func _begin_night(d: Dictionary) -> void:
 	world.set_season_night(Game.night)
 	get_tree().paused = false
 	mode = Mode.PLAY
+	_roam = false
+	_roamers.clear()
+	player.show_hands(true)
 	for r in lineup:
 		(r as CharRig).visible = false
 	var ids: Array = Net.players.keys()
@@ -544,16 +559,124 @@ func _rain_at(k: float) -> float:
 			r += 0.6 * sin((k - at) / 0.2 * PI)
 	return clampf(r, 0.0, 1.0)
 
+## Lobby: leave the team panel and walk about the base, into the caravan and round the garden.
+func _start_roam() -> void:
+	if mode != Mode.LOBBY or _roam:
+		return
+	_roam = true
+	var ids: Array = Net.players.keys()
+	ids.sort()
+	var r: CharRig = lineup[clampi(ids.find(Net.me()), 0, 3)]
+	player.world = world
+	player.set_bucket([])
+	player.set_lamp(false)
+	player.end_inspect()
+	player.spawn_at(r.global_position, 0.0)
+	player.pitch = -0.08
+	player.show_hands(false)
+	player.enabled = true
+	player.camera.current = true
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	ui.show_screen("roam")
+	Game.play("click", -8.0)
+
+func _use_tab(id: String) -> String:
+	for it in world.interactables:
+		if String(it.id) == id:
+			return String(it.get("tab", ""))
+	return ""
+
+## Back to the team panel, on the tab of whatever was used (or the one shown before).
+func _stop_roam(tab: String) -> void:
+	_roam = false
+	player.show_hands(true)
+	player.enabled = false
+	player.end_inspect()
+	player.position = Vector3(0, -50, 0)
+	Net.stream("pl", player.net_state())
+	menu_cam.current = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_cam_t = 0.0
+	ui.show_screen("lobby")
+	if tab != "":
+		ui.set_base_tab(tab)
+		Game.play("click", -8.0)
+
+## Every frame in the lobby: who stands in the line-up and who walks about, and our own walk.
+func _lobby_walk(dt: float) -> void:
+	for id in _roamers.keys():
+		var gone := not Net.players.has(id) or _real_t - float(_roamers[id]) > 0.8
+		if not gone and remotes.has(id):
+			gone = (remotes[id] as RemotePlayer)._target.y < -20.0   # they went back to the panel
+		if gone:
+			_roamers.erase(id)
+			if remotes.has(id):
+				(remotes[id] as Node).queue_free()
+				remotes.erase(id)
+	var ids: Array = Net.players.keys()
+	ids.sort()
+	for i in 4:
+		if i < ids.size():
+			var id: int = ids[i]
+			(lineup[i] as CharRig).visible = not _roamers.has(id) and not (id == Net.me() and _roam)
+	if not _roam:
+		return
+	world.follow(player.camera.global_position)
+	ui.set_roam_prompt(player.prompt)
+	_send_t += dt
+	if _send_t > 1.0 / 15.0:
+		_send_t = 0.0
+		Net.stream("pl", player.net_state())
+
+## Everyone's character moves its mouth while that player talks on voice chat.
+func _mouths() -> void:
+	if mode == Mode.PLAY:
+		if player and player.rig:
+			player.rig.talk = voice.level_of(Net.me())
+		for id in remotes:
+			(remotes[id] as RemotePlayer).rig.talk = voice.level_of(id)
+	elif mode == Mode.LOBBY:
+		var ids: Array = Net.players.keys()
+		ids.sort()
+		for i in 4:
+			(lineup[i] as CharRig).talk = voice.level_of(int(ids[i])) if i < ids.size() else 0.0
+	if _args.has("face") and mode == Mode.MENU:
+		# test renders: one character's face up close (--face=0..3, --face_mouth=vigyor, --face_side=0.4)
+		var fr := lineup[int(_args.face)] as CharRig
+		if _args.has("face_mouth") and fr.look.mouth != String(_args.face_mouth):
+			var lk := fr.look.duplicate()
+			lk.mouth = String(_args.face_mouth)
+			lk.hat = String(_args.get("face_hat", lk.hat))
+			fr.set_look(lk)
+		var fwd := fr.global_basis * Vector3(0, 0, -1)
+		var side := fr.global_basis * Vector3(1, 0, 0)
+		var head := fr.global_position + Vector3(0, 0.97, 0)
+		var dist := float(_args.get("face_dist", "0.62"))
+		_cam_override = [head + (fwd + side * float(_args.get("face_side", "0.0"))).normalized() * dist + Vector3(0, 0.04, 0), head]
+		ui.visible = false
+	if _args.has("talk"):
+		# test renders: everyone chatters, or holds the mouth open by the given amount
+		for r in lineup:
+			var v := float(_args.talk)
+			if v > 1.0:
+				(r as CharRig).talk = 0.7
+			else:
+				(r as CharRig).mouth_force = v
+
 func _process(dt: float) -> void:
 	_frames += 1
 	_real_t += dt
 	_test_hooks()
 	voice.spatial = mode == Mode.PLAY
+	_mouths()
 	if get_tree().paused:
 		return
 	_ambience(dt)
 	if mode == Mode.MENU or mode == Mode.LOBBY:
-		_menu_camera(dt)
+		if mode == Mode.LOBBY:
+			_lobby_walk(dt)
+		if not _roam:
+			_menu_camera(dt)
 		if hog:
 			hog.animate(dt)       # store art: the hedgehog posing on the menu meadow
 		if not _art_lamps.is_empty():
@@ -980,7 +1103,10 @@ func _on_player(kind: String, data: Variant) -> void:
 		"sell":
 			Net.to_host("sell")
 		"use":
-			Net.to_host("use", data)
+			if mode == Mode.LOBBY and _roam:
+				_stop_roam(_use_tab(String(data)))
+			else:
+				Net.to_host("use", data)
 		"note_full":
 			_show_hint("hint_full", 5.0, true)
 		"step":
@@ -1019,6 +1145,15 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 			if not host and absf(float(data) - t) > 0.4:
 				t = float(data)
 		"pl":
+			if mode == Mode.LOBBY and typeof(data) == TYPE_ARRAY and Net.players.has(from) and from != Net.me():
+				_roamers[from] = _real_t
+				if not remotes.has(from):
+					var info: Dictionary = Net.players[from]
+					var rp := RemotePlayer.new()
+					rp.process_mode = Node.PROCESS_MODE_PAUSABLE
+					add_child(rp)
+					rp.setup(from, String(info.name), info.look)
+					remotes[from] = rp
 			if remotes.has(from) and typeof(data) == TYPE_ARRAY:
 				(remotes[from] as RemotePlayer).apply_state(data)
 		"stats":
@@ -1356,6 +1491,14 @@ func _test_screen(s: String) -> void:
 func _test_hooks() -> void:
 	if _args.is_empty():
 		return
+	if _args.has("roam") and mode == Mode.LOBBY and not _roam and _frames > 20:
+		# test: walk about the base from x,z facing yaw (and pitch)
+		_start_roam()
+		var rp := String(_args.roam).split(",")
+		if rp.size() >= 3:
+			player.spawn_at(Vector3(float(rp[0]), 0, float(rp[1])), float(rp[2]))
+		if rp.size() >= 4:
+			player.pitch = float(rp[3])
 	if _args.has("inspect") and mode == Mode.PLAY and _frames == int(_args.get("inspect_at", "40")) and Net.is_host():
 		var best: Snail = null
 		for s in field.snails.values():
@@ -1365,10 +1508,21 @@ func _test_hooks() -> void:
 					best = sn
 		if best:
 			Net.to_all("held", [best.id, Net.me()])
+	if _args.has("dbg_roam") and mode == Mode.LOBBY and _frames % 60 == 0:
+		var seen: Array = []
+		for id in remotes:
+			seen.append([id, (remotes[id] as Node3D).position.snapped(Vector3(0.1, 0.1, 0.1)), (remotes[id] as Node3D).visible])
+		var shown: Array = []
+		for r in lineup:
+			shown.append((r as CharRig).visible)
+		print("[roam] me=%s roamers=%s remotes=%s lineup=%s" % [_roam, str(_roamers.keys()), str(seen), str(shown)])
 	if _args.has("voice_test"):
 		voice.test_tone = true
 		if _frames % 120 == 0 and Net.is_online():
-			print("[voice] talking=%s rx=%d rms=%.3f heard=%s" % [voice.talking, voice.rx_packets, voice.rx_rms, str(voice.heard.keys())])
+			var jaws: Array = []
+			for r in lineup:
+				jaws.append(snappedf((r as CharRig).talk, 0.01))
+			print("[voice] talking=%s rx=%d rms=%.3f heard=%s talk=%s" % [voice.talking, voice.rx_packets, voice.rx_rms, str(voice.heard.keys()), str(jaws)])
 	if _args.has("dbg_hog") and mode == Mode.PLAY and _frames % 60 == 0 and hog:
 		print("[hog] t=%.1f state=%d pos=(%.2f, %.2f) curl=%.2f snails=%d" % [t, hog.state, hog.position.x, hog.position.z, hog.curl, field.snails.size()])
 	if _args.has("hog_near") and mode == Mode.PLAY and hog and _frames == int(_args.hog_near):
@@ -1440,6 +1594,11 @@ func _test_hooks() -> void:
 			var y := atan2(back.x, back.z)
 			player.spawn_at(best.position + back, y)
 			player.pitch = -atan2(1.05, float(_args.face_snail))
+	if _args.has("walk_in") and mode == Mode.LOBBY and _roam:
+		# test: walk straight ahead about the base (through the caravan door)
+		Input.action_press("move_forward")
+		if _frames % 30 == 0:
+			print("[walk_in] ", player.position.snapped(Vector3(0.01, 0.01, 0.01)), " prompt=", player.prompt)
 	if _args.has("autoplay") and mode == Mode.PLAY:
 		_autoplay()
 	if _args.has("walk") and mode == Mode.PLAY:
