@@ -506,6 +506,7 @@ func _begin_night(d: Dictionary) -> void:
 		_switch_world(where)
 		ui.hide_loading()
 	night = d
+	buyer.set_price(int(d.info.get("price", 0)))
 	if not Net.is_host():
 		Game.apply_progress(d.progress)
 	length = float(d.len)

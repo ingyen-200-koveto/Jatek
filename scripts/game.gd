@@ -186,6 +186,8 @@ const TXT := {
 	"reset_keys": ["Alapértelmezett gombok", "Reset keys"],
 	"keys_hint": ["Kattints egy gombra, majd nyomd meg az újat. Az Esc mindig szünet, a nyilak és a C tartaléknak megmaradnak, amíg szabadok.",
 		"Click a key, then press the new one. Esc always pauses; the arrows and C stay as spares while they are free."],
+	"board_title": ["CSIGA-\nFELVÁSÁRLÁS", "SNAILS\nBOUGHT HERE"],
+	"board_price": ["Mai ár:", "Today:"],
 	"tip_1": ["A csiga nem siet. A felvásárló viszont egykor elmegy.", "The snail is in no hurry. The buyer, however, leaves at 1 am."],
 	"tip_2": ["A sün nem kollégád. Csak úgy viselkedik.", "The hedgehog is not your coworker. It only acts like one."],
 	"tip_3": ["Ha ráléptél egy csigára, azt mindenki hallotta. Mindenki.", "If you stepped on a snail, everyone heard it. Everyone."],

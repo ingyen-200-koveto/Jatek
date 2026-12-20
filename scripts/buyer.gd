@@ -13,6 +13,9 @@ var _t := 0.0
 var _weigh := 0.0
 var _sacks: Node3D
 var _sack_n := 0
+var _lantern: Node3D
+var _lantern_light: OmniLight3D
+var _price_lbl: Label3D
 
 func build(world: World) -> void:
 	position = Vector3(0, 0, 0)
@@ -26,6 +29,9 @@ func build(world: World) -> void:
 		_van(world)
 	_table(world)
 	_light(world)
+	if world.buyer_style == "van":
+		_canopy(world)
+	_chalkboard(world)
 	npc = CharRig.new()
 	var p := world.scale_pos + Vector3(0.1, 0, 0.95)
 	npc.position = Vector3(p.x, world.ground_y(p.x, p.z), p.z)
@@ -371,6 +377,182 @@ func start_radio() -> void:
 func set_night(n: float) -> void:
 	if work_light:
 		work_light.light_energy = lerpf(0.0, 4.5, clampf(n * 1.5, 0.0, 1.0))
+	if _lantern_light:
+		_lantern_light.light_energy = lerpf(0.15, 1.1, clampf(n * 1.5, 0.0, 1.0))
+
+## Tonight's price, chalked on the board.
+func set_price(price: int) -> void:
+	if _price_lbl:
+		_price_lbl.text = Game.fmt_money(price) + " / kg"
+
+# --- the stall: a striped canopy over the table, a lantern, a chalk board -------------------------
+
+static var _stripes: ImageTexture
+
+static func _stripe_tex() -> ImageTexture:
+	if _stripes:
+		return _stripes
+	var img := Image.create(64, 4, false, Image.FORMAT_RGB8)
+	for x in 64:
+		var on := (x / 8) % 2 == 0
+		var c := Color(0.2, 0.42, 0.3) if on else Color(0.93, 0.89, 0.78)
+		for y in 4:
+			img.set_pixel(x, y, c)
+	img.generate_mipmaps()
+	_stripes = ImageTexture.create_from_image(img)
+	return _stripes
+
+func _canopy(world: World) -> void:
+	var p := world.scale_pos
+	var root := Node3D.new()
+	root.position = Vector3(p.x, world.ground_y(p.x, p.z), p.z)
+	add_child(root)
+	var x0 := -1.1
+	var x1 := 1.1
+	var z0 := -0.7          # the front, towards the pickers
+	var z1 := 1.15          # the back, by the van
+	var h0 := 2.12
+	var h1 := 2.32
+	var cloth := StandardMaterial3D.new()
+	cloth.albedo_texture = _stripe_tex()
+	cloth.cull_mode = BaseMaterial3D.CULL_DISABLED
+	cloth.roughness = 0.85
+	cloth.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	# the roof: a canvas that sags a little between the poles
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var nu := 14
+	var nv := 8
+	var at := func(u: float, v: float) -> Vector3:
+		var y := lerpf(h0, h1, v) - 0.07 * sin(PI * u) * sin(PI * v)
+		return Vector3(lerpf(x0, x1, u), y, lerpf(z0, z1, v))
+	for i in nu:
+		for j in nv:
+			var u0 := i / float(nu)
+			var u1 := (i + 1) / float(nu)
+			var v0 := j / float(nv)
+			var v1 := (j + 1) / float(nv)
+			var q: Array = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]
+			for k in [0, 1, 2, 0, 2, 3]:
+				var uv: Array = q[k]
+				st.set_uv(Vector2(uv[0] * 2.0, uv[1]))
+				st.add_vertex(at.call(uv[0], uv[1]))
+	st.generate_normals()
+	root.add_child(MeshLib.mi(st.commit(), cloth))
+	# scalloped valances on the front and the two sides
+	var edges := [[Vector3(x0, h0, z0), Vector3(x1, h0, z0), 2.0], [Vector3(x0, h0, z0), Vector3(x0, h1, z1), 1.0], [Vector3(x1, h0, z0), Vector3(x1, h1, z1), 1.0]]
+	for e in edges:
+		var a: Vector3 = e[0]
+		var b: Vector3 = e[1]
+		var reps: float = e[2]
+		var vs := SurfaceTool.new()
+		vs.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var n := 48
+		for i in n:
+			var t0 := i / float(n)
+			var t1 := (i + 1) / float(n)
+			var pa := a.lerp(b, t0)
+			var pb := a.lerp(b, t1)
+			var da := 0.13 + 0.06 * absf(sin(t0 * PI * 8.0 * reps))
+			var db := 0.13 + 0.06 * absf(sin(t1 * PI * 8.0 * reps))
+			var quad := [[pa, Vector2(t0 * reps * 2.0, 0)], [pb, Vector2(t1 * reps * 2.0, 0)], [pb - Vector3(0, db, 0), Vector2(t1 * reps * 2.0, 1)], [pa - Vector3(0, da, 0), Vector2(t0 * reps * 2.0, 1)]]
+			for k in [0, 1, 2, 0, 2, 3]:
+				vs.set_uv(quad[k][1])
+				vs.add_vertex(quad[k][0])
+		vs.generate_normals()
+		root.add_child(MeshLib.mi(vs.commit(), cloth))
+	# the poles, with a rope out to a peg at each side
+	var tube := MeshLib.tex("metal", Color(0.4, 0.41, 0.42), 4.0, 0.9, 0.8)
+	var rope := MeshLib.std(Color(0.78, 0.7, 0.52), 0.9)
+	for c in [[x0, z0, h0], [x1, z0, h0], [x0, z1, h1], [x1, z1, h1]]:
+		var h: float = c[2]
+		root.add_child(MeshLib.cyl(0.022, 0.022, h, tube, Vector3(c[0], h * 0.5, c[1]), Vector3.ZERO, 8))
+		root.add_child(MeshLib.sphere(0.03, tube, Vector3(c[0], h + 0.01, c[1]), 8))
+		var out := Vector3(signf(c[0]) * 0.75, 0, 0)
+		var top := Vector3(c[0], h - 0.05, c[1])
+		var peg := Vector3(c[0], 0.02, c[1]) + out
+		var r := MeshLib.cyl(0.005, 0.005, top.distance_to(peg), rope, (top + peg) * 0.5, Vector3.ZERO, 4)
+		r.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(r)
+		r.look_at_from_position(root.to_global((top + peg) * 0.5), root.to_global(peg), Vector3.FORWARD)
+		r.rotate_object_local(Vector3.RIGHT, PI / 2)
+		root.add_child(MeshLib.cyl(0.012, 0.008, 0.12, MeshLib.tex("wood_fine", Color(0.6, 0.45, 0.3), 4.0), peg + Vector3(0, 0.03, 0), Vector3(0, 0, 0.3), 6))
+		MeshLib.static_cyl(self, 0.05, h, root.position + Vector3(c[0], h * 0.5, c[1]))
+	# a hurricane lantern hanging off the front bar
+	_lantern = Node3D.new()
+	_lantern.position = Vector3(0.85, h0 - 0.06, z0 + 0.04)
+	root.add_child(_lantern)
+	var tin := MeshLib.tex("paint", Color(0.18, 0.3, 0.24), 4.0, 0.8, 0.5)
+	var hook := TorusMesh.new()
+	hook.inner_radius = 0.045
+	hook.outer_radius = 0.052
+	_lantern.add_child(MeshLib.mi(hook, tin, Vector3(0, -0.05, 0), Vector3(0, 0, PI / 2)))
+	_lantern.add_child(MeshLib.cyl(0.05, 0.075, 0.05, tin, Vector3(0, -0.12, 0), Vector3.ZERO, 14))
+	var globe := MeshLib.std(Color(1.0, 0.92, 0.75, 1.0), 0.1, 0.0, Color(1.0, 0.72, 0.35), 2.2)
+	var g := MeshLib.sphere(0.07, globe, Vector3(0, -0.22, 0), 14)
+	g.scale = Vector3(1, 1.25, 1)
+	g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_lantern.add_child(g)
+	for k in 4:
+		var a := TAU * k / 4.0 + 0.4
+		_lantern.add_child(MeshLib.cyl(0.004, 0.004, 0.2, tin, Vector3(cos(a) * 0.072, -0.22, sin(a) * 0.072), Vector3.ZERO, 4))
+	_lantern.add_child(MeshLib.cyl(0.08, 0.085, 0.06, tin, Vector3(0, -0.34, 0), Vector3.ZERO, 14))
+	_lantern_light = OmniLight3D.new()
+	_lantern_light.position = Vector3(0, -0.22, 0)
+	_lantern_light.light_color = Color(1.0, 0.72, 0.42)
+	_lantern_light.light_energy = 0.15
+	_lantern_light.omni_range = 4.5
+	_lantern_light.omni_attenuation = 1.4
+	_lantern_light.shadow_enabled = false
+	_lantern.add_child(_lantern_light)
+
+func _chalkboard(world: World) -> void:
+	var p := world.scale_pos + Vector3(-1.55, 0, -0.95)
+	var root := Node3D.new()
+	root.position = Vector3(p.x, world.ground_y(p.x, p.z), p.z)
+	root.rotation.y = 0.35
+	add_child(root)
+	var wood := MeshLib.tex("wood_fine", Color(0.62, 0.46, 0.3), 2.0)
+	var slate := MeshLib.std(Color(0.09, 0.11, 0.1), 0.95)
+	var tilt := 0.17
+	for side in [-1.0, 1.0]:
+		var leaf := Node3D.new()
+		leaf.position = Vector3(0, 0.98, 0)
+		leaf.rotation.x = side * tilt
+		root.add_child(leaf)
+		leaf.add_child(MeshLib.box(Vector3(0.62, 0.9, 0.02), slate, Vector3(0, -0.47, side * 0.012)))
+		for fx in [-0.32, 0.32]:
+			leaf.add_child(MeshLib.box(Vector3(0.04, 0.98, 0.035), wood, Vector3(fx, -0.49, side * 0.012)))
+		for fy in [-0.02, -0.93]:
+			leaf.add_child(MeshLib.box(Vector3(0.68, 0.04, 0.035), wood, Vector3(0, fy, side * 0.012)))
+	# the writing on the side facing the pickers
+	var front := Node3D.new()
+	front.position = Vector3(0, 0.98, 0)
+	front.rotation.x = tilt
+	root.add_child(front)
+	var chalk := Color(0.93, 0.93, 0.88)
+	var font: Font = load("res://assets/fonts/Fredoka.ttf")
+	var mk := func(text: String, size: int, y: float, col: Color) -> Label3D:
+		var l := Label3D.new()
+		l.text = text
+		l.font = font
+		l.font_size = size
+		l.pixel_size = 0.0022
+		l.modulate = col
+		l.outline_size = 0
+		l.shaded = true
+		l.double_sided = false
+		l.position = Vector3(0, y, -0.012)
+		l.rotation.y = PI
+		front.add_child(l)
+		return l
+	mk.call(Game.t("board_title"), 44, -0.2, chalk)
+	front.add_child(MeshLib.box(Vector3(0.4, 0.008, 0.003), MeshLib.std(chalk, 0.9), Vector3(0, -0.36, -0.006)))
+	mk.call(Game.t("board_price"), 34, -0.47, Color(0.95, 0.85, 0.45))
+	_price_lbl = mk.call("", 50, -0.6, chalk)
+	# a chalk snail in the corner
+	mk.call("@", 60, -0.8, Color(0.95, 0.75, 0.6)).position.x = 0.2
+	MeshLib.static_box(self, Vector3(0.7, 1.0, 0.45), root.position + Vector3(0, 0.5, 0), root.rotation.y)
 
 func on_sold() -> void:
 	_weigh = 1.0
@@ -380,6 +562,8 @@ func on_sold() -> void:
 
 func _process(dt: float) -> void:
 	_t += dt
+	if _lantern:
+		_lantern.rotation = Vector3(0.05 * sin(_t * 1.3), 0.0, 0.07 * sin(_t * 0.9 + 1.0))
 	if beacon:
 		var on := fmod(_t, 1.1) < 0.18
 		beacon.light_energy = 2.5 if on else 0.0
