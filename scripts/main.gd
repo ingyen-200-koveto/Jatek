@@ -1609,6 +1609,9 @@ func _zoo(view: String) -> void:
 				m.rotation.y = 0.9 + float(i) * 0.35
 				add_child(m)
 			_cam_override = [sp + Vector3(0.0, 0.24, 0.36), sp + Vector3(0, 0.0, 0.01)]
+			if _args.has("zoo_cam"):
+				var c := String(_args.zoo_cam).split(",")
+				_cam_override = [sp + Vector3(float(c[0]), float(c[1]), float(c[2])), sp + Vector3(0, 0.02, 0.0)]
 		"player":
 			# what a picker sees standing a step away, looking down into the headlamp beam
 			_cam_override = [sp + Vector3(0.25, 1.1, 0.75), sp + Vector3(0, 0.0, 0)]

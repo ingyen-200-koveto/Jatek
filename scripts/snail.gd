@@ -24,9 +24,9 @@ const LOOK := {
 	Species.GROVE: ["roman", 1, Vector3(1, 1, 1)],
 	Species.ALBINO: ["roman", 2, Vector3(1.75, 1.58, 1.5)],
 	Species.LEFTY: ["lefty", 0, Vector3(1, 1, 1)],
-	Species.POND: ["pond", 3, Vector3(0.78, 0.76, 0.72)],
+	Species.POND: ["pond", 3, Vector3(0.5, 0.47, 0.42)],
 	Species.RAMSHORN: ["ram", 4, Vector3(1.45, 0.42, 0.36)],
-	Species.GLASS: ["glass", 5, Vector3(0.62, 0.68, 0.78)],
+	Species.GLASS: ["glass", 5, Vector3(0.45, 0.5, 0.6)],
 	Species.GOLDEN: ["roman", 6, Vector3(1.45, 1.12, 0.62)],
 }
 
@@ -75,6 +75,8 @@ static func init_params(body_mi: GeometryInstance3D, shell_mi: GeometryInstance3
 	shell_mi.set_instance_shader_parameter("highlight", 0.0)
 	shell_mi.set_instance_shader_parameter("seed", seed_f)
 	shell_mi.set_instance_shader_parameter("bands", float(look[1]))
+	shell_mi.set_instance_shader_parameter("sense", 0.0)
+	body_mi.set_instance_shader_parameter("sense", 0.0)
 	body_mi.set_instance_shader_parameter("skin_tint", look[2])
 	body_mi.set_instance_shader_parameter("seed", seed_f)
 	body_mi.set_instance_shader_parameter("retract", 0.0)

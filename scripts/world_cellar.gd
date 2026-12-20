@@ -409,8 +409,8 @@ func _wall_pt(p: Vector2, t: float, kind: int) -> Vector3:
 		return Vector3(p.x, y, p.y)
 	var n := _wall_n(p)
 	var k := smoothstep(-23.0, -26.5, p.y)
-	var bulge := 0.4 * sin(PI * t) * (0.55 + 0.45 * _noise2.get_noise_2d(p.x * 2.0 + 40.0, p.y * 2.0))
-	bulge += 0.32 * _noise2.get_noise_3d(p.x * 3.0, y * 3.0, p.y * 3.0) + 0.1 * _noise2.get_noise_3d(p.x * 10.0, y * 10.0, p.y * 10.0)
+	var bulge := 0.25 * _noise2.get_noise_3d(p.x * 2.5, y * 2.5, p.y * 2.5)
+	bulge += 0.3 * _noise2.get_noise_3d(p.x * 6.0 + 17.0, y * 6.0, p.y * 6.0) + 0.1 * _noise2.get_noise_3d(p.x * 16.0, y * 16.0, p.y * 16.0)
 	return Vector3(p.x, y, p.y) + n * bulge * (0.35 + 0.65 * k)
 
 ## Adds a box (centre and axes in xf) to a merged mesh.
@@ -639,7 +639,7 @@ func _tunnel() -> void:
 		var p := Vector3(r.randf_range(0.0, 0.7) * (1.0 if i % 2 == 0 else -1.0), 0.0, r.randf_range(-19.8, -18.2))
 		var s := r.randf_range(0.12, 0.3)
 		rocks.append(Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3.ONE * s), Vector3(p.x, ground_y(p.x, p.z) + s * 0.25, p.z)))
-	_scatter(MeshLib.rock_mesh(1), _rubble, rocks, [], 12.0, 30.0, true)
+	_scatter(_bare(MeshLib.rock_mesh(1)), _rubble, rocks, [], 12.0, 30.0, true)
 	MeshLib.static_box(self, Vector3(0.6, 0.5, 1.4), Vector3(0.55, 0.25, -19.0))
 	solid_box(Vector2(0.55, -19.0), Vector2(0.3, 0.7))
 
@@ -656,19 +656,35 @@ func _cave() -> void:
 			continue
 		var s := r.randf_range(0.3, 0.8)
 		_block(Vector2(x, z), s * 0.7)
-		rocks.append(Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(s, s * 0.7, s)), Vector3(x, ground_y(x, z) - s * 0.1, z)))
+		rocks.append(Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(s, s * 1.1, s)), Vector3(x, ground_y(x, z) - s * 0.06, z)))
 		if f < -0.25:
 			MeshLib.static_cyl(self, s * 0.5, 1.0, Vector3(x, ground_y(x, z) + 0.3, z))
 			solid_circle(Vector2(x, z), s * 0.5)
 			_habitat.append([Vector2(x, z), s + 0.6, 1.3])
 		if rocks.size() >= 44:
 			break
+	# and a few big ones fallen out of the roof long ago, out in the open
+	var big := 0
+	for i in 400:
+		var x := r.randf_range(CAVE_C.x - CAVE_R.x, CAVE_C.x + CAVE_R.x)
+		var z := r.randf_range(CAVE_C.y - CAVE_R.y, -26.5)
+		if _f(x, z) > -2.0 or water_depth(x, z) > 0.0 or not _free_spot(Vector2(x, z), 1.7):
+			continue
+		var s := r.randf_range(0.9, 1.4)
+		_block(Vector2(x, z), s * 0.6)
+		rocks.append(Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(s, s * 1.5, s * 0.9)), Vector3(x, ground_y(x, z) + s * 0.05, z)))
+		MeshLib.static_cyl(self, s * 0.42, 1.4, Vector3(x, ground_y(x, z) + 0.5, z))
+		solid_circle(Vector2(x, z), s * 0.45)
+		_habitat.append([Vector2(x, z), s + 0.5, 1.5])
+		big += 1
+		if big >= 5:
+			break
 	for v in 3:
 		var part: Array = []
 		for i in rocks.size():
 			if i % 3 == v:
 				part.append(rocks[i])
-		_scatter(MeshLib.rock_mesh(v), _rock, part, [], 12.0, 40.0, true)
+		_scatter(_bare(MeshLib.rock_mesh(v)), _rock, part, [], 12.0, 40.0, true)
 	# loose stones fallen from the roof over the floor
 	var pebbles: Array = []
 	for i in 600:
@@ -680,7 +696,7 @@ func _cave() -> void:
 		pebbles.append(Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(s, s * 0.6, s)), Vector3(x, ground_y(x, z) - s * 0.15, z)))
 		if pebbles.size() >= 150:
 			break
-	_scatter(MeshLib.rock_mesh(2), _rock, pebbles, [], 12.0, 25.0, false)
+	_scatter(_bare(MeshLib.rock_mesh(2)), _rock, pebbles, [], 12.0, 25.0, false)
 	# roots hanging from the roof
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -711,6 +727,20 @@ func _cave() -> void:
 	disc.height = 0.002
 	disc.radial_segments = 32
 	add_child(MeshLib.mi(disc, wm, Vector3(POOL.x, POOL_Y, POOL.y), Vector3.ZERO, false))
+
+## A copy of a field stone without its moss: nothing green grows where no light falls.
+static func _bare(m: ArrayMesh) -> ArrayMesh:
+	var arr := m.surface_get_arrays(0)
+	var cols: PackedColorArray = arr[Mesh.ARRAY_COLOR]
+	for i in cols.size():
+		var v := clampf((cols[i].r - 0.2) / 0.36, 0.0, 1.0)
+		var c := Color(0.3, 0.29, 0.27).lerp(Color(0.44, 0.42, 0.39), v)
+		c.a = 0.05
+		cols[i] = c
+	arr[Mesh.ARRAY_COLOR] = cols
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return out
 
 ## The buyer's two storm lanterns down the gallery, and the moon down the steps.
 func _lights() -> void:
