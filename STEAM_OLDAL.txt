@@ -24,6 +24,10 @@ Méretek a Steamworks leírása szerint:
  Képernyőképek: kepernyokepek/hu és kepernyokepek/en, 1920x1080
    (legalább 5 kell; a sorrend a fájlnév szerinti, az első 4 látszik a
    keresési találatoknál is, ezért ott a legerősebb képek vannak)
+ v0.5 új képek (Csigaszedo_v0.5_Steam_kepek.zip, hu/ és en/): 10_oreg_bukkos,
+   11_nadas_mocsar, 12_titkos_pince, 13_csigaszem_gomba, 14_lakokocsi.
+   Ezek mehetnek a régiek mögé; a 12-es és a 13-as erős, akár előre is
+   tehető (az első 4 kép látszik a keresési találatoknál).
  Trailer: Csigaszedo_trailer_hu.mp4 és Csigaszedo_trailer_en.mp4
    (1920x1080, 30 fps, H.264 + AAC – ezt a Steam elfogadja)
  A magyar képek a magyar nyelvű oldalra, az angolok az alapértelmezettre
