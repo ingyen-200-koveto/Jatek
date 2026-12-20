@@ -1502,6 +1502,8 @@ func _test_hooks() -> void:
 		if not _args.has("keep"):
 			get_tree().quit()
 	if _args.has("quit_at") and _real_t > float(_args.quit_at):
+		if _args.has("walk") and player:
+			print("[walk] at ", player.position.snapped(Vector3(0.01, 0.01, 0.01)), " deep ", snappedf(player.deep, 0.01))
 		get_tree().quit()
 
 ## Test render: six pickers on the meadow, one with each container (and the tools), seen from aside or behind.
