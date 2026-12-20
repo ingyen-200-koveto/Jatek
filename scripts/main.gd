@@ -726,7 +726,10 @@ func _process(dt: float) -> void:
 		_fix_t += dt
 		if _fix_t > 2.0:
 			_fix_t = 0.0
-			Net.stream("snail_fix", field.corrections())
+			# in pieces of 64 snails (1 KB), each under one network packet
+			var fix := field.corrections()
+			for at in range(0, fix.size(), 256):
+				Net.stream("snail_fix", fix.slice(at, at + 256))
 		_clock_t += dt
 		if _clock_t > 4.0:
 			_clock_t = 0.0

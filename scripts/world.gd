@@ -429,9 +429,10 @@ func _environment() -> void:
 	moon.light_color = Color(0.55, 0.65, 1.0)
 	moon.light_energy = 0.0
 	moon.rotation = Vector3(deg_to_rad(-40), deg_to_rad(150), 0)
+	# no moon shadows: under the trees they made the forest too dark to find anything in
 	moon.shadow_enabled = false
-	moon.light_specular = 0.25
-	moon.light_volumetric_fog_energy = 0.4
+	moon.light_specular = 0.35
+	moon.light_volumetric_fog_energy = 0.6
 	add_child(moon)
 
 const KEYS := [
@@ -464,7 +465,7 @@ func set_time(k: float) -> void:
 	env.ambient_light_color = (a[4] as Color).lerp(b[4], t)
 	env.ambient_light_energy = lerpf(a[5], b[5], t) * (0.45 + 0.55 * light_k)
 	var night: float = lerpf(a[9], b[9], t)
-	moon.light_energy = 0.13 * night * (1.0 - overcast * 0.5) * light_k
+	moon.light_energy = 0.16 * night * (1.0 - overcast * 0.5) * light_k
 	var zen: Color = (a[6] as Color).lerp(b[6], t)
 	var hor: Color = (a[7] as Color).lerp(b[7], t)
 	var grey := Color(0.4, 0.42, 0.46) * (1.0 - night * 0.85)
@@ -533,7 +534,7 @@ func _process(dt: float) -> void:
 		else:
 			_flash = 0.0
 		sky_mat.set_shader_parameter("flash", f)
-		moon.light_energy = (0.13 * night_factor() + f * 2.5) * light_k
+		moon.light_energy = (0.16 * night_factor() + f * 2.5) * light_k
 
 # --- terrain -------------------------------------------------------------------------------
 
