@@ -1578,17 +1578,22 @@ func _fill_addresses(show: bool) -> void:
 	_lobby_addr.visible = show
 	if not show:
 		return
-	var lan: Array = Net.lan_addresses()
-	if lan.is_empty():
-		lan = ["127.0.0.1"]
-	_addr_row(Game.t("addr_lan"), String(lan[0]))
+	var has_vpn := false
+	for e in Net.reach_addresses():
+		if String(e[0]) == "vpn":
+			has_vpn = true
+			_addr_row(String(e[2]), String(e[1]))
+		else:
+			_addr_row(Game.t("addr_lan"), String(e[1]))
 	match Net.upnp_state:
 		"open":
 			_addr_row(Game.t("addr_net"), Net.public_ip)
 		"trying":
 			_addr_note(Game.t("addr_trying"))
+		"shared":
+			_addr_note(Game.t("addr_vpn_ok") if has_vpn else Game.t("addr_shared"))
 		_:
-			_addr_note(Game.t("addr_closed") % Net.PORT)
+			_addr_note(Game.t("addr_vpn_ok") if has_vpn else Game.t("addr_closed") % Net.PORT)
 
 func _addr_row(caption: String, ip: String) -> void:
 	var row := HBoxContainer.new()

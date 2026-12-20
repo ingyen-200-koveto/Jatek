@@ -21,7 +21,7 @@
 "act_sprint": "Bieg",
 "act_talk": "Naciśnij, by mówić",
 "act_wave": "Machanie",
-"addr_closed": "Znajomi z innego domu dołączą tylko, jeśli otworzysz port UDP %d na routerze albo użyjecie wspólnego VPN (np. Radmin, ZeroTier).",
+"addr_closed": "Router sam nie otworzył portu UDP %d, więc znajomi z innego domu jeszcze cię nie widzą. Dla znajomych z daleka: zainstalujcie wszyscy darmowy Radmin VPN (albo ZeroTier), dołączcie do wspólnej sieci, a tutaj pojawi się adres VPN: wyślij im go.",
 "addr_lan": "Sieć domowa",
 "addr_net": "Przez internet",
 "addr_trying": "Pytam router o adres internetowy…",
@@ -128,7 +128,7 @@
 "chosen": "Wybrane",
 "conn_bad_addr": "To nie wygląda na adres. Poproś lidera, żeby wysłał go przyciskiem Kopiuj.",
 "conn_failed": "Nie udało się połączyć. Czy adres jest dobry, a drużyna otwarta?",
-"conn_timeout": "Drużyna nie odpowiada. Sprawdź, czy jesteście w tej samej sieci wifi, czy adres jest dobry i czy zapora lidera przepuszcza grę.",
+"conn_timeout": "Drużyna nie odpowiada. Sprawdź, czy adres jest dobrze wpisany i czy zapora lidera przepuszcza grę. W tej samej sieci wifi użyj adresu „Sieć domowa”, z innego domu adresu „Przez internet” albo adresu VPN.",
 "connect": "Połącz",
 "connecting": "Łączenie…",
 "continue": "Dalej",
@@ -196,7 +196,7 @@
 "invert_y": "Odwróć oś pionową",
 "invite": "Zaproś znajomego (Steam)",
 "join": "Dołącz do drużyny",
-"join_info": "Poproś lidera drużyny o adres: może go wysłać z bazy przyciskiem Kopiuj (np. na Discordzie). Na Steamie wystarczy przyjąć zaproszenie.",
+"join_info": "Poproś lidera drużyny o adres: może go wysłać z bazy przyciskiem Kopiuj (np. na Discordzie). Z innego domu poproś o adres „Przez internet” albo adres VPN (np. Radmin VPN). Na Steamie wystarczy przyjąć zaproszenie.",
 "join_ip": "Adres (IP)",
 "joined_n": "Dołącza: %s",
 "keys_hint": "Kliknij klawisz, a potem naciśnij nowy. Esc zawsze pauzuje; strzałki i C zostają w rezerwie, dopóki są wolne.",
@@ -551,5 +551,7 @@
 "xp": "%d / %d PD",
 "you": "ty",
 "your_bucket": "Twoje wiadro",
-"your_name": "Twoje imię"
+"your_name": "Twoje imię",
+"addr_shared": "Twój dostawca internetu dzieli jeden adres między wiele domów (CGNAT), więc nikt z zewnątrz nie połączy się bezpośrednio. Dla znajomych z daleka: zainstalujcie wszyscy darmowy Radmin VPN (albo ZeroTier), dołączcie do wspólnej sieci, a tutaj pojawi się adres VPN: wyślij im go.",
+"addr_vpn_ok": "Znajomym z daleka wyślij adres VPN: każdy w tej samej sieci VPN może dołączyć z dowolnego miejsca."
 }

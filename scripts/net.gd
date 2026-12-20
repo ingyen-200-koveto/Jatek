@@ -193,10 +193,20 @@ func _upnp_done(u: UPNP, ip: String) -> void:
 			u.delete_port_mapping(PORT, "UDP")
 		upnp_state = ""
 		return
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--fake_upnp="):
+			ip = a.substr(12)
 	_upnp = u if ip != "" else null
+	if ip != "" and (is_private(ip) or not ip.is_valid_ip_address()):
+		# the router opened the port, but the internet provider puts another router of its own
+		# in front (shared address, CGNAT) or there is a second box at home: nobody outside
+		# gets through to that address
+		upnp_state = "shared"
+		ip = ""
+	else:
+		upnp_state = "open" if ip != "" else "closed"
 	public_ip = ip
-	upnp_state = "open" if ip != "" else "closed"
-	print("[net] router port ", upnp_state, " ", ip)
+	print("[net] router port ", upnp_state, " ", ip, "  reach ", reach_addresses())
 	public_address.emit(ip)
 	roster_changed.emit()
 
@@ -305,6 +315,86 @@ func lan_addresses() -> Array:
 	for e in scored:
 		out.append(e[1])
 	return out
+
+## Every address a friend could reach this machine on, best first, as [kind, ip, name]:
+## "lan" the home network (friends on the same wifi), "vpn" a shared VPN like Radmin, ZeroTier,
+## Hamachi or Tailscale (friends anywhere who joined the same VPN network). Virtual adapters
+## (WSL, Hyper-V, Docker, VirtualBox) are left out: nobody can join through those.
+func reach_addresses() -> Array:
+	var lan := ""
+	var vpn: Array = []
+	for f in _interfaces():
+		var nm := (String(f.get("friendly", "")) + " " + String(f.get("name", ""))).to_lower()
+		for a in f.get("addresses", []):
+			var ip := String(a)
+			if not ip.is_valid_ip_address() or ip.contains(":") or ip.begins_with("127.") or ip.begins_with("169.254."):
+				continue
+			var v := _vpn_name(nm, ip)
+			if v != "":
+				vpn.append(["vpn", ip, v])
+			elif _virtual(nm):
+				continue
+			elif lan == "" and (ip.begins_with("192.168.") or ip.begins_with("10.")):
+				lan = ip
+	if lan == "":
+		var all := lan_addresses()
+		for ip in all:
+			if not String(ip).begins_with("26.") and not String(ip).begins_with("25."):
+				lan = String(ip)
+				break
+	var out: Array = [["lan", lan if lan != "" else "127.0.0.1", ""]]
+	out.append_array(vpn)
+	return out
+
+func _interfaces() -> Array:
+	# test: --fake_ifaces=Name|1.2.3.4,Other|5.6.7.8
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--fake_ifaces="):
+			var out: Array = []
+			for e in a.substr(14).split(","):
+				var p := e.split("|")
+				out.append({"name": p[0], "friendly": p[0], "addresses": [p[1]]})
+			return out
+	return IP.get_local_interfaces()
+
+static func _vpn_name(nm: String, ip: String) -> String:
+	if nm.contains("radmin"):
+		return "Radmin VPN"
+	if nm.contains("zerotier") or nm.begins_with("zt"):
+		return "ZeroTier"
+	if nm.contains("hamachi") or nm.contains("ham0"):
+		return "Hamachi"
+	if nm.contains("tailscale"):
+		return "Tailscale"
+	if ip.begins_with("26."):
+		return "Radmin VPN"
+	if ip.begins_with("25."):
+		return "Hamachi"
+	if _cgnat(ip):
+		return "Tailscale"
+	return ""
+
+static func _virtual(nm: String) -> bool:
+	for w in ["wsl", "hyper-v", "vethernet", "docker", "virtualbox", "vbox", "vmware", "virbr", "veth", "br-", "loopback"]:
+		if nm.contains(w):
+			return true
+	return false
+
+## 100.64.0.0/10: the shared range internet providers use behind their own big router.
+static func _cgnat(ip: String) -> bool:
+	if not ip.begins_with("100."):
+		return false
+	var b := int(ip.split(".")[1])
+	return b >= 64 and b <= 127
+
+## An address the open internet can't reach: a home network, or the provider's shared one.
+static func is_private(ip: String) -> bool:
+	if ip.begins_with("10.") or ip.begins_with("192.168.") or _cgnat(ip):
+		return true
+	if ip.begins_with("172."):
+		var b := int(ip.split(".")[1])
+		return b >= 16 and b <= 31
+	return false
 
 func player_name(id: int) -> String:
 	return String(players.get(id, {}).get("name", "?"))

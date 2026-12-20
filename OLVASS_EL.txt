@@ -1,4 +1,4 @@
-CSIGASZEDŐ – teszt verzió 0.9.1
+CSIGASZEDŐ – teszt verzió 0.9.2
 ==============================
 
 Indítás: Csigaszedo.exe (Windows 10/11, 64 bit). Nem kell telepíteni.
@@ -56,13 +56,27 @@ KÖZÖS JÁTÉK (CO-OP)
      engedélyezése" gombot. Ha véletlenül a Mégsére kattintottál:
      Start -> "Alkalmazás engedélyezése a Windows tűzfalon" -> Csigaszedo
      -> pipa a Magán (és ha kell, a Nyilvános) oszlopba.
-   - Interneten át: a játék megpróbálja magától kinyitni a 24567-es UDP
-     portot a routeren (UPnP). Ha sikerül, megjelenik az "Internet" cím is.
-     Ha nem, a portot kézzel kell kinyitni, vagy jó a Radmin VPN / ZeroTier.
+   - TÁVOLI BARÁTOK (más házból, más városból) - három út:
+     1) Magától: a játék megpróbálja kinyitni a 24567-es UDP portot a
+        routeren (UPnP). Ha sikerül, a csapat-képernyőn megjelenik az
+        "Interneten át" cím is: azt másold át a barátaidnak.
+     2) Ingyenes VPN (ez megy mindig, akkor is, ha a szolgáltató megosztott
+        címet ad, és akkor is, ha a router nem enged portot nyitni):
+        - mindannyian telepítsétek a Radmin VPN-t (radmin-vpn.com, ingyenes),
+        - a vezető: "Hálózat" -> "Új hálózat létrehozása" (név + jelszó),
+        - a többiek: "Hálózat" -> "Csatlakozás meglévő hálózathoz", ugyanazzal
+          a névvel és jelszóval,
+        - indítsd a csapatot: a játék a "Radmin VPN" címet (26.x.x.x) külön
+          sorban, Másolás gombbal mutatja. Azt küldd el, és a barátok azzal
+          csatlakoznak. ZeroTierrel, Hamachival, Tailscale-lel ugyanígy megy.
+     3) Kézi portnyitás a routeren: 24567-es UDP port a gépedre.
+     A játék megmondja, melyik eset a tiéd: ha a szolgáltató megosztott
+     címet (CGNAT) ad, ezt kiírja, és ilyenkor a VPN a megoldás.
    - Ha 12 másodperc alatt nem jön létre a kapcsolat, a játék szól, és
      megmondja, mit érdemes ellenőrizni.
- * A Steames verzióban ugyanez Steam-meghívóval megy, port nélkül
-   (Steam lobby + "Barát meghívása"). Ehhez kell majd a Steam App ID.
+ * A Steames verzióban ugyanez Steam-meghívóval megy, port és VPN nélkül,
+   bárhonnan (Steam lobby + "Barát meghívása", a Steam szerverein át).
+   A kód már kész rá, a Steam App ID kell hozzá, amit a Steamworksben kapsz.
 
 HANGCHAT (KÖZELSÉGI)
 --------------------

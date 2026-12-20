@@ -21,7 +21,7 @@
 "act_sprint": "Correr",
 "act_talk": "Pulsar para hablar",
 "act_wave": "Saludar",
-"addr_closed": "Los amigos de otra casa solo pueden unirse si abres el puerto UDP %d en tu router o compartís una VPN (p. ej. Radmin, ZeroTier).",
+"addr_closed": "Tu router no abrió el puerto UDP %d por sí solo, así que los amigos de otra casa aún no te alcanzan. Para amigos lejanos: instalad todos la VPN gratuita Radmin VPN (o ZeroTier), entrad en una red común y aquí aparecerá la dirección VPN: envíales esa.",
 "addr_lan": "Red de casa",
 "addr_net": "Por internet",
 "addr_trying": "Pidiendo al router una dirección de internet…",
@@ -128,7 +128,7 @@
 "chosen": "Elegido",
 "conn_bad_addr": "Eso no parece una dirección. Pide al líder que te la mande con el botón Copiar.",
 "conn_failed": "No se pudo conectar. ¿Es correcta la dirección y está abierto el equipo?",
-"conn_timeout": "El equipo no responde. Comprueba que estáis en la misma wifi, que la dirección es correcta y que el cortafuegos del líder permite el juego.",
+"conn_timeout": "El equipo no responde. Comprueba que la dirección está bien escrita y que el cortafuegos del líder permite el juego. En la misma wifi usa la dirección «Red de casa»; desde otra casa, la de «Por internet» o la de la VPN.",
 "connect": "Conectar",
 "connecting": "Conectando…",
 "continue": "Continuar",
@@ -196,7 +196,7 @@
 "invert_y": "Invertir vista vertical",
 "invite": "Invitar a un amigo (Steam)",
 "join": "Unirse a un equipo",
-"join_info": "Pide al líder del equipo su dirección: puede enviártela desde la base con el botón Copiar (p. ej. por Discord). En Steam, basta con aceptar su invitación.",
+"join_info": "Pide al líder del equipo su dirección: puede enviártela desde la base con el botón Copiar (p. ej. por Discord). Desde otra casa, pide su dirección «Por internet» o la de la VPN (p. ej. Radmin VPN). En Steam, basta con aceptar su invitación.",
 "join_ip": "Dirección (IP)",
 "joined_n": "%s se ha unido",
 "keys_hint": "Haz clic en una tecla y pulsa la nueva. Esc siempre pausa; las flechas y C quedan de reserva mientras estén libres.",
@@ -551,5 +551,7 @@
 "xp": "%d / %d PX",
 "you": "tú",
 "your_bucket": "Tu cubo",
-"your_name": "Tu nombre"
+"your_name": "Tu nombre",
+"addr_shared": "Tu proveedor de internet comparte una dirección entre muchos hogares (CGNAT), así que nadie de fuera te alcanza directamente. Para amigos lejanos: instalad todos la VPN gratuita Radmin VPN (o ZeroTier), entrad en una red común y aquí aparecerá la dirección VPN: envíales esa.",
+"addr_vpn_ok": "Envía a los amigos lejanos la dirección VPN: quien esté en la misma red VPN puede unirse desde cualquier lugar."
 }
