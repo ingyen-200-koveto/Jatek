@@ -83,6 +83,7 @@ Pass these after `--` on the command line:
 * `--rain=0.8`: set the rain
 * `--fx=eye|lure|feather|rain`: start with a mushroom power
 * `--eat_test=90`: eat the nearest ripe mushroom after 90 frames (headless check)
+* `--auto --loop=erdo,mocsar,pince`: a short night on each place in turn, through the end screen and home (headless check)
 * `--k=0.7`: start at 70% of the night
 * `--lamp`: start with the headlamp on
 * `--pose=x,z,yaw,pitch`: put the player somewhere

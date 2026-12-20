@@ -54,6 +54,8 @@ var _zoo_model: Node3D                  # --zoo=orbit: the turning snail
 var _art_lamps: Array = []
 var _frames := 0
 var _real_t := 0.0
+var _loop_mode := -1
+var _loop_t := 0.0
 var _view := "team"                     # which of the world's menu camera views is shown
 var _cam_at := Vector3.ZERO
 var _switching := ""                    # the place being built right now
@@ -67,7 +69,7 @@ var _sense_t := 0.0
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_parse_args()
-	for k in ["auto", "host", "join", "shot", "screen", "autoplay", "trailer", "gear_show", "solo", "home"]:
+	for k in ["auto", "host", "join", "shot", "screen", "autoplay", "trailer", "gear_show", "solo", "home", "loop"]:
 		if _args.has(k):
 			Game.no_save = true
 			Game.reset_game()
@@ -1446,6 +1448,32 @@ func _test_hooks() -> void:
 			if to.length() < 6.0 and to.normalized().dot(fwd) > 0.85:
 				lamp += 1
 		print("[snails] total=", field.snails.size(), " r8=", field.count_near(p, 8.0), " r4=", field.count_near(p, 4.0), " in_lamp=", lamp, " want=", field.local_want())
+	# --loop=erdo,mocsar,pince: a short night on each place in turn, the end screen, home, the next one
+	if _args.has("loop") and Net.is_host():
+		if mode != _loop_mode:
+			_loop_mode = mode
+			_loop_t = 0.0
+			print("[loop] ", Mode.keys()[mode], " at ", world.map_id, " snails ", field.snails.size(), " money ", Game.money)
+		_loop_t += get_process_delta_time()
+		if mode == Mode.PLAY and running and _loop_t > 6.0:
+			t = length
+		elif mode == Mode.END and _loop_t > 3.0:
+			_loop_t = -1000.0
+			Net.to_all("base", null)
+		elif mode == Mode.LOBBY and _loop_t > 2.0:
+			_loop_t = -1000.0
+			var rest := String(_args.loop).split(",", false)
+			if rest.is_empty():
+				print("[loop] done")
+				get_tree().quit()
+				return
+			var nxt := rest[0]
+			rest.remove_at(0)
+			_args.loop = ",".join(rest)
+			if not Game.maps.has(nxt):
+				Game.maps.append(nxt)
+			Game.map = nxt
+			_host_start_night()
 	if _args.has("end_at") and mode == Mode.PLAY and _real_t > float(_args.end_at) and Net.is_host() and running:
 		if _args.has("haul"):
 			# store screenshot of the end-of-night ticket: end on a good night's bucket (--haul=snails)

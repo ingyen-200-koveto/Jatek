@@ -43,7 +43,7 @@ func _layout() -> void:
 	outdoors = false
 	damp_min = 0.65
 	water_y = POOL_Y
-	snail_k = 0.5
+	snail_k = 0.35
 	light_k = 0.0
 	fog_k = 1.0
 	amb = {"rain": 0.06, "frogs": 0.0, "crickets": 0.0}
