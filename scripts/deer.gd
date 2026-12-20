@@ -15,6 +15,7 @@ const GRAB_R := 0.95
 const BODY_R := 0.34            # pickers cannot walk through it
 const MIN_SNAILS := 3           # it only bothers with a bucket worth taking
 const FIRST_REST := Vector2(10.0, 25.0)
+const NECK_LOW := 0.72          # how much of a bend of the neck happens at its base
 
 var world: World
 var field: SnailField
@@ -70,328 +71,114 @@ func setup(w: World, f: SnailField, seed_v: int, is_buck: bool) -> void:
 	_build()
 
 # --- the model -----------------------------------------------------------------------------------
-# A roe deer at life size: about 0.75 m at the shoulder, the haunches a little higher than the
-# withers. Red-brown summer coat over a buff belly, the cream rump patch, a grey-brown face with a
-# black nose and a white chin, big cupped ears with dark rims, long slim legs on black hooves.
+# A roe deer at life size, modelled in Blender (tools/blender/deer_shape.py and deer.py): about
+# 0.75 m at the shoulder, the haunches a little higher than the withers, one skinned coat over a
+# small skeleton, cupped ears, split hooves, and on a buck short pearled antlers. Invisible pivots
+# here sit on the joints in the same tree as the bones: the gait, the grazing and the ears turn
+# the pivots, and _pose_bones() hands those turns on to the skeleton.
 
-const COAT := Color(0.44, 0.29, 0.2)
-const BELLY := Color(0.66, 0.56, 0.45)
-const RUMP := Color(0.9, 0.86, 0.76)
-const FACE := Color(0.4, 0.31, 0.24)
-const SHANK := Color(0.38, 0.29, 0.21)
-const HOOF := Color(0.07, 0.06, 0.055)
+const GLB := "res://assets/animals/deer.glb"
+const HEAD_PITCH := 0.55                  # the head at rest: the nose this far below level
+const EYE := Vector3(0.033, 0.016, 0.085)  # an eye from the head joint: across, up, along the nose
+const MOUTH := Vector2(-0.034, 0.165)      # the lips, up and along the nose: the bucket handle
+static var _scene: PackedScene
 
-func _coat_mat(down := false, ear := false) -> ShaderMaterial:
-	var m := MeshLib.shader_mat("res://shaders/deer.gdshader")
-	m.set_shader_parameter("down", 1.0 if down else 0.0)
-	m.set_shader_parameter("ear", 1.0 if ear else 0.0)
-	return m
+var _skel: Skeleton3D
+var _rig: Array = []           # [pivot, bone, the bone's rest basis in the model, its rest rotation]
+var _rest := {}                # pivot -> where its joint is in the model at rest
+var _neck2: Node3D
+var _hf := Vector3(0, -sin(HEAD_PITCH), -cos(HEAD_PITCH))   # the head's forward and up at rest
+var _hu := Vector3(0, cos(HEAD_PITCH), -sin(HEAD_PITCH))
 
 func _build() -> void:
+	if _scene == null:
+		_scene = load(GLB)
 	_body = Node3D.new()
 	add_child(_body)
-	var coat := _coat_mat()
-	# the trunk, lofted from the rump to the chest
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rings := [  # z, y, half width, half height
-		[0.545, 0.665, 0.02, 0.025], [0.525, 0.655, 0.085, 0.1], [0.48, 0.64, 0.13, 0.15], [0.39, 0.625, 0.152, 0.172],
-		[0.27, 0.61, 0.148, 0.168], [0.13, 0.6, 0.133, 0.152], [-0.01, 0.603, 0.138, 0.162], [-0.15, 0.607, 0.148, 0.178],
-		[-0.27, 0.612, 0.14, 0.188], [-0.36, 0.628, 0.115, 0.168], [-0.425, 0.652, 0.075, 0.115], [-0.452, 0.67, 0.025, 0.04]]
-	var path: Array = []
-	var hw: Array = []
-	var hh: Array = []
-	for r in rings:
-		path.append(Vector3(0, r[1], r[0]))
-		hw.append(r[2])
-		hh.append(r[3])
-	_loft(st, path, hw, hh, 22, Vector3.ZERO, _body_col)
-	# haunches and shoulders under the skin
-	for sx in [-1.0, 1.0]:
-		_ell(st, Vector3(sx * 0.085, 0.585, 0.36), Vector3(0.075, 0.17, 0.125), 16)
-		_ell(st, Vector3(sx * 0.08, 0.6, -0.26), Vector3(0.062, 0.155, 0.1), 14)
-	st.generate_normals()
-	_body.add_child(MeshLib.mi(st.commit(), coat))
-	# a stub of a tail in the middle of the rump patch
-	_tail = Node3D.new()
-	_tail.position = Vector3(0, 0.7, 0.525)
-	_body.add_child(_tail)
-	var ts := SurfaceTool.new()
-	ts.begin(Mesh.PRIMITIVE_TRIANGLES)
-	MeshLib.ellipsoid_into(ts, Vector3(0, -0.03, 0.012), Vector3(0.022, 0.045, 0.016), RUMP, 10)
-	ts.generate_normals()
-	_tail.add_child(MeshLib.mi(ts.commit(), coat))
-	# the neck, its own joint so the head can go down to graze
-	_neck = Node3D.new()
-	_neck.position = Vector3(0, 0.6, -0.36)
-	_body.add_child(_neck)
-	var ns := SurfaceTool.new()
-	ns.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var npath := [Vector3(0, 0.63, -0.3), Vector3(0, 0.71, -0.39), Vector3(0, 0.79, -0.465), Vector3(0, 0.87, -0.525), Vector3(0, 0.935, -0.565), Vector3(0, 0.975, -0.585)]
-	_loft(ns, npath, [0.09, 0.078, 0.066, 0.058, 0.053, 0.036], [0.135, 0.115, 0.094, 0.078, 0.066, 0.04], 16, _neck.position, _neck_col)
-	ns.generate_normals()
-	_neck.add_child(MeshLib.mi(ns.commit(), coat))
-	_head = Node3D.new()
-	_head.position = Vector3(0, 0.95, -0.57) - _neck.position
-	_neck.add_child(_head)
-	_build_head()
-	# legs
-	var leg := _coat_mat(true)
-	var hoof := MeshLib.std(HOOF, 0.35)
-	for front in [true, false]:
-		for sx in [-1.0, 1.0]:
-			_legs.append(_build_leg(front, sx, leg, hoof))
+	_rest[_body] = Vector3.ZERO
+	var inst := _scene.instantiate() as Node3D
+	_body.add_child(inst)
+	_skel = inst.find_children("*", "Skeleton3D", true, false)[0]
+	# where the skeleton sits in the model (the import wraps it in a node or two)
+	var to_model := Transform3D.IDENTITY
+	var n: Node = _skel
+	while n != _body:
+		to_model = (n as Node3D).transform * to_model
+		n = n.get_parent()
+	for m in inst.find_children("*", "MeshInstance3D", true, false):
+		var mi := m as MeshInstance3D
+		var nm := String(mi.name)
+		if nm.contains("antler"):
+			mi.visible = buck
+			mi.material_override = MeshLib.vc(0.7)
+		elif nm.contains("eye"):
+			mi.material_override = _eye_mat()
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		else:
+			mi.material_override = MeshLib.shader_mat("res://shaders/deer.gdshader")
+	_neck = _pivot("neck1", _body, to_model)
+	_neck2 = _pivot("neck2", _neck, to_model)
+	_head = _pivot("head", _neck2, to_model)
+	_tail = _pivot("tail", _body, to_model)
+	for s in ["L", "R"]:
+		_ears.append(_pivot("ear." + s, _head, to_model))
+	# legs: LF, RF, LH, RH
+	for pre in ["fl", "hl"]:
+		for s in ["L", "R"]:
+			var hip := _pivot(pre + "_up." + s, _body, to_model)
+			var knee := _pivot(pre + "_lo." + s, hip, to_model)
+			_legs.append([hip, knee, pre == "fl"])
+	_build_shine()
 
-func _body_col(p: Vector3, c: Vector3, hh: float) -> Color:
-	var col := COAT
-	# buff underneath, blended in across the lower flank
-	col = col.lerp(BELLY, smoothstep(-0.3, -0.75, (p.y - c.y) / maxf(hh, 0.01)))
-	# a darker line along the spine
-	col = col.darkened(0.12 * smoothstep(0.75, 0.97, (p.y - c.y) / maxf(hh, 0.01)))
-	# the cream rump patch round the tail: a kidney shape on the back of the haunches, no more
-	var rump := smoothstep(0.43, 0.515, p.z) * (1.0 - smoothstep(0.075, 0.125, absf(p.x)))
-	rump *= smoothstep(0.47, 0.55, p.y) * (1.0 - smoothstep(0.74, 0.8, p.y))
-	return col.lerp(RUMP, rump)
+## A pivot on a bone's joint, under the pivot of the bone's parent.
+func _pivot(bone: String, parent: Node3D, to_model: Transform3D) -> Node3D:
+	var i := _skel.find_bone(bone)
+	var g := to_model * _skel.get_bone_global_rest(i)
+	var p := Node3D.new()
+	parent.add_child(p)
+	p.position = g.origin - (_rest[parent] as Vector3)
+	_rest[p] = g.origin
+	_rig.append([p, i, g.basis.orthonormalized(), _skel.get_bone_rest(i).basis.get_rotation_quaternion()])
+	return p
 
-func _neck_col(p: Vector3, c: Vector3, hh: float) -> Color:
-	# a paler throat patch under the jaw
-	var throat := smoothstep(0.88, 0.98, p.y) * smoothstep(0.0, -0.6, (p.z - c.z) / maxf(hh, 0.01))
-	return COAT.lerp(FACE, smoothstep(0.85, 1.02, p.y)).lerp(BELLY, throat * 0.8)
+## Each pivot's turn, made in the model's frame at the joint, becomes the bone's own turn.
+func _pose_bones() -> void:
+	for r in _rig:
+		var g: Basis = r[2]
+		var x := (g.inverse() * (r[0] as Node3D).basis * g).get_rotation_quaternion()
+		_skel.set_bone_pose_rotation(r[1], (r[3] as Quaternion) * x)
 
-## Head: pivot behind the ears, nose towards -z.
-func _build_head() -> void:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rings := [
-		[0.04, 0.0, 0.028, 0.032], [0.025, 0.002, 0.048, 0.054], [-0.015, 0.0, 0.057, 0.06], [-0.055, -0.008, 0.054, 0.056],
-		[-0.095, -0.02, 0.044, 0.048], [-0.135, -0.032, 0.035, 0.041], [-0.17, -0.04, 0.03, 0.035], [-0.196, -0.045, 0.027, 0.03],
-		[-0.21, -0.047, 0.02, 0.022], [-0.216, -0.048, 0.008, 0.01]]
-	var path: Array = []
-	var hw: Array = []
-	var hh: Array = []
-	for r in rings:
-		path.append(Vector3(0, r[1], r[0]))
-		hw.append(r[2])
-		hh.append(r[3])
-	_loft(st, path, hw, hh, 18, Vector3.ZERO, _head_col)
-	# jaw and cheeks
-	_ell(st, Vector3(0, -0.04, -0.07), Vector3(0.042, 0.03, 0.075), 12, _head_col)
-	st.generate_normals()
-	_head.add_child(MeshLib.mi(st.commit(), _coat_mat()))
-	# the wet black nose
-	var wet := MeshLib.std(Color(0.03, 0.028, 0.026), 0.14)
-	wet.metallic_specular = 0.75
-	var nose := MeshLib.sphere(0.024, wet, Vector3(0, -0.043, -0.203), 14)
-	nose.scale = Vector3(1.05, 0.78, 0.55)
-	_head.add_child(nose)
-	# big dark eyes, and the glow the lamp brings out of them
-	var eye := MeshLib.std(Color(0.02, 0.016, 0.014), 0.12)
-	eye.metallic_specular = 1.0
+## The tip of the nose, in the world.
+func nose_pos() -> Vector3:
+	return _head.global_position + _head.global_basis * _head_off(0, -0.014, 0.185)
+
+## From the head joint to a point given across, up and along the nose (at rest).
+func _head_off(x: float, up: float, along: float) -> Vector3:
+	return Vector3(x, 0, 0) + _hu * up + _hf * along
+
+func _eye_mat() -> StandardMaterial3D:
+	var eye := StandardMaterial3D.new()
+	eye.albedo_color = Color(0.035, 0.022, 0.016)
+	eye.roughness = 0.08
+	eye.metallic_specular = 0.9
 	eye.clearcoat_enabled = true
 	eye.clearcoat = 1.0
-	eye.clearcoat_roughness = 0.12
+	eye.clearcoat_roughness = 0.1
+	return eye
+
+## The glow the headlamp brings out of its eyes: a small additive bead on each eye.
+func _build_shine() -> void:
 	_shine_mat = StandardMaterial3D.new()
 	_shine_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_shine_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_shine_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	_shine_mat.albedo_color = Color(0.85, 1.0, 0.72, 0.0)
 	for sx in [-1.0, 1.0]:
-		var e := MeshLib.sphere(0.017, eye, Vector3(sx * 0.047, 0.006, -0.058), 14)
-		e.scale = Vector3(0.62, 0.9, 1.0)
-		_head.add_child(e)
-		var g := MeshLib.sphere(0.0115, _shine_mat, Vector3(sx * 0.054, 0.006, -0.06), 10)
-		g.scale = Vector3(0.5, 0.85, 1.0)
+		# on the front of the eye, where the pupil looks out sideways and forward
+		var g := MeshLib.sphere(0.0075, _shine_mat, _head_off(sx * (EYE.x + 0.0085), EYE.y, EYE.z + 0.006), 10)
+		g.scale = Vector3(0.45, 0.8, 1.0)
 		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_head.add_child(g)
-		# a pale ring round the eye
-		var rs := SurfaceTool.new()
-		rs.begin(Mesh.PRIMITIVE_TRIANGLES)
-		MeshLib.ellipsoid_into(rs, Vector3(sx * 0.043, 0.006, -0.058), Vector3(0.012, 0.022, 0.026), BELLY.lightened(0.1), 12)
-		rs.generate_normals()
-		_head.add_child(MeshLib.mi(rs.commit(), _coat_mat()))
-	# ears
-	var ear_m := _coat_mat(false, true)
-	for sx in [-1.0, 1.0]:
-		var e := Node3D.new()
-		e.position = Vector3(sx * 0.036, 0.04, 0.012)
-		e.rotation = Vector3(-0.25, sx * -0.35, sx * -0.62)
-		e.add_child(MeshLib.mi(_ear_mesh(), ear_m))
-		_head.add_child(e)
-		_ears.append(e)
-	if buck:
-		_build_antlers()
-
-func _head_col(p: Vector3, _c: Vector3, _hh: float) -> Color:
-	var col := FACE
-	# darker brow, greyer muzzle
-	col = col.darkened(0.15 * smoothstep(0.0, 0.05, p.y) * smoothstep(-0.12, -0.03, p.z))
-	# the black band behind the nose and the white chin below it
-	var band := smoothstep(-0.165, -0.185, p.z) * smoothstep(-0.06, -0.035, p.y)
-	col = col.lerp(Color(0.07, 0.06, 0.055), band * 0.85)
-	var chin := smoothstep(-0.13, -0.17, p.z) * smoothstep(-0.05, -0.07, p.y)
-	return col.lerp(Color(0.88, 0.86, 0.82), chin)
-
-## A cupped ear about 13 cm long along +y, hollow facing -z: pale and hairy inside, a dark rim
-## and tip outside.
-func _ear_mesh() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var nu := 10
-	var nv := 8
-	var front: Array = []
-	var back: Array = []
-	for i in nu + 1:
-		var u := float(i) / nu
-		var w := 0.034 * pow(sin(PI * clampf(u * 0.84 + 0.1, 0.0, 1.0)), 0.6)
-		var rf: Array = []
-		var rb: Array = []
-		for j in nv + 1:
-			var v := float(j) / nv * 2.0 - 1.0
-			var cup := (1.0 - v * v) * w * 0.6
-			var pf := Vector3(v * w, u * 0.108, -cup)
-			rf.append(pf)
-			rb.append(pf + Vector3(0, 0, 0.004 + 0.003 * (1.0 - u)))
-		front.append(rf)
-		back.append(rb)
-	for i in nu:
-		for j in nv:
-			var u := (float(i) + 0.5) / nu
-			var v := (float(j) + 0.5) / nv * 2.0 - 1.0
-			var rim := smoothstep(0.7, 0.95, absf(v)) + smoothstep(0.82, 0.98, u)
-			var inner := Color(0.8, 0.72, 0.64).lerp(Color(0.55, 0.42, 0.36), smoothstep(0.6, 0.0, absf(v)) * 0.5)
-			var outer := COAT.darkened(0.25).lerp(Color(0.12, 0.09, 0.07), clampf(rim, 0.0, 1.0))
-			inner = inner.lerp(Color(0.12, 0.09, 0.07), clampf(rim, 0.0, 1.0) * 0.8)
-			# the hollow faces -z (clockwise seen from the front), the back +z
-			for q in [[i, j], [i + 1, j + 1], [i + 1, j], [i, j], [i, j + 1], [i + 1, j + 1]]:
-				_cv(st, inner, front[q[0]][q[1]])
-			for q in [[i, j], [i + 1, j], [i + 1, j + 1], [i, j], [i + 1, j + 1], [i, j + 1]]:
-				_cv(st, outer, back[q[0]][q[1]])
-	st.generate_normals()
-	return st.commit()
-
-## A roe buck's short antlers: a beam with a front tine and a back tine, pearled near the base,
-## pale at the tips, on a knobbly ring (the coronet).
-func _build_antlers() -> void:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	# (a plain vertex-colour material: these are linear values)
-	var dark := Color(0.12, 0.08, 0.05)
-	var tip := Color(0.68, 0.6, 0.47)
-	for sx in [-1.0, 1.0]:
-		var b := Vector3(sx * 0.03, 0.05, 0.002)
-		MeshLib.ellipsoid_into(st, b + Vector3(0, 0.008, 0), Vector3(0.017, 0.008, 0.017), dark.darkened(0.2), 10)
-		var beam := [b, b + Vector3(sx * 0.008, 0.06, 0.006), b + Vector3(sx * 0.014, 0.12, 0.0), b + Vector3(sx * 0.012, 0.17, -0.014)]
-		MeshLib.tube_into(st, beam, 0.0115, 0.006, dark, 8)
-		MeshLib.tube_into(st, [beam[3], beam[3] + Vector3(0, 0.035, -0.012)], 0.006, 0.0025, tip, 6)
-		var f0: Vector3 = beam[1] + Vector3(0, 0.012, 0)
-		MeshLib.tube_into(st, [f0, f0 + Vector3(sx * 0.004, 0.022, -0.03), f0 + Vector3(sx * 0.004, 0.04, -0.045)], 0.007, 0.0025, dark.lerp(tip, 0.5), 6)
-		var r0: Vector3 = beam[2] + Vector3(0, 0.01, 0)
-		MeshLib.tube_into(st, [r0, r0 + Vector3(0, 0.02, 0.025), r0 + Vector3(0, 0.04, 0.035)], 0.0065, 0.0025, dark.lerp(tip, 0.6), 6)
-		# pearling: little knobs up the lower beam
-		for k in 9:
-			var h := rng.randf_range(0.0, 0.08)
-			var a := rng.randf() * TAU
-			var at := b + Vector3(sx * 0.008 * h / 0.06 + cos(a) * 0.011, 0.012 + h, sin(a) * 0.011)
-			MeshLib.ellipsoid_into(st, at, Vector3(0.0035, 0.004, 0.0035), dark.darkened(0.15), 6)
-	st.generate_normals()
-	_head.add_child(MeshLib.mi(st.commit(), MeshLib.vc(0.75)))
-
-## One leg: a joint at the shoulder (or stifle) and one at the knee (or hock), slim shanks, a
-## fetlock, two black toes and the dew claws behind.
-func _build_leg(front: bool, sx: float, coat: ShaderMaterial, hoof: StandardMaterial3D) -> Array:
-	var hip := Node3D.new()
-	hip.position = Vector3(sx * 0.078, 0.54, -0.27) if front else Vector3(sx * 0.088, 0.6, 0.37)
-	_body.add_child(hip)
-	var up := SurfaceTool.new()
-	up.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var knee_at := Vector3(0, -0.27, 0.012) if front else Vector3(0, -0.29, 0.085)
-	if front:
-		MeshLib.tube_into(up, [Vector3(0, 0.02, 0), Vector3(0, -0.12, 0.012), knee_at], 0.042, 0.021, COAT, 10)
-	else:
-		MeshLib.tube_into(up, [Vector3(0, 0.04, -0.03), Vector3(0, -0.12, 0.035), knee_at], 0.055, 0.022, COAT, 10)
-		# the point of the hock
-		MeshLib.ellipsoid_into(up, knee_at + Vector3(0, 0.012, 0.014), Vector3(0.014, 0.024, 0.016), SHANK, 8)
-	up.generate_normals()
-	hip.add_child(MeshLib.mi(up.commit(), coat))
-	var knee := Node3D.new()
-	knee.position = knee_at
-	hip.add_child(knee)
-	var lo := SurfaceTool.new()
-	lo.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var fet := Vector3(0, -0.205, 0.0) if front else Vector3(0, -0.245, -0.035)
-	MeshLib.tube_into(lo, [Vector3(0, 0.01, 0), fet * 0.5, fet], 0.019, 0.0135, SHANK, 8)
-	var past := fet + Vector3(0, -0.05, -0.02)
-	MeshLib.tube_into(lo, [fet, past], 0.0135, 0.012, SHANK.darkened(0.15), 8)
-	# dew claws
-	for dx in [-0.008, 0.008]:
-		MeshLib.ellipsoid_into(lo, fet + Vector3(dx, -0.015, 0.014), Vector3(0.004, 0.006, 0.004), HOOF, 6)
-	lo.generate_normals()
-	knee.add_child(MeshLib.mi(lo.commit(), coat))
-	# two toes, split down the middle
-	for dx in [-0.0085, 0.0085]:
-		var t := MeshLib.sphere(0.014, hoof, past + Vector3(dx, -0.012, -0.012), 10)
-		t.scale = Vector3(0.62, 0.9, 1.35)
-		t.rotation.x = 0.3
-		knee.add_child(t)
-	return [hip, knee, front]
-
-# --- mesh helpers ---------------------------------------------------------------------------------
-
-## A smooth tube through elliptical rings along a path in the yz plane (half width along x, half
-## height across the path), both ends capped. Vertices go in relative to `origin`; `colf(p, c, hh)`
-## paints each vertex from where it sits.
-func _loft(st: SurfaceTool, path: Array, hw: Array, hh: Array, seg: int, origin: Vector3, colf: Callable) -> void:
-	var n := path.size()
-	var rings: Array = []
-	for i in n:
-		var t := ((path[mini(i + 1, n - 1)] as Vector3) - (path[maxi(i - 1, 0)] as Vector3)).normalized()
-		var side := Vector3.RIGHT
-		var upv := side.cross(t).normalized()
-		var row: Array = []
-		for k in seg + 1:
-			var a := TAU * k / seg
-			row.append((path[i] as Vector3) + side * cos(a) * float(hw[i]) + upv * sin(a) * float(hh[i]))
-		rings.append(row)
-	for j in n - 1:
-		for k in seg:
-			for q in [[j, k], [j + 1, k + 1], [j + 1, k], [j, k], [j, k + 1], [j + 1, k + 1]]:
-				var p: Vector3 = rings[q[0]][q[1]]
-				_cv(st, colf.call(p, path[q[0]], float(hh[q[0]])), p - origin)
-	# caps: a fan to the first and last centre
-	for k in seg:
-		var a: Vector3 = rings[0][k]
-		var b: Vector3 = rings[0][k + 1]
-		var c0: Vector3 = path[0]
-		for p in [a, c0, b]:
-			_cv(st, colf.call(p, c0, float(hh[0])), p - origin)
-		var a2: Vector3 = rings[n - 1][k]
-		var b2: Vector3 = rings[n - 1][k + 1]
-		var c1: Vector3 = path[n - 1]
-		for p in [a2, b2, c1]:
-			_cv(st, colf.call(p, c1, float(hh[n - 1])), p - origin)
-
-func _ell(st: SurfaceTool, c: Vector3, r: Vector3, seg: int, colf := Callable()) -> void:
-	var rows := seg / 2 + 1
-	var grid: Array = []
-	for j in rows:
-		var phi := PI * float(j) / float(rows - 1)
-		var row: Array = []
-		for i in seg + 1:
-			var th := TAU * float(i) / float(seg)
-			row.append(c + Vector3(sin(phi) * cos(th), cos(phi), sin(phi) * sin(th)) * r)
-		grid.append(row)
-	for j in rows - 1:
-		for i in seg:
-			for q in [grid[j][i], grid[j + 1][i], grid[j + 1][i + 1], grid[j][i], grid[j + 1][i + 1], grid[j][i + 1]]:
-				var p: Vector3 = q
-				var col := _body_col(p, c, r.y) if not colf.is_valid() else colf.call(p, c, r.y) as Color
-				_cv(st, col, p)
-
-func _cv(st: SurfaceTool, col: Color, p: Vector3) -> void:
-	st.set_color(col)
-	st.set_normal(Vector3.UP)
-	st.set_uv(Vector2.ZERO)
-	st.add_vertex(p)
 
 # --- host: what it does --------------------------------------------------------------------------
 
@@ -611,7 +398,7 @@ func eyeshine(eye: Vector3, look: Vector3, lamp: bool) -> void:
 		return
 	var k := 0.0
 	if lamp:
-		var h := _head.global_position + _head.global_basis * Vector3(0, 0.006, -0.06)
+		var h := _head.global_position + _head.global_basis * _head_off(0, EYE.y, EYE.z)
 		var to := h - eye
 		var d := to.length()
 		if d > 0.3:
@@ -662,8 +449,8 @@ func animate(dt: float) -> void:
 		S.ROAM:
 			if _speed < 0.05 and _graze_on():
 				# neck right down, nose to the grass
-				nx = -1.75
-				hx = 0.56
+				nx = -2.2
+				hx = 0.95
 				graze_k = 1.0
 			else:
 				hy = sin(Time.get_ticks_msec() * 0.0007 + 1.3) * 0.35
@@ -685,11 +472,13 @@ func animate(dt: float) -> void:
 	_neck_x = lerpf(_neck_x, nx, minf(1.0, dt * 3.0))
 	_head_x = lerpf(_head_x, hx, minf(1.0, dt * 3.0))
 	_head_y = lerpf(_head_y, hy, minf(1.0, dt * 4.0))
-	_neck.rotation.x = _neck_x
-	_head.rotation = Vector3(-0.38 + _head_x, _head_y, 0)
+	# the neck bends along its length, most of it low down; a look round is shared along it too
+	_neck.rotation = Vector3(_neck_x * NECK_LOW, _head_y * 0.3, 0.0)
+	_neck2.rotation = Vector3(_neck_x * (1.0 - NECK_LOW), _head_y * 0.3, 0.0)
+	_head.basis = Basis(Vector3.UP, _head_y * 0.4) * Basis(Vector3.RIGHT, _head_x)
 	# grazing, it leans a little onto the forelegs
 	_dip = lerpf(_dip, graze_k, minf(1.0, dt * 3.0))
-	_body.rotation.x -= 0.09 * _dip
+	_body.rotation.x -= 0.13 * _dip
 	# ears: a flick now and then
 	_flick_t -= dt
 	if _flick_t <= 0.0:
@@ -700,8 +489,12 @@ func animate(dt: float) -> void:
 	for i in _ears.size():
 		var e := _ears[i] as Node3D
 		var sx := -1.0 if i == 0 else 1.0
-		var f := sin(_flick * PI) * 0.35 if i == _flick_ear else 0.0
-		e.rotation = Vector3(-0.25 - 0.2 * ear_k + maxf(0.0, -ear_k) * 0.95, sx * (-0.35 + ear_k * 0.2), sx * (-0.62 + f))
+		var f := sin(_flick * PI) if i == _flick_ear else 0.0
+		# laid back flat when it runs, tipped forward and turned to the front when it listens,
+		# and a quick twist on its own axis now and then
+		var along := Vector3(sx * 0.55, 0.8, 0.22).normalized()
+		e.basis = Basis(Vector3.RIGHT, 0.95 * maxf(0.0, -ear_k) - 0.2 * maxf(0.0, ear_k)) \
+			* Basis(Vector3.UP, sx * 0.3 * ear_k) * Basis(along, sx * 0.55 * f)
 	# the tail goes up and the rump patch shows as it runs
 	_tail_up = lerpf(_tail_up, 1.0 if (state == S.FLEE or state == S.BOLT or state == S.FREEZE) else 0.0, minf(1.0, dt * 5.0))
 	_tail.rotation.x = -_tail_up * 1.1
@@ -712,6 +505,7 @@ func animate(dt: float) -> void:
 			_twig_t = rng.randf_range(3.5, 7.0)
 			Game.play_at("deer_twig", global_position + Vector3(0, 0.05, 0), get_parent(), -1.0, rng.randf_range(0.85, 1.2))
 	_update_carried(dt, run)
+	_pose_bones()
 
 func _graze_on() -> bool:
 	return _graze > 0.0 or not Net.is_host()
@@ -735,7 +529,7 @@ func _update_carried(dt: float, run: float) -> void:
 		_carried.top_level = true
 		add_child(_carried)
 		Gear.no_shadows(_carried, 0)
-	var mouth := _head.global_position + _head.global_basis * Vector3(0, -0.07, -0.16)
+	var mouth := _head.global_position + _head.global_basis * _head_off(0, MOUTH.x, MOUTH.y)
 	# a pendulum on the handle, kicked by every leap
 	var acc := -sin(TAU * _gait) * 9.0 * run
 	_swing_v += (-_swing * 30.0 + acc) * dt

@@ -1400,6 +1400,8 @@ func _deer_zoo_step(dt: float) -> void:
 		d._prev_state = d.state
 		d.animate(dt)
 		d.eyeshine(menu_cam.global_position, -menu_cam.global_basis.z, true)
+		if _args.has("deer_nose") and _frames % 30 == 0:
+			print("[nose] %s y=%.3f above ground %.3f" % [d.get_meta("pose"), d.nose_pos().y, d.nose_pos().y - world.ground_y(d.nose_pos().x, d.nose_pos().z)])
 
 ## With the handcart, every picker pulls one; otherwise there are none.
 func _sync_carts() -> void:
