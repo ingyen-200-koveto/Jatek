@@ -1,8 +1,23 @@
 shader_type spatial;
 // Terrain: mud, grass, leaf litter and asphalt blended by vertex colour (r, g, b, a),
 // puddles from UV2.x with rain ripples, deep sucking mud from UV2.y.
+// The surfaces are the hand-made textures in assets/textures (albedo + roughness, normal map),
+// each read at two sizes and turned so the tiling never lines up.
 
 global uniform float rain_amount;
+
+uniform sampler2D grass_col : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D grass_nrm : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D mud_col : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D mud_nrm : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D litter_col : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D litter_nrm : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D road_col : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D road_nrm : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+// metres per texture tile
+uniform vec4 tile = vec4(2.0, 1.7, 1.9, 2.6);
+uniform vec3 grass_tint : source_color = vec3(1.0);
+uniform vec3 litter_tint : source_color = vec3(1.0);
 
 varying vec3 wpos;
 varying vec3 wnorm;
@@ -56,37 +71,57 @@ float sludge(vec2 p) {
 	return vnoise2(p * 2.6) * 0.035 + vnoise2(p * 7.3 + 3.1) * 0.012;
 }
 
+// a texture at two sizes, the second turned and shifted; k mixes them
+vec4 two(sampler2D t, vec2 p, float size, float k) {
+	vec4 a = texture(t, p / size);
+	vec4 b = texture(t, mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * p / (size * 2.3) + vec2(0.37, 0.71));
+	return mix(a, b, k);
+}
+
+vec2 nxy(sampler2D t, vec2 p, float size) {
+	return texture(t, p / size).rg * 2.0 - 1.0;
+}
+
 void fragment() {
 	vec2 p = wpos.xz;
 	float n1 = vnoise2(p * 0.35);
 	float n2 = vnoise2(p * 2.2);
 	float n3 = vnoise2(p * 9.0);
 	float n4 = vnoise2(p * 31.0);
-	vec3 grass = mix(vec3(0.11, 0.2, 0.035), vec3(0.2, 0.32, 0.06), n1) * (0.8 + 0.4 * n3);
-	vec3 mud = mix(vec3(0.16, 0.085, 0.04), vec3(0.24, 0.13, 0.06), n2) * (0.85 + 0.3 * n4);
-	vec3 leaves = mix(vec3(0.2, 0.1, 0.035), vec3(0.34, 0.19, 0.07), step(0.55, n3)) * (0.7 + 0.5 * n4);
-	leaves = mix(leaves, vec3(0.08, 0.12, 0.03), smoothstep(0.6, 0.8, n2) * 0.6);
-	vec3 road = vec3(0.09, 0.09, 0.095) * (0.8 + 0.35 * n4) + vec3(0.02) * step(0.82, n3);
+	float k = smoothstep(0.3, 0.7, vnoise2(p * 0.18 + 3.7)) * 0.6;
+	vec4 g = two(grass_col, p, tile.x, k);
+	vec4 md = two(mud_col, p, tile.y, k);
+	vec4 lv = two(litter_col, p, tile.z, k);
+	vec4 rd = two(road_col, p, tile.w, k);
+	// a slow wash of colour over each, so a meadow is not one even green
+	g.rgb *= grass_tint * mix(vec3(0.85, 0.9, 0.85), vec3(1.15, 1.08, 0.9), n1);
+	lv.rgb *= litter_tint * (0.85 + 0.3 * n1);
+	md.rgb *= 0.9 + 0.2 * n2;
+	// height blend: litter and grass sit on top of the mud, so their edges are ragged, not smeared
 	vec4 m = mask / max(0.001, mask.r + mask.g + mask.b + mask.a);
-	vec3 col = mud * m.r + grass * m.g + leaves * m.b + road * m.a;
+	vec4 hgt = m + vec4(0.0, dot(g.rgb, vec3(1.2)), dot(lv.rgb, vec3(1.0)), 0.05) * 0.6;
+	float mx = max(max(hgt.x, hgt.y), max(hgt.z, hgt.w)) - 0.22;
+	vec4 w = max(hgt - mx, vec4(0.0));
+	w /= max(0.0001, w.x + w.y + w.z + w.w);
+	vec3 col = md.rgb * w.r + g.rgb * w.g + lv.rgb * w.b + rd.rgb * w.a;
+	float rough = md.a * w.r + g.a * w.g + lv.a * w.b + rd.a * w.a;
+	vec2 tn = nxy(mud_nrm, p, tile.y) * w.r + nxy(grass_nrm, p, tile.x) * w.g + nxy(litter_nrm, p, tile.z) * w.b + nxy(road_nrm, p, tile.w) * w.a;
 	float wet = rain_amount;
-	float rough = 0.55 * m.r + 0.8 * m.g + 0.7 * m.b + 0.5 * m.a;
-	rough = mix(rough, rough * 0.45, wet);
-	col *= mix(1.0, 0.75, wet * (m.r + m.a));
+	rough = mix(rough, rough * 0.5, wet);
+	col *= mix(1.0, 0.75, wet * (w.r + w.a));
+	m = w;
 	// deep mud: dark, glossy sludge
 	float dk = smoothstep(0.05, 0.6, deep);
 	vec3 slime = mix(vec3(0.07, 0.042, 0.022), vec3(0.13, 0.075, 0.036), n3) * (0.85 + 0.3 * n4);
+	slime = mix(slime, md.rgb * 0.6, 0.35);
 	col = mix(col, slime, dk * 0.85);
 	rough = mix(rough, mix(0.3, 0.1, wet), dk);
 	float pd = smoothstep(0.5, 0.62, puddle + (n2 - 0.5) * 0.3);
 	col = mix(col, col * 0.35 + vec3(0.01, 0.012, 0.014), pd);
 	rough = mix(rough, 0.03, pd);
 	vec2 rip = (ripple(p, 0.33, 1.1) + ripple(p + 7.7, 0.21, 1.37)) * wet * pd;
-	// the normal follows the slope of the lumps (not the noise value itself, which shows its grid)
-	float e = 0.004;
-	float h0 = lumps(p);
-	vec2 slope = vec2(lumps(p + vec2(e, 0.0)) - h0, lumps(p + vec2(0.0, e)) - h0) / e;
-	vec3 bump = vec3(-slope.x, 0.0, -slope.y) * (1.0 - pd) * (1.0 - m.a * 0.7);
+	// texture relief (image up the tile = -z in the world); flattened under water and in the sludge
+	vec3 bump = vec3(tn.x, 0.0, -tn.y) * 0.9 * (1.0 - pd) * (1.0 - dk * 0.7);
 	if (dk > 0.001) {
 		float s0 = sludge(p);
 		vec2 ss = vec2(sludge(p + vec2(0.02, 0.0)) - s0, sludge(p + vec2(0.0, 0.02)) - s0) / 0.02;

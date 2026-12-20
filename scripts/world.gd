@@ -588,8 +588,7 @@ func _terrain() -> void:
 	arrays[Mesh.ARRAY_INDEX] = idx
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	var gm := ShaderMaterial.new()
-	gm.shader = load("res://shaders/ground.gdshader")
+	var gm := ground_mat()
 	var g := MeshLib.mi(mesh, gm, Vector3.ZERO, Vector3.ZERO, false)
 	add_child(g)
 	# collision: 1 m height field over the detailed area
@@ -610,6 +609,25 @@ func _terrain() -> void:
 	body.add_child(cs)
 	body.position = Vector3(inner.get_center().x, 0, inner.get_center().y)
 	add_child(body)
+
+## The terrain material: the hand-made ground textures, shared by the near and far terrain.
+var _ground_mat: ShaderMaterial
+
+func ground_mat() -> ShaderMaterial:
+	if _ground_mat:
+		return _ground_mat
+	_ground_mat = ShaderMaterial.new()
+	_ground_mat.shader = load("res://shaders/ground.gdshader")
+	for t in ["grass", "mud", "litter", "road"]:
+		_ground_mat.set_shader_parameter(t + "_col", load("res://assets/textures/%s_col.png" % t))
+		_ground_mat.set_shader_parameter(t + "_nrm", load("res://assets/textures/%s_nrm.png" % t))
+	_ground_mat.set_shader_parameter("grass_tint", grass_tint)
+	_ground_mat.set_shader_parameter("litter_tint", litter_tint)
+	return _ground_mat
+
+## Each map can shift the colour of its grass and leaf litter.
+var grass_tint := Color(1, 1, 1)
+var litter_tint := Color(1, 1, 1)
 
 func _far_terrain() -> void:
 	var step := 4.0
@@ -643,9 +661,7 @@ func _far_terrain() -> void:
 				st.set_color(_far_col(x, z))
 				st.set_uv2(Vector2(0, 0))
 				st.add_vertex(Vector3(x, h - 0.02, z))
-	var gm := ShaderMaterial.new()
-	gm.shader = load("res://shaders/ground.gdshader")
-	add_child(MeshLib.mi(st.commit(), gm, Vector3.ZERO, Vector3.ZERO, false))
+	add_child(MeshLib.mi(st.commit(), ground_mat(), Vector3.ZERO, Vector3.ZERO, false))
 
 ## Ground colour far away: the road, ploughed fields beyond it, the forest floor.
 func _far_col(x: float, z: float) -> Color:
@@ -991,10 +1007,13 @@ func _leaf_mat(sway: float, back := Color(0.2, 0.28, 0.06)) -> ShaderMaterial:
 	return m
 
 func _bark_mat() -> ShaderMaterial:
-	return MeshLib.shader_mat("res://shaders/bark.gdshader")
+	return VegLib.bark_mat("tree0")
 
 ## Puts instances of a mesh into MultiMeshes split by chunk, each with its own visibility range.
-func _scatter(mesh: Mesh, mat: Material, xforms: Array, tints: Array, chunk: float, vis_end: float, shadows := false) -> void:
+## With a far mesh (lod), the full mesh shows up to lod_from metres and the far one beyond it; the
+## shadows are always cast by the far mesh, which is plenty for a soft shadow and much cheaper.
+func _scatter(mesh: Mesh, mat: Material, xforms: Array, tints: Array, chunk: float, vis_end: float, shadows := false,
+		lod: Mesh = null, lod_from := 35.0) -> void:
 	var groups := {}
 	for i in xforms.size():
 		var t: Transform3D = xforms[i]
@@ -1002,25 +1021,50 @@ func _scatter(mesh: Mesh, mat: Material, xforms: Array, tints: Array, chunk: flo
 		if not groups.has(key):
 			groups[key] = []
 		groups[key].append(i)
+	var on := GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	var off := GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var only := GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	for key in groups:
 		var ids: Array = groups[key]
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.use_custom_data = true
-		mm.mesh = mesh
-		mm.instance_count = ids.size()
-		for k in ids.size():
-			mm.set_instance_transform(k, xforms[ids[k]])
-			mm.set_instance_custom_data(k, tints[ids[k]] if tints.size() > 0 else Color(1, 1, 1, 0))
-		var inst := MultiMeshInstance3D.new()
-		inst.multimesh = mm
-		inst.material_override = mat
-		inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		if vis_end > 0.0:
-			inst.visibility_range_end = vis_end
-			inst.visibility_range_end_margin = vis_end * 0.15
-			inst.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-		add_child(inst)
+		# [mesh, visible from, visible to, shadow mode]
+		var versions := [[mesh, 0.0, vis_end, on if shadows else off]]
+		if lod != null:
+			versions = [[mesh, 0.0, lod_from, off], [lod, lod_from, vis_end, on if shadows else off]]
+			if shadows:
+				versions.append([lod, 0.0, lod_from, only])
+		for v in versions:
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.use_custom_data = true
+			mm.mesh = v[0]
+			mm.instance_count = ids.size()
+			for k in ids.size():
+				mm.set_instance_transform(k, xforms[ids[k]])
+				mm.set_instance_custom_data(k, tints[ids[k]] if tints.size() > 0 else Color(1, 1, 1, 0))
+			var inst := MultiMeshInstance3D.new()
+			inst.multimesh = mm
+			inst.material_override = mat
+			inst.cast_shadow = v[3]
+			var begin: float = v[1]
+			var end: float = v[2]
+			if begin > 0.0:
+				inst.visibility_range_begin = begin
+				inst.visibility_range_begin_margin = 3.0
+			if end > 0.0:
+				inst.visibility_range_end = end
+				if end == vis_end:
+					inst.visibility_range_end_margin = vis_end * 0.15
+					inst.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+				else:
+					inst.visibility_range_end_margin = 3.0
+			add_child(inst)
+
+## Per-tree colour shifts for a list of transforms (see VegLib.tint_at).
+func _tree_tints(xforms: Array) -> Array:
+	var out: Array = []
+	for t in xforms:
+		out.append(VegLib.tint_at((t as Transform3D).origin.x, (t as Transform3D).origin.z))
+	return out
 
 func _xf(x: float, z: float, yaw: float, s: float, sink := 0.0, tilt := true) -> Transform3D:
 	var b := Basis(Vector3.UP, yaw).scaled(Vector3.ONE * s)
@@ -1032,8 +1076,6 @@ func _xf(x: float, z: float, yaw: float, s: float, sink := 0.0, tilt := true) ->
 	return Transform3D(b, Vector3(x, ground_y(x, z) - sink, z))
 
 func _trees() -> void:
-	var leaf := _leaf_mat(0.08, Color(0.16, 0.22, 0.05))
-	var bark := _bark_mat()
 	var variants := {0: [], 1: [], 2: [], 3: [], 4: [], 5: []}
 	var placed: Array = []
 	# forest: dense behind the edge, thinning into the distance
@@ -1084,8 +1126,8 @@ func _trees() -> void:
 				var r: float = parts[2] * t[3]
 				MeshLib.static_cyl(self, r, 4.0, Vector3(t[0], ground_y(t[0], t[1]) + 2.0, t[1]))
 		var vis := 160.0 if kind == 4 else 120.0
-		_scatter(parts[1], bark, xf, [], 30.0, vis, true)
-		_scatter(parts[0], leaf if kind != 5 else _leaf_mat(0.1, Color(0.25, 0.3, 0.15)), xf, [], 30.0, vis, true)
+		_scatter(parts[1], VegLib.bark_mat("tree%d" % kind), xf, [], 30.0, vis, true, parts[4])
+		_scatter(parts[0], VegLib.leaf_mat("tree%d" % kind), xf, _tree_tints(xf), 30.0, vis, true, parts[3])
 	# hops hanging from the edge trees
 	var vines: Array = []
 	for t in variants[0] + variants[1]:
@@ -1095,7 +1137,6 @@ func _trees() -> void:
 	_scatter(VegLib.vines(), _leaf_mat(0.12), vines, [], 30.0, 70.0, false)
 
 func _plants() -> void:
-	var leaf := _leaf_mat(0.05)
 	var bushes := {0: [], 1: [], 2: []}
 	var burdock: Array = []
 	var ferns: Array = []
@@ -1165,8 +1206,8 @@ func _plants() -> void:
 			nettles.append(_xf(x, z, rng.randf() * TAU, rng.randf_range(0.6, 1.2) * (1.0 - 0.3 * d / r)))
 	for kind in bushes:
 		var parts := VegLib.bush(kind)
-		_scatter(parts[0], leaf, bushes[kind], [], 20.0, 90.0, true)
-		_scatter(parts[1], _bark_mat(), bushes[kind], [], 20.0, 60.0, false)
+		_scatter(parts[0], VegLib.leaf_mat("bush%d" % kind), bushes[kind], _tree_tints(bushes[kind]), 20.0, 90.0, true, parts[2], 28.0)
+		_scatter(parts[1], VegLib.bark_mat("bush%d" % kind), bushes[kind], [], 20.0, 60.0, false, parts[3], 28.0)
 	_scatter(VegLib.burdock(), _leaf_mat(0.035, Color(0.22, 0.3, 0.07)), burdock, [], 16.0, 55.0, true)
 	_scatter(VegLib.fern(), _leaf_mat(0.05), ferns, [], 16.0, 45.0, false)
 	_scatter(VegLib.nettle(), _leaf_mat(0.04), nettles, [], 16.0, 45.0, false)

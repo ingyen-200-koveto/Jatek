@@ -1,7 +1,7 @@
 class_name VegLib
 extends RefCounted
-## Procedural plants: grass tufts, weeds, dandelions, burdock, ferns, nettles, wild garlic,
-## bushes and trees. Vertex colour carries the colour, alpha how much a vertex sways.
+## Plants. Grass tufts, weeds, dandelions, burdock, ferns, nettles, wild garlic and the marsh plants
+## are built here (vertex colour = colour, alpha = sway); trees and bushes come from the Blender GLB.
 
 static var _cache := {}
 
@@ -306,152 +306,97 @@ static func wild_garlic() -> ArrayMesh:
 	_cache.garlic = m
 	return m
 
-## Leaf cards packed into blobs; normals point out of each blob so the crown shades softly.
-static func _canopy(st: SurfaceTool, rng: RandomNumberGenerator, centres: Array, radii: Array, cards: int, card: Vector2,
-		c0: Color, c1: Color, blossom := 0.0, bloom_col := Color(1.2, 1.2, 1.15)) -> void:
-	for b in centres.size():
-		var c: Vector3 = centres[b]
-		var r: Vector3 = radii[b]
-		var core := c0 * 0.8
-		core.a = 0.0
-		_ellipsoid(st, c, r * 0.62, core, 14)
-		for i in cards:
-			var d := Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), rng.randf_range(-1, 1))
-			if d.length() > 1.0 or d.length() < 0.05:
-				continue
-			var dn := d.normalized()
-			var depth := pow(rng.randf(), 0.35)
-			var p := c + dn * r * depth
-			var nrm := (dn * Vector3(1.0 / r.x, 1.0 / r.y, 1.0 / r.z)).normalized()
-			nrm = (nrm + Vector3.UP * 0.25).normalized()
-			depth = 0.55 + 0.45 * depth
-			var t1 := Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), rng.randf_range(-1, 1)).normalized()
-			var t2 := t1.cross(dn).normalized()
-			if t2.length() < 0.1:
-				t2 = Vector3.RIGHT
-			t1 = dn.cross(t2).normalized()
-			var sz := card * rng.randf_range(0.75, 1.25)
-			var shade := clampf(0.55 + 0.45 * (nrm.y * 0.5 + 0.5) * depth, 0.0, 1.2)
-			var col := c0.lerp(c1, rng.randf() * 0.6 + 0.2) * shade
-			var is_bloom := blossom > 0.0 and depth > 0.75 and rng.randf() < blossom
-			if is_bloom:
-				# a spray of small flowers, not one big white card
-				for k in rng.randi_range(4, 7):
-					var fp := p + t1 * rng.randf_range(-0.05, 0.05) + t2 * rng.randf_range(-0.05, 0.05) + dn * rng.randf_range(0.0, 0.02)
-					var fs := rng.randf_range(0.022, 0.034)
-					var fc := bloom_col * Color(0.82, 0.8, 0.78) * rng.randf_range(0.85, 1.0)
-					fc.a = 0.6 + 0.4 * depth
-					var u1 := t1 * fs
-					var u2 := t2 * fs
-					_v(st, fp - u1, nrm, fc)
-					_v(st, fp - u2, nrm, fc)
-					_v(st, fp + u1, nrm, fc)
-					_v(st, fp - u1, nrm, fc)
-					_v(st, fp + u1, nrm, fc)
-					_v(st, fp + u2, nrm, fc)
-				continue
-			col.a = 0.6 + 0.4 * depth
-			var a := p - t1 * sz.x * 0.5 - t2 * sz.y * 0.5
-			var bb := p + t1 * sz.x * 0.5 - t2 * sz.y * 0.5
-			var cc := p + t1 * sz.x * 0.5 + t2 * sz.y * 0.5
-			var dd := p - t1 * sz.x * 0.5 + t2 * sz.y * 0.5
-			var mid := p + t2 * sz.y * 0.1
-			# diamond-ish leaf: two triangles meeting at the tips
-			_v(st, a.lerp(dd, 0.5), nrm, col)
-			_v(st, mid - t2 * sz.y * 0.5, nrm, col)
-			_v(st, bb.lerp(cc, 0.5), nrm, col)
-			_v(st, a.lerp(dd, 0.5), nrm, col)
-			_v(st, bb.lerp(cc, 0.5), nrm, col)
-			_v(st, mid + t2 * sz.y * 0.5, nrm, col)
+# --- trees and bushes: grown in Blender (tools/blender/nature.py), textured by hand-made maps ----
 
-static func bush(kind := 0) -> Array:
-	var key := "bush%d" % kind
-	if _cache.has(key):
-		return _cache[key]
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 60 + kind
-	var leaves := _st()
-	var wood := _st()
-	var centres: Array = []
-	var radii: Array = []
-	var n := 5 + kind
-	for i in n:
-		var a := rng.randf() * TAU
-		var d := rng.randf_range(0.1, 0.7)
-		var c := Vector3(cos(a) * d, rng.randf_range(0.5, 1.2) + (0.3 if kind == 2 else 0.0), sin(a) * d)
-		centres.append(c)
-		radii.append(Vector3.ONE * rng.randf_range(0.45, 0.7) * Vector3(1.0, 0.85, 1.0))
-		_tube(wood, [Vector3(cos(a) * 0.05, 0, sin(a) * 0.05), c * 0.55, c], 0.035, 0.012, Color(0.3, 0.25, 0.2), 5)
-	var bloom: float = [0.0, 0.18, 0.1][kind % 3]
-	var bloom_col := Color(1.25, 1.22, 1.15) if kind != 2 else Color(1.2, 1.15, 0.95)
-	_canopy(leaves, rng, centres, radii, 170, Vector2(0.2, 0.14), Color(0.1, 0.25, 0.04), Color(0.25, 0.45, 0.1), bloom, bloom_col)
-	var out := [_done(leaves), _done(wood)]
-	_cache[key] = out
-	return out
+const NATURE := "res://assets/nature/nature.glb"
+static var _nature := {}
+static var _mats := {}
 
-## Trees: [leaves, wood, collision radius]. kind 0 oak, 1 hornbeam, 2 beech, 3 young, 4 poplar, 5 willow.
+## The mesh of one part of a Blender-grown plant, e.g. "tree2_wood" or "bush1_leaves".
+static func nature_mesh(part: String) -> Mesh:
+	if _nature.is_empty():
+		var scene: PackedScene = load(NATURE)
+		var root := scene.instantiate()
+		for n in root.find_children("*", "MeshInstance3D", true, false):
+			_nature[String(n.name)] = (n as MeshInstance3D).mesh
+		root.free()
+	return _nature.get(part)
+
+## Trees: [leaves, wood, collision radius, far leaves, far wood]. kind 0 oak, 1 hornbeam, 2 beech,
+## 3 young beech, 4 Lombardy poplar, 5 pollarded willow.
 static func tree(kind: int) -> Array:
-	var key := "tree%d" % kind
-	if _cache.has(key):
-		return _cache[key]
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 100 + kind * 7
-	var leaves := _st()
-	var wood := _st()
-	var bark: Color = [Color(0.3, 0.24, 0.18), Color(0.42, 0.42, 0.4), Color(0.5, 0.48, 0.45), Color(0.38, 0.33, 0.26), Color(0.4, 0.38, 0.32), Color(0.36, 0.33, 0.27)][kind]
-	var green0: Color = [Color(0.06, 0.16, 0.03), Color(0.08, 0.2, 0.04), Color(0.1, 0.24, 0.04), Color(0.12, 0.28, 0.05), Color(0.07, 0.17, 0.04), Color(0.2, 0.28, 0.14)][kind]
-	var green1: Color = [Color(0.2, 0.36, 0.07), Color(0.24, 0.42, 0.08), Color(0.32, 0.5, 0.1), Color(0.34, 0.55, 0.12), Color(0.2, 0.36, 0.08), Color(0.42, 0.52, 0.3)][kind]
-	var h: float = [9.0, 11.0, 14.0, 6.0, 20.0, 2.4][kind]
-	var trunk_r: float = [0.45, 0.3, 0.34, 0.14, 0.26, 0.42][kind]
-	var lean := Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4))
-	# trunk with a root flare
-	var pts: Array = []
-	for i in 7:
-		var k := float(i) / 6.0
-		pts.append(lean * k * k + Vector3(0, h * 0.62 * k, 0))
-	_tube(wood, pts, trunk_r, trunk_r * 0.55, bark, 10)
-	for i in 5:
-		var a := TAU * i / 5.0 + rng.randf()
-		var d := Vector3(cos(a), 0, sin(a))
-		_tube(wood, [d * trunk_r * 0.4 + Vector3(0, 0.5, 0), d * trunk_r * 1.5 + Vector3(0, 0.02, 0), d * trunk_r * 2.4 + Vector3(0, -0.15, 0)], trunk_r * 0.38, trunk_r * 0.08, bark, 6)
-	var centres: Array = []
-	var radii: Array = []
-	var top: Vector3 = pts[6]
-	match kind:
-		4:  # poplar: a tall narrow column
-			for i in 6:
-				var y: float = h * (0.3 + 0.13 * i)
-				centres.append(Vector3(rng.randf_range(-0.3, 0.3), y, rng.randf_range(-0.3, 0.3)) + lean)
-				radii.append(Vector3(1.3, 2.4, 1.3) * (1.0 - 0.1 * i))
-		5:  # pollarded willow: rods from a knobbly head
-			_ellipsoid(wood, top + Vector3(0, 0.15, 0), Vector3(0.55, 0.4, 0.55), bark, 10)
-			for i in 26:
-				var a2 := rng.randf() * TAU
-				var tip := top + Vector3(cos(a2) * rng.randf_range(0.8, 1.8), rng.randf_range(2.0, 3.6), sin(a2) * rng.randf_range(0.8, 1.8))
-				_tube(wood, [top + Vector3(cos(a2) * 0.3, 0.3, sin(a2) * 0.3), (top + tip) * 0.5 + Vector3(0, 0.3, 0), tip], 0.05, 0.015, Color(0.45, 0.38, 0.22), 4)
-				centres.append(tip - Vector3(0, 0.6, 0))
-				radii.append(Vector3(0.55, 0.9, 0.55))
-		_:
-			var nb: int = [5, 4, 5, 3][kind]
-			for i in nb:
-				var a3: float = TAU * i / nb + rng.randf_range(-0.4, 0.4)
-				var spread: float = [3.2, 2.4, 2.6, 1.4][kind]
-				var y0: float = h * rng.randf_range(0.42, 0.6)
-				var end := lean + Vector3(cos(a3) * spread, h * rng.randf_range(0.7, 0.9), sin(a3) * spread)
-				var start := lean * 0.5 + Vector3(0, y0, 0)
-				_tube(wood, [start, start.lerp(end, 0.5) + Vector3(0, 0.4, 0), end], trunk_r * 0.45, trunk_r * 0.12, bark, 6)
-				centres.append(end + Vector3(0, 0.4, 0))
-				var rr: float = [2.4, 1.9, 2.2, 1.3][kind]
-				radii.append(Vector3(rr, rr * 0.8, rr) * rng.randf_range(0.85, 1.15))
-			centres.append(top + Vector3(0, h * 0.32, 0))
-			var rtop: float = [2.6, 2.1, 2.6, 1.4][kind]
-			radii.append(Vector3(rtop, rtop * 0.85, rtop))
-	var cards: int = [260, 240, 260, 190, 220, 60][kind]
-	var card: Vector2 = [Vector2(0.85, 0.6), Vector2(0.75, 0.52), Vector2(0.8, 0.55), Vector2(0.55, 0.4), Vector2(0.6, 0.42), Vector2(0.5, 0.09)][kind]
-	_canopy(leaves, rng, centres, radii, cards, card, green0, green1)
-	var out := [_done(leaves), _done(wood), trunk_r]
-	_cache[key] = out
-	return out
+	return [nature_mesh("tree%d_leaves" % kind), nature_mesh("tree%d_wood" % kind), [0.45, 0.3, 0.34, 0.14, 0.26, 0.42][kind],
+		nature_mesh("tree%d_leaves_lod" % kind), nature_mesh("tree%d_wood_lod" % kind)]
+
+## A dead standing oak: bare grey limbs. [near, far]
+static func snag() -> Array:
+	return [nature_mesh("snag_wood"), nature_mesh("snag_wood_lod")]
+
+## Bushes: [leaves, wood, far leaves, far wood]. kind 0 hazel, 1 hawthorn in blossom, 2 elder in flower.
+static func bush(kind := 0) -> Array:
+	return [nature_mesh("bush%d_leaves" % kind), nature_mesh("bush%d_wood" % kind),
+		nature_mesh("bush%d_leaves_lod" % kind), nature_mesh("bush%d_wood_lod" % kind)]
+
+## Bark for one plant ("tree0".."tree5", "snag", "bush0".."bush2").
+static func bark_mat(what: String) -> ShaderMaterial:
+	if _mats.has("b" + what):
+		return _mats["b" + what]
+	# texture, tint, texture tiles per metre, moss
+	var spec: Array = {
+		"tree0": ["furrowed", Color(1.0, 1.0, 1.0), 1.0, 1.0],
+		"tree1": ["smooth", Color(0.85, 0.85, 0.82), 1.0, 0.8],
+		"tree2": ["smooth", Color(1.0, 1.0, 1.0), 0.8, 0.9],
+		"tree3": ["smooth", Color(0.95, 0.85, 0.72), 1.6, 0.5],
+		"tree4": ["fissured", Color(1.0, 1.0, 1.0), 1.0, 0.6],
+		"tree5": ["furrowed", Color(1.1, 1.05, 0.95), 0.8, 1.2],
+		"snag": ["furrowed", Color(1.6, 1.55, 1.5), 1.0, 0.25],
+		"bush0": ["smooth", Color(0.95, 0.8, 0.65), 3.0, 0.4],
+		"bush1": ["furrowed", Color(1.1, 1.0, 0.9), 3.5, 0.3],
+		"bush2": ["furrowed", Color(1.3, 1.25, 1.15), 2.5, 0.3],
+	}[what]
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/bark.gdshader")
+	m.set_shader_parameter("bark_col", load("res://assets/textures/bark_%s_col.png" % spec[0]))
+	m.set_shader_parameter("bark_nrm", load("res://assets/textures/bark_%s_nrm.png" % spec[0]))
+	m.set_shader_parameter("moss_col", load("res://assets/textures/moss_col.png"))
+	m.set_shader_parameter("moss_nrm", load("res://assets/textures/moss_nrm.png"))
+	m.set_shader_parameter("tint", spec[1])
+	m.set_shader_parameter("uv_scale", spec[2])
+	m.set_shader_parameter("moss_amount", spec[3])
+	_mats["b" + what] = m
+	return m
+
+## Leaf cards for one plant.
+static func leaf_mat(what: String) -> ShaderMaterial:
+	if _mats.has("l" + what):
+		return _mats["l" + what]
+	# sway, translucent colour, tint
+	var spec: Array = {
+		"tree0": [0.07, Color(0.16, 0.22, 0.05), Color(1.0, 1.0, 1.0)],
+		"tree1": [0.07, Color(0.18, 0.26, 0.05), Color(1.0, 1.0, 1.0)],
+		"tree2": [0.08, Color(0.22, 0.3, 0.06), Color(1.0, 1.0, 1.0)],
+		"tree3": [0.09, Color(0.26, 0.34, 0.07), Color(1.0, 1.0, 1.0)],
+		"tree4": [0.1, Color(0.18, 0.26, 0.05), Color(1.0, 1.0, 1.0)],
+		"tree5": [0.12, Color(0.24, 0.3, 0.14), Color(1.0, 1.0, 1.0)],
+		"bush0": [0.05, Color(0.2, 0.28, 0.06), Color(1.0, 1.0, 1.0)],
+		"bush1": [0.05, Color(0.2, 0.28, 0.06), Color(1.0, 1.0, 1.0)],
+		"bush2": [0.05, Color(0.2, 0.28, 0.06), Color(1.0, 1.0, 1.0)],
+	}[what]
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/leafcard.gdshader")
+	m.set_shader_parameter("leaf_col", load("res://assets/textures/leaves_col.png"))
+	m.set_shader_parameter("leaf_nrm", load("res://assets/textures/leaves_nrm.png"))
+	m.set_shader_parameter("sway", spec[0])
+	m.set_shader_parameter("back", spec[1])
+	m.set_shader_parameter("tint", spec[2])
+	_mats["l" + what] = m
+	return m
+
+## A slight per-tree colour shift (custom data for _scatter), the same on every machine.
+static func tint_at(x: float, z: float) -> Color:
+	var h := fposmod(sin(x * 12.9898 + z * 78.233) * 43758.5453, 1.0)
+	var h2 := fposmod(sin(x * 39.346 + z * 11.135) * 24634.6345, 1.0)
+	return Color(0.9 + 0.22 * h, 0.92 + 0.14 * h2, 0.85 + 0.2 * (1.0 - h), 1.0)
 
 # --- marsh plants ------------------------------------------------------------------------------
 

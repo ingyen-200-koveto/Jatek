@@ -1654,6 +1654,12 @@ func _test_hooks() -> void:
 	if _args.has("shot_end") and mode == Mode.END:
 		_end_frames += 1
 	var shoot := _frames == int(_args.get("shot_at", "90")) if not _args.has("shot_end") else _end_frames == 20
+	if _args.has("perf") and _frames % 10 == 0 and _frames > 0:
+		# test: what the renderer draws in a frame, and how long frames take
+		print("[perf] frame %d  %.1f ms  primitives %d  draw calls %d  objects %d" % [_frames, get_process_delta_time() * 1000.0,
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME)])
 	if _args.has("shot") and shoot:
 		var img := get_viewport().get_texture().get_image()
 		img.save_png(String(_args.shot))

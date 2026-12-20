@@ -438,8 +438,9 @@ func _hide() -> void:
 		solid_box(Vector2(wc.x, wc.z), Vector2((wall[1] as Vector3).x, (wall[1] as Vector3).z) * 0.5, _hide_yaw)
 
 func _sign() -> void:
-	var p := Vector2(2.3, 20.9)
-	var yaw := PI + 0.4
+	# beside the start of the boardwalk, not in front of the players' noses when the night begins
+	var p := Vector2(6.4, 19.2)
+	var yaw := 2.1
 	var root := Node3D.new()
 	_on_ground(root, p.x, p.y, yaw)
 	var wood := _wood_mat(Color(0.36, 0.27, 0.19))
@@ -581,8 +582,6 @@ func _fence_posts() -> void:
 # --- trees and plants --------------------------------------------------------------------------------
 
 func _trees() -> void:
-	var leaf := _leaf_mat(0.08, Color(0.16, 0.22, 0.05))
-	var bark := _bark_mat()
 	var variants := {0: [], 1: [], 3: [], 4: [], 5: []}
 	var placed := {}
 	# pollarded willows on the drier hummocks out in the marsh
@@ -635,8 +634,8 @@ func _trees() -> void:
 				if in_play(t[0], t[1]):
 					solid_circle(Vector2(t[0], t[1]), rr * 1.05)
 		var vis := 160.0 if kind == 4 else 130.0
-		_scatter(parts[1], bark, xf, [], 30.0, vis, true)
-		_scatter(parts[0], leaf if kind != 5 else _leaf_mat(0.1, Color(0.25, 0.3, 0.15)), xf, [], 30.0, vis, true)
+		_scatter(parts[1], VegLib.bark_mat("tree%d" % kind), xf, [], 30.0, vis, true, parts[4])
+		_scatter(parts[0], VegLib.leaf_mat("tree%d" % kind), xf, _tree_tints(xf), 30.0, vis, true, parts[3])
 	# dead trunks standing in the water, drowned when the marsh rose
 	var snags: Array = []
 	for i in 600:
@@ -652,7 +651,7 @@ func _trees() -> void:
 			solid_circle(p, 0.3)
 		if snags.size() >= 11:
 			break
-	_scatter(VegLib.tree(0)[1], bark, snags, [], 30.0, 130.0, true)
+	_scatter(VegLib.snag()[0], VegLib.bark_mat("snag"), snags, [], 30.0, 130.0, true, VegLib.snag()[1])
 
 func _grid_ok(grid: Dictionary, p: Vector2, spacing: float) -> bool:
 	var c := Vector2i(int(floor(p.x / 8.0)), int(floor(p.y / 8.0)))
@@ -747,6 +746,6 @@ func _plants() -> void:
 	for v in 2:
 		_scatter(VegLib.lily_pads(v == 1), _leaf_mat(0.0, Color(0.12, 0.2, 0.06)), lilies[v], [], 16.0, 50.0, false)
 	var bk := VegLib.bush(0)
-	_scatter(bk[0], _leaf_mat(0.05), bushes, [], 20.0, 90.0, true)
-	_scatter(bk[1], _bark_mat(), bushes, [], 20.0, 60.0, false)
+	_scatter(bk[0], VegLib.leaf_mat("bush0"), bushes, _tree_tints(bushes), 20.0, 90.0, true, bk[2], 28.0)
+	_scatter(bk[1], VegLib.bark_mat("bush0"), bushes, [], 20.0, 60.0, false, bk[3], 28.0)
 	_scatter(VegLib.nettle(), _leaf_mat(0.04), nettles, [], 16.0, 45.0, false)

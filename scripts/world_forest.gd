@@ -851,8 +851,6 @@ func _grid_add(grid: Dictionary, p: Vector2) -> void:
 	grid[k].append(p)
 
 func _trees() -> void:
-	var leaf := _leaf_mat(0.06, Color(0.18, 0.24, 0.05))
-	var bark := _bark_mat()
 	var variants := {0: [], 1: [], 2: [], 3: []}
 	var grid := {}
 	for i in 6500:
@@ -902,8 +900,8 @@ func _trees() -> void:
 					solid_circle(Vector2(t[0], t[1]), r * 1.05)
 				if kind == 2:
 					_big_trees.append([Vector2(t[0], t[1]), r * 0.94])
-		_scatter(parts[1], bark, xf, [], 30.0, 130.0, true)
-		_scatter(parts[0], leaf, xf, [], 30.0, 130.0, true)
+		_scatter(parts[1], VegLib.bark_mat("tree%d" % kind), xf, [], 30.0, 130.0, true, parts[4])
+		_scatter(parts[0], VegLib.leaf_mat("tree%d" % kind), xf, _tree_tints(xf), 30.0, 130.0, true, parts[3])
 	# dead standing trees: bare grey branches against the sky
 	var snags: Array = []
 	for i in 40:
@@ -920,7 +918,7 @@ func _trees() -> void:
 				solid_circle(p, 0.48)
 		if snags.size() >= 10:
 			break
-	_scatter(VegLib.tree(0)[1], bark, snags, [], 30.0, 130.0, true)
+	_scatter(VegLib.snag()[0], VegLib.bark_mat("snag"), snags, [], 30.0, 130.0, true, VegLib.snag()[1])
 	_trail_marks()
 
 ## Hiking trail marks painted on the beeches along the trails: a yellow bar on white.
@@ -957,7 +955,6 @@ func _trail_marks() -> void:
 				root.add_child(MeshLib.box(Vector3(0.112, 0.055, 0.014), yellow, Vector3(0, 0, 0.006)))
 
 func _plants() -> void:
-	var leaf := _leaf_mat(0.05)
 	var bushes := {0: [], 1: [], 2: []}
 	var ferns: Array = []
 	var garlic: Array = []
@@ -1035,8 +1032,8 @@ func _plants() -> void:
 		_habitat.append([Vector2(x, z), 1.0, 1.4])
 	for kind in bushes:
 		var parts := VegLib.bush(kind)
-		_scatter(parts[0], leaf, bushes[kind], [], 20.0, 90.0, true)
-		_scatter(parts[1], _bark_mat(), bushes[kind], [], 20.0, 60.0, false)
+		_scatter(parts[0], VegLib.leaf_mat("bush%d" % kind), bushes[kind], _tree_tints(bushes[kind]), 20.0, 90.0, true, parts[2], 28.0)
+		_scatter(parts[1], VegLib.bark_mat("bush%d" % kind), bushes[kind], [], 20.0, 60.0, false, parts[3], 28.0)
 	_scatter(VegLib.fern(), _leaf_mat(0.05), ferns, [], 16.0, 45.0, false)
 	_scatter(VegLib.wild_garlic(), _leaf_mat(0.03), garlic, [], 16.0, 40.0, false)
 	_scatter(VegLib.nettle(), _leaf_mat(0.04), nettles, [], 16.0, 45.0, false)

@@ -1,0 +1,679 @@
+#!/usr/bin/env python3
+"""Csigaszedő textures, drawn from scratch with numpy: no photos, no AI, no downloaded packs.
+
+Every ground and bark texture tiles seamlessly (spectral noise, periodic cell noise and stamps that
+wrap round the edges). Each material is written as two PNGs:
+  <name>_col.png  albedo in RGB (sRGB), roughness in A
+  <name>_nrm.png  tangent-space normal map (OpenGL / Godot convention: green points up the image)
+The leaf atlas (leaves_col.png / leaves_nrm.png) holds 4x4 cells of twigs with leaves, alpha = leaf.
+
+  python3 tools/textures/make_textures.py assets/textures [name ...]
+"""
+import math
+import os
+import sys
+
+import numpy as np
+from PIL import Image
+from scipy import ndimage
+from scipy.spatial import cKDTree
+
+OUT = sys.argv[1] if len(sys.argv) > 1 else "assets/textures"
+ONLY = set(sys.argv[2:])
+
+# --- building blocks -----------------------------------------------------------------------------
+
+
+def norm01(a):
+    a = a - a.min()
+    return a / max(a.max(), 1e-9)
+
+
+def fbm(n, beta=2.0, seed=0, lo=1.0, hi=None, sx=1.0, sy=1.0):
+    """Tileable fractal noise by spectral synthesis. sy > 1 stretches the features down the image
+    (vertical streaks); sx > 1 stretches them across it (horizontal bands)."""
+    r = np.random.default_rng(seed)
+    w = r.standard_normal((n, n))
+    f = np.fft.fftfreq(n) * n
+    k = np.sqrt((f[None, :] * sx) ** 2 + (f[:, None] * sy) ** 2)
+    k[0, 0] = 1.0
+    amp = k ** (-beta / 2.0)
+    amp[k < lo] = 0.0
+    if hi is not None:
+        amp *= np.exp(-((k / hi) ** 2))
+    amp[0, 0] = 0.0
+    return norm01(np.real(np.fft.ifft2(np.fft.fft2(w) * amp)))
+
+
+def worley(n, count, seed=0, sy=1.0, jitter=None):
+    """Periodic cell noise: F1 and F2 distances in pixels (the y axis squashed by sy, so the cells
+    come out sy times taller than wide). Returns (f1, f2, cell id)."""
+    r = np.random.default_rng(seed)
+    pts = r.random((count, 2)) * np.array([n, n / sy])
+    tree = cKDTree(pts, boxsize=[n, n / sy])
+    yy, xx = np.mgrid[0:n, 0:n].astype(np.float64)
+    q = np.stack([xx.ravel(), (yy / sy).ravel()], axis=1)
+    if jitter is not None:
+        q = q + jitter * np.array([1.0, 1.0 / sy])
+        q[:, 0] %= n
+        q[:, 1] %= n / sy
+    d, i = tree.query(q, k=2)
+    return d[:, 0].reshape(n, n), d[:, 1].reshape(n, n), i[:, 0].reshape(n, n)
+
+
+def warp(n, amp, seed, beta=2.6):
+    """Smooth periodic offsets (pixels) to bend cell edges into wavy lines."""
+    jx = (fbm(n, beta, seed) - 0.5) * 2 * amp
+    jy = (fbm(n, beta, seed + 991) - 0.5) * 2 * amp
+    return np.stack([jx.ravel(), jy.ravel()], axis=1)
+
+
+def smooth(a, b, x):
+    t = np.clip((x - a) / (b - a), 0.0, 1.0)
+    return t * t * (3.0 - 2.0 * t)
+
+
+def blur(a, s):
+    return ndimage.gaussian_filter(a, s, mode="wrap")
+
+
+def normal_map(h, strength):
+    """Height (0..1, rows go down the image) to an OpenGL tangent-space normal map."""
+    dx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * 0.5 * strength
+    dr = (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * 0.5 * strength
+    nx, ny, nz = -dx, dr, np.ones_like(h)
+    ln = np.sqrt(nx * nx + ny * ny + nz * nz)
+    return np.stack([nx / ln, ny / ln, nz / ln], axis=-1) * 0.5 + 0.5
+
+
+def lin2srgb(c):
+    c = np.clip(c, 0.0, 1.0)
+    return np.where(c <= 0.0031308, c * 12.92, 1.055 * np.power(c, 1 / 2.4) - 0.055)
+
+
+def save(name, albedo_lin, rough, height=None, strength=6.0, nrm=None):
+    os.makedirs(OUT, exist_ok=True)
+    rgb = lin2srgb(albedo_lin)
+    a = np.clip(rough, 0, 1)[..., None]
+    img = np.concatenate([rgb, a], axis=-1)
+    Image.fromarray((img * 255 + 0.5).astype(np.uint8), "RGBA").save(os.path.join(OUT, name + "_col.png"), optimize=True)
+    if nrm is None:
+        nrm = normal_map(height, strength)
+    Image.fromarray((np.clip(nrm, 0, 1) * 255 + 0.5).astype(np.uint8), "RGB").save(os.path.join(OUT, name + "_nrm.png"), optimize=True)
+    print("wrote", name)
+
+
+def mixc(a, b, t):
+    t = t[..., None] if np.ndim(t) == 2 else t
+    return a * (1 - t) + b * t
+
+
+def col(r, g, b):
+    return np.array([r, g, b], dtype=np.float64)
+
+
+def wrap_add(canvas, patch, x0, y0, mode="max", mask=None):
+    """Paste a patch into a canvas that wraps round its edges."""
+    n = canvas.shape[0]
+    ph, pw = patch.shape[:2]
+    rows = (np.arange(ph) + y0) % n
+    cols = (np.arange(pw) + x0) % n
+    ix = np.ix_(rows, cols)
+    if mode == "max":
+        canvas[ix] = np.maximum(canvas[ix], patch)
+    elif mode == "over":
+        m = mask if mask.ndim == patch.ndim else mask[..., None]
+        canvas[ix] = canvas[ix] * (1 - m) + patch * m
+    elif mode == "add":
+        canvas[ix] = canvas[ix] + patch
+
+
+# --- leaves: one shape language for the litter on the ground and the leaves on the trees ---------
+
+LEAF = {
+    # half width along the leaf (u = 0 at the stalk, 1 at the tip), margin detail, vein count
+    "oak": dict(lobes=4.5, depth=0.42, width=0.33, veins=6, tip=0.85),
+    "beech": dict(lobes=0, depth=0.0, width=0.30, veins=8, tip=0.8, wave=0.025),
+    "hornbeam": dict(lobes=0, depth=0.0, width=0.27, veins=12, tip=0.75, serr=0.05),
+    "willow": dict(lobes=0, depth=0.0, width=0.10, veins=14, tip=1.0, serr=0.02),
+    "poplar": dict(lobes=0, depth=0.0, width=0.42, veins=6, tip=0.55, serr=0.03, delta=True),
+    "hazel": dict(lobes=0, depth=0.0, width=0.42, veins=7, tip=0.62, serr=0.06),
+    "hawthorn": dict(lobes=2.5, depth=0.55, width=0.38, veins=4, tip=0.9),
+    "elder": dict(lobes=0, depth=0.0, width=0.17, veins=9, tip=0.9, serr=0.04),
+}
+
+
+def leaf_halfwidth(u, kind):
+    p = LEAF[kind]
+    base = np.sin(np.pi * np.clip(u, 0, 1) ** p["tip"])
+    if p.get("delta"):
+        base = np.clip(u, 0, 1) ** 0.35 * (1 - np.clip(u, 0, 1)) ** 0.8 * 2.2
+    w = base * p["width"]
+    if p["lobes"]:
+        lob = np.abs(np.cos(np.pi * u * p["lobes"]))
+        w = w * (1 - p["depth"] + p["depth"] * lob ** 0.6)
+    if p.get("serr"):
+        w = w * (1 + p["serr"] * (2 * ((u * 34) % 1.0) - 1) * np.clip(u * 3, 0, 1))
+    if p.get("wave"):
+        w = w * (1 + p["wave"] * np.sin(u * 2 * np.pi * 7))
+    return w
+
+
+def leaf_stamp(size, angle, kind, r, curl=0.6):
+    """One leaf in a square patch: (coverage 0..1, height 0..1, vein mask, u, v).
+    size is the leaf length in pixels; angle the direction from the stalk to the tip."""
+    S = int(size * 1.35) + 4
+    yy, xx = np.mgrid[0:S, 0:S].astype(np.float64)
+    cx = cy = S / 2.0
+    ca, sa = math.cos(angle), math.sin(angle)
+    dx, dy = xx - cx, yy - cy
+    along = (dx * ca + dy * sa) / size + 0.5
+    across = (-dx * sa + dy * ca) / size
+    # a slight bend in the midrib
+    bend = r.uniform(-0.08, 0.08)
+    across = across - bend * (along - 0.5) ** 2 * 4
+    w = leaf_halfwidth(along, kind)
+    inside = np.clip((w - np.abs(across)) * size * 0.9, 0, 1) * (along > 0) * (along < 1)
+    # the stalk
+    stalk = (along > -0.18) & (along <= 0.02)
+    stalk_cov = np.clip((0.012 - np.abs(across)) * size * 1.5, 0, 1) * stalk
+    cov = np.maximum(inside, stalk_cov)
+    rel = np.abs(across) / np.maximum(w, 1e-3)
+    midrib = np.exp(-((across / 0.012) ** 2)) * (along > 0)
+    nv = LEAF[kind]["veins"]
+    phase = along * nv - np.abs(across) * nv * 1.6
+    veins = np.exp(-(((phase % 1.0) - 0.5) ** 2) / 0.006) * (rel < 0.92) * 0.6
+    h = (1 - rel ** 2).clip(0, 1) * 0.35 + rel ** 2 * curl * 0.5 + midrib * 0.25 - veins * 0.08
+    h = h * inside + stalk_cov * 0.3
+    return cov, h, np.maximum(midrib, veins), along, rel
+
+
+# --- ground ----------------------------------------------------------------------------------------
+
+
+def soil(n, seed, dark=0.6):
+    a = fbm(n, 2.2, seed)
+    b = fbm(n, 1.4, seed + 1)
+    c = col(0.105, 0.066, 0.038) * dark
+    c2 = col(0.18, 0.115, 0.06) * dark
+    alb = mixc(c, c2, a * 0.7 + b * 0.3)
+    h = a * 0.5 + b * 0.5
+    return alb, h
+
+
+def pebbles(n, alb, h, rough, count, rmin, rmax, seed, tint=(0.33, 0.31, 0.28)):
+    r = np.random.default_rng(seed)
+    for _ in range(count):
+        rad = r.uniform(rmin, rmax)
+        S = int(rad * 2 + 4)
+        yy, xx = np.mgrid[0:S, 0:S].astype(np.float64) - S / 2
+        e = r.uniform(0.6, 1.0)
+        a = r.uniform(0, np.pi)
+        u = xx * math.cos(a) + yy * math.sin(a)
+        v = (-xx * math.sin(a) + yy * math.cos(a)) / e
+        d = np.sqrt(u * u + v * v) / rad
+        m = np.clip((1 - d) * rad * 0.8, 0, 1)
+        dome = np.sqrt(np.clip(1 - d * d, 0, 1)) * rad / 18.0
+        x0, y0 = r.integers(0, n, 2)
+        t = r.uniform(0.7, 1.3)
+        c = np.broadcast_to(col(*tint) * t * (0.85 + 0.3 * r.random()), (S, S, 3))
+        hh = h[np.ix_((np.arange(S) + y0) % n, (np.arange(S) + x0) % n)]
+        top = np.maximum(hh, dome + hh.mean() * 0.95)
+        wrap_add(alb, c * (0.8 + 0.25 * dome[..., None] / max(dome.max(), 1e-3)), x0, y0, "over", m)
+        wrap_add(h, top * m + hh * (1 - m) - hh, x0, y0, "add")
+        wrap_add(rough, np.full((S, S), 0.45) * m + rough[np.ix_((np.arange(S) + y0) % n, (np.arange(S) + x0) % n)] * (1 - m)
+                 - rough[np.ix_((np.arange(S) + y0) % n, (np.arange(S) + x0) % n)], x0, y0, "add")
+
+
+def twigs(n, alb, h, count, seed, lmin=40, lmax=160):
+    r = np.random.default_rng(seed)
+    for _ in range(count):
+        L = r.uniform(lmin, lmax)
+        wdt = r.uniform(1.2, 3.2)
+        a = r.uniform(0, np.pi)
+        S = int(L + 8)
+        yy, xx = np.mgrid[0:S, 0:S].astype(np.float64) - S / 2
+        u = xx * math.cos(a) + yy * math.sin(a)
+        v = -xx * math.sin(a) + yy * math.cos(a)
+        v = v - np.sin(u / L * 3 + r.uniform(0, 6)) * L * 0.04
+        m = np.clip((wdt - np.abs(v)) * 0.9, 0, 1) * (np.abs(u) < L / 2)
+        x0, y0 = r.integers(0, n, 2)
+        c = col(0.2, 0.15, 0.1) * r.uniform(0.6, 1.3)
+        shade = (1 - np.abs(v) / wdt).clip(0, 1)
+        patch = np.broadcast_to(c, (S, S, 3)) * (0.6 + 0.6 * shade[..., None])
+        wrap_add(alb, patch, x0, y0, "over", m)
+        wrap_add(h, (0.75 + shade * 0.12) * m, x0, y0, "max")
+
+
+def make_litter(n=1024):
+    """Forest floor in spring: last autumn's wet beech and oak leaves, dark humus, twigs, beech husks."""
+    alb, h = soil(n, 11, 0.8)
+    h = h * 0.25
+    rough = np.full((n, n), 0.82)
+    r = np.random.default_rng(3)
+    pal = [col(0.17, 0.085, 0.035), col(0.22, 0.125, 0.05), col(0.13, 0.065, 0.03), col(0.26, 0.17, 0.085),
+           col(0.09, 0.05, 0.028), col(0.15, 0.125, 0.085), col(0.2, 0.105, 0.04)]
+    level = 0.25
+    for i in range(1150):
+        kind = r.choice(["beech", "beech", "beech", "oak", "oak", "hornbeam"])
+        size = r.uniform(42, 78) * (1.15 if kind == "oak" else 1.0)
+        cov, lh, vein, along, rel = leaf_stamp(size, r.uniform(0, 2 * np.pi), kind, r, curl=r.uniform(0.3, 1.0))
+        S = cov.shape[0]
+        x0, y0 = r.integers(0, n, 2)
+        c = pal[r.integers(len(pal))] * r.uniform(0.8, 1.15)
+        # wet dark patches and pale skeleton veins
+        blotch = fbm(64, 2.0, int(r.integers(1e6)))
+        blotch = ndimage.zoom(blotch, S / 64.0, order=1)[:S, :S]
+        cc = np.broadcast_to(c, (S, S, 3)) * (0.75 + 0.45 * blotch[..., None])
+        cc = cc * (1 - 0.25 * rel[..., None] ** 3)
+        cc = mixc(cc, c * 1.35 + 0.02, vein * 0.5)
+        level = 0.25 + 0.6 * i / 1150.0
+        top = level + lh * 0.18
+        hh = h[np.ix_((np.arange(S) + y0) % n, (np.arange(S) + x0) % n)]
+        m = cov * (top > hh - 0.02)
+        wrap_add(alb, cc, x0, y0, "over", m)
+        wrap_add(h, top * m, x0, y0, "max")
+        rr = 0.55 + 0.2 * blotch
+        wrap_add(rough, rr, x0, y0, "over", m)
+    twigs(n, alb, h, 45, 5)
+    # beech husks: little four-valved cups
+    for _ in range(40):
+        rad = r.uniform(7, 11)
+        S = int(rad * 3)
+        yy, xx = np.mgrid[0:S, 0:S].astype(np.float64) - S / 2
+        ang = np.arctan2(yy, xx)
+        d = np.sqrt(xx * xx + yy * yy) / rad
+        lobes = 0.75 + 0.3 * np.abs(np.cos(ang * 2 + r.uniform(0, 3)))
+        m = np.clip((lobes - d) * rad * 0.7, 0, 1)
+        spiky = (fbm(64, 0.5, int(r.integers(1e6)))[:S, :S] > 0.55) * 0.4
+        x0, y0 = r.integers(0, n, 2)
+        c = col(0.16, 0.1, 0.05) * (0.8 + spiky[..., None])
+        wrap_add(alb, np.broadcast_to(c, (S, S, 3)) * (0.7 + 0.4 * d[..., None].clip(0, 1)), x0, y0, "over", m)
+        wrap_add(h, (1.0 - 0.15 * (d < 0.4)) * m, x0, y0, "max")
+    ao = np.clip(1.0 - (blur(h, 6) - h) * 2.4, 0.45, 1.0)
+    alb = alb * ao[..., None]
+    save("litter", alb, rough, h, strength=14.0)
+
+
+def make_mud(n=1024):
+    """Wet track mud: soft lumps, sharp little ridges, stones, straw, and boot treads pressed in."""
+    a = fbm(n, 2.6, 21)
+    b = fbm(n, 1.6, 22)
+    c = fbm(n, 1.0, 23, lo=40)
+    f1, f2, _ = worley(n, 140, 24)
+    ridges = smooth(0.0, 6.0, f2 - f1)
+    h = a * 0.55 + b * 0.25 + c * 0.06 + ridges * 0.06
+    # puddle hollows are lower and smoother
+    alb = mixc(col(0.085, 0.052, 0.03), col(0.17, 0.105, 0.055), smooth(0.3, 0.75, b) * 0.7 + c * 0.3)
+    alb = mixc(alb, col(0.2, 0.15, 0.09), smooth(0.6, 0.9, a) * 0.5)  # drier crowns of the lumps
+    wetp = smooth(0.35, 0.15, a)  # the hollows hold water: darker and glossy
+    alb = alb * (1 - 0.35 * wetp[..., None])
+    rough = 0.6 + 0.3 * smooth(0.45, 0.85, a) - 0.12 * wetp
+    pebbles(n, alb, h, rough, 70, 3, 8, 25, (0.13, 0.115, 0.095))
+    # straw and grass bits trodden in
+    r = np.random.default_rng(26)
+    for _ in range(70):
+        L = r.uniform(30, 90)
+        a2 = r.uniform(0, np.pi)
+        S = int(L + 6)
+        yy, xx = np.mgrid[0:S, 0:S].astype(np.float64) - S / 2
+        u = xx * math.cos(a2) + yy * math.sin(a2)
+        v = -xx * math.sin(a2) + yy * math.cos(a2)
+        m = np.clip((1.3 - np.abs(v)) * 0.9, 0, 1) * (np.abs(u) < L / 2) * r.uniform(0.6, 1.0)
+        x0, y0 = r.integers(0, n, 2)
+        c = col(0.45, 0.36, 0.17) * r.uniform(0.5, 1.0) if r.random() < 0.7 else col(0.16, 0.24, 0.06)
+        wrap_add(alb, np.broadcast_to(c, (S, S, 3)), x0, y0, "over", m)
+    # two boot prints with a lug tread
+    for k in range(2):
+        S = 180
+        yy, xx = np.mgrid[0:S, 0:S].astype(np.float64) - S / 2
+        ang = r.uniform(0, 2 * np.pi)
+        u = (xx * math.cos(ang) + yy * math.sin(ang)) / 70.0
+        v = (-xx * math.sin(ang) + yy * math.cos(ang)) / 70.0
+        sole = ((u / 1.0) ** 2 + (v / (0.36 + 0.08 * u)) ** 2 < 1.0) & (np.abs(u) < 0.98)
+        heel_gap = np.abs(u + 0.25) < 0.08
+        m = blur(((sole & ~heel_gap) * 1.0), 1.5)
+        lugs = (np.sin(u * 22) > 0.3) * (np.sin(v * 18 + u * 4) > -0.4)
+        depth = -m * (0.22 + 0.06 * lugs)
+        x0, y0 = r.integers(0, n, 2)
+        wrap_add(h, depth, x0, y0, "add")
+        wrap_add(rough, -m * 0.2, x0, y0, "add")
+    h = norm01(h)
+    ao = np.clip(1.0 - (blur(h, 5) - h) * 2.0, 0.5, 1.0)
+    alb = alb * ao[..., None]
+    save("mud", alb, rough, h, strength=9.0)
+
+
+def make_grass(n=1024):
+    """Short meadow grass seen from above: a thatch of blades over damp soil, clover and moss."""
+    alb, h = soil(n, 31, 0.9)
+    h = h * 0.2
+    rough = np.full((n, n), 0.85)
+    r = np.random.default_rng(32)
+    patch = fbm(n, 2.2, 33)
+    # clover leaves (three hearts) under the grass
+    for _ in range(260):
+        x0, y0 = r.integers(0, n, 2)
+        base = col(0.07, 0.17, 0.035) * r.uniform(0.8, 1.2)
+        for j in range(3):
+            ang = j * 2 * np.pi / 3 + r.uniform(-0.2, 0.2)
+            cov, lh, vein, al, rel = leaf_stamp(r.uniform(12, 18), ang, "hazel", r, curl=0.2)
+            S = cov.shape[0]
+            ox, oy = int(math.cos(ang) * S * 0.25), int(math.sin(ang) * S * 0.25)
+            cc = np.broadcast_to(base, (S, S, 3)) * (1 - 0.2 * rel[..., None])
+            cc = mixc(cc, col(0.3, 0.38, 0.2), (np.abs(rel - 0.5) < 0.06) * 0.4 * (al > 0.3))
+            wrap_add(alb, cc, x0 + ox - S // 2, y0 + oy - S // 2, "over", cov)
+            wrap_add(h, (0.3 + lh * 0.1) * cov, x0 + ox - S // 2, y0 + oy - S // 2, "max")
+    # blades: tapered strokes, the newest on top
+    N = 20000
+    for i in range(N):
+        L = r.uniform(24, 64)
+        a2 = r.uniform(0, 2 * np.pi)
+        S = int(L + 8)
+        yy, xx = np.mgrid[0:S, 0:S].astype(np.float64) - S / 2
+        u = (xx * math.cos(a2) + yy * math.sin(a2)) / L + 0.5
+        v = -xx * math.sin(a2) + yy * math.cos(a2)
+        v = v - (u ** 2) * r.uniform(-6, 6)
+        wdt = r.uniform(1.6, 3.2) * (1 - u * 0.8)
+        m = np.clip((wdt - np.abs(v)) * 1.2, 0, 1) * (u > 0) * (u < 1)
+        x0, y0 = r.integers(0, n, 2)
+        g = patch[y0, x0]
+        dry = r.random() < 0.06 + 0.2 * g
+        if dry:
+            c = col(0.3, 0.25, 0.11) * r.uniform(0.6, 1.1)
+        else:
+            c = mixc(col(0.05, 0.13, 0.02), col(0.2, 0.36, 0.06), np.array(r.random() * 0.8 + 0.2 * (1 - g)))
+        shade = (0.5 + 0.65 * u.clip(0, 1)) * (1 - 0.25 * (np.abs(v) / np.maximum(wdt, 0.5)).clip(0, 1))
+        cc = np.broadcast_to(c, (S, S, 3)) * shade[..., None]
+        top = 0.35 + 0.55 * i / N + u * 0.08
+        wrap_add(alb, cc, x0 - S // 2, y0 - S // 2, "over", m)
+        wrap_add(h, top * m, x0 - S // 2, y0 - S // 2, "max")
+        wrap_add(rough, np.full((S, S), 0.7), x0 - S // 2, y0 - S // 2, "over", m)
+    ao = np.clip(1.0 - (blur(h, 4) - h) * 2.2, 0.45, 1.0)
+    alb = alb * ao[..., None]
+    save("grass", alb, rough, h, strength=10.0)
+
+
+def make_road(n=1024):
+    """Worn country asphalt: grey binder, light and dark chippings, a hairline crack, oil stains."""
+    a = fbm(n, 2.0, 41)
+    b = fbm(n, 0.6, 42, lo=60)
+    alb = mixc(col(0.045, 0.045, 0.047), col(0.09, 0.088, 0.085), a * 0.6 + b * 0.4)
+    h = b * 0.4 + a * 0.1
+    rough = 0.75 + 0.15 * b
+    pebbles(n, alb, h, rough, 2200, 1.5, 4.5, 43, (0.11, 0.11, 0.11))
+    pebbles(n, alb, h, rough, 500, 1.5, 3.5, 44, (0.2, 0.19, 0.18))
+    f1, f2, _ = worley(n, 9, 45, jitter=warp(n, 30, 451))
+    crack = smooth(2.5, 0.0, f2 - f1) * smooth(0.3, 0.6, fbm(n, 2.0, 46))
+    alb = alb * (1 - crack[..., None] * 0.7)
+    h = h - crack * 0.4
+    stain = smooth(0.62, 0.8, fbm(n, 2.4, 47))
+    alb = alb * (1 - stain[..., None] * 0.35)
+    rough = rough - stain * 0.3
+    save("road", alb, rough, norm01(h), strength=5.0)
+
+
+def make_moss(n=512):
+    a = fbm(n, 1.2, 51, lo=8)
+    b = fbm(n, 2.4, 52)
+    f1, f2, _ = worley(n, 900, 53)
+    cushions = smooth(0.0, 8.0, f1) * 0.0 + (1 - smooth(0.0, 7.0, f1)) * 0.3
+    h = b * 0.5 + a * 0.35 + cushions
+    alb = mixc(col(0.04, 0.085, 0.015), col(0.16, 0.25, 0.04), smooth(0.25, 0.8, h))
+    alb = mixc(alb, col(0.26, 0.29, 0.07), smooth(0.75, 0.95, a) * 0.6)
+    save("moss", alb, 0.75 + 0.1 * a, h, strength=8.0)
+
+
+# --- bark ------------------------------------------------------------------------------------------
+
+
+def make_bark_furrowed(n=1024):
+    """Oak / willow: thick rounded ridges split by deep wavy vertical furrows, broken by cross cracks."""
+    f1, f2, _ = worley(n, 38, 61, sy=6.0, jitter=warp(n, 40, 601))
+    plates = np.sqrt(smooth(0.0, 22.0, f2 - f1))
+    g1, g2, _ = worley(n, 160, 62, sy=1.3, jitter=warp(n, 14, 602))
+    cross = smooth(0.0, 5.0, g2 - g1)
+    fib = fbm(n, 1.5, 63, sy=8.0)
+    fine = fbm(n, 1.0, 64, lo=50)
+    big = fbm(n, 2.4, 67)
+    top = plates * (0.7 + 0.3 * cross)
+    h = top * 0.72 + fib * 0.16 + fine * 0.05 + big * 0.07
+    ridge = col(0.2, 0.17, 0.135)
+    deep = col(0.028, 0.021, 0.016)
+    alb = mixc(deep, ridge, smooth(0.12, 0.85, h))
+    alb = alb * (0.78 + 0.4 * fib[..., None]) * (0.85 + 0.3 * big[..., None])
+    lichen = smooth(0.64, 0.8, fbm(n, 2.1, 65)) * smooth(0.55, 0.85, h)
+    alb = mixc(alb, col(0.36, 0.38, 0.28), lichen * 0.65)
+    green = smooth(0.55, 0.8, fbm(n, 2.0, 66)) * smooth(0.25, 0.6, h)
+    alb = mixc(alb, col(0.1, 0.14, 0.05), green * 0.4)
+    rough = 0.92 - 0.15 * (1 - h)
+    save("bark_furrowed", alb, rough, h, strength=18.0)
+
+
+def make_bark_smooth(n=1024):
+    """Beech / hornbeam: smooth silver-grey skin, faint rings, thin lenticel dashes, lichen crusts."""
+    a = fbm(n, 2.4, 71)
+    rings = fbm(n, 1.4, 72, sx=7.0)  # stretched across: horizontal wrinkles
+    flutes = fbm(n, 2.2, 70, sy=5.0)  # hornbeam's sinewy vertical muscles
+    h = a * 0.3 + rings * 0.2 + flutes * 0.5
+    alb = mixc(col(0.14, 0.138, 0.13), col(0.26, 0.252, 0.235), a * 0.6 + flutes * 0.4)
+    alb = alb * (0.9 + 0.18 * rings[..., None])
+    r = np.random.default_rng(73)
+    rough = np.full((n, n), 0.62)
+    for _ in range(320):
+        S = 20
+        yy, xx = np.mgrid[0:S, 0:S].astype(np.float64) - S / 2
+        L = r.uniform(3, 8)
+        m = np.clip(0.9 - np.abs(yy) * 0.8, 0, 1) * np.clip((L - np.abs(xx)) * 0.5, 0, 1) * r.uniform(0.3, 0.7)
+        x0, y0 = r.integers(0, n, 2)
+        wrap_add(alb, np.broadcast_to(col(0.12, 0.11, 0.1), (S, S, 3)), x0, y0, "over", m)
+        wrap_add(h, -m * 0.05, x0, y0, "add")
+    # lichen: irregular crusts, pale grey-green and whitish
+    l1 = smooth(0.68, 0.74, fbm(n, 1.9, 74)) * smooth(0.4, 0.7, fbm(n, 1.0, 75, lo=30))
+    l2 = smooth(0.7, 0.76, fbm(n, 1.9, 76))
+    alb = mixc(alb, col(0.46, 0.48, 0.4), l1 * 0.75)
+    alb = mixc(alb, col(0.55, 0.55, 0.51), l2 * 0.6)
+    h = h + (l1 + l2) * 0.04
+    green = smooth(0.6, 0.85, fbm(n, 2.2, 79))
+    alb = mixc(alb, col(0.1, 0.14, 0.05), green * 0.4)
+    save("bark_smooth", alb, rough, norm01(h), strength=7.0)
+
+
+def make_bark_fissured(n=1024):
+    """Old poplar: pale grey ridges with long dark diamond fissures between them."""
+    f1, f2, _ = worley(n, 30, 81, sy=7.0, jitter=warp(n, 30, 801))
+    ridges = np.sqrt(smooth(0.0, 26.0, f2 - f1))
+    fib = fbm(n, 1.8, 82, sy=6.0)
+    h = ridges * 0.8 + fib * 0.2
+    alb = mixc(col(0.03, 0.026, 0.022), col(0.27, 0.26, 0.235), smooth(0.08, 0.7, h))
+    alb = alb * (0.85 + 0.3 * fbm(n, 2.0, 83)[..., None])
+    lichen = smooth(0.66, 0.8, fbm(n, 2.4, 84)) * smooth(0.6, 0.9, h)
+    alb = mixc(alb, col(0.42, 0.44, 0.35), lichen * 0.6)
+    save("bark_fissured", alb, 0.88 - 0.1 * h, h, strength=16.0)
+
+
+# --- leaf atlas for tree and bush cards ------------------------------------------------------------
+
+# 4 x 4 cells of 512 px; the order is the cell index the Blender script uses
+CELLS = ["oak", "oak", "beech", "beech", "hornbeam", "hornbeam", "willow", "poplar",
+         "hazel", "hazel", "hawthorn", "hawthorn_bloom", "elder", "elder_bloom", "beech_young", "poplar"]
+
+
+def leaf_colour(kind, r):
+    base = {
+        "oak": (0.07, 0.15, 0.025), "beech": (0.12, 0.24, 0.03), "beech_young": (0.2, 0.34, 0.04),
+        "hornbeam": (0.09, 0.19, 0.03), "willow": (0.16, 0.22, 0.09), "poplar": (0.08, 0.17, 0.03),
+        "hazel": (0.1, 0.2, 0.035), "hawthorn": (0.07, 0.16, 0.03), "elder": (0.09, 0.18, 0.03),
+    }[kind]
+    return col(*base) * r.uniform(0.8, 1.25) * np.array([r.uniform(0.9, 1.15), 1.0, r.uniform(0.8, 1.1)])
+
+
+def _stem_points(start, ang, length, r, steps=8, wander=0.12):
+    pts = [np.array(start, dtype=np.float64)]
+    for _ in range(steps):
+        ang += r.uniform(-wander, wander)
+        pts.append(pts[-1] + np.array([math.cos(ang), math.sin(ang)]) * length / steps)
+    return pts
+
+
+def _draw_stem(ca, cm, chh, pts, w0, w1, xx, yy):
+    for s in range(len(pts) - 1):
+        a, b = pts[s], pts[s + 1]
+        d = b - a
+        t = np.clip(((xx - a[0]) * d[0] + (yy - a[1]) * d[1]) / max(d @ d, 1e-6), 0, 1)
+        dist = np.hypot(xx - (a[0] + t * d[0]), yy - (a[1] + t * d[1]))
+        k = (s + t) / (len(pts) - 1)
+        m = np.clip(w0 + (w1 - w0) * k - dist, 0, 1)
+        ca[:] = mixc(ca, col(0.1, 0.07, 0.045), m)
+        cm[:] = np.maximum(cm, m)
+        chh[:] = np.maximum(chh, m * 0.4)
+
+
+def _along(pts, t):
+    f = t * (len(pts) - 1)
+    i = min(int(f), len(pts) - 2)
+    k = f - i
+    p = pts[i] * (1 - k) + pts[i + 1] * k
+    d = pts[i + 1] - pts[i]
+    return p, math.atan2(d[1], d[0])
+
+
+LEAF_PX = {"oak": 100, "beech": 82, "hornbeam": 78, "willow": 110, "poplar": 92, "hazel": 100, "hawthorn": 58, "elder": 70}
+
+
+def make_leaves(n=2048, cell=512):
+    alb = np.zeros((n, n, 3))
+    alpha = np.zeros((n, n))
+    h = np.zeros((n, n))
+    yy, xx = np.mgrid[0:cell, 0:cell].astype(np.float64)
+    for ci, name in enumerate(CELLS):
+        r = np.random.default_rng(100 + ci)
+        kind = name.replace("_bloom", "").replace("_young", "")
+        bloom = name.endswith("_bloom")
+        cx0, cy0 = (ci % 4) * cell, (ci // 4) * cell
+        ca = np.zeros((cell, cell, 3))
+        cm = np.zeros((cell, cell))
+        chh = np.zeros((cell, cell))
+        L0 = LEAF_PX[kind] * (0.9 if name == "beech_young" else 1.0)
+        # a main shoot up the card and side shoots off it
+        main = _stem_points((cell * 0.5, cell * 0.985), -np.pi / 2 + r.uniform(-0.12, 0.12), cell * 0.7, r)
+        stems = [(main, 4.5, 1.2)]
+        nside = {"willow": 6, "poplar": 3}.get(kind, 4)
+        for k in range(nside):
+            t = 0.22 + 0.55 * k / max(nside - 1, 1) + r.uniform(-0.04, 0.04)
+            p, a = _along(main, t)
+            side = 1 if k % 2 == 0 else -1
+            sa = a + side * r.uniform(0.55, 0.85)
+            stems.append((_stem_points(p, sa, cell * r.uniform(0.22, 0.33) * (1.1 - t * 0.5), r, 6), 2.6, 0.9))
+        for pts, w0, w1 in stems:
+            _draw_stem(ca, cm, chh, pts, w0, w1, xx, yy)
+        leaves = []
+        for si, (pts, w0, w1) in enumerate(stems):
+            length = sum(np.linalg.norm(pts[i + 1] - pts[i]) for i in range(len(pts) - 1))
+            count = max(2, int(length / (L0 * (0.22 if kind == "willow" else 0.42))))
+            t0 = 0.12 if si == 0 else 0.15
+            for k in range(count):
+                t = t0 + (1 - t0) * (k + 0.5) / count
+                p, a = _along(pts, t)
+                side = 1 if (k + si) % 2 == 0 else -1
+                la = a + side * r.uniform(0.75, 1.2)
+                leaves.append((p, la, L0 * r.uniform(0.75, 1.1) * (0.8 + 0.25 * t)))
+            p, a = _along(pts, 1.0)
+            leaves.append((p, a + r.uniform(-0.15, 0.15), L0 * r.uniform(0.85, 1.05)))
+        order = r.permutation(len(leaves))
+        for i in order:
+            p, la, L = leaves[i]
+            if kind == "elder":
+                for j in range(5):
+                    off = np.array([math.cos(la), math.sin(la)]) * (L * 0.35 + j * L * 0.3)
+                    sub = la + ((0.95 if j % 2 else -0.95) if j < 4 else 0.0)
+                    q = p + off + np.array([math.cos(sub), math.sin(sub)]) * L * 0.4
+                    _paste_leaf(ca, cm, chh, q, sub, L * r.uniform(0.8, 1.0), kind, r, leaf_colour(kind, r))
+                continue
+            c = leaf_colour("beech_young" if name == "beech_young" else kind, r)
+            _paste_leaf(ca, cm, chh, p + np.array([math.cos(la), math.sin(la)]) * L * 0.58, la, L, kind, r, c)
+        if bloom:
+            heads = 3 if kind == "elder" else 7
+            for _ in range(heads):
+                c = np.array([r.uniform(0.2, 0.8) * cell, r.uniform(0.12, 0.6) * cell])
+                rad = r.uniform(45, 70) if kind == "elder" else r.uniform(22, 34)
+                for _ in range(int(rad * (2.2 if kind == "elder" else 0.5))):
+                    q = c + r.standard_normal(2) * rad * 0.42
+                    fr = r.uniform(4, 6.5) if kind == "elder" else r.uniform(7, 10)
+                    sl = (slice(max(int(q[1] - 14), 0), min(int(q[1] + 14), cell)), slice(max(int(q[0] - 14), 0), min(int(q[0] + 14), cell)))
+                    d = np.hypot(xx[sl] - q[0], yy[sl] - q[1])
+                    angp = np.arctan2(yy[sl] - q[1], xx[sl] - q[0])
+                    petals = fr * (0.72 + 0.28 * np.abs(np.cos(angp * 2.5)))
+                    m = np.clip(petals - d, 0, 1)
+                    fc = (col(0.8, 0.77, 0.62) if kind == "elder" else col(0.88, 0.86, 0.82)) * r.uniform(0.85, 1.0)
+                    centre = np.clip(fr * 0.3 - d, 0, 1)
+                    ca[sl] = mixc(mixc(ca[sl], fc * (0.8 + 0.2 * (d / fr).clip(0, 1))[..., None], m), col(0.55, 0.5, 0.18), centre * 0.8)
+                    cm[sl] = np.maximum(cm[sl], m)
+                    chh[sl] = np.maximum(chh[sl], m * 0.8)
+        alb[cy0:cy0 + cell, cx0:cx0 + cell] = ca
+        alpha[cy0:cy0 + cell, cx0:cx0 + cell] = cm
+        h[cy0:cy0 + cell, cx0:cx0 + cell] = chh
+    # bleed colour into the transparent pixels so the mip levels do not go dark at the edges
+    filled = alb.copy()
+    mask = alpha > 0.5
+    for _ in range(24):
+        grown = ndimage.binary_dilation(mask)
+        new = grown & ~mask
+        if not new.any():
+            break
+        acc = np.zeros_like(filled)
+        cnt = np.zeros(mask.shape)
+        for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            sm = np.roll(mask, (dy, dx), (0, 1))
+            acc += np.roll(filled, (dy, dx), (0, 1)) * sm[..., None]
+            cnt += sm
+        filled[new] = acc[new] / np.maximum(cnt[new], 1)[..., None]
+        mask = grown
+    rgb = lin2srgb(filled)
+    img = np.concatenate([rgb, alpha[..., None]], axis=-1)
+    os.makedirs(OUT, exist_ok=True)
+    Image.fromarray((img * 255 + 0.5).astype(np.uint8), "RGBA").save(os.path.join(OUT, "leaves_col.png"), optimize=True)
+    nrm = normal_map(blur(h, 0.8), 8.0)
+    Image.fromarray((nrm * 255 + 0.5).astype(np.uint8), "RGB").save(os.path.join(OUT, "leaves_nrm.png"), optimize=True)
+    print("wrote leaves")
+
+
+def _paste_leaf(ca, cm, chh, centre, ang, L, kind, r, c):
+    cov, lh, vein, along, rel = leaf_stamp(L, ang, kind, r, curl=r.uniform(0.2, 0.6))
+    S = cov.shape[0]
+    x0 = int(centre[0] - S / 2)
+    y0 = int(centre[1] - S / 2)
+    cell = ca.shape[0]
+    ys = slice(max(y0, 0), min(y0 + S, cell))
+    xs = slice(max(x0, 0), min(x0 + S, cell))
+    if ys.stop <= ys.start or xs.stop <= xs.start:
+        return
+    py = slice(ys.start - y0, ys.stop - y0)
+    px = slice(xs.start - x0, xs.stop - x0)
+    m = cov[py, px]
+    rl = np.clip(rel[py, px], 0, 1)
+    al = along[py, px].clip(0, 1)
+    # which half of the leaf: one side of the midrib catches a little more light
+    yy, xx = np.mgrid[0:S, 0:S].astype(np.float64)
+    side = np.sign(-(xx - S / 2) * math.sin(ang) + (yy - S / 2) * math.cos(ang))[py, px]
+    mott = ndimage.zoom(fbm(32, 2.0, int(r.integers(1e6))), S / 32.0, order=1)[:S, :S][py, px]
+    shade = (0.82 + 0.3 * al) * (1 + 0.07 * side) * (0.88 + 0.24 * mott) * (1 - 0.15 * rl ** 2)
+    lc = np.broadcast_to(c, m.shape + (3,)) * shade[..., None]
+    lc = mixc(lc, c * 1.5 + 0.012, vein[py, px] * 0.45 * (al > 0.02))
+    stalk = (along[py, px] <= 0.02)
+    lc[stalk] = c * 0.8
+    ca[ys, xs] = mixc(ca[ys, xs], lc, m)
+    cm[ys, xs] = np.maximum(cm[ys, xs], m)
+    chh[ys, xs] = np.maximum(chh[ys, xs] * (1 - m), (0.5 + lh[py, px] * 0.5) * m)
+
+
+JOBS = {
+    "litter": make_litter, "mud": make_mud, "grass": make_grass, "road": make_road, "moss": make_moss,
+    "bark_furrowed": make_bark_furrowed, "bark_smooth": make_bark_smooth, "bark_fissured": make_bark_fissured,
+    "leaves": make_leaves,
+}
+
+if __name__ == "__main__":
+    for name, fn in JOBS.items():
+        if not ONLY or name in ONLY:
+            fn()

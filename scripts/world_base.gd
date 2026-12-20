@@ -108,8 +108,6 @@ func _far_col(x: float, z: float) -> Color:
 # --- trees and plants ----------------------------------------------------------------------
 
 func _trees() -> void:
-	var leaf := _leaf_mat(0.08, Color(0.16, 0.22, 0.05))
-	var bark := _bark_mat()
 	var variants := {0: [], 1: [], 2: [], 3: [], 4: [], 5: []}
 	var placed: Array = []
 	for i in 2600:
@@ -147,11 +145,10 @@ func _trees() -> void:
 		for t in variants[kind]:
 			xf.append(_xf(t[0], t[1], t[2], t[3], 0.15, false))
 		var vis := 170.0 if kind == 4 else 130.0
-		_scatter(parts[1], bark, xf, [], 30.0, vis, true)
-		_scatter(parts[0], leaf if kind != 5 else _leaf_mat(0.1, Color(0.25, 0.3, 0.15)), xf, [], 30.0, vis, true)
+		_scatter(parts[1], VegLib.bark_mat("tree%d" % kind), xf, [], 30.0, vis, true, parts[4])
+		_scatter(parts[0], VegLib.leaf_mat("tree%d" % kind), xf, _tree_tints(xf), 30.0, vis, true, parts[3])
 
 func _plants() -> void:
-	var leaf := _leaf_mat(0.05)
 	var bushes := {0: [], 1: [], 2: []}
 	var nettles: Array = []
 	var burdock: Array = []
@@ -182,8 +179,8 @@ func _plants() -> void:
 			burdock.append(_xf(x, z, rng.randf() * TAU, rng.randf_range(0.7, 1.1)))
 	for kind in bushes:
 		var parts := VegLib.bush(kind)
-		_scatter(parts[0], leaf, bushes[kind], [], 20.0, 90.0, true)
-		_scatter(parts[1], _bark_mat(), bushes[kind], [], 20.0, 60.0, false)
+		_scatter(parts[0], VegLib.leaf_mat("bush%d" % kind), bushes[kind], _tree_tints(bushes[kind]), 20.0, 90.0, true, parts[2], 28.0)
+		_scatter(parts[1], VegLib.bark_mat("bush%d" % kind), bushes[kind], [], 20.0, 60.0, false, parts[3], 28.0)
 	_scatter(VegLib.nettle(), _leaf_mat(0.04), nettles, [], 16.0, 45.0, false)
 	_scatter(VegLib.burdock(), _leaf_mat(0.035, Color(0.22, 0.3, 0.07)), burdock, [], 16.0, 55.0, true)
 
@@ -1293,11 +1290,10 @@ func _greenhouse(p: Vector3) -> void:
 	var lm := _lettuce_mesh()
 	for i in 8:
 		root.add_child(MeshLib.mi(lm, MeshLib.vc(0.6), Vector3(-0.6 + (i % 2) * 1.2, 0.02, -1.1 + (i / 2) * 0.7), Vector3(0, i, 0)))
-	var leaf := _leaf_mat(0.03)
 	var parts := VegLib.bush(0)
 	var tom := MeshLib.std(Color(0.8, 0.12, 0.06), 0.35)
 	for i in 3:
-		var bsh := MeshLib.mi(parts[0], leaf, Vector3(-0.1, 0, -1.0 + i), Vector3(0, i, 0))
+		var bsh := MeshLib.mi(parts[0], VegLib.leaf_mat("bush0"), Vector3(-0.1, 0, -1.0 + i), Vector3(0, i, 0))
 		bsh.scale = Vector3(0.5, 0.75, 0.5)
 		root.add_child(bsh)
 		root.add_child(MeshLib.cyl(0.01, 0.01, 1.3, _plank_mat(Color(0.55, 0.45, 0.3)), Vector3(-0.1, 0.65, -1.0 + i), Vector3.ZERO, 5))
