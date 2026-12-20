@@ -10,8 +10,10 @@ global uniform vec3 lamp_dir;
 
 instance uniform vec3 tint = vec3(1.0);
 instance uniform float highlight = 0.0;
+instance uniform float sense = 0.0;
 instance uniform float seed = 0.0;
-instance uniform float bands = 0.0;      // 1 = grove snail: yellow with bold dark bands
+instance uniform float bands = 0.0;      // colouring: 0 Roman, 1 grove snail (yellow, bold dark bands),
+                                         // 2 albino, 3 pond snail, 4 ramshorn, 5 glass snail, 6 golden
 
 varying vec3 world_pos;
 varying float obj_scale;
@@ -65,8 +67,46 @@ void fragment() {
 	coarse *= smoothstep(0.25, 0.8, noise1(g2 * 0.37 + seed * 7.0));
 	ridge *= 0.45 + 0.55 * noise1(g * 0.11 + seed);
 	float h = ridge * 0.5 + coarse * 0.65;
+	int kind = int(bands + 0.5);
 	vec3 col;
-	if (bands < 0.5) {
+	float rough_k = 1.0;
+	float metal = 0.0;
+	vec3 lip_col = vec3(0.82, 0.72, 0.64);
+	if (kind >= 2) {
+		if (kind == 2) {
+			// albino: creamy white, the bands only a ghost of themselves
+			col = vec3(0.86, 0.82, 0.72) * (0.92 + 0.12 * noise1(u * 95.0 + seed * 5.0));
+			col *= 0.9 + 0.1 * smoothstep(0.3, 0.0, abs(vv - 0.25));
+			lip_col = vec3(0.95, 0.9, 0.84);
+		} else if (kind == 3) {
+			// pond snail: thin horn-brown, fine growth lines, darker at the tip
+			col = mix(vec3(0.5, 0.38, 0.22), vec3(0.36, 0.26, 0.15), noise1(u * 60.0 + seed * 3.0));
+			col = mix(col, vec3(0.2, 0.14, 0.09), smoothstep(0.3, 0.0, u));
+			h *= 0.45;
+			lip_col = vec3(0.45, 0.33, 0.2);
+		} else if (kind == 4) {
+			// ramshorn: dark chestnut, glossy, with faint spiral lines
+			col = vec3(0.3, 0.16, 0.08) * (0.85 + 0.25 * noise1(u * 80.0 + seed));
+			col *= 0.94 + 0.08 * sin(vv * 60.0);
+			h *= 0.3;
+			rough_k = 0.6;
+			lip_col = vec3(0.24, 0.12, 0.06);
+		} else if (kind == 5) {
+			// glass snail: smooth, amber-green and see-through
+			col = mix(vec3(0.42, 0.46, 0.2), vec3(0.58, 0.44, 0.18), noise1(u * 20.0 + vv * 3.0 + seed));
+			h *= 0.12;
+			rough_k = 0.35;
+			lip_col = col * 1.1;
+		} else {
+			// golden: a legend among the pickers
+			col = mix(vec3(1.0, 0.74, 0.3), vec3(0.85, 0.52, 0.16), smoothstep(0.1, 0.4, abs(vv - 0.25)) * 0.6);
+			col *= 0.9 + 0.15 * noise1(u * 95.0 + seed * 5.0);
+			metal = 0.85;
+			rough_k = 0.55;
+			lip_col = vec3(1.0, 0.86, 0.5);
+		}
+		col *= 0.95 + 0.08 * ridge;
+	} else if (bands < 0.5) {
 		vec3 buff = vec3(0.6, 0.5, 0.36);
 		vec3 band = vec3(0.4, 0.28, 0.17);
 		float sb = 0.0;
@@ -104,17 +144,21 @@ void fragment() {
 		n = -n;
 	}
 	// the thickened lip: whitish with a faint pink flush (dark brown on a grove snail)
-	col = mix(col, bands > 0.5 ? vec3(0.1, 0.05, 0.03) : vec3(0.82, 0.72, 0.64), lipk);
+	col = mix(col, kind == 1 ? vec3(0.1, 0.05, 0.03) : lip_col, lipk);
 	h *= 1.0 - lipk;
 	// ridges seen edge-on would turn into dark stripes: flatten the bump at grazing angles
 	h *= mix(0.25, 1.0, smoothstep(0.15, 0.6, abs(dot(n, VIEW))));
 	NORMAL = bump(VERTEX, n, h * 0.0062 * obj_scale);
 	ALBEDO = col;
-	ROUGHNESS = mix(0.55, 0.36, ridge) - lipk * 0.1;
+	ROUGHNESS = (mix(0.55, 0.36, ridge) - lipk * 0.1) * rough_k;
+	METALLIC = metal;
+	if (kind == 5) {
+		BACKLIGHT = col * 0.6;
+	}
 	SPECULAR = 0.5;
 	CLEARCOAT = 0.22;
 	CLEARCOAT_ROUGHNESS = 0.32;
-	EMISSION = vec3(1.0, 0.85, 0.5) * highlight * 0.35;
+	EMISSION = vec3(1.0, 0.85, 0.5) * highlight * 0.35 + vec3(0.32, 0.95, 0.82) * sense * (0.5 + 0.15 * sin(TIME * 3.0));
 	// a wet shell flashes back at the headlamp: this is how pickers spot them at night
 	vec3 tl = world_pos - lamp_pos.xyz;
 	float dl = max(length(tl), 0.001);

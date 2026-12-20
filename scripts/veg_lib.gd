@@ -453,6 +453,156 @@ static func tree(kind: int) -> Array:
 	_cache[key] = out
 	return out
 
+# --- marsh plants ------------------------------------------------------------------------------
+
+## A clump of common reed in spring: last year's tall straw-coloured canes with grey-buff plumes,
+## and fresh green shoots coming up between them.
+static func reed_clump(variant := 0) -> ArrayMesh:
+	var key := "reed%d" % variant
+	if _cache.has(key):
+		return _cache[key]
+	var st := _st()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 300 + variant
+	var straw0 := Color(0.5, 0.42, 0.28)
+	var straw1 := Color(0.72, 0.62, 0.43)
+	for i in 11:
+		var a := rng.randf() * TAU
+		var d := sqrt(rng.randf()) * 0.32
+		var base := Vector3(cos(a) * d, -0.05, sin(a) * d)
+		var h := rng.randf_range(1.9, 2.75)
+		var lean := Vector3(rng.randf_range(-0.18, 0.18), 0, rng.randf_range(-0.18, 0.18)) + Vector3(cos(a), 0, sin(a)) * 0.12
+		var pts: Array = []
+		for k in 5:
+			var u := float(k) / 4.0
+			pts.append(base + Vector3(0, h * u, 0) + lean * u * u)
+		_tube(st, pts, 0.009, 0.005, straw0.lerp(straw1, rng.randf()), 3, true)
+		var top: Vector3 = pts[4]
+		# the plume: a few drooping feathery sprays
+		var pa := rng.randf() * TAU
+		for f in 2:
+			var fd := Vector3(cos(pa + f * 2.4), rng.randf_range(0.2, 0.7), sin(pa + f * 2.4)).normalized()
+			_leaf(st, top - Vector3(0, 0.04, 0), fd, rng.randf_range(0.2, 0.3), 0.035, 0.16, Color(0.46, 0.4, 0.36), Color(0.66, 0.6, 0.52), 2, 0.0, 0.0)
+		# one dry leaf flagging off the cane
+		var la := rng.randf() * TAU
+		var ly := h * rng.randf_range(0.35, 0.7)
+		_leaf(st, (pts[0] as Vector3).lerp(top, ly / h), Vector3(cos(la), 0.35, sin(la)), rng.randf_range(0.3, 0.42), 0.02, 0.2, straw0, straw1, 3, 0.0, 0.0)
+	# new green shoots
+	for i in 6:
+		var a := rng.randf() * TAU
+		var d := sqrt(rng.randf()) * 0.3
+		var base := Vector3(cos(a) * d, -0.05, sin(a) * d)
+		var h := rng.randf_range(0.5, 1.15)
+		_tube(st, [base, base + Vector3(0, h * 0.5, 0), base + Vector3(0.03, h, 0.02)], 0.007, 0.004, Color(0.22, 0.36, 0.12), 3, true)
+		for l in 2:
+			var la2 := a + l * PI + rng.randf_range(-0.5, 0.5)
+			_leaf(st, base + Vector3(0, h * (0.35 + 0.3 * l), 0), Vector3(cos(la2), 0.6, sin(la2)), rng.randf_range(0.3, 0.45), 0.022, 0.18,
+				Color(0.12, 0.26, 0.06), Color(0.3, 0.48, 0.15), 3, 0.0, 0.0)
+	var m := _done(st)
+	_cache[key] = m
+	return m
+
+## Reedmace: flat blue-green leaves standing straight up, and last year's brown spikes.
+static func cattail() -> ArrayMesh:
+	if _cache.has("cattail"):
+		return _cache.cattail
+	var st := _st()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 410
+	for i in 10:
+		var a := rng.randf() * TAU
+		var d := Vector3(cos(a) * 0.25, 1.0, sin(a) * 0.25).normalized()
+		_leaf(st, Vector3(cos(a) * 0.04, -0.05, sin(a) * 0.04), d, rng.randf_range(1.1, 1.65), 0.028, rng.randf_range(0.1, 0.35),
+			Color(0.14, 0.25, 0.12), Color(0.3, 0.42, 0.22), 5, 0.0, 0.0)
+	for i in 3:
+		var a := rng.randf() * TAU
+		var base := Vector3(cos(a) * 0.08, -0.05, sin(a) * 0.08)
+		var h := rng.randf_range(1.3, 1.7)
+		var top := base + Vector3(rng.randf_range(-0.05, 0.05), h, rng.randf_range(-0.05, 0.05))
+		_tube(st, [base, base.lerp(top, 0.5), top], 0.006, 0.004, Color(0.4, 0.42, 0.25), 4, true)
+		var spike := Color(0.32, 0.2, 0.11, 1.0)
+		_tube(st, [top, top + Vector3(0, 0.17, 0)], 0.017, 0.015, spike, 6, true)
+		_tube(st, [top + Vector3(0, 0.17, 0), top + Vector3(0, 0.27, 0)], 0.003, 0.0015, Color(0.38, 0.33, 0.22, 1.0), 3, true)
+	var m := _done(st)
+	_cache.cattail = m
+	return m
+
+## A sedge tussock: a knee-high mound of old pale leaves hanging down like a skirt, with fresh
+## green blades sticking up out of the top.
+static func tussock() -> ArrayMesh:
+	if _cache.has("tussock"):
+		return _cache.tussock
+	var st := _st()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 520
+	_ellipsoid(st, Vector3(0, 0.16, 0), Vector3(0.24, 0.3, 0.24), Color(0.26, 0.21, 0.14), 9)
+	var top := Vector3(0, 0.42, 0)
+	for i in 46:
+		var a := TAU * float(i) / 46.0 + rng.randf_range(-0.08, 0.08)
+		var out := Vector3(cos(a), 0, sin(a))
+		var side := out.cross(Vector3.UP).normalized()
+		var r0 := rng.randf_range(0.02, 0.12)
+		var reach := rng.randf_range(0.3, 0.46)
+		var col := Color(0.62, 0.54, 0.36).lerp(Color(0.48, 0.4, 0.26), rng.randf())
+		var prev_l := Vector3.ZERO
+		var prev_r := Vector3.ZERO
+		for k in 5:
+			var u := float(k) / 4.0
+			var p := top + out * (r0 + reach * u) + Vector3(0, 0.12 * u - 0.6 * u * u, 0)
+			var w := 0.022 * (1.0 - u * 0.8)
+			var l := p - side * w
+			var r := p + side * w
+			if k > 0:
+				var c0 := col
+				c0.a = 0.0
+				_quad(st, prev_l, prev_r, r, l, (out * 0.6 + Vector3.UP).normalized(), c0, c0, c0, c0)
+			prev_l = l
+			prev_r = r
+	for i in 26:
+		var a := rng.randf() * TAU
+		var out := Vector3(cos(a), 0, sin(a))
+		_blade(st, top + out * rng.randf_range(0.0, 0.1) - Vector3(0, 0.03, 0), out, rng.randf_range(0.3, 0.55), 0.012, rng.randf_range(0.08, 0.22),
+			Color(0.16, 0.3, 0.08), Color(0.38, 0.52, 0.18), 3)
+	var m := _done(st)
+	_cache.tussock = m
+	return m
+
+## Water-lily pads floating in a loose group, with one white flower.
+static func lily_pads(flower := true) -> ArrayMesh:
+	var key := "lily%d" % int(flower)
+	if _cache.has(key):
+		return _cache[key]
+	var st := _st()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 610 + int(flower)
+	for i in 7:
+		var a := rng.randf() * TAU
+		var d := rng.randf_range(0.0, 0.45)
+		var c := Vector3(cos(a) * d, 0.004 + i * 0.0006, sin(a) * d)
+		var r := rng.randf_range(0.09, 0.17)
+		var notch := rng.randf() * TAU
+		var col := Color(0.1, 0.22, 0.06).lerp(Color(0.22, 0.32, 0.1), rng.randf())
+		var seg := 14
+		for s in seg:
+			var t0 := notch + 0.32 + (TAU - 0.64) * float(s) / seg
+			var t1 := notch + 0.32 + (TAU - 0.64) * float(s + 1) / seg
+			var p0 := c + Vector3(cos(t0) * r, 0.006, sin(t0) * r)
+			var p1 := c + Vector3(cos(t1) * r, 0.006, sin(t1) * r)
+			_v(st, c + Vector3(0, 0.012, 0), Vector3.UP, col.lightened(0.1))
+			_v(st, p0, Vector3.UP, col)
+			_v(st, p1, Vector3.UP, col)
+	if flower:
+		var fc := Vector3(0.12, 0.02, -0.08)
+		for ring in 2:
+			for f in 8:
+				var a := TAU * f / 8.0 + ring * 0.4
+				var d := Vector3(cos(a), 0.5 + ring * 0.7, sin(a)).normalized()
+				_leaf(st, fc, d, 0.07 - ring * 0.015, 0.022, -0.01, Color(1.15, 1.15, 1.1), Color(1.25, 1.22, 1.15), 2, 0.0, 0.0, false)
+		_ellipsoid(st, fc + Vector3(0, 0.015, 0), Vector3(0.016, 0.01, 0.016), Color(1.2, 0.9, 0.2), 6)
+	var m := _done(st)
+	_cache[key] = m
+	return m
+
 ## Hops hanging off a branch: a few strands with leaves.
 static func vines() -> ArrayMesh:
 	if _cache.has("vines"):

@@ -5,11 +5,10 @@ extends Node3D
 
 enum Mode { MENU, LOBBY, PLAY, END }
 
-const LINEUP_POS := [Vector3(3.3, 0, 16.6), Vector3(4.5, 0, 16.0), Vector3(5.75, 0, 16.3), Vector3(6.9, 0, 16.9)]
-
 var mode := Mode.MENU
 var world: World
 var field: SnailField
+var shrooms: ShroomField
 var buyer: Buyer
 var player: Player
 var ui: UI
@@ -55,11 +54,20 @@ var _zoo_model: Node3D                  # --zoo=orbit: the turning snail
 var _art_lamps: Array = []
 var _frames := 0
 var _real_t := 0.0
+var _view := "team"                     # which of the world's menu camera views is shown
+var _cam_at := Vector3.ZERO
+var _switching := ""                    # the place being built right now
+var _starting := false                  # host: a night is being set up
+var _base_cache: World                  # the base, kept while the team is out
+var found: Array = []                   # host: rare snails found tonight [species, mm, seed, finder]
+var _rain_boost := Vector2(-1.0, 0.0)   # Esőhívás: night time it began, how long it pours
+var _lures := {}                        # Csalogató: peer -> night time it wears off
+var _sense_t := 0.0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_parse_args()
-	for k in ["auto", "host", "join", "shot", "screen", "autoplay", "trailer", "gear_show"]:
+	for k in ["auto", "host", "join", "shot", "screen", "autoplay", "trailer", "gear_show", "solo", "home"]:
 		if _args.has(k):
 			Game.no_save = true
 			Game.reset_game()
@@ -72,14 +80,41 @@ func _ready() -> void:
 		Game.lv.tool = clampi(int(g[1]) if g.size() > 1 else 0, 0, Gear.TOOLS.size() - 1)
 	if _args.has("money"):
 		Game.money = int(_args.money)
-	world = World.new()
+	if _args.has("home"):
+		# test runs: a base with everything bought and one of each rare snail
+		Game.no_save = true
+		Game.garden = {"bed": true, "barrel": true, "compost": true, "glass": true}
+		Game.tanks = 3
+		Game.aquarium = true
+		Game.lettuce = 23
+		Game.maps = ["szel", "erdo", "mocsar", "pince"]
+		Game.collection = []
+		for sp in [2, 3, 6, 7, 2, 4, 5, 4]:
+			var r: Array = Snail.RARE[sp]
+			Game.collection.append([sp, (float(r[3]) + float(r[4])) * 0.5, float(sp) * 3.1])
+	# the menu is at the base; test renders of the old menu scene start at the forest edge
+	var first := "bazis"
+	for k in ["gear_show", "zoo", "trailer", "auto", "host", "join", "pose"]:
+		if _args.has(k):
+			first = String(_args.get("map", "szel"))
+	if _args.has("world"):
+		first = String(_args.world)
+	world = Maps.make(first)
 	world.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(world)
 	world.build(2026)
+	if _args.has("map"):
+		Game.map = String(_args.map)
+		if not Game.maps.has(Game.map):
+			Game.maps.append(Game.map)
 	field = SnailField.new()
 	field.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(field)
 	field.setup(world)
+	shrooms = ShroomField.new()
+	shrooms.process_mode = Node.PROCESS_MODE_PAUSABLE
+	add_child(shrooms)
+	shrooms.setup(world)
 	buyer = Buyer.new()
 	buyer.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(buyer)
@@ -116,6 +151,10 @@ func _ready() -> void:
 	ui.next_night.connect(func():
 		if Net.is_host():
 			_host_start_night())
+	ui.go_base.connect(func():
+		if Net.is_host():
+			Net.to_all("base", null))
+	ui.base_view.connect(func(v): _view = v)
 	ui.buy.connect(func(id): Net.to_host("buy", id))
 	ui.look_changed.connect(_on_look_changed)
 	ui.screen_changed.connect(_on_screen)
@@ -144,7 +183,7 @@ func _ready() -> void:
 	var lobby_id := Net.pending_steam_join()
 	if lobby_id != 0:
 		Net.join_steam.call_deferred(lobby_id)
-	if _args.has("auto"):
+	if _args.has("auto") or _args.has("solo"):
 		Net.start_solo.call_deferred()
 	elif _args.has("host"):
 		Net.host.call_deferred()
@@ -166,6 +205,8 @@ func _parse_args() -> void:
 # --- menu, lobby and the character editor -----------------------------------------------------
 
 func _go_menu() -> void:
+	if world.map_id != "bazis" and _frames > 0 and not _args.has("gear_show") and not _args.has("zoo") and not _args.has("trailer"):
+		await _go_world("bazis")
 	if Net.mode != Net.Mode.NONE:
 		var was_client := Net.mode == Net.Mode.CLIENT
 		Net.leave()
@@ -184,6 +225,7 @@ func _go_menu() -> void:
 	Game.score_fade(1.0)
 	RenderingServer.global_shader_parameter_set("lamp_pos", Vector4(0, -100, 0, 0))
 	field.clear()
+	shrooms.clear()
 	_clear_hog()
 	world.clear_marks()
 	menu_cam.current = true
@@ -226,7 +268,7 @@ func _team_lineup() -> void:
 func _place_lineup() -> void:
 	for i in 4:
 		var r: CharRig = lineup[i]
-		var p: Vector3 = LINEUP_POS[i]
+		var p: Vector3 = world.lineup_pos[i] if i < world.lineup_pos.size() else world.spawn + Vector3(i, 0, 0)
 		r.position = Vector3(p.x, world.ground_y(p.x, p.z), p.z)
 		r.rotation.y = PI + [0.25, 0.08, -0.1, -0.28][i]
 		r.set_lamp(false)
@@ -250,7 +292,22 @@ func _on_screen(s: String) -> void:
 	_custom_cam = s == "custom"
 
 func _go_lobby() -> void:
+	if world.map_id != "bazis":
+		await _go_world("bazis")
 	mode = Mode.LOBBY
+	field.clear()
+	shrooms.clear()
+	_clear_hog()
+	world.clear_marks()
+	world.set_rain(0.18)
+	world.set_time(0.06)
+	_score_k = 1.0
+	Game.score_fade(1.0)
+	buyer.radio.stop()
+	RenderingServer.global_shader_parameter_set("lamp_pos", Vector4(0, -100, 0, 0))
+	_view = "team"
+	if _args.has("tab"):
+		ui.set_base_tab.call_deferred(String(_args.tab))
 	running = false
 	player.enabled = false
 	player.position = Vector3(0, -50, 0)
@@ -260,10 +317,68 @@ func _go_lobby() -> void:
 	ui.show_screen("lobby")
 	Game.play_music("menu")
 
+## Builds another place and throws the old one away (the base is kept for when the team is back).
+func _switch_world(id: String) -> void:
+	if world.map_id == id:
+		return
+	field.clear()
+	shrooms.clear()
+	_clear_hog()
+	for c in carts.values():
+		(c as Node).free()
+	carts.clear()
+	var old := world
+	remove_child(old)
+	if old.map_id == "bazis":
+		_base_cache = old
+	else:
+		old.free()
+	if id == "bazis" and _base_cache:
+		world = _base_cache
+		_base_cache = null
+		add_child(world)
+	else:
+		world = Maps.make(id)
+		world.process_mode = Node.PROCESS_MODE_PAUSABLE
+		add_child(world)
+		world.build(2026)
+	move_child(world, 0)
+	field.setup(world)
+	shrooms.setup(world)
+	buyer.free()
+	buyer = Buyer.new()
+	buyer.process_mode = Node.PROCESS_MODE_PAUSABLE
+	add_child(buyer)
+	buyer.build(world)
+	player.world = world
+	player.camera.attributes = world.cam_attr
+	menu_cam.attributes = world.cam_attr
+	for rp in remotes.values():
+		(rp as Node3D).position = world.spawn
+	_sync_carts()
+	_place_lineup()
+	_cam_t = 0.0
+	print("[world] ", id)
+
+## The same, with the loading card up while the place is built.
+func _go_world(id: String) -> void:
+	while _switching != "":
+		await get_tree().process_frame
+	if world.map_id == id:
+		return
+	_switching = id
+	ui.show_loading(Maps.title(id))
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if world.map_id != id:
+		_switch_world(id)
+	ui.hide_loading()
+	_switching = ""
+
 func _on_session(_is_host: bool) -> void:
 	if Net.is_online():
 		voice.start()
-	if Net.mode == Net.Mode.SOLO:
+	if Net.mode == Net.Mode.SOLO and _args.has("auto"):
 		_host_start_night()
 	else:
 		_go_lobby()
@@ -309,11 +424,21 @@ func _fresh_stats() -> Dictionary:
 	return {"kg": 0.0, "pay": 0, "late_cut": 0, "squashed": 0, "picked": 0, "giants": 0}
 
 func _host_start_night() -> void:
+	if _starting:
+		return
+	_starting = true
+	if not Game.maps.has(Game.map):
+		Game.map = "szel"
+	if world.map_id != Game.map:
+		Net.to_all("goto", Game.map)
+		await _go_world(Game.map)
+	_starting = false
 	if Game.season_over():
 		Game.season += 1
 		Game.night = 1
 		Game.season_kg = 0.0
 	var info := Game.night_info()
+	info["map"] = world.map_id
 	if _args.has("rain"):
 		info.rain = float(_args.rain)
 	var goal := Game.goal_for_night(Game.night, Net.players.size())
@@ -324,9 +449,11 @@ func _host_start_night() -> void:
 	if _args.has("k"):
 		d.t = float(_args.k) * float(d.len)
 	field.rng.seed = int(info.seed)
+	d["shrooms"] = shrooms.host_make(int(info.seed))
+	found.clear()
 	Net.to_all("night", d)
-	field.set_conditions(float(info.rain), Net.players.size(), 0.0)
-	field.near = [World.SPAWN]
+	field.set_conditions(maxf(float(info.rain), world.damp_min), Net.players.size(), 0.0)
+	field.near = [world.spawn]
 	field.gear_k = 1.0 + 0.12 * Gear.container_tier() + 0.15 * Gear.tool_tier()
 	_hog_at = float(d.len) * randf_range(0.12, 0.28)
 	if _args.has("hog"):
@@ -335,6 +462,12 @@ func _host_start_night() -> void:
 	Net.to_all("snail_add", add)
 
 func _begin_night(d: Dictionary) -> void:
+	var where := String(d.info.get("map", "szel"))
+	if world.map_id != where:
+		# the host's "goto" may still be on its way: build the place right here
+		ui.show_loading(Maps.title(where))
+		_switch_world(where)
+		ui.hide_loading()
 	night = d
 	if not Net.is_host():
 		Game.apply_progress(d.progress)
@@ -343,8 +476,16 @@ func _begin_night(d: Dictionary) -> void:
 	running = true
 	stats = d.get("stats", _fresh_stats())
 	field.clear()
+	shrooms.clear()
 	_clear_hog()
 	field.time = t
+	shrooms.load_list(d.get("shrooms", []))
+	_rain_boost = Vector2(-1.0, 0.0)
+	_lures.clear()
+	field.lure_pts = []
+	field.sense(Vector3.ZERO, 0.0, 0.0)
+	player.fx.clear()
+	player.fx_len.clear()
 	world.clear_marks()
 	world.set_season_night(Game.night)
 	get_tree().paused = false
@@ -354,7 +495,7 @@ func _begin_night(d: Dictionary) -> void:
 	var ids: Array = Net.players.keys()
 	ids.sort()
 	var idx := maxi(0, ids.find(Net.me()))
-	var start := World.SPAWN + Vector3(-1.2 + idx * 1.0, 0, 0.3 * (idx % 2))
+	var start := world.spawn + Vector3(-1.2 + idx * 1.0, 0, 0.3 * (idx % 2))
 	player.spawn_at(start, 0.15 - idx * 0.1)
 	player.set_bucket([])
 	player.set_lamp(false)
@@ -371,7 +512,7 @@ func _begin_night(d: Dictionary) -> void:
 	_sync_remotes()
 	ui.set_goal(d.goal)
 	ui.show_screen("play")
-	ui.show_intro(Game.date_text(), Game.t("season_n") % Game.season + "  ·  " + Game.t("night_of") % [Game.night, Game.nights_in_season()] + "  ·  " + Game.t("place"))
+	ui.show_intro(Game.date_text(), Game.t("season_n") % Game.season + "  ·  " + Game.t("night_of") % [Game.night, Game.nights_in_season()] + "  ·  " + Maps.title(world.map_id))
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	Game.play_music("night")
 	buyer.start_radio()
@@ -383,8 +524,11 @@ func _begin_night(d: Dictionary) -> void:
 	rain = _rain_at(t / length)
 	world.set_time(t / length)
 	world.set_rain(rain)
-	if Game.night <= 2 or not _hints_seen.has("hint_start"):
-		_show_hint("hint_start", 9.0)
+	var hk := "hint_start_" + world.map_id
+	if not Game.TXT.has(hk):
+		hk = "hint_start"
+	if Game.night <= 2 or not _hints_seen.has(hk):
+		_show_hint(hk, 9.0)
 
 ## Weather is worked out the same way on every machine from the night's settings.
 func _rain_at(k: float) -> float:
@@ -420,7 +564,7 @@ func _process(dt: float) -> void:
 		t = minf(t + dt, length)
 	var k := clampf(t / length, 0.0, 1.0)
 	world.set_time(k)
-	var r := _rain_at(k)
+	var r := clampf(_rain_at(k) + _rain_boost_k(), 0.0, 1.0)
 	if absf(r - rain) > 0.004:
 		rain = r
 		world.set_rain(rain)
@@ -434,12 +578,13 @@ func _process(dt: float) -> void:
 	RenderingServer.global_shader_parameter_set("lamp_pos", Vector4(lp.x, lp.y, lp.z, 1.0 if player.lamp_on and player.lamp.visible else 0.0))
 	RenderingServer.global_shader_parameter_set("lamp_dir", -player.lamp.global_basis.z.normalized())
 	# the score steps back when you walk up to the van and its radio
-	var dv := player.global_position.distance_to(World.SCALE_POS)
+	var dv := player.global_position.distance_to(world.scale_pos)
 	_score_k = move_toward(_score_k, clampf((dv - 5.0) / 9.0, 0.2, 1.0), dt * 0.7)
 	Game.score_fade(_score_k)
 	field.time = t
+	_mushrooms(dt)
 	if Net.is_host() and running:
-		field.set_conditions(rain, Net.players.size(), k)
+		field.set_conditions(maxf(rain, world.damp_min), Net.players.size(), k)
 		field.near = pos
 		var fwd: Array = [Vector3(-sin(player.yaw), 0, -cos(player.yaw))]
 		for rp in remotes.values():
@@ -449,6 +594,9 @@ func _process(dt: float) -> void:
 		var add := field.host_spawn(dt)
 		if add.size() > 0:
 			Net.to_all("snail_add", add)
+		var sh := shrooms.host_regrow(t)
+		if sh.size() > 0:
+			Net.to_all("shroom_add", sh)
 		_fix_t += dt
 		if _fix_t > 2.0:
 			_fix_t = 0.0
@@ -458,7 +606,7 @@ func _process(dt: float) -> void:
 			_clock_t = 0.0
 			Net.stream("clock", t)
 		_flash_cd -= dt
-		if rain > 0.7 and _flash_cd <= 0.0 and randf() < dt * 0.08:
+		if rain > 0.7 and world.outdoors and _flash_cd <= 0.0 and randf() < dt * 0.08:
 			_flash_cd = 14.0
 			Net.to_all("flash", randf_range(1.2, 3.8))
 		if t >= length:
@@ -472,7 +620,7 @@ func _process(dt: float) -> void:
 	if _team_t <= 0.0:
 		_team_t = 0.25
 		_update_team()
-		ui.set_weather(rain, field.snails.size())
+		ui.set_weather(rain if world.outdoors else -1.0, field.snails.size())
 	_hints(dt)
 	var gp := _goal_progress()
 	ui.update_goal(gp[0], gp[1], gp[2])
@@ -484,15 +632,42 @@ func _process(dt: float) -> void:
 	ui.update_hud(k, length - t, player, _hint)
 	ui.set_mic(voice.talking, voice.level)
 
+## Mushrooms grow with the rain; the ones eaten tonight keep doing their thing.
+func _mushrooms(dt: float) -> void:
+	shrooms.grow(dt, maxf(rain, world.damp_min))
+	var pts: Array = []
+	for id in _lures.keys():
+		if t > float(_lures[id]):
+			_lures.erase(id)
+		elif id == Net.me():
+			pts.append(player.global_position)
+		elif remotes.has(id):
+			pts.append((remotes[id] as Node3D).global_position)
+	field.lure_pts = pts
+	_sense_t -= dt
+	if _sense_t <= 0.0:
+		_sense_t = 0.2
+		field.sense(player.global_position, 18.0, 1.0 if player.fx.has("eye") else 0.0)
+
+## Esőhívás: how much harder it rains right now.
+func _rain_boost_k() -> float:
+	var u := t - _rain_boost.x
+	if _rain_boost.x < 0.0 or u < 0.0 or u > _rain_boost.y:
+		return 0.0
+	return 0.55 * smoothstep(0.0, 4.0, u) * (1.0 - smoothstep(_rain_boost.y - 6.0, _rain_boost.y, u))
+
 func _menu_camera(dt: float) -> void:
 	_cam_t += dt
 	if not _cam_override.is_empty():
 		menu_cam.look_at_from_position(_cam_override[0], _cam_override[1], Vector3.UP)
 		world.follow(menu_cam.global_position)
 		return
-	var gy := world.ground_y(4.5, 18.0)
-	var from := Vector3(3.2 + sin(_cam_t * 0.07) * 0.25, gy + 1.2, 21.1)
-	var at := Vector3(3.95, gy + 0.85, 16.2)   # aimed a little left so the lineup clears the menu text
+	var view: Array = world.cam_views.get(_view if mode == Mode.LOBBY else "team", world.cam_views.get("team", [Vector3(0, 1.2, 5), Vector3(0, 1, 0)]))
+	var from: Vector3 = view[0]
+	var at: Vector3 = view[1]
+	from.y += world.ground_y(from.x, from.z)
+	at.y += world.ground_y(at.x, at.z)
+	from.x += sin(_cam_t * 0.07) * 0.25
 	if _custom_cam:
 		var r: CharRig = lineup[0]
 		if mode == Mode.LOBBY:
@@ -503,7 +678,8 @@ func _menu_camera(dt: float) -> void:
 		from = rp + Vector3(0.95, 1.0, 2.1)
 		at = rp + Vector3(0.55, 0.78, 0)
 	menu_cam.global_position = menu_cam.global_position.lerp(from, minf(1.0, dt * 3.0)) if _cam_t > 0.1 else from
-	menu_cam.look_at(at, Vector3.UP)
+	_cam_at = _cam_at.lerp(at, minf(1.0, dt * 3.0)) if _cam_t > 0.1 else at
+	menu_cam.look_at(_cam_at, Vector3.UP)
 	world.follow(menu_cam.global_position)
 	_wave_t -= dt
 	if _wave_t <= 0.0:
@@ -578,13 +754,18 @@ func _host_end_night() -> void:
 	Game.best_kg = maxf(Game.best_kg, float(stats.kg))
 	Game.add_xp(int(float(stats.kg) * Game.XP_PER_KG) + (Game.XP_PER_GOAL if goal_done else 0))
 	var date := Game.date_text()
+	var home := Game.home_night(found, int(night.info.seed) + 17)
+	var found_list: Array = []
+	for f in found:
+		found_list.append([int(f[0]), float(f[1]), Net.player_name(int(f[3]))])
+	found.clear()
 	Game.night += 1
 	var season_end := Game.season_over()
 	var d := {
 		"date": date, "price": price, "kg": stats.kg, "pay": stats.pay,
 		"late_cut": stats.late_cut, "clean": clean, "goal_pay": goal_pay, "total": total,
 		"squashed": stats.squashed, "goal": night.goal, "goal_done": goal_done, "season_end": season_end,
-		"season_kg": Game.season_kg,
+		"season_kg": Game.season_kg, "map": world.map_id, "found": found_list, "home": home,
 	}
 	if season_end:
 		Game.season += 1
@@ -628,7 +809,7 @@ func _sync_remotes() -> void:
 			rp.process_mode = Node.PROCESS_MODE_PAUSABLE
 			add_child(rp)
 			rp.setup(id, String(info.name), info.look)
-			rp.position = World.SPAWN
+			rp.position = world.spawn
 			remotes[id] = rp
 		else:
 			(remotes[id] as RemotePlayer).set_look(String(info.name), info.look)
@@ -664,9 +845,9 @@ func _make_hog(p: Vector3) -> void:
 	hog.position = p
 
 func _hedgehog(dt: float, pickers: Array) -> void:
-	if Net.is_host() and running and hog == null and _hog_at >= 0.0 and t >= _hog_at:
+	if Net.is_host() and running and hog == null and _hog_at >= 0.0 and t >= _hog_at and world.hog_ok:
 		# out of the hedge somewhere nobody is standing
-		var best := World.SPAWN
+		var best := world.spawn
 		var rng := RandomNumberGenerator.new()
 		rng.seed = int(t * 1000.0)
 		for i in 24:
@@ -732,6 +913,53 @@ func _update_carts() -> void:
 			var k := (remotes[id] as RemotePlayer).fill_k
 			c.set_fill(k, 0 if k < 0.01 else clampi(int(ceil(k * c.shells.size())), 1, c.shells.size()))
 
+## Someone used a thing in the world. Only the host checks it is there and still unused.
+func _host_use(id: String, from: int) -> void:
+	var there := false
+	for it in world.interactables:
+		if String(it.id) == id:
+			there = true
+	if not there:
+		return
+	if id == "hatch":
+		Game.apply_buy("find:pince")
+		Net.to_all("used", [id, from])
+		Net.to_all("progress", Game.progress_state())
+	elif id.begins_with("sh:") and mode == Mode.PLAY and shrooms.can_eat(id):
+		shrooms.schedule_regrow(t)
+		Net.to_all("used", [id, from])
+
+func _used(id: String, from: int) -> void:
+	if id.begins_with("sh:"):
+		_ate(id, from)
+		return
+	world.use(id)
+	if id == "hatch":
+		ui.banner("lamp", Game.t("found_cellar_t"), Game.t("found_cellar_sub") % Net.player_name(from))
+		Game.play("chime", -2.0, 0.8)
+
+## Somebody ate a mushroom (every machine runs this when the host says so).
+func _ate(id: String, from: int) -> void:
+	var e := shrooms.eat(id)
+	if e.is_empty():
+		return
+	var k := String(e.k)
+	var secs := ShroomField.effect_secs(k, float(e.g))
+	Game.play_at("hog_munch", e.pos, world, -2.0, 1.4)
+	if k == "rain":
+		# the whole team gets the downpour
+		_rain_boost = Vector2(t, secs)
+		player.add_fx("rain", secs)
+		ui.banner("rain", Game.t("sh_rain"), Game.t("shd_rain") % [Net.player_name(from), int(secs)])
+		Game.play("thunder", -6.0, 0.9)
+	elif from == Net.me():
+		player.add_fx(k, secs)
+		ui.notify("sh_" + k, Game.t("sh_" + k), Game.t("shd_" + k) % int(secs))
+	if k == "lure":
+		_lures[from] = maxf(float(_lures.get(from, 0.0)), t) + secs
+	if from == Net.me():
+		_show_hint("hint_shroom", 9.0)
+
 ## Things the local player did.
 func _on_player(kind: String, data: Variant) -> void:
 	match kind:
@@ -748,6 +976,8 @@ func _on_player(kind: String, data: Variant) -> void:
 			_show_hint("hint_crouch", 7.0)
 		"sell":
 			Net.to_host("sell")
+		"use":
+			Net.to_host("use", data)
 		"note_full":
 			_show_hint("hint_full", 5.0, true)
 		"step":
@@ -760,10 +990,25 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 	match kind:
 		"night":
 			_begin_night(data)
+		"goto":
+			if not host and typeof(data) == TYPE_STRING:
+				_go_world(String(data))
+		"base":
+			_go_lobby()
+		"rare":
+			if typeof(data) == TYPE_ARRAY:
+				var who := Net.player_name(int(data[0]))
+				ui.banner("star", Game.t("rare_t") % Snail.species_name(int(data[1])), Game.t("rare_sub") % [who, Game.fmt_money(Snail.rare_value(int(data[1]), float(data[2])))])
+				Game.play("chime", -2.0, 1.2)
 		"snail_add":
 			for d in data:
 				if typeof(d) == TYPE_DICTIONARY:
 					field.add(d)
+		"shroom_add":
+			if typeof(data) == TYPE_ARRAY:
+				for d in data:
+					if typeof(d) == TYPE_DICTIONARY:
+						shrooms.add(d)
 		"snail_fix":
 			if not host and typeof(data) == TYPE_PACKED_FLOAT32_ARRAY:
 				field.apply_corrections(data)
@@ -787,6 +1032,7 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 				n["t"] = t
 				n["stats"] = stats
 				n["progress"] = Game.progress_state()
+				n["shrooms"] = shrooms.snapshot()
 				Net.to_peer(from, "sync", {"night": n, "snails": field.snapshot()})
 			elif host and mode == Mode.END:
 				Net.to_peer(from, "end", last_end)
@@ -820,8 +1066,10 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 				var s := field.get_snail(int(data.id))
 				if s and s.state == Snail.State.HELD and s.holder == from:
 					var p: Vector3 = data.pos
-					p.x = clampf(p.x, World.PLAY.position.x + 1, World.PLAY.end.x - 1)
-					p.z = clampf(p.z, World.PLAY.position.y + 1, World.DITCH_Z + 2.0)
+					p.x = clampf(p.x, world.play.position.x + 1, world.play.end.x - 1)
+					p.z = clampf(p.z, world.play.position.y + 1, minf(world.play.end.y - 1, world.field_back + 2.0))
+					if not world.snail_ok(p.x, p.z):
+						p = s.position
 					p.y = world.ground_y(p.x, p.z)
 					Net.to_all("back", [s.id, p, float(data.yaw)])
 		"squash":
@@ -836,8 +1084,14 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 		"sell":
 			if host:
 				_host_sell(from)
+		"use":
+			if host and mode == Mode.PLAY and typeof(data) == TYPE_STRING:
+				_host_use(String(data), from)
+		"used":
+			if typeof(data) == TYPE_ARRAY:
+				_used(String(data[0]), int(data[1]))
 		"buy":
-			if host and mode == Mode.END and Game.apply_buy(String(data)):
+			if host and (mode == Mode.END or mode == Mode.LOBBY) and Game.apply_buy(String(data), from == Net.me()):
 				Net.to_all("progress", Game.progress_state())
 		# everyone follows
 		"held":
@@ -902,7 +1156,7 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 			if not host:
 				Game.apply_progress(data.progress)
 			buyer.on_sold()
-			Game.play_at("scale", World.SCALE_POS + Vector3(0, 1.0, 0), self, 0.0)
+			Game.play_at("scale", world.scale_pos + Vector3(0, 1.0, 0), self, 0.0)
 			Game.play("coin", -6.0)
 			var who := Net.player_name(int(data.by))
 			ui.notify("coin", Game.t("n_sold_t"), Game.t("n_sold") % [who, Game.fmt_kg(float(data.kg)), Game.fmt_money(int(data.net))])
@@ -915,11 +1169,15 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 			if not host:
 				Game.apply_progress(data)
 			ui.fill_shop()
+			ui.refresh_lobby()
 			Game.play("coin", -4.0)
 
 func _host_keep(id: int, from: int) -> void:
 	var s := field.get_snail(id)
 	if s == null or s.state != Snail.State.HELD or s.holder != from:
+		return
+	if Snail.is_rare(s.species):
+		_host_found(s, from)
 		return
 	var b: Array = buckets.get(from, [])
 	var kg := 0.0
@@ -952,18 +1210,22 @@ func _host_rake(id: int, from: int) -> void:
 	var kg := 0.0
 	for e in b:
 		kg += Snail.weight_g(float(e[0]), int(e[1])) / 1000.0
-	var found: Array = []
+	var near: Array = []
 	for x in field.snails.values():
 		var sn := x as Snail
 		if sn.state != Snail.State.CRAWL:
 			continue
 		var d := Vector2(sn.position.x - s.position.x, sn.position.z - s.position.z).length()
 		if d <= Gear.sweep_r():
-			found.append([d, sn])
-	found.sort_custom(func(a, c): return float(a[0]) < float(c[0]))
+			near.append([d, sn])
+	near.sort_custom(func(a, c): return float(a[0]) < float(c[0]))
 	var got := 0
-	for f in found:
+	for f in near:
 		var sn := f[1] as Snail
+		if Snail.is_rare(sn.species):
+			_host_found(sn, from)
+			got += 1
+			continue
 		if kg + sn.weight() / 1000.0 > Gear.capacity() + 0.001:
 			break
 		kg += sn.weight() / 1000.0
@@ -980,6 +1242,15 @@ func _host_rake(id: int, from: int) -> void:
 		Net.to_peer(from, "raked", got)
 	else:
 		Net.to_peer(from, "pick_fail", id)
+	_send_stats()
+
+## A rare snail goes into a box of its own, not into the bucket: it goes home to the base.
+func _host_found(s: Snail, from: int) -> void:
+	found.append([s.species, snappedf(s.mm, 0.1), s.seed_v, from])
+	Net.to_all("gone", [s.id, "keep", from])
+	Net.to_all("rare", [from, s.species, s.mm])
+	Net.to_peer(from, "bucket", buckets.get(from, []))
+	stats.picked += 1
 	_send_stats()
 
 func _host_sell(from: int) -> void:
@@ -1016,6 +1287,8 @@ func _hints(dt: float) -> void:
 		_hint = ""
 	if world.night_factor() > 0.55 and not _dark:
 		_dark = true
+		if not world.outdoors:
+			return
 		if not player.lamp_on:
 			ui.notify("moon", Game.t("n_dark_t"), Game.t("n_dark"))
 			_show_hint("hint_lamp", 6.0)
@@ -1044,9 +1317,9 @@ func _ambience(dt: float) -> void:
 	var nf := world.night_factor()
 	var r := rain if mode == Mode.PLAY else 0.18
 	var targets := {
-		"rain_loop": linear_to_db(clampf(0.15 + r * 0.85, 0.001, 1.0)) - 6.0,
-		"frogs_loop": linear_to_db(clampf(nf * 0.7 + 0.05, 0.001, 1.0)) - 10.0,
-		"crickets_loop": linear_to_db(clampf((1.0 - nf) * 0.6 + 0.1, 0.001, 1.0)) - 14.0,
+		"rain_loop": linear_to_db(clampf((0.15 + r * 0.85) * float(world.amb.rain), 0.001, 1.0)) - 6.0,
+		"frogs_loop": linear_to_db(clampf((nf * 0.7 + 0.05) * float(world.amb.frogs), 0.001, 1.0)) - 10.0,
+		"crickets_loop": linear_to_db(clampf(((1.0 - nf) * 0.6 + 0.1) * float(world.amb.crickets), 0.001, 1.0)) - 14.0,
 	}
 	for n in _amb:
 		var p: AudioStreamPlayer = _amb[n]
@@ -1115,6 +1388,28 @@ func _test_hooks() -> void:
 		hits.sort_custom(func(a, b): return a[0] < b[0])
 		for h in hits.slice(0, 8):
 			print("[probe] %.1f m  %s  %s" % [h[0], h[1], h[2]])
+	if _args.has("shroom_row") and mode == Mode.PLAY and _frames == int(_args.shroom_row) and Net.is_host():
+		# test: one of each mushroom, full grown, in a row in front of the camera
+		shrooms.clear()
+		var f := Vector3(-sin(player.yaw), 0, -cos(player.yaw))
+		var rt := Vector3(cos(player.yaw), 0, -sin(player.yaw))
+		var arr: Array = []
+		for i in 4:
+			var p := player.position + f * float(_args.get("shroom_d", "1.25")) + rt * (float(i) - 1.5) * 0.42
+			arr.append({"id": 100 + i, "k": ShroomField.KINDS[i], "pos": p, "g": 1.0})
+		Net.to_all("shroom_add", arr)
+	if _args.has("fx") and mode == Mode.PLAY and _frames == 30:
+		player.add_fx(String(_args.fx), 40.0)
+	if _args.has("eat_test") and mode == Mode.PLAY and _frames == int(_args.eat_test):
+		var best := -1
+		for id in shrooms.items:
+			if float(shrooms.items[id].g) >= ShroomField.RIPE and (best < 0 or (shrooms.items[id].pos as Vector3).distance_to(player.position) < (shrooms.items[best].pos as Vector3).distance_to(player.position)):
+				best = int(id)
+		print("[shroom] %d out, eating %d" % [shrooms.items.size(), best])
+		if best >= 0:
+			Net.to_host("use", "sh:%d" % best)
+	if _args.has("eat_test") and mode == Mode.PLAY and _frames == int(_args.eat_test) + 30:
+		print("[shroom] %d out, fx %s, rain %.2f, lures %s" % [shrooms.items.size(), str(player.fx), rain, str(_lures)])
 	if _args.has("gear_show") and mode == Mode.MENU and _frames == 3:
 		_gear_show(String(_args.gear_show))
 	if _args.has("zoo") and mode == Mode.MENU and _frames == 3:

@@ -15,13 +15,19 @@ var _sacks: Node3D
 var _sack_n := 0
 
 func build(world: World) -> void:
-	var gy := world.ground_y(World.VAN_POS.x, World.VAN_POS.z)
 	position = Vector3(0, 0, 0)
-	_van(world)
+	if world.buyer_style == "none":
+		# the base: nobody buys here, but the radio is still there to be switched off
+		radio = AudioStreamPlayer3D.new()
+		add_child(radio)
+		return
+	var gy := world.ground_y(world.van_pos.x, world.van_pos.z)
+	if world.buyer_style == "van":
+		_van(world)
 	_table(world)
 	_light(world)
 	npc = CharRig.new()
-	var p := World.SCALE_POS + Vector3(0.1, 0, 0.95)
+	var p := world.scale_pos + Vector3(0.1, 0, 0.95)
 	npc.position = Vector3(p.x, world.ground_y(p.x, p.z), p.z)
 	npc.rotation.y = 0.0
 	add_child(npc)
@@ -52,7 +58,7 @@ func _mat(c: Color, rough := 0.6, metal := 0.0) -> StandardMaterial3D:
 
 func _van(world: World) -> void:
 	var van := Node3D.new()
-	var p := World.VAN_POS
+	var p := world.van_pos
 	van.position = Vector3(p.x, world.ground_y(p.x, p.z) + 0.02, p.z)
 	add_child(van)
 	var paint := _mat(Color(0.86, 0.84, 0.76), 0.45, 0.1)
@@ -123,7 +129,7 @@ func _van(world: World) -> void:
 	MeshLib.static_box(self, Vector3(4.7, 2.2, 2.0), van.position + Vector3(0.1, 1.1, 0))
 
 func _table(world: World) -> void:
-	var p := World.SCALE_POS
+	var p := world.scale_pos
 	var t := Node3D.new()
 	t.position = Vector3(p.x, world.ground_y(p.x, p.z), p.z)
 	add_child(t)
@@ -171,7 +177,7 @@ func _add_sack() -> void:
 	s.add_child(inner)
 
 func _light(world: World) -> void:
-	var p := World.SCALE_POS + Vector3(-1.4, 0, 0.6)
+	var p := world.scale_pos + Vector3(-1.4, 0, 0.6)
 	var stand := Node3D.new()
 	stand.position = Vector3(p.x, world.ground_y(p.x, p.z), p.z)
 	add_child(stand)
@@ -196,8 +202,8 @@ func _light(world: World) -> void:
 	stand.add_child(work_light)
 	# a small radio on the table playing quietly
 	radio = AudioStreamPlayer3D.new()
-	radio.position = World.SCALE_POS + Vector3(0.55, 0.85, 0.15)
-	radio.position.y += world.ground_y(World.SCALE_POS.x, World.SCALE_POS.z)
+	radio.position = world.scale_pos + Vector3(0.55, 0.85, 0.15)
+	radio.position.y += world.ground_y(world.scale_pos.x, world.scale_pos.z)
 	radio.unit_size = 2.0
 	radio.max_distance = 22.0
 	radio.volume_db = -14.0
@@ -218,17 +224,21 @@ func start_radio() -> void:
 
 ## How dark it is decides whether the lights are on.
 func set_night(n: float) -> void:
-	work_light.light_energy = lerpf(0.0, 4.5, clampf(n * 1.5, 0.0, 1.0))
+	if work_light:
+		work_light.light_energy = lerpf(0.0, 4.5, clampf(n * 1.5, 0.0, 1.0))
 
 func on_sold() -> void:
 	_weigh = 1.0
-	npc.play("wave", 0.15)
-	_add_sack()
+	if npc:
+		npc.play("wave", 0.15)
+		_add_sack()
 
 func _process(dt: float) -> void:
 	_t += dt
-	var on := fmod(_t, 1.1) < 0.18
-	beacon.light_energy = 2.5 if on else 0.0
-	(beacon_mesh.material_override as StandardMaterial3D).emission_energy_multiplier = 4.0 if on else 0.3
+	if beacon:
+		var on := fmod(_t, 1.1) < 0.18
+		beacon.light_energy = 2.5 if on else 0.0
+		(beacon_mesh.material_override as StandardMaterial3D).emission_energy_multiplier = 4.0 if on else 0.3
 	_weigh = maxf(0.0, _weigh - dt * 0.5)
-	scale_dial.rotation.z = -sin(_weigh * PI) * 2.2 - _weigh * 0.6
+	if scale_dial:
+		scale_dial.rotation.z = -sin(_weigh * PI) * 2.2 - _weigh * 0.6

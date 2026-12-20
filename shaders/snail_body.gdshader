@@ -9,6 +9,8 @@ instance uniform float seed = 0.0;
 instance uniform float retract = 0.0;   // 0 = out crawling, 1 = pulled into the shell
 instance uniform float crawl = 1.0;     // crawl animation strength
 instance uniform float highlight = 0.0;
+instance uniform float sense = 0.0;
+instance uniform vec3 skin_tint = vec3(1.0);   // albino, red-blooded ramshorn, golden ...
 
 varying float eye;
 varying float sole;
@@ -98,6 +100,7 @@ void fragment() {
 	col = mix(col, vec3(0.5, 0.44, 0.34) * (0.88 + 0.2 * fine + 0.1 * tub2), mantle);
 	col = mix(col, vec3(0.55, 0.5, 0.42), sole);
 	col = mix(col, vec3(0.22, 0.205, 0.19) * (0.9 + 0.2 * fine), tent);
+	col *= skin_tint;
 	col = mix(col, vec3(0.03, 0.03, 0.03), eye);
 	ALBEDO = col;
 	NORMAL = bump(VERTEX, NORMAL, h * 0.011 * obj_scale);
@@ -108,5 +111,5 @@ void fragment() {
 	CLEARCOAT_ROUGHNESS = 0.25;
 	// light shines through the thin parts
 	BACKLIGHT = vec3(0.16, 0.13, 0.1) * (0.5 + tent * 0.8);
-	EMISSION = vec3(1.0, 0.85, 0.5) * highlight * 0.2;
+	EMISSION = vec3(1.0, 0.85, 0.5) * highlight * 0.2 + vec3(0.32, 0.95, 0.82) * sense * 0.3;
 }

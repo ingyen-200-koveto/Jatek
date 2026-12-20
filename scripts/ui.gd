@@ -15,6 +15,8 @@ signal next_night
 signal buy(id: String)
 signal look_changed
 signal screen_changed(s: String)
+signal go_base
+signal base_view(v: String)
 
 const PANEL := Color(0.075, 0.085, 0.08, 0.93)
 const INK := Color(0.97, 0.95, 0.9)
@@ -32,7 +34,9 @@ const NOTE_COLORS := {
 	"snail": Color(0.95, 0.75, 0.5), "rain": Color(0.55, 0.75, 1.0), "people": Color(0.8, 0.85, 0.95),
 	"coin": Color(1.0, 0.82, 0.4), "bucket": Color(1.0, 0.6, 0.3), "moon": Color(0.75, 0.8, 1.0),
 	"hog": Color(0.85, 0.68, 0.48), "rake": Color(0.6, 0.85, 0.55),
+	"sh_eye": FX_COL, "sh_lure": FX_COL, "sh_feather": FX_COL, "sh_rain": FX_COL,
 }
+const FX_COL := Color(0.45, 0.9, 0.75)
 const UPGRADE_ICONS := {"bucket": "bucket", "lamp": "lamp", "boots": "boot", "coat": "coat"}
 
 var main_ref: Node
@@ -66,6 +70,9 @@ var weather_sub: Label
 var lvl_badge: HudIcon
 var lvl_name: Label
 var lvl_bar: ProgressBar
+var fx_card: PanelContainer
+var fx_box: VBoxContainer
+var _fx_rows := {}                 # mushroom kind -> [row, bar, seconds label]
 var lvl_xp: Label
 var team_box: VBoxContainer
 var notes_layer: Control
@@ -120,8 +127,15 @@ var _end_sub: Label
 var _shop_cash: Label
 var _shop_list: VBoxContainer
 var _end_next: Button
+var _end_base: Button
 var _end_wait: Label
 var _last_ticket := {}
+var _base_tab := "team"
+var _tab_btns := {}
+var _tab_box: VBoxContainer
+var _lobby_cash: Label
+var _loading: Control
+var _loading_lbl: Label
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -282,6 +296,7 @@ func _build() -> void:
 	_build_settings()
 	_build_pause()
 	_build_end()
+	_build_loading()
 	fade = ColorRect.new()
 	fade.color = Color(0.01, 0.015, 0.02, 0.0)
 	fade.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -551,6 +566,41 @@ func _build_cards() -> void:
 	lvl_xp = _label("", 16, body_font, MUTED)
 	lv.add_child(lvl_xp)
 	_refresh_level()
+	# mushrooms working on us right now
+	fx_card = _card(FX_COL)
+	col.add_child(fx_card)
+	fx_box = VBoxContainer.new()
+	fx_box.add_theme_constant_override("separation", 8)
+	fx_card.add_child(fx_box)
+	fx_card.visible = false
+
+func _update_fx(player: Player) -> void:
+	if fx_card == null:
+		return
+	fx_card.visible = not player.fx.is_empty()
+	for k in _fx_rows.keys():
+		if not player.fx.has(k):
+			(_fx_rows[k][0] as Node).queue_free()
+			_fx_rows.erase(k)
+	for k in player.fx:
+		if not _fx_rows.has(k):
+			var h := HBoxContainer.new()
+			h.add_theme_constant_override("separation", 12)
+			h.add_child(HudIcon.make("sh_" + k, 34))
+			var v := VBoxContainer.new()
+			v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			v.add_theme_constant_override("separation", 3)
+			h.add_child(v)
+			v.add_child(_label(Game.t("sh_" + k), 20, bold_font))
+			var b := _bar(FX_COL, 7)
+			v.add_child(b)
+			var s := _label("", 18, bold_font, MUTED)
+			h.add_child(s)
+			fx_box.add_child(h)
+			_fx_rows[k] = [h, b, s]
+		var row: Array = _fx_rows[k]
+		(row[1] as ProgressBar).value = float(player.fx[k]) / maxf(1.0, float(player.fx_len.get(k, 1.0)))
+		(row[2] as Label).text = "%d s" % int(ceil(float(player.fx[k])))
 
 func _build_banner() -> void:
 	var holder := CenterContainer.new()
@@ -623,7 +673,7 @@ func _build_menu() -> void:
 	ctl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	ctl.custom_minimum_size.x = 600
 	v.add_child(ctl)
-	var ver := _label("v0.4 · " + ("Steam" if Net.steam else "LAN/IP"), 14, body_font, Color(1, 1, 1, 0.35))
+	var ver := _label("v0.5 · " + ("Steam" if Net.steam else "LAN/IP"), 14, body_font, Color(1, 1, 1, 0.35))
 	ver.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	ver.offset_left = -300
 	ver.offset_right = -24
@@ -696,54 +746,156 @@ func join_error(reason: String) -> void:
 # --- lobby ---------------------------------------------------------------------------------
 
 func _build_lobby() -> void:
-	var sp := _side_panel()
+	var sp := _side_panel(700)
 	lobby_box = sp[0]
 	var v: VBoxContainer = sp[1]
-	_lobby_title = _label(Game.t("lobby"), 80, title_font)
+	v.alignment = BoxContainer.ALIGNMENT_BEGIN
+	v.offset_top = 56
+	v.offset_bottom = -40
+	v.add_theme_constant_override("separation", 10)
+	_lobby_title = _label(Game.t("base_title"), 70, title_font)
 	v.add_child(_lobby_title)
-	_lobby_info = _label("", 22, body_font, MUTED)
+	_lobby_info = _label("", 20, body_font, MUTED)
 	_lobby_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_lobby_info.custom_minimum_size.x = 600
+	_lobby_info.custom_minimum_size.x = 640
 	v.add_child(_lobby_info)
-	_lobby_addr = _label("", 30, bold_font, GOLD)
-	v.add_child(_lobby_addr)
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 18)
+	v.add_child(top)
+	_lobby_cash = _label("", 26, bold_font, GOLD)
+	top.add_child(_lobby_cash)
+	_lobby_addr = _label("", 24, bold_font, Color(0.8, 0.85, 1.0))
+	top.add_child(_lobby_addr)
 	_lobby_invite = _button(Game.t("invite"))
-	_lobby_invite.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_lobby_invite.custom_minimum_size = Vector2(200, 46)
 	_lobby_invite.pressed.connect(func(): invite.emit())
-	v.add_child(_lobby_invite)
-	var lp := PanelContainer.new()
-	lp.add_theme_stylebox_override("panel", _sb(Color(1, 1, 1, 0.05), 12, 18))
-	lp.custom_minimum_size.x = 560
-	lp.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	v.add_child(lp)
-	_lobby_list = VBoxContainer.new()
-	_lobby_list.add_theme_constant_override("separation", 8)
-	lp.add_child(_lobby_list)
+	top.add_child(_lobby_invite)
+	# tabs
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 6)
+	v.add_child(tabs)
+	_tab_btns.clear()
+	for id in ["team", "garden", "tanks", "shop"]:
+		var b := Button.new()
+		b.text = Game.t("tab_" + id)
+		b.custom_minimum_size = Vector2(150, 46)
+		b.add_theme_font_size_override("font_size", 21)
+		b.pressed.connect(func():
+			Game.play("click", -8.0)
+			set_base_tab(id))
+		tabs.add_child(b)
+		_tab_btns[id] = b
+	var sc := ScrollContainer.new()
+	sc.custom_minimum_size = Vector2(660, 560)
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	v.add_child(sc)
+	_tab_box = VBoxContainer.new()
+	_tab_box.add_theme_constant_override("separation", 8)
+	_tab_box.custom_minimum_size.x = 640
+	sc.add_child(_tab_box)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	v.add_child(row)
 	_lobby_start = _button("", true)
-	_lobby_start.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_lobby_start.custom_minimum_size = Vector2(380, 58)
 	_lobby_start.pressed.connect(func(): start_night.emit())
-	v.add_child(_lobby_start)
-	var c := _button(Game.t("customize"))
-	c.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	row.add_child(_lobby_start)
+	var c := _button(Game.t("customize_short"))
+	c.custom_minimum_size = Vector2(130, 58)
+	c.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	c.pressed.connect(func(): open_custom("lobby"))
-	v.add_child(c)
-	var l := _button(Game.t("leave"))
-	l.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	row.add_child(c)
+	var l := _button(Game.t("leave_short"))
+	l.custom_minimum_size = Vector2(120, 58)
+	l.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.pressed.connect(func(): leave.emit())
-	v.add_child(l)
+	row.add_child(l)
+
+func set_base_tab(id: String) -> void:
+	_base_tab = id
+	base_view.emit({"team": "team", "garden": "garden", "tanks": "caravan", "shop": "team"}[id])
+	refresh_lobby()
 
 func refresh_lobby() -> void:
-	if _lobby_list == null:
+	if _tab_box == null or not is_instance_valid(_tab_box):
 		return
 	var host := Net.is_host()
-	_lobby_info.text = Game.t("lobby_host_info") if host else Game.t("lobby_client")
-	_lobby_addr.text = ("%s : %d" % [Net.host_address(), Net.PORT]) if host and not Net.has_steam() else ""
+	if Net.mode == Net.Mode.SOLO:
+		_lobby_info.text = Game.t("base_solo")
+	else:
+		_lobby_info.text = Game.t("lobby_host_info") if host else Game.t("lobby_client")
+	_lobby_addr.text = ("%s : %d" % [Net.host_address(), Net.PORT]) if host and Net.mode != Net.Mode.SOLO and not Net.has_steam() else ""
 	_lobby_addr.visible = _lobby_addr.text != ""
-	_lobby_invite.visible = host and Net.has_steam()
+	_lobby_invite.visible = host and Net.has_steam() and Net.mode != Net.Mode.SOLO
+	_lobby_cash.text = Game.fmt_money(Game.money) + "   ·   " + Game.t("lettuce_n") % Game.lettuce
 	_lobby_start.visible = host
-	_lobby_start.text = Game.t("start_night") % Game.date_text()
-	for c in _lobby_list.get_children():
-		c.queue_free()
+	_lobby_start.text = Game.t("start_at") % [Maps.title(Game.map), Game.date_text()]
+	for id in _tab_btns:
+		var b: Button = _tab_btns[id]
+		var on: bool = id == _base_tab
+		b.add_theme_stylebox_override("normal", _sb(ACCENT if on else Color(1, 1, 1, 0.08), 10))
+		b.add_theme_stylebox_override("hover", _sb(ACCENT.lightened(0.1) if on else Color(1, 1, 1, 0.16), 10))
+	for ch in _tab_box.get_children():
+		ch.queue_free()
+	match _base_tab:
+		"team":
+			_tab_team()
+		"garden":
+			_tab_garden()
+		"tanks":
+			_tab_tanks()
+		"shop":
+			_fill_upgrades(_tab_box)
+
+func _row_panel() -> Array:
+	var bg := PanelContainer.new()
+	bg.add_theme_stylebox_override("panel", _sb(Color(1, 1, 1, 0.05), 12, 14))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	bg.add_child(row)
+	return [bg, row]
+
+## A row with an icon, a title, a line under it, and a button or a note on the right.
+func _info_row(icon: String, title: String, sub: String, btn_text: String, enabled: bool, cb: Callable, note := "", note_col := OK) -> PanelContainer:
+	var rp := _row_panel()
+	var row: HBoxContainer = rp[1]
+	if icon != "":
+		row.add_child(HudIcon.make(icon, 40, bold_font))
+	var info := VBoxContainer.new()
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info.add_theme_constant_override("separation", 0)
+	info.add_child(_label(title, 22, bold_font))
+	if sub != "":
+		var sl := _label(sub, 16, body_font, MUTED)
+		sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		sl.custom_minimum_size.x = 330
+		sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info.add_child(sl)
+	row.add_child(info)
+	if btn_text != "":
+		var b := _button(btn_text, enabled)
+		b.custom_minimum_size = Vector2(170, 48)
+		b.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.disabled = not enabled
+		b.add_theme_font_size_override("font_size", 19)
+		b.pressed.connect(cb)
+		row.add_child(b)
+	elif note != "":
+		var nl := _label(note, 19, bold_font, note_col)
+		nl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		nl.custom_minimum_size.x = 170
+		nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		row.add_child(nl)
+	return rp[0]
+
+func _tab_team() -> void:
+	var lp := PanelContainer.new()
+	lp.add_theme_stylebox_override("panel", _sb(Color(1, 1, 1, 0.05), 12, 16))
+	_tab_box.add_child(lp)
+	_lobby_list = VBoxContainer.new()
+	_lobby_list.add_theme_constant_override("separation", 6)
+	lp.add_child(_lobby_list)
 	var ids: Array = Net.players.keys()
 	ids.sort()
 	for id in ids:
@@ -752,17 +904,78 @@ func refresh_lobby() -> void:
 		var sw := Panel.new()
 		var look: Dictionary = Net.players[id].look
 		sw.add_theme_stylebox_override("panel", _sb(Color.html(String(look.get("top_color", "f2c230"))), 999, 0, 0))
-		sw.custom_minimum_size = Vector2(22, 22)
+		sw.custom_minimum_size = Vector2(20, 20)
 		sw.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(sw)
 		var n := Net.player_name(id)
-		if id == 1:
+		if id == 1 and Net.mode != Net.Mode.SOLO:
 			n += "  ·  " + Game.t("leader")
 		if id == Net.me():
 			n += "  (" + Game.t("you") + ")"
-		row.add_child(_label(n, 24, bold_font))
+		row.add_child(_label(n, 22, bold_font))
 		_lobby_list.add_child(row)
-	_lobby_list.add_child(_label(Game.t("players") % Net.players.size() + " / 4", 18, body_font, MUTED))
+	if Net.mode != Net.Mode.SOLO:
+		_lobby_list.add_child(_label(Game.t("players") % Net.players.size() + " / 4", 16, body_font, MUTED))
+	_tab_box.add_child(_label(Game.t("places"), 16, caps_font, MUTED))
+	var host := Net.is_host()
+	for id in Maps.LIST:
+		var open := Maps.unlocked(id)
+		var cost: int = Maps.COST[id]
+		if not open and cost < 0:
+			# a secret: only a hint where to look
+			_tab_box.add_child(_info_row("star", Game.t("map_secret"), Game.t("map_secret_d"), "", false, func(): pass))
+			continue
+		var btn := ""
+		var en := false
+		var cb := func(): pass
+		var note := ""
+		if open and id == Game.map:
+			note = Game.t("chosen")
+		elif open:
+			if host:
+				btn = Game.t("choose")
+				en = true
+				cb = func(): buy.emit("go:" + id)
+		else:
+			btn = Game.t("open_for") % Game.fmt_money(cost)
+			en = Game.money >= cost
+			cb = func(): buy.emit("map:" + id)
+		_tab_box.add_child(_info_row(Maps.ICON.get(id, "moon"), Maps.title(id), Maps.desc(id), btn, en, cb, note))
+
+func _tab_garden() -> void:
+	var head := _label(Game.t("garden_info") % [Game.lettuce, Game.lettuce_per_night(), Game.collection.size()], 18, body_font, MUTED)
+	head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	head.custom_minimum_size.x = 620
+	_tab_box.add_child(head)
+	for g in Game.GARDEN:
+		var id: String = g.id
+		var owned := Game.garden.has(id)
+		var cost := int(g.cost)
+		_tab_box.add_child(_info_row(["tree", "rain", "rake", "star"][Game.GARDEN.find(g)], Game.t("g_" + id), Game.t("g_" + id + "_d"),
+			"" if owned else Game.fmt_money(cost), not owned and Game.money >= cost, func(): buy.emit("garden:" + id), Game.t("owned")))
+
+func _tab_tanks() -> void:
+	var head := _label(Game.t("tanks_info") % [Game.kept_in(false), Game.slots(false), Game.kept_in(true), Game.slots(true)], 18, body_font, MUTED)
+	head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	head.custom_minimum_size.x = 620
+	_tab_box.add_child(head)
+	if Game.collection.is_empty():
+		var e := _label(Game.t("tanks_empty"), 18, body_font, Color(0.75, 0.95, 1.0))
+		e.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		e.custom_minimum_size.x = 620
+		_tab_box.add_child(e)
+	for i in Game.collection.size():
+		var e: Array = Game.collection[i]
+		var sp := int(e[0])
+		var v := Game.kept_value(sp, float(e[1]))
+		var where := Game.t("in_water") if Snail.lives_in_water(sp) else Game.t("on_land")
+		var idx := i
+		_tab_box.add_child(_info_row("snail", Snail.species_name(sp), "%d mm  ·  %s" % [int(round(float(e[1]))), where], Game.t("sell_for") % Game.fmt_money(v), true, func(): buy.emit("sell:%d" % idx)))
+	var tc := Game.tank_cost()
+	if tc >= 0:
+		_tab_box.add_child(_info_row("bucket", Game.t("new_tank"), Game.t("new_tank_d"), Game.fmt_money(tc), Game.money >= tc, func(): buy.emit("tank")))
+	if not Game.aquarium:
+		_tab_box.add_child(_info_row("rain", Game.t("new_aqua"), Game.t("new_aqua_d"), Game.fmt_money(Game.AQUARIUM_COST), Game.money >= Game.AQUARIUM_COST, func(): buy.emit("aquarium")))
 
 # --- character editor --------------------------------------------------------------------------
 
@@ -1073,6 +1286,11 @@ func _build_end() -> void:
 	_end_next.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_end_next.pressed.connect(func(): next_night.emit())
 	row.add_child(_end_next)
+	_end_base = _button(Game.t("to_base"))
+	_end_base.custom_minimum_size.x = 180
+	_end_base.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_end_base.pressed.connect(func(): go_base.emit())
+	row.add_child(_end_base)
 	_end_wait = _label(Game.t("wait_host"), 22, bold_font, GOLD)
 	_end_wait.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(_end_wait)
@@ -1102,7 +1320,7 @@ func show_end(d: Dictionary) -> void:
 	var head := _label(Game.t("ticket"), 30, caps_font, PAPER_INK)
 	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_ticket.add_child(head)
-	var sub := _label("%s  ·  %s" % [Game.t("place"), String(d.get("date", ""))], 18, body_font, Color(PAPER_INK, 0.7))
+	var sub := _label("%s  ·  %s" % [Maps.title(String(d.get("map", "szel"))), String(d.get("date", ""))], 18, body_font, Color(PAPER_INK, 0.7))
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_ticket.add_child(sub)
 	_ticket.add_child(_rule())
@@ -1119,6 +1337,26 @@ func show_end(d: Dictionary) -> void:
 	_ticket.add_child(_gap(6))
 	var sq := _label(Game.t("t_squashed") % int(d.squashed), 18, body_font, Color(PAPER_INK, 0.75))
 	_ticket.add_child(sq)
+	# rare finds go home to the base; the garden grows; the kept snails may have young
+	var found: Array = d.get("found", [])
+	var home: Dictionary = d.get("home", {})
+	for f in found:
+		var fl := _label(Game.t("t_found") % [Snail.species_name(int(f[0])), String(f[2])], 18, bold_font, Color(0.1, 0.32, 0.42))
+		_ticket.add_child(fl)
+	if int(home.get("sold_pay", 0)) > 0:
+		_ticket_line(Game.t("t_rare_sold") % (home.sold as Array).size(), "+" + Game.fmt_money(int(home.sold_pay)), false, Color(0.1, 0.42, 0.16))
+	var hl: Array = []
+	if int(home.get("harvest", 0)) > 0:
+		hl.append(Game.t("t_harvest") % int(home.harvest))
+	if (home.get("born", []) as Array).size() > 0:
+		hl.append(Game.t("t_born") % (home.born as Array).size())
+	if int(home.get("hungry", 0)) > 0:
+		hl.append(Game.t("t_hungry") % int(home.hungry))
+	if not hl.is_empty():
+		var hlab := _label("  ·  ".join(hl), 17, body_font, Color(PAPER_INK, 0.75))
+		hlab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		hlab.custom_minimum_size.x = 480
+		_ticket.add_child(hlab)
 	# a rubber stamp, slightly crooked (containers straighten their children, so it sits in a plain holder)
 	var holder := Control.new()
 	holder.custom_minimum_size = Vector2(0, 96)
@@ -1152,11 +1390,41 @@ func show_end(d: Dictionary) -> void:
 	var next_label := Game.t("next_season") % Game.season if season_end else Game.t("next_night") % Game.date_text()
 	_end_next.text = next_label
 	_end_next.visible = Net.is_host()
+	_end_base.visible = Net.is_host()
 	_end_wait.visible = not Net.is_host()
 	fill_shop()
 	show_screen("end")
 	if Net.is_host():
 		_end_next.grab_focus()
+
+func _build_loading() -> void:
+	_loading = ColorRect.new()
+	(_loading as ColorRect).color = Color(0.02, 0.025, 0.03, 1.0)
+	_loading.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_loading.visible = false
+	root.add_child(_loading)
+	var c := CenterContainer.new()
+	c.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_loading.add_child(c)
+	var v := VBoxContainer.new()
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", 10)
+	c.add_child(v)
+	_loading_lbl = _label("", 64, title_font, Color(1.0, 0.93, 0.8))
+	_loading_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(_loading_lbl)
+	var sub := _label(Game.t("loading"), 22, body_font, MUTED)
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(sub)
+
+func show_loading(title: String) -> void:
+	if _loading:
+		_loading_lbl.text = title
+		_loading.visible = true
+
+func hide_loading() -> void:
+	if _loading:
+		_loading.visible = false
 
 func _rule() -> Control:
 	var r := ColorRect.new()
@@ -1170,6 +1438,9 @@ func fill_shop() -> void:
 	_shop_cash.text = Game.t("cash") % Game.fmt_money(Game.money)
 	for c in _shop_list.get_children():
 		c.queue_free()
+	_fill_upgrades(_shop_list)
+
+func _fill_upgrades(list: VBoxContainer) -> void:
 	for u in Game.UPGRADES:
 		var id: String = u.id
 		var l: int = Game.lv[id]
@@ -1200,7 +1471,7 @@ func fill_shop() -> void:
 		b.disabled = cost < 0 or Game.money < cost
 		b.pressed.connect(func(): buy.emit(id))
 		row.add_child(b)
-		_shop_list.add_child(bg)
+		list.add_child(bg)
 
 # --- screens -----------------------------------------------------------------------------------
 
@@ -1224,7 +1495,7 @@ func show_screen(s: String) -> void:
 			_join_status.text = ""
 			_ip_edit.grab_focus.call_deferred()
 		"lobby":
-			refresh_lobby()
+			set_base_tab(_base_tab)
 		"pause":
 			var hint := pause_box.find_child("OnlineHint", true, false)
 			if hint:
@@ -1239,6 +1510,8 @@ func _refresh_money() -> void:
 		money_lbl.text = Game.fmt_money(Game.money)
 	if end_box and end_box.visible:
 		fill_shop()
+	if lobby_box and lobby_box.visible:
+		refresh_lobby()
 
 ## Called every frame while playing.
 func update_hud(k: float, time_left: float, player: Player, hint: String) -> void:
@@ -1266,19 +1539,24 @@ func update_hud(k: float, time_left: float, player: Player, hint: String) -> voi
 	insp_box.visible = player.inspecting()
 	if player.inspecting():
 		var d := player.held
-		var grove := int(d.sp) == Snail.Species.GROVE
-		insp_species.text = Game.t("species_grove") if grove else Game.t("species_ok")
-		insp_species.add_theme_color_override("font_color", GOLD)
-		insp_size.text = Game.t("inspect_weight") % int(round(Snail.weight_g(float(d.mm), int(d.sp))))
-		if float(d.mm) >= Game.GIANT_MM and not grove:
-			insp_size.text += "  ·  " + Game.t("giant")
+		var sp := int(d.sp)
+		insp_species.text = Snail.species_name(sp)
+		if Snail.is_rare(sp):
+			insp_species.add_theme_color_override("font_color", Color(0.75, 0.95, 1.0))
+			insp_size.text = Game.t("inspect_rare") % Game.fmt_money(Snail.rare_value(sp, float(d.mm)))
+		else:
+			insp_species.add_theme_color_override("font_color", GOLD)
+			insp_size.text = Game.t("inspect_weight") % int(round(Snail.weight_g(float(d.mm), sp)))
+			if float(d.mm) >= Game.GIANT_MM and sp == Snail.Species.ROMAN:
+				insp_size.text += "  ·  " + Game.t("giant")
 	_update_van_mark(player)
+	_update_fx(player)
 
 func _update_van_mark(player: Player) -> void:
 	if cam == null:
 		van_mark.visible = false
 		return
-	var p := World.SCALE_POS + Vector3(0, 2.2, 0)
+	var p := player.world.scale_pos + Vector3(0, 2.2, 0)
 	p.y += player.world.ground_y(p.x, p.z)
 	var dist := player.global_position.distance_to(p)
 	if dist < 9.0 or cam.is_position_behind(p):
@@ -1297,7 +1575,9 @@ func set_weather(rain: float, snails: int) -> void:
 	if weather_lbl == null:
 		return
 	var w := "w_after"
-	if rain > 0.75:
+	if rain < 0.0:
+		w = "w_damp"      # underground: no weather, just the damp
+	elif rain > 0.75:
 		w = "w_pour"
 	elif rain > 0.45:
 		w = "w_rain"

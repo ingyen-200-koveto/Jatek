@@ -33,15 +33,16 @@ Méretek a Steamworks leírása szerint:
 2) RÖVID LEÍRÁS (max. 300 karakter)
 -----------------------------------
 HU:
-Esős tavaszi éjszaka, fejlámpa, vödör, sáros rét. Szedj éti csigát egyedül
-vagy legfeljebb 3 barátoddal, ne lépj rájuk, előzd meg a sünit, és add el a
-zsákmányt a furgonnál. Egyre nagyobb vödör, egyre több pénz. Közelségi hangchattel.
+Esős tavaszi éjszaka, fejlámpa, vödör, sár. Szedj éti csigát egyedül vagy
+3 barátoddal erdőszélen, öreg bükkösben, nádasban – vagy egy titkos pincében.
+Ne lépj rájuk, egyél esőben nőtt különös gombát, a ritkákat pedig vidd haza a
+lakókocsiba.
 
 EN:
-A rainy spring night, a headlamp, a bucket and a muddy meadow. Pick Roman
-snails alone or with up to 3 friends, don't step on them, beat the hedgehog to
-them and sell your haul at the van. Bigger buckets, more money. With proximity
-voice chat.
+A rainy spring night, a headlamp, a bucket and mud. Pick snails alone or with
+up to 3 friends at the forest edge, in an old beech wood, a reed marsh – or a
+secret cellar. Mind your step, eat odd mushrooms that grow in the rain, and
+take the rare ones home to your caravan.
 
 
 3) HOSSZÚ LEÍRÁS (About This Game)
@@ -62,6 +63,13 @@ falu melletti erdőszélen, és a fejlámpa fényében keresed a nagy, barna há
   szedsz – és egyre több a pénz.
 • A süni is éhes – ő is csigára vadászik, és ha túl közel mész,
   összegömbölyödik.
+• Négy helyszín: erdőszél, öreg bükkös patakkal és romos erdészházzal,
+  ködös nádas pallóúttal és madárlessel – és egy titkos pince, amit nektek
+  kell megtalálni.
+• Esőben nőnek a gombák: négyféle, mind másra jó – világító csigák,
+  csalogatás, pihekönnyű lépés, esőhívás. (A játék gombái kitaláltak!)
+• Saját csigabázis fejleszthető kerttel, és egy lakókocsi terráriumokkal és
+  akváriummal: a ritka csigákat megtarthatod, vagy eladhatod egy gyűjtőnek.
 • Időjárás, éjszakai feladatok, szezonok, saját karakter sok ruhával és
   kiegészítővel.
 
@@ -81,6 +89,14 @@ in the beam of your headlamp.
   with tongs, a snail scoop or a snail rake – and earn more and more.
 • The hedgehog is hungry too – it hunts snails as well and rolls into a ball
   if you get too close.
+• Four places: the forest edge, an old beech wood with a stream and a ruined
+  forester's house, a misty reed marsh with a boardwalk and a bird hide – and
+  a secret cellar you have to find yourselves.
+• Mushrooms grow in the rain: four kinds, each good for something different –
+  glowing snails, a lure, featherlight steps, calling the rain. (The mushrooms
+  are made up!)
+• Your own snail base with a garden to upgrade, and a caravan with terrariums
+  and an aquarium: keep the rare snails you find, or sell them to a collector.
 • Weather, nightly goals, seasons and your own character with lots of clothes
   and accessories.
 
@@ -88,7 +104,8 @@ in the beam of your headlamp.
 4) JAVASOLT CÍMKÉK (Tags)
 -------------------------
 Simulation, Co-op, Online Co-Op, Multiplayer, Casual, Cute, Funny, Relaxing,
-Cozy, Nature, Atmospheric, First-Person, Stylized, 3D, Indie
+Cozy, Nature, Atmospheric, First-Person, Stylized, 3D, Indie, Exploration,
+Collectathon
 
 
 5) FONTOS A FELTÖLTÉS ELŐTT

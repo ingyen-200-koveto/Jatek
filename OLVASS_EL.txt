@@ -1,4 +1,4 @@
-CSIGASZEDŐ – teszt verzió 0.4
+CSIGASZEDŐ – teszt verzió 0.5
 ==============================
 
 Indítás: Csigaszedo.exe (Windows 10/11, 64 bit). Nem kell telepíteni.
@@ -7,9 +7,9 @@ Ha a Windows SmartScreen szól: "További információ" -> "Futtatás mindenkép
 
 MIRŐL SZÓL
 ----------
-Tavaszi eső után, alkonytól éjjel egyig csigát szedtek az erdőszélen egy falu
-mellett, egyedül vagy max. 4 fős csapatban. Minden csiga mehet a vödörbe, és
-az út mellett álló furgonnál a felvásárló súly szerint fizet érte.
+Tavaszi eső után, alkonytól éjjel egyig csigát szedtek fejlámpával, egyedül
+vagy max. 4 fős csapatban. Minden csiga mehet a vödörbe, és a felvásárló súly
+szerint fizet érte. Két éjszaka között hazamentek a saját csigabázisotokra.
 
  * Minél több és nagyobb csiga, annál több a pénz.
  * Vigyázz, hova lépsz: a rálépett csiga elvész, és a feladatot is elrontja.
@@ -18,7 +18,8 @@ IRÁNYÍTÁS
 ---------
  WASD / bal kar ............ séta
  egér / jobb kar ........... nézelődés
- E / bal klikk / A ......... csiga felvétele, leadás a furgonnál
+ E / bal klikk / A ......... csiga felvétele, gomba megevése, ajtó/csapóajtó
+                             nyitása, a vödör leadása a felvásárlónál
  F / Y ..................... fejlámpa
  Ctrl / C / bal kar nyomás . óvatos lépés (így nem lépsz rá csigára)
  Shift / LB ................ futás (a csigák behúzódnak, többet tapossz el)
@@ -45,6 +46,42 @@ HANGCHAT (KÖZELSÉGI)
  * Bal lent egy kis zöld mikrofon jelzi, ha a hangod megy; jobb lent a
    csapatlistában hangszóró jelzi, ki beszél.
  * Steamen a Steam saját hangrendszerével megy (jobb minőség, kevesebb adat).
+
+HELYSZÍNEK
+----------
+A házigazda választja ki, hova mentek. Az új helyeket a csapat pénzéből
+lehet megvenni, egyet pedig meg kell találni.
+ * Bükkös-dűlő, erdőszél: a falu melletti kaszáló, innen indultok.
+ * Öreg bükkös (6 000 Ft): hatalmas bükkök, patak hídon át, mohás rönkök és
+   egy romos erdészház. Sötétebb, de több a csiga, és csigakirály is akad.
+ * Nádas-mocsár (14 000 Ft): pallóút a nád között egy madárlesig, köd,
+   békakoncert. A palló mellett a víz lelassít; a tocsogók szélén vízi
+   ritkaságok élnek.
+ * Titkos pince: az öreg bükkösben, az erdészház romjai között keressétek
+   a csapóajtót! Boltíves folyosók, régi borospince, krumplis pince, forrás
+   és egy barlang. Nincs eső, nincs hold, csak a fejlámpád.
+Minden helyen vannak mély sárfoltok is: ott beragad a csizma.
+
+GOMBÁK
+------
+Éjjel négyféle gomba bújik elő, és esőben nőnek. Ha már nagyra nőtt, megeheted
+(E), és rövid ideig különleges erőd lesz (bal oldalt látod, meddig tart):
+ * Csigaszem: a közeli csigák halványan világítanak, a fűben is.
+ * Csalogató: előbújnak körülötted a csigák, és feléd másznak.
+ * Pihelépés: nem taposol el csigát, és nem bújnak el előled.
+ * Esőhívás: mindenkinek zuhogni kezd, és több csiga jön elő (csak a
+   szabadban terem).
+A játék gombái kitaláltak. A valóságban soha ne egyél olyan gombát, amit
+szakértő nem ismert fel biztosan!
+
+CSIGABÁZIS
+----------
+ * Kert: veteményes ágyás, esővízgyűjtő hordó, komposztáló, üvegház. A
+   saláta a tartott csigák eledele, a jóllakott párokból kicsinyek kelnek.
+ * Lakókocsi: a ritka csigák (albínó, csigakirály, vízi fajok, pincei
+   üvegcsiga, aranycsiga) nem a vödörbe kerülnek, hanem haza, a lakókocsi
+   terráriumaiba és akváriumába. Megtarthatod őket, vagy eladhatod egy
+   gyűjtőnek.
 
 FEJLESZTÉSEK
 ------------

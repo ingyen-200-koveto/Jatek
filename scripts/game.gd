@@ -6,6 +6,7 @@ signal settings_changed
 signal xp_changed
 signal level_up(level: int)
 signal gear_changed
+signal base_changed
 
 const SAVE_PATH := "user://save.json"
 const SETTINGS_PATH := "user://settings.json"
@@ -16,6 +17,7 @@ const CLOCK_END := 25.0               # ... to 01:00
 const GIANT_MM := 40.0
 const SPEED := [3.5, 4.1, 4.8]                        # boots, m/s
 const MUD_SLOW := [0.55, 0.72, 0.86]                  # speed kept in mud
+const DEEP_MUD := [0.36, 0.5, 0.64]                   # speed kept in the middle of a deep mud patch
 const LAMP := [[2.8, 30.0, 15.0], [3.8, 36.0, 20.0], [5.0, 42.0, 26.0]]   # energy, angle, reach
 const COAT := [0.0, 40.0, 80.0]                        # extra seconds
 const UPGRADES := [
@@ -25,6 +27,17 @@ const UPGRADES := [
 	{"id": "boots", "cost": [1500, 5200]},
 	{"id": "coat", "cost": [3000, 9000]},
 ]
+## The garden at the base: bought once each, and they show up in the yard.
+const GARDEN := [
+	{"id": "bed", "cost": 3000},         # lettuce bed: +4 heads a night
+	{"id": "barrel", "cost": 5000},      # rain barrel: +3 heads a night
+	{"id": "compost", "cost": 8000},     # compost heap: kept snails fetch a quarter more
+	{"id": "glass", "cost": 16000},      # greenhouse: +6 heads, twice the young
+]
+const LETTUCE := {"bed": 4, "barrel": 3, "glass": 6}
+const TANK_COST := [4000, 9000]        # the second and the third terrarium
+const AQUARIUM_COST := 6000
+const TANK_SLOTS := 4
 const BASE_PRICE := 2400              # Ft per kg of snails
 const CLEAN_BONUS := 0.12
 const LEVEL_BONUS := 0.03
@@ -49,6 +62,14 @@ var settings := {
 }
 
 var no_save := false              # test runs never touch the player's save
+# places, the base and the collection
+var maps: Array = ["szel"]         # places the team can go
+var map := "szel"                  # where the next night is
+var garden := {}                   # garden upgrades: id -> true
+var lettuce := 0                   # heads of lettuce in the shed
+var collection: Array = []         # snails kept at the base: [species, mm, seed]
+var tanks := 1                     # terrariums on the shelf
+var aquarium := false
 var _sounds := {}
 var _pool: Array[AudioStreamPlayer] = []
 var _music: Array[AudioStreamPlayer] = []
@@ -118,6 +139,9 @@ const TXT := {
 	"species_ok": ["Éti csiga (Helix pomatia)", "Roman snail (Helix pomatia)"],
 	"giant": ["Óriás!", "A giant!"],
 	"hint_start": ["Keresd a csigákat a fűben, a csalánban és az erdőszélen.", "Look for snails in the grass, the nettles and along the forest edge."],
+	"hint_start_erdo": ["A fák alatt sötétebb van. Nézz be a rönkök és kövek mellé, a patakpartra, és az erdészház romjainak falára.", "It's darker under the trees. Look beside the logs and stones, along the stream and on the walls of the old forester's house."],
+	"hint_start_mocsar": ["Maradj a pallón, ahol lehet: a tocsogó lelassít. A vízparton keresd a vízi csigákat.", "Keep to the boardwalk where you can: the water slows you down. Look for water snails at the pool edges."],
+	"hint_start_pince": ["Itt nincs eső és nincs hold: csak a fejlámpád. A nyirkos falak tövében keresd őket.", "No rain and no moon down here: only your headlamp. Look along the foot of the damp walls."],
 	"hint_lamp": ["Sötétedik – [F] fejlámpa", "It's getting dark – [F] headlamp"],
 	"hint_crouch": ["[Ctrl] Óvatos lépés: így nem taposol rá semmire.", "[Ctrl] Careful steps: you won't tread on anything."],
 	"hint_full": ["Tele a vödör! Vidd a felvásárló kocsijához.", "Bucket full! Take it to the buyer's van."],
@@ -220,6 +244,7 @@ const TXT := {
 	"w_rain": ["Esik", "Rain"],
 	"w_pour": ["Zuhog", "Pouring"],
 	"w_after": ["Eső után", "After rain"],
+	"w_damp": ["Nyirkos pince", "Damp cellar"],
 	"snails_few": ["kevés csiga", "few snails"],
 	"snails_some": ["sok csiga", "lots of snails"],
 	"snails_many": ["csigaözön", "snails everywhere"],
@@ -236,6 +261,80 @@ const TXT := {
 	"van_phone": ["Napi áron · készpénzzel", "Daily prices · cash paid"],
 	"t_late": ["Késve leadva (−30%)", "Handed in late (−30%)"],
 	"players": ["%d játékos", "%d players"],
+	# the base, places and the collection
+	"base_title": ["Csigabázis", "Snail base"],
+	"base_solo": ["Innen indul minden este. Válaszd ki a helyszínt, nézz rá a kertre és a terráriumokra, aztán irány a sötét!", "Every evening starts here. Pick the place, look after the garden and the tanks, then out into the dark!"],
+	"tab_team": ["Indulás", "Head out"],
+	"tab_garden": ["Kert", "Garden"],
+	"tab_tanks": ["Lakókocsi", "Caravan"],
+	"tab_shop": ["Felszerelés", "Gear"],
+	"customize_short": ["Karakter", "Character"],
+	"leave_short": ["Kilépés", "Leave"],
+	"lettuce_n": ["%d fej saláta", "%d lettuce"],
+	"start_at": ["Indulás: %s · %s", "Head out: %s · %s"],
+	"places": ["Helyszínek", "Places"],
+	"chosen": ["Kiválasztva", "Chosen"],
+	"choose": ["Ide megyünk", "Go here"],
+	"open_for": ["Megnyitás · %s", "Open · %s"],
+	"map_szel": ["Bükkös-dűlő, erdőszél", "Bükkös field, forest edge"],
+	"map_szel_d": ["Kaszáló az erdő szélén, árokkal, kúttal és a felvásárló furgonjával.", "A meadow at the forest edge with a ditch, a well and the buyer's van."],
+	"map_erdo": ["Öreg bükkös", "Old beech wood"],
+	"map_erdo_d": ["Hatalmas bükkök, patak, mohás rönkök. Sötétebb, de több itt a csiga, és csigakirály is akadhat.", "Huge beeches, a stream and mossy logs. Darker, but more snails, and maybe a snail king."],
+	"map_mocsar": ["Nádas-mocsár", "Reed marsh"],
+	"map_mocsar_d": ["Pallóút a nád között, köd és békakoncert. A tocsogók szélén vízi ritkaságok élnek.", "A boardwalk through the reeds, mist and frog song. Rare water snails live at the pools."],
+	"map_pince": ["Titkos pince", "Secret cellar"],
+	"map_pince_d": ["Boltíves, nyirkos folyosók az erdészház alatt. Nincs eső, nincs hold, csak a fejlámpád.", "Damp vaulted passages under the forester's house. No rain, no moon, only your headlamp."],
+	"map_bazis": ["Csigabázis", "Snail base"],
+	"map_secret": ["???", "???"],
+	"sh_eye": ["Csigaszem", "Snail-eye"],
+	"sh_lure": ["Csalogató", "Lurecap"],
+	"sh_feather": ["Pihelépés", "Featherstep"],
+	"sh_rain": ["Esőhívás", "Raincaller"],
+	"shd_eye": ["%d másodpercig a közeli csigák halványan világítanak, a fűben is.", "For %d seconds snails nearby glow faintly, even down in the grass."],
+	"shd_lure": ["%d másodpercig előbújnak körülötted a csigák, és feléd másznak.", "For %d seconds snails come out around you and crawl your way."],
+	"shd_feather": ["%d másodpercig pihekönnyű a lépted: nem taposol el csigát, és nem bújnak el előled.", "For %d seconds you step light as a feather: you can't squash a snail and they don't hide from you."],
+	"shd_rain": ["%s esőt hívott! %d másodpercig zuhog, és több csiga bújik elő.", "%s called the rain! For %d seconds it pours and more snails come out."],
+	"eat_shroom": ["[E] %s megevése", "[E] Eat the %s"],
+	"shroom_small": ["%s: még kicsi, esőben megnő", "%s: still small, it grows in the rain"],
+	"hint_shroom": ["A játék gombái kitaláltak. A valóságban soha ne egyél olyan gombát, amit szakértő nem ismert fel biztosan!", "The mushrooms in this game are made up. In real life never eat a mushroom an expert hasn't identified for sure!"],
+	"use_hatch": ["[E] Csapóajtó kinyitása", "[E] Open the hatch"],
+	"found_cellar_t": ["Titkos lejárat!", "A secret way down!"],
+	"found_cellar_sub": ["%s kinyitotta az erdészház csapóajtaját. Új hely a térképen: Titkos pince.", "%s opened the hatch in the forester's house. A new place on the map: the Secret cellar."],
+	"map_secret_d": ["Az öreg bükkösben, a romos erdészháznál mintha üregesen kongana a föld…", "In the old beech wood, by the ruined forester's house, the ground sounds hollow…"],
+	"garden_info": ["Saláta a fészerben: %d fej (+%d éjszakánként). Minden tartott csiga (most %d) egy fejet eszik meg egy éjszaka alatt, a jóllakott párokból kicsinyek kelnek.", "Lettuce in the shed: %d (+%d a night). Each kept snail (now %d) eats one a night, and fed pairs have young."],
+	"g_bed": ["Veteményes ágyás", "Lettuce bed"],
+	"g_bed_d": ["+4 fej saláta minden éjszaka.", "+4 lettuce every night."],
+	"g_barrel": ["Esővízgyűjtő hordó", "Rain barrel"],
+	"g_barrel_d": ["Locsolóvíz a kertnek: +3 fej saláta éjszakánként.", "Water for the garden: +3 lettuce a night."],
+	"g_compost": ["Komposztáló", "Compost heap"],
+	"g_compost_d": ["Jobb föld a terráriumokba: a tartott csigák negyedével többet érnek.", "Better soil for the tanks: kept snails are worth a quarter more."],
+	"g_glass": ["Üvegház", "Greenhouse"],
+	"g_glass_d": ["+6 fej saláta, és kétszer annyi kicsinye lesz a csigáknak.", "+6 lettuce, and twice as many young."],
+	"tanks_info": ["Terráriumok: %d / %d hely  ·  Akvárium: %d / %d hely", "Terrariums: %d / %d places  ·  Aquarium: %d / %d places"],
+	"tanks_empty": ["Még nincs ritka csigátok. Éjszaka figyeljetek a különös példányokra: albínó, balra csavarodó, vízi fajok… A ritkát nem a vödörbe teszed: hazakerül a lakókocsiba, egy terráriumba.", "No rare snails yet. Watch for odd ones at night: albino, left-coiled, water snails… A rare one does not go in the bucket: it comes home to a tank in the caravan."],
+	"in_water": ["vízi csiga", "water snail"],
+	"on_land": ["szárazföldi", "land snail"],
+	"sell_for": ["Eladás · %s", "Sell · %s"],
+	"new_tank": ["Új terrárium", "New terrarium"],
+	"new_tank_d": ["+4 hely a szárazföldi ritkaságoknak.", "+4 places for rare land snails."],
+	"new_aqua": ["Akvárium", "Aquarium"],
+	"new_aqua_d": ["4 hely a vízi csigáknak: mocsárcsiga, tányércsiga.", "4 places for water snails: pond snail, ramshorn."],
+	"loading": ["Úton…", "On the way…"],
+	"to_base": ["Bázis", "Base"],
+	"t_found": ["Ritka lelet: %s (%s)", "Rare find: %s (%s)"],
+	"t_rare_sold": ["Gyűjtőnek eladva, nem fért el: %d", "Sold to a collector, no room: %d"],
+	"t_harvest": ["Kert: +%d saláta", "Garden: +%d lettuce"],
+	"t_born": ["Kicsinyek: %d", "Young: %d"],
+	"t_hungry": ["Éhes csiga: %d", "Hungry snails: %d"],
+	"rare_t": ["Ritka csiga: %s!", "Rare snail: %s!"],
+	"rare_sub": ["%s találta · kb. %s · hazavisszük a bázisra", "%s found it · about %s · it goes home to the base"],
+	"inspect_rare": ["RITKA · kb. %s · E: hazaviszed", "RARE · about %s · E: take it home"],
+	"sp_albino": ["Albínó éti csiga", "Albino Roman snail"],
+	"sp_lefty": ["Csigakirály (balra csavarodó)", "Snail king (left-coiled)"],
+	"sp_pond": ["Nagy mocsárcsiga", "Great pond snail"],
+	"sp_ram": ["Vörös tányércsiga", "Red ramshorn"],
+	"sp_glass": ["Pincei üvegcsiga", "Cellar glass snail"],
+	"sp_golden": ["Aranycsiga", "Golden snail"],
 	# customiser
 	"c_skin": ["Bőrszín", "Skin"],
 	"c_hair": ["Haj", "Hair"],
@@ -501,7 +600,60 @@ func can_buy(id: String) -> bool:
 	var c := upgrade_cost(id)
 	return c >= 0 and money >= c
 
-func apply_buy(id: String) -> bool:
+## Spends the team's money (or changes the base) for a request. The host runs this.
+func apply_buy(id: String, by_host := true) -> bool:
+	var parts := id.split(":")
+	match parts[0]:
+		"go":
+			# only the one who leads the team picks the place
+			if not by_host or not maps.has(parts[1]):
+				return false
+			map = parts[1]
+			save_game()
+			return true
+		"map":
+			var mc: int = Maps.COST.get(parts[1], -1)
+			if maps.has(parts[1]) or mc < 0 or money < mc:
+				return false
+			money -= mc
+			maps.append(parts[1])
+			map = parts[1]
+			return _spent()
+		"garden":
+			var gc := garden_cost(parts[1])
+			if gc < 0 or money < gc:
+				return false
+			money -= gc
+			garden[parts[1]] = true
+			return _spent()
+		"tank":
+			var tc := tank_cost()
+			if tc < 0 or money < tc:
+				return false
+			money -= tc
+			tanks += 1
+			return _spent()
+		"aquarium":
+			if aquarium or money < AQUARIUM_COST:
+				return false
+			money -= AQUARIUM_COST
+			aquarium = true
+			return _spent()
+		"sell":
+			var i := int(parts[1])
+			if i < 0 or i >= collection.size():
+				return false
+			var e: Array = collection[i]
+			money += kept_value(int(e[0]), float(e[1]))
+			collection.remove_at(i)
+			return _spent()
+		"find":
+			if maps.has(parts[1]):
+				return false
+			maps.append(parts[1])
+			save_game()
+			base_changed.emit()
+			return true
 	var c := upgrade_cost(id)
 	if c < 0 or money < c:
 		return false
@@ -511,6 +663,86 @@ func apply_buy(id: String) -> bool:
 	gear_changed.emit()
 	save_game()
 	return true
+
+func _spent() -> bool:
+	money_changed.emit(money)
+	save_game()
+	return true
+
+func garden_cost(id: String) -> int:
+	if garden.has(id):
+		return -1
+	for g in GARDEN:
+		if g.id == id:
+			return int(g.cost)
+	return -1
+
+## The next terrarium's price, or -1 when the shelf is full.
+func tank_cost() -> int:
+	return TANK_COST[tanks - 1] if tanks - 1 < TANK_COST.size() else -1
+
+func slots(water: bool) -> int:
+	if water:
+		return TANK_SLOTS if aquarium else 0
+	return tanks * TANK_SLOTS
+
+func kept_in(water: bool) -> int:
+	var n := 0
+	for e in collection:
+		if Snail.lives_in_water(int(e[0])) == water:
+			n += 1
+	return n
+
+func has_room(sp: int) -> bool:
+	var w := Snail.lives_in_water(sp)
+	return kept_in(w) < slots(w)
+
+## What a collector pays for a kept snail.
+func kept_value(sp: int, mm: float) -> int:
+	return int(round(Snail.rare_value(sp, mm) * (1.25 if garden.has("compost") else 1.0) / 10.0)) * 10
+
+func lettuce_per_night() -> int:
+	var n := 0
+	for k in LETTUCE:
+		if garden.has(k):
+			n += int(LETTUCE[k])
+	return n
+
+## After a night: the garden grows, the kept snails eat, fed pairs may have young.
+## The finds of the night move in where there is room; a collector buys the rest.
+func home_night(found: Array, seed_v: int) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_v
+	var out := {"harvest": lettuce_per_night(), "kept": [], "sold": [], "sold_pay": 0, "born": [], "fed": 0, "hungry": 0}
+	for f in found:
+		var sp := int(f[0])
+		if has_room(sp):
+			collection.append([sp, float(f[1]), float(f[2])])
+			out.kept.append(sp)
+		else:
+			var v := kept_value(sp, float(f[1]))
+			money += v
+			out.sold.append(sp)
+			out.sold_pay += v
+	lettuce += int(out.harvest)
+	var fed := {}
+	for e in collection:
+		if lettuce > 0:
+			lettuce -= 1
+			out.fed += 1
+			fed[int(e[0])] = int(fed.get(int(e[0]), 0)) + 1
+		else:
+			out.hungry += 1
+	var chance := 0.5 if garden.has("glass") else 0.25
+	for sp in fed:
+		for p in floori(int(fed[sp]) / 2.0):
+			if rng.randf() < chance and has_room(sp):
+				var r: Array = Snail.RARE[sp]
+				var mm := snappedf(rng.randf_range(float(r[3]), float(r[4])) * 0.8, 0.1)
+				collection.append([sp, mm, snappedf(rng.randf() * 100.0, 0.001)])
+				out.born.append(sp)
+	money_changed.emit(money)
+	return out
 
 func round_length() -> float:
 	return ROUND_LEN + COAT[lv.coat]
@@ -528,12 +760,21 @@ func reset_game() -> void:
 	xp = 0
 	for k in lv.keys():
 		lv[k] = 0
+	maps = ["szel"]
+	map = "szel"
+	garden = {}
+	lettuce = 0
+	collection = []
+	tanks = 1
+	aquarium = false
 	save_game()
 	money_changed.emit(money)
 
 ## Everything clients need to show the same progress as the host.
 func progress_state() -> Dictionary:
-	return {"money": money, "season": season, "night": night, "total_kg": total_kg, "season_kg": season_kg, "xp": xp, "lv": lv.duplicate()}
+	return {"money": money, "season": season, "night": night, "total_kg": total_kg, "season_kg": season_kg, "xp": xp, "lv": lv.duplicate(),
+		"maps": maps.duplicate(), "map": map, "garden": garden.duplicate(), "lettuce": lettuce,
+		"collection": collection.duplicate(true), "tanks": tanks, "aquarium": aquarium}
 
 func apply_progress(d: Dictionary) -> void:
 	money = int(d.get("money", money))
@@ -550,10 +791,39 @@ func apply_progress(d: Dictionary) -> void:
 			lv[k] = clampi(int(l.get(k, lv[k])), 0, _max_level(k))
 		if lv != before:
 			gear_changed.emit()
+	_read_home(d)
 	money_changed.emit(money)
 	xp_changed.emit()
+	base_changed.emit()
 	if level() > old:
 		level_up.emit(level())
+
+## The places, the garden and the collection, from a save or from the host.
+func _read_home(d: Dictionary) -> void:
+	var m = d.get("maps", null)
+	if typeof(m) == TYPE_ARRAY:
+		maps = ["szel"]
+		for id in m:
+			if Maps.LIST.has(String(id)) and not maps.has(String(id)):
+				maps.append(String(id))
+	map = String(d.get("map", map))
+	if not maps.has(map):
+		map = "szel"
+	var g = d.get("garden", null)
+	if typeof(g) == TYPE_DICTIONARY:
+		garden = {}
+		for k in g:
+			if garden_cost(String(k)) >= 0:
+				garden[String(k)] = true
+	lettuce = maxi(0, int(d.get("lettuce", lettuce)))
+	var c = d.get("collection", null)
+	if typeof(c) == TYPE_ARRAY:
+		collection = []
+		for e in c:
+			if typeof(e) == TYPE_ARRAY and e.size() >= 3 and Snail.RARE.has(int(e[0])):
+				collection.append([int(e[0]), float(e[1]), float(e[2])])
+	tanks = clampi(int(d.get("tanks", tanks)), 1, TANK_COST.size() + 1)
+	aquarium = bool(d.get("aquarium", aquarium))
 
 func save_game() -> void:
 	if no_save:
@@ -583,6 +853,7 @@ func load_game() -> void:
 	if typeof(l) == TYPE_DICTIONARY:
 		for k in lv.keys():
 			lv[k] = clampi(int(l.get(k, 0)), 0, _max_level(k))
+	_read_home(d)
 
 func _max_level(id: String) -> int:
 	for u in UPGRADES:

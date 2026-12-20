@@ -1,6 +1,6 @@
 shader_type spatial;
 // Terrain: mud, grass, leaf litter and asphalt blended by vertex colour (r, g, b, a),
-// puddles from UV2.x with rain ripples.
+// puddles from UV2.x with rain ripples, deep sucking mud from UV2.y.
 
 global uniform float rain_amount;
 
@@ -8,6 +8,7 @@ varying vec3 wpos;
 varying vec3 wnorm;
 varying vec4 mask;
 varying float puddle;
+varying float deep;
 
 float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vnoise2(vec2 p) {
@@ -47,6 +48,12 @@ void vertex() {
 	wnorm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	mask = COLOR;
 	puddle = UV2.x;
+	deep = UV2.y;
+}
+
+// slow, soft swells in deep mud, in metres
+float sludge(vec2 p) {
+	return vnoise2(p * 2.6) * 0.035 + vnoise2(p * 7.3 + 3.1) * 0.012;
 }
 
 void fragment() {
@@ -66,6 +73,11 @@ void fragment() {
 	float rough = 0.55 * m.r + 0.8 * m.g + 0.7 * m.b + 0.5 * m.a;
 	rough = mix(rough, rough * 0.45, wet);
 	col *= mix(1.0, 0.75, wet * (m.r + m.a));
+	// deep mud: dark, glossy sludge
+	float dk = smoothstep(0.05, 0.6, deep);
+	vec3 slime = mix(vec3(0.07, 0.042, 0.022), vec3(0.13, 0.075, 0.036), n3) * (0.85 + 0.3 * n4);
+	col = mix(col, slime, dk * 0.85);
+	rough = mix(rough, mix(0.3, 0.1, wet), dk);
 	float pd = smoothstep(0.5, 0.62, puddle + (n2 - 0.5) * 0.3);
 	col = mix(col, col * 0.35 + vec3(0.01, 0.012, 0.014), pd);
 	rough = mix(rough, 0.03, pd);
@@ -75,6 +87,11 @@ void fragment() {
 	float h0 = lumps(p);
 	vec2 slope = vec2(lumps(p + vec2(e, 0.0)) - h0, lumps(p + vec2(0.0, e)) - h0) / e;
 	vec3 bump = vec3(-slope.x, 0.0, -slope.y) * (1.0 - pd) * (1.0 - m.a * 0.7);
+	if (dk > 0.001) {
+		float s0 = sludge(p);
+		vec2 ss = vec2(sludge(p + vec2(0.02, 0.0)) - s0, sludge(p + vec2(0.0, 0.02)) - s0) / 0.02;
+		bump += vec3(-ss.x, 0.0, -ss.y) * dk * (1.0 - pd);
+	}
 	vec3 nrm = normalize(wnorm + bump + vec3(rip.x, 0.0, rip.y) * 0.5);
 	NORMAL = normalize((VIEW_MATRIX * vec4(nrm, 0.0)).xyz);
 	ALBEDO = col;

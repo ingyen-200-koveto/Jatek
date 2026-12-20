@@ -25,6 +25,8 @@ var sprinting := false
 var lamp_on := false
 var surface := "grass"
 var moving := 0.0                      # 0..1 how fast we walk compared to full speed
+var deep := 0.0                        # 0..1 how deep in mud we stand
+var wade := 0.0                        # how deep in open water we stand (m)
 
 # bucket, as the host keeps it: [[mm, species], ...]
 var bucket: Array = []
@@ -36,6 +38,9 @@ var held_id := 0
 var held := {}                         # the held snail's data
 var prompt := ""
 var near_van := false
+var use_target := {}                   # something in the world to use with E (a hatch…)
+var fx := {}                           # mushroom effects on us: kind -> seconds left
+var fx_len := {}                       # kind -> how long it lasts in all (for the HUD bar)
 var pending_pick := 0
 var _pending_t := 0.0
 
@@ -126,7 +131,7 @@ func setup(w: World, f: SnailField) -> void:
 	Game.settings_changed.connect(func(): camera.fov = float(Game.settings.fov))
 
 func spawn_at(p: Vector3, facing: float) -> void:
-	position = Vector3(p.x, world.ground_y(p.x, p.z), p.z)
+	position = Vector3(p.x, world.floor_y(p.x, p.z), p.z)
 	yaw = facing
 	pitch = -0.1
 	rotation.y = yaw
@@ -180,13 +185,25 @@ func _process(dt: float) -> void:
 		_actions()
 	rotation.y = yaw
 	# eye height: crouching, a soft bob while walking
-	_eye = move_toward(_eye, EYE_CROUCH if crouching else EYE, dt * 2.2)
+	_eye = move_toward(_eye, (EYE_CROUCH if crouching else EYE) - 0.05 * deep, dt * 2.2)
 	_bob += dt * moving * (11.0 if sprinting else 8.0) * (0.7 if crouching else 1.0)
 	camera.position = Vector3(sin(_bob * 0.5) * 0.012 * moving, _eye + absf(sin(_bob)) * 0.028 * moving, 0)
 	camera.rotation = Vector3(pitch, 0, sin(_bob * 0.5) * 0.004 * moving)
 	_update_look()
 	_update_view(dt)
 	_update_rig()
+	for k in fx.keys():
+		fx[k] = float(fx[k]) - dt
+		if float(fx[k]) <= 0.0:
+			fx.erase(k)
+			fx_len.erase(k)
+			Game.play("plop", -12.0, 0.7)
+
+## A mushroom took effect (eating another of the same kind adds to the time left).
+func add_fx(k: String, secs: float) -> void:
+	var left := minf(float(fx.get(k, 0.0)) + secs, secs * 2.0)
+	fx[k] = left
+	fx_len[k] = maxf(left, float(fx_len.get(k, 0.0)))
 
 func _actions() -> void:
 	if Input.is_action_just_pressed("lamp"):
@@ -205,8 +222,12 @@ func _actions() -> void:
 			if bucket.size() > 0:
 				said.emit("sell", null)
 			return
+		if not candidate and not use_target.is_empty():
+			if not bool(use_target.get("off", false)):
+				said.emit("use", use_target.id)
+			return
 		if candidate and pending_pick == 0:
-			if is_full():
+			if is_full() and not Snail.is_rare(candidate.species):
 				said.emit("note_full", null)
 				return
 			pending_pick = candidate.id
@@ -229,15 +250,25 @@ func _physics_process(dt: float) -> void:
 	if enabled and not inspecting():
 		input = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	crouching = enabled and Input.is_action_pressed("crouch")
-	sprinting = enabled and Input.is_action_pressed("sprint") and not crouching and input.y < -0.3 and not inspecting()
+	deep = world.deep_mud(position.x, position.z)
+	# nobody runs through deep mud: every step sucks at the boots
+	sprinting = enabled and Input.is_action_pressed("sprint") and not crouching and input.y < -0.3 and not inspecting() and deep < 0.4
 	var speed: float = Game.SPEED[Game.lv.boots] * float(Gear.container().speed)
 	if sprinting:
 		speed *= 1.55
 	if crouching:
 		speed *= 0.42
 	surface = world.surface(position.x, position.z)
-	if surface == "mud":
+	if deep > 0.02:
+		var hold: float = Game.DEEP_MUD[Game.lv.boots]
+		# the pull comes and goes with each step
+		hold *= 0.85 + 0.3 * absf(sin(_bob * 0.5))
+		speed *= lerpf(Game.MUD_SLOW[Game.lv.boots], hold, deep)
+	elif surface == "mud":
 		speed *= Game.MUD_SLOW[Game.lv.boots]
+	wade = world.water_depth(position.x, position.z) if world.floor_y(position.x, position.z) <= world.ground_y(position.x, position.z) + 0.01 else 0.0
+	if wade > 0.03:
+		speed *= lerpf(0.85, 0.5, clampf(wade / 0.4, 0.0, 1.0))
 	var dir := Basis(Vector3.UP, yaw) * Vector3(input.x, 0, input.y)
 	var want := dir * speed
 	var acc := 14.0 if input.length() > 0.05 else 10.0
@@ -246,8 +277,8 @@ func _physics_process(dt: float) -> void:
 	velocity.y = 0.0
 	var before := position
 	move_and_slide()
-	var gy := world.ground_y(position.x, position.z)
-	position.y = gy
+	var gy := world.floor_y(position.x, position.z)
+	position.y = gy - 0.07 * deep          # boots sink in
 	var moved := Vector2(position.x - before.x, position.z - before.z).length()
 	moving = clampf(moved / dt / maxf(0.1, Game.SPEED[0]), 0.0, 1.4)
 	_steps(moved)
@@ -264,11 +295,23 @@ func _steps(moved: float) -> void:
 	var foot := position + fwd * 0.12 + side * 0.11 * _step_side
 	var vol := -12.0 if crouching else (-4.0 if sprinting else -8.0)
 	var snd := "step_grass%d" % (randi() % 4 + 1)
-	if surface == "mud":
+	if surface == "mud" or deep > 0.2 or wade > 0.03:
 		snd = "step_mud%d" % (randi() % 3 + 1)
-	Game.play(snd, vol, randf_range(0.9, 1.1) * (0.85 if surface == "road" else 1.0))
+	elif world.floor_y(position.x, position.z) > world.ground_y(position.x, position.z) + 0.05:
+		snd = "step_grass%d" % (randi() % 4 + 1)    # planks
+	var pitch := randf_range(0.9, 1.1) * (0.85 if surface == "road" else 1.0)
+	if wade > 0.03:
+		vol += 2.0
+		pitch *= 1.15
+	if deep > 0.2:
+		# a deep, slow squelch
+		vol += 3.0 * deep
+		pitch *= 1.0 - 0.25 * deep
+	if fx.has("feather"):
+		vol -= 9.0      # light as a feather
+	Game.play(snd, vol, pitch)
 	said.emit("step", [foot, surface, crouching])
-	if crouching:
+	if crouching or fx.has("feather"):
 		return
 	field.scare_near(position, 1.8 if sprinting else 0.7, 1.0)
 	for s in field.under_foot(foot, 0.2 if sprinting else 0.13):
@@ -282,7 +325,7 @@ func _steps(moved: float) -> void:
 # --- looking at things -----------------------------------------------------------------------
 
 func _update_look() -> void:
-	near_van = Vector2(position.x - World.SCALE_POS.x, position.z - World.SCALE_POS.z).length() < 2.6
+	near_van = Vector2(position.x - world.scale_pos.x, position.z - world.scale_pos.z).length() < 2.6
 	var from := camera.global_position
 	var dir := -camera.global_basis.z
 	var c: Snail = null
@@ -294,12 +337,17 @@ func _update_look() -> void:
 		candidate = c
 	if candidate:
 		candidate.set_highlight(0.6 + 0.4 * sin(Time.get_ticks_msec() * 0.008))
+	use_target = world.interactable(from, dir) if enabled and not inspecting() else {}
 	if inspecting():
 		prompt = Game.t("inspect_keys")
 	elif near_van:
 		prompt = Game.t("prompt_sell") % Game.fmt_kg(bucket_kg) if bucket.size() > 0 else Game.t("prompt_sell_empty")
 	elif candidate:
 		prompt = Game.t("prompt_full") if is_full() else Game.t("prompt_rake" if Gear.sweeps() else "prompt_pick")
+	elif not use_target.is_empty():
+		prompt = Game.t(String(use_target.prompt))
+		if use_target.has("arg"):
+			prompt = prompt % Game.t(String(use_target.arg))
 	else:
 		prompt = ""
 
@@ -553,7 +601,7 @@ func _carry(dt: float, off: Vector3) -> void:
 func _shell_centre() -> Vector3:
 	# in the held model's frame (metres at real size)
 	var mm: float = held.get("mm", 30.0)
-	return _insp_model.transform * (MeshLib.SHELL_POS) if _insp_model else Vector3(0, mm * 0.0005, 0)
+	return _insp_model.transform * MeshLib.shell_pos(Snail.shape_of(int(held.get("sp", 0)))) if _insp_model else Vector3(0, mm * 0.0005, 0)
 
 ## The host gave us the snail: hold it up close.
 func begin_inspect(d: Dictionary) -> void:
@@ -586,7 +634,7 @@ func _keep() -> void:
 	if not inspecting():
 		return
 	var w := Snail.weight_g(float(held.mm), int(held.sp)) / 1000.0
-	if bucket_kg + w > capacity() + 0.001:
+	if not Snail.is_rare(int(held.sp)) and bucket_kg + w > capacity() + 0.001:
 		# it does not fit any more: back on the ground it goes
 		said.emit("note_full", null)
 		_put_back()

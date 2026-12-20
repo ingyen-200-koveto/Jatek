@@ -8,7 +8,46 @@ enum State { CRAWL, HELD, GONE }
 ## Snails on the ground are drawn this much bigger than life so they can be spotted from standing
 ## height. Sizes and weights use the real millimetres.
 const VIS_K := 2.0
-enum Species { ROMAN, GROVE }
+enum Species { ROMAN, GROVE, ALBINO, LEFTY, POND, RAMSHORN, GLASS, GOLDEN }
+## Rare snails a collector wants: name, price for a mid-sized one, lives in water, shell size range (mm).
+const RARE := {
+	Species.ALBINO: ["sp_albino", 6000, false, 34.0, 44.0],
+	Species.LEFTY: ["sp_lefty", 9000, false, 32.0, 42.0],
+	Species.POND: ["sp_pond", 4000, true, 40.0, 54.0],
+	Species.RAMSHORN: ["sp_ram", 7000, true, 24.0, 32.0],
+	Species.GLASS: ["sp_glass", 8000, false, 20.0, 27.0],
+	Species.GOLDEN: ["sp_golden", 25000, false, 36.0, 46.0],
+}
+## Shell shape (see MeshLib.SHAPES), shell colouring for the shader, and a tint for the skin.
+const LOOK := {
+	Species.ROMAN: ["roman", 0, Vector3(1, 1, 1)],
+	Species.GROVE: ["roman", 1, Vector3(1, 1, 1)],
+	Species.ALBINO: ["roman", 2, Vector3(1.75, 1.58, 1.5)],
+	Species.LEFTY: ["lefty", 0, Vector3(1, 1, 1)],
+	Species.POND: ["pond", 3, Vector3(0.78, 0.76, 0.72)],
+	Species.RAMSHORN: ["ram", 4, Vector3(1.45, 0.42, 0.36)],
+	Species.GLASS: ["glass", 5, Vector3(0.62, 0.68, 0.78)],
+	Species.GOLDEN: ["roman", 6, Vector3(1.45, 1.12, 0.62)],
+}
+
+static func is_rare(sp: int) -> bool:
+	return RARE.has(sp)
+
+static func lives_in_water(sp: int) -> bool:
+	return RARE.has(sp) and bool(RARE[sp][2])
+
+static func species_name(sp: int) -> String:
+	if RARE.has(sp):
+		return Game.t(String(RARE[sp][0]))
+	return Game.t("species_grove") if sp == Species.GROVE else Game.t("species_ok")
+
+## What a collector pays: bigger ones a little more.
+static func rare_value(sp: int, size_mm: float) -> int:
+	if not RARE.has(sp):
+		return 0
+	var r: Array = RARE[sp]
+	var k := inverse_lerp(float(r[3]), float(r[4]), size_mm)
+	return int(round(float(r[1]) * (0.8 + 0.4 * clampf(k, 0.0, 1.2)) / 10.0)) * 10
 
 var id := 0
 var mm := 30.0
@@ -27,13 +66,16 @@ var _trail_acc := 0.0
 var _fix := Vector3.INF
 var _fix_yaw := 0.0
 var _hl := 0.0
+var _sense := 0.0
 
-static func init_params(body_mi: GeometryInstance3D, shell_mi: GeometryInstance3D, seed_f: float, grove := false) -> void:
+static func init_params(body_mi: GeometryInstance3D, shell_mi: GeometryInstance3D, seed_f: float, sp := 0) -> void:
 	# every instance uniform is set explicitly: unset ones are not reliably defaulted
+	var look: Array = LOOK.get(sp, LOOK[Species.ROMAN])
 	shell_mi.set_instance_shader_parameter("tint", Vector3(1, 1, 1))
 	shell_mi.set_instance_shader_parameter("highlight", 0.0)
 	shell_mi.set_instance_shader_parameter("seed", seed_f)
-	shell_mi.set_instance_shader_parameter("bands", 1.0 if grove else 0.0)
+	shell_mi.set_instance_shader_parameter("bands", float(look[1]))
+	body_mi.set_instance_shader_parameter("skin_tint", look[2])
 	body_mi.set_instance_shader_parameter("seed", seed_f)
 	body_mi.set_instance_shader_parameter("retract", 0.0)
 	body_mi.set_instance_shader_parameter("crawl", 1.0)
@@ -41,15 +83,20 @@ static func init_params(body_mi: GeometryInstance3D, shell_mi: GeometryInstance3
 
 ## Grams for a shell size: big ones are heavy.
 static func weight_g(size_mm: float, sp: int) -> float:
-	return (0.00062 if sp == Species.ROMAN else 0.00035) * size_mm * size_mm * size_mm
+	var k := 0.00035 if sp == Species.GROVE else (0.00028 if sp == Species.RAMSHORN or sp == Species.GLASS else 0.00062)
+	return k * size_mm * size_mm * size_mm
+
+static func shape_of(sp: int) -> String:
+	return String(LOOK.get(sp, LOOK[Species.ROMAN])[0])
 
 static func make_model(size_mm: float, sp: int, seed_f: float, detail := false) -> Node3D:
 	var n := Node3D.new()
-	var b := MeshLib.mi(MeshLib.body_mesh(), MeshLib.body_material())
-	var s := MeshLib.mi(MeshLib.shell_mesh(220, 32) if detail else MeshLib.shell_mesh(90, 20), MeshLib.shell_material(), MeshLib.SHELL_POS)
+	var shape := shape_of(sp)
+	var b := MeshLib.mi(MeshLib.body_mesh(shape), MeshLib.body_material())
+	var s := MeshLib.mi(MeshLib.shell_mesh(220, 32, shape) if detail else MeshLib.shell_mesh(90, 20, shape), MeshLib.shell_material(), MeshLib.shell_pos(shape))
 	b.name = "Body"
 	s.name = "Shell"
-	init_params(b, s, seed_f, sp == Species.GROVE)
+	init_params(b, s, seed_f, sp)
 	n.add_child(b)
 	n.add_child(s)
 	n.scale = Vector3.ONE * size_mm / 1000.0
@@ -64,9 +111,10 @@ func setup(d: Dictionary) -> void:
 	born = float(d.born)
 	yaw = float(d.yaw)
 	position = d.pos
-	body = MeshLib.mi(MeshLib.body_mesh(), MeshLib.body_material())
-	shell = MeshLib.mi(MeshLib.shell_mesh(90, 20), MeshLib.shell_material(), MeshLib.SHELL_POS)
-	init_params(body, shell, seed_v, species == Species.GROVE)
+	var shape := shape_of(species)
+	body = MeshLib.mi(MeshLib.body_mesh(shape), MeshLib.body_material())
+	shell = MeshLib.mi(MeshLib.shell_mesh(90, 20, shape), MeshLib.shell_material(), MeshLib.shell_pos(shape))
+	init_params(body, shell, seed_v, species)
 	add_child(body)
 	add_child(shell)
 	scale = Vector3.ONE * mm * VIS_K / 1000.0
@@ -91,6 +139,14 @@ func set_highlight(v: float) -> void:
 	shell.set_instance_shader_parameter("highlight", v)
 	body.set_instance_shader_parameter("highlight", v)
 
+## Csigaszem: a faint cool glow, so it can be found in the grass.
+func set_sense(v: float) -> void:
+	if absf(v - _sense) < 0.03:
+		return
+	_sense = v
+	shell.set_instance_shader_parameter("sense", v)
+	body.set_instance_shader_parameter("sense", v)
+
 func scare(amount: float) -> void:
 	_scared = maxf(_scared, amount)
 
@@ -100,7 +156,7 @@ func correct(p: Vector3, y: float) -> void:
 	_fix_yaw = y
 
 ## Crawling: a slow wander that steers away from the road and the edges of the field.
-func step(dt: float, t: float, world: World) -> void:
+func step(dt: float, t: float, world: World, lures: Array = []) -> void:
 	if state != State.CRAWL:
 		return
 	_scared = maxf(0.0, _scared - dt * 0.6)
@@ -113,11 +169,19 @@ func step(dt: float, t: float, world: World) -> void:
 	var age := t - born
 	var turn := 0.35 * sin(age * 0.21 + seed_v * 3.0) + 0.2 * sin(age * 0.53 + seed_v * 7.0)
 	yaw += turn * dt
+	var spd := speed
+	# Csalogató: snails within smelling distance turn and hurry (for a snail) towards the eater
+	for lp in lures:
+		var to := Vector2((lp as Vector3).x - position.x, (lp as Vector3).z - position.z)
+		var dd := to.length()
+		if dd < 8.0 and dd > 0.6:
+			yaw = lerp_angle(yaw, atan2(-to.x, -to.y), minf(1.0, dt * 1.2))
+			spd = speed * 5.0
+			break
 	var fwd := Vector3(-sin(yaw), 0, -cos(yaw))
-	var p := position + fwd * speed * dt
-	# keep off the road and inside the field
-	var r := World.PLAY.grow(-1.0)
-	if p.z > World.DITCH_Z + 2.2 or not r.has_point(Vector2(p.x, p.z)):
+	var p := position + fwd * spd * dt
+	# keep off the road, inside the field and off walls
+	if not world.snail_ok(p.x, p.z):
 		yaw += PI * dt * 0.8
 		p = position
 	p.y = world.ground_y(p.x, p.z)

@@ -376,8 +376,8 @@ func _find_snail(r: float) -> Snail:
 	return best
 
 func _clamp_in(p: Vector3) -> Vector3:
-	p.x = clampf(p.x, World.PLAY.position.x + 1.5, World.PLAY.end.x - 1.5)
-	p.z = clampf(p.z, World.PLAY.position.y + 1.5, World.DITCH_Z + 1.0)
+	p.x = clampf(p.x, world.play.position.x + 1.5, world.play.end.x - 1.5)
+	p.z = clampf(p.z, world.play.position.y + 1.5, minf(world.play.end.y - 1.5, world.field_back + 1.0))
 	return p
 
 func _go(to: Vector3, speed: float, dt: float) -> void:

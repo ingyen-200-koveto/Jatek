@@ -203,27 +203,132 @@ static func ellipsoid_into(st: SurfaceTool, c: Vector3, r: Vector3, col: Color, 
 				st.set_uv(q[2])
 				st.add_vertex(q[0])
 
+# --- forest floor things -------------------------------------------------------------------------
+
+## A fallen trunk: 1 m long along z and 1 m thick, moss on top, grey-brown bark below, pale broken
+## ends. Vertex coloured.
+static func log_mesh() -> ArrayMesh:
+	if _cache.has("log"):
+		return _cache.log
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var seg := 16
+	var rings := 14
+	var grid: Array = []
+	for j in rings + 1:
+		var t := float(j) / rings
+		var r := 0.5 * (1.0 - 0.14 * t)
+		var row: Array = []
+		for i in seg + 1:
+			var a := TAU * float(i) / seg
+			var n := Vector3(cos(a), sin(a), 0.0)
+			var bump := 1.0 + 0.05 * sin(a * 3.0 + t * 9.0) + 0.03 * sin(a * 7.0 + t * 23.0)
+			var p := Vector3(cos(a) * r * bump, sin(a) * r * bump, t - 0.5)
+			var moss := smoothstep(0.05, 0.65, n.y + 0.18 * sin(t * 11.0 + a * 2.0))
+			var bark := Color(0.3, 0.26, 0.21).lerp(Color(0.42, 0.38, 0.33), 0.5 + 0.5 * sin(a * 5.0 + t * 30.0))
+			row.append([p, n, bark.lerp(Color(0.2, 0.36, 0.09), moss)])
+		grid.append(row)
+	for j in rings:
+		for i in seg:
+			# clockwise seen from outside: Godot's front faces
+			for q in [grid[j][i], grid[j + 1][i], grid[j + 1][i + 1], grid[j][i], grid[j + 1][i + 1], grid[j][i + 1]]:
+				st.set_color(q[2])
+				st.set_normal(q[1])
+				st.add_vertex(q[0])
+	# the broken ends: pale, a little sunken in the middle
+	for end in [0, rings]:
+		var row: Array = grid[end]
+		var zc: float = (row[0][0] as Vector3).z
+		var sgn := -1.0 if end == 0 else 1.0
+		var c := Vector3(0, 0, zc - sgn * 0.04)
+		for i in seg:
+			var a: Vector3 = row[i][0]
+			var b: Vector3 = row[i + 1][0]
+			var tri := [c, b, a] if end == rings else [c, a, b]
+			for v in tri:
+				st.set_color(Color(0.62, 0.5, 0.36) if v == c else Color(0.5, 0.4, 0.3))
+				st.set_normal(Vector3(0, 0, sgn))
+				st.add_vertex(v)
+	var m := st.commit()
+	_cache.log = m
+	return m
+
+## A boulder about 1 m across, lumpy, with moss on its top. Vertex coloured.
+static func rock_mesh(variant := 0) -> ArrayMesh:
+	var key := "rock%d" % variant
+	if _cache.has(key):
+		return _cache[key]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var noise := FastNoiseLite.new()
+	noise.seed = 70 + variant
+	noise.frequency = 1.3
+	var lat := 12
+	var lon := 18
+	var grid: Array = []
+	for j in lat + 1:
+		var th := PI * float(j) / lat
+		var row: Array = []
+		for i in lon + 1:
+			var ph := TAU * float(i) / lon
+			var d := Vector3(sin(th) * cos(ph), cos(th), sin(th) * sin(ph))
+			var r := 0.5 * (1.0 + 0.22 * noise.get_noise_3dv(d * 1.5) + 0.08 * noise.get_noise_3dv(d * 4.0))
+			var p := d * r * Vector3(1.0, 0.62, 0.9)
+			var moss := smoothstep(0.35, 0.8, d.y + 0.25 * noise.get_noise_3dv(d * 3.0))
+			var stone := Color(0.44, 0.43, 0.4).lerp(Color(0.56, 0.55, 0.5), 0.5 + 0.5 * noise.get_noise_3dv(d * 6.0))
+			row.append([p, stone.lerp(Color(0.2, 0.34, 0.1), moss)])
+		grid.append(row)
+	for j in lat:
+		for i in lon:
+			for q in [grid[j][i], grid[j + 1][i + 1], grid[j][i + 1], grid[j][i], grid[j + 1][i], grid[j + 1][i + 1]]:
+				st.set_color(q[1])
+				st.add_vertex(q[0])
+	st.generate_normals()
+	var m := st.commit()
+	_cache[key] = m
+	return m
+
 # --- the snail ----------------------------------------------------------------------------------
 # Units: shell diameter = 1. A snail node is scaled by its real shell diameter in metres.
 
 const SHELL_POS := Vector3(0.0, 0.46, 0.18)
 
-static func shell_mesh(steps := 150, seg := 18) -> ArrayMesh:
+## Shell shapes. turns; how much the whorl grows each turn; tube size against the coil; how fast the
+## whorls step down the axis; whorl height against width; the coil axis as the snail carries it;
+## where the shell sits on the body; mirrored (coiled to the left); how long the eye tentacles are.
+const SHAPES := {
 	# Helix pomatia: a globular shell of about four and a half rounded whorls, a low domed spire,
-	# a big body whorl that dips a little just before the wide, slightly flared and thickened lip.
-	var key := "shell%d_%d" % [steps, seg]
+	# a big body whorl that dips a little just before the wide, slightly flared and thickened lip
+	"roman": [4.6, 2.25, 0.95, 1.45, 1.1, Vector3(-0.75, 0.45, 0.45), Vector3(0.0, 0.46, 0.18), false, 1.0],
+	# the same, coiled the other way: one in many thousands
+	"lefty": [4.6, 2.25, 0.95, 1.45, 1.1, Vector3(-0.75, 0.45, 0.45), Vector3(0.0, 0.46, 0.18), true, 1.0],
+	# Lymnaea stagnalis: a tall, sharp spire of thin whorls over a huge body whorl
+	"pond": [6.2, 1.72, 0.86, 3.6, 1.25, Vector3(-0.12, 0.5, 0.86), Vector3(0.0, 0.4, 0.32), false, 0.42],
+	# Planorbarius corneus: a flat coil carried upright like a wheel
+	"ram": [4.3, 2.0, 0.42, 0.0, 1.05, Vector3(-1.0, 0.06, 0.1), Vector3(0.02, 0.56, 0.2), false, 0.5],
+	# a low, flattened, glassy shell with a wide last whorl
+	"glass": [4.2, 2.6, 0.9, 0.42, 0.78, Vector3(-0.3, 0.88, 0.32), Vector3(0.0, 0.34, 0.14), false, 1.0],
+}
+
+static func shell_pos(shape := "roman") -> Vector3:
+	return SHAPES.get(shape, SHAPES.roman)[6]
+
+static func shell_mesh(steps := 150, seg := 18, shape := "roman") -> ArrayMesh:
+	var key := "shell%d_%d_%s" % [steps, seg, shape]
 	if _cache.has(key):
 		return _cache[key]
-	var turns := 4.6
-	var expand := 2.25          # whorl radius grows this much per turn
-	var tube_k := 0.95          # tube radius relative to the coil radius (the umbilicus is closed)
-	var drop := 1.45            # how fast the whorls move down the axis
-	var ell := 1.1              # whorls a touch taller than wide
+	var sh: Array = SHAPES.get(shape, SHAPES.roman)
+	var turns: float = sh[0]
+	var expand: float = sh[1]          # whorl radius grows this much per turn
+	var tube_k: float = sh[2]          # tube radius relative to the coil radius (the umbilicus is closed)
+	var drop: float = sh[3]            # how fast the whorls move down the axis
+	var ell: float = sh[4]             # whorls a touch taller than wide
+	var mirror: bool = sh[7]
 	var theta_end := TAU * turns
 	# How a crawling snail carries it: the apex up, back and to the left (from the left you see
 	# the spiral), the aperture low on the right, facing down onto the body that comes out of it.
 	var f0 := Vector3(-sin(theta_end), 0, cos(theta_end))
-	var a1 := Vector3(-0.75, 0.45, 0.45).normalized()
+	var a1: Vector3 = (sh[5] as Vector3).normalized()
 	var f1 := Vector3(0.3, -0.9, 0.0)
 	f1 = (f1 - a1 * f1.dot(a1)).normalized()
 	var m0 := Basis(Vector3.UP, f0, Vector3.UP.cross(f0))
@@ -269,16 +374,21 @@ static func shell_mesh(steps := 150, seg := 18) -> ArrayMesh:
 	var size := hi - lo
 	var sc := 1.0 / maxf(size.x, size.z)
 	var mid := (lo + hi) * 0.5
+	var flip := Vector3(-1, 1, 1) if mirror else Vector3.ONE
 	# where the mouth is, for the body to fill it: [centre, facing, radius] in shell space
-	_cache["aperture"] = [(basis * c_l - mid) * sc, basis * fwd, tube_k * r_l * sc]
+	_cache["aperture_" + shape] = [(basis * c_l - mid) * sc * flip, basis * fwd * flip, tube_k * r_l * sc]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in rows.size() - 1:
 		for s in seg:
-			for q in [rows[i][s], rows[i + 1][s], rows[i + 1][s + 1], rows[i][s], rows[i + 1][s + 1], rows[i][s + 1]]:
-				st.set_normal(q[1])
+			var quad := [rows[i][s], rows[i + 1][s], rows[i + 1][s + 1], rows[i][s], rows[i + 1][s + 1], rows[i][s + 1]]
+			if mirror:
+				# a mirror image turns the faces inside out: wind them the other way round
+				quad = [quad[0], quad[2], quad[1], quad[3], quad[5], quad[4]]
+			for q in quad:
+				st.set_normal((q[1] as Vector3) * flip)
 				st.set_uv(q[2])
-				st.add_vertex((q[0] - mid) * sc)
+				st.add_vertex((q[0] - mid) * sc * flip)
 	var m := st.commit()
 	_cache[key] = m
 	return m
@@ -286,13 +396,18 @@ static func shell_mesh(steps := 150, seg := 18) -> ArrayMesh:
 static func shell_material() -> ShaderMaterial:
 	return shader_mat("res://shaders/shell.gdshader")
 
-static func body_mesh() -> ArrayMesh:
+static func body_mesh(shape := "roman") -> ArrayMesh:
 	# The soft parts of a crawling Roman snail, shell diameter = 1: a broad foot with a flat sole
 	# and a little skirt, a pointed keeled tail behind the shell, a raised neck and a rounded head
 	# with two long eye tentacles (club tips, a black eye on each) and two short feelers below.
+	# Water snails have one pair of short, flat feelers with the eyes at their base.
 	# Vertex colour: r = foot (crawl wave), g = eye, b = sole, a = how far along a tentacle.
-	if _cache.has("body"):
-		return _cache.body
+	var key := "body_" + shape
+	if _cache.has(key):
+		return _cache[key]
+	var sh: Array = SHAPES.get(shape, SHAPES.roman)
+	var tl: float = sh[8]
+	var sp: Vector3 = sh[6]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var seg_u := 44
@@ -337,15 +452,24 @@ static func body_mesh() -> ArrayMesh:
 	ellipsoid_into(st, Vector3(0, 0.175, -0.88), Vector3(0.135, 0.1, 0.18), Color(0, 0, 0, 0), 14)
 	ellipsoid_into(st, Vector3(0, 0.1, -1.02), Vector3(0.115, 0.065, 0.075), Color(0, 0, 0, 0), 10)
 	# the mantle and the body inside the shell's mouth, so the mouth is never an empty hole
-	shell_mesh(90, 20)
-	var ap: Array = _cache["aperture"]
-	var ac: Vector3 = SHELL_POS + (ap[0] as Vector3)
+	shell_mesh(90, 20, shape)
+	var ap: Array = _cache["aperture_" + shape]
+	var ac: Vector3 = sp + (ap[0] as Vector3)
 	var an: Vector3 = ap[1]
 	var ar: float = ap[2]
 	var ab := Basis((an.cross(Vector3.FORWARD)).normalized(), an, (an.cross(Vector3.FORWARD)).normalized().cross(an))
 	ellipsoid_into(st, ac - an * ar * 0.2, Vector3(ar * 0.9, ar * 0.26, ar * 0.9), Color(0.4, 0, 0, 0), 16, ab)
 	ellipsoid_into(st, (ac + Vector3(0, 0.12, 0.2)) * 0.5 + Vector3(0, 0.02, -0.02), Vector3(0.14, 0.13, 0.28), Color(0.4, 0, 0, 0), 14)
 	for sx in [-1.0, 1.0]:
+		if tl < 0.7:
+			# a water snail: one pair of short, flat, pointed feelers, black eyes at their inner base
+			var fp: Array = []
+			for k in 7:
+				var t3 := float(k) / 6.0
+				fp.append(Vector3(sx * (0.08 + 0.2 * t3 * tl * 2.0), 0.24 - 0.05 * t3, -0.95 - 0.32 * t3 * tl * 2.0))
+			tube_into(st, fp, 0.045, 0.008, Color(0, 0, 0, 0), 7, true)
+			ellipsoid_into(st, Vector3(sx * 0.07, 0.25, -0.93), Vector3(0.016, 0.016, 0.014), Color(0, 1, 0, 1), 6)
+			continue
 		# eye tentacles: long, thin, slightly bent, with club tips
 		var up_pts: Array = []
 		for k in 9:
@@ -364,7 +488,7 @@ static func body_mesh() -> ArrayMesh:
 		tube_into(st, lo_pts, 0.03, 0.016, Color(0, 0, 0, 0), 7, true)
 	st.generate_normals()
 	var m := st.commit()
-	_cache.body = m
+	_cache[key] = m
 	return m
 
 static func body_material() -> ShaderMaterial:

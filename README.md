@@ -1,6 +1,6 @@
 # Csigaszedő (Snail Pickers)
 
-A first-person co-op game for 1–4 players. After spring rain, a team of pickers walks the forest edge outside a Hungarian village from dusk until 1 am. They pick Roman snails into buckets, put back the small ones, and sell the night's catch to the buyer at the van by the road.
+A first-person co-op game for 1–4 players. After spring rain a team of pickers goes out from dusk until 1 am to pick snails into buckets by headlamp, and sells the night's catch to the buyer by weight. Between nights the team comes home to its own snail base.
 
 Made with **Godot 4.8** (GDScript, Forward+). Everything in it is made for this project: the characters (built by script in Blender), the plants and props (built in code), the shaders, the sound effects (synthesised) and the music (composed note by note, rendered with FluidSynth).
 
@@ -10,16 +10,45 @@ Made with **Godot 4.8** (GDScript, Forward+). Everything in it is made for this 
 |---|---|
 | WASD / left stick | walk |
 | mouse / right stick | look |
-| E / left click / A | pick up a snail, put it in the bucket, hand the bucket in at the van |
-| Q / B | put the snail back |
-| R / right click / X | ring test (30 mm gauge) |
+| E / left click / A | pick up a snail and keep it, eat a mushroom, open things, hand the bucket in |
 | F / Y | headlamp |
 | Ctrl / C / left stick press | careful steps (you never tread on a snail) |
 | Shift / LB | run (snails pull in, and you squash more of them) |
 | G / RB | wave |
+| V / D-pad down | talk (with push-to-talk) |
 | Esc / Start | pause |
 
-The rules come from the real Hungarian ones (19/2006 KvVM rendelet): only Roman snails (*Helix pomatia*) with a shell of at least 30 mm may be picked, and only from 1 April to 15 June. The buyer docks money for small snails and for grove snails (yellow, banded shells).
+Every snail can go in the bucket. A snail you step on is lost and spoils the night's goal.
+
+## Places
+
+The host picks where the team goes. New places are bought with the team's money; one has to be found.
+
+* **Bükkös-dűlő** (forest edge): the meadow by the village where it starts.
+* **Öreg bükkös** (old beech wood, 6 000 Ft): huge beeches, a stream with a footbridge, mossy logs and the ruin of a forester's house. Darker, more snails, and the left-coiled "snail king".
+* **Nádas-mocsár** (reed marsh, 14 000 Ft): a boardwalk through the reeds to a bird hide, mist and frogs. Off the boardwalk the water slows you down; great pond snails and red ramshorns live at the pool edges.
+* **Titkos pince** (secret cellar): open the hatch in the forester's ruin to find it. Vaulted passages, an old wine gallery, a root cellar, a spring and a cave. No rain and no moon, only your headlamp; cellar glass snails live here.
+
+Every place has deep mud patches that hold your boots.
+
+## Mushrooms
+
+Four kinds of mushroom come up at night and grow while it rains. A ripe one can be eaten for a short power:
+
+* **Csigaszem** (Snail-eye): snails nearby glow faintly, even in the grass.
+* **Csalogató** (Lurecap): snails come out around you and crawl your way.
+* **Pihelépés** (Featherstep): you can't squash a snail and they don't hide from you.
+* **Esőhívás** (Raincaller): calls a downpour for everyone, and more snails come out. Only outdoors.
+
+The mushrooms are made up. The game says so the first time you eat one: never eat a wild mushroom an expert hasn't identified.
+
+## The base
+
+Between nights the team is at home:
+
+* **Garden** (bought once each): lettuce bed, rain barrel, compost heap, greenhouse. Lettuce feeds the kept snails; fed pairs have young.
+* **Caravan**: the rare snails you find (albino, left-coiled, water snails, glass and golden snails) go home here instead of into the bucket, into terrariums and an aquarium. Keep them, or sell them to a collector.
+* **Team, gear and shop**: buckets, picking tools, headlamp, boots and coat.
 
 ## Co-op
 
@@ -49,6 +78,11 @@ python3 tools/music.py && python3 tools/music.py --radio
 Pass these after `--` on the command line:
 
 * `--auto`: start a solo night
+* `--map=szel|erdo|mocsar|pince`: the place for `--auto`
+* `--solo --home --tab=team|garden|tanks|shop`: open the base on a tab
+* `--rain=0.8`: set the rain
+* `--fx=eye|lure|feather|rain`: start with a mushroom power
+* `--eat_test=90`: eat the nearest ripe mushroom after 90 frames (headless check)
 * `--k=0.7`: start at 70% of the night
 * `--lamp`: start with the headlamp on
 * `--pose=x,z,yaw,pitch`: put the player somewhere

@@ -20,6 +20,8 @@ var _time_k := 0.0
 var near: Array = []           # host: where the pickers are, so some snails come out close by
 var near_fwd: Array = []       # host: which way each of them is looking (flat unit vectors)
 var gear_k := 1.0              # host: bigger containers and better tools need more snails to fill them
+var lure_pts: Array = []       # where someone ate a Csalogató that still works
+var _sensed := {}              # id -> Snail glowing for the Csigaszem
 const CLUSTER := 0.4           # chance that a new snail comes out with a neighbour or two
 
 func setup(w: World) -> void:
@@ -36,7 +38,7 @@ func clear() -> void:
 ## Host: how many snails should be out right now. Rain brings them out; so do more pickers.
 func target_count() -> int:
 	var dark := 0.55 + 0.45 * clampf(_time_k * 2.0, 0.0, 1.0)
-	var n := (130.0 + 260.0 * _rain) * dark * (0.8 + 0.2 * _players) * gear_k
+	var n := (130.0 + 260.0 * _rain) * dark * (0.8 + 0.2 * _players) * gear_k * world.snail_k
 	return mini(MAX_SNAILS, int(n))
 
 func set_conditions(rain: float, players: int, time_k: float) -> void:
@@ -47,15 +49,24 @@ func set_conditions(rain: float, players: int, time_k: float) -> void:
 ## Host: a new snail somewhere it likes. Returns its data for everyone.
 func make_snail() -> Dictionary:
 	var grove := rng.randf() < GROVE_SHARE
+	var sp: int = Snail.Species.GROVE if grove else Snail.Species.ROMAN
 	var mm: float
 	if grove:
 		mm = clampf(rng.randfn(20.5, 2.2), 15.0, 25.0)
 	else:
 		mm = clampf(rng.randfn(31.0, 5.0), 18.0, 47.0)
+	# now and then one that a collector would pay for
+	for r in world.rare:
+		if rng.randf() < float(r[1]):
+			sp = int(r[0])
+			var rr: Array = Snail.RARE[sp]
+			mm = rng.randf_range(float(rr[3]), float(rr[4]))
+			break
 	var d := {
-		"id": _next_id, "mm": snappedf(mm, 0.1), "sp": Snail.Species.GROVE if grove else Snail.Species.ROMAN,
+		"id": _next_id, "mm": snappedf(mm, 0.1), "sp": sp,
 		"seed": snappedf(rng.randf() * 100.0, 0.001), "speed": snappedf(rng.randf_range(0.012, 0.02), 0.0001),
-		"born": snappedf(time, 0.01), "yaw": snappedf(rng.randf() * TAU, 0.001), "pos": _where(),
+		"born": snappedf(time, 0.01), "yaw": snappedf(rng.randf() * TAU, 0.001),
+		"pos": world.water_snail_spot(rng) if Snail.lives_in_water(sp) else _where(),
 	}
 	_next_id += 1
 	return d
@@ -90,7 +101,7 @@ func host_spawn(dt: float, initial := false) -> Array:
 		var lw := local_want()
 		for i in near.size():
 			var c: Vector3 = near[i]
-			if count_near(c, LOCAL_R) + _count_in(out, c, LOCAL_R) < lw:
+			if count_near(c, LOCAL_R) + _count_in(out, c, LOCAL_R) < (lw * 2 if _lured(c) else lw):
 				# anywhere around them except where they are looking, so nothing pops in under the lamp
 				var fwd: Vector3 = near_fwd[i] if i < near_fwd.size() else Vector3.ZERO
 				_push(out, _make_near(c, 1.5, LOCAL_R, fwd, 0.3))
@@ -189,7 +200,30 @@ func _process(dt: float) -> void:
 	if world == null:
 		return
 	for s in snails.values():
-		(s as Snail).step(dt, time, world)
+		(s as Snail).step(dt, time, world, lure_pts)
+
+## Csigaszem: snails within r of p glow, the nearer the brighter. k = 0 puts every glow out.
+func sense(p: Vector3, r: float, k: float) -> void:
+	var now := {}
+	if k > 0.0:
+		for s in snails.values():
+			var sn := s as Snail
+			if sn.state != Snail.State.CRAWL:
+				continue
+			var d := sn.position.distance_to(p)
+			if d < r:
+				sn.set_sense(k * clampf(1.25 - d / r, 0.3, 1.0))
+				now[sn.id] = sn
+	for id in _sensed:
+		if not now.has(id) and is_instance_valid(_sensed[id]):
+			(_sensed[id] as Snail).set_sense(0.0)
+	_sensed = now
+
+func _lured(c: Vector3) -> bool:
+	for lp in lure_pts:
+		if (lp as Vector3).distance_to(c) < 1.5:
+			return true
+	return false
 
 ## The crawling snail the player is looking at, if it is within reach.
 func pick_candidate(from: Vector3, dir: Vector3, reach: float) -> Snail:
