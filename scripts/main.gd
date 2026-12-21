@@ -85,6 +85,7 @@ var found: Array = []                   # host: rare snails found tonight [speci
 var _rain_boost := Vector2(-1.0, 0.0)   # Esőhívás: night time it began, how long it pours
 var _lures := {}                        # Csalogató: peer -> night time it wears off
 var _sense_t := 0.0
+var tut := Tutorial.new()               # the first night's lesson, for this machine's player
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -200,6 +201,7 @@ func _ready() -> void:
 	ui.invite.connect(func(): Net.invite_friends())
 	ui.leave.connect(_leave)
 	ui.resume.connect(_resume)
+	ui.skip_tutorial.connect(_skip_tutorial)
 	ui.quit_game.connect(func():
 		Game.clean_exit()
 		get_tree().quit())
@@ -630,6 +632,10 @@ func _begin_night(d: Dictionary) -> void:
 	rain = _rain_at(t / length)
 	world.set_time(t / length)
 	world.set_rain(rain)
+	# test runs only get the lesson when they ask for it (--tut)
+	var want_tut := _args.has("tut") if Game.no_save else Tutorial.wanted()
+	if want_tut and not tut.active and world.outdoors:
+		tut.start()
 	var hk := "hint_start_" + world.map_id
 	if not Game.TXT.has(hk):
 		hk = "hint_start"
@@ -874,6 +880,7 @@ func _process(dt: float) -> void:
 		_update_team()
 		ui.set_weather(rain if world.outdoors else -1.0, field.snails.size())
 	_hints(dt)
+	_tutorial(dt)
 	var gp := _goal_progress()
 	ui.update_goal(gp[0], gp[1], gp[2])
 	if gp[1] and not _goal_shown:
@@ -1105,7 +1112,7 @@ func _make_hog(p: Vector3) -> void:
 	hog.position = p
 
 func _hedgehog(dt: float, pickers: Array) -> void:
-	if Net.is_host() and running and hog == null and _hog_at >= 0.0 and t >= _hog_at and world.hog_ok:
+	if Net.is_host() and running and hog == null and _hog_at >= 0.0 and t >= _hog_at and world.hog_ok and not tut.holds_back_trouble():
 		# out of the hedge somewhere nobody is standing
 		var best := world.spawn
 		var rng := RandomNumberGenerator.new()
@@ -1202,7 +1209,7 @@ func _deer_step(dt: float, pickers: Array) -> void:
 		if Vector2(player.position.x - mine.position.x, player.position.z - mine.position.z).length() < 1.5:
 			_fetch_t = 1.0
 			Net.to_host("deer_fetch")
-	if Net.is_host() and running and deer == null and _deer_at >= 0.0 and t >= _deer_at and world.deer_ok:
+	if Net.is_host() and running and deer == null and _deer_at >= 0.0 and t >= _deer_at and world.deer_ok and not tut.holds_back_trouble():
 		# out of the wood somewhere well away from everyone
 		var rng := RandomNumberGenerator.new()
 		rng.seed = int(t * 1000.0) + 77
@@ -1998,14 +2005,40 @@ func _host_sell(from: int) -> void:
 	_send_stats()
 	print("[sell] by=", from, " kg=", s.kg, " net=", net)
 
+## The first night's lesson: tick off what the player has done, show the next step, and the ring
+## round the nearest snail while they look for their first.
+func _tutorial(dt: float) -> void:
+	if not tut.active:
+		ui.set_tutorial({})
+		ui.tut_mark_at = Vector3.INF
+		return
+	if tut.update(dt, player):
+		Game.play("chime", -6.0, 1.15)
+		print("[tut] %s done at %.1f s" % [tut.id(), t])
+	ui.set_tutorial(tut.card())
+	ui.tut_mark_at = tut.mark(player, field)
+	if not tut.active:
+		ui.set_tutorial({})
+		ui.tut_mark_at = Vector3.INF
+
+func _skip_tutorial() -> void:
+	tut.finish()
+	ui.set_tutorial({})
+	ui.tut_mark_at = Vector3.INF
+
 func _send_stats() -> void:
 	if Net.is_online():
 		Net.to_all("stats", stats)
 
 # --- hints and ambience ------------------------------------------------------------------------
 
+const TUT_SAYS := ["hint_start", "hint_lamp", "hint_crouch", "hint_some", "hint_full"]
+
 func _show_hint(key: String, secs: float, again := false) -> void:
 	if _hints_seen.has(key) and not again:
+		return
+	# the lesson's slip already says these
+	if tut.holds_back_trouble() and (key in TUT_SAYS or key.begins_with("hint_start")):
 		return
 	_hints_seen[key] = true
 	_hint = Game.t(key)
@@ -2028,7 +2061,7 @@ func _hints(dt: float) -> void:
 	if length - t < 30.0 and not _warned:
 		_warned = true
 		ui.notify("warn", Game.t("n_time_t"), Game.t("n_time"))
-	if player.bucket.size() > 0 and not player.is_full() and not _hints_seen.has("hint_some") and player.bucket.size() >= 6:
+	if player.bucket.size() > 0 and not player.is_full() and not _hints_seen.has("hint_some") and player.bucket.size() >= 6 and not tut.holds_back_trouble():
 		_hints_seen["hint_some"] = true
 		_hint = Game.t("hint_some") % Game.fmt_kg(player.bucket_kg)
 		_hint_t = 6.0
@@ -2222,6 +2255,18 @@ func _test_hooks() -> void:
 			print("[walk_in] ", player.position.snapped(Vector3(0.01, 0.01, 0.01)), " prompt=", player.prompt)
 	if _args.has("autoplay") and mode == Mode.PLAY:
 		_autoplay()
+	if _args.has("tut_play") and mode == Mode.PLAY:
+		_tut_play()
+	if _args.has("pause_at") and _frames == int(_args.pause_at):
+		# test: Esc, as a person would press it
+		var ev := InputEventAction.new()
+		ev.action = "pause"
+		ev.pressed = true
+		Input.parse_input_event(ev)
+	if _args.has("skip_at") and _frames == int(_args.skip_at):
+		print("[tut] skip button shown=", ui._tut_skip_btn.visible, " active=", tut.active)
+		ui._tut_skip_btn.pressed.emit()
+		print("[tut] after skip: active=", tut.active, " card=", ui.tut_card.visible, " done=", Game.settings.tutorial_done)
 	if _args.has("walk") and mode == Mode.PLAY:
 		# test runs: walk ahead, weaving a little, to see what the hands and the container do
 		Input.action_press("move_forward")
@@ -2499,6 +2544,91 @@ var _ap_t := 0.0
 var _end_frames := 0
 var _ap_moved := false
 var _home_walk := false          # the main menu's Base button: walk about as soon as the base is up
+
+## Test: play the first night's lesson the way a person would, with the keys: walk, lamp, look at
+## the nearest snail, pick it, keep it, five times, then hand the bucket in at the van.
+var _tp := {"ph": "walk", "t": 0.0, "id": 0, "rel": ""}
+func _tut_play() -> void:
+	var dt := get_process_delta_time()
+	_tp.t += dt
+	if _tp.rel != "":
+		Input.action_release(String(_tp.rel))
+		_tp.rel = ""
+	var tap := func(a: String):
+		Input.action_press(a)
+		_tp.rel = a
+	match String(_tp.ph):
+		"walk":
+			Input.action_press("move_forward")
+			if _tp.t > 2.5:
+				Input.action_release("move_forward")
+				_tp.ph = "lamp"
+				_tp.t = 0.0
+		"lamp":
+			if _tp.t > 0.8:
+				tap.call("lamp")
+				_tp.ph = "seek"
+				_tp.t = 0.0
+		"seek":
+			if _tp.t < 0.8:
+				return
+			if player.bucket.size() >= 5:
+				var v := world.scale_pos
+				var at := v + (player.global_position - v).normalized() * 1.8
+				player.spawn_at(at, atan2(-(v.x - at.x), -(v.z - at.z)))
+				_tp.ph = "sell"
+				_tp.t = 0.0
+				return
+			var best: Snail = null
+			for sn in field.snails.values():
+				var c := sn as Snail
+				if c.state == Snail.State.CRAWL and (best == null or c.position.distance_to(player.position) < best.position.distance_to(player.position)):
+					best = c
+			if best:
+				var from := player.global_position
+				var dir := Vector3(from.x - best.position.x, 0, from.z - best.position.z).normalized()
+				var at := best.position + dir * (3.2 if _args.get("tut_hold", "") == "aim" else 0.9)
+				player.spawn_at(at, atan2(dir.x, dir.z))
+				_tp.id = best.id
+				_tp.ph = "aim"
+				_tp.t = 0.0
+		"aim":
+			var sn: Snail = field.snails.get(int(_tp.id))
+			if sn == null or sn.state != Snail.State.CRAWL:
+				_tp.ph = "seek"
+				_tp.t = 0.0
+				return
+			var d := sn.global_position - player.camera.global_position
+			player.yaw = atan2(-d.x, -d.z)
+			player.rotation.y = player.yaw
+			player.pitch = atan2(d.y, Vector2(d.x, d.z).length())
+			if _args.get("tut_hold", "") == "aim":
+				return
+			if player.candidate != null and _tp.t > 0.5:
+				tap.call("interact")
+				_tp.ph = "hold"
+				_tp.t = 0.0
+			elif _tp.t > 3.0:
+				_tp.ph = "seek"
+				_tp.t = 0.0
+		"hold":
+			if player.inspecting() and _tp.t > 1.2:
+				tap.call("interact")
+				_tp.ph = "seek"
+				_tp.t = 0.0
+			elif _tp.t > 4.0:
+				_tp.ph = "seek"
+				_tp.t = 0.0
+		"sell":
+			if _tp.t > 0.8 and player.near_van:
+				tap.call("interact")
+				_tp.ph = "wait"
+				_tp.t = 0.0
+			elif _tp.t > 3.0:
+				print("[tut_play] not at the van: ", player.global_position, " van ", world.scale_pos)
+				_tp.ph = "wait"
+		"wait":
+			pass
 
 func _autoplay() -> void:
 	_ap_t -= get_process_delta_time()

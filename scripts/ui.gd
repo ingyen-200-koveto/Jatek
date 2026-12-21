@@ -19,6 +19,7 @@ signal screen_changed(s: String)
 signal go_base
 signal base_view(v: String)
 signal walk_base
+signal skip_tutorial
 
 const PANEL := Color(0.075, 0.085, 0.08, 0.93)
 const INK := Color(0.97, 0.95, 0.9)
@@ -110,6 +111,16 @@ var insp_species: Label
 var insp_size: Label
 var van_mark: Control
 var lost_mark: Control           # where the deer dropped our bucket
+var tut_card: PanelContainer     # the first night's lesson, a slip under the night's job
+var _tut_head: Label
+var _tut_lbl: Label
+var _tut_count: Label
+var _tut_icon: HudIcon
+var _tut_foot: Label
+var _tut_shown := ""
+var tut_mark: Control             # a pencil ring round the nearest snail while the first is found
+var tut_mark_at := Vector3.INF
+var _tut_skip_btn: Button
 var _lost_lbl: Label
 var van_lbl: Label
 var intro_box: VBoxContainer
@@ -794,6 +805,7 @@ func _build_hud() -> void:
 	weather_sub = _shadowed(_label("", 17, body_font, Color(0.86, 0.86, 0.8)))
 	tv.add_child(weather_sub)
 	_build_cards()
+	_build_tut_mark()
 	notes_layer = Control.new()
 	notes_layer.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	notes_layer.offset_left = -28 - 400
@@ -989,6 +1001,100 @@ func _build_hud() -> void:
 	hud.add_child(intro_box)
 	_build_banner()
 
+## The ring round a snail: drawn by hand, breathing a little so the eye goes to it.
+func _build_tut_mark() -> void:
+	tut_mark = Control.new()
+	tut_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tut_mark.size = Vector2(190, 200)
+	tut_mark.visible = false
+	tut_mark.draw.connect(func():
+		var c := tut_mark.size * 0.5
+		var tt := Time.get_ticks_msec() * 0.001
+		var r := 42.0 + 5.0 * sin(tt * 4.0)
+		var col := Color(1.0, 0.84, 0.36, 0.95)
+		var back := bool(tut_mark.get_meta("behind", false))
+		if back:
+			# behind us: a chevron at the bottom edge, pointing round
+			var side := float(tut_mark.get_meta("side", 1.0))
+			var tip := c + Vector2(22.0 * side, 0)
+			var pts := PackedVector2Array([tip + Vector2(-18.0 * side, -16), tip, tip + Vector2(-18.0 * side, 16)])
+			tut_mark.draw_polyline(pts, Color(0, 0, 0, 0.45), 9.0, true)
+			tut_mark.draw_polyline(pts, col, 5.0, true)
+		else:
+			# a ring drawn in two strokes that don't quite meet, like a pencil circle
+			for k in 2:
+				var a0 := 0.4 + k * PI + 0.15 * sin(tt * 1.3 + k)
+				tut_mark.draw_arc(c + Vector2(1.5, 2), r + k * 2.0, a0, a0 + PI * 1.08, 32, Color(0, 0, 0, 0.4), 7.5, true)
+				tut_mark.draw_arc(c, r + k * 2.0, a0, a0 + PI * 1.08, 32, col, 4.5, true)
+			# and a little arrow above, bobbing
+			var b := c + Vector2(0, -r - 14.0 - 5.0 * sin(tt * 4.0))
+			var ar := PackedVector2Array([b + Vector2(-13, -13), b, b + Vector2(13, -13)])
+			tut_mark.draw_polyline(ar, Color(0, 0, 0, 0.4), 8.0, true)
+			tut_mark.draw_polyline(ar, col, 5.0, true)
+		var lbl := String(tut_mark.get_meta("label", ""))
+		if lbl != "":
+			var f := bold_font
+			var w := f.get_string_size(lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x
+			var at := c + Vector2(-w * 0.5, r + 30.0) if not back else c + Vector2(-w * 0.5, -30.0)
+			tut_mark.draw_string(f, at + Vector2(1.5, 1.5), lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Color(0, 0, 0, 0.65))
+			tut_mark.draw_string(f, at, lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, col))
+	hud.add_child(tut_mark)
+
+## The lesson's slip: what to do now, which step of how many, a tick when it's done.
+func set_tutorial(d: Dictionary) -> void:
+	if tut_card == null:
+		return
+	tut_card.visible = not d.is_empty()
+	if _tut_skip_btn:
+		_tut_skip_btn.visible = not d.is_empty() and not bool(d.get("last", false))
+	if d.is_empty():
+		_tut_shown = ""
+		return
+	var last := bool(d.get("last", false))
+	_tut_head.text = Game.t("tut_title").to_upper() + ("" if last else "   ·   %d / %d" % [int(d.n), int(d.of)])
+	var text := String(d.text)
+	if text != _tut_shown:
+		_tut_shown = text
+		_tut_lbl.text = text
+		_tut_icon.set_kind("check" if last else "snail")
+		_tut_lbl.add_theme_color_override("font_color", INK_BLUE)
+		# a new step slides in from the left
+		tut_card.pivot_offset = Vector2(0, tut_card.size.y * 0.5)
+		var tw := create_tween()
+		tut_card.modulate.a = 0.0
+		tw.tween_property(tut_card, "modulate:a", 1.0, 0.35)
+	_tut_count.text = String(d.count)
+	_tut_count.visible = String(d.count) != ""
+	_tut_foot.text = "" if last else Game.keys_in(Game.t("tut_skip_hint"))
+	_tut_foot.visible = not last
+	if bool(d.ticked) and _tut_icon.kind != "check":
+		_tut_icon.set_kind("check")
+		_tut_lbl.add_theme_color_override("font_color", Color(0.18, 0.5, 0.18))
+
+func _update_tut_mark() -> void:
+	if tut_mark == null:
+		return
+	if cam == null or tut_mark_at == Vector3.INF:
+		tut_mark.visible = false
+		return
+	var p := tut_mark_at + Vector3(0, 0.05, 0)
+	var vp := get_viewport().get_visible_rect().size
+	var k := root.size.x / vp.x if vp.x > 0 else 1.0
+	var sp: Vector2
+	var behind := cam.is_position_behind(p)
+	if behind:
+		var side := (p - cam.global_position).dot(cam.global_basis.x)
+		tut_mark.set_meta("side", 1.0 if side > 0.0 else -1.0)
+		sp = Vector2(vp.x * (0.88 if side > 0.0 else 0.12), vp.y * 0.62)
+	else:
+		sp = cam.unproject_position(p)
+	tut_mark.set_meta("behind", behind)
+	var dist := cam.global_position.distance_to(p)
+	tut_mark.set_meta("label", "%s  %d m" % [Game.t("tut_mark"), int(round(dist))] if dist > 2.0 else "")
+	tut_mark.visible = true
+	tut_mark.position = (sp * k - tut_mark.size * 0.5).clamp(Vector2(10, 80), root.size - tut_mark.size - Vector2(10, 40))
+	tut_mark.queue_redraw()
+
 func _build_cards() -> void:
 	var col := VBoxContainer.new()
 	col.set_anchors_preset(Control.PRESET_TOP_LEFT)
@@ -1038,6 +1144,44 @@ func _build_cards() -> void:
 	gv.add_child(gr)
 	goal_reward = _label("", 16, body_font, PAPER_MUTED)
 	gv.add_child(goal_reward)
+	# the first night's lesson: another slip, pinned in blue
+	tut_card = PanelContainer.new()
+	var tsb0 := _sb(PAPER, 3, 20, 12)
+	tsb0.content_margin_top = 24
+	tsb0.shadow_color = Color(0, 0, 0, 0.45)
+	tsb0.shadow_size = 10
+	tsb0.shadow_offset = Vector2(3, 5)
+	tut_card.add_theme_stylebox_override("panel", tsb0)
+	tut_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tut_card.rotation = 0.01
+	tut_card.draw.connect(func():
+		tut_card.draw_texture_rect(grain, Rect2(Vector2.ZERO, tut_card.size), true)
+		var pc := Vector2(tut_card.size.x * 0.5, 10)
+		tut_card.draw_circle(pc + Vector2(2, 3), 7.5, Color(0, 0, 0, 0.3))
+		tut_card.draw_circle(pc, 7.5, Color(0.16, 0.34, 0.66))
+		tut_card.draw_circle(pc + Vector2(-2.2, -2.2), 2.6, Color(0.72, 0.84, 1.0)))
+	col.add_child(tut_card)
+	var tv0 := VBoxContainer.new()
+	tv0.add_theme_constant_override("separation", 4)
+	tut_card.add_child(tv0)
+	var th0 := HBoxContainer.new()
+	th0.add_theme_constant_override("separation", 10)
+	_tut_icon = HudIcon.make("snail", 26)
+	th0.add_child(_tut_icon)
+	_tut_head = _label("", 14, caps_font, PAPER_MUTED)
+	th0.add_child(_tut_head)
+	tv0.add_child(th0)
+	_tut_lbl = _label("", 22, hand_font, INK_BLUE)
+	_tut_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_tut_lbl.custom_minimum_size.x = 380
+	tv0.add_child(_tut_lbl)
+	_tut_count = _label("", 18, mono_font, PAPER_INK)
+	tv0.add_child(_tut_count)
+	_tut_foot = _label("", 14, body_font, PAPER_MUTED)
+	_tut_foot.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_tut_foot.custom_minimum_size.x = 380
+	tv0.add_child(_tut_foot)
+	tut_card.visible = false
 	# mushrooms working on us right now
 	fx_card = _card(FX_COL)
 	col.add_child(fx_card)
@@ -2313,6 +2457,17 @@ func _settings_general(g: GridContainer) -> void:
 	_set_row(g, "bob", _set_check(bool(Game.settings.bob), func(on):
 		Game.settings.bob = on
 		Game.save_settings()))
+	var again := Button.new()
+	again.text = Game.t("tut_again") if bool(Game.settings.get("tutorial_done", false)) else Game.t("tut_again_ok")
+	again.disabled = not bool(Game.settings.get("tutorial_done", false))
+	again.custom_minimum_size = Vector2(380, 44)
+	again.pressed.connect(func():
+		Game.settings.tutorial_done = false
+		Game.save_settings()
+		Game.play("click", -6.0)
+		again.text = Game.t("tut_again_ok")
+		again.disabled = true)
+	_set_row(g, "tutorial", again)
 
 func _settings_graphics(g: GridContainer) -> void:
 	var qn := []
@@ -2458,13 +2613,19 @@ func _build_pause() -> void:
 	var s := _button(Game.t("settings"))
 	s.pressed.connect(func(): _open_settings("pause"))
 	v.add_child(s)
+	_tut_skip_btn = _button(Game.t("tut_skip"))
+	_tut_skip_btn.pressed.connect(func():
+		_tut_skip_btn.visible = false
+		skip_tutorial.emit())
+	_tut_skip_btn.visible = tut_card != null and tut_card.visible
+	v.add_child(_tut_skip_btn)
 	var m := _button(Game.t("main_menu"))
 	m.pressed.connect(func(): leave.emit())
 	v.add_child(m)
 	var q := _button(Game.t("quit"))
 	q.pressed.connect(func(): quit_game.emit())
 	v.add_child(q)
-	for b in [r, s, m, q]:
+	for b in [r, s, _tut_skip_btn, m, q]:
 		(b as Button).size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 
 # --- end of the night: the buyer's ticket and the gear shop --------------------------------------
@@ -2938,6 +3099,7 @@ func update_hud(k: float, time_left: float, player: Player, hint: String) -> voi
 				insp_size.text += "  ·  " + Game.t("giant")
 	_update_van_mark(player)
 	_update_lost_mark(player)
+	_update_tut_mark()
 	_update_fx(player)
 
 func _update_van_mark(player: Player) -> void:

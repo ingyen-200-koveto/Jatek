@@ -22,6 +22,10 @@ Every key can be rebound in Settings → Controls (the arrows and C stay as spar
 
 Every snail can go in the bucket. A snail you step on is lost and spoils the night's goal. Sprinting through mud can put you flat on your back, and a few snails fly out of the bucket; rubber boots help.
 
+## The first night (tutorial)
+
+`scripts/tutorial.gd` teaches a new picker on their first night, on a blue-pinned paper slip under the night's job: walk, headlamp, find a snail (a pencil-style ring and arrow mark the nearest one, or an arrow at the screen edge when it is behind you), pick it, keep it, pick five in all with careful steps, hand the bucket in at the van. Each step ticks itself off whenever it is done, in whatever order the player finds, with a chime; the hedgehog and the deer wait until the lesson is over, and the hints it already covers stay quiet. Esc → "Skip the tutorial" ends it; Settings → General → "First-night tutorial" brings it back for the next night. It runs per machine (`tutorial_done` in the settings), so a newcomer joining an experienced team gets it too; players with progress from before this version are marked done. Test runs only show it with `--tut`; `--tut_play` plays it through with real key presses (`--tut_hold=aim` stops in front of the first snail for screenshots), `--pause_at=N` presses Esc and `--skip_at=N` presses the skip button.
+
 ## Grandad's notebook (the story)
 
 Grandad left you his caravan and his notebook. Its seven pages are the game's chapters, each with two or three tasks (hand in so many kilos, reach a place, keep rare snails, build in the garden, buy upgrades, meet nightly goals). When every task on a page is done, the team turns the page, takes a reward from grandad's tin and reads the next chapter: *The inheritance, A garden of our own, The old beech wood, Mud on your boots, What lies beneath, New wheels* and *The Snail Festival*. The notebook is the first tab at the base and lies on the table in the caravan; the main menu shows the page you're on. At the end the Golden Snail goes on the shelf and the season goes on.

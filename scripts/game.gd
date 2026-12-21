@@ -72,7 +72,10 @@ var settings := {
 	"res_scale": 1.0, "aa": "msaa2", "shadows": 3, "ssao": true, "glow": true, "vfog": true, "grass": 1.0, "view": 1.0,
 	# controls
 	"keys": {}, "invert_y": false, "bob": true,
+	# the first night's lesson has been done (or skipped)
+	"tutorial_done": false,
 }
+var _tut_known := false               # the settings file already said whether the lesson was done
 
 ## Languages: Hungarian and English are written in the code (TXT); the others are translated
 ## from the English text in assets/lang/<code>.json.
@@ -408,6 +411,22 @@ const TXT := {
 	"hint_crouch": ["[{crouch}] Óvatos lépés: így nem taposol rá semmire.", "[{crouch}] Careful steps: you won't tread on anything."],
 	"hint_full": ["Tele a vödör! Vidd a felvásárló kocsijához.", "Bucket full! Take it to the buyer's van."],
 	"hint_some": ["%s a vödörben. Szedj még, vagy add le a felvásárlónál.", "%s in the bucket. Pick more or hand it in at the van."],
+	# the first night's lesson
+	"tut_title": ["Első éjszaka", "First night"],
+	"tut_move": ["Sétálj egy kicsit: [{move}]. Körülnézni az egérrel tudsz.", "Take a few steps: [{move}]. Look around with the mouse."],
+	"tut_lamp": ["Kapcsold fel a fejlámpát: [{lamp}]. Sötétben ezzel veszed észre a csigákat.", "Switch on your headlamp: [{lamp}]. In the dark it's how you spot the snails."],
+	"tut_find": ["Keress egy csigát! A sárga karika mutatja a legközelebbit. Menj oda, és nézz rá.", "Find a snail! The yellow ring shows the nearest one. Walk over and look at it."],
+	"tut_pick": ["Megvan! Vedd fel: [{interact}].", "There it is! Pick it up: [{interact}]."],
+	"tut_keep": ["Jól megnézted? Mehet a vödörbe: [{interact}]. Közben nyugodtan sétálhatsz tovább.", "Had a good look? Into the bucket with it: [{interact}]. You can keep walking meanwhile."],
+	"tut_more": ["Szedj még! Ahol sok a csiga, lépj óvatosan: [{crouch}] lenyomva nem taposod el őket.", "Pick some more! Where there are lots of snails, step carefully: hold [{crouch}] and you won't tread on them."],
+	"tut_sell": ["Vidd a vödröt a felvásárló furgonjához (a mérleg jel mutatja az utat), és add le: [{interact}].", "Take the bucket to the buyer's van (the scale sign shows the way) and hand it in: [{interact}]."],
+	"tut_done": ["Ügyes vagy, ennyi az egész! Vigyázz: a sün megeszi a csigákat, a szarvas pedig elcseni a vödröt. A felvásárló hajnali egykor indul.", "Well done, that's all there is to it! Watch out: the hedgehog eats snails and the deer runs off with buckets. The buyer leaves at 1 am."],
+	"tut_skip_hint": ["Kihagyás: [{pause}] → Bemutató kihagyása", "Skip: [{pause}] → Skip the tutorial"],
+	"tut_skip": ["Bemutató kihagyása", "Skip the tutorial"],
+	"tut_mark": ["csiga", "snail"],
+	"tutorial": ["Bemutató az első éjszakán", "First-night tutorial"],
+	"tut_again": ["Újra megmutatja", "Show it again"],
+	"tut_again_ok": ["A következő éjszakán jön", "Comes on the next night"],
 	"controls": ["{move}: mozgás · Egér: nézelődés · {interact}: felvétel · {lamp}: fejlámpa · {crouch}: óvatos lépés · {sprint}: futás · {wave}: integetés · {talk}: beszéd · {pause}: szünet",
 		"{move}: move · Mouse: look · {interact}: pick up · {lamp}: headlamp · {crouch}: careful steps · {sprint}: run · {wave}: wave · {talk}: talk · {pause}: pause"],
 	# notifications
@@ -677,6 +696,10 @@ func _ready() -> void:
 	title.fallbacks = [load("res://assets/fonts/Nunito.ttf")]
 	load_game()
 	load_awards()
+	if not _tut_known:
+		# someone who has played before this version doesn't need the first night explained
+		settings.tutorial_done = total_kg > 2.0 or night > 1 or season > 1
+		save_settings()
 	_story_live = true
 	var names := ["step_grass1", "step_grass2", "step_grass3", "step_grass4", "step_mud1", "step_mud2", "step_mud3",
 		"crunch", "pick", "plop", "clink", "slide", "click", "coin", "chime", "scale", "thunder", "owl", "switch",
@@ -1627,6 +1650,7 @@ func load_settings() -> void:
 		return
 	var d = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS_PATH))
 	if typeof(d) == TYPE_DICTIONARY:
+		_tut_known = d.has("tutorial_done")
 		for k in settings.keys():
 			if d.has(k):
 				settings[k] = d[k]

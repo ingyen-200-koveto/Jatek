@@ -553,5 +553,20 @@
 "your_bucket": "Dein Eimer",
 "your_name": "Dein Name",
 "addr_shared": "Dein Internetanbieter teilt eine Adresse unter vielen Haushalten (CGNAT), daher erreicht dich niemand direkt von außen. Für Freunde in der Ferne: installiert alle das kostenlose Radmin VPN (oder ZeroTier), tretet einem gemeinsamen Netzwerk bei, dann erscheint hier die VPN-Adresse: schick ihnen diese.",
-"addr_vpn_ok": "Schick Freunden in der Ferne die VPN-Adresse: Wer im selben VPN-Netzwerk ist, kann von überall beitreten."
+"addr_vpn_ok": "Schick Freunden in der Ferne die VPN-Adresse: Wer im selben VPN-Netzwerk ist, kann von überall beitreten.",
+"tut_title": "Erste Nacht",
+"tut_move": "Geh ein paar Schritte: [{move}]. Umsehen kannst du dich mit der Maus.",
+"tut_lamp": "Schalte die Stirnlampe ein: [{lamp}]. Im Dunkeln entdeckst du so die Schnecken.",
+"tut_find": "Such eine Schnecke! Der gelbe Kreis zeigt die nächste. Geh hin und schau sie an.",
+"tut_pick": "Da ist sie! Heb sie auf: [{interact}].",
+"tut_keep": "Gut angesehen? Ab in den Eimer: [{interact}]. Du kannst dabei ruhig weitergehen.",
+"tut_more": "Sammle noch mehr! Wo viele Schnecken sind, tritt vorsichtig auf: Halte [{crouch}], dann zertrittst du keine.",
+"tut_sell": "Bring den Eimer zum Wagen des Aufkäufers (das Waagen-Zeichen zeigt den Weg) und gib ihn ab: [{interact}].",
+"tut_done": "Gut gemacht, das ist schon alles! Pass auf: Der Igel frisst Schnecken, und der Rehbock läuft mit Eimern davon. Der Aufkäufer fährt um 1 Uhr nachts.",
+"tut_skip_hint": "Überspringen: [{pause}] → Einführung überspringen",
+"tut_skip": "Einführung überspringen",
+"tut_mark": "Schnecke",
+"tutorial": "Einführung in der ersten Nacht",
+"tut_again": "Noch einmal zeigen",
+"tut_again_ok": "Kommt in der nächsten Nacht"
 }

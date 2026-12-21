@@ -553,5 +553,20 @@
 "your_bucket": "Twoje wiadro",
 "your_name": "Twoje imię",
 "addr_shared": "Twój dostawca internetu dzieli jeden adres między wiele domów (CGNAT), więc nikt z zewnątrz nie połączy się bezpośrednio. Dla znajomych z daleka: zainstalujcie wszyscy darmowy Radmin VPN (albo ZeroTier), dołączcie do wspólnej sieci, a tutaj pojawi się adres VPN: wyślij im go.",
-"addr_vpn_ok": "Znajomym z daleka wyślij adres VPN: każdy w tej samej sieci VPN może dołączyć z dowolnego miejsca."
+"addr_vpn_ok": "Znajomym z daleka wyślij adres VPN: każdy w tej samej sieci VPN może dołączyć z dowolnego miejsca.",
+"tut_title": "Pierwsza noc",
+"tut_move": "Przejdź kilka kroków: [{move}]. Rozglądasz się myszką.",
+"tut_lamp": "Włącz czołówkę: [{lamp}]. W ciemności dzięki niej wypatrzysz ślimaki.",
+"tut_find": "Znajdź ślimaka! Żółte kółko pokazuje najbliższego. Podejdź i spójrz na niego.",
+"tut_pick": "Jest! Podnieś go: [{interact}].",
+"tut_keep": "Dobrze się przyjrzałeś? Do wiadra: [{interact}]. W tym czasie możesz iść dalej.",
+"tut_more": "Zbieraj dalej! Gdzie jest dużo ślimaków, stąpaj ostrożnie: przytrzymaj [{crouch}], a żadnego nie rozdepczesz.",
+"tut_sell": "Zanieś wiadro do furgonetki skupującego (znak wagi wskazuje drogę) i oddaj je: [{interact}].",
+"tut_done": "Brawo, to już wszystko! Uwaga: jeż zjada ślimaki, a sarna ucieka z wiadrami. Skupujący odjeżdża o 1 w nocy.",
+"tut_skip_hint": "Pomiń: [{pause}] → Pomiń samouczek",
+"tut_skip": "Pomiń samouczek",
+"tut_mark": "ślimak",
+"tutorial": "Samouczek pierwszej nocy",
+"tut_again": "Pokaż ponownie",
+"tut_again_ok": "Pojawi się następnej nocy"
 }

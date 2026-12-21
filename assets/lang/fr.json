@@ -553,5 +553,20 @@
 "your_bucket": "Ton seau",
 "your_name": "Ton nom",
 "addr_shared": "Ton fournisseur d'accès partage une adresse entre plusieurs foyers (CGNAT) : personne ne peut te joindre directement de l'extérieur. Pour des amis éloignés : installez tous le VPN gratuit Radmin VPN (ou ZeroTier), rejoignez un même réseau, et l'adresse VPN s'affiche ici : envoie-leur celle-là.",
-"addr_vpn_ok": "Envoie l'adresse VPN à tes amis éloignés : quiconque est dans le même réseau VPN peut rejoindre de n'importe où."
+"addr_vpn_ok": "Envoie l'adresse VPN à tes amis éloignés : quiconque est dans le même réseau VPN peut rejoindre de n'importe où.",
+"tut_title": "Première nuit",
+"tut_move": "Fais quelques pas : [{move}]. Regarde autour de toi avec la souris.",
+"tut_lamp": "Allume ta lampe frontale : [{lamp}]. Dans le noir, c'est comme ça qu'on repère les escargots.",
+"tut_find": "Trouve un escargot ! Le cercle jaune montre le plus proche. Va le voir et regarde-le.",
+"tut_pick": "Le voilà ! Ramasse-le : [{interact}].",
+"tut_keep": "Bien regardé ? Dans le seau : [{interact}]. Tu peux continuer à marcher pendant ce temps.",
+"tut_more": "Ramasses-en d'autres ! Là où il y a beaucoup d'escargots, marche prudemment : maintiens [{crouch}] et tu n'en écraseras aucun.",
+"tut_sell": "Apporte le seau à la camionnette de l'acheteur (le panneau balance montre le chemin) et remets-le : [{interact}].",
+"tut_done": "Bravo, c'est tout ! Attention : le hérisson mange les escargots et le chevreuil part avec les seaux. L'acheteur s'en va à 1 h du matin.",
+"tut_skip_hint": "Passer : [{pause}] → Passer le tutoriel",
+"tut_skip": "Passer le tutoriel",
+"tut_mark": "escargot",
+"tutorial": "Tutoriel de la première nuit",
+"tut_again": "Le revoir",
+"tut_again_ok": "Il revient la nuit prochaine"
 }

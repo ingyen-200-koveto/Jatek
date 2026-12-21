@@ -1,4 +1,4 @@
-CSIGASZEDŐ – teszt verzió 0.9.2
+CSIGASZEDŐ – teszt verzió 0.9.3
 ==============================
 
 Indítás: Csigaszedo.exe (Windows 10/11, 64 bit). Nem kell telepíteni.
@@ -15,6 +15,16 @@ szerint fizet érte. Két éjszaka között hazamentek a saját csigabázisotokr
  * Vigyázz, hova lépsz: a rálépett csiga elvész, és a feladatot is elrontja.
  * Sárban ne rohanj: hanyatt eshetsz, és kirepül pár csiga a vödörből.
    Mindenki látja. A gumicsizma sokat segít.
+
+AZ ELSŐ ÉJSZAKA (BEMUTATÓ)
+--------------------------
+Az első éjszakán bal oldalt, a feladat alatt egy kék tűs cetli mutatja
+lépésenként, mit kell csinálni: séta, fejlámpa, az első csiga (egy sárga
+karika mutatja a legközelebbit), vödörbe vele, még néhány csiga óvatos
+lépésekkel, végül leadás a felvásárlónál. Minden lépés magától kipipálódik.
+Amíg tart, a sün és a szarvas nem jön elő. Kihagyható: Esc -> "Bemutató
+kihagyása". Újra megnézhető: Beállítások -> Általános -> "Bemutató az első
+éjszakán". Ha egy új barát csatlakozik hozzátok, ő is megkapja a saját gépén.
 
 NAGYAPA NAPLÓJA (A TÖRTÉNET)
 ----------------------------
