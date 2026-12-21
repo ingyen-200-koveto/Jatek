@@ -2587,7 +2587,7 @@ func _tut_play() -> void:
 			if best:
 				var from := player.global_position
 				var dir := Vector3(from.x - best.position.x, 0, from.z - best.position.z).normalized()
-				var at := best.position + dir * (3.2 if _args.get("tut_hold", "") == "aim" else 0.9)
+				var at := best.position + dir * (float(_args.get("tut_dist", "3.2")) if _args.get("tut_hold", "") == "aim" else 0.9)
 				player.spawn_at(at, atan2(dir.x, dir.z))
 				_tp.id = best.id
 				_tp.ph = "aim"

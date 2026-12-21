@@ -7,6 +7,7 @@ render_mode cull_disabled;
 
 global uniform vec4 lamp_pos;   // the local headlamp: xyz = where, w = 1 when on
 global uniform vec3 lamp_dir;
+global uniform float rain_amount;
 
 instance uniform vec3 tint = vec3(1.0);
 instance uniform float highlight = 0.0;
@@ -16,6 +17,8 @@ instance uniform float bands = 0.0;      // colouring: 0 Roman, 1 grove snail (y
                                          // 2 albino, 3 pond snail, 4 ramshorn, 5 glass snail, 6 golden
 
 varying vec3 world_pos;
+varying vec3 obj_pos;
+varying vec3 obj_n;
 varying float obj_scale;
 
 float hash(float n) { return fract(sin(n) * 43758.5453); }
@@ -51,6 +54,8 @@ vec3 bump(vec3 pos, vec3 n, float h) {
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	obj_pos = VERTEX;
+	obj_n = NORMAL;
 	obj_scale = length(MODEL_MATRIX[0].xyz);
 }
 
@@ -165,10 +170,40 @@ void fragment() {
 	// a wet shell flashes back at the headlamp: this is how pickers spot them at night
 	vec3 tl = world_pos - lamp_pos.xyz;
 	float dl = max(length(tl), 0.001);
-	float cone = smoothstep(0.8, 0.9, dot(tl / max(dl, 1e-4), lamp_dir));
-	// it shows from a few metres off; within arm's reach the lamp itself lights the shell enough,
-	// and the glint on top would bleach a snail held up to the face
-	float reach = smoothstep(0.7, 2.2, dl) * (1.0 - smoothstep(4.0, 9.0, dl));
+	float cone = smoothstep(0.8, 0.9, dot(tl / dl, lamp_dir));
+	float lit = cone * lamp_pos.w * (FRONT_FACING ? 1.0 : 0.0);
+	// the whole shell brightens from a few metres off; closer in the lamp itself lights it enough,
+	// and the glow on top would bleach the bands out of a shell you are about to pick
+	float reach = smoothstep(2.0, 4.5, dl) * (1.0 - smoothstep(7.0, 13.0, dl));
 	float facing = pow(clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-	EMISSION += vec3(1.0, 0.92, 0.75) * col * 1.8 * cone * reach * facing * lamp_pos.w;
+	EMISSION += vec3(1.0, 0.92, 0.75) * col * 1.8 * lit * reach * facing;
+
+	// Rain beads on the shell. Each bead is a little dome of water, and the lamp sits right next to
+	// the eye, so every bead throws back one hot point of light: the spot on the dome whose normal
+	// points half way between the lamp and the eye. Step sideways and the points slide over the
+	// beads and some of them wink out, which is the glitter that gives a snail away in the grass.
+	vec3 q = obj_pos * 10.0 + vec3(seed * 1.31, seed * 0.77, seed * 2.03);
+	vec3 ci = floor(q);
+	vec3 f = q - ci - 0.5;
+	float hh = hash(dot(ci, vec3(1.0, 57.0, 113.0)) + seed * 7.0);
+	vec3 jit = (vec3(hash(hh * 17.1 + 1.0), hash(hh * 31.7 + 2.0), hash(hh * 47.3 + 3.0)) - 0.5) * 0.4;
+	// only some cells hold a bead: a handful of glints on a shell, not glitter
+	float rad = mix(0.15, 0.3, hash(hh * 71.9 + 4.0)) * step(0.84, hash(hh * 5.3 + 9.0));
+	vec3 lv = normalize((VIEW_MATRIX * vec4(lamp_pos.xyz, 1.0)).xyz - VERTEX);
+	vec3 hw = (INV_VIEW_MATRIX * vec4(normalize(lv + VIEW), 0.0)).xyz;
+	vec3 ho = normalize(transpose(mat3(MODEL_MATRIX)) * hw);
+	vec3 on = normalize(obj_n);
+	vec3 hot = jit + (ho - on * dot(ho, on)) * rad * 0.75;
+	float px = max(length(fwidth(q)) * 0.5, 1e-4);   // bead-grid cells per pixel
+	// the hot point is tiny, but it is the lamp's own image and far brighter than anything around
+	// it, so it always shows as at least a pixel, the way a real glint does
+	float core = max(rad * 0.28, px * 0.9);
+	float spot = smoothstep(core + px * 0.5, max(core - px * 0.5, 0.0), length(f - hot));
+	spot *= step(0.001, rad) * smoothstep(rad + px, rad - px, length(f - jit));
+	float wink = smoothstep(0.35, 0.8, noise1(dot(hw, vec3(23.0, 17.0, 29.0)) + hh * 40.0));
+	float beads = smoothstep(0.55, 1.0, dl) * (1.0 - smoothstep(12.0, 18.0, dl));
+	float wet = 0.45 + 0.55 * clamp(rain_amount, 0.0, 1.0);
+	float bright = mix(6.0, 9.0, smoothstep(2.0, 8.0, dl));
+	EMISSION += vec3(1.0, 0.95, 0.86) * spot * (0.15 + 0.85 * wink) * bright * beads * wet * lit
+		* smoothstep(0.05, 0.35, dot(NORMAL, VIEW));
 }
