@@ -189,10 +189,15 @@ void fragment() {
 	vec3 jit = (vec3(hash(hh * 17.1 + 1.0), hash(hh * 31.7 + 2.0), hash(hh * 47.3 + 3.0)) - 0.5) * 0.4;
 	// only some cells hold a bead: a handful of glints on a shell, not glitter
 	float rad = mix(0.15, 0.3, hash(hh * 71.9 + 4.0)) * step(0.84, hash(hh * 5.3 + 9.0));
-	vec3 lv = normalize((VIEW_MATRIX * vec4(lamp_pos.xyz, 1.0)).xyz - VERTEX);
-	vec3 hw = (INV_VIEW_MATRIX * vec4(normalize(lv + VIEW), 0.0)).xyz;
-	vec3 ho = normalize(transpose(mat3(MODEL_MATRIX)) * hw);
-	vec3 on = normalize(obj_n);
+	// every normalize is guarded: one NaN here would come out of the glow pass as a black square
+	vec3 lv = (VIEW_MATRIX * vec4(lamp_pos.xyz, 1.0)).xyz - VERTEX;
+	lv *= inversesqrt(max(dot(lv, lv), 1e-12));
+	vec3 hv = lv + VIEW;
+	hv = dot(hv, hv) > 1e-8 ? hv * inversesqrt(dot(hv, hv)) : VIEW;
+	vec3 hw = (INV_VIEW_MATRIX * vec4(hv, 0.0)).xyz;
+	vec3 ho = transpose(mat3(MODEL_MATRIX)) * hw;
+	ho *= inversesqrt(max(dot(ho, ho), 1e-20));
+	vec3 on = obj_n * inversesqrt(max(dot(obj_n, obj_n), 1e-12));
 	vec3 hot = jit + (ho - on * dot(ho, on)) * rad * 0.75;
 	float px = max(length(fwidth(q)) * 0.5, 1e-4);   // bead-grid cells per pixel
 	// the hot point is tiny, but it is the lamp's own image and far brighter than anything around
@@ -204,6 +209,8 @@ void fragment() {
 	float beads = smoothstep(0.55, 1.0, dl) * (1.0 - smoothstep(12.0, 18.0, dl));
 	float wet = 0.45 + 0.55 * clamp(rain_amount, 0.0, 1.0);
 	float bright = mix(6.0, 9.0, smoothstep(2.0, 8.0, dl));
-	EMISSION += vec3(1.0, 0.95, 0.86) * spot * (0.15 + 0.85 * wink) * bright * beads * wet * lit
+	vec3 glint = vec3(1.0, 0.95, 0.86) * spot * (0.15 + 0.85 * wink) * bright * beads * wet * lit
 		* smoothstep(0.05, 0.35, dot(NORMAL, VIEW));
+	// picked, not multiplied: with the lamp off, 0 times anything odd must still be 0
+	EMISSION += lit > 0.0 ? glint : vec3(0.0);
 }
