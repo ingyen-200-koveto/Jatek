@@ -7,7 +7,7 @@ enum State { CRAWL, HELD, GONE }
 
 ## Snails on the ground are drawn this much bigger than life so they can be spotted from standing
 ## height. Sizes and weights use the real millimetres.
-const VIS_K := 2.0
+const VIS_K := 2.5
 enum Species { ROMAN, GROVE, ALBINO, LEFTY, POND, RAMSHORN, GLASS, GOLDEN }
 ## Rare snails a collector wants: name, price for a mid-sized one, lives in water, shell size range (mm).
 const RARE := {
