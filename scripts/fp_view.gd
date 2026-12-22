@@ -86,7 +86,7 @@ func setup(p: Player, c: Camera3D) -> void:
 ## What our arms are in: the raincoat, once there is one.
 func _look() -> Dictionary:
 	var l := CharRig.sanitize(Game.settings.look)
-	l.top = CharRig.worn_top(l, Game.lv)
+	l.top = CharRig.worn_top(l, Game.gear_all())
 	return l
 
 func _make_hand() -> void:
@@ -105,7 +105,7 @@ func refresh_look() -> void:
 
 ## Builds the container and tool we hold, from what the team has bought.
 func refresh_gear() -> void:
-	var key := "%d/%d/%d" % [Gear.container_tier(), Gear.tool_tier(), int(Game.lv.coat)]
+	var key := "%d/%d/%d" % [Gear.container_tier(), Gear.tool_tier(), Game.gear_lv("coat")]
 	if key == _key:
 		return
 	if _key != "" and _key.get_slice("/", 2) != key.get_slice("/", 2):

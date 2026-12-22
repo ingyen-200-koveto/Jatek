@@ -290,8 +290,8 @@ func set_look(l: Dictionary) -> void:
 	# what has been bought goes on over the picker's own clothes, in the picker's own colour
 	var top := worn_top(look, gear)
 	var bottom := String(look.bottom)
-	if top in ["esokabat", "kabat1", "kabat2"] and bottom == "kertesz":
-		bottom = "farmer"                # the bib is under the coat
+	if top in ["esokabat", "kabat1", "kabat2", "melleny"] and bottom == "kertesz":
+		bottom = "farmer"                # the bib is under the coat or the vest
 	var feet := String(look.feet) if int(gear.boots) == 0 else "csizma%d" % int(gear.boots)
 	var pack: bool = carry_back or look.acc == "hatizsak"
 	for n in meshes:

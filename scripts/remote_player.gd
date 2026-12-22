@@ -37,7 +37,7 @@ func set_look(pname: String, look: Dictionary) -> void:
 ## Gives this picker what the team has bought, in hand and to wear (at the base it is all hung up).
 func refresh_gear() -> void:
 	rig.equip(-1 if home else Gear.container_tier(), 0 if home else Gear.tool_tier())
-	rig.wear({} if home else Game.lv)
+	rig.wear({} if home else Game.gear_all())
 	set_lost(lost)
 
 ## [position, yaw, pitch, anim, lamp, inspecting, container fill, crouching, reading the map]
@@ -58,7 +58,7 @@ func apply_state(s: Array) -> void:
 		fill_k = fill
 		rig.set_fill(fill)
 	if lamp_on != lamp_was or not _have:
-		var l: Array = Game.LAMP[Game.lv.lamp]
+		var l: Array = Game.LAMP[Game.gear_lv("lamp")]
 		rig.set_lamp(lamp_on, l[0] * 0.8, l[1], l[2] * 0.85, false)
 	if not _have:
 		position = _target

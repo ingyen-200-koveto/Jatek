@@ -21,10 +21,10 @@ const TOOLS := [
 ]
 
 static func container_tier() -> int:
-	return clampi(int(Game.lv.get("bucket", 0)), 0, CONTAINERS.size() - 1)
+	return clampi(Game.gear_lv("bucket"), 0, CONTAINERS.size() - 1)
 
 static func tool_tier() -> int:
-	return clampi(int(Game.lv.get("tool", 0)), 0, TOOLS.size() - 1)
+	return clampi(Game.gear_lv("tool"), 0, TOOLS.size() - 1)
 
 static func container() -> Dictionary:
 	return CONTAINERS[container_tier()]
@@ -69,10 +69,11 @@ const HID := "res://assets/props/hid.glb"          # the stone bridge and the ru
 const TEMPLOM := "res://assets/props/templom.glb"  # the church (templom.py)
 const MEZO := "res://assets/props/mezo.glb"        # out in the fields, the marsh and the wood (mezo.py)
 const HEGY := "res://assets/props/hegy.glb"        # the press house on the vineyard hill (hegy.py)
+const FELV := "res://assets/props/felvasarlo.glb"   # the snail buyer's van and stall (felvasarlo.py)
 const OUT_THERE := ["feszer_kint", "cegtabla", "ladak", "farakas", "tonk", "talicska",     # parts of these two the rain gets to
 	"haz", "ajto", "csapo", "csipke", "alvaz", "parkany", "teto", "kakas_allo", "kakas", "lepcso", "labtorlo", "felirat",
 	"agyas", "salata_a", "salata_b", "salata_c", "hordo", "hordo_cso", "komposzt", "uveghaz", "uveghaz_ajto", "telek",
-	"terkep_allvany"]
+	"terkep_allvany", "kocsi_alvaz", "kocsi_teto", "kocsi_csapo", "kreta", "ladak_felv", "zsak", "allvany"]
 static var _meshes := {}                           # file -> {name: Mesh}
 static var _mats := {}
 
@@ -86,7 +87,7 @@ static func part(n: String, pos := Vector3.ZERO, glb := GLB) -> MeshInstance3D:
 			var me := (c as MeshInstance3D).mesh
 			for i in me.get_surface_count():
 				var m := me.surface_get_material(i)
-				me.surface_set_material(i, mat(String(m.resource_name) if m else "plastic", glb in [SHED, VAN, ROOM, TANKS, GARDEN, YARD] and not String(c.name) in OUT_THERE))
+				me.surface_set_material(i, mat(String(m.resource_name) if m else "plastic", glb in [SHED, VAN, ROOM, TANKS, GARDEN, YARD, FELV] and not (String(c.name) in OUT_THERE or (glb == FELV and c.name == &"kocsi"))))
 			all[String(c.name)] = me
 		root.free()
 		_meshes[glb] = all
@@ -157,8 +158,8 @@ static func mat(n: String, dry := false) -> Material:
 			m.normal_texture = load("res://assets/textures/gear_enamel_nrm.png")
 			m.vertex_color_use_as_albedo = true
 			out = m
-		"festes", "csigahaz", "tabla_bolt":
-			# the hand-painted snails on the wagon, and its number plate; the caravan's name
+		"festes", "csigahaz", "tabla_bolt", "kocsi":
+			# the hand-painted snails on the wagon, and its number plate; the caravan's name; the buyer's van
 			var m := StandardMaterial3D.new()
 			m.albedo_texture = load("res://assets/textures/%s.png" % {"festes": "gear_festes", "csigahaz": "tabla_csigahaz"}.get(n, n))
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
@@ -236,6 +237,18 @@ static func mat(n: String, dry := false) -> Material:
 			# a lampshade with the light on behind the cloth
 			var m := MeshLib.std(Color.WHITE, 0.9, 0.0, Color(1.0, 0.60, 0.26), 0.42)
 			m.vertex_color_use_as_albedo = true
+			out = m
+		"vilagit":
+			# the snail buyer's big snail, with a lamp in it
+			var m := ShaderMaterial.new()
+			m.shader = load("res://shaders/vilagito.gdshader")
+			m.set_shader_parameter("col_tex", load("res://assets/textures/oriascsiga_col.png"))
+			m.set_shader_parameter("nrm_tex", load("res://assets/textures/oriascsiga_nrm.png"))
+			out = m
+		"izzosor":
+			# and the bulbs on his board
+			var m := ShaderMaterial.new()
+			m.shader = load("res://shaders/izzosor.gdshader")
 			out = m
 		"izzo":
 			# bulbs that are lit

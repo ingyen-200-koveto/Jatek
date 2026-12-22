@@ -110,8 +110,8 @@ func set_place(id: String) -> bool:
 	var v: Array = J.vans[id]
 	stall_yaw = v[2]
 	van_pos = Vector3(v[0], 0, v[1])
-	scale_pos = van_pos + Vector3(-2.3, 0, -2.2).rotated(Vector3.UP, stall_yaw)
-	car_pos = van_pos + Vector3(-7.2, 0, 0.1).rotated(Vector3.UP, stall_yaw)
+	scale_pos = van_pos + Buyer.SCALE.rotated(Vector3.UP, stall_yaw)
+	car_pos = van_pos                       # we come on foot
 	return true
 
 const PLACE_OF := ["szel", "erdo", "mocsar"]        # the parts of the valley by part_at()

@@ -21,6 +21,8 @@ var pull: Node3D                       # the grip of a handcart to pull behind (
 var reading := false                   # both hands on grandad's map, the gear put aside
 var sheet: Node3D                      # the map itself (see CharRig.read_map)
 var gone := false                      # the container is not with them: a deer has it
+var counter: Array = []                # somebody behind a counter: where the two hands lie on it (in the rig's space)
+var _cnt := [1.0, 1.0]
 
 var cont: Node3D                       # the container in the left hand (or null)
 var cont_scale := 0.7
@@ -90,6 +92,9 @@ func _process_modification_with_delta(dt: float) -> void:
 		for n: Node3D in [cont, tool]:
 			if n:
 				n.visible = _read_k <= 0.4 and not (n == cont and gone)
+	if counter.size() == 2:
+		_at_counter(sk, gx, rb, dt)
+		return
 	if sheet:
 		sheet.visible = _read_k > 0.4
 	if _read_k > 0.4:
@@ -243,6 +248,15 @@ func _pull(sk: Skeleton3D, gx: Transform3D, rb: Basis) -> void:
 		e = _elbow(s, h.global_position, pole)
 	h.hold(g, axis, e, "wood")
 	_place(sk, gx, 0, h.global_transform, _hold[0], pole)
+
+## Leaning on a counter, a hand comes off it only to wave.
+func _at_counter(sk: Skeleton3D, gx: Transform3D, rb: Basis, dt: float) -> void:
+	for i in 2:
+		var o := float(OUT[i])
+		_cnt[i] = move_toward(_cnt[i], 0.0 if i == 1 and action == "wave" else 1.0, dt * 3.5)
+		(hands[i] as FpHand).pose("rest")
+		var t := _facing(rb * Vector3(-o * 0.42, -0.10, -1.0), rb * Vector3(o * 0.30, 1.0, -0.05), rig.global_transform * (counter[i] as Vector3))
+		_place(sk, gx, i, t, _cnt[i], rb * Vector3(o * 1.0, -0.35, 0.55))
 
 # --- both hands: the map ---------------------------------------------------------------------------
 

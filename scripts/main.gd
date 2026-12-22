@@ -1907,7 +1907,7 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 		"sold":
 			if not host:
 				Game.apply_progress(data.progress)
-			buyer.on_sold()
+			buyer.on_sold(float(data.kg))
 			Game.play_at("scale", world.scale_pos + Vector3(0, 1.0, 0), self, 0.0)
 			Game.play("coin", -6.0)
 			var who := Net.player_name(int(data.by))
@@ -2770,7 +2770,7 @@ func _tut_play() -> void:
 				return
 			if player.bucket.size() >= 5:
 				var v := world.scale_pos
-				var at := v + (player.global_position - v).normalized() * 1.8
+				var at := world.stall(0.3, -1.2) if world.buyer_style == "van" else v + (player.global_position - v).normalized() * 1.8
 				player.spawn_at(at, atan2(-(v.x - at.x), -(v.z - at.z)))
 				_tp.ph = "sell"
 				_tp.t = 0.0
@@ -2839,7 +2839,7 @@ func _autoplay() -> void:
 	if _args.has("ap_spare") and player.lost_at != Vector3.INF:
 		# test: another bucket from the buyer first, some snails into it, then over to the old one
 		if player.bucket_lost:
-			player.spawn_at(world.scale_pos + Vector3(0.9, 0, 0.9), 0.0)
+			player.spawn_at(world.stall(0.4, -1.1), world.stall_yaw + PI)
 			player.near_van = true
 			print("[spare] at the van: ", player.prompt)
 			var e := InputEventAction.new()

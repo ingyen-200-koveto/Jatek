@@ -168,7 +168,7 @@ func set_lost(on: bool) -> void:
 
 func set_lamp(on: bool) -> void:
 	lamp_on = on
-	var l: Array = Game.LAMP[Game.lv.lamp]
+	var l: Array = Game.LAMP[Game.gear_lv("lamp")]
 	lamp.light_energy = l[0] if on else 0.0
 	_insp_lamp.light_energy = INSPECT_LIGHT if on else 0.0
 	_spill.light_energy = SPILL_LIGHT if on else 0.0
@@ -346,7 +346,7 @@ func _physics_process(dt: float) -> void:
 	deep = world.deep_mud(position.x, position.z)
 	# nobody runs through deep mud: every step sucks at the boots
 	sprinting = enabled and Input.is_action_pressed("sprint") and not crouching and input.y < -0.3 and deep < 0.4
-	var speed: float = Game.SPEED[Game.lv.boots] * float(Gear.container().speed)
+	var speed: float = Game.SPEED[Game.gear_lv("boots")] * float(Gear.container().speed)
 	if sprinting:
 		speed *= 1.55
 	if crouching:
@@ -355,14 +355,14 @@ func _physics_process(dt: float) -> void:
 		speed *= 0.8                       # with your nose in the map
 	surface = world.surface(position.x, position.z)
 	if deep > 0.02:
-		var hold: float = Game.DEEP_MUD[Game.lv.boots]
+		var hold: float = Game.DEEP_MUD[Game.gear_lv("boots")]
 		# the pull comes and goes with each step
 		hold *= 0.85 + 0.3 * absf(sin(_bob * 0.5))
-		speed *= lerpf(Game.MUD_SLOW[Game.lv.boots], hold, deep)
+		speed *= lerpf(Game.MUD_SLOW[Game.gear_lv("boots")], hold, deep)
 	elif surface == "mud":
-		speed *= Game.MUD_SLOW[Game.lv.boots]
+		speed *= Game.MUD_SLOW[Game.gear_lv("boots")]
 	elif surface == "dirt":
-		speed *= lerpf(1.0, Game.MUD_SLOW[Game.lv.boots], 0.2)
+		speed *= lerpf(1.0, Game.MUD_SLOW[Game.gear_lv("boots")], 0.2)
 	wade = world.water_depth(position.x, position.z) if world.floor_y(position.x, position.z) <= world.ground_y(position.x, position.z) + 0.01 else 0.0
 	if wade > 0.03:
 		speed *= lerpf(0.85, 0.5, clampf(wade / 0.4, 0.0, 1.0))
@@ -379,7 +379,7 @@ func _physics_process(dt: float) -> void:
 		velocity.z = _slip_v.z
 	elif sprinting and moving > 0.8 and (surface == "mud" or deep > 0.08) and _slip_cd <= 0.0 and not fx.has("feather"):
 		# running on mud: now and then the boots go out from under you (better boots grip better)
-		var rate: float = [0.55, 0.3, 0.14][clampi(Game.lv.boots, 0, 2)]
+		var rate: float = [0.55, 0.3, 0.14][clampi(Game.gear_lv("boots"), 0, 2)]
 		if randf() < rate * dt:
 			slip()
 	velocity.y = 0.0
@@ -486,7 +486,7 @@ func refresh_gear() -> void:
 	if view:
 		view.refresh_gear()
 		_update_fill()
-		rig.wear(Game.lv if view.visible else {})
+		rig.wear(Game.gear_all() if view.visible else {})
 		_own_layers()
 
 ## Our own body and the things in our hands never throw shadows from our own headlamp.

@@ -95,11 +95,6 @@ const PRESETS := {
 const RESOLUTIONS := ["1280x720", "1366x768", "1600x900", "1920x1080", "2560x1440", "3840x2160"]
 const FPS_CAPS := [0, 30, 60, 90, 120, 144, 165, 240]
 
-## What the team can have mended in the village, in the order it is asked for.
-const VILLAGE := [
-	{"id": "lampak", "cost": 4000}, {"id": "ora", "cost": 9000}, {"id": "bolt", "cost": 16000}, {"id": "szinpad", "cost": 30000},
-]
-
 ## Keys the player can change, with their defaults (physical keys, so they sit in the same place
 ## on any keyboard layout). Escape stays the pause key so nobody can lock themselves out.
 const REBIND := {
@@ -121,7 +116,9 @@ var collection: Array = []         # snails kept at the base: [species, mm, seed
 var tanks := 1                     # terrariums on the shelf
 var aquarium := false
 var vehicle := 0                   # 0 the old caravan, 1 the Csigabusz
-var village: Array = []            # what the team has had mended in the village (see VILLAGE)
+var village: Array = []            # what the team has had mended in the village (see Village.REPAIRS)
+var debt := {"paid": 0, "due": false, "seized": "", "extra": 0, "next": 3}    # grandad's debt and the bailiff (see Village)
+var kit: Array = []                # help bought or cooked for the next night (see Village.KIT)
 ## Grandad's notebook: the page the team is on and the team's own counts for its tasks.
 var story := {"ch": 0, "nights": 0, "goals": 0, "best": 0.0}
 var _sounds := {}
@@ -1061,6 +1058,25 @@ func can_buy(id: String) -> bool:
 func apply_buy(id: String, by_host := true) -> bool:
 	var parts := id.split(":")
 	match parts[0]:
+		"pay":
+			if not Village.pay():
+				return false
+			gear_changed.emit()
+			return _spent()
+		"village":
+			var vc := Village.repair_cost(parts[1])
+			if vc < 0 or money < vc:
+				return false
+			money -= vc
+			village.append(parts[1])
+			return _spent()
+		"kit":
+			var kc := Village.kit_cost(parts[1])
+			if kc < 0 or money < kc:
+				return false
+			money -= kc
+			kit.append(parts[1])
+			return _spent()
 		"go":
 			# only the one who leads the team picks the place
 			if not by_host or not maps.has(parts[1]):
@@ -1123,8 +1139,8 @@ func apply_buy(id: String, by_host := true) -> bool:
 			base_changed.emit()
 			return true
 	var c := upgrade_cost(id)
-	if c < 0 or money < c:
-		return false
+	if c < 0 or money < c or String(debt.seized) == id:
+		return false                 # (nobody mends what the bailiff has)
 	money -= c
 	lv[id] += 1
 	check_story()
@@ -1220,7 +1236,17 @@ func home_night(found: Array, seed_v: int) -> Dictionary:
 	return out
 
 func round_length(on_foot := false) -> float:
-	return ROUND_LEN + COAT[lv.coat] + (WALK_LEN if on_foot else 0.0)
+	return ROUND_LEN + COAT[gear_lv("coat")] + (WALK_LEN if on_foot else 0.0) + (Village.BELL_SECS if village.has("ora") else 0.0)
+
+## The step of an upgrade that can be used: what the bailiff has taken is not there.
+func gear_lv(id: String) -> int:
+	return 0 if String(debt.seized) == id else int(lv.get(id, 0))
+
+func gear_all() -> Dictionary:
+	var d := lv.duplicate()
+	if d.has(debt.seized):
+		d[debt.seized] = 0
+	return d
 
 func has_save() -> bool:
 	return night > 1 or season > 1 or total_kg > 0.0
@@ -1244,6 +1270,8 @@ func reset_game() -> void:
 	aquarium = false
 	vehicle = 0
 	village = []
+	debt = Village.fresh_debt()
+	kit = []
 	story = {"ch": 0, "nights": 0, "goals": 0, "best": 0.0}
 	save_game()
 	money_changed.emit(money)
@@ -1252,7 +1280,7 @@ func reset_game() -> void:
 func progress_state() -> Dictionary:
 	return {"money": money, "season": season, "night": night, "total_kg": total_kg, "season_kg": season_kg, "xp": xp, "lv": lv.duplicate(),
 		"maps": maps.duplicate(), "map": map, "garden": garden.duplicate(), "lettuce": lettuce,
-		"collection": collection.duplicate(true), "tanks": tanks, "aquarium": aquarium, "vehicle": vehicle, "village": village.duplicate(), "story": story.duplicate()}
+		"collection": collection.duplicate(true), "tanks": tanks, "aquarium": aquarium, "vehicle": vehicle, "village": village.duplicate(), "debt": debt.duplicate(), "kit": kit.duplicate(), "story": story.duplicate()}
 
 func apply_progress(d: Dictionary) -> void:
 	money = int(d.get("money", money))
@@ -1304,7 +1332,7 @@ func _read_home(d: Dictionary) -> void:
 	var vl = d.get("village", null)
 	if typeof(vl) == TYPE_ARRAY:
 		village = []
-		for e in VILLAGE:
+		for e in Village.REPAIRS:
 			if vl.has(e.id):
 				village.append(e.id)
 	tanks = clampi(int(d.get("tanks", tanks)), 1, max_tanks())
@@ -1317,6 +1345,11 @@ func _read_home(d: Dictionary) -> void:
 		# a client hears the host finish a page (one step: joining a team further on shows no pile of pages)
 		if int(story.ch) == old_ch + 1 and _story_live:
 			chapter_done.emit(old_ch)
+	var held := String(debt.seized)
+	debt = Village.read_debt(d.get("debt", null))
+	kit = Village.read_kit(d.get("kit", null))
+	if held != String(debt.seized):
+		gear_changed.emit()
 
 func save_game() -> void:
 	if no_save:
@@ -1460,6 +1493,8 @@ func story_night(kg: float, goal_met: bool) -> void:
 	if goal_met:
 		story.goals = int(story.goals) + 1
 	story.best = maxf(float(story.best), kg)
+	kit = []                      # last night's help is used up
+	Village.after_night()
 	check_story()
 
 # --- awards ----------------------------------------------------------------------------------
