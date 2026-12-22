@@ -17,6 +17,8 @@ static func make(id: String) -> World:
 			w = WorldCellar.new()
 		"bazis":
 			w = WorldBase.new()
+		"volgy":
+			w = WorldValley.new()
 		_:
 			w = World.new()
 			id = "szel"

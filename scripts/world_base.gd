@@ -39,6 +39,7 @@ var _veh_kind := -1                  # which of the two is built (Game.vehicle)
 var _veh_busy := false               # the tarp show is on
 var _kept: Array = []                # [model, tank centre, half size, phase] for the crawling collection
 var _t := 0.0
+var gate_at := Vector2(0.0, 9.0)     # the middle of the gate in our fence
 
 func _layout() -> void:
 	play = Rect2(-14.0, -12.0, 28.0, 23.0)
@@ -278,36 +279,47 @@ func _fence() -> void:
 		var yaw := -atan2(b.y - a.y, b.x - a.x)
 		for k in n:
 			var p := a.lerp(b, (k + 0.5) / n)
-			if absf(p.y - 9.0) < 0.01 and absf(p.x) < 1.3:
+			if absf(p.y - gate_at.y) < 0.01 and absf(p.x - gate_at.x) < 1.3:
 				continue    # the gate
 			var h := 0.92 + 0.04 * sin(k * 1.7)
 			var xf := Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3(0.09, h, 0.022)), Vector3(p.x, ground_y(p.x, p.y) + h * 0.5 - 0.05, p.y))
 			pickets.append(xf)
-		for y in [0.28, 0.72]:
-			var mid := (a + b) * 0.5
-			rails.append(Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3(a.distance_to(b), 0.07, 0.03)), Vector3(mid.x, ground_y(mid.x, mid.y) + y, mid.y) + Vector3(sin(yaw), 0, cos(yaw)) * 0.03))
+		var runs := [[a, b]]
+		if absf(a.y - gate_at.y) < 0.01 and absf(b.y - gate_at.y) < 0.01:
+			var way := (b - a).normalized()
+			runs = [[a, gate_at - way * 1.3], [gate_at + way * 1.3, b]]
+		for run: Array in runs:
+			for y: float in [0.28, 0.72]:
+				var mid: Vector2 = (run[0] + run[1]) * 0.5
+				rails.append(Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3((run[0] as Vector2).distance_to(run[1]), 0.07, 0.03)), Vector3(mid.x, ground_y(mid.x, mid.y) + y, mid.y) + Vector3(sin(yaw), 0, cos(yaw)) * 0.03))
 	# the fence keeps walkers in the yard; the gate stays open
 	var gy := ground_y(0, 0)
-	MeshLib.static_box(self, Vector3(24.0, 1.4, 0.15), Vector3(0, gy + 0.7, -10.0))
+	for z: float in [-10.0, 9.0]:
+		if z != gate_at.y:
+			MeshLib.static_box(self, Vector3(24.0, 1.4, 0.15), Vector3(0, gy + 0.7, z))
+			continue
+		for s: float in [-1.0, 1.0]:
+			var x0 := gate_at.x + s * 1.3
+			MeshLib.static_box(self, Vector3(absf(s * 12.0 - x0), 1.4, 0.15), Vector3((s * 12.0 + x0) * 0.5, gy + 0.7, z))
 	MeshLib.static_box(self, Vector3(0.15, 1.4, 19.0), Vector3(12.0, gy + 0.7, -0.5))
 	MeshLib.static_box(self, Vector3(0.15, 1.4, 19.0), Vector3(-12.0, gy + 0.7, -0.5))
-	for sx in [-1.0, 1.0]:
-		MeshLib.static_box(self, Vector3(10.7, 1.4, 0.15), Vector3(sx * 6.65, gy + 0.7, 9.0))
 	var bm := BoxMesh.new()
 	_scatter(bm, wood, pickets, [], 12.0, 80.0, true)
 	_scatter(bm, _plank_mat(Color(0.6, 0.58, 0.52)), rails, [], 30.0, 80.0, false)
-	# the gate, standing open
+	# the gate, standing open; out is where the way goes on
+	var out := 1.0 if gate_at.y > 0.0 else -1.0
 	var gate := Node3D.new()
-	_on_ground(gate, 1.25, 9.0, -1.9)
+	_on_ground(gate, gate_at.x + 1.25, gate_at.y, -1.9 * out)
 	for k in 7:
 		gate.add_child(MeshLib.box(Vector3(0.09, 0.95, 0.022), wood, Vector3(-0.15 - k * 0.16, 0.47, 0)))
 	gate.add_child(MeshLib.box(Vector3(1.15, 0.07, 0.03), wood, Vector3(-0.62, 0.3, 0.03)))
 	gate.add_child(MeshLib.box(Vector3(1.15, 0.07, 0.03), wood, Vector3(-0.62, 0.75, 0.03)))
-	for s in [-1.0, 1.0]:
-		add_child(MeshLib.box(Vector3(0.12, 1.2, 0.12), _plank_mat(Color(0.4, 0.32, 0.24)), Vector3(s * 1.3, ground_y(s * 1.3, 9.0) + 0.55, 9.0)))
+	for s: float in [-1.0, 1.0]:
+		var px := gate_at.x + s * 1.3
+		add_child(MeshLib.box(Vector3(0.12, 1.2, 0.12), _plank_mat(Color(0.4, 0.32, 0.24)), Vector3(px, ground_y(px, gate_at.y) + 0.55, gate_at.y)))
 	# a letter box on the gate post
 	var mb := Node3D.new()
-	_on_ground(mb, -1.75, 9.25, 0.0)
+	_on_ground(mb, gate_at.x - 1.75, gate_at.y + 0.25 * out, 0.0 if out > 0.0 else PI)
 	mb.add_child(MeshLib.box(Vector3(0.08, 1.1, 0.08), _plank_mat(Color(0.4, 0.32, 0.24)), Vector3(0, 0.55, 0)))
 	mb.add_child(MeshLib.rbox(Vector3(0.3, 0.24, 0.36), 0.03, MeshLib.tex("paint", Color(0.2, 0.36, 0.24), 3.0, 1.0, 0.3), Vector3(0, 1.2, 0)))
 
@@ -336,7 +348,7 @@ func _bench() -> void:
 
 func _lamp_post() -> void:
 	var root := Node3D.new()
-	_on_ground(root, 2.2, 8.4, 0.0)
+	_on_ground(root, gate_at.x + 2.2, gate_at.y - 0.6 * signf(gate_at.y), 0.0)
 	var metal := MeshLib.tex("paint", Color(0.12, 0.13, 0.12), 3.0, 1.0, 0.6)
 	root.add_child(MeshLib.cyl(0.05, 0.07, 2.6, metal, Vector3(0, 1.3, 0)))
 	root.add_child(MeshLib.box(Vector3(0.5, 0.04, 0.04), metal, Vector3(-0.2, 2.55, 0)))

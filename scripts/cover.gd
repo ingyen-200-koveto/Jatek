@@ -854,30 +854,43 @@ static func lay(w: World) -> void:
 	var ht := ImageTexture.create_from_image(Image.create_from_data(w._hw, w._hd, false, Image.FORMAT_RF, w._heights.to_byte_array()))
 	w.ground_mat().set_shader_parameter("tread", w.tread_tex)
 	w.ground_mat().set_shader_parameter("org", w.inner.position)
-	var k := Game.grass_k()
+	var reach := _reach()
+	var mats := _mats(w, ht, reach)
+	var layers := _layers()
+	var area := w.inner.grow(-1.0)
+	for li in layers.size():
+		w._sub_step(0.6 + 0.4 * li / layers.size())
+		_spread(w, data, li, layers[li], reach[li], mats[li], area if li in [1, 2, 4] else w.play.grow(4.0).intersection(area))
+
+## How far each layer is seen (see `reach` in cover.gdshaderinc). A chunk changes to its simpler mesh
+## only once its nearest corner is past the distance where the last of the extra plants has gone, so
+## the change itself never shows.
+static func _reach() -> Array:
 	var vk := Game.view_k()
+	var near := lerpf(0.75, 1.0, (vk - 0.5) * 2.0)
+	return [Vector4(15.5 * near, 5.6, 3.8, 0.5), Vector4(38.0 * vk, 9.0, 6.0, 0.5), Vector4(42.0 * vk, 11.0, 8.0, 0.5),
+		Vector4(23.0 * vk, 7.5, 5.0, 0.5), Vector4(23.0 * vk, 7.5, 5.0, 0.5), Vector4(23.0 * vk, 7.0, 4.5, 0.5)]
+
+static func _mats(w: World, heights: Texture2D, reach: Array) -> Array:
 	var mats: Array = []
 	for i in 6:
 		var m := ShaderMaterial.new()
 		m.shader = load("res://shaders/litter.gdshader" if i == 5 else "res://shaders/grass.gdshader")
 		m.set_shader_parameter("field", w.field_tex)
 		m.set_shader_parameter("tread", w.tread_tex)
-		m.set_shader_parameter("heights", ht)
+		m.set_shader_parameter("heights", heights)
 		m.set_shader_parameter("org", w.inner.position)
 		m.set_shader_parameter("tint", w.litter_tint if i == 5 else w.grass_tint)
 		if i < 5:
 			m.set_shader_parameter("layer", i)
+		m.set_shader_parameter("reach", reach[i])
 		mats.append(m)
-	# how far each layer is seen (see `reach` in cover.gdshaderinc). A chunk changes to its simpler mesh
-	# only once its nearest corner is past the distance where the last of the extra plants has gone, so
-	# the change itself never shows.
-	var near := lerpf(0.75, 1.0, (vk - 0.5) * 2.0)
-	var reach := [Vector4(15.5 * near, 5.6, 3.8, 0.5), Vector4(38.0 * vk, 9.0, 6.0, 0.5), Vector4(42.0 * vk, 11.0, 8.0, 0.5),
-		Vector4(23.0 * vk, 7.5, 5.0, 0.5), Vector4(23.0 * vk, 7.5, 5.0, 0.5), Vector4(23.0 * vk, 7.0, 4.5, 0.5)]
-	for i in 6:
-		mats[i].set_shader_parameter("reach", reach[i])
-	# [patch size, meshes by level and kind, field channel it needs, least of it (0..255)]
-	var layers := [
+	return mats
+
+## The six layers: [patch size, meshes by level and kind, field channel it needs, least of it (0..255)]
+static func _layers() -> Array:
+	var k := Game.grass_k()
+	return [
 		[1.0, _kinds(3, 2, func(v, l): return sward(v, l, k)), 0, 6],
 		[2.0, _kinds(3, 3, func(v, l): return tussocks(v, l, k)), 0, 40],
 		[2.0, _kinds(2, 2, func(v, l): return stems(v, l, k)), 1, 12],
@@ -885,10 +898,120 @@ static func lay(w: World) -> void:
 		[2.0, _kinds(3, 2, func(v, l): return woodland(v, l, k)), 2, 40],
 		[1.0, _kinds(3, 2, func(v, l): return litter(v, l)), 2, 5],
 	]
-	var area := w.inner.grow(-1.0)
-	for li in layers.size():
-		w._sub_step(0.6 + 0.4 * li / layers.size())
-		_spread(w, data, li, layers[li], reach[li], mats[li], area if li in [1, 2, 4] else w.play.grow(4.0).intersection(area))
+
+## From where to where each level of a layer is drawn, measured to the middle of its chunk.
+static func _ends(levels: int, reach: Vector4) -> Array:
+	var corner := CHUNK * 0.7072
+	if levels == 3:
+		return [reach.y + corner, lerpf(reach.x, reach.y, 0.29 / reach.w) + corner, reach.x + corner]
+	return [reach.y + corner, reach.x + corner]
+
+## The same for a land too big to be covered at once: every layer and level has just enough chunks for
+## a window round the camera, and they move along with it. Nothing is worked out on the way: a chunk
+## is one of a few ready arrangements of patches, and the shaders know what may stand where.
+## `cells`: lowest and highest ground of each 4 m cell; `bits`: which layers have anything there.
+class Stream:
+	extends Node3D
+	var rings: Array = []        # [half the window, its side, nodes, the cell each of them is at, layer bit, arrangements]
+	var org := Vector2.ZERO
+	var nx := 0
+	var nz := 0
+	var cells := PackedFloat32Array()
+	var bits := PackedByteArray()
+	var at := Vector2i(1 << 20, 0)
+
+	func setup(w: World, heights: Texture2D, cell_y: PackedFloat32Array, cell_bits: PackedByteArray) -> void:
+		org = w.inner.position
+		nx = int(w.inner.size.x / Cover.CHUNK)
+		nz = int(w.inner.size.y / Cover.CHUNK)
+		cells = cell_y
+		bits = cell_bits
+		var reach := Cover._reach()
+		var mats := Cover._mats(w, heights, reach)
+		var layers := Cover._layers()
+		var r := RandomNumberGenerator.new()
+		r.seed = 5
+		for li in layers.size():
+			var size: float = layers[li][0]
+			var levels: Array = layers[li][1]
+			var ends := Cover._ends(levels.size(), reach[li])
+			var per := int(round(Cover.CHUNK / size))
+			# four ways of turning the patches
+			var turns: Array = []
+			for t in 4:
+				var buf := PackedFloat32Array()
+				for j in per:
+					for i in per:
+						var q := r.randi() & 3
+						var cs: float = [1.0, 0.0, -1.0, 0.0][q]
+						var sn: float = [0.0, 1.0, 0.0, -1.0][q]
+						buf.append_array(PackedFloat32Array([cs, 0, sn, (i + 0.5) * size - Cover.CHUNK * 0.5, 0, 1, 0, 0, -sn, 0, cs, (j + 0.5) * size - Cover.CHUNK * 0.5]))
+				turns.append(buf)
+			var from := 0.0
+			for e in levels.size():
+				var ready: Array = []
+				for mesh: Mesh in levels[e]:
+					for buf: PackedFloat32Array in turns:
+						var mm := MultiMesh.new()
+						mm.transform_format = MultiMesh.TRANSFORM_3D
+						mm.mesh = mesh
+						mm.instance_count = per * per
+						mm.buffer = buf
+						ready.append(mm)
+				var half := int(floor(float(ends[e]) / Cover.CHUNK + 0.5))
+				var side := half * 2 + 1
+				var nodes: Array = []
+				var where: Array = []
+				for i in side * side:
+					var inst := MultiMeshInstance3D.new()
+					inst.material_override = mats[li]
+					inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+					inst.visibility_range_begin = from
+					inst.visibility_range_end = ends[e]
+					inst.visible = false
+					add_child(inst)
+					nodes.append(inst)
+					where.append(Vector2i(1 << 20, 0))
+				rings.append([half, side, nodes, where, 1 << li, ready])
+				from = ends[e]
+
+	func follow(p: Vector3) -> void:
+		var c := Vector2i(int(floor((p.x - org.x) / Cover.CHUNK)), int(floor((p.z - org.y) / Cover.CHUNK)))
+		if c == at:
+			return
+		var d := (c - at).abs()
+		for ring: Array in rings:
+			var half: int = ring[0]
+			var far: bool = d.x > half or d.y > half
+			for z in range(c.y - half, c.y + half + 1):
+				if far or absi(z - at.y) > half:
+					for x in range(c.x - half, c.x + half + 1):
+						_put(ring, x, z)
+				elif c.x > at.x:
+					for x in range(at.x + half + 1, c.x + half + 1):
+						_put(ring, x, z)
+				elif c.x < at.x:
+					for x in range(c.x - half, at.x - half):
+						_put(ring, x, z)
+		at = c
+
+	func _put(ring: Array, x: int, z: int) -> void:
+		var side: int = ring[1]
+		var i := posmod(x, side) + posmod(z, side) * side
+		if ring[3][i] == Vector2i(x, z):
+			return
+		ring[3][i] = Vector2i(x, z)
+		var n: MultiMeshInstance3D = ring[2][i]
+		if x < 0 or z < 0 or x >= nx or z >= nz or bits[z * nx + x] & int(ring[4]) == 0:
+			n.visible = false
+			return
+		var lo := cells[(z * nx + x) * 2]
+		var up := cells[(z * nx + x) * 2 + 1] - lo
+		var ready: Array = ring[5]
+		n.multimesh = ready[((x * 73856093) ^ (z * 19349663) & 0x7fffffff) % ready.size()]
+		n.position = Vector3(org.x + (x + 0.5) * Cover.CHUNK, lo, org.y + (z + 0.5) * Cover.CHUNK)
+		n.custom_aabb = AABB(Vector3(-2.7, -0.2, -2.7), Vector3(5.4, up + 1.3, 5.4))
+		n.visible = true
 
 static func _kinds(kinds: int, levels: int, make: Callable) -> Array:
 	var out: Array = []
@@ -908,11 +1031,7 @@ static func _spread(w: World, data: PackedByteArray, id: int, l: Array, reach: V
 	var least: int = l[3]
 	var per := int(round(CHUNK / size))
 	var half := int(round(size / World.STEP))
-	var corner := CHUNK * 0.7072
-	# where each level gives way to the next
-	var ends: Array = [reach.y + corner, reach.x + corner]
-	if levels.size() == 3:
-		ends = [reach.y + corner, lerpf(reach.x, reach.y, 0.29 / reach.w) + corner, reach.x + corner]
+	var ends := _ends(levels.size(), reach)
 	for cz in range(int(floor(area.position.y / CHUNK)), int(ceil(area.end.y / CHUNK))):
 		for cx in range(int(floor(area.position.x / CHUNK)), int(ceil(area.end.x / CHUNK))):
 			var buf := PackedFloat32Array()

@@ -99,7 +99,7 @@ def text_mask(w, h, items):
     return arr(m)
 
 
-def figure(name, width, pad=20):
+def figure(name, width, pad=20, trim=0):
     """A cut-out of a picture taken against plain grey: colours, how much is there, scaled to `width`."""
     im = Image.open(os.path.join(SRC, name)).convert("RGB")
     a = arr(im)
@@ -110,6 +110,11 @@ def figure(name, width, pad=20):
     if n > 1:
         big = np.argmax(nd.sum(m, lab, range(1, n + 1))) + 1
         m = lab == big
+    if trim:                                 # a coloured background shows in the outermost pixels
+        m = nd.binary_erosion(m, iterations=trim)
+        near = nd.distance_transform_edt(~m, return_distances=False, return_indices=True)
+        a = a[near[0], near[1]]
+        im = img(a)
     ys, xs = np.where(m)
     box = (xs.min() - 6, ys.min() - 6, xs.max() + 7, ys.max() + 7)
     k = (width - 2 * pad) / (box[2] - box[0])

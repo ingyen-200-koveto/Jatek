@@ -63,9 +63,11 @@ const VAN := "res://assets/props/caravan.glb"      # the caravan from outside (t
 const ROOM := "res://assets/props/caravan_in.glb"  # and what is in it (rooms.py)
 const TANKS := "res://assets/props/tanks.glb"      # the terrariums and the aquarium (tanks.py)
 const GARDEN := "res://assets/props/garden.glb"    # what grows and stands in the garden (garden.py)
+const YARD := "res://assets/props/yard.glb"        # the map board and the yard's furniture (yard.py)
 const OUT_THERE := ["feszer_kint", "cegtabla", "ladak", "farakas", "tonk", "talicska",     # parts of these two the rain gets to
 	"haz", "ajto", "csapo", "csipke", "alvaz", "parkany", "teto", "kakas_allo", "kakas", "lepcso", "labtorlo", "felirat",
-	"agyas", "salata_a", "salata_b", "salata_c", "hordo", "hordo_cso", "komposzt", "uveghaz", "uveghaz_ajto", "telek"]
+	"agyas", "salata_a", "salata_b", "salata_c", "hordo", "hordo_cso", "komposzt", "uveghaz", "uveghaz_ajto", "telek",
+	"terkep_allvany"]
 static var _meshes := {}                           # file -> {name: Mesh}
 static var _mats := {}
 
@@ -79,7 +81,7 @@ static func part(n: String, pos := Vector3.ZERO, glb := GLB) -> MeshInstance3D:
 			var me := (c as MeshInstance3D).mesh
 			for i in me.get_surface_count():
 				var m := me.surface_get_material(i)
-				me.surface_set_material(i, mat(String(m.resource_name) if m else "plastic", glb in [SHED, VAN, ROOM, TANKS, GARDEN] and not String(c.name) in OUT_THERE))
+				me.surface_set_material(i, mat(String(m.resource_name) if m else "plastic", glb in [SHED, VAN, ROOM, TANKS, GARDEN, YARD] and not String(c.name) in OUT_THERE))
 			all[String(c.name)] = me
 		root.free()
 		_meshes[glb] = all
@@ -207,6 +209,14 @@ static func mat(n: String, dry := false) -> Material:
 			var m := StandardMaterial3D.new()
 			m.albedo_texture = load("res://assets/textures/kepek.png")
 			m.roughness = 0.6
+			out = m
+		"terkep":
+			# grandad's map and the papers pinned round it (tools/terkep.py)
+			var m := ShaderMaterial.new()
+			m.shader = load("res://shaders/terkep.gdshader")
+			m.set_shader_parameter("painted", load("res://assets/textures/terkep.png"))
+			m.set_shader_parameter("sketch", load("res://assets/textures/terkep_vazlat.png"))
+			m.set_shader_parameter("places", load("res://assets/textures/terkep_maszk.png"))
 			out = m
 		"erny":
 			# a lampshade with the light on behind the cloth

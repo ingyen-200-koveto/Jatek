@@ -1,0 +1,567 @@
+class_name WorldValley
+extends WorldBase
+## The whole valley of grandad's map, one place to walk about in from end to end: our yard on the
+## south side, the village in front of its gate, the meadow with the sweep well in the west, the old
+## wood beyond the brook, the marsh in the east and the vineyard hill above it.
+##
+## The land was surveyed beforehand by tools/volgy.py, from the same lines the map is drawn with:
+## assets/maps/volgy.bin has its shape, what it is made of, where the water stands and every tree and
+## bush; volgy.json says what is where in it, and where the roads, houses and places are.
+
+const BIN := "res://assets/maps/volgy.bin"
+const INDEX := "res://assets/maps/volgy.json"
+const TILE := 32.0                   # the ground is drawn in squares of this size
+const DECK := 0.42                   # the boardwalk's planks above the marsh water
+const WALK_HW := 0.62                # and half its width
+
+var J := {}
+var _raw := PackedByteArray()
+var _made := PackedByteArray()       # mud, grass, leaves, road at every ground point
+var _wet := PackedByteArray()        # puddle, deep mud, puddle to look at
+var _wl := PackedFloat32Array()      # how high water stands there (-99 none)
+var _zone := PackedByteArray()       # by metre: how much of wood, marsh, village; how much snails like it
+var _zw := 0
+var _cell_y := PackedFloat32Array()
+var _ht: ImageTexture
+var _far_h := PackedFloat32Array()
+var _far := Rect2()                  # the far land's corner and (n, step)
+var _stream: Cover.Stream
+var _slices := {}                    # kind -> its instance lists by chunk
+var _here := Vector3.ZERO            # wood, marsh and village round the camera, eased
+var _walk := PackedVector2Array()
+var _walk_box := Rect2()
+var _br_c := Vector2.ZERO            # the stone bridge: middle, direction, half length, end heights
+var _br_d := Vector2.ZERO
+var _br_l := 0.0
+var _br_y := Vector2.ZERO
+
+func _bytes(what: String) -> PackedByteArray:
+	var a: Array = J.arrays[what]
+	return _raw.slice(int(a[0]), int(a[0]) + int(a[1]))
+
+func _floats(what: String) -> PackedFloat32Array:
+	return _bytes(what).to_float32_array()
+
+## A place by its name in tools/volgy.py.
+func place(what: String) -> Vector2:
+	var a: Array = J.places[what]
+	return Vector2(a[0], a[1])
+
+func _layout() -> void:
+	super()
+	J = JSON.parse_string(FileAccess.get_file_as_string(INDEX))
+	_raw = FileAccess.get_file_as_bytes(BIN).decompress(int(J.size), FileAccess.COMPRESSION_DEFLATE)
+	var q: Array = J.play
+	play = Rect2(q[0], q[1], q[2], q[3])
+	_hw = int(J.nx)
+	_hd = int(J.nz)
+	inner = Rect2(J.x0, J.z0, (_hw - 1) * STEP, (_hd - 1) * STEP)
+	_heights = _floats("h")
+	_made = _bytes("mix")
+	_wet = _bytes("wet")
+	_wl = _floats("wl")
+	_zone = _bytes("zones")
+	_zw = (_hw - 1) / 2
+	_cell_y = _floats("cell_y")
+	_far_h = _floats("far_h")
+	_far = Rect2(J.far.x0, J.far.z0, J.far.n, J.far.step)
+	field_back = 1000.0
+	water_y = -100.0
+	mud_spots = []
+	var f := place("furgon")
+	van_pos = Vector3(f.x, 0, f.y)
+	scale_pos = van_pos + Vector3(-2.3, 0, -2.2)
+	car_pos = van_pos + Vector3(-7.2, 0, 0.1)
+	buyer_style = "van"
+	hog_ok = true
+	deer_ok = true
+	gate_at = Vector2(-6.3, -10.0)
+	spawn = Vector3(-5.9, 0.0, 0.8)
+	rare = [[Snail.Species.ALBINO, 0.004]]
+	for w: Array in J.walk:
+		_walk.push_back(Vector2(w[0], w[1]))
+	_walk_box = Rect2(_walk[0], Vector2.ZERO)
+	for w in _walk:
+		_walk_box = _walk_box.expand(w)
+	_walk_box = _walk_box.grow(2.0)
+	var a: Array = J.bridge.a
+	var b: Array = J.bridge.b
+	var pa := Vector2(a[0], a[1])
+	var pb := Vector2(b[0], b[1])
+	_br_c = (pa + pb) * 0.5
+	_br_d = (pb - pa).normalized()
+	_br_l = pa.distance_to(pb) * 0.5
+	_br_y = Vector2(a[2], b[2])
+
+# --- the land ----------------------------------------------------------------------------------
+
+func height(x: float, z: float) -> float:
+	if inner.has_point(Vector2(x, z)):
+		return ground_y(x, z)
+	var n := int(_far.size.x)
+	var u := clampf((x - _far.position.x) / _far.size.y, 0.0, n - 1.001)
+	var v := clampf((z - _far.position.y) / _far.size.y, 0.0, n - 1.001)
+	var i := int(u)
+	var j := int(v)
+	return lerpf(lerpf(_far_h[j * n + i], _far_h[j * n + i + 1], u - i), lerpf(_far_h[(j + 1) * n + i], _far_h[(j + 1) * n + i + 1], u - i), v - j)
+
+func _height(x: float, z: float) -> float:
+	return height(x, z)
+
+## The ground point nearest to a place, as an index into the baked maps (-1 outside them).
+func _at(x: float, z: float) -> int:
+	var i := int(round((x - inner.position.x) / STEP))
+	var j := int(round((z - inner.position.y) / STEP))
+	return j * _hw + i if i >= 0 and j >= 0 and i < _hw and j < _hd else -1
+
+func surface_mix(x: float, z: float) -> Array:
+	var k := _at(x, z)
+	if k < 0:
+		return [0.0, 1.0, 0.0, 0.0, 0.0]
+	return [_made[k * 4] / 255.0, _made[k * 4 + 1] / 255.0, _made[k * 4 + 2] / 255.0, _made[k * 4 + 3] / 255.0, _wet[k * 4] / 255.0]
+
+func deep_mud(x: float, z: float) -> float:
+	var k := _at(x, z)
+	return _wet[k * 4 + 1] / 255.0 if k >= 0 else 0.0
+
+func water_depth(x: float, z: float) -> float:
+	var k := _at(x, z)
+	if k < 0 or _wl[k] < -50.0:
+		return 0.0
+	return maxf(0.0, _wl[k] - ground_y(x, z))
+
+## How much of a place is wood, marsh and village (x, y, z), and how much snails like it there.
+func zone_at(x: float, z: float) -> Vector4:
+	var i := int(x - inner.position.x)
+	var j := int(z - inner.position.y)
+	if i < 0 or j < 0 or i >= _zw or j >= _zone.size() / (_zw * 4):
+		return Vector4.ZERO
+	var k := (j * _zw + i) * 4
+	return Vector4(_zone[k], _zone[k + 1], _zone[k + 2], _zone[k + 3]) / 255.0
+
+func _solid_init() -> void:
+	_solid_w = int(inner.size.x / SOLID_CELL)
+	_solid = _bytes("solid")
+	tread_img = Image.create_from_data(_solid_w, int(inner.size.y / SOLID_CELL), false, Image.FORMAT_RGBA8, _bytes("tread"))
+
+func is_solid(x: float, z: float) -> bool:
+	var i := int((x - inner.position.x) / SOLID_CELL)
+	var k := int((z - inner.position.y) / SOLID_CELL) * _solid_w + i
+	return i >= 0 and i < _solid_w and k >= 0 and k < _solid.size() and _solid[k] != 0
+
+func _solid_set(x: float, z: float) -> void:
+	var i := int((x - inner.position.x) / SOLID_CELL)
+	var j := int((z - inner.position.y) / SOLID_CELL)
+	if i < 0 or j < 0 or i >= _solid_w or j >= tread_img.get_height():
+		return
+	_solid[j * _solid_w + i] = 1
+	if tread_tex == null:
+		tread_img.set_pixel(i, j, Color(0, 0, 0.502, 0.502))      # nothing grows inside it either
+
+## Things keep the long grass off themselves (what grows has done so already in the survey).
+func _block(p: Vector2, r: float) -> void:
+	if tread_tex != null or r > 6.0:
+		return
+	var c := (p - inner.position) / SOLID_CELL
+	var rr := r / SOLID_CELL
+	for y in range(maxi(0, int(c.y - rr)), mini(tread_img.get_height(), int(c.y + rr) + 1)):
+		for x in range(maxi(0, int(c.x - rr)), mini(_solid_w, int(c.x + rr) + 1)):
+			if Vector2(x + 0.5, y + 0.5).distance_to(c) < rr:
+				var px := tread_img.get_pixel(x, y)
+				px.r = minf(px.r, 0.45)
+				tread_img.set_pixel(x, y, px)
+
+func _image_tex(what: String, format: Image.Format, mips := false) -> ImageTexture:
+	var im := Image.create_from_data(_hw, _hd, false, format, _bytes(what))
+	if mips:
+		im.generate_mipmaps()
+	return ImageTexture.create_from_image(im)
+
+func _terrain() -> void:
+	_ht = _image_tex("h", Image.FORMAT_RF)
+	var gm := ShaderMaterial.new()
+	gm.shader = load("res://shaders/ground_valley.gdshader")
+	for t in ["grass", "mud", "litter", "road"]:
+		gm.set_shader_parameter(t + "_col", load("res://assets/textures/%s_col.png" % t))
+		gm.set_shader_parameter(t + "_nrm", load("res://assets/textures/%s_nrm.png" % t))
+	gm.set_shader_parameter("grass_tint", grass_tint)
+	gm.set_shader_parameter("litter_tint", litter_tint)
+	gm.set_shader_parameter("gauge", track_gauge)
+	gm.set_shader_parameter("org", inner.position)
+	gm.set_shader_parameter("heights", _ht)
+	gm.set_shader_parameter("made", _image_tex("mix", Image.FORMAT_RGBA8, true))
+	gm.set_shader_parameter("wetness", _image_tex("wet", Image.FORMAT_RGBA8, true))
+	gm.set_shader_parameter("tracks", _image_tex("trk", Image.FORMAT_RGBAH))
+	_ground_mat = gm
+	# one flat grid for all the squares, in three finenesses; the shader lifts it
+	var grids := [_grid(64, 0.5), _grid(32, 1.0), _grid(16, 2.0)]
+	var from := [0.0, 58.0, 125.0]
+	var cw := int(TILE / 4.0)
+	for cz in int(inner.size.y / TILE):
+		for cx in int(inner.size.x / TILE):
+			var lo := INF
+			var hi := -INF
+			for j in cw:
+				for i in cw:
+					var k := ((cz * cw + j) * (_zw / 4) + cx * cw + i) * 2
+					lo = minf(lo, _cell_y[k])
+					hi = maxf(hi, _cell_y[k + 1])
+			for l in 3:
+				var g := MeshLib.mi(grids[l], gm, Vector3(inner.position.x + cx * TILE, 0, inner.position.y + cz * TILE), Vector3.ZERO, false)
+				g.custom_aabb = AABB(Vector3(0, lo - 1.0, 0), Vector3(TILE, hi - lo + 1.1, TILE))
+				g.visibility_range_begin = from[l]
+				if l < 2:
+					g.visibility_range_end = from[l + 1]
+				add_child(g)
+	var shape := HeightMapShape3D.new()
+	shape.map_width = (_hw + 1) / 2
+	shape.map_depth = (_hd + 1) / 2
+	shape.map_data = _floats("h1")
+	var body := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	cs.shape = shape
+	body.add_child(cs)
+	body.position = Vector3(inner.get_center().x, 0, inner.get_center().y)
+	add_child(body)
+
+## A flat square of n by n cells with a skirt hanging from its edges (see the shader).
+func _grid(n: int, step: float) -> ArrayMesh:
+	var v := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var nr := PackedVector3Array()
+	var idx := PackedInt32Array()
+	for j in n + 1:
+		for i in n + 1:
+			v.push_back(Vector3(i * step, 0, j * step))
+	for j in n:
+		for i in n:
+			var a := j * (n + 1) + i
+			idx.append_array(PackedInt32Array([a, a + 1, a + n + 1, a + 1, a + n + 2, a + n + 1]))
+	var rim: Array = []
+	for i in n:
+		rim.append(i)
+	for j in n:
+		rim.append(j * (n + 1) + n)
+	for i in n:
+		rim.append(n * (n + 1) + n - i)
+	for j in n:
+		rim.append((n - j) * (n + 1))
+	var low := v.size()
+	for r: int in rim:
+		v.push_back(v[r] - Vector3(0, 0.9, 0))
+	for k in rim.size():
+		var k2 := (k + 1) % rim.size()
+		idx.append_array(PackedInt32Array([rim[k], low + k, rim[k2], rim[k2], low + k, low + k2]))
+	uv.resize(v.size())
+	uv.fill(Vector2(step * 2.0, 0))
+	nr.resize(v.size())
+	nr.fill(Vector3.UP)
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_NORMAL] = nr
+	arr[Mesh.ARRAY_TEX_UV] = uv
+	arr[Mesh.ARRAY_INDEX] = idx
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return m
+
+## The land round about, up to where the mist takes it. Its lines run along our borders.
+func _far_terrain() -> void:
+	var n := int(_far.size.x)
+	var step := _far.size.y
+	var mix := _bytes("far_mix")
+	var v := PackedVector3Array()
+	var nr := PackedVector3Array()
+	var col := PackedColorArray()
+	var uv := PackedVector2Array()
+	var tan := PackedFloat32Array()
+	var idx := PackedInt32Array()
+	for j in n:
+		for i in n:
+			var k := j * n + i
+			v.push_back(Vector3(_far.position.x + i * step, _far_h[k], _far.position.y + j * step))
+			nr.push_back(Vector3(_far_h[j * n + maxi(i - 1, 0)] - _far_h[j * n + mini(i + 1, n - 1)], 2.0 * step, _far_h[maxi(j - 1, 0) * n + i] - _far_h[mini(j + 1, n - 1) * n + i]).normalized())
+			col.push_back(Color8(mix[k * 4], mix[k * 4 + 1], mix[k * 4 + 2], mix[k * 4 + 3]))
+			uv.push_back(Vector2(99, 0))
+			tan.append_array(PackedFloat32Array([1, 0, 0, 1]))
+	for j in n - 1:
+		for i in n - 1:
+			if inner.has_point(Vector2(_far.position.x + (i + 0.5) * step, _far.position.y + (j + 0.5) * step)):
+				continue
+			var a := j * n + i
+			idx.append_array(PackedInt32Array([a, a + 1, a + n, a + 1, a + n + 1, a + n]))
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_NORMAL] = nr
+	arr[Mesh.ARRAY_COLOR] = col
+	arr[Mesh.ARRAY_TEX_UV] = uv
+	arr[Mesh.ARRAY_TANGENT] = tan
+	arr[Mesh.ARRAY_INDEX] = idx
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	var fm := ShaderMaterial.new()
+	fm.shader = load("res://shaders/ground.gdshader")
+	for t in ["grass", "mud", "litter", "road"]:
+		fm.set_shader_parameter(t + "_col", load("res://assets/textures/%s_col.png" % t))
+		fm.set_shader_parameter(t + "_nrm", load("res://assets/textures/%s_nrm.png" % t))
+	add_child(MeshLib.mi(m, fm, Vector3.ZERO, Vector3.ZERO, false))
+
+func _bounds() -> void:
+	var c := play.get_center()
+	for s: float in [-1.0, 1.0]:
+		MeshLib.static_box(self, Vector3(play.size.x + 2, 70, 1), Vector3(c.x, 20, c.y + s * (play.size.y * 0.5 + 0.5)))
+		MeshLib.static_box(self, Vector3(1, 70, play.size.y + 2), Vector3(c.x + s * (play.size.x * 0.5 + 0.5), 20, c.y))
+
+# --- floors above the ground ----------------------------------------------------------------------
+
+func floor_y(x: float, z: float) -> float:
+	if absf(x) < 14.0 and z > -12.0:
+		return super(x, z)
+	var gy := ground_y(x, z)
+	var b := bridge_y(x, z)
+	if b > gy:
+		return b
+	var w := walk_q(x, z)
+	if w.x < WALK_HW:
+		return maxf(gy, float(J.water) + DECK * smoothstep(0.0, 1.0, minf(w.y, w.z) / 1.2))
+	return gy
+
+## The top of the stone bridge here (-INF beside it): it rises in the middle.
+func bridge_y(x: float, z: float) -> float:
+	var q := Vector2(x, z) - _br_c
+	var al := q.dot(_br_d)
+	if absf(al) > _br_l or absf(q.dot(Vector2(-_br_d.y, _br_d.x))) > 1.7:
+		return -INF
+	return lerpf(_br_y.x, _br_y.y, 0.5 + 0.5 * al / _br_l) + bridge_rise(al / _br_l)
+
+static func bridge_rise(k: float) -> float:
+	return 0.72 * pow(maxf(0.0, cos(k * PI * 0.5)), 1.5) - 0.02
+
+## The boardwalk near a point: (metres from its middle, metres from its start, metres to its end).
+func walk_q(x: float, z: float) -> Vector3:
+	var p := Vector2(x, z)
+	if not _walk_box.has_point(p):
+		return Vector3(99, 0, 0)
+	var best := 99.0
+	var at := 0
+	for i in _walk.size():
+		var d := p.distance_squared_to(_walk[i])
+		if d < best * best:
+			best = sqrt(d)
+			at = i
+	var step := _walk[0].distance_to(_walk[1])
+	var o := Vector3(best, at * step, (_walk.size() - 1 - at) * step)
+	for s in [-1, 1]:
+		var j: int = at + s
+		if j >= 0 and j < _walk.size():
+			o.x = minf(o.x, p.distance_to(Geometry2D.get_closest_point_to_segment(p, _walk[at], _walk[j])))
+	return o
+
+# --- what stands in it ----------------------------------------------------------------------------
+
+func _props() -> void:
+	super()
+	_waters()
+	_boards()
+
+func _waters() -> void:
+	# the brook: a ribbon along its middle, a little wider than the water so it runs into the banks
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var pts: Array = J.brook
+	var along := 0.0
+	var row := 0
+	for i in pts.size():
+		var q: Array = pts[i]
+		var a: Array = pts[maxi(i - 1, 0)]
+		var b: Array = pts[mini(i + 1, pts.size() - 1)]
+		var d := Vector2(float(b[0]) - float(a[0]), float(b[1]) - float(a[1])).normalized()
+		if i > 0:
+			along += Vector2(float(q[0]) - float(a[0]), float(q[1]) - float(a[1])).length()
+		var hw := float(q[3]) + 0.4
+		for s: float in [-1.0, 0.0, 1.0]:
+			st.set_normal(Vector3.UP)
+			st.set_uv(Vector2(s * hw, along))
+			st.add_vertex(Vector3(float(q[0]) - d.y * hw * s, float(q[2]), float(q[1]) + d.x * hw * s))
+		if i > 0:
+			for s in 2:
+				var k := row - 3 + s
+				for n in [k, k + 3, k + 1, k + 1, k + 3, k + 4]:
+					st.add_index(n)
+		row += 3
+	var run := ShaderMaterial.new()
+	run.shader = load("res://shaders/water.gdshader")
+	run.set_shader_parameter("flow", 0.35)
+	run.set_shader_parameter("murk", Vector3(0.02, 0.032, 0.026))
+	water_mats.append(run)
+	add_child(MeshLib.mi(MeshLib.agree_winding(st.commit()), run, Vector3.ZERO, Vector3.ZERO, false))
+	# the marsh: one still sheet, only where it shows
+	st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var wy := float(J.water)
+	var c := 4
+	for j in range(0, _hd - 1, c * 2):
+		for i in range(0, _hw - 1, c * 2):
+			var some := false
+			for b in range(0, c * 2 + 1, 2):
+				for a in range(0, c * 2 + 1, 2):
+					var k := (j + b) * _hw + i + a
+					some = some or (absf(_wl[k] - wy) < 0.001 and _heights[k] < wy + 0.05)
+			if not some:
+				continue
+			var x := inner.position.x + i * STEP
+			var z := inner.position.y + j * STEP
+			for q: Vector2 in [Vector2(0, 0), Vector2(c, 0), Vector2(c, c), Vector2(0, 0), Vector2(c, c), Vector2(0, c)]:
+				st.set_normal(Vector3.UP)
+				st.set_uv(Vector2(x + q.x, z + q.y))
+				st.add_vertex(Vector3(x + q.x, wy, z + q.y))
+	var still := ShaderMaterial.new()
+	still.shader = load("res://shaders/water.gdshader")
+	still.set_shader_parameter("flow", 0.0)
+	still.set_shader_parameter("murk", Vector3(0.022, 0.03, 0.018))
+	still.set_shader_parameter("duck", 1.0)
+	water_mats.append(still)
+	add_child(MeshLib.mi(MeshLib.agree_winding(st.commit()), still, Vector3.ZERO, Vector3.ZERO, false))
+
+func _boards() -> void:
+	pass
+
+# --- trees and plants -------------------------------------------------------------------------------
+
+## Everything of one kind the survey found a place for, as MultiMeshes by chunk (see World._scatter).
+func _grow(kind: String, mesh: Mesh, mat: Material, vis_end: float, shadows := false, lod: Mesh = null, lod_from := 35.0) -> void:
+	if not J.kinds.has(kind) or mesh == null:
+		return
+	if not _slices.has(kind):
+		var buf := _floats("i_" + kind)
+		var starts: Array = J.kinds[kind].chunks
+		var out: Array = []
+		for c in starts.size() - 1:
+			out.append(buf.slice(int(starts[c]) * 16, int(starts[c + 1]) * 16))
+		_slices[kind] = out
+	var vk := Game.view_k()
+	vis_end *= vk
+	lod_from = minf(lod_from * lerpf(0.75, 1.0, (vk - 0.5) * 2.0), vis_end * 0.6)
+	var on := GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	var off := GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var only := GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	var versions := [[mesh, 0.0, vis_end, on if shadows else off]]
+	if lod != null:
+		versions = [[mesh, 0.0, lod_from, off], [lod, lod_from, vis_end, on if shadows else off]]
+		if shadows:
+			versions.append([lod, 0.0, lod_from, only])
+	for buf: PackedFloat32Array in _slices[kind]:
+		var made := {}
+		for v: Array in versions:
+			if not made.has(v[0]):
+				var mm := MultiMesh.new()
+				mm.transform_format = MultiMesh.TRANSFORM_3D
+				mm.use_custom_data = true
+				mm.mesh = v[0]
+				mm.instance_count = buf.size() / 16
+				mm.buffer = buf
+				made[v[0]] = mm
+			var inst := MultiMeshInstance3D.new()
+			inst.multimesh = made[v[0]]
+			inst.material_override = mat
+			inst.cast_shadow = v[3]
+			if float(v[1]) > 0.0:
+				inst.visibility_range_begin = v[1]
+				inst.visibility_range_begin_margin = 3.0
+			inst.visibility_range_end = v[2]
+			if v[2] == vis_end:
+				inst.visibility_range_end_margin = vis_end * 0.12
+				inst.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+			else:
+				inst.visibility_range_end_margin = 3.0
+			add_child(inst)
+
+func _trees() -> void:
+	for kind in 6:
+		var parts := VegLib.tree(kind)
+		var n := "tree%d" % kind
+		_grow(n, parts[1], VegLib.bark_mat(n), 210.0, true, parts[4])
+		_grow(n, parts[0], VegLib.leaf_mat(n), 210.0, true, parts[3])
+	var dead := VegLib.snag()
+	_grow("snag", dead[0], VegLib.bark_mat("snag"), 120.0, true, dead[1], 30.0)
+	# trunks to bump into, and the sedge tussocks (knee high)
+	var t := _floats("trunks")
+	for i in range(0, t.size(), 3):
+		var low := t[i + 2] < 0.0
+		MeshLib.static_cyl(self, absf(t[i + 2]), 1.0 if low else 4.0, Vector3(t[i], ground_y(t[i], t[i + 1]) + (0.4 if low else 2.0), t[i + 1]))
+
+func _plants() -> void:
+	for kind in 3:
+		var parts := VegLib.bush(kind)
+		var n := "bush%d" % kind
+		_grow(n, parts[0], VegLib.leaf_mat(n), 110.0, true, parts[2], 28.0)
+		_grow(n, parts[1], VegLib.bark_mat(n), 60.0, false, parts[3], 28.0)
+	_grow("burdock", VegLib.burdock(), VegLib.veined_mat("burdock"), 55.0, true, VegLib.burdock(true), 14.0)
+	_grow("fern", VegLib.fern(), VegLib.veined_mat("fern"), 48.0, false, VegLib.fern(true), 15.0)
+	_grow("nettle", VegLib.nettle(), VegLib.veined_mat("nettle"), 48.0, false, VegLib.nettle(true), 14.0)
+	_grow("garlic", VegLib.wild_garlic(), _leaf_mat(0.03), 40.0)
+	var reed := _leaf_mat(0.07, Color(0.3, 0.27, 0.16))
+	for v in 2:
+		_grow("reed%d" % v, VegLib.reed_clump(v), reed, 80.0)
+		_grow("lily%d" % v, VegLib.lily_pads(v == 1), _leaf_mat(0.0, Color(0.12, 0.2, 0.05)), 50.0)
+	_grow("cattail", VegLib.cattail(), _leaf_mat(0.05, Color(0.2, 0.26, 0.12)), 60.0)
+	_grow("tussock", VegLib.tussock(), _leaf_mat(0.02, Color(0.3, 0.27, 0.16)), 55.0)
+	_slices.clear()
+
+func _grass() -> void:
+	field_tex = _image_tex("field", Image.FORMAT_RGBA8)
+	tread_tex = ImageTexture.create_from_image(tread_img)
+	_ground_mat.set_shader_parameter("tread", tread_tex)
+	_stream = Cover.Stream.new()
+	add_child(_stream)
+	_stream.setup(self, _ht, _cell_y, _bytes("cell_bits"))
+	_raw = PackedByteArray()
+
+# --- as you walk about --------------------------------------------------------------------------------
+
+func follow(cam_pos: Vector3) -> void:
+	super(cam_pos)
+	if _stream:
+		_stream.follow(cam_pos)
+	# under the trees it is darker and the air is thicker, over the marsh the mist stands
+	var z := zone_at(cam_pos.x, cam_pos.z)
+	var to := Vector3(z.x, z.y, z.z)
+	_here = to if _here.distance_to(to) > 2.0 or _here == Vector3.ZERO else _here.move_toward(to, get_process_delta_time() * 0.35)
+	light_k = lerpf(1.0, 0.6, _here.x)
+	fog_k = 1.0 + 0.5 * _here.x + 0.65 * _here.y
+	amb = {"rain": 1.0, "frogs": 0.35 + 1.0 * _here.y, "crickets": 1.0 - 0.45 * _here.x - 0.3 * _here.y}
+
+# --- snails -----------------------------------------------------------------------------------------------
+
+func snail_ok(x: float, z: float) -> bool:
+	return play.grow(-1.0).has_point(Vector2(x, z)) and not is_solid(x, z)
+
+## Somewhere they like, anywhere in the valley.
+func snail_spot(r: RandomNumberGenerator) -> Vector3:
+	for attempt in 80:
+		var x := r.randf_range(play.position.x + 1.0, play.end.x - 1.0)
+		var z := r.randf_range(play.position.y + 1.0, play.end.y - 1.0)
+		if r.randf() < zone_at(x, z).w * 1.4 and snail_ok(x, z):
+			return Vector3(x, ground_y(x, z), z)
+	return Vector3(spawn.x, ground_y(spawn.x, spawn.z - 3.0), spawn.z - 3.0)
+
+func snail_spot_near(r: RandomNumberGenerator, c: Vector3, rmin: float, rmax: float, avoid := Vector3.ZERO, avoid_cos := 2.0) -> Vector3:
+	var fair := Vector3.INF
+	for attempt in 34:
+		var a := r.randf() * TAU
+		if avoid != Vector3.ZERO and Vector3(cos(a), 0, sin(a)).dot(avoid) > avoid_cos:
+			continue
+		var d := r.randf_range(rmin, rmax)
+		var x := c.x + cos(a) * d
+		var z := c.z + sin(a) * d
+		if not snail_ok(x, z):
+			continue
+		var like := zone_at(x, z).w
+		if like <= 0.01:
+			continue
+		fair = Vector3(x, ground_y(x, z), z)
+		if r.randf() < 0.25 + like:
+			return fair
+	return fair if fair != Vector3.INF else snail_spot(r)
