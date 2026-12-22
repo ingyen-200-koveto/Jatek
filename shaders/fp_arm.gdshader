@@ -1,0 +1,82 @@
+shader_type spatial;
+// The first-person hands and sleeves: painted textures (tools/blender/hand_paint.py and
+// sleeve_paint.py), the outfit's own colour, and the rain: cloth darkens as it soaks, rubber and
+// skin turn glossy and beads of water sit on them.
+// Vertex colour of the sleeves: r = how deep in a fold (0 dark), g = part (0 cloth, 0.5 strap,
+// 1 press stud).
+
+global uniform float rain_amount;
+
+uniform sampler2D col_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D nrm_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D orm_tex : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform vec3 tint : source_color = vec3(1.0);
+uniform float gain = 1.0;            // brings the texture's mid grey up to 1
+uniform float relief = 1.0;
+uniform bool folds = false;          // the vertex colours are there
+uniform float soak = 0.35;           // how much cloth darkens in the rain
+uniform vec2 span = vec2(300.0, 300.0);   // millimetres in one texture
+uniform float bead_k = 1.0;
+
+varying vec4 vc;
+
+float h21(vec2 p) {
+	return fract(sin(dot(p, vec2(41.7, 289.3))) * 43758.5453);
+}
+
+// one layer of drops: xy = slope of the water, z = how much of a drop is here
+vec3 beads(vec2 mm, float cell, float seed) {
+	vec2 g = mm / cell;
+	vec2 id = floor(g);
+	float a = h21(id + seed);
+	float b = h21(id + seed + 7.7);
+	float life = fract(TIME * 0.045 * (0.6 + a) + b);
+	float r = mix(0.10, 0.34, h21(id + seed + 3.1)) * smoothstep(0.0, 0.35, life) * smoothstep(1.0, 0.97, life);
+	r *= step(h21(id + seed + 11.0), 0.62 * rain_amount);
+	vec2 c = vec2(0.5) + (vec2(a, b) - 0.5) * 0.3;
+	vec2 d = fract(g) - c;
+	float l = length(d) / max(r, 1e-3);
+	float in_k = smoothstep(1.0, 0.8, l) * step(1e-3, r);
+	return vec3(d / max(r, 1e-3) * in_k, in_k);
+}
+
+void vertex() {
+	vc = folds ? COLOR : vec4(1.0, 0.0, 0.0, 1.0);
+}
+
+void fragment() {
+	vec3 col = texture(col_tex, UV).rgb;
+	vec3 orm = texture(orm_tex, UV).rgb;
+	vec2 n = texture(nrm_tex, UV).rg * 2.0 - 1.0;
+	float strap = step(0.25, vc.g) * step(vc.g, 0.75);
+	float stud = step(0.75, vc.g);
+	col *= tint * gain;
+	// deep in a fold it is darker and duller
+	float fold = folds ? mix(0.45, 1.06, smoothstep(0.05, 0.75, vc.r)) : 1.0;
+	col *= fold;
+	float wetk = orm.b * rain_amount;
+	col *= mix(1.0, 1.0 - soak, (1.0 - orm.b) * rain_amount);
+	float rough = mix(orm.g, orm.g * 0.42, wetk);
+	float metal = 0.0;
+	col *= mix(1.0, 0.86, strap);
+	if (stud > 0.5) {
+		col = vec3(0.5, 0.48, 0.43);
+		rough = 0.32;
+		metal = 0.9;
+		n = vec2(0.0);
+		orm.r = 1.0;
+	}
+	vec2 mm = UV * span;
+	vec3 w = beads(mm, 6.5, 0.0) + beads(mm + 3.7, 3.4, 19.0) * 0.8;
+	float wk = clamp(w.z, 0.0, 1.0) * orm.b * bead_k * (1.0 - stud);
+	n = mix(n * relief, w.xy * 0.85, wk);
+	rough = mix(rough, 0.09, wk);
+	col *= mix(1.0, 0.82, wk);
+	ALBEDO = col;
+	NORMAL_MAP = vec3(n * 0.5 + 0.5, 1.0);
+	ROUGHNESS = clamp(rough, 0.09, 1.0);
+	METALLIC = metal;
+	SPECULAR = mix(0.28, 0.5, max(orm.b, stud));
+	AO = orm.r * (folds ? mix(0.35, 1.0, smoothstep(0.0, 0.7, vc.r)) : 1.0);
+	AO_LIGHT_AFFECT = 0.35;
+}

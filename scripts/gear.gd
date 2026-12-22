@@ -371,7 +371,7 @@ static func tool_model(tier: int) -> Node3D:
 			n.set_meta("tip", Vector3(0, -0.03, -0.47))
 		"kanal":
 			# a wooden handle with a small wire scoop
-			MeshLib.tube_into(st, [Vector3(0, 0, 0.12), Vector3(0, -0.01, -0.62)], 0.013, 0.011, Color(0.62, 0.44, 0.25), 10)
+			_shaft(n, 0.075, -0.62, 0.0135, 0.011, Color(0.62, 0.44, 0.25))
 			MeshLib.tube_into(st, [Vector3(0, -0.01, -0.6), Vector3(0, -0.012, -0.68)], 0.012, 0.01, steel, 10)
 			var c := Vector3(0, -0.02, -0.74)
 			_flat_ring(st, c, 0.052, 0.004, steel)
@@ -386,7 +386,7 @@ static func tool_model(tier: int) -> Node3D:
 			n.set_meta("tip", c)
 		"gereblye":
 			# a small rake whose tines stand 30 mm apart: keepers stay in, small ones fall through
-			MeshLib.tube_into(st, [Vector3(0, 0, 0.12), Vector3(0, -0.01, -0.78)], 0.014, 0.012, Color(0.6, 0.42, 0.24), 10)
+			_shaft(n, 0.085, -0.78, 0.0145, 0.012, Color(0.6, 0.42, 0.24))
 			var hc := Vector3(0, -0.012, -0.82)
 			MeshLib.tube_into(st, [hc + Vector3(-0.17, 0, 0), hc + Vector3(0.17, 0, 0)], 0.011, 0.011, Color(0.25, 0.35, 0.28), 8)
 			MeshLib.tube_into(st, [Vector3(0, -0.01, -0.76), hc + Vector3(-0.08, 0, 0)], 0.006, 0.006, steel, 6)
@@ -401,6 +401,19 @@ static func tool_model(tier: int) -> Node3D:
 			return n
 	n.add_child(MeshLib.mi(st.commit(), MeshLib.vc(0.4, 0.25)))
 	return n
+
+## A turned wooden handle from z0 (the butt, rounded and dipped in red paint) to z1.
+static func _shaft(n: Node3D, z0: float, z1: float, r0: float, r1: float, col: Color) -> void:
+	var wood := MeshLib.tex("wood_fine", col, 5.0, 0.9)
+	var a := Vector3(0, 0, z0)
+	var b := Vector3(0, -0.01, z1)
+	var rot := Vector3(-PI / 2 - atan2(0.01, z0 - z1), 0, 0)
+	n.add_child(MeshLib.cyl(r1, r0, a.distance_to(b), wood, (a + b) * 0.5, rot, 14))
+	var red := MeshLib.std(Color(0.43, 0.1, 0.07), 0.5)
+	n.add_child(MeshLib.cyl(r0 * 1.03, r0 * 1.03, 0.035, red, a - Vector3(0, 0, 0.016), rot, 14))
+	var end := MeshLib.sphere(r0 * 1.03, red, a, 14)
+	end.scale = Vector3(1, 1, 0.7)
+	n.add_child(end)
 
 static func _flat_ring(st: SurfaceTool, c: Vector3, r: float, thick: float, col: Color) -> void:
 	var pts: Array = []

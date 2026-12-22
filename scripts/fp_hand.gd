@@ -1,0 +1,180 @@
+class_name FpHand
+extends Node3D
+## One arm of the first-person view: a hand in a garden glove whose fingers really close (31 bones,
+## poses in fp_poses.gd) and the outfit's sleeve, or the bare forearm under short sleeves.
+## This node's own space is the hand's: x to the little finger (right hand), y out of the back of
+## the hand, -z to the fingertips, the wrist at the origin. The left hand is the same, mirrored.
+
+const SCENE := "res://assets/characters/hands.glb"
+const JOINTS := ["index_1", "index_2", "index_3", "middle_1", "middle_2", "middle_3", "ring_1", "ring_2", "ring_3",
+	"little_1", "little_2", "little_3", "thumb_1", "thumb_2", "thumb_3"]
+const LONG_SLEEVES := {"esokabat": "coat", "pulcsi": "knit"}
+const MAX_BEND := 1.05                 # how far a wrist bends (radians)
+
+static var _mats := {}
+
+var left := false
+var quick := 11.0                      # how fast the fingers move to a new pose
+var size := 1.0                        # drawn this much bigger than life
+var _skel: Skeleton3D
+var _arm: Node3D                       # the sleeve or the bare forearm, hinged at the wrist
+var _rest := {}                        # bone -> [index, parent's rest turn undone, own rest turn]
+var _now := {}                         # joint -> how far it is turned from its rest (hand space)
+var _goal := {}
+var _fore := Quaternion.IDENTITY       # the forearm's turn at the wrist
+var _dirty := true
+
+static func make(is_left: bool, look: Dictionary) -> FpHand:
+	var h := FpHand.new()
+	h.left = is_left
+	h._build(look)
+	return h
+
+static func _mat(kind: String, tint: Color) -> ShaderMaterial:
+	var key := "%s|%s" % [kind, tint.to_html()]
+	if _mats.has(key):
+		return _mats[key]
+	# texture, gain, relief, folds, soak, beads
+	var spec: Array = {
+		"glove": ["glove", 1.0, 1.0, false, 0.4, 0.7],
+		"coat": ["sleeve_coat", 4.3, 1.0, true, 0.1, 1.0],
+		"knit": ["sleeve_knit", 5.2, 1.0, true, 0.38, 0.0],
+		"arm": ["sleeve_arm", 4.6, 0.8, true, 0.0, 0.8],
+	}[kind]
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/fp_arm.gdshader")
+	for t in ["col", "nrm", "orm"]:
+		m.set_shader_parameter(t + "_tex", load("res://assets/characters/%s_%s.png" % [spec[0], t]))
+	m.set_shader_parameter("tint", tint)
+	m.set_shader_parameter("gain", spec[1])
+	m.set_shader_parameter("relief", spec[2])
+	m.set_shader_parameter("folds", spec[3])
+	m.set_shader_parameter("soak", spec[4])
+	m.set_shader_parameter("bead_k", spec[5])
+	m.set_shader_parameter("span", Vector2(300, 300) if kind == "glove" else Vector2(300, 480))
+	_mats[key] = m
+	return m
+
+func _build(look: Dictionary) -> void:
+	var flip := Node3D.new()
+	if left:
+		flip.transform = Transform3D(Basis(Vector3(-1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, 1)), Vector3.ZERO)
+	add_child(flip)
+	var root := (load(SCENE) as PackedScene).instantiate() as Node3D
+	flip.add_child(root)
+	_skel = root.find_children("*", "Skeleton3D", true, false)[0]
+	var sleeve: String = LONG_SLEEVES.get(String(look.top), "arm")
+	for m in root.find_children("*", "MeshInstance3D", true, false):
+		var mi := m as MeshInstance3D
+		var n := String(mi.name)
+		if n == "glove":
+			mi.material_override = _mat("glove", Color.WHITE)
+		elif n == sleeve:
+			var skin := Color.html(look.skin)
+			skin = skin.lerp(Color.from_hsv(0.0, 0.0, skin.get_luminance()), 0.14).darkened(0.06)
+			mi.material_override = _mat(sleeve, skin if sleeve == "arm" else Color.html(look.top_color))
+			_arm = mi
+		else:
+			mi.free()
+			continue
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.layers = 4
+		# the fingers move out of the box the mesh was measured in
+		mi.extra_cull_margin = 0.2
+	for i in _skel.get_bone_count():
+		var p := _skel.get_bone_parent(i)
+		var pr := _skel.get_bone_global_rest(p).basis.get_rotation_quaternion() if p >= 0 else Quaternion.IDENTITY
+		_rest[_skel.get_bone_name(i)] = [i, pr.inverse(), _skel.get_bone_global_rest(i).basis.get_rotation_quaternion()]
+	for j in JOINTS:
+		_now[j] = Quaternion.IDENTITY
+		_goal[j] = Quaternion.IDENTITY
+	pose("rest", true)
+
+static func _turn(v: Vector3) -> Quaternion:
+	var a := v.length()
+	return Quaternion(v / a, a) if a > 0.0001 else Quaternion.IDENTITY
+
+## Moves the fingers towards a pose (see FpPoses). `mix` blends a second pose in by k.
+func pose(n: String, at_once := false, mix := "", k := 0.0) -> void:
+	var a: Dictionary = FpPoses.POSES[n]
+	var b: Dictionary = FpPoses.POSES.get(mix, {})
+	for j in JOINTS:
+		var q := _turn(a.get(j, Vector3.ZERO))
+		if not b.is_empty():
+			q = q.slerp(_turn(b.get(j, Vector3.ZERO)), k)
+		_goal[j] = q
+		if at_once:
+			_now[j] = q
+	if at_once:
+		_apply()
+
+func _process(dt: float) -> void:
+	if not is_visible_in_tree():
+		return
+	var k := 1.0 - exp(-quick * dt)
+	for j in JOINTS:
+		var n: Quaternion = _now[j]
+		var g: Quaternion = _goal[j]
+		if absf(n.dot(g)) < 0.99999:
+			_now[j] = n.slerp(g, k)
+			_dirty = true
+	if _dirty:
+		_apply()
+
+func _apply() -> void:
+	_dirty = false
+	for j in JOINTS:
+		var d: Quaternion = _now[j]
+		var r: Array = _rest[j]
+		_skel.set_bone_pose_rotation(r[0], (r[1] as Quaternion) * d * (r[2] as Quaternion))
+		# the skin over a joint follows it half way
+		var h: Array = _rest[j + "h"]
+		_skel.set_bone_pose_rotation(h[0], (h[1] as Quaternion) * Quaternion.IDENTITY.slerp(d, 0.5) * (h[2] as Quaternion))
+	# the forearm (and the glove's cuff) turns about the wrist while the hand stays put
+	var fb := Basis(_fore)
+	var fi: int = _rest["forearm"][0]
+	var hi: int = _rest["hand"][0]
+	var fg := Transform3D(fb, Vector3.ZERO) * _skel.get_bone_global_rest(fi)
+	_skel.set_bone_pose(fi, fg)
+	_skel.set_bone_pose(hi, fg.affine_inverse() * _skel.get_bone_global_rest(hi))
+	_arm.transform = Transform3D(fb, Vector3.ZERO)
+
+## Points the forearm at the elbow (global space).
+func aim(elbow: Vector3) -> void:
+	var d := global_transform.affine_inverse() * elbow
+	if left:
+		d.x = -d.x
+	if d.length() < 0.001:
+		return
+	d = d.normalized()
+	var a := Vector3.BACK.angle_to(d)
+	if a > MAX_BEND:
+		d = Vector3.BACK.slerp(d, MAX_BEND / a)
+	_fore = Quaternion(Vector3.BACK, d)
+	_dirty = true
+
+## Closes the hand round a bar: `grip` is the middle of the grip, `axis` the bar's direction
+## (towards the little finger for a handle, towards the working end for a tool), `elbow` where the
+## arm comes from. All global. `bar` names the pose.
+func hold(grip: Vector3, axis: Vector3, elbow: Vector3, bar: String) -> void:
+	var b: Array = FpPoses.BARS[bar]
+	var c: Vector3 = b[0]
+	var d: Vector3 = b[1]
+	if left:
+		c.x = -c.x
+		d.x = -d.x
+	var zp := (Vector3.BACK - d * d.z).normalized()
+	var own := Basis(d, zp, d.cross(zp))
+	var ax := axis.normalized()
+	var org := grip
+	var bs := Basis()
+	for i in 3:
+		var u := elbow - org
+		var up := u - ax * ax.dot(u)
+		if up.length() < 0.001:
+			up = Vector3.UP
+		up = up.normalized()
+		bs = Basis(ax, up, ax.cross(up)) * own.transposed()
+		org = grip - bs * c * size
+	global_transform = Transform3D(bs.orthonormalized().scaled(Vector3.ONE * size), org)
+	aim(elbow)

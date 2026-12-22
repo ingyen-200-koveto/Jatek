@@ -5,10 +5,14 @@ extends CharacterBody3D
 
 const EYE := 1.12
 const EYE_CROUCH := 0.74
-const HAND_POS := Vector3(0.035, -0.13, -0.285)   # the palm the held snail sits on
+const HAND_POS := Vector3(0.03, -0.135, -0.30)    # the palm the held snail sits on
+const HIP_POS := Vector3(0.24, -0.44, -0.20)      # where the empty right hand comes from, out of view
+const ELBOW_L := Vector3(-0.34, -0.56, 0.02)      # the elbows, from the eyes
+const ELBOW_R := Vector3(0.27, -0.52, 0.12)
 const HOLD_T := 0.75                   # a picked snail sits in your palm this long, then goes in the bucket
-const INSPECT_K := 3.2                 # how much bigger the held snail looks (held close to the face)
+const INSPECT_K := 2.7                 # how much bigger the held snail looks (held close to the face)
 const INSPECT_LIGHT := 0.5             # the held snail's own light (see _ready)
+const SPILL_LIGHT := 0.26              # what the headlamp spills on our hands and the bucket
 const HELD_LAYER := 8
 
 var world: World
@@ -17,6 +21,7 @@ var enabled := true                    # false while a menu covers the screen
 var camera: Camera3D
 var lamp: SpotLight3D
 var _insp_lamp: SpotLight3D
+var _spill: SpotLight3D
 var rig: CharRig
 var yaw := 0.0
 var pitch := -0.1
@@ -51,18 +56,23 @@ var _cont: Node3D                      # the container in view (none for the bac
 var _cont_shells: Array = []
 var _cont_base := Vector3(-0.23, -0.16, -0.5)   # the left fist, from the eyes (turns with us, half follows the pitch)
 var _cont_scale := 0.72
-var _cont_yaw := PI / 2 - 0.3          # the handle runs fore and aft through the fist
-var _lhand: Node3D                     # the left fist round the handle, with its sleeve
+var _cont_yaw := 0.12                  # the handle runs across, under the four fingers
+var _bar := "wire"                     # how the left hand closes: round a wire, a wooden grip, a sack's neck
+var _lhand: FpHand                     # the left hand round the handle, with its sleeve
 var _hang := 0.3                       # fist to the container's bottom
 var _grip_prev := Vector3.INF
 var _grip_vel := Vector3.ZERO
 var _swing := Vector2.ZERO
 var _swing_v := Vector2.ZERO
 var _tool: Node3D
+var _tool_hand: FpHand                 # the right hand round the tool
 var _tool_t := -1.0                    # clock of a pick thrust or a rake sweep
 var _tool_sweep := false
 var _gear_key := ""
-var _hand: Node3D
+var _hand: FpHand                      # the right hand that picks up and holds the snail
+var _hand_from := Transform3D()        # where it was when the snail came into it
+var _away_t := -1.0                    # clock of the hand taking the snail off to the container (or putting it back)
+var _away_to := Vector3.ZERO
 var _insp: Node3D
 var _insp_model: Node3D
 var _insp_t := 0.0
@@ -134,6 +144,19 @@ func setup(w: World, f: SnailField) -> void:
 	_insp_lamp.light_cull_mask = HELD_LAYER
 	_insp_lamp.light_energy = 0.0
 	camera.add_child(_insp_lamp)
+	# The beam is narrow and points ahead: what we carry only catches its spill.
+	_spill = SpotLight3D.new()
+	_spill.position = lamp.position
+	_spill.rotation = Vector3(-0.55, 0.0, 0.0)
+	_spill.light_color = lamp.light_color
+	_spill.spot_angle = 68.0
+	_spill.spot_angle_attenuation = 0.5
+	_spill.spot_range = 1.6
+	_spill.spot_attenuation = 0.6
+	_spill.light_cull_mask = 4
+	_spill.light_specular = 0.6
+	_spill.light_energy = 0.0
+	camera.add_child(_spill)
 	_build_view()
 	Game.settings_changed.connect(func(): camera.fov = float(Game.settings.fov))
 	Game.graphics_changed.connect(_gfx)
@@ -177,6 +200,7 @@ func set_lamp(on: bool) -> void:
 	var l: Array = Game.LAMP[Game.lv.lamp]
 	lamp.light_energy = l[0] if on else 0.0
 	_insp_lamp.light_energy = INSPECT_LIGHT if on else 0.0
+	_spill.light_energy = SPILL_LIGHT if on else 0.0
 	lamp.spot_angle = l[1]
 	lamp.spot_range = l[2]
 
@@ -429,12 +453,8 @@ func show_hands(on: bool) -> void:
 func _build_view() -> void:
 	_view = Node3D.new()
 	camera.add_child(_view)
-	_hand = _make_hand()
-	_hand.position = HAND_POS
-	_hand.visible = false
-	_view.add_child(_hand)
+	_make_hand()
 	_insp = Node3D.new()
-	_insp.position = Vector3(0.02, -0.085, -0.27)
 	_insp.scale = Vector3.ONE * INSPECT_K
 	_view.add_child(_insp)
 	refresh_gear()
@@ -445,12 +465,13 @@ func refresh_gear() -> void:
 	if key == _gear_key or _view == null:
 		return
 	_gear_key = key
-	for n in [_cont, _lhand, _tool]:
+	for n in [_cont, _lhand, _tool, _tool_hand]:
 		if n:
 			(n as Node).queue_free()
 	_cont = null
 	_lhand = null
 	_tool = null
+	_tool_hand = null
 	_cont_shells = []
 	var c := Gear.container()
 	match String(c.kind):
@@ -460,20 +481,24 @@ func refresh_gear() -> void:
 			var wide := String(c.id) == "kosar"
 			_cont_scale = 0.62 if wide else 0.72
 			_cont_base = Vector3(-0.25, -0.15, -0.55) if wide else Vector3(-0.23, -0.16, -0.5)
-			_cont_yaw = PI / 2 - 0.3
+			_cont_yaw = 0.12
+			_bar = "wood" if String(c.id) == "zomanc" else "wire"
 		"sack":
 			# the sack held by its tied neck
 			_cont = Gear.container_model(Gear.container_tier())
 			_cont_scale = 0.7
 			_cont_base = Vector3(-0.24, -0.19, -0.5)
 			_cont_yaw = 0.5
+			_bar = "neck"
 		# the back basket and the hand cart stay out of sight behind us
 	if _cont:
 		_cont.top_level = true
 		_hang = float(_cont.get_meta("grip", 0.4)) * _cont_scale
 		_cont_shells = Gear.add_shells(_cont, 16, 9)
 		_view.add_child(_cont)
-		_lhand = _make_grip_hand(String(c.kind) == "sack")
+		_lhand = FpHand.make(true, _look())
+		_lhand.size = HAND_K
+		_lhand.pose(_bar, true)
 		_lhand.top_level = true
 		_view.add_child(_lhand)
 		_grip_prev = Vector3.INF
@@ -483,10 +508,14 @@ func refresh_gear() -> void:
 		_tool = Node3D.new()
 		var m := Gear.tool_model(Gear.tool_tier())
 		_tool.add_child(m)
-		_tool.add_child(_make_fist())
 		_tool.position = _tool_base()
 		_tool.rotation = Vector3(TOOL_PITCH, 0.26, 0.0)
 		_view.add_child(_tool)
+		_tool_hand = FpHand.make(false, _look())
+		_tool_hand.size = HAND_K
+		_tool_hand.pose(_tool_bar(), true)
+		_tool_hand.top_level = true
+		_view.add_child(_tool_hand)
 	Gear.no_shadows(_view, 4)
 	_update_fill()
 	_apply_lost()
@@ -497,101 +526,82 @@ func _tool_base() -> Vector3:
 	# the right fist low on the right, the tool reaching in towards the middle of the view
 	return Vector3(0.2, -0.2, -0.38)
 
-## The left fist closed round a handle (or a sack's neck), with the cuff and sleeve running back
-## and down out of view. Built in the picker's turned frame: -Z ahead, +Y up.
-func _make_grip_hand(neck: bool) -> Node3D:
-	var look := CharRig.sanitize(Game.settings.look)
-	var bare: bool = look.top == "triko"
-	var glove := MeshLib.std(Color(0.36, 0.62, 0.3), 0.35)
-	var n := Node3D.new()
-	var fist := Node3D.new()
-	# long along the handle; round a sack's neck the fist stands upright
-	fist.basis = Basis(Vector3.RIGHT, PI / 2) if neck else Basis(Vector3.UP, _cont_yaw - PI / 2)
-	n.add_child(fist)
-	var palm := MeshLib.sphere(0.042, glove, Vector3.ZERO, 14)
-	palm.scale = Vector3(1.08, 1.12, 1.45)
-	fist.add_child(palm)
-	# the thumb folded over the top, knuckle ridges on the outside
-	var thumb := MeshLib.sphere(0.016, glove, Vector3(0.026, 0.03, -0.02), 10)
-	thumb.scale = Vector3(1.0, 0.8, 1.6)
-	fist.add_child(thumb)
-	for i in 4:
-		var k := MeshLib.sphere(0.0125, glove, Vector3(-0.04, 0.012, -0.042 + i * 0.026), 8)
-		fist.add_child(k)
-	# the forearm runs back, down and out from the wrist
-	var u := Vector3(-0.16, -0.5, 0.85).normalized()
-	var side := u.cross(Vector3.UP).normalized()
-	var fb := Basis(side, u, side.cross(u))
-	var wrist := u * 0.045
-	var cuff := MeshLib.cyl(0.047, 0.042, 0.06, glove)
-	cuff.transform = Transform3D(fb, wrist + u * 0.02)
-	n.add_child(cuff)
-	var sleeve := MeshLib.cyl(0.05, 0.044, 0.36, MeshLib.std(Color.html(look.skin), 0.6) if bare else MeshLib.std(Color.html(look.top_color), 0.8))
-	sleeve.transform = Transform3D(fb, wrist + u * 0.22)
-	n.add_child(sleeve)
-	for c in n.find_children("*", "GeometryInstance3D", true, false):
-		(c as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return n
+const HAND_K := 0.9                    # the hands on the gear, a little smaller like the gear itself
+const SNAIL_AT := Vector3(0.012, -0.016, -0.088)   # where in the palm the snail sits (hand space)
+const PALM_K := 1.2                    # the palm held up to the face with the snail in it
 
-## A gloved fist round a tool's grip, with the sleeve behind it.
-func _make_fist() -> Node3D:
-	var look := CharRig.sanitize(Game.settings.look)
-	var bare: bool = look.top == "triko"
-	var glove := MeshLib.std(Color(0.36, 0.62, 0.3), 0.35)
-	var n := Node3D.new()
-	var fist := MeshLib.sphere(0.042, glove, Vector3(0, 0, 0.0), 14)
-	fist.scale = Vector3(1.1, 1.05, 1.5)
-	n.add_child(fist)
-	n.add_child(MeshLib.cyl(0.046, 0.04, 0.05, glove, Vector3(0.01, -0.01, 0.07), Vector3(1.4, 0, 0), 14))
-	var sleeve := MeshLib.std(Color.html(look.skin), 0.6) if bare else MeshLib.std(Color.html(look.top_color), 0.8)
-	n.add_child(MeshLib.cyl(0.04, 0.046, 0.32, sleeve, Vector3(0.03, -0.05, 0.24), Vector3(1.35, 0, 0.1), 12))
-	return n
+func _tool_bar() -> String:
+	return "tongs" if String(Gear.tool().id) == "csipesz" else "tool"
 
-## A mitten hand and sleeve in the player's own colours.
-func _make_hand() -> Node3D:
-	# a green rubber work glove, palm up, with the sleeve (or bare arm) behind it
-	var look := CharRig.sanitize(Game.settings.look)
-	var skin := MeshLib.std(Color.html(look.skin), 0.6)
-	var sleeve_col := Color.html(look.top_color)
-	var bare: bool = look.top == "triko"
-	var glove := MeshLib.std(Color(0.36, 0.62, 0.3), 0.35)
-	var n := Node3D.new()
-	var palm := MeshLib.sphere(0.05, glove, Vector3.ZERO, 16)
-	palm.scale = Vector3(1.15, 0.5, 1.2)
-	n.add_child(palm)
-	for i in 4:
-		var f := CapsuleMesh.new()
-		f.radius = 0.0125
-		f.height = 0.062 - absf(i - 1.5) * 0.008
-		f.radial_segments = 10
-		f.rings = 4
-		var fx := -0.034 + i * 0.0225
-		n.add_child(MeshLib.mi(f, glove, Vector3(fx, 0.006, -0.074), Vector3(-PI / 2 + 0.42, 0.0, 0.0)))
-	var th := CapsuleMesh.new()
-	th.radius = 0.014
-	th.height = 0.055
-	th.radial_segments = 10
-	th.rings = 4
-	n.add_child(MeshLib.mi(th, glove, Vector3(-0.058, 0.014, -0.022), Vector3(-PI / 2 + 0.6, 0.7, 0.0)))
-	n.add_child(MeshLib.cyl(0.05, 0.044, 0.05, glove, Vector3(0.03, -0.034, 0.07), Vector3(1.25, 0, 0.25), 14))
-	var arm := MeshLib.cyl(0.04, 0.045, 0.3, skin if bare else MeshLib.std(sleeve_col, 0.8), Vector3(0.06, -0.06, 0.16), Vector3(1.25, 0, 0.25), 12)
-	n.add_child(arm)
-	for c in n.find_children("*", "GeometryInstance3D", true, false):
-		(c as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		(c as GeometryInstance3D).layers = 4
-	return n
+func _look() -> Dictionary:
+	return CharRig.sanitize(Game.settings.look)
+
+func _make_hand() -> void:
+	_hand = FpHand.make(false, _look())
+	_hand.size = PALM_K
+	_hand.visible = false
+	_view.add_child(_hand)
+
+## The right hand in the camera's space with the middle of its palm (or its closed fingertips) at p.
+static func _palm_up(p: Vector3) -> Transform3D:
+	var b := Basis(Vector3.UP, 0.46) * Basis(Vector3.RIGHT, 0.44) * Basis(Vector3.BACK, PI - 0.12)
+	return Transform3D(b.scaled(Vector3.ONE * PALM_K), p - b * Vector3(-0.002, -0.014, -0.072) * PALM_K)
+
+static func _palm_down(p: Vector3) -> Transform3D:
+	var b := Basis(Vector3.UP, 0.34) * Basis(Vector3.RIGHT, -0.2) * Basis(Vector3.BACK, 0.3)
+	return Transform3D(b.scaled(Vector3.ONE * PALM_K), p - b * Vector3(-0.02, -0.05, -0.135) * PALM_K)
+
+## The bare right hand: reaches out and closes on the snail, turns over with it in the palm, and
+## takes it off to the container.
+func _right_hand(dt: float) -> void:
+	var elbow := camera.global_transform * ELBOW_R
+	if inspecting():
+		var k := clampf(_insp_t / 0.3, 0.0, 1.0)
+		k = k * k * (3.0 - 2.0 * k)
+		_hand.visible = true
+		var to := _palm_up(HAND_POS + Vector3(0, sin(_insp_t * 1.3) * 0.0025, 0))
+		_hand.transform = _hand_from.interpolate_with(to, k)
+		_hand.pose("palm", false, "pinch", 1.0 - k)
+		# the snail rides along and comes up to the eyes as the palm turns over
+		var at := _hand.transform * SNAIL_AT
+		_insp.position = at.lerp(at + Vector3(0, 0.012, 0), k)
+		_insp.scale = Vector3.ONE * lerpf(1.7, INSPECT_K, k)
+	elif _away_t >= 0.0:
+		_away_t += dt
+		var k := clampf(_away_t / 0.26, 0.0, 1.0)
+		var b := _palm_up(_away_to)
+		b.basis = Basis(Vector3.BACK, 1.1) * b.basis
+		_hand.transform = _hand_from.interpolate_with(b, k * k)
+		_hand.pose("rest")
+		_insp.position = _hand.transform * (SNAIL_AT + Vector3(0, -0.05 * k, 0))
+		if k >= 1.0:
+			_away_t = -1.0
+			_hand.visible = false
+			for c in _insp.get_children():
+				c.queue_free()
+	elif _tool == null and _tool_t >= 0.0:
+		_tool_t += dt
+		var k := clampf(_tool_t / 0.42, 0.0, 1.0)
+		var th := sin(k * PI)
+		_hand.visible = true
+		_hand.pose("pinch" if k > 0.4 else "reach")
+		_hand.transform = _palm_down(HIP_POS).interpolate_with(_palm_down(Vector3(0.04, -0.25, -0.55)), th)
+		elbow = camera.global_transform * ELBOW_R.lerp(Vector3(0.32, -0.36, 0.14), th)
+		if k >= 1.0:
+			_tool_t = -1.0
+			_hand.visible = false
+	else:
+		_hand.visible = false
+	if _hand.visible:
+		_hand.aim(elbow)
 
 func refresh_look() -> void:
 	rig.set_look(Game.settings.look)
 	for m in rig.find_children("*", "GeometryInstance3D", true, false):
 		(m as GeometryInstance3D).layers = 2
 	if _hand:
-		var vis := _hand.visible
 		_hand.queue_free()
-		_hand = _make_hand()
-		_hand.position = HAND_POS
-		_hand.visible = vis
-		_view.add_child(_hand)
+		_make_hand()
 	_gear_key = ""
 	refresh_gear()
 
@@ -658,6 +668,10 @@ func _update_view(dt: float) -> void:
 			_tool.rotation.z = lerpf(_tool.rotation.z, 0.0, minf(1.0, dt * 10.0))
 		_tool.position = _tool.position.lerp(_tool_base() + off, minf(1.0, dt * 18.0))
 		_tool.rotation.x = lerpf(_tool.rotation.x, TOOL_PITCH + rx, minf(1.0, dt * 18.0))
+		_tool_hand.visible = _tool.visible
+		if _tool.visible:
+			_tool_hand.hold(_tool.global_position, -_tool.global_basis.z, camera.global_transform * ELBOW_R, _tool_bar())
+	_right_hand(dt)
 	if not inspecting():
 		return
 	_insp_t += dt
@@ -697,7 +711,10 @@ func _carry(dt: float, off: Vector3) -> void:
 	var tilt := yaw_b * Basis(Vector3.RIGHT, _swing.x) * Basis(Vector3.BACK, _swing.y)
 	_cont.global_transform = Transform3D((tilt * Basis(Vector3.UP, _cont_yaw)).scaled(Vector3.ONE * _cont_scale),
 		grip + tilt * Vector3(0, -_hang, 0))
-	_lhand.global_transform = Transform3D(yaw_b, grip)
+	# four fingers under the handle, the thumb over it, the little finger outwards; round a sack's
+	# neck the fist stands upright
+	var bar := Vector3.DOWN if _bar == "neck" else yaw_b * Basis(Vector3.UP, _cont_yaw) * Vector3.LEFT
+	_lhand.hold(grip, bar, eye + yaw_b * (Basis(Vector3.RIGHT, pitch * 0.35) * ELBOW_L + off * 0.5), _bar)
 
 func _shell_centre() -> Vector3:
 	# in the held model's frame (metres at real size)
@@ -718,17 +735,22 @@ func begin_inspect(d: Dictionary) -> void:
 	for c in _insp.find_children("*", "GeometryInstance3D", true, false):
 		(c as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		(c as GeometryInstance3D).layers = HELD_LAYER
-	_hand.visible = true
+	# it comes up from where the bare hand closed on it, or into the palm from below
+	_away_t = -1.0
+	_hand_from = _hand.transform if _hand.visible else _palm_up(HIP_POS)
+	if _tool == null:
+		_tool_t = -1.0
 	Game.play("pick", -3.0, randf_range(0.95, 1.08))
 	rig.play("inspect", 0.2)
 
-func end_inspect() -> void:
+func end_inspect(to_cont := false) -> void:
 	held_id = 0
 	held = {}
-	for c in _insp.get_children():
-		c.queue_free()
 	_insp_model = null
-	_hand.visible = false
+	# off to the bucket on the left (or down out of view: back on the ground, into the back basket)
+	_away_t = 0.0
+	_away_to = Vector3(-0.17, -0.3, -0.44) if to_cont and _cont and not bucket_lost else HIP_POS
+	_hand_from = _hand.transform
 	rig.play("idle", 0.25)
 
 func _keep() -> void:
@@ -742,7 +764,7 @@ func _keep() -> void:
 		return
 	said.emit("keep", held_id)
 	Game.play("plop", -4.0, randf_range(0.9, 1.1))
-	end_inspect()
+	end_inspect(true)
 
 func _put_back() -> void:
 	var fwd := Vector3(-sin(yaw), 0, -cos(yaw))
