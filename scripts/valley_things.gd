@@ -13,6 +13,7 @@ const MEZO := Gear.MEZO
 const HEGY := Gear.HEGY
 const HID := Gear.HID
 const TEMPLOM := Gear.TEMPLOM
+const SZINPAD := Gear.SZINPAD
 
 ## The six houses: which model, what colour its woodwork is, and who lives there: "ott" somebody does,
 ## "tv" they sit before the television, "ures" nobody any more, "" + a name: from when that is mended.
@@ -28,6 +29,7 @@ const ROOF := 5.46                       # what a house measures (falu.py)
 const PORCH := 1.35
 const LAMP := Color(1.0, 0.76, 0.46)     # an old bulb
 const ROOM := Color(1.0, 0.70, 0.38)
+const STAGE := Vector2(2.6, -21.5)       # the middle of the festival's stage (tools/volgy.py keeps its ground clear)
 
 var w: WorldValley
 var _homes := {}                         # house -> [its panes, its lights, its bulbs]
@@ -37,6 +39,8 @@ var _bell: Node3D
 var _swing := 0.0                        # how hard the bell still swings
 var _struck := -1
 var _gates := {}                         # name -> {map, leaves [[node, shut, open]], shut [nodes], body, k}
+var stage := Transform3D()               # the stage's own frame: its floor is at y 0.62, the audience at +z
+var _stage := {"new": [], "old": [], "walls": [], "rubble": [], "floors": []}      # what there is of it once mended, and until then
 var _live: Array = []                    # [a, b] stretches of electric wire that are switched on
 var _lid: Node3D                         # the ruin's hatch
 var _lid_k := 0.0
@@ -58,6 +62,7 @@ func build() -> void:
 	_street_lamps()
 	_pickets()
 	_square()
+	_festival()
 	_meadow()
 	_fences()
 	_bridge()
@@ -585,6 +590,85 @@ func _square() -> void:
 	post(xf, Vector3(2.2, 0, 0.92), 0.05)
 	w.shelter(xf.origin, Vector3(3.3, 2.2, 1.9), q[2])
 
+# --- the festival's stage ---------------------------------------------------------------------------------
+
+## By the church wall stands what is left of the stage of 1987. Once the village can pay for the timber it
+## is a stage again: steps, curtain, painted boards, bulbs, benches on the lawn and pennants over them.
+func _festival() -> void:
+	stage = Transform3D(Basis(), at(STAGE.x, STAGE.y) * Vector3(1, 0, 1) + Vector3(0, w.ground_y(STAGE.x, STAGE.y + 1.6), 0))
+	var xf := stage
+	_stage.old.append(put("szinpad_regi", SZINPAD, xf, 90.0))
+	_stage.rubble.append(solid(xf, Vector3(0, 0.9, -0.1), Vector3(6.3, 2.4, 3.6)))
+	var from := get_child_count()
+	put("szinpad", SZINPAD, xf, 110.0)
+	var bulbs := put("szinpad_egok", SZINPAD, xf, 90.0, false)
+	bulbs.set_instance_shader_parameter("lit", 1.0)
+	bulbs.set_instance_shader_parameter("run", 0.0)
+	put("emelveny", SZINPAD, xf * Transform3D(Basis(), Vector3(0, 0.62, 0.55)), 40.0)
+	put("mikrofon", SZINPAD, xf * Transform3D(Basis(), Vector3(-0.98, 0.62, 1.02)), 30.0, false)
+	for s: float in [-1.0, 1.0]:
+		put("hangfal", SZINPAD, xf * Transform3D(Basis(Vector3.UP, -s * 0.35), Vector3(s * 2.34, 0.62, -0.72)), 40.0)
+	glow(xf * Vector3(0, 2.45, 0.35), 1.5, 5.5, Color(1.0, 0.80, 0.56), 60.0)
+	glow(xf * Vector3(0, 3.1, 2.7), 0.8, 6.0, Color(1.0, 0.74, 0.46), 60.0)
+	var seats: Array = []
+	for i in 6:
+		var x := STAGE.x + (-1.35 if i % 2 == 0 else 1.35) + 0.07 * sin(i * 2.3)
+		var z := STAGE.y + 4.35 + 0.92 * (i / 2)
+		var b := spot(x, z, 0.05 * sin(i * 4.1))
+		seats.append(b)
+		_stage.walls.append(solid(b, Vector3(0, 0.25, 0), Vector3(1.9, 0.5, 0.3), 0.0, false))
+	many(shape_of("loca", SZINPAD), seats, 50.0, true)
+	# pennants from the roof to the poles by the road, and across between them
+	var ends: Array[Vector3] = [xf * Vector3(-3.30, 2.86, 1.95), xf * Vector3(3.30, 2.86, 1.95)]
+	var poles: Array[Vector3] = [at(w.J.things.lampa[1][0], w.J.things.lampa[1][1], 3.7), at(w.J.things.lampa[0][0], w.J.things.lampa[0][1], 3.7)]
+	var lines := [[ends[0], poles[0]], [ends[1], poles[1]], [ends[0], poles[1]], [ends[1], poles[0]]]
+	var cord := _strips()
+	var flags: Array = [[], [], [], []]
+	for l: Array in lines:
+		var a: Vector3 = l[0]
+		var b: Vector3 = l[1]
+		var long := a.distance_to(b)
+		var sag := long * 0.045
+		rope(cord, a, b, sag, 0.006, int(long * 1.5))
+		var n := int(long / 0.34)
+		for i in range(1, n):
+			var t := float(i) / n
+			var p := a.lerp(b, t) - Vector3(0, sag * 4.0 * t * (1.0 - t), 0)
+			var d := (b - a) / long - Vector3(0, sag * 4.0 * (1.0 - 2.0 * t) / long, 0)
+			var x := d.normalized()
+			var side := x.cross(Vector3.UP).normalized()
+			var tilt := Basis(x, 0.30 * sin(i * 1.7 + a.x))
+			flags[i % 4].append(Transform3D(tilt * Basis(x, side.cross(x), side), p))
+	_ropes(cord, Color(0.62, 0.56, 0.46), 60.0)
+	for i in 4:
+		many(shape_of("zaszlo_" + "abcd"[i], SZINPAD), flags[i], 55.0)
+	for i in range(from, get_child_count()):
+		if not get_child(i) is StaticBody3D:
+			_stage.new.append(get_child(i))
+	# one walks up the steps; everywhere else its edges keep people on it, and off it
+	_stage.floors.append(w.deck(xf, Vector2(0, -0.09), Vector2(3.05, 1.71), 0.62, true))
+	for i in 3:
+		_stage.floors.append(w.deck(xf, Vector2(-1.74, 2.325 - 0.27 * i), Vector2(0.58, 0.145), 0.155 * (i + 1), true))
+	for q: Array in [[Vector3(-3.03, 1.0, -0.1), Vector3(0.12, 2.6, 3.5)], [Vector3(3.03, 1.0, -0.1), Vector3(0.12, 2.6, 3.5)], [Vector3(0, 1.2, -1.58), Vector3(6.1, 3.0, 0.34)],
+			[Vector3(-2.70, 0.9, 1.62), Vector3(0.72, 2.2, 0.12)], [Vector3(0.96, 0.9, 1.62), Vector3(4.18, 2.2, 0.12)],
+			[Vector3(-2.33, 0.7, 2.05), Vector3(0.10, 1.6, 0.92)], [Vector3(-1.15, 0.7, 2.05), Vector3(0.10, 1.6, 0.92)],
+			[Vector3(-2.62, 1.6, 1.26), Vector3(0.55, 2.0, 0.34)], [Vector3(2.62, 1.6, 1.26), Vector3(0.55, 2.0, 0.34)],
+			[Vector3(0, 1.0, 0.55), Vector3(0.52, 0.8, 0.52)], [Vector3(-2.34, 1.0, -0.72), Vector3(0.52, 0.9, 0.48)], [Vector3(2.34, 1.0, -0.72), Vector3(0.52, 0.9, 0.48)]]:
+		_stage.walls.append(solid(xf, q[0], q[1], 0.0, false))
+
+func _show_stage() -> void:
+	var on := _has("szinpad")
+	for n: Node3D in _stage.new:
+		n.visible = on
+	for n: Node3D in _stage.old:
+		n.visible = not on
+	for b: StaticBody3D in _stage.walls:
+		b.process_mode = Node.PROCESS_MODE_INHERIT if on else Node.PROCESS_MODE_DISABLED
+	for b: StaticBody3D in _stage.rubble:
+		b.process_mode = Node.PROCESS_MODE_DISABLED if on else Node.PROCESS_MODE_INHERIT
+	for i: int in _stage.floors:
+		w.deck_shown(i, on)
+
 # --- the meadow -------------------------------------------------------------------------------------------
 
 func _meadow() -> void:
@@ -1033,6 +1117,7 @@ func refresh() -> void:
 			n.visible = open
 		var body: StaticBody3D = g.body
 		body.process_mode = Node.PROCESS_MODE_DISABLED if open else Node.PROCESS_MODE_INHERIT
+	_show_stage()
 	_live.clear()
 	if not Maps.unlocked("mocsar"):
 		for line: Array in w.J.fences.villany:

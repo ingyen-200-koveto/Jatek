@@ -16,13 +16,24 @@ const WALLS := 1 << 10                  # the render layer the painted outlines 
 ## Where the shop's camera stands and what it looks at for each upgrade, in the shed's own space.
 const VIEWS := {
 	"shed": [Vector3(-0.1, 1.60, 3.55), Vector3(0.25, 1.38, -1.59)],
-	"shed_bucket": [Vector3(-0.35, 1.50, 1.45), Vector3(-1.05, 1.08, -1.45)],
-	"shed_tool": [Vector3(-1.55, 1.50, 0.60), Vector3(-2.58, 1.36, -1.55)],
-	"shed_lamp": [Vector3(1.75, 1.52, 0.02), Vector3(2.95, 1.42, -0.43)],
-	"shed_boots": [Vector3(1.45, 1.05, 0.35), Vector3(2.82, 0.36, -0.27)],
-	"shed_coat": [Vector3(0.95, 1.38, 1.30), Vector3(2.90, 1.08, 0.66)],
+	"shed_bucket": [Vector3(0.05, 1.42, 2.55), Vector3(-0.55, 1.10, -1.45)],
+	"shed_tool": [Vector3(-1.25, 1.50, 1.75), Vector3(-2.25, 1.32, -1.55)],
+	"shed_lamp": [Vector3(0.85, 1.42, -0.40), Vector3(2.94, 1.34, 0.20)],
+	"shed_boots": [Vector3(0.95, 1.20, -0.50), Vector3(2.94, 0.74, 0.20)],
+	"shed_coat": [Vector3(0.85, 1.38, 0.75), Vector3(2.94, 1.08, 1.00)],
 }
 const PANEL_K := 0.37                   # how far right of the middle they stand, clear of the shop's panel
+
+## Where the bailiff sticks his label on what he has seized: measured from the point it hangs from, along
+## the wall's own axes, how tilted, and how far it bends round the thing (a radius, 0 flat).
+const SEAL := {
+	"vodor": [Vector3(0, -0.315, 0.158), 0.10, 0.155], "zomanc": [Vector3(0, -0.325, 0.168), -0.09, 0.165], "kosar": [Vector3(0, -0.305, 0.232), 0.12, 0.23],
+	"zsak": [Vector3(0.01, -0.30, 0.185), -0.12, 0.24], "puttony": [Vector3(0, -0.24, 0.252), 0.08, 0.24], "kocsi": [Vector3(0.24, 0.465, 0.340), 0.07, 0.0],
+	"csipesz": [Vector3(0.0, -0.13, 0.035), 0.16, 0.0], "kanal": [Vector3(0.0, -0.17, 0.040), -0.14, 0.0], "gereblye": [Vector3(0.0, -0.30, 0.036), 0.12, 0.0],
+	"lampa1": [Vector3(0, -0.13, 0.10), -0.10, 0.0], "lampa2": [Vector3(0, -0.14, 0.11), 0.10, 0.0],
+	"kabat1": [Vector3(0, -0.40, 0.178), 0.12, 0.42], "kabat2": [Vector3(0, -0.42, 0.165), -0.10, 0.42],
+	"csizma": [Vector3(0, 0.20, 0.10), 0.08, 0.0],
+}
 
 const DARK := Color(0.11, 0.18, 0.15)
 const PALE := Color(0.86, 0.83, 0.74)
@@ -212,13 +223,15 @@ func _lights() -> void:
 static func cam_views(at: Vector3, fov: float) -> Dictionary:
 	var out := {}
 	for k in VIEWS:
-		var from: Vector3 = VIEWS[k][0]
-		var to: Vector3 = VIEWS[k][1]
-		var d := to - from
-		var side := Vector3(d.x, 0, d.z).normalized().cross(Vector3.UP)
-		var half := tan(deg_to_rad(fov) * 0.5) * 16.0 / 9.0 * Vector2(d.x, d.z).length()
-		out[k] = [from + at, to - side * half * PANEL_K + at]
+		out[k] = aim(VIEWS[k][0] + at, VIEWS[k][1] + at, fov)
 	return out
+
+## A menu camera that has `to` in the middle of what the panel on the left leaves free.
+static func aim(from: Vector3, to: Vector3, fov := 50.0) -> Array:
+	var d := to - from
+	var side := Vector3(d.x, 0, d.z).normalized().cross(Vector3.UP)
+	var half := tan(deg_to_rad(fov) * 0.5) * 16.0 / 9.0 * Vector2(d.x, d.z).length()
+	return [from, to - side * half * PANEL_K]
 
 ## Things to bump into; the boxes belong to the world, where the shed stands at `at`.
 func solids(world: Node3D, at: Vector3) -> void:
@@ -244,7 +257,8 @@ func _wagon_solid() -> void:
 
 ## Puts up what the team owns now; what has been bought since the last look comes in with a swing.
 func refresh() -> void:
-	var now := "%s %s" % [Game.lv, Game.settings.get("lang", "")]
+	var held := String(Game.debt.seized)
+	var now := "%s %s %s" % [Game.lv, held, Game.settings.get("lang", "")]
 	if now == _shown:
 		return
 	_shown = now
@@ -259,6 +273,8 @@ func refresh() -> void:
 		if here:
 			var pin := _hung(p)
 			_gear.add_child(pin)
+			if String(p.lv) == held and int(p.step) == own and SEAL.has(p.mark):
+				_gear.add_child(_seal(p))
 			if _had.has(p.lv) and int(_had[p.lv]) < int(p.step) and is_inside_tree():
 				_bring(pin, String(p.wall))
 		else:
@@ -323,6 +339,48 @@ func _hung(p: Dictionary) -> Node3D:
 	if String(p.wall) == "back" or String(p.lv) == "lamp":
 		pin.rotate_object_local(Vector3(0, 0, 1), 0.012 * sin(p.at.x * 31.0 + p.at.z * 17.0))
 	return pin
+
+## LEFOGLALVA: nobody takes this down until it is paid for.
+func _seal(p: Dictionary) -> MeshInstance3D:
+	var s: Array = SEAL[String(p.mark)]
+	var wide := 0.255
+	var high := wide * 0.375
+	var bend: float = s[2]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var nx := 18
+	var ny := 5
+	for j in ny + 1:
+		for i in nx + 1:
+			var u := float(i) / nx
+			var v := float(j) / ny
+			var x := (u - 0.5) * wide
+			var q := Vector3(x, (0.5 - v) * high, 0.0)
+			if bend > 0.0:
+				q.x = sin(x / bend) * bend
+				q.z = (cos(x / bend) - 1.0) * bend
+			# paste never holds everywhere: it ripples, and one corner has come loose
+			q.z += 0.0016 * sin(u * 23.0 + v * 4.0) + 0.030 * pow(maxf(0.0, u + v - 1.62) / 0.38, 2.0)
+			st.set_uv(Vector2(u, v))
+			st.add_vertex(q)
+	for j in ny:
+		for i in nx:
+			var a := j * (nx + 1) + i
+			for k in [a, a + 1, a + nx + 1, a + 1, a + nx + 2, a + nx + 1]:
+				st.add_index(k)
+	st.generate_normals()
+	st.generate_tangents()
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = load("res://assets/textures/matrica.png")
+	m.roughness = 0.62
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	var n := MeshLib.mi(st.commit(), m)
+	var ax := _axes("side" if String(p.wall) == "rack" else String(p.wall), 0.0)
+	if String(p.wall) == "floor":
+		ax = Basis.IDENTITY
+	n.transform = Transform3D(ax * Basis(Vector3.BACK, float(s[1])), (p.at as Vector3) + ax * (s[0] as Vector3))
+	return n
 
 ## The painted outline: a decal, so the paint runs over the boards and into the gaps between them.
 func _outline(p: Dictionary, here: bool) -> Decal:

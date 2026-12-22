@@ -368,6 +368,12 @@ func _bounds() -> void:
 		MeshLib.static_box(self, Vector3(play.size.x + 2, 70, 1), Vector3(c.x, 20, c.y + s * (play.size.y * 0.5 + 0.5)))
 		MeshLib.static_box(self, Vector3(1, 70, play.size.y + 2), Vector3(c.x + s * (play.size.x * 0.5 + 0.5), 20, c.y))
 
+## The mayor on the square, and the shopkeeper on the step before her door.
+func village_spots() -> Dictionary:
+	var h: Array = J.houses.bolt
+	var shop := Vector3(h[0], 0, h[2]) + Basis(Vector3.UP, h[3]) * Vector3(-0.85, 0, 3.95)
+	return {"polgi": [Vector3(-11.5, 0, -18.2), PI + 0.05], "boltos": [shop, h[3] + PI - 0.25]}
+
 # --- floors above the ground ----------------------------------------------------------------------
 
 func floor_y(x: float, z: float) -> float:
@@ -395,8 +401,8 @@ func floor_y(x: float, z: float) -> float:
 
 const STAIR := 0.14                  # how far from its edge you begin to step up on a floor
 
-## A floor in a building's frame: its middle, half its size, and how high it is there.
-func deck(xf: Transform3D, middle: Vector2, half: Vector2, y: float, boards := false) -> void:
+## A floor in a building's frame: its middle, half its size, and how high it is there. Returns its number.
+func deck(xf: Transform3D, middle: Vector2, half: Vector2, y: float, boards := false) -> int:
 	var c := xf * Vector3(middle.x, y, middle.y)
 	var p := Vector2(c.x, c.z)
 	var r := half.length() + STAIR
@@ -406,7 +412,12 @@ func deck(xf: Transform3D, middle: Vector2, half: Vector2, y: float, boards := f
 			if not _deck_in.has(key):
 				_deck_in[key] = []
 			_deck_in[key].append(_decks.size())
-	_decks.append([p, Vector2(xf.basis.x.x, xf.basis.x.z).normalized(), Vector2(xf.basis.z.x, xf.basis.z.z).normalized(), half, c.y, boards])
+	_decks.append([p, Vector2(xf.basis.x.x, xf.basis.x.z).normalized(), Vector2(xf.basis.z.x, xf.basis.z.z).normalized(), half, c.y, boards, c.y])
+	return _decks.size() - 1
+
+## Some floors are only there once somebody has mended them.
+func deck_shown(i: int, on: bool) -> void:
+	_decks[i][4] = _decks[i][6] if on else -1000.0
 
 ## Is the floor here planks (the shed, the caravan, the boardwalk, the hide), not stone or brick?
 func _on_planks(x: float, z: float) -> bool:
@@ -458,6 +469,13 @@ func _props() -> void:
 	things = ValleyThings.new(self)
 	add_child(things)
 	things.build()
+	# what the lobby looks at on the village's page: the street, then each thing to be mended
+	for v: Array in [["village", Vector3(-11.2, 1.55, -13.6), Vector3(-12.2, 1.75, -24.0)],
+			["village_lampak", Vector3(-9.0, 1.6, -13.0), Vector3(-13.6, 2.7, -21.6)],
+			["village_ora", Vector3(-14.2, 1.6, -15.4), Vector3(-7.9, 9.2, -26.6)],
+			["village_bolt", Vector3(-10.4, 1.6, -21.8), Vector3(-17.6, 1.55, -27.2)],
+			["village_szinpad", Vector3(-4.4, 1.7, -11.9), Vector3(2.1, 1.9, -21.4)]]:
+		cam_views[v[0]] = Shed.aim(v[1], v[2])
 
 func _mirrors_sky(m: ShaderMaterial) -> void:
 	m.set_meta("sky", true)

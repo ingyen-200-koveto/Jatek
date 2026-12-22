@@ -717,7 +717,25 @@ def build_mouths():
                 up_teeth=(4, 0.62, 0.003), lo_teeth=(4, 0.55, 0.0015), tongue_show=0.007, corner_k=0.0, rnd=True)
 
 
+    # szigoru: a straight line with its corners down; it opens no more than it must
+    w4 = 0.043
+    build_mouth("mouth_szigoru", w4,
+                lambda x: zc + 0.0075 - 0.0085 * (x / w4) ** 2,
+                lambda x: zc + 0.0075 - 0.0085 * (x / w4) ** 2 - 0.0016 * max(0.0, 1.0 - (x / w4) ** 2) ** 0.8,
+                ru=0.0034, rl=0.0056, rc=0.0018, du=0.0036, dl=0.0052,
+                up_teeth=(6, 0.55, 0.0004), lo_teeth=(6, 0.5, -0.0008), tongue_show=-0.003, corner_k=0.8)
+
+
 def build_brows():
+    p = new("brows_szigoru")                 # drawn down over the nose
+    for sx in (1, -1):
+        pts = []
+        for k in range(6):
+            t = k / 5
+            x = sx * (0.034 + 0.108 * t)
+            z = 1.1215 + 0.026 * t + 0.006 * math.sin(math.pi * t)
+            pts.append((x, front_y(z, x) - 0.0045, z))
+        tube(p, pts, 0.0135, 0.0085, WHITE, "head", seg=8)
     for name, r in (("brows_vastag", 0.017), ("brows_vekony", 0.0095)):
         p = new(name)
         for sx in (1, -1):
@@ -990,6 +1008,11 @@ def build_boots():
             merge(both, g, (sx * BONES["foot.L"][0][0], 0, 0))
             rules += [boot_rule(side)] * (len(both.v) - len(rules))
         geos.append((name, both, rules, True))
+    both, rules = shapes.Geo(), []           # good shoes, for those who do not go out into the mud
+    for side, sx in (("L", 1), ("R", -1)):
+        merge(both, boots.shoe(sx), (sx * BONES["foot.L"][0][0], 0, 0))
+        rules += ["foot." + side] * (len(both.v) - len(rules))
+    geos.append(("feet_felcipo", both, rules, True))
 
 
 def merge(into, g, shift):
@@ -1014,6 +1037,9 @@ def build_coats():
     for tier in (1, 2):
         for name, g in (("top_kabat%d" % tier, worn.coat(tier)), ("kapu_kabat%d" % tier, worn.neck(tier, True)), ("gall_kabat%d" % tier, worn.neck(tier, False))):
             geos.append((name, g, g.rules, False))
+    # nobody can choose these: they are the bailiff's, the master's and the women's of the village
+    for name, g in (("felolto", worn.felolto()), ("kopeny", worn.kopeny()), ("otthonka", worn.otthonka()), ("polgi", worn.otthonka(True))):
+        geos.append(("top_" + name, g, g.rules, False))
 
 
 def build_feet():

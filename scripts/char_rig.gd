@@ -23,6 +23,8 @@ const OPTIONS := {
 	"feet": ["gumicsizma", "szandal", "cipo"],
 	"acc": ["nincs", "szemuveg", "hatizsak", "sal"],
 }
+## What only the people of the village wear; no picker can choose these.
+const LOCAL := {"top": ["felolto", "kopeny", "otthonka", "polgi"], "feet": ["felcipo"], "mouth": ["szigoru"], "brows": ["szigoru"]}
 const SKINS := [
 	Color("f2d0b4"), Color("e8b894"), Color("d49a73"), Color("b97a52"),
 	Color("8d5a3b"), Color("6b4128"), Color("4a2c1b"), Color("f0c9a8"),
@@ -49,6 +51,7 @@ var meshes := {}             # name -> MeshInstance3D
 var lamp: SpotLight3D
 var lamp_on := false
 var arms: ArmRig               # what the hands do
+var villager := false          # somebody who lives here (villager.gd): clothes of their own, no headlamp
 const BACK_AT := {"esokabat": 0.350, "pulcsi": 0.334, "ing": 0.324, "melleny": 0.326, "triko": 0.318, "kabat1": 0.350, "kabat2": 0.358}
 # how the headlamp's strap goes round each hat: how much wider, how much higher, how much longer from
 # front to back (tools/blender/hats.py measures them)
@@ -61,6 +64,7 @@ const CLOTHS := {
 	"filc": ["felt", 0.430, 9.0, 1.0, 0.8, 1.0, 0.3],
 	"kotott": ["knit", 0.468, 10.0, 1.0, 1.0, 1.0, 0.35],
 	"vaszon": ["twill", 0.333, 15.0, 1.0, 0.8, 0.8, 0.35],
+	"viragos": ["twill", 0.333, 20.0, 0.8, 0.35, 0.4, 0.2, 1.0],      # with flowers printed on it
 }
 var gear := {"lamp": 0, "boots": 0, "coat": 0}    # what the team has bought that is worn (steps)
 var headlamp: Node3D
@@ -130,13 +134,13 @@ static func fitting_name(l: Dictionary, rng: RandomNumberGenerator) -> String:
 	return pool[rng.randi() % pool.size()]
 
 ## Fills in anything missing or unknown, so looks from other players can never break the rig.
-static func sanitize(l: Dictionary) -> Dictionary:
+static func sanitize(l: Dictionary, villager := false) -> Dictionary:
 	var d := default_look()
 	for k in d:
 		if not l.has(k):
 			continue
 		if OPTIONS.has(k):
-			if String(l[k]) in OPTIONS[k]:
+			if String(l[k]) in OPTIONS[k] or (villager and String(l[k]) in LOCAL.get(k, [])):
 				d[k] = String(l[k])
 		elif typeof(l[k]) == TYPE_STRING and Color.html_is_valid(l[k]):
 			d[k] = l[k]
@@ -160,6 +164,7 @@ func build() -> void:
 			m.set_shader_parameter("grain", spec[4])
 			m.set_shader_parameter("relief", spec[5])
 			m.set_shader_parameter("soak", spec[6])
+			m.set_shader_parameter("printed", spec[7] if spec.size() > 7 else 0.0)
 			_cloth[c] = m
 	var inst := _scene.instantiate()
 	inst.rotation.y = PI       # the export faces +Z, the game's forward is -Z
@@ -282,7 +287,7 @@ func set_name_tag(text: String) -> void:
 	tag.visible = text != ""
 
 func set_look(l: Dictionary) -> void:
-	look = sanitize(l)
+	look = sanitize(l, villager)
 	var skin := _lin(look.skin)
 	var hair := _lin(look.hair_color)
 	var hat_on: bool = look.hat != "nincs"
@@ -290,7 +295,7 @@ func set_look(l: Dictionary) -> void:
 	# what has been bought goes on over the picker's own clothes, in the picker's own colour
 	var top := worn_top(look, gear)
 	var bottom := String(look.bottom)
-	if top in ["esokabat", "kabat1", "kabat2", "melleny"] and bottom == "kertesz":
+	if top in ["esokabat", "kabat1", "kabat2", "melleny", "felolto", "kopeny", "otthonka", "polgi"] and bottom == "kertesz":
 		bottom = "farmer"                # the bib is under the coat or the vest
 	var feet := String(look.feet) if int(gear.boots) == 0 else "csizma%d" % int(gear.boots)
 	var pack: bool = carry_back or look.acc == "hatizsak"

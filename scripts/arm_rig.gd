@@ -253,7 +253,7 @@ func _pull(sk: Skeleton3D, gx: Transform3D, rb: Basis) -> void:
 func _at_counter(sk: Skeleton3D, gx: Transform3D, rb: Basis, dt: float) -> void:
 	for i in 2:
 		var o := float(OUT[i])
-		_cnt[i] = move_toward(_cnt[i], 0.0 if i == 1 and action == "wave" else 1.0, dt * 3.5)
+		_cnt[i] = move_toward(_cnt[i], 0.0 if i == 1 and action == "wave" and action_t < 1.7 else 1.0, dt * 3.5)
 		(hands[i] as FpHand).pose("rest")
 		var t := _facing(rb * Vector3(-o * 0.42, -0.10, -1.0), rb * Vector3(o * 0.30, 1.0, -0.05), rig.global_transform * (counter[i] as Vector3))
 		_place(sk, gx, i, t, _cnt[i], rb * Vector3(o * 1.0, -0.35, 0.55))

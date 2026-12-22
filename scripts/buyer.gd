@@ -10,7 +10,6 @@ const COUNTER := Vector3(-0.44, 0.900, -0.98)      # the middle of the counter's
 const EYES := [Vector3(0.1250, 3.6858, -0.1050), Vector3(0.1400, 3.6408, 0.2200)]
 const LIDS := [0.62, 0.24]                         # how far open they hang: one of them never quite
 const LID_YAW := [0.18, 0.10]
-const LINES := 0.055                               # seconds of talk to a letter
 
 var npc: CharRig
 var radio: AudioStreamPlayer3D
@@ -34,9 +33,8 @@ var _sacks: Node3D
 var _sack_n := 0
 var _loan: Node3D
 var _price_lbl: Label3D
-var _bubble: Label3D
-var _bubble_t := 0.0
-var _talk_t := 0.0
+var _speech: Speech
+var _roofs: Array = []
 var _eyes: Array[Node3D] = []
 var _lids: Array[Node3D] = []
 var _look := Vector2.ZERO        # where the big snail looks: to the side, up
@@ -135,8 +133,9 @@ func _park(world: World) -> void:
 	# nobody walks through it, and it is dry under the flap
 	_wall(world, Vector3(-0.02, 1.05, 0.0), Vector3(4.30, 2.1, 1.90))
 	_wall(world, Vector3(-0.44, 0.45, -1.13), Vector3(2.20, 0.90, 0.36))
-	world.shelter(_at(Vector3(-0.02, 0.0, 0.0)), Vector3(4.2, 2.1, 1.9), world.stall_yaw)
-	world.shelter(_at(Vector3(-0.44, 0.0, -1.42)), Vector3(2.15, 2.0, 1.05), world.stall_yaw)
+	# no rain inside, nor under the flap; when he drives on, his roofs go with him
+	_roofs.append(world.shelter(_at(Vector3(-0.02, 0.0, 0.0)), Vector3(4.2, 2.1, 1.9), world.stall_yaw))
+	_roofs.append(world.shelter(_at(Vector3(-0.44, 0.0, -1.42)), Vector3(2.15, 2.0, 1.05), world.stall_yaw))
 
 func _at(v: Vector3) -> Vector3:
 	return _van.transform * v
@@ -342,25 +341,9 @@ func set_night(n: float) -> void:
 func say(text: String) -> void:
 	if npc == null:
 		return
-	if _bubble == null:
-		_bubble = Label3D.new()
-		_bubble.font = load("res://assets/fonts/Nunito.ttf")
-		_bubble.font_size = 40
-		_bubble.pixel_size = 0.0021
-		_bubble.outline_size = 14
-		_bubble.outline_modulate = Color(0.08, 0.06, 0.05, 0.9)
-		_bubble.modulate = Color(1.0, 0.96, 0.88)
-		_bubble.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		_bubble.no_depth_test = true
-		_bubble.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		_bubble.width = 620
-		_bubble.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-		_bubble.position = Vector3(0, 1.47, -0.1)
-		npc.add_child(_bubble)
-	_bubble.text = "„" + text + "”" if Game.settings.lang == "hu" else "\u201c" + text + "\u201d"
-	_bubble_t = 2.4 + text.length() * 0.045
-	_talk_t = clampf(text.length() * LINES, 0.7, 4.0)
-	_bubble.visible = true
+	if _speech == null:
+		_speech = Speech.on(npc, "f", 0.92)
+	_speech.say(text)
 
 ## Tonight's price, chalked on the board.
 func set_price(price: int) -> void:
@@ -392,20 +375,17 @@ func on_sold(kg := 3.0) -> void:
 
 # --- what moves ----------------------------------------------------------------------------------------
 
+func _exit_tree() -> void:
+	for r in _roofs:
+		if is_instance_valid(r):
+			(r as Node).queue_free()
+	_roofs.clear()
+
 func _process(dt: float) -> void:
 	_t += dt
 	if _van == null:
 		return
 	_bulbs(dt)
-	if _bubble and _bubble_t > 0.0:
-		_bubble_t -= dt
-		_bubble.modulate.a = clampf(_bubble_t / 0.6, 0.0, 1.0)
-		_bubble.outline_modulate.a = _bubble.modulate.a * 0.9
-		if _bubble_t <= 0.0:
-			_bubble.visible = false
-	if npc:
-		_talk_t = maxf(0.0, _talk_t - dt)
-		npc.talk = 0.75 if _talk_t > 0.0 else 0.0
 	_scale(dt)
 	var cam := get_viewport().get_camera_3d()
 	if cam == null or cam.global_position.distance_squared_to(_van.global_position) > 3600.0:

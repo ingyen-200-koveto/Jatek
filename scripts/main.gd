@@ -221,7 +221,10 @@ func _ready() -> void:
 	ui.go_base.connect(func():
 		if Net.is_host():
 			Net.to_all("base", null))
-	ui.base_view.connect(func(v): _view = v)
+	ui.base_view.connect(func(v):
+		_view = v
+		if mode == Mode.LOBBY and folk():
+			folk().look(v))
 	ui.walk_base.connect(_start_roam)
 	ui.buy.connect(func(id): Net.to_host("buy", id))
 	ui.look_changed.connect(_on_look_changed)
@@ -422,6 +425,9 @@ func _go_lobby() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_team_lineup()
 	ui.show_screen("lobby")
+	if folk():
+		folk().card = true
+		folk().welcome()
 	Game.play_music("menu")
 	# an old save, or a page finished out of sight: grandad's notebook catches up at the base
 	if Net.is_host():
@@ -470,6 +476,10 @@ func _switch_world(id: String) -> void:
 	_place_lineup()
 	_cam_t = 0.0
 	print("[world] ", id)
+
+## The people at home (only where home is).
+func folk() -> Folk:
+	return (world as WorldBase).folk if world is WorldBase else null
 
 func _new_buyer() -> void:
 	buyer.free()
@@ -567,6 +577,11 @@ func _host_start_night() -> void:
 		Game.season += 1
 		Game.night = 1
 		Game.season_kg = 0.0
+	# nobody paid the bailiff: he does not leave empty-handed
+	var took := Village.before_night()
+	if took != "":
+		Game.gear_changed.emit()
+	Game.save_game()
 	var info := Game.night_info()
 	info["map"] = Game.map
 	if _args.has("rain"):
@@ -575,7 +590,7 @@ func _host_start_night() -> void:
 	buckets.clear()
 	for id in Net.players:
 		buckets[id] = []
-	var d := {"info": info, "goal": goal, "len": Game.round_length(world.snail_reach > 0.0), "progress": Game.progress_state(), "t": 0.0}
+	var d := {"info": info, "goal": goal, "len": Game.round_length(world.snail_reach > 0.0), "progress": Game.progress_state(), "t": 0.0, "took": took}
 	if _args.has("k"):
 		d.t = float(_args.k) * float(d.len)
 	field.rng.seed = int(info.seed)
@@ -614,6 +629,7 @@ func _begin_night(d: Dictionary) -> void:
 	buyer.set_price(int(d.info.get("price", 0)))
 	if not Net.is_host():
 		Game.apply_progress(d.progress)
+	world.refresh_folk()
 	length = float(d.len)
 	t = float(d.get("t", 0.0))
 	running = true
@@ -665,6 +681,9 @@ func _begin_night(d: Dictionary) -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	Game.play_music("night")
 	buyer.start_radio()
+	if String(d.get("took", "")) != "":
+		ui.banner("danger", Game.t("ban_took_t"), Game.t("ban_took") % Village.thing(String(d.took)))
+		Game.play("locked", -2.0, 0.8)
 	_warned = false
 	_warned_hint = false
 	_dark = false
@@ -698,6 +717,8 @@ func _rain_at(k: float) -> float:
 func _hook_world() -> void:
 	if world is WorldBase and not (world as WorldBase).vehicle_show.is_connected(_on_vehicle_show):
 		(world as WorldBase).vehicle_show.connect(_on_vehicle_show)
+		folk().spoke.connect(func(who: String, words: String, secs: float):
+			ui.say_card(Game.t("who_" + who), "„" + words + "”" if Game.settings.lang == "hu" else "\u201c" + words + "\u201d", secs))
 
 ## The caravan being traded up for the bus: look at it, keep everyone out of the new walls, cheer.
 func _on_vehicle_show(phase: String) -> void:
@@ -721,6 +742,9 @@ func _start_roam() -> void:
 	if mode != Mode.LOBBY or _roam:
 		return
 	_roam = true
+	if folk():
+		folk().card = false
+		folk().look("team")
 	var ids: Array = Net.players.keys()
 	ids.sort()
 	var r: CharRig = lineup[clampi(ids.find(Net.me()), 0, 3)]
@@ -754,6 +778,8 @@ func _stop_roam(tab: String) -> void:
 	menu_cam.current = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_cam_t = 0.0
+	if folk():
+		folk().card = true
 	ui.show_screen("lobby")
 	if tab != "":
 		ui.set_base_tab(tab)
@@ -1708,6 +1734,7 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 			if host and mode == Mode.PLAY:
 				buckets[from] = []
 				var n := night.duplicate()
+				n["took"] = ""
 				n["t"] = t
 				n["stats"] = stats
 				n["progress"] = Game.progress_state()
@@ -1779,8 +1806,10 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 			if typeof(data) == TYPE_ARRAY:
 				_used(String(data[0]), int(data[1]))
 		"buy":
+			var had := String(Game.debt.seized)
 			if host and (mode == Mode.END or mode == Mode.LOBBY) and Game.apply_buy(String(data), from == Net.me()):
 				Net.to_all("progress", Game.progress_state())
+				Net.to_all("did", [String(data), from, had])
 		# everyone follows
 		"held":
 			var s := field.get_snail(int(data[0]))
@@ -1929,9 +1958,30 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 		"progress":
 			if not host:
 				Game.apply_progress(data)
-			ui.fill_shop()
+			ui.fill_home()
 			ui.refresh_lobby()
 			Game.play("coin", -4.0)
+		"did":
+			if typeof(data) == TYPE_ARRAY and data.size() > 2:
+				_did(String(data[0]), String(data[2]))
+
+## Something was paid for at home (every machine hears of it). `had` is what the bailiff was holding.
+func _did(id: String, had: String) -> void:
+	if folk() and mode == Mode.LOBBY:
+		folk().paid(id)
+	var parts := id.split(":")
+	match parts[0]:
+		"pay":
+			if had != "":
+				ui.banner("check", Game.t("ban_free_t"), Game.t("ban_free") % Village.thing(had))
+			elif Village.debt_settled():
+				ui.banner("star", Game.t("ban_done_t"), Game.t("ban_done"))
+				Game.play("goal", -3.0)
+			else:
+				ui.banner("check", Game.t("ban_paid_t"), Game.t("ban_paid") % int(Game.debt.paid))
+		"village":
+			ui.banner(String(Village.repair(parts[1]).icon), Game.t("ban_mended_t"), Game.t("v_" + parts[1]))
+			Game.play("goal", -3.0)
 
 ## Pickers don't walk through each other: we step aside from anyone closer than a shoulder width.
 ## (Each computer moves only its own picker, so two of them part evenly.)

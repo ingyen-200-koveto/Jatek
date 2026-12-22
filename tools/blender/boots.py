@@ -299,3 +299,109 @@ def boot(tier, side=1, rings=1.0, plain=False, dirt=1.0):
     if tier == 2:                          # the studs stand on the ground, not in it
         g.v = [(x, y + 0.0075, z) for x, y, z in g.v]
     return g
+
+
+# --- a pair of good shoes ---------------------------------------------------------------------------------
+
+def shoe(side=1, col=S(0.055, 0.045, 0.042), sole=S(0.16, 0.10, 0.065)):
+    """A polished lace-up on the same last as the boots: cut low under the ankle, a toe cap with a row of
+    punched holes, a thin leather sole and a heel."""
+    g = Geo().mat("leather")
+    SLIM = -0.0042
+
+    def opening(q):
+        """Where the shoe's edge runs round the ankle: high at the back, low at the sides, open in front."""
+        c = math.cos(TAU * q)
+        return 1.16 + 0.16 * smooth(-0.95, 0.35, c) + 0.10 * smooth(0.55, 1.0, c)
+
+    def skin(t, q, off=0.0):
+        k0 = opening(q)
+        return skin_point(k0 + (2.94 - k0) * t, q, 0, SLIM + off)
+
+    def shade(p, k=1.0):
+        # rubbed to a shine on the toe and the heel, a little dust in the creases
+        c = mul(col, k * (1.0 + 0.10 * fbm(p, 19, 3)))
+        return mix(c, S(0.30, 0.25, 0.20), 0.16 * smooth(0.028, 0.012, p[1]))
+    T = [0.0, 0.012, 0.05] + list(np.linspace(0.11, 0.62, 13)) + list(np.linspace(0.67, 0.97, 9)) + [1.0]
+    rows = []
+    for t in T:
+        row = []
+        for j in range(NR):
+            q = j / NR
+            c = math.cos(TAU * q)
+            o = 0.0014 if t < 0.02 else 0.0
+            o += 0.0012 * math.sin(t * 62.0 + math.sin(TAU * q)) * smooth(0.18, 0.30, t) * smooth(0.52, 0.42, t) * smooth(0.1, 0.8, c)
+            p = skin(t, q, o)
+            row.append(g.vert(p, shade(p, 0.80 if t < 0.02 else 1.0)))
+        rows.append(row)
+    for i in range(len(rows) - 1):
+        for j in range(NR):
+            jj = (j + 1) % NR
+            u = [(T[i] * 0.22, j / NR * 0.42), (T[i] * 0.22, (j + 1) / NR * 0.42), (T[i + 1] * 0.22, (j + 1) / NR * 0.42), (T[i + 1] * 0.22, j / NR * 0.42)]
+            g.face((rows[i][j], rows[i][jj], rows[i + 1][jj], rows[i + 1][j]), u)
+    tip = g.vert(np.mean([g.v[i] for i in rows[-1]], axis=0) + np.array([0, 0, 0.0030]), shade((0, 0.03, TOE)))
+    for j in range(NR):
+        g.face((rows[-1][j], rows[-1][(j + 1) % NR], tip), [(0, 0), (0.01, 0), (0.005, 0.01)])
+    prev = rows[0]                              # the lining
+    for t, off, f in ((0.0, -0.0040, 0.9), (0.10, -0.0060, 0.5), (0.22, -0.0070, 0.2)):
+        ring = [g.vert(skin(t, j / NR, off), mul(S(0.42, 0.30, 0.19), f)) for j in range(NR)]
+        for j in range(NR):
+            jj = (j + 1) % NR
+            g.face((prev[jj], prev[j], ring[j], ring[jj]), [((j + 1) / NR * 0.4, 0), (j / NR * 0.4, 0), (j / NR * 0.4, 0.01), ((j + 1) / NR * 0.4, 0.01)])
+        prev = ring
+    g.face(prev[::-1], [(0, 0)] * NR)
+    # the toe cap's edge and its punched holes, the facings' edges, the counter at the heel
+    arc = lambda t0, dip, q0, q1, n, off: [skin(t0 + dip * abs(math.sin(TAU * q)) ** 2, q, off) for q in np.linspace(q0, q1, n)]
+    tube(g, arc(0.745, 0.06, -0.33, 0.33, 25, 0.0002), 0.0013, 5, lambda i, j, p: shade(p, 0.75), caps="flat")
+    tube(g, arc(0.725, 0.06, -0.33, 0.33, 25, 0.0001), 0.0007, 4, lambda i, j, p: shade(p, 0.55), caps="flat")
+    for q in np.linspace(-0.28, 0.28, 17):
+        p, d = skin(0.768 + 0.06 * abs(math.sin(TAU * q)) ** 2, q, -0.0006), skin(0.768 + 0.06 * abs(math.sin(TAU * q)) ** 2, q, 0.0008)
+        turned(g, p, d, [(0, 0.0015), (0.9, 0.0015), (1.0, 0.0011)], 6, S(0.012, 0.010, 0.010))
+    for sx in (-1, 1):
+        edge = [skin(t, sx * (0.030 + 0.030 * smooth(0.36, 0.05, t)), 0.0008) for t in np.linspace(0.03, 0.40, 12)]
+        tube(g, edge, 0.0015, 5, lambda i, j, p: shade(p, 0.8), caps="round")
+    # laces: four crossings and a bow
+    g.mat("canvas")
+    LACE = S(0.05, 0.045, 0.045)
+    for t in (0.10, 0.185, 0.27, 0.355):
+        w = 0.036 + 0.030 * smooth(0.36, 0.05, t)
+        tube(g, [skin(t, q, 0.0016 + 0.0022 * math.cos(q / w * 1.4)) for q in np.linspace(-w, w, 7)], 0.0013, 5, LACE, caps="round")
+    knot = skin(0.075, 0.0, 0.0050)
+    for sx in (-1, 1):
+        loop = [knot, knot + np.array([sx * 0.010, 0.005, 0.004]), knot + np.array([sx * 0.021, 0.002, 0.007]), knot + np.array([sx * 0.024, -0.005, 0.009]),
+                knot + np.array([sx * 0.015, -0.006, 0.007]), knot + np.array([sx * 0.003, -0.001, 0.002])]
+        tube(g, spline(loop, 16), 0.0011, 5, LACE)
+        tube(g, spline([knot, knot + np.array([sx * 0.006, -0.005, 0.008]), knot + np.array([sx * 0.012, -0.017, 0.014])], 8), 0.0011, 5, LACE)
+    turned(g, knot + np.array([-0.0035, 0, 0]), knot + np.array([0.0035, 0, 0]), [(0, 0.0018), (0.3, 0.0030), (0.7, 0.0030), (1, 0.0018)], 7, LACE)
+    # the sole: a stitched welt, then thin leather; the heel is a block of its own
+    g.mat("leather")
+    P0, P1 = outline(64, 0.0012), outline(64, -0.0030)
+    n = len(P0)
+
+    def ringat(P, y, c):
+        return [g.vert((x, y, z), c) for x, z in P]
+    sr = [ringat(P1, 0.0195, mul(col, 0.7)), ringat(P0, 0.0170, mul(col, 0.85)), ringat(P0, 0.0120, sole), ringat(P1, 0.0105, mul(sole, 0.7))]
+    for r in range(len(sr) - 1):
+        for i in range(n):
+            ii = (i + 1) % n
+            g.face((sr[r][i], sr[r][ii], sr[r + 1][ii], sr[r + 1][i]), [(i * 0.006, r * 0.005), (i * 0.006 + 0.006, r * 0.005), (i * 0.006 + 0.006, r * 0.005 + 0.005), (i * 0.006, r * 0.005 + 0.005)])
+    g.face(sr[-1][::-1], [(x, z) for x, z in P1][::-1])
+    # under the ball of the foot it is thick, between that and the heel it stands on nothing
+    for r in sr[2:]:
+        for i in r:
+            x, y, z = g.v[i]
+            g.v[i] = (x, y - 0.0105 * smooth(0.028, 0.062, z) + 0.003 * smooth(0.130, 0.172, z), z)
+    H = [(x, z) for x, z in outline(64, 0.0002) if z < -0.012]
+    H.sort(key=lambda q: math.atan2(q[0] - bend(q[1]), -(q[1] + 0.012)))
+    a = [g.vert((x, 0.0125, z), mul(sole, 0.75)) for x, z in H]
+    b = [g.vert((x * 0.96, 0.0, -0.012 + (z + 0.012) * 0.97), mul(sole, 0.45)) for x, z in H]
+    m = len(H)
+    for i in range(m):
+        ii = (i + 1) % m
+        g.face((a[i], a[ii], b[ii], b[i]), [(i * 0.006, 0), (i * 0.006 + 0.006, 0), (i * 0.006 + 0.006, 0.012), (i * 0.006, 0.012)])
+    g.face(b[::-1], [(x, z) for x, z in H][::-1])
+    if side < 0:
+        g.v = [(-x, y, z) for x, y, z in g.v]
+        g.f = [f[::-1] for f in g.f]
+        g.uv = [u[::-1] if u is not None else None for u in g.uv]
+    return g

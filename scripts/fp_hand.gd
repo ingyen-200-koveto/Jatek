@@ -15,7 +15,7 @@ const DARK_CLOTH := Color(0.135, 0.165, 0.215)     # the long raincoat's sleeves
 const BAND := Vector2(66.0, 92.0)      # and its tape, millimetres from the cuff
 const MAX_BEND := 1.05                 # how far a wrist bends (radians)
 
-static var _mats := {}
+static var _mats := {}                  # kind and colour -> material
 
 var left := false
 var quick := 11.0                      # how fast the fingers move to a new pose
@@ -42,6 +42,27 @@ static func make_light(is_left: bool) -> FpHand:
 	h.left = is_left
 	h._build({}, true)
 	return h
+
+## Other gloves than the garden ones: the same pair in another colour.
+func dye(c: Color) -> void:
+	for m in _skel.find_children("*", "MeshInstance3D", true, false):
+		if String(m.name) == "glove":
+			(m as MeshInstance3D).material_override = _mat("glove_light", c)
+
+## Bare hands: the glove's shape in plain skin.
+func bare(skin: Color) -> void:
+	for m in _skel.find_children("*", "MeshInstance3D", true, false):
+		if String(m.name) == "glove":
+			var key := "bare|" + skin.to_html()
+			if not _mats.has(key):
+				var s := StandardMaterial3D.new()
+				s.albedo_color = skin
+				s.roughness = 0.62
+				s.rim_enabled = true
+				s.rim = 0.25
+				s.rim_tint = 0.7
+				_mats[key] = s
+			(m as MeshInstance3D).material_override = _mats[key]
 
 ## kind: glove, glove_light, arm (bare), knit, coat, coat2 (dark, with a reflecting band).
 static func _mat(kind: String, tint: Color) -> ShaderMaterial:

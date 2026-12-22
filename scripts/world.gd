@@ -10,7 +10,7 @@ const ROAD_Z := 30.0
 const DITCH_Z := 23.4
 const PAD := Rect2(1.0, 21.0, 13.0, 6.5)              # gravel pull-off where the buyer parks
 const VAN_POS := Vector3(7.5, 0.0, 25.6)
-const SCALE_POS := Vector3(5.2, 0.0, 23.4)
+const SCALE_POS := VAN_POS + Buyer.SCALE
 const SPAWN := Vector3(4.0, 0.0, 21.0)
 const WELL_POS := Vector3(-27.0, 0.0, 5.0)
 const CROSS_POS := Vector3(-20.5, 0.0, 25.4)
@@ -231,7 +231,7 @@ func interactable(from: Vector3, dir: Vector3) -> Dictionary:
 	var best := {}
 	var best_d := 3.0
 	for it in interactables:
-		if night_on and it.has("tab"):
+		if bool(it.get("off", false)) or (night_on and it.has("tab")):
 			continue
 		var p: Vector3 = it.pos
 		var d := from.distance_to(p)
@@ -247,6 +247,10 @@ func interactable(from: Vector3, dir: Vector3) -> Dictionary:
 ## The buyer comes to where the red pin is on the map. True if his pitch has to be set up again.
 func set_place(_id: String) -> bool:
 	return false
+
+## Who is at home, and what have they come for? (only the base has people: folk.gd)
+func refresh_folk() -> void:
+	pass
 
 ## A spot of the buyer's pitch, measured from the middle of his table.
 func stall(x: float, z: float) -> Vector3:
@@ -1588,12 +1592,13 @@ func snail_spot_beside(r: RandomNumberGenerator, c: Vector3, rmin: float, rmax: 
 
 ## Keeps the rain out from under a roof: a particle collider filling the covered space.
 ## `bottom` is the floor in world space, `size` the covered box, turned by `yaw`.
-func shelter(bottom: Vector3, size: Vector3, yaw := 0.0) -> void:
+func shelter(bottom: Vector3, size: Vector3, yaw := 0.0) -> GPUParticlesCollisionBox3D:
 	var c := GPUParticlesCollisionBox3D.new()
 	c.size = size
 	c.position = bottom + Vector3(0, size.y * 0.5, 0)
 	c.rotation.y = yaw
 	add_child(c)
+	return c
 
 
 func _effects() -> void:

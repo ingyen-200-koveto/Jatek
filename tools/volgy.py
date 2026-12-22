@@ -886,7 +886,7 @@ def plant(L):
         put("bush%d" % kind, x, z, u(0.8, 1.35) * (1.12 if border else 1))
         spots.append((x, z, 2.1, 1.0))
         n_b += 1
-    for x, z in ((-11.45, -9.3), (-11.4, 1.6), (-10.8, 5.5), (11.4, -8.4), (11.6, 6.8), (5.6, -9.4), (-2.6, -9.5)):
+    for x, z in ((-11.45, -9.3), (-11.4, 1.6), (-10.8, 5.5), (11.4, -8.4), (11.6, 6.8), (5.6, -9.4), (2.4, -11.15)):
         put("bush%d" % int(r.integers(0, 3)), x, z, u(0.85, 1.15))
         room.add(x, z, 1.1, True)
 
@@ -1038,6 +1038,21 @@ def plant(L):
     for name in ("kut", "kazal1", "kazal2", "kazal3", "rom", "kaptarak", "kereszt"):
         spots.append((*PLACES[name], 3.2, 1.5))
     L.update(S=S, room=room, spots=spots, litter=litter, n_in=n_in)
+
+
+STAGE = (2.6, -21.5, 3.5, 2.2, 5.4)          # the festival's stage by the church: middle, half its width and depth, how deep the lawn before it is
+
+
+def clear_stage(L):
+    """No bushes and weeds where the stage stands, nor among the benches in front of it."""
+    x, z, hw, hd, lawn = STAGE
+
+    def there(q, m):
+        return abs(q[0] - x) < hw + m and z - hd - m < q[1] < z + hd + lawn + m * 0.5
+    for kind, l in L["S"].items():
+        m = 1.5 if kind.startswith(("tree", "bush", "snag")) else 0.15
+        L["S"][kind] = [q for q in l if not there(q, m)]
+    L["spots"] = [q for q in L["spots"] if not (abs(q[0] - x) < hw + 0.2 and abs(q[1] - z) < hd + 0.2)]
 
 
 # ------------------------------------------------------------------ maps for the plants' shaders and the snails
@@ -1348,6 +1363,7 @@ def main():
     fences(L)
     print("ground %.1f s" % (time.time() - T0))
     plant(L)
+    clear_stage(L)
     print("plants %.1f s" % (time.time() - T0))
     cover(L)
     water(L)

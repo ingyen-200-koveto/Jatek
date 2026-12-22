@@ -70,6 +70,8 @@ const TEMPLOM := "res://assets/props/templom.glb"  # the church (templom.py)
 const MEZO := "res://assets/props/mezo.glb"        # out in the fields, the marsh and the wood (mezo.py)
 const HEGY := "res://assets/props/hegy.glb"        # the press house on the vineyard hill (hegy.py)
 const FELV := "res://assets/props/felvasarlo.glb"   # the snail buyer's van and stall (felvasarlo.py)
+const SZINPAD := "res://assets/props/szinpad.glb"  # the festival's stage, mended and in ruins (szinpad.py)
+const KIS := "res://assets/props/aprosag.glb"      # what goes along for one night, and the kettle at home (aprosag.py)
 const OUT_THERE := ["feszer_kint", "cegtabla", "ladak", "farakas", "tonk", "talicska",     # parts of these two the rain gets to
 	"haz", "ajto", "csapo", "csipke", "alvaz", "parkany", "teto", "kakas_allo", "kakas", "lepcso", "labtorlo", "felirat",
 	"agyas", "salata_a", "salata_b", "salata_c", "hordo", "hordo_cso", "komposzt", "uveghaz", "uveghaz_ajto", "telek",
@@ -225,6 +227,13 @@ static func mat(n: String, dry := false) -> Material:
 			m.albedo_texture = load("res://assets/textures/kepek.png")
 			m.roughness = 0.6
 			out = m
+		"szinpad_kep":
+			# the festival's painted boards (tools/szinpad_kepek.py); on the old ones the sun has been at them
+			var m := StandardMaterial3D.new()
+			m.albedo_texture = load("res://assets/textures/szinpad_kep.png")
+			m.vertex_color_use_as_albedo = true
+			m.roughness = 0.72
+			out = m
 		"terkep":
 			# grandad's map and the papers pinned round it (tools/terkep.py)
 			var m := ShaderMaterial.new()
@@ -259,6 +268,10 @@ static func mat(n: String, dry := false) -> Material:
 		"reflective":
 			var m := ShaderMaterial.new()
 			m.shader = load("res://shaders/reflective.gdshader")
+			out = m
+		"parazs":
+			var m := ShaderMaterial.new()
+			m.shader = load("res://shaders/parazs.gdshader")
 			out = m
 		"flame":
 			var m := StandardMaterial3D.new()

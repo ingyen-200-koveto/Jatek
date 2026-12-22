@@ -33,6 +33,7 @@ signal vehicle_show(phase: String)   # trading the caravan up: "start", "swap" (
 
 var shed: Shed
 var board: MapBoard
+var folk: Folk                       # the master, the bailiff and the people of the village
 var _home: Node3D                    # rebuilt whenever the base changes
 var _veh: Node3D                     # the caravan or the bus with everything of theirs, solids too
 var _veh_root: Node3D                # its body frame
@@ -237,12 +238,14 @@ func _props() -> void:
 	_yard_things()
 	_home = Node3D.new()
 	add_child(_home)
+	folk = Folk.new()
+	add_child(folk)
+	folk.setup(self)
 	refresh_home()
 	Game.base_changed.connect(refresh_home)
 	Game.place_changed.connect(board.refresh)
 	# things to walk up to and use with E
 	interactables.append({"id": "board", "pos": Vector3(BOARD.x, ground_y(BOARD.x, BOARD.z) + 1.4, BOARD.z), "r": 1.0, "prompt": "use_board", "tab": "team"})
-	interactables.append({"id": "shed", "pos": Vector3(0, ground_y(0, SHED_Z) + 1.1, SHED_Z), "r": 1.5, "prompt": "use_shed", "tab": "shop"})
 	var gb: Vector3 = GARDEN_AT.bed
 	interactables.append({"id": "garden", "pos": Vector3(gb.x, ground_y(gb.x, gb.z) + 0.5, gb.z), "r": 1.5, "prompt": "use_garden", "tab": "garden"})
 
@@ -510,6 +513,15 @@ func refresh_home() -> void:
 	_tanks()
 	board.refresh()
 	shed.refresh()
+	folk.refresh()
+
+func refresh_folk() -> void:
+	if folk:
+		folk.refresh()
+
+## Where the mayor and the shopkeeper stand: {"polgi": [place, which way], "boltos": ...} where there is a village.
+func village_spots() -> Dictionary:
+	return {}
 
 ## A place in the garden: its things stand on the ground there, solids with them.
 func _spot(p: Vector3, yaw: float) -> Node3D:

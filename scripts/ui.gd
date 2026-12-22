@@ -158,7 +158,7 @@ var _ticket_title: Label
 var _end_title: Label
 var _end_sub: Label
 var _shop_cash: Label
-var _shop_list: VBoxContainer
+var _home_list: VBoxContainer           # on the ticket's screen: what is waiting at home
 var _end_next: Button
 var _end_base: Button
 var _end_wait: Label
@@ -167,6 +167,11 @@ var _base_tab := "team"
 var _tab_btns := {}
 var _tab_box: VBoxContainer
 var _lobby_cash: Label
+var _say_card: PanelContainer           # what the people at home say, beside the lobby's panel
+var _say_name: Label
+var _say_words: Label
+var _say_left := 0.0
+var _lobby_debt: VBoxContainer          # when the bailiff comes, or what he wants
 var _loading: Control
 var _loading_lbl: Label
 
@@ -691,6 +696,7 @@ func _build() -> void:
 	_build_pause()
 	_build_end()
 	_build_roam()
+	_build_say_card()
 	_build_loading()
 	fade = ColorRect.new()
 	fade.color = Color(0.01, 0.015, 0.02, 0.0)
@@ -1615,6 +1621,8 @@ func _build_lobby() -> void:
 	_lobby_addr.add_theme_constant_override("separation", 4)
 	v.add_child(_lobby_addr)
 	Net.public_address.connect(func(_a): refresh_lobby())
+	_lobby_debt = VBoxContainer.new()
+	v.add_child(_lobby_debt)
 	# tabs
 	var book := VBoxContainer.new()
 	book.add_theme_constant_override("separation", 0)
@@ -1624,13 +1632,15 @@ func _build_lobby() -> void:
 	tabs.add_theme_constant_override("separation", 4)
 	book.add_child(tabs)
 	_tab_btns.clear()
-	for id in ["story", "team", "garden", "tanks", "shop", "awards"]:
+	for id in ["story", "team", "village", "garden", "tanks", "shop", "awards"]:
 		var b := Button.new()
 		b.text = Game.t("tab_" + id)
 		b.custom_minimum_size = Vector2(0, 46)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		# as wide as its word needs
+		b.size_flags_stretch_ratio = 2.6 + bold_font.get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x / 20.0
 		b.clip_text = true
-		b.add_theme_font_size_override("font_size", 18)
+		b.add_theme_font_size_override("font_size", 17)
 		b.pressed.connect(func():
 			Game.play("click", -8.0)
 			set_base_tab(id))
@@ -1641,7 +1651,7 @@ func _build_lobby() -> void:
 	page.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	book.add_child(page)
 	var sc := ScrollContainer.new()
-	sc.custom_minimum_size = Vector2(720, 540)
+	sc.custom_minimum_size = Vector2(720, 420)
 	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	page.add_child(sc)
@@ -1673,6 +1683,60 @@ func _build_lobby() -> void:
 	l.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.pressed.connect(func(): leave.emit())
 	row.add_child(l)
+
+## What somebody at home says: a card under them, right of the panel.
+func _build_say_card() -> void:
+	_say_card = PanelContainer.new()
+	var sb := _sb(PAPER, 16, 26, 14)
+	sb.shadow_color = Color(0, 0, 0, 0.45)
+	sb.shadow_size = 12
+	sb.shadow_offset = Vector2(0, 4)
+	_say_card.add_theme_stylebox_override("panel", sb)
+	_say_card.anchor_left = 0.69
+	_say_card.anchor_right = 0.69
+	_say_card.anchor_top = 1.0
+	_say_card.anchor_bottom = 1.0
+	_say_card.offset_left = -360
+	_say_card.offset_right = 360
+	_say_card.offset_top = -190
+	_say_card.offset_bottom = -76
+	_say_card.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_say_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_say_card.visible = false
+	var grain := _grain_tex()
+	_say_card.draw.connect(func():
+		# the tail points up at whoever is talking
+		var x := _say_card.size.x * 0.5
+		_say_card.draw_colored_polygon(PackedVector2Array([Vector2(x - 20, 2), Vector2(x + 14, 2), Vector2(x + 6, -22)]), PAPER)
+		_say_card.draw_texture_rect(grain, Rect2(Vector2(8, 8), _say_card.size - Vector2(16, 16)), true))
+	root.add_child(_say_card)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 0)
+	_say_card.add_child(v)
+	_say_name = _label("", 17, caps_font, Color(0.55, 0.3, 0.08))
+	v.add_child(_say_name)
+	_say_words = _label("", 27, bold_font, PAPER_INK)
+	_say_words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_say_words.custom_minimum_size.x = 660
+	v.add_child(_say_words)
+
+func say_card(who: String, words: String, secs: float) -> void:
+	_say_name.text = who
+	_say_words.text = words
+	_say_left = secs
+	_say_card.modulate.a = 0.0
+	_say_card.visible = true
+	_say_card.reset_size()
+
+func _tick_say(dt: float) -> void:
+	if not _say_card.visible:
+		return
+	_say_left -= dt
+	if screen != "lobby":
+		_say_left = 0.0
+	_say_card.modulate.a = move_toward(_say_card.modulate.a, 1.0 if _say_left > 0.0 else 0.0, dt * 6.0)
+	if _say_left <= 0.0 and _say_card.modulate.a <= 0.0:
+		_say_card.visible = false
 
 ## Walking about the base: just a dot to aim with, what E would do, and how to get back.
 func _build_roam() -> void:
@@ -1711,7 +1775,7 @@ func set_roam_prompt(text: String) -> void:
 
 func set_base_tab(id: String) -> void:
 	_base_tab = id
-	base_view.emit({"story": "caravan", "team": "team", "garden": "garden", "tanks": "caravan", "shop": "shed", "awards": "team"}[id])
+	base_view.emit({"story": "caravan", "team": "team", "village": "village", "garden": "garden", "tanks": "caravan", "shop": "shed", "awards": "team"}[id])
 	refresh_lobby()
 
 ## The host's addresses, each with a copy button: the home-network one for friends on the same
@@ -1787,6 +1851,7 @@ func refresh_lobby() -> void:
 	_fill_addresses(host and Net.mode == Net.Mode.HOST and not Net.has_steam())
 	_lobby_invite.visible = host and Net.has_steam() and Net.mode != Net.Mode.SOLO
 	_lobby_cash.text = Game.fmt_money(Game.money) + "   ·   " + Game.t("lettuce_n") % Game.lettuce
+	_fill_debt()
 	_lobby_start.visible = host
 	_lobby_start.text = Game.t("start_at") % [Maps.title(Game.map), Game.date_text()]
 	for id in _tab_btns:
@@ -1800,6 +1865,8 @@ func refresh_lobby() -> void:
 			_tab_story()
 		"team":
 			_tab_team()
+		"village":
+			_tab_village()
 		"garden":
 			_tab_garden()
 		"tanks":
@@ -1808,6 +1875,83 @@ func refresh_lobby() -> void:
 			_fill_upgrades(_tab_box)
 		"awards":
 			_tab_awards()
+
+## Grandad's debt, over the tabs: when the bailiff comes, or what he wants now that he is here.
+func _fill_debt() -> void:
+	for ch in _lobby_debt.get_children():
+		ch.queue_free()
+	_lobby_debt.visible = not Village.debt_settled()
+	if not _lobby_debt.visible:
+		return
+	var n := int(Game.debt.paid) + 1
+	var cost := Village.instalment()
+	var sum := Game.fmt_money(cost)
+	if not bool(Game.debt.due):
+		var k := Village.nights_left()
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		row.add_child(HudIcon.make("coin", 22, bold_font))
+		var l := _label(Game.t("debt_next_1") % [n, sum] if k == 1 else Game.t("debt_next") % [k, n, sum], 18, body_font, GOLD if k == 1 else MUTED)
+		row.add_child(l)
+		_lobby_debt.add_child(row)
+		return
+	# an official letter: grey paper, a red edge, the stamp half over the text
+	var seized := String(Game.debt.seized)
+	var p := PanelContainer.new()
+	var sb := _sb(Color(0.86, 0.85, 0.80), 3, 20, 10)
+	sb.border_color = Color(0.66, 0.10, 0.08)
+	sb.border_width_left = 9
+	sb.shadow_color = Color(0, 0, 0, 0.4)
+	sb.shadow_size = 8
+	sb.shadow_offset = Vector2(0, 3)
+	p.add_theme_stylebox_override("panel", sb)
+	var grain := _grain_tex()
+	p.draw.connect(func():
+		p.draw_texture_rect(grain, Rect2(Vector2.ZERO, p.size), true)
+		p.draw_rect(Rect2(0, 0, 9, p.size.y), Color(0.66, 0.10, 0.08))
+		# the round stamp of the bailiff's office
+		var c := Vector2(p.size.x - 236, p.size.y * 0.5 + 4)
+		var ink := Color(0.30, 0.20, 0.52, 0.30)
+		p.draw_arc(c, 36, 0, TAU, 48, ink, 2.5, true)
+		p.draw_arc(c, 25, 0, TAU, 40, ink, 1.5, true)
+		for i in 26:
+			var a := TAU * i / 26.0
+			p.draw_line(c + Vector2.from_angle(a) * 28, c + Vector2.from_angle(a) * 33, ink, 2.0, true)
+		p.draw_set_transform(c, -0.3, Vector2.ONE)
+		p.draw_string(caps_font, Vector2(-19, 6), "Végh", HORIZONTAL_ALIGNMENT_CENTER, 38, 15, ink)
+		p.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE))
+	var row2 := HBoxContainer.new()
+	row2.add_theme_constant_override("separation", 14)
+	p.add_child(row2)
+	var info := VBoxContainer.new()
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	info.add_theme_constant_override("separation", 0)
+	row2.add_child(info)
+	var title := Game.t("debt_seized") % Village.thing(seized) if seized != "" else Game.t("debt_due") % [n, sum]
+	var tl := _label(title, 22, bold_font, Color(0.60, 0.08, 0.06) if seized != "" else PAPER_INK)
+	tl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tl.custom_minimum_size.x = 420
+	info.add_child(tl)
+	var sub := ""
+	if seized != "":
+		sub = Game.t("debt_seized_sub") % sum
+	else:
+		var takes := Village.dearest()
+		sub = Game.t("debt_due_sub") % Village.thing(takes) if takes != "" else Game.t("debt_due_none")
+	var sl := _label(sub, 16, body_font, Color(PAPER_INK, 0.8))
+	sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sl.custom_minimum_size.x = 420
+	info.add_child(sl)
+	var b := _button(Game.t("debt_redeem") if seized != "" else Game.t("debt_pay"), Game.money >= cost)
+	b.custom_minimum_size = Vector2(170, 48)
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	b.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.disabled = Game.money < cost
+	b.add_theme_font_size_override("font_size", 19)
+	b.pressed.connect(func(): buy.emit("pay"))
+	row2.add_child(b)
+	_lobby_debt.add_child(p)
 
 func _row_panel() -> Array:
 	var bg := PanelContainer.new()
@@ -1902,6 +2046,32 @@ func _tab_team() -> void:
 			en = Game.money >= cost
 			cb = func(): buy.emit("map:" + id)
 		_tab_box.add_child(_info_row(Maps.ICON.get(id, "moon"), Maps.title(id), Maps.desc(id), btn, en, cb, note))
+
+## Csigaháza: what can be mended, and what the shop has once it is open.
+func _tab_village() -> void:
+	var head := _label(Game.t("vil_head") % Game.village.size(), 18, body_font, MUTED)
+	head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	head.custom_minimum_size.x = 620
+	_tab_box.add_child(head)
+	for r in Village.REPAIRS:
+		var id: String = r.id
+		var c := Village.repair_cost(id)
+		var row := _info_row(String(r.icon), Game.t("v_" + id), Game.t("v_" + id + "_d"), Game.fmt_money(c) if c >= 0 else "", c >= 0 and Game.money >= c,
+			func(): buy.emit("village:" + id), Game.t("v_done") if c == -1 else Game.t("v_first"), OK if c == -1 else MUTED)
+		if c == -2:
+			row.modulate = Color(1, 1, 1, 0.6)
+		_tab_box.add_child(row)
+		_looks_at(row, "village_" + id)
+	if not Village.has("bolt"):
+		return
+	_tab_box.add_child(_gap(4))
+	_tab_box.add_child(_label(Game.t("kit_head"), 16, caps_font, MUTED))
+	for id: String in Village.KIT:
+		if id == "paprikas":
+			continue
+		var c := Village.kit_cost(id)
+		_tab_box.add_child(_info_row({"tea": "moon", "kolomp": "deer", "talp": "boot"}[id], Game.t("k_" + id), Game.t("k_" + id + "_d"), Game.fmt_money(c) if c >= 0 else "",
+			c >= 0 and Game.money >= c, func(): buy.emit("kit:" + id), Game.t("kit_ready")))
 
 func _tab_garden() -> void:
 	var head := _label(Game.t("garden_info") % [Game.lettuce, Game.lettuce_per_night(), Game.collection.size()], 18, body_font, MUTED)
@@ -2687,23 +2857,23 @@ func _build_end() -> void:
 	v.add_child(_end_sub)
 	_shop_cash = _label("", 30, bold_font, GOLD)
 	v.add_child(_shop_cash)
-	v.add_child(_label(Game.t("upgrades"), 16, caps_font, MUTED))
-	_shop_list = VBoxContainer.new()
-	_shop_list.add_theme_constant_override("separation", 6)
-	v.add_child(_shop_list)
+	v.add_child(_label(Game.t("home_head"), 16, caps_font, MUTED))
+	_home_list = VBoxContainer.new()
+	_home_list.add_theme_constant_override("separation", 6)
+	v.add_child(_home_list)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
 	v.add_child(row)
-	_end_next = _button("", true)
+	_end_base = _button(Game.t("to_base"), true)
+	_end_base.custom_minimum_size.x = 200
+	_end_base.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_end_base.pressed.connect(func(): go_base.emit())
+	row.add_child(_end_base)
+	_end_next = _button("")
 	_end_next.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_end_next.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_end_next.pressed.connect(func(): next_night.emit())
 	row.add_child(_end_next)
-	_end_base = _button(Game.t("to_base"))
-	_end_base.custom_minimum_size.x = 180
-	_end_base.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_end_base.pressed.connect(func(): go_base.emit())
-	row.add_child(_end_base)
 	_end_wait = _label(Game.t("wait_host"), 22, bold_font, GOLD)
 	_end_wait.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(_end_wait)
@@ -2817,13 +2987,15 @@ func show_end(d: Dictionary) -> void:
 	_end_sub.text = s
 	var next_label := Game.t("next_season") % Game.season if season_end else Game.t("next_night") % Game.date_text()
 	_end_next.text = next_label
-	_end_next.visible = Net.is_host()
+	# with the bailiff in the yard nobody slips off without going home first
+	_end_next.visible = Net.is_host() and not bool(Game.debt.due)
 	_end_base.visible = Net.is_host()
+	_end_base.size_flags_horizontal = Control.SIZE_FILL if _end_next.visible else Control.SIZE_EXPAND_FILL
 	_end_wait.visible = not Net.is_host()
-	fill_shop()
+	fill_home()
 	show_screen("end")
 	if Net.is_host():
-		_end_next.grab_focus()
+		_end_base.grab_focus()
 
 var _load_snail: Node2D
 var _load_trail: Node2D
@@ -2974,14 +3146,52 @@ func _rule() -> Control:
 	r.custom_minimum_size = Vector2(0, 2)
 	return r
 
-func fill_shop() -> void:
-	if _shop_list == null:
+## What the money is good for, and who is waiting for it at home.
+func fill_home() -> void:
+	if _home_list == null:
 		return
 	_shop_cash.text = Game.t("cash") % Game.fmt_money(Game.money)
-	for c in _shop_list.get_children():
+	for c in _home_list.get_children():
 		c.queue_free()
-	_fill_upgrades(_shop_list)
+	if not Village.debt_settled():
+		var n := int(Game.debt.paid) + 1
+		var sum := Game.fmt_money(Village.instalment())
+		var k := Village.nights_left()
+		var text := Game.t("home_vegh_due") % [n, sum]
+		if not bool(Game.debt.due):
+			text = Game.t("debt_next_1") % [n, sum] if k == 1 else Game.t("debt_next") % [k, n, sum]
+		_home_list.add_child(_info_row("danger" if bool(Game.debt.due) else "coin", Game.t("home_vegh"), text, "", false, Callable()))
+	# the cheapest thing still to be had from the master, and in the village
+	var best := []
+	for u in Game.UPGRADES:
+		var c := Game.upgrade_cost(u.id)
+		if c >= 0 and String(Game.debt.seized) != u.id and (best.is_empty() or c < int(best[1])):
+			best = [Game.upgrade_title(u.id), c]
+	if not best.is_empty():
+		_home_list.add_child(_info_row("bucket", Game.t("home_work"), _can_or_need(best[0], best[1]), "", false, Callable()))
+	best = []
+	for r in Village.REPAIRS:
+		var c := Village.repair_cost(r.id)
+		if c >= 0 and (best.is_empty() or c < int(best[1])):
+			best = [Game.t("v_" + String(r.id)), c]
+	if not best.is_empty():
+		_home_list.add_child(_info_row("house", "Csigaháza", _can_or_need(best[0], best[1]), "", false, Callable()))
 
+func _can_or_need(what: String, cost: int) -> String:
+	if Game.money >= cost:
+		return Game.t("home_can") % ("%s (%s)" % [what, Game.fmt_money(cost)])
+	return Game.t("home_need") % [what, Game.fmt_money(cost - Game.money)]
+
+## While the mouse is on this row (or its button has the focus) the lobby's camera looks at that.
+func _looks_at(row: Control, view: String) -> void:
+	var look := func(): base_view.emit(view)
+	row.mouse_entered.connect(look)
+	for b: Button in row.find_children("*", "Button", true, false):
+		b.mouse_entered.connect(look)
+		b.focus_entered.connect(look)
+
+## What the master in the shed has for sale. While the mouse is on something the camera goes to where it
+## hangs, and he says what it is good for.
 func _fill_upgrades(list: VBoxContainer) -> void:
 	for u in Game.UPGRADES:
 		var id: String = u.id
@@ -3007,19 +3217,18 @@ func _fill_upgrades(list: VBoxContainer) -> void:
 		info.add_child(nr)
 		info.add_child(_label(Game.t("maxed") if cost < 0 else Game.upgrade_desc(id), 18, body_font, MUTED))
 		row.add_child(info)
-		var b := _button(Game.t("owned") if cost < 0 else Game.fmt_money(cost), cost >= 0 and Game.money >= cost)
+		var held := String(Game.debt.seized) == id
+		var b := _button(Game.t("owned") if cost < 0 else Game.fmt_money(cost), cost >= 0 and Game.money >= cost and not held)
 		b.custom_minimum_size = Vector2(180, 52)
 		b.alignment = HORIZONTAL_ALIGNMENT_CENTER
-		b.disabled = cost < 0 or Game.money < cost
+		b.disabled = cost < 0 or Game.money < cost or held
+		if held:
+			b.text = Game.t("seized_note")
+			b.add_theme_color_override("font_disabled_color", Color(1.0, 0.42, 0.34))
 		b.pressed.connect(func(): buy.emit(id))
 		row.add_child(b)
 		list.add_child(bg)
-		if list == _tab_box:
-			# at the base the camera goes to where it hangs in the shed
-			var look := func(): base_view.emit("shed_" + id)
-			bg.mouse_entered.connect(look)
-			b.mouse_entered.connect(look)
-			b.focus_entered.connect(look)
+		_looks_at(bg, "shed_" + id)
 
 # --- screens -----------------------------------------------------------------------------------
 
@@ -3059,7 +3268,7 @@ func _refresh_money() -> void:
 	if money_lbl:
 		money_lbl.text = Game.fmt_money(Game.money)
 	if end_box and end_box.visible:
-		fill_shop()
+		fill_home()
 	if lobby_box and lobby_box.visible:
 		refresh_lobby()
 
@@ -3373,5 +3582,7 @@ func fade_to(a: float, d := 0.4) -> Tween:
 
 func _process(dt: float) -> void:
 	_update_notes(dt)
+	if _say_card:
+		_tick_say(dt)
 	if banner_box and banner_box.modulate.a > 0.0:
 		banner_box.pivot_offset = banner_box.size / 2
