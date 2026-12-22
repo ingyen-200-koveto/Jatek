@@ -493,6 +493,17 @@ func show_snail(on: bool) -> void:
 		arms.snail = s
 
 ## A basket on the back: its straps go on over the coat, the backpack accessory comes off.
+## Grandad's map held open in both hands (or put away again).
+func read_map(on: bool) -> void:
+	if on == arms.reading:
+		return
+	arms.reading = on
+	if arms.sheet == null and on:
+		arms.sheet = PaperMap.prop()
+		arms.sheet.top_level = true
+		arms.sheet.visible = false
+		add_child(arms.sheet)
+
 func set_carry_back(on: bool) -> void:
 	carry_back = on
 	set_look(look)

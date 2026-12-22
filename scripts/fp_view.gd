@@ -73,6 +73,8 @@ var _fill := [0.0, 0]
 var _fill_waits := false               # the last snail is still in the air
 var _wall_k := 0.0                     # 0..1: how close a wall is in front (the gear is pulled in)
 var _key := ""
+var stow := 0.0                        # 0..1: the gear put aside while we read the map (player.gd)
+var _stowed := false
 
 func setup(p: Player, c: Camera3D) -> void:
 	player = p
@@ -172,10 +174,10 @@ func refresh_gear() -> void:
 ## The deer ran off with it.
 func set_lost(on: bool) -> void:
 	if cont:
-		cont.visible = not on
+		cont.visible = not on and not _stowed
 		_swing.reset()
 	if lhand:
-		lhand.visible = not on and cont != null
+		lhand.visible = not on and cont != null and not _stowed
 
 ## How full the container is. A snail that is still on its way counts once it has dropped in.
 func set_fill(k: float, count: int) -> void:
@@ -201,6 +203,16 @@ func update(dt: float) -> void:
 			want_k = clampf((0.9 - (hit.position as Vector3).distance_to(eye)) / 0.55, 0.0, 1.0)
 	_wall_k = move_toward(_wall_k, want_k, dt * 4.0)
 	var off := Vector3(0, -0.2, 0.3) * smoothstep(0.0, 1.0, _wall_k)
+	# reading the map takes both hands: the bucket slides up on the arm, the tool goes under it
+	if stow > 0.0:
+		off += Vector3(0, -0.62, 0.12) * smoothstep(0.0, 1.0, stow)
+	var away := stow > 0.97
+	if away != _stowed:
+		_stowed = away
+		set_lost(player.bucket_lost)
+		for n in [tool, tool_hand]:
+			if n:
+				(n as Node3D).visible = not away
 	if player.crouching:
 		off.y -= 0.06
 	if cont:

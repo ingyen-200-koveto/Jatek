@@ -18,6 +18,9 @@ var action := ""                       # the animation being played ("pick", "wa
 var action_t := 0.0                    # and for how long
 var showing := false                   # holding up a picked snail to look at it
 var pull: Node3D                       # the grip of a handcart to pull behind (or null)
+var reading := false                   # both hands on grandad's map, the gear put aside
+var sheet: Node3D                      # the map itself (see CharRig.read_map)
+var gone := false                      # the container is not with them: a deer has it
 
 var cont: Node3D                       # the container in the left hand (or null)
 var cont_scale := 0.7
@@ -37,6 +40,7 @@ var _l1 := 0.2
 var _l2 := 0.15
 var _hold := [0.0, 0.0]                # 0..1 per hand: the arm follows the animation .. what it holds
 var _show_k := 0.0
+var _read_k := 0.0
 var _off := [Vector3.ZERO, Vector3.ZERO]   # the held things' own place, eased
 var _hang := Swing.new()               # how the bucket hangs from the fist
 var _face := 0.0                       # the way the bucket's handle points, a little behind the body's turn
@@ -80,6 +84,17 @@ func _process_modification_with_delta(dt: float) -> void:
 	_hold[0] = move_toward(_hold[0], 1.0 if (cont and cont.visible) or pull else 0.0, dt * 4.0)
 	_hold[1] = move_toward(_hold[1], 1.0 if tool and action != "wave" else 0.0, dt * 4.0)
 	_show_k = move_toward(_show_k, 1.0 if showing else 0.0, dt * 5.0)
+	var was := _read_k
+	_read_k = move_toward(_read_k, 1.0 if reading and sheet else 0.0, dt * 3.4)
+	if (was > 0.4) != (_read_k > 0.4):
+		for n: Node3D in [cont, tool]:
+			if n:
+				n.visible = _read_k <= 0.4 and not (n == cont and gone)
+	if sheet:
+		sheet.visible = _read_k > 0.4
+	if _read_k > 0.4:
+		_read(sk, gx, rb)
+		return
 	if pull:
 		_pull(sk, gx, rb)
 	else:
@@ -228,6 +243,28 @@ func _pull(sk: Skeleton3D, gx: Transform3D, rb: Basis) -> void:
 		e = _elbow(s, h.global_position, pole)
 	h.hold(g, axis, e, "wood")
 	_place(sk, gx, 0, h.global_transform, _hold[0], pole)
+
+# --- both hands: the map ---------------------------------------------------------------------------
+
+## The map is held open in front of the chest, the head bent over it.
+func _read(sk: Skeleton3D, gx: Transform3D, rb: Basis) -> void:
+	if snail:
+		snail.visible = false
+	_hang.reset()
+	_hold = [0.0, 0.0]
+	var up := smoothstep(0.4, 1.0, _read_k)
+	var mid := (_shoulder(sk, gx, 0) + _shoulder(sk, gx, 1)) * 0.5
+	var at := mid + rb * Vector3(0.0, lerpf(-0.26, -0.09, up), lerpf(-0.17, -0.255, up))
+	# its face towards the reader's: the sheet's +z looks back at them
+	sheet.global_transform = Transform3D(rb * Basis(Vector3.RIGHT, -0.62), at)
+	for i in 2:
+		var left := i == 0
+		var h := hands[i] as FpHand
+		h.pose("sheet")
+		var x: float = PaperMap.PROP_W * 0.5 * float(OUT[i])
+		var edge := Vector3(x, -0.045, PaperMap.prop_z(0.0))
+		var inward := Vector3(-float(OUT[i]), 0.0, -0.32).normalized()
+		_place(sk, gx, i, PaperMap.grip_at(sheet.global_transform, edge, inward, left, SIZE), up, rb * Vector3(0.75 * float(OUT[i]), -1.0, 0.25))
 
 # --- the right hand: the tool, or a picked snail held up to look at --------------------------------
 

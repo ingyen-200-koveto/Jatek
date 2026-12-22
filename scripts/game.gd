@@ -105,6 +105,7 @@ const VILLAGE := [
 const REBIND := {
 	"move_forward": KEY_W, "move_back": KEY_S, "move_left": KEY_A, "move_right": KEY_D,
 	"interact": KEY_E, "lamp": KEY_F, "crouch": KEY_CTRL, "sprint": KEY_SHIFT, "wave": KEY_G, "talk": KEY_V,
+	"map": KEY_M,
 }
 const KEY_ALT := {"move_forward": KEY_UP, "move_back": KEY_DOWN, "move_left": KEY_LEFT, "move_right": KEY_RIGHT, "crouch": KEY_C}
 var safe_mode := false              # the last run didn't end cleanly: started one notch lower
@@ -203,6 +204,9 @@ const TXT := {
 	"act_sprint": ["Futás", "Run"],
 	"act_wave": ["Integetés", "Wave"],
 	"act_talk": ["Beszéd (lenyomva)", "Push to talk"],
+	"act_map": ["Térkép", "Map"],
+	"map_buyer": ["felvásárló", "buyer"],
+	"map_bucket": ["vödör!", "bucket!"],
 	"press_key": ["Nyomj egy gombot…", "Press a key…"],
 	"reset_keys": ["Alapértelmezett gombok", "Reset keys"],
 	"keys_hint": ["Kattints egy gombra, majd nyomd meg az újat. Az Esc mindig szünet, a nyilak és a C tartaléknak megmaradnak, amíg szabadok.",
@@ -419,6 +423,8 @@ const TXT := {
 	"hint_crouch": ["[{crouch}] Óvatos lépés: így nem taposol rá semmire.", "[{crouch}] Careful steps: you won't tread on anything."],
 	"hint_full": ["Tele a vödör! Vidd a felvásárló kocsijához.", "Bucket full! Take it to the buyer's van."],
 	"hint_some": ["%s a vödörben. Szedj még, vagy add le a felvásárlónál.", "%s in the bucket. Pick more or hand it in at the van."],
+	"hint_map": ["[{map}] Nagyapa térképe: megmutatja, hol jársz, és merre van a felvásárló.", "[{map}] Grandad's map: it shows where you are and where the buyer is."],
+	"tut_map": ["Vedd elő nagyapa térképét: [{map}]. A lila nyíl te vagy, a pirossal bekarikázott furgon a felvásárló.", "Take out grandad's map: [{map}]. The purple arrow is you, the van ringed in red is the buyer."],
 	# the first night's lesson
 	"tut_title": ["Első éjszaka", "First night"],
 	"tut_move": ["Sétálj egy kicsit: [{move}]. Körülnézni az egérrel tudsz.", "Take a few steps: [{move}]. Look around with the mouse."],
@@ -1815,7 +1821,7 @@ func _setup_input() -> void:
 		"move_left": [KEY_A, KEY_LEFT], "move_right": [KEY_D, KEY_RIGHT],
 		"interact": [KEY_E], "lamp": [KEY_F],
 		"crouch": [KEY_CTRL, KEY_C], "sprint": [KEY_SHIFT], "wave": [KEY_G], "pause": [KEY_ESCAPE],
-		"talk": [KEY_V],
+		"talk": [KEY_V], "map": [KEY_M],
 	}
 	for a in map:
 		if not InputMap.has_action(a):
@@ -1830,7 +1836,7 @@ func _setup_input() -> void:
 	# gamepad: Steam Deck and controllers
 	var pads := {"interact": JOY_BUTTON_A, "lamp": JOY_BUTTON_Y,
 		"crouch": JOY_BUTTON_LEFT_STICK, "sprint": JOY_BUTTON_LEFT_SHOULDER, "wave": JOY_BUTTON_RIGHT_SHOULDER, "pause": JOY_BUTTON_START,
-		"talk": JOY_BUTTON_DPAD_DOWN}
+		"talk": JOY_BUTTON_DPAD_DOWN, "map": JOY_BUTTON_DPAD_UP}
 	for a in pads:
 		var jb := InputEventJoypadButton.new()
 		jb.button_index = pads[a]

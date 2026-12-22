@@ -583,5 +583,10 @@
 "q_spare_1": "¿Otra vez el corzo? Llévate este, ¡pero lo quiero de vuelta!",
 "q_spare_2": "Pronto ese corzo tendrá más cubos que yo.",
 "q_spare_3": "Por eso mismo llevo siempre tres.",
-"sign_spare": "CUBOS PRESTADOS\npor si hay corzo"
+"sign_spare": "CUBOS PRESTADOS\npor si hay corzo",
+"act_map": "Mapa",
+"map_buyer": "comprador",
+"map_bucket": "¡cubo!",
+"hint_map": "[{map}] El mapa del abuelo: muestra dónde estás y dónde espera el comprador.",
+"tut_map": "Saca el mapa del abuelo: [{map}]. La flecha morada eres tú y la furgoneta rodeada en rojo es el comprador."
 }

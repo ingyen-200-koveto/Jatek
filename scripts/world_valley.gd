@@ -78,6 +78,7 @@ func _layout() -> void:
 	place_id = ""
 	set_place("szel")
 	snail_reach = 42.0
+	has_paper = true
 	shroom_n = 44
 	hog_ok = true
 	deer_ok = true

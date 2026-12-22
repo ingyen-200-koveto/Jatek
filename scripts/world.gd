@@ -31,6 +31,7 @@ var scale_pos := SCALE_POS
 var car_pos := VAN_POS + Vector3(-7.2, 0, 0.1)   # the team's own car, parked behind the van
 var stall_yaw := 0.0               # how the buyer's pitch is turned: his table is on its -z side
 var place_id := ""                 # tonight's place, where one world holds several (see set_place)
+var has_paper := false                 # grandad's map shows this place (the valley, not the cellar)
 var night_on := false              # a night is running: the things of the yard are left alone
 var snail_reach := 0.0             # a wide world only has snails this near the pickers (0: everywhere)
 var shroom_n := 14                 # how many mushrooms are up when the night begins

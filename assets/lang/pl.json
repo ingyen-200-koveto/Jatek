@@ -583,5 +583,10 @@
 "q_spare_1": "Znowu sarna? Weź to, ale oddasz!",
 "q_spare_2": "Niedługo ta sarna będzie miała więcej wiader niż ja.",
 "q_spare_3": "Właśnie dlatego wożę trzy.",
-"sign_spare": "WIADRA NA POŻYCZKĘ\nw razie sarny"
+"sign_spare": "WIADRA NA POŻYCZKĘ\nw razie sarny",
+"act_map": "Mapa",
+"map_buyer": "skup",
+"map_bucket": "wiadro!",
+"hint_map": "[{map}] Mapa dziadka: pokazuje, gdzie jesteś i gdzie stoi skupujący.",
+"tut_map": "Wyjmij mapę dziadka: [{map}]. Fioletowa strzałka to ty, a furgonetka w czerwonym kółku to skupujący."
 }

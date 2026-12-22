@@ -1,12 +1,12 @@
 class_name Tutorial
 extends RefCounted
 ## The first night, one step at a time, on a slip of paper under the night's job: walk, the
-## headlamp, the first snail (a ring points at the nearest one), the bucket, careful steps and the
+## headlamp, grandad's map, the first snail (a ring points at the nearest one), the bucket, careful steps and the
 ## buyer's van. Each step ticks off by itself when it is done, in any order the player finds,
 ## and the whole thing can be skipped from the pause menu. It runs on every machine for its own
 ## player, so a new friend joining an old hand's team gets it too.
 
-const STEPS := ["move", "lamp", "find", "pick", "keep", "more", "sell", "done"]
+const STEPS := ["move", "lamp", "map", "find", "pick", "keep", "more", "sell", "done"]
 const MORE := 5                 # snails in the bucket by the end of "more"
 const WALK := 4.0               # metres to walk for "move"
 const MARK_R := 35.0            # how far the ring looks for a snail
@@ -18,6 +18,7 @@ var step := 0
 var _walked := 0.0
 var _last := Vector3.INF
 var _lamp := false
+var _map := false
 var _saw := false
 var _held := false
 var _kept := 0
@@ -35,6 +36,7 @@ func start() -> void:
 	_walked = 0.0
 	_last = Vector3.INF
 	_lamp = false
+	_map = false
 	_saw = false
 	_held = false
 	_kept = 0
@@ -68,6 +70,7 @@ func update(dt: float, p: Player) -> bool:
 		_walked += minf(here.distance_to(_last), 1.0)
 	_last = here
 	_lamp = _lamp or p.lamp_on
+	_map = _map or p.paper.used or not p.world.has_paper
 	_saw = _saw or p.candidate != null
 	_held = _held or p.inspecting()
 	var n := p.bucket.size()
@@ -98,6 +101,8 @@ func _met(s: String) -> bool:
 			return _walked >= WALK
 		"lamp":
 			return _lamp
+		"map":
+			return _map
 		"find":
 			return _saw or _held or _kept > 0
 		"pick":
@@ -123,10 +128,11 @@ func card() -> Dictionary:
 
 ## Where the ring goes: the nearest snail on the ground while the first one is being found.
 func mark(p: Player, field: SnailField) -> Vector3:
-	if not active or _hold > 0.0 or not (id() == "find" or id() == "pick") or p.inspecting():
+	if not active or _hold > 0.0 or not (id() == "find" or id() == "pick" or id() == "more") or p.inspecting():
 		return Vector3.INF
+	var more := id() == "more"
 	if p.candidate:
-		return p.candidate.global_position
+		return Vector3.INF if more else p.candidate.global_position
 	var best := Vector3.INF
 	var bd := MARK_R
 	for sn in field.snails.values():
@@ -137,4 +143,5 @@ func mark(p: Player, field: SnailField) -> Vector3:
 		if d < bd:
 			bd = d
 			best = s.global_position
-	return best
+	# filling the bucket: only when there is none about, to show where to go on
+	return Vector3.INF if more and bd < 5.0 else best

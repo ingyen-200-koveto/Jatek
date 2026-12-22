@@ -533,6 +533,8 @@ func _unhandled_input(e: InputEvent) -> void:
 	if e.is_action_pressed("pause"):
 		if mode == Mode.LOBBY and _roam:
 			_stop_roam("")
+		elif mode == Mode.PLAY and ui.screen == "play" and player.paper.wanted:
+			player.paper.open(false)
 		elif mode == Mode.PLAY and ui.screen == "play":
 			player.enabled = false
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -927,6 +929,7 @@ func _process(dt: float) -> void:
 		ui.set_weather(rain if world.outdoors else -1.0, field.snails.size())
 	_hints(dt)
 	_tutorial(dt)
+	_scribble()
 	var gp := _goal_progress()
 	ui.update_goal(gp[0], gp[1], gp[2])
 	if gp[1] and not _goal_shown:
@@ -936,6 +939,22 @@ func _process(dt: float) -> void:
 	ui.cam = player.camera
 	ui.update_hud(k, length - t, player, _hint)
 	ui.set_mic(voice.talking, voice.level)
+
+## Where everybody is, for the map in our hands.
+func _scribble() -> void:
+	if not player.paper.wanted:
+		return
+	var out: Array = []
+	if buyer.visible and world.buyer_style == "van":
+		out.append([world.van_pos.x, world.van_pos.z, 0.0, PaperMap.VAN, Color(0.62, 0.07, 0.04), Game.t("map_buyer")])
+	if player.lost_at != Vector3.INF:
+		out.append([player.lost_at.x, player.lost_at.z, 0.0, PaperMap.BUCKET, Color(0.10, 0.20, 0.52), Game.t("map_bucket")])
+	for id in remotes:
+		var rp := remotes[id] as RemotePlayer
+		if rp.visible and Net.players.has(id):
+			out.append([rp.position.x, rp.position.z, 0.0, PaperMap.FRIEND, Color.html(String(Net.players[id].look.get("top_color", "f2c230"))), Net.player_name(id)])
+	out.append([player.position.x, player.position.z, -player.yaw, PaperMap.ME, Color(0.42, 0.06, 0.62), ""])
+	player.paper.scribble(out)
 
 ## Mushrooms grow with the rain; the ones eaten tonight keep doing their thing.
 func _mushrooms(dt: float) -> void:
@@ -2177,6 +2196,9 @@ func _hints(dt: float) -> void:
 		if not player.lamp_on:
 			ui.notify("moon", Game.t("n_dark_t"), Game.t("n_dark"))
 			_show_hint("hint_lamp", 6.0)
+	# the first nights: nobody has to know by heart where things are
+	if world.has_paper and Game.night <= 3 and t > 14.0 and _hint == "" and not player.paper.used and not tut.holds_back_trouble():
+		_show_hint("hint_map", 9.0)
 	if length - t < 60.0 and not _warned_hint:
 		_warned_hint = true
 		_show_hint("hint_time", 7.0)
@@ -2407,6 +2429,12 @@ func _test_hooks() -> void:
 			if to.length() < 6.0 and to.normalized().dot(fwd) > 0.85:
 				lamp += 1
 		print("[snails] total=", field.snails.size(), " r8=", field.count_near(p, 8.0), " r4=", field.count_near(p, 4.0), " in_lamp=", lamp, " want=", field.local_want())
+	if _args.has("read") and mode == Mode.PLAY and not player.paper.used and t > float(_args.read):
+		player.paper.open(true)          # test runs: --read=SECS takes the map out, that far into the night
+		print("[map] opened at %.1f s" % t)
+	if _args.has("read") and mode == Mode.PLAY and _frames % 120 == 0:
+		for r: RemotePlayer in remotes.values():
+			print("[map] friend reading=", r.reading, " sheet=", r.rig.arms.sheet != null and r.rig.arms.sheet.visible, " mine=", player.paper.k)
 	# --loop=erdo,mocsar,pince: a short night on each place in turn, the end screen, home, the next one
 	if _args.has("loop") and Net.is_host():
 		if mode != _loop_mode:
@@ -2727,6 +2755,14 @@ func _tut_play() -> void:
 		"lamp":
 			if _tp.t > 0.8:
 				tap.call("lamp")
+				_tp.ph = "map"
+				_tp.t = 0.0
+		"map":
+			if _tp.t > 1.4 and not player.paper.wanted and not _tp.has("read"):
+				tap.call("map")
+				_tp.read = true
+			elif _tp.t > 3.2:
+				tap.call("map")
 				_tp.ph = "seek"
 				_tp.t = 0.0
 		"seek":

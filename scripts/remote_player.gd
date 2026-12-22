@@ -16,6 +16,7 @@ var _last := 0.0
 var lamp_on := false
 var inspecting := false
 var crouching := false
+var reading := false             # has grandad's map open
 var lost := false
 var home := false                # walking about the base, where the gear hangs in the shed
 var _fall_t := -1.0              # >= 0 while they lie in the mud after slipping
@@ -39,7 +40,7 @@ func refresh_gear() -> void:
 	rig.wear({} if home else Game.lv)
 	set_lost(lost)
 
-## [position, yaw, pitch, anim, lamp, inspecting, container fill, crouching]
+## [position, yaw, pitch, anim, lamp, inspecting, container fill, crouching, reading the map]
 func apply_state(s: Array) -> void:
 	if s.size() < 8:
 		return
@@ -51,6 +52,7 @@ func apply_state(s: Array) -> void:
 	lamp_on = bool(s[4])
 	inspecting = bool(s[5])
 	crouching = bool(s[7])
+	reading = s.size() > 8 and bool(s[8])
 	var fill := clampf(float(s[6]), 0.0, 1.0)
 	if absf(fill - fill_k) > 0.001:
 		fill_k = fill
@@ -90,10 +92,12 @@ func _process(dt: float) -> void:
 	rig.lamp.rotation.x = -PI / 2 + 0.25 + clampf(_pitch, -1.2, 0.8) * 0.9
 	if inspecting != rig.arms.showing:
 		rig.show_snail(inspecting)
+	rig.read_map(reading)
 
 ## The deer took their container (or they got it back).
 func set_lost(on: bool) -> void:
 	lost = on
+	rig.arms.gone = on
 	if rig.container:
 		rig.container.visible = not on
 

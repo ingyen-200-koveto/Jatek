@@ -583,5 +583,10 @@
 "q_spare_1": "Schon wieder das Reh? Nimm den, aber den will ich zurück!",
 "q_spare_2": "Bald hat dieses Reh mehr Eimer als ich.",
 "q_spare_3": "Genau darum hab ich immer drei dabei.",
-"sign_spare": "LEIHEIMER\nfalls das Reh kommt"
+"sign_spare": "LEIHEIMER\nfalls das Reh kommt",
+"act_map": "Karte",
+"map_buyer": "Aufkäufer",
+"map_bucket": "Eimer!",
+"hint_map": "[{map}] Opas Karte: Sie zeigt, wo du bist und wo der Käufer steht.",
+"tut_map": "Hol Opas Karte heraus: [{map}]. Der lila Pfeil bist du, der rot eingekreiste Wagen ist der Käufer."
 }

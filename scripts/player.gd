@@ -44,6 +44,7 @@ var bucket_lost := false               # a deer ran off with our container
 var lost_at := Vector3.INF             # where it dropped it (INF while the deer still has it)
 var _pending_t := 0.0
 
+var paper: PaperMap                    # grandad's map, when we take it out (M)
 var view: FpView                       # our hands, the container and the tool as we see them
 var _insp_t := 0.0                     # how long we have had the snail in hand
 var _step_acc := 0.0
@@ -127,6 +128,11 @@ func setup(w: World, f: SnailField) -> void:
 	camera.add_child(_spill)
 	view = FpView.new()
 	view.setup(self, camera)
+	paper = PaperMap.new()
+	camera.add_child(paper)
+	paper.setup(self)
+	lamp.light_cull_mask &= ~PaperMap.LAYER
+	lamp.shadow_caster_mask &= ~PaperMap.LAYER
 	Game.settings_changed.connect(func(): camera.fov = float(Game.settings.fov))
 	Game.graphics_changed.connect(_gfx)
 	_gfx()
@@ -216,7 +222,11 @@ func _process(dt: float) -> void:
 			slip_t = -1.0
 	_update_look()
 	_hold(dt)
+	if paper.wanted and (sprinting or inspecting() or slip_t >= 0.0 or not enabled):
+		paper.open(false)
+	view.stow = clampf(paper.k * 3.0, 0.0, 1.0)
 	view.update(dt)
+	paper.update(dt)
 	_update_rig()
 	for k in fx.keys():
 		fx[k] = float(fx[k]) - dt
@@ -241,6 +251,10 @@ func add_fx(k: String, secs: float) -> void:
 	fx[k] = left
 	fx_len[k] = maxf(left, float(fx_len.get(k, 0.0)))
 
+## The map can come out while nothing else keeps our hands busy.
+func can_read() -> bool:
+	return world.has_paper and not inspecting() and slip_t < 0.0 and pending_pick == 0
+
 func _actions() -> void:
 	if slip_t >= 0.0:
 		return
@@ -251,11 +265,16 @@ func _actions() -> void:
 		_wave_cd = 1.6
 		rig.play("wave", 0.15)
 		said.emit("wave", null)
+	if Input.is_action_just_pressed("map") and (paper.wanted or can_read()):
+		paper.open(not paper.wanted)
 	if inspecting():
 		if Input.is_action_just_pressed("interact"):
 			_keep()
 		return
 	if Input.is_action_just_pressed("interact"):
+		if paper.wanted and use_target.is_empty() and not near_van:
+			paper.open(false)              # both hands are full: the map goes away first
+			return
 		if near_van:
 			if bucket_lost:
 				if _wave_cd <= 0.0:
@@ -332,6 +351,8 @@ func _physics_process(dt: float) -> void:
 		speed *= 1.55
 	if crouching:
 		speed *= 0.42
+	if paper.wanted:
+		speed *= 0.8                       # with your nose in the map
 	surface = world.surface(position.x, position.z)
 	if deep > 0.02:
 		var hold: float = Game.DEEP_MUD[Game.lv.boots]
@@ -486,6 +507,7 @@ func refresh_look() -> void:
 	rig.set_look(Game.settings.look)
 	_own_layers()
 	view.refresh_look()
+	paper.refresh_look()
 	_update_fill()
 
 func _update_fill() -> void:
@@ -558,7 +580,7 @@ func _update_rig() -> void:
 
 ## What other players need to draw us.
 func net_state() -> Array:
-	return [position, yaw, pitch, rig.current_anim(), lamp_on, inspecting(), clampf(bucket_kg / capacity(), 0.0, 1.0), crouching]
+	return [position, yaw, pitch, rig.current_anim(), lamp_on, inspecting(), clampf(bucket_kg / capacity(), 0.0, 1.0), crouching, paper.wanted]
 
 ## Graphics settings for the player's own light: no headlamp shadows when shadows are off, and
 ## the far end of the view a little nearer when the view distance is turned down.
