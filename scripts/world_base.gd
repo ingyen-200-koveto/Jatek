@@ -239,6 +239,7 @@ func _props() -> void:
 	add_child(_home)
 	refresh_home()
 	Game.base_changed.connect(refresh_home)
+	Game.place_changed.connect(board.refresh)
 	# things to walk up to and use with E
 	interactables.append({"id": "board", "pos": Vector3(BOARD.x, ground_y(BOARD.x, BOARD.z) + 1.4, BOARD.z), "r": 1.0, "prompt": "use_board", "tab": "team"})
 	interactables.append({"id": "shed", "pos": Vector3(0, ground_y(0, SHED_Z) + 1.1, SHED_Z), "r": 1.5, "prompt": "use_shed", "tab": "shop"})

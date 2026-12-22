@@ -574,5 +574,14 @@
 "sign_kut": "Pozo de cigoñal",
 "sign_vad": "VALLA DE CAZA\n¡Entrada solo con permiso!",
 "sign_nev": "CSIGAHÁZA",
-"sign_lakos": "37 hab.  ·  caracoles: incontables"
+"sign_lakos": "37 hab.  ·  caracoles: incontables",
+"prompt_spare": "Pedir otro cubo: [{interact}]",
+"n_spare_t": "¡Hay cubo de repuesto!",
+"n_spare_me": "Aún puedes encontrar los caracoles del cubo viejo y pasarlos a este.",
+"n_spare": "El comprador le ha dado otro cubo a %s.",
+"n_poured": "Has pasado %d caracoles; no caben más. ¡Véndelos y vuelve a por el resto!",
+"q_spare_1": "¿Otra vez el corzo? Llévate este, ¡pero lo quiero de vuelta!",
+"q_spare_2": "Pronto ese corzo tendrá más cubos que yo.",
+"q_spare_3": "Por eso mismo llevo siempre tres.",
+"sign_spare": "CUBOS PRESTADOS\npor si hay corzo"
 }

@@ -849,7 +849,7 @@ func _marsh() -> void:
 	solid(hide, Vector3(0, 0.3, -0.10), Vector3(2.2, 0.9, 0.3))
 	for s: float in [-1.0, 1.0]:
 		solid(hide, Vector3(s * 1.15, 0.7, 0), Vector3(0.14, 2.6, 2.0))
-	w.deck(hide, Vector2(0, 0), Vector2(1.2, 1.0), 0.0)
+	w.deck(hide, Vector2(0, 0), Vector2(1.2, 1.0), 0.0, true)
 	w.shelter(hide.origin, Vector3(2.7, 2.1, 2.4), l[2])
 	# the heron, where it can be seen from the boards
 	_heron_at = _shallows(Vector2(110.0, -45.0), 5.0)

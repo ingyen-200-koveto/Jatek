@@ -574,5 +574,14 @@
 "sign_kut": "Puits à balancier",
 "sign_vad": "CLÔTURE À GIBIER\nEntrée avec permis seulement !",
 "sign_nev": "CSIGAHÁZA",
-"sign_lakos": "37 hab.  ·  escargots : innombrables"
+"sign_lakos": "37 hab.  ·  escargots : innombrables",
+"prompt_spare": "Demander un autre seau : [{interact}]",
+"n_spare_t": "Un seau de secours !",
+"n_spare_me": "Tu peux encore retrouver les escargots de l'ancien et les verser dans celui-ci.",
+"n_spare": "L'acheteur a prêté un autre seau à %s.",
+"n_poured": "%d escargots versés, le seau est plein. Vends-les et reviens chercher le reste !",
+"q_spare_1": "Encore le chevreuil ? Prends celui-ci, mais tu me le rends !",
+"q_spare_2": "Bientôt ce chevreuil aura plus de seaux que moi.",
+"q_spare_3": "C'est bien pour ça que j'en ai toujours trois.",
+"sign_spare": "SEAUX PRÊTÉS\nen cas de chevreuil"
 }

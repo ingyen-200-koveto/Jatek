@@ -33,6 +33,9 @@ var deer: Deer
 var _deer_at := -1.0            # host: when tonight's deer comes out of the wood
 var _deer_send := 0.0
 var _lost := {}                 # host: peer -> the snails in the bucket the deer ran off with
+var _stray := {}                # host: peer -> what is left in the old bucket of somebody with a spare one
+var _place := "szel"            # tonight's place (one world can hold several)
+var _far_t := 0.0
 var _dropped := {}              # peer -> their bucket, lying where the deer dropped it
 var _fetch_t := 0.0
 var _deer_zoo: Array = []
@@ -134,18 +137,29 @@ func _ready() -> void:
 		Game.build_tick = func(_f: float): splash.tick()
 		await get_tree().process_frame
 		await get_tree().process_frame
-	# the menu is at the base; test renders of the old menu scene start at the forest edge
-	var first := "bazis"
-	for k in ["gear_show", "zoo", "trailer", "auto", "host", "join", "pose"]:
+	# the menu is at home; test renders of the old menu scene start at the forest edge
+	Maps.apart = _args.has("old")
+	var first := Maps.world_id("bazis")
+	for k in ["auto", "host", "join"]:
+		if _args.has(k):
+			first = Maps.world_id(String(_args.get("map", "szel")))
+	for k in ["gear_show", "zoo", "trailer"]:
 		if _args.has(k):
 			first = String(_args.get("map", "szel"))
 	if _args.has("world"):
 		first = String(_args.world)
+	if _args.has("map"):
+		Game.map = String(_args.map)
+		if not Game.maps.has(Game.map):
+			Game.maps.append(Game.map)
 	world = Maps.make(first)
 	world.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(world)
 	world.build(2026)
 	_hook_world()
+	Game.place_changed.connect(func():
+		if mode == Mode.LOBBY:
+			_set_place(Game.map))
 	if _args.has("trade_at"):
 		get_tree().create_timer(float(_args.trade_at)).timeout.connect(func():
 			Game.vehicle = 1
@@ -153,10 +167,6 @@ func _ready() -> void:
 	if _args.has("buy_at"):
 		# test runs: --buy_at=secs --buy=id buys it through the host, as the shop button does
 		get_tree().create_timer(float(_args.buy_at)).timeout.connect(func(): Net.to_host("buy", String(_args.get("buy", "bus"))))
-	if _args.has("map"):
-		Game.map = String(_args.map)
-		if not Game.maps.has(Game.map):
-			Game.maps.append(Game.map)
 	field = SnailField.new()
 	field.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(field)
@@ -276,8 +286,8 @@ func _parse_args() -> void:
 # --- menu, lobby and the character editor -----------------------------------------------------
 
 func _go_menu() -> void:
-	if world.map_id != "bazis" and _frames > 0 and not _args.has("gear_show") and not _args.has("zoo") and not _args.has("trailer"):
-		await _go_world("bazis")
+	if world.map_id != Maps.world_id("bazis") and _frames > 0 and not _args.has("gear_show") and not _args.has("zoo") and not _args.has("trailer"):
+		await _go_world(Maps.world_id("bazis"))
 	if Net.mode != Net.Mode.NONE:
 		var was_client := Net.mode == Net.Mode.CLIENT
 		Net.leave()
@@ -285,6 +295,8 @@ func _go_menu() -> void:
 			Game.load_game()
 	get_tree().paused = false
 	mode = Mode.MENU
+	world.night_on = false
+	_set_place(Game.map)
 	_roam = false
 	_roamers.clear()
 	player.show_hands(true)
@@ -380,9 +392,11 @@ func _on_screen(s: String) -> void:
 		_menu_gear(not _custom_cam)      # nothing in hand while the clothes are being picked
 
 func _go_lobby() -> void:
-	if world.map_id != "bazis":
-		await _go_world("bazis")
+	if world.map_id != Maps.world_id("bazis"):
+		await _go_world(Maps.world_id("bazis"))
 	mode = Mode.LOBBY
+	world.night_on = false
+	_set_place(Game.map)
 	_roam = false
 	_roamers.clear()
 	player.show_hands(true)
@@ -429,11 +443,11 @@ func _switch_world(id: String) -> void:
 	carts.clear()
 	var old := world
 	remove_child(old)
-	if old.map_id == "bazis":
+	if old.map_id == Maps.world_id("bazis"):
 		_base_cache = old
 	else:
 		old.free()
-	if id == "bazis" and _base_cache:
+	if id == Maps.world_id("bazis") and _base_cache:
 		world = _base_cache
 		_base_cache = null
 		add_child(world)
@@ -446,11 +460,7 @@ func _switch_world(id: String) -> void:
 	_hook_world()
 	field.setup(world)
 	shrooms.setup(world)
-	buyer.free()
-	buyer = Buyer.new()
-	buyer.process_mode = Node.PROCESS_MODE_PAUSABLE
-	add_child(buyer)
-	buyer.build(world)
+	_new_buyer()
 	player.world = world
 	player.camera.attributes = world.cam_attr
 	menu_cam.attributes = world.cam_attr
@@ -461,6 +471,20 @@ func _switch_world(id: String) -> void:
 	_cam_t = 0.0
 	print("[world] ", id)
 
+func _new_buyer() -> void:
+	buyer.free()
+	buyer = Buyer.new()
+	buyer.process_mode = Node.PROCESS_MODE_PAUSABLE
+	add_child(buyer)
+	buyer.build(world)
+
+## The buyer drives over to where the pin is tonight.
+func _set_place(id: String) -> void:
+	if world.set_place(id):
+		_new_buyer()
+		buyer.set_night(world.night_factor())
+		print("[place] ", world.place_id)
+
 ## The same, with the loading card up while the place is built.
 func _go_world(id: String) -> void:
 	while _switching != "":
@@ -468,7 +492,7 @@ func _go_world(id: String) -> void:
 	if world.map_id == id:
 		return
 	_switching = id
-	ui.show_loading(Maps.title(id))
+	ui.show_loading(Maps.title("bazis" if id == Maps.VALLEY else id))
 	await get_tree().process_frame
 	await get_tree().process_frame
 	if world.map_id != id:
@@ -533,23 +557,23 @@ func _host_start_night() -> void:
 	_starting = true
 	if not Game.maps.has(Game.map):
 		Game.map = "szel"
-	if world.map_id != Game.map:
-		Net.to_all("goto", Game.map)
-		await _go_world(Game.map)
+	if world.map_id != Maps.world_id(Game.map):
+		Net.to_all("goto", Maps.world_id(Game.map))
+		await _go_world(Maps.world_id(Game.map))
 	_starting = false
 	if Game.season_over():
 		Game.season += 1
 		Game.night = 1
 		Game.season_kg = 0.0
 	var info := Game.night_info()
-	info["map"] = world.map_id
+	info["map"] = Game.map
 	if _args.has("rain"):
 		info.rain = float(_args.rain)
 	var goal := Game.goal_for_night(Game.night, Net.players.size())
 	buckets.clear()
 	for id in Net.players:
 		buckets[id] = []
-	var d := {"info": info, "goal": goal, "len": Game.round_length(), "progress": Game.progress_state(), "t": 0.0}
+	var d := {"info": info, "goal": goal, "len": Game.round_length(world.snail_reach > 0.0), "progress": Game.progress_state(), "t": 0.0}
 	if _args.has("k"):
 		d.t = float(_args.k) * float(d.len)
 	field.rng.seed = int(info.seed)
@@ -576,11 +600,14 @@ func _host_start_night() -> void:
 
 func _begin_night(d: Dictionary) -> void:
 	var where := String(d.info.get("map", "szel"))
-	if world.map_id != where:
+	if world.map_id != Maps.world_id(where):
 		# the host's "goto" may still be on its way: build the place right here
 		ui.show_loading(Maps.title(where))
-		_switch_world(where)
+		_switch_world(Maps.world_id(where))
 		ui.hide_loading()
+	_place = where
+	_set_place(where)
+	world.night_on = true
 	night = d
 	buyer.set_price(int(d.info.get("price", 0)))
 	if not Net.is_host():
@@ -632,7 +659,7 @@ func _begin_night(d: Dictionary) -> void:
 	_sync_remotes()
 	ui.set_goal(d.goal)
 	ui.show_screen("play")
-	ui.show_intro(Game.date_text(), Game.t("season_n") % Game.season + "  ·  " + Game.t("night_of") % [Game.night, Game.nights_in_season()] + "  ·  " + Maps.title(world.map_id))
+	ui.show_intro(Game.date_text(), Game.t("season_n") % Game.season + "  ·  " + Game.t("night_of") % [Game.night, Game.nights_in_season()] + "  ·  " + Maps.title(where))
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	Game.play_music("night")
 	buyer.start_radio()
@@ -648,7 +675,7 @@ func _begin_night(d: Dictionary) -> void:
 	var want_tut := _args.has("tut") if Game.no_save else Tutorial.wanted()
 	if want_tut and not tut.active and world.outdoors:
 		tut.start()
-	var hk := "hint_start_" + world.map_id
+	var hk := "hint_start_" + where
 	if not Game.TXT.has(hk):
 		hk = "hint_start"
 	if Game.night <= 2 or not _hints_seen.has(hk):
@@ -856,6 +883,13 @@ func _process(dt: float) -> void:
 		var add := field.host_spawn(dt)
 		if add.size() > 0:
 			Net.to_all("snail_add", add)
+		_far_t += dt
+		if _far_t > 1.5:
+			_far_t = 0.0
+			var lone := field.host_left_behind()
+			if not lone.is_empty():
+				Net.to_all("snail_far", lone)
+			_beasts_left_behind(pos)
 		var sh := shrooms.host_regrow(t)
 		if sh.size() > 0:
 			Net.to_all("shroom_add", sh)
@@ -1038,7 +1072,7 @@ func _host_end_night() -> void:
 		"date": date, "price": price, "kg": stats.kg, "pay": stats.pay,
 		"late_cut": stats.late_cut, "clean": clean, "goal_pay": goal_pay, "total": total,
 		"squashed": stats.squashed, "goal": night.goal, "goal_done": goal_done, "season_end": season_end,
-		"season_kg": Game.season_kg, "map": world.map_id, "found": found_list, "home": home,
+		"season_kg": Game.season_kg, "map": _place, "found": found_list, "home": home,
 		"titles": _night_titles(),
 	}
 	if season_end:
@@ -1126,20 +1160,14 @@ func _make_hog(p: Vector3) -> void:
 func _hedgehog(dt: float, pickers: Array) -> void:
 	if Net.is_host() and running and hog == null and _hog_at >= 0.0 and t >= _hog_at and world.hog_ok and not tut.holds_back_trouble():
 		# out of the hedge somewhere nobody is standing
-		var best := world.spawn
 		var rng := RandomNumberGenerator.new()
 		rng.seed = int(t * 1000.0)
-		for i in 24:
-			var c := world.snail_spot(rng)
-			var ok := true
-			for p in pickers:
-				if (p as Vector3).distance_to(c) < 11.0:
-					ok = false
-			best = c
-			if ok:
-				break
-		_make_hog(best)
-		Net.to_all("hog_in", [best.x, best.z])
+		var best := world.beast_spot(rng, pickers, 11.0)
+		if best == Vector3.INF:
+			_hog_at = t + 5.0
+		else:
+			_make_hog(best)
+			Net.to_all("hog_in", [best.x, best.z])
 	if hog == null:
 		return
 	if Net.is_host():
@@ -1174,6 +1202,7 @@ func _clear_deer() -> void:
 		(n as Node).queue_free()
 	_dropped.clear()
 	_lost.clear()
+	_stray.clear()
 	player.set_lost(false)
 	for rp in remotes.values():
 		(rp as RemotePlayer).set_lost(false)
@@ -1196,6 +1225,22 @@ func _picker_pos(id: int) -> Vector3:
 func _near_van(p: Vector3) -> bool:
 	return Vector2(p.x - world.scale_pos.x, p.z - world.scale_pos.z).length() < 7.0
 
+## Host, in the wide valley: an animal everybody has walked away from turns up near them again later.
+func _beasts_left_behind(pickers: Array) -> void:
+	if world.snail_reach <= 0.0:
+		return
+	var alone := func(p: Vector3) -> bool:
+		for q in pickers:
+			if (q as Vector3).distance_to(p) < 75.0:
+				return false
+		return true
+	if hog and alone.call(hog.position):
+		_hog_at = t + randf_range(15.0, 40.0)
+		Net.to_all("beast_gone", "hog")
+	if deer and deer.carry == 0 and alone.call(deer.position):
+		_deer_at = t + randf_range(15.0, 40.0)
+		Net.to_all("beast_gone", "deer")
+
 ## Host: what the deer can tell about each picker.
 func _deer_view() -> Dictionary:
 	var me := Net.me()
@@ -1216,30 +1261,22 @@ func _deer_step(dt: float, pickers: Array) -> void:
 	# walking up to your own dropped bucket picks it up again
 	_fetch_t -= dt
 	var mine: Node3D = _dropped.get(Net.me())
-	player.lost_at = mine.global_position if mine and player.bucket_lost else Vector3.INF
-	if mine and player.bucket_lost and _fetch_t <= 0.0 and player.slip_t < 0.0:
+	player.lost_at = mine.global_position if mine else Vector3.INF
+	if mine and _fetch_t <= 0.0 and player.slip_t < 0.0:
 		if Vector2(player.position.x - mine.position.x, player.position.z - mine.position.z).length() < 1.5:
-			_fetch_t = 1.0
+			_fetch_t = 1.0 if player.bucket_lost else 5.0
 			Net.to_host("deer_fetch")
 	if Net.is_host() and running and deer == null and _deer_at >= 0.0 and t >= _deer_at and world.deer_ok and not tut.holds_back_trouble():
 		# out of the wood somewhere well away from everyone
 		var rng := RandomNumberGenerator.new()
 		rng.seed = int(t * 1000.0) + 77
-		var best := world.spawn
-		var best_d := -1.0
-		for i in 30:
-			var c := world.snail_spot(rng)
-			var dmin := INF
-			for p in pickers:
-				dmin = minf(dmin, (p as Vector3).distance_to(c))
-			if dmin > best_d:
-				best_d = dmin
-				best = c
-			if dmin > 22.0:
-				break
+		var best := world.beast_spot(rng, pickers, 22.0)
 		var buck := rng.randf() < 0.45
-		_make_deer(best, buck)
-		Net.to_all("deer_in", [best.x, best.z, buck])
+		if best == Vector3.INF:
+			_deer_at = t + 5.0
+		else:
+			_make_deer(best, buck)
+			Net.to_all("deer_in", [best.x, best.z, buck])
 	if deer == null:
 		return
 	if Net.is_host():
@@ -1291,6 +1328,8 @@ func _host_deer_event(ev: Dictionary) -> void:
 		var spill := []
 		for i in n2:
 			spill.append(b.pop_back())
+		b.append_array(_stray.get(from, []))      # what still lay in the one before
+		_stray.erase(from)
 		_lost[from] = b
 		buckets[from] = []
 		if not spill.is_empty():
@@ -1344,6 +1383,53 @@ func _deer_dropped(who: int, p: Vector3) -> void:
 		ui.notify("deer", Game.t("n_drop_t"), Game.t("n_drop_me") % dist)
 	elif remotes.has(who):
 		ui.notify("deer", Game.t("n_drop_t"), Game.t("n_drop") % Net.player_name(who))
+
+## Host: the buyer lends somebody robbed of their bucket another one. What was in the old one is still
+## out there with it, and can be poured over when they find it.
+func _host_spare(from: int) -> void:
+	if mode != Mode.PLAY or not _lost.has(from):
+		return
+	_stray[from] = _lost[from]
+	_lost.erase(from)
+	buckets[from] = []
+	_tal(from, "spare")
+	Net.to_peer(from, "bucket", [])
+	Net.to_all("spare", from)
+
+func _spare_given(who: int) -> void:
+	buyer.lend()
+	buyer.say(Game.t("q_spare_%d" % randi_range(1, 3)))
+	if who == Net.me():
+		player.set_lost(false)
+		Game.play("clink", -3.0, 1.1)
+		ui.notify("bucket", Game.t("n_spare_t"), Game.t("n_spare_me"))
+	elif remotes.has(who):
+		(remotes[who] as RemotePlayer).set_lost(false)
+		ui.notify("bucket", Game.t("n_spare_t"), Game.t("n_spare") % Net.player_name(who))
+
+## Host: somebody with a spare bucket found the old one: over with the snails, as many as fit.
+func _host_pour(from: int) -> void:
+	var b: Array = buckets.get(from, [])
+	var rest: Array = _stray[from]
+	var kg := 0.0
+	for e in b:
+		kg += Snail.weight_g(float(e[0]), int(e[1])) / 1000.0
+	var n := 0
+	while not rest.is_empty():
+		var w := Snail.weight_g(float(rest[-1][0]), int(rest[-1][1])) / 1000.0
+		if kg + w > Gear.capacity() + 0.001:
+			break
+		kg += w
+		b.append(rest.pop_back())
+		n += 1
+	buckets[from] = b
+	Net.to_peer(from, "bucket", b)
+	if rest.is_empty():
+		_stray.erase(from)
+		_tal(from, "fetch")
+		Net.to_all("deer_back", from)
+	else:
+		Net.to_peer(from, "poured", n)
 
 func _deer_back(who: int) -> void:
 	if _dropped.has(who):
@@ -1531,6 +1617,8 @@ func _on_player(kind: String, data: Variant) -> void:
 		"slip":
 			Net.to_host("slip", data)
 			Game.bump("slips")
+		"spare":
+			Net.to_host("want_spare")
 		"no_bucket":
 			_show_hint("hint_deer", 6.0, true)
 			Game.play("click", -8.0, 0.7)
@@ -1567,6 +1655,10 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 				for d in data:
 					if typeof(d) == TYPE_DICTIONARY:
 						shrooms.add(d)
+		"snail_far":
+			if typeof(data) == TYPE_ARRAY:
+				for id in data:
+					field.remove(int(id))
 		"snail_fix":
 			if not host and typeof(data) == TYPE_PACKED_FLOAT32_ARRAY:
 				field.apply_corrections(data)
@@ -1612,6 +1704,7 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 			if host:
 				buckets.erase(from)
 				_lost.erase(from)
+				_stray.erase(from)
 				for s in field.snails.values():
 					var sn := s as Snail
 					if sn.state == Snail.State.HELD and sn.holder == from:
@@ -1680,6 +1773,13 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 					player.begin_inspect(s.data())
 				elif player.candidate == s:
 					player.candidate = null
+		"beast_gone":
+			if String(data) == "hog" and hog:
+				hog.queue_free()
+				hog = null
+			elif String(data) == "deer" and deer:
+				deer.queue_free()
+				deer = null
 		"hog_in":
 			if not host and hog == null and typeof(data) == TYPE_ARRAY:
 				_make_hog(Vector3(float(data[0]), 0, float(data[1])))
@@ -1706,8 +1806,17 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 		"deer_drop":
 			if typeof(data) == TYPE_ARRAY:
 				_deer_dropped(int(data[0]), Vector3(float(data[1]), 0, float(data[2])))
+		"spare":
+			_spare_given(int(data))
+		"want_spare":
+			if host:
+				_host_spare(from)
+		"poured":
+			ui.notify("bucket", Game.t("n_back_t"), Game.t("n_poured") % int(data))
 		"deer_fetch":
-			if host and _lost.has(from) and _dropped.has(from) and mode == Mode.PLAY:
+			if host and _stray.has(from) and _dropped.has(from) and mode == Mode.PLAY:
+				_host_pour(from)
+			elif host and _lost.has(from) and _dropped.has(from) and mode == Mode.PLAY:
 				var lb: Array = _lost[from]
 				_lost.erase(from)
 				lb.append_array(buckets.get(from, []))
@@ -2286,6 +2395,8 @@ func _test_hooks() -> void:
 		if _args.walk == "sprint":
 			Input.action_press("sprint")
 		player.yaw += sin(_real_t * 1.3) * get_process_delta_time() * 0.9
+	if _args.has("goto") and (mode == Mode.PLAY or (mode == Mode.LOBBY and _roam)):
+		_goto_step()
 	if _args.has("dbg_snails") and mode == Mode.PLAY and _frames % 120 == 0:
 		var p := player.global_position
 		var lamp := 0
@@ -2351,6 +2462,42 @@ func _test_hooks() -> void:
 		if _args.has("walk") and player:
 			print("[walk] at ", player.position.snapped(Vector3(0.01, 0.01, 0.01)), " deep ", snappedf(player.deep, 0.01))
 		get_tree().quit()
+
+## Test: --goto=x,z;x,z;... walks there on foot, through gates and round corners, and says how it went.
+## (--run to hurry; --goto_every=N frames between reports)
+var _goto_at := -1
+var _goto_stuck := 0
+var _goto_from := Vector3.ZERO
+func _goto_step() -> void:
+	var pts := String(_args.goto).split(";", false)
+	if _goto_at < 0:
+		_goto_at = 0
+		_goto_from = player.position
+		print("[goto] from ", player.position.snapped(Vector3(0.01, 0.01, 0.01)))
+	if _goto_at >= pts.size():
+		return
+	var q := pts[_goto_at].split(",")
+	var to := Vector2(float(q[0]) - player.position.x, float(q[1]) - player.position.z)
+	if to.length() < 0.35:
+		print("[goto] at %s after %.1f s  y %.2f  ground %.2f" % [pts[_goto_at], t if mode == Mode.PLAY else _real_t, player.position.y, world.ground_y(player.position.x, player.position.z)])
+		_goto_at += 1
+		if _goto_at >= pts.size():
+			Input.action_release("move_forward")
+			print("[goto] done")
+			get_tree().quit()
+		return
+	player.yaw = lerp_angle(player.yaw, atan2(-to.x, -to.y), 0.15)
+	Input.action_press("move_forward")
+	if _args.has("run"):
+		Input.action_press("sprint")
+	if _frames % int(_args.get("goto_every", "120")) == 0:
+		var moved := player.position.distance_to(_goto_from)
+		_goto_from = player.position
+		print("[goto] %s y %.2f %s moved %.2f  snails %d r8 %d want %d  %s%s" % [player.position.snapped(Vector3(0.01, 0.01, 0.01)), player.position.y - world.ground_y(player.position.x, player.position.z), player.surface,
+			moved, field.snails.size(), field.count_near(player.position, 8.0), field.target_count() if mode == Mode.PLAY else 0, player.prompt, "  STUCK" if moved < 0.4 else ""])
+		_goto_stuck = _goto_stuck + 1 if moved < 0.4 else 0
+		if _goto_stuck >= 4:
+			get_tree().quit()
 
 ## Test: visit several poses (--tour=x,z,yaw,pitch;x,z,yaw,pitch;...) and save a shot of each.
 ## With --nan, an overlay paints every NaN or infinite pixel magenta and the shots are counted.
@@ -2653,6 +2800,22 @@ func _autoplay() -> void:
 		_ap_moved = true
 		var ap := String(_args.ap_at).split(",")
 		player.spawn_at(Vector3(float(ap[0]), 0, float(ap[1])), 0.0)
+	if _args.has("ap_spare") and player.lost_at != Vector3.INF:
+		# test: another bucket from the buyer first, some snails into it, then over to the old one
+		if player.bucket_lost:
+			player.spawn_at(world.scale_pos + Vector3(0.9, 0, 0.9), 0.0)
+			player.near_van = true
+			print("[spare] at the van: ", player.prompt)
+			var e := InputEventAction.new()
+			e.action = "interact"
+			e.pressed = true
+			Input.parse_input_event(e)
+			get_tree().create_timer(0.2).timeout.connect(func(): Input.action_release("interact"))
+			return
+		elif player.bucket.size() >= 2 and not player.inspecting():
+			print("[spare] %d in the spare one, over to the old one with %d" % [player.bucket.size(), (_stray.get(Net.me(), []) as Array).size()])
+			player.spawn_at(player.lost_at + Vector3(0.6, 0, 0), 0.0)
+			return
 	if player.bucket_lost:
 		# test: walk (well, hop) over to the dropped bucket once the deer has let go of it
 		if player.lost_at != Vector3.INF:

@@ -50,6 +50,7 @@ var _step_acc := 0.0
 var _step_side := 1.0
 var _bob := 0.0
 var _eye := EYE
+var _rise := 0.0                       # how far the eyes are still behind a step up (-) or down (+)
 var _sens := 0.0022
 var _wave_cd := 0.0
 var _hint_t := 0.0
@@ -136,6 +137,7 @@ func spawn_at(p: Vector3, facing: float) -> void:
 	pitch = -0.1
 	rotation.y = yaw
 	velocity = Vector3.ZERO
+	_rise = 0.0
 
 func capacity() -> float:
 	return Gear.capacity()
@@ -197,7 +199,7 @@ func _process(dt: float) -> void:
 	_eye = move_toward(_eye, (EYE_CROUCH if crouching else EYE) - 0.05 * deep, dt * 2.2)
 	_bob += dt * moving * (11.0 if sprinting else 8.0) * (0.7 if crouching else 1.0)
 	var bk := 1.0 if Game.settings.bob else 0.0
-	camera.position = Vector3(sin(_bob * 0.5) * 0.012 * moving * bk, _eye + absf(sin(_bob)) * 0.028 * moving * bk, 0)
+	camera.position = Vector3(sin(_bob * 0.5) * 0.012 * moving * bk, _eye + _rise + absf(sin(_bob)) * 0.028 * moving * bk, 0)
 	camera.rotation = Vector3(pitch, 0, sin(_bob * 0.5) * 0.004 * moving * bk)
 	if slip_t >= 0.0:
 		# feet out front, down on our back looking at the rain, then up again
@@ -255,7 +257,11 @@ func _actions() -> void:
 		return
 	if Input.is_action_just_pressed("interact"):
 		if near_van:
-			if bucket.size() > 0:
+			if bucket_lost:
+				if _wave_cd <= 0.0:
+					_wave_cd = 1.0
+					said.emit("spare", null)
+			elif bucket.size() > 0:
 				said.emit("sell", null)
 			elif _wave_cd <= 0.0:
 				_wave_cd = 2.5
@@ -334,6 +340,8 @@ func _physics_process(dt: float) -> void:
 		speed *= lerpf(Game.MUD_SLOW[Game.lv.boots], hold, deep)
 	elif surface == "mud":
 		speed *= Game.MUD_SLOW[Game.lv.boots]
+	elif surface == "dirt":
+		speed *= lerpf(1.0, Game.MUD_SLOW[Game.lv.boots], 0.2)
 	wade = world.water_depth(position.x, position.z) if world.floor_y(position.x, position.z) <= world.ground_y(position.x, position.z) + 0.01 else 0.0
 	if wade > 0.03:
 		speed *= lerpf(0.85, 0.5, clampf(wade / 0.4, 0.0, 1.0))
@@ -358,6 +366,11 @@ func _physics_process(dt: float) -> void:
 	move_and_slide()
 	var gy := world.floor_y(position.x, position.z)
 	position.y = gy - 0.07 * deep          # boots sink in
+	# a stair or the edge of the planks is taken by the legs: the eyes follow evenly
+	var up := position.y - before.y
+	if absf(up) > 0.05:
+		_rise = clampf(_rise - up, -1.2, 1.2)
+	_rise = move_toward(_rise, 0.0, dt * (0.5 + 5.0 * absf(_rise)))
 	var moved := Vector2(position.x - before.x, position.z - before.z).length()
 	moving = clampf(moved / dt / 3.5, 0.0, 1.4)
 	_steps(moved)
@@ -376,9 +389,13 @@ func _steps(moved: float) -> void:
 	var snd := "step_grass%d" % (randi() % 4 + 1)
 	if surface == "mud" or deep > 0.2 or wade > 0.03:
 		snd = "step_mud%d" % (randi() % 3 + 1)
-	elif world.floor_y(position.x, position.z) > world.ground_y(position.x, position.z) + 0.05:
-		snd = "step_grass%d" % (randi() % 4 + 1)    # planks
-	var pitch := randf_range(0.9, 1.1) * (0.85 if surface == "road" else 1.0)
+	elif surface == "wood" or world.floor_y(position.x, position.z) > world.ground_y(position.x, position.z) + 0.05:
+		snd = ("step_road%d" if surface == "road" else "step_wood%d") % (randi() % 4 + 1)
+	elif surface == "road" or surface == "dirt":
+		snd = "step_road%d" % (randi() % 4 + 1)
+	elif surface == "leaves":
+		snd = "step_leaf%d" % (randi() % 4 + 1)
+	var pitch := randf_range(0.9, 1.1)
 	if wade > 0.03:
 		vol += 2.0
 		pitch *= 1.15
@@ -419,6 +436,8 @@ func _update_look() -> void:
 	use_target = world.interactable(from, dir) if enabled and not inspecting() else {}
 	if inspecting():
 		prompt = Game.t("inspect_keys")
+	elif near_van and bucket_lost:
+		prompt = Game.t("prompt_spare")
 	elif near_van:
 		prompt = Game.t("prompt_sell") % Game.fmt_kg(bucket_kg) if bucket.size() > 0 else Game.t("prompt_sell_empty")
 	elif bucket_lost and (candidate or lost_at == Vector3.INF):

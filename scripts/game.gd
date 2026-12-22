@@ -8,6 +8,7 @@ signal xp_changed
 signal level_up(level: int)
 signal gear_changed
 signal base_changed
+signal place_changed               # the red pin was moved on the map
 signal award(id: String)
 signal chapter_done(ch: int)          # a page of grandad's notebook was finished (its index)
 
@@ -15,6 +16,7 @@ const SAVE_PATH := "user://save.json"
 const SETTINGS_PATH := "user://settings.json"
 
 const ROUND_LEN := 300.0              # real seconds of one outing
+const WALK_LEN := 130.0               # and more in the valley, where the way there and back is walked
 const CLOCK_START := 20.0             # 20:00 golden dusk ...
 const CLOCK_END := 25.0               # ... to 01:00
 const GIANT_MM := 40.0
@@ -518,6 +520,15 @@ const TXT := {
 	"n_spot": ["%s rávilágított a szarvasra. Elinalt.", "%s caught the deer in the lamp. It's off."],
 	"hint_deer": ["Nincs vödröd – a szarvas vitte el! Ha elejti, a képernyőn látod, hol van.", "No bucket – the deer took it! Once it drops it, the screen shows where."],
 	"prompt_lost": ["Nincs vödröd!", "No bucket!"],
+	"prompt_spare": ["Másik vödör kérése: [{interact}]", "Ask for another bucket: [{interact}]"],
+	"n_spare_t": ["Van másik vödör!", "There's a spare!"],
+	"n_spare_me": ["A régiben maradt csigákat még megtalálhatod, és átöntheted ebbe.", "You can still find the snails left in the old one and tip them into this."],
+	"n_spare": ["%s másik vödröt kapott a felvásárlótól.", "%s got a spare bucket from the buyer."],
+	"n_poured": ["%d csigát öntöttél át, több nem fér bele. Add le, és gyere vissza a többiért!", "You tipped %d snails over; no more will fit. Sell them and come back for the rest!"],
+	"q_spare_1": ["Megint a szarvas? Vidd ezt, de vissza is kérem!", "The deer again? Take this one, but I want it back!"],
+	"q_spare_2": ["Lassan annak a szarvasnak több vödre lesz, mint nekem.", "That deer will soon own more buckets than I do."],
+	"q_spare_3": ["Pont ezért hordok magammal hármat.", "This is exactly why I carry three."],
+	"sign_spare": ["KÖLCSÖNVÖDÖR\nszarvas esetére", "LOAN BUCKETS\nin case of deer"],
 	"your_bucket": ["Vödröd", "Your bucket"],
 	"prompt_rake": ["[{interact}] Gereblyézés", "[{interact}] Rake them in"],
 	"n_rake_t": ["Gereblye", "Rake"],
@@ -715,7 +726,9 @@ func _ready() -> void:
 	_story_live = true
 	var names := ["step_grass1", "step_grass2", "step_grass3", "step_grass4", "step_mud1", "step_mud2", "step_mud3",
 		"crunch", "pick", "plop", "clink", "slide", "click", "coin", "chime", "scale", "thunder", "owl", "switch",
-		"rain_loop", "frogs_loop", "crickets_loop", "hog_sniff", "hog_huff", "hog_munch", "deer_twig", "deer_bark", "deer_thud", "drip1", "drip2", "drip3", "pop", "sizzle", "hammer", "drill", "tarp", "horn"]
+		"rain_loop", "frogs_loop", "crickets_loop", "hog_sniff", "hog_huff", "hog_munch", "deer_twig", "deer_bark", "deer_thud", "drip1", "drip2", "drip3", "pop", "sizzle", "hammer", "drill", "tarp", "horn",
+		"step_road1", "step_road2", "step_road3", "step_road4", "step_wood1", "step_wood2", "step_wood3", "step_wood4", "step_leaf1", "step_leaf2", "step_leaf3", "step_leaf4",
+		"bell", "heron", "zap", "locked", "gate", "paper_open", "paper_shut", "dog1", "dog2", "watering", "stew_loop"]
 	for n in names:
 		var path := "res://assets/sounds/%s.wav" % n
 		if not ResourceLoader.exists(path):
@@ -1048,6 +1061,7 @@ func apply_buy(id: String, by_host := true) -> bool:
 				return false
 			map = parts[1]
 			save_game()
+			place_changed.emit()
 			return true
 		"map":
 			var mc: int = Maps.COST.get(parts[1], -1)
@@ -1056,7 +1070,9 @@ func apply_buy(id: String, by_host := true) -> bool:
 			money -= mc
 			maps.append(parts[1])
 			map = parts[1]
-			return _spent()
+			_spent()
+			place_changed.emit()
+			return true
 		"garden":
 			var gc := garden_cost(parts[1])
 			if gc < 0 or money < gc:
@@ -1114,6 +1130,7 @@ func apply_buy(id: String, by_host := true) -> bool:
 func _spent() -> bool:
 	check_story()
 	money_changed.emit(money)
+	base_changed.emit()          # what was bought shows up in the yard and in the village at once
 	save_game()
 	return true
 
@@ -1196,8 +1213,8 @@ func home_night(found: Array, seed_v: int) -> Dictionary:
 	money_changed.emit(money)
 	return out
 
-func round_length() -> float:
-	return ROUND_LEN + COAT[lv.coat]
+func round_length(on_foot := false) -> float:
+	return ROUND_LEN + COAT[lv.coat] + (WALK_LEN if on_foot else 0.0)
 
 func has_save() -> bool:
 	return night > 1 or season > 1 or total_kg > 0.0

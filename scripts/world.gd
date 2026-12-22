@@ -29,6 +29,11 @@ var spawn := SPAWN
 var van_pos := VAN_POS
 var scale_pos := SCALE_POS
 var car_pos := VAN_POS + Vector3(-7.2, 0, 0.1)   # the team's own car, parked behind the van
+var stall_yaw := 0.0               # how the buyer's pitch is turned: his table is on its -z side
+var place_id := ""                 # tonight's place, where one world holds several (see set_place)
+var night_on := false              # a night is running: the things of the yard are left alone
+var snail_reach := 0.0             # a wide world only has snails this near the pickers (0: everywhere)
+var shroom_n := 14                 # how many mushrooms are up when the night begins
 var field_back := DITCH_Z          # snails stay on the near side of this line (the road is beyond it)
 var buyer_style := "van"           # "van": the buyer's van on the road; "cellar": at the foot of the stairs
 var hog_ok := true                 # the hedgehog comes out here
@@ -225,6 +230,8 @@ func interactable(from: Vector3, dir: Vector3) -> Dictionary:
 	var best := {}
 	var best_d := 3.0
 	for it in interactables:
+		if night_on and it.has("tab"):
+			continue
 		var p: Vector3 = it.pos
 		var d := from.distance_to(p)
 		if d > best_d:
@@ -234,6 +241,44 @@ func interactable(from: Vector3, dir: Vector3) -> Dictionary:
 			continue
 		best = it
 		best_d = d
+	return best
+
+## The buyer comes to where the red pin is on the map. True if his pitch has to be set up again.
+func set_place(_id: String) -> bool:
+	return false
+
+## A spot of the buyer's pitch, measured from the middle of his table.
+func stall(x: float, z: float) -> Vector3:
+	var p := scale_pos + Vector3(x, 0, z).rotated(Vector3.UP, stall_yaw)
+	p.y = ground_y(p.x, p.z)
+	return p
+
+## The share of the usual snails that come out round here.
+func snail_k_at(_p: Vector3) -> float:
+	return snail_k
+
+## The rare ones that live round here.
+func rare_at(_p: Vector3) -> Array:
+	return rare
+
+## Shallow water for a snail that lives in it (INF: there is none about).
+func water_spot(r: RandomNumberGenerator, _near: Vector3) -> Vector3:
+	return water_snail_spot(r)
+
+## Where the hedgehog or the deer comes out: well away from everyone (INF: not now).
+func beast_spot(r: RandomNumberGenerator, pickers: Array, away: float) -> Vector3:
+	var best := Vector3.INF
+	var best_d := -1.0
+	for i in 30:
+		var c := snail_spot(r)
+		var d := INF
+		for p in pickers:
+			d = minf(d, (p as Vector3).distance_to(c))
+		if d > best_d:
+			best_d = d
+			best = c
+		if d > away:
+			break
 	return best
 
 ## A thing got used (every machine runs this when the host says so).
@@ -400,7 +445,8 @@ func ground_normal(x: float, z: float) -> Vector3:
 	var hz := ground_y(x, z + e) - ground_y(x, z - e)
 	return Vector3(-hx, 2.0 * e, -hz).normalized()
 
-## "mud", "road", "leaves" or "grass", for footsteps and speed.
+## "mud", "road", "leaves" or "grass", for footsteps and speed (in the valley also "dirt": a cart road
+## trodden hard, and "wood": planks).
 func surface(x: float, z: float) -> String:
 	var m := surface_mix(x, z)
 	if m[3] > 0.6:

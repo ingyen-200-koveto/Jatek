@@ -3115,12 +3115,17 @@ func _update_van_mark(player: Player) -> void:
 	var p := player.world.scale_pos + Vector3(0, 2.2, 0)
 	p.y += player.world.ground_y(p.x, p.z)
 	var dist := player.global_position.distance_to(p)
-	if dist < 9.0 or cam.is_position_behind(p):
+	if dist < 9.0:
 		van_mark.visible = false
 		return
 	van_mark.visible = true
 	var vp := get_viewport().get_visible_rect().size
-	var sp := cam.unproject_position(p)
+	var sp: Vector2
+	if cam.is_position_behind(p):
+		# behind us: at the bottom edge, on the side it lies
+		sp = Vector2(vp.x * (0.80 if (p - cam.global_position).dot(cam.global_basis.x) > 0.0 else 0.20), vp.y)
+	else:
+		sp = cam.unproject_position(p)
 	var k := root.size.x / vp.x if vp.x > 0 else 1.0
 	van_lbl.text = "%s  %d m" % [Game.t("van"), int(dist)]
 	var c := van_mark.get_child(0) as Control
@@ -3129,7 +3134,7 @@ func _update_van_mark(player: Player) -> void:
 
 ## The bucket the deer dropped: a mark on screen over it, or at the edge pointing the way.
 func _update_lost_mark(player: Player) -> void:
-	if cam == null or not player.bucket_lost or player.lost_at == Vector3.INF:
+	if cam == null or player.lost_at == Vector3.INF:
 		lost_mark.visible = false
 		return
 	var p := player.lost_at + Vector3(0, 0.6, 0)

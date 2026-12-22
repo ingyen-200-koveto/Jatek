@@ -574,5 +574,14 @@
 "sign_kut": "Ziehbrunnen",
 "sign_vad": "WILDZAUN\nZutritt nur mit Erlaubnis!",
 "sign_nev": "CSIGAHÁZA",
-"sign_lakos": "37 Einw.  ·  Schnecken: unzählbar"
+"sign_lakos": "37 Einw.  ·  Schnecken: unzählbar",
+"prompt_spare": "Um einen anderen Eimer bitten: [{interact}]",
+"n_spare_t": "Ein Ersatzeimer!",
+"n_spare_me": "Die Schnecken im alten Eimer kannst du noch finden und umfüllen.",
+"n_spare": "%s hat vom Käufer einen Ersatzeimer bekommen.",
+"n_poured": "%d Schnecken umgefüllt, mehr passt nicht. Verkauf sie und hol den Rest!",
+"q_spare_1": "Schon wieder das Reh? Nimm den, aber den will ich zurück!",
+"q_spare_2": "Bald hat dieses Reh mehr Eimer als ich.",
+"q_spare_3": "Genau darum hab ich immer drei dabei.",
+"sign_spare": "LEIHEIMER\nfalls das Reh kommt"
 }

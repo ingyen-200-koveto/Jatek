@@ -41,8 +41,20 @@ var rush := 0.0
 
 func target_count() -> int:
 	var dark := 0.55 + 0.45 * clampf(_time_k * 2.0, 0.0, 1.0)
-	var n := (130.0 + 260.0 * _rain) * dark * (0.8 + 0.2 * _players) * gear_k * world.snail_k * (1.0 + 0.7 * rush)
-	return mini(MAX_SNAILS, int(n))
+	var n := (130.0 + 260.0 * _rain) * dark * gear_k * (1.0 + 0.7 * rush)
+	if world.snail_reach <= 0.0:
+		return mini(MAX_SNAILS, int(n * (0.8 + 0.2 * _players) * world.snail_k))
+	# a crowd of their own for every group of pickers
+	var groups := 0.0
+	var k := 0.0
+	for i in near.size():
+		var together := 1
+		for j in near.size():
+			if i != j and (near[i] as Vector3).distance_to(near[j]) < world.snail_reach * 0.8:
+				together += 1
+		groups += 1.0 / together
+		k += world.snail_k_at(near[i]) / together
+	return mini(MAX_SNAILS, int(n * k * (0.8 + 0.2 * _players / maxf(groups, 1.0))))
 
 func set_conditions(rain: float, players: int, time_k: float) -> void:
 	_rain = rain
@@ -50,7 +62,9 @@ func set_conditions(rain: float, players: int, time_k: float) -> void:
 	_time_k = time_k
 
 ## Host: a new snail somewhere it likes. Returns its data for everyone.
-func make_snail() -> Dictionary:
+func make_snail(at := Vector3.INF) -> Dictionary:
+	if at == Vector3.INF:
+		at = _where()
 	var grove := rng.randf() < GROVE_SHARE
 	var sp: int = Snail.Species.GROVE if grove else Snail.Species.ROMAN
 	var mm: float
@@ -59,8 +73,13 @@ func make_snail() -> Dictionary:
 	else:
 		mm = clampf(rng.randfn(31.0, 5.0), 18.0, 47.0)
 	# now and then one that a collector would pay for
-	for r in world.rare:
+	for r in world.rare_at(at):
 		if rng.randf() < float(r[1]):
+			if Snail.lives_in_water(int(r[0])):
+				var wet := world.water_spot(rng, at)
+				if wet == Vector3.INF:
+					continue
+				at = wet
 			sp = int(r[0])
 			var rr: Array = Snail.RARE[sp]
 			mm = rng.randf_range(float(rr[3]), float(rr[4]))
@@ -69,7 +88,7 @@ func make_snail() -> Dictionary:
 		"id": _next_id, "mm": snappedf(mm, 0.1), "sp": sp,
 		"seed": snappedf(rng.randf() * 100.0, 0.001), "speed": snappedf(rng.randf_range(0.012, 0.02), 0.0001),
 		"born": snappedf(time, 0.01), "yaw": snappedf(rng.randf() * TAU, 0.001),
-		"pos": world.water_snail_spot(rng) if Snail.lives_in_water(sp) else _where(),
+		"pos": at,
 	}
 	_next_id += 1
 	return d
@@ -78,22 +97,48 @@ func make_snail() -> Dictionary:
 func spill(entries: Array, c: Vector3) -> Array:
 	var out := []
 	for e in entries:
-		var d := make_snail()
+		var d := make_snail(world.snail_spot_near(rng, c, 0.35, 1.4))
 		d["mm"] = float(e[0])
 		d["sp"] = int(e[1])
-		d["pos"] = world.snail_spot_near(rng, c, 0.35, 1.4)
 		out.append(d)
 	return out
 
 func _where() -> Vector3:
+	if world.snail_reach > 0.0 and near.size() > 0:
+		var i := rng.randi() % near.size()
+		var fwd: Vector3 = near_fwd[i] if i < near_fwd.size() else Vector3.ZERO
+		# far enough not to be seen coming, or close by but behind their back
+		if rng.randf() < 0.6:
+			return world.snail_spot_near(rng, near[i], 17.0, world.snail_reach)
+		return world.snail_spot_near(rng, near[i], 4.0, 20.0, fwd, 0.45)
 	if near.size() > 0 and rng.randf() < 0.45:
 		return world.snail_spot_near(rng, near[rng.randi() % near.size()], 5.0, 22.0)
 	return world.snail_spot(rng)
 
 ## Host: how many crawling snails each picker should have within LOCAL_R.
-func local_want() -> int:
+func local_want(at := Vector3.INF) -> int:
 	var dark := 0.6 + 0.4 * clampf(_time_k * 2.0, 0.0, 1.0)
-	return int((16.0 + 24.0 * _rain) * dark * gear_k * (1.0 + 0.9 * rush))
+	var here := world.snail_k_at(at) if world.snail_reach > 0.0 and at != Vector3.INF else 1.0
+	return int((16.0 + 24.0 * _rain) * dark * gear_k * (1.0 + 0.9 * rush) * here)
+
+## Host: in a wide world, the ones everybody has walked away from.
+func host_left_behind() -> Array:
+	var out: Array = []
+	if world.snail_reach <= 0.0 or near.is_empty():
+		return out
+	var far := pow(world.snail_reach + 16.0, 2.0)
+	for s in snails.values():
+		var sn := s as Snail
+		if sn.state != Snail.State.CRAWL:
+			continue
+		var lone := true
+		for p in near:
+			if sn.position.distance_squared_to(p) < far:
+				lone = false
+				break
+		if lone:
+			out.append(sn.id)
+	return out
 
 ## Host: the snails to add this frame (an empty array most frames).
 func host_spawn(dt: float, initial := false) -> Array:
@@ -103,7 +148,7 @@ func host_spawn(dt: float, initial := false) -> Array:
 		for i in int(want * 0.7):
 			_push(out, make_snail())
 		for c in near:
-			for i in local_want():
+			for i in local_want(c):
 				_push(out, _make_near(c, 1.5, LOCAL_R))
 		return out
 	# Top up around each picker, out of the lamp's reach so nothing pops in under their nose.
@@ -112,16 +157,18 @@ func host_spawn(dt: float, initial := false) -> Array:
 		_local_acc -= 1.0
 		if snails.size() + out.size() >= MAX_SNAILS:
 			break
-		var lw := local_want()
 		for i in near.size():
 			var c: Vector3 = near[i]
+			var lw := local_want(c)
 			if count_near(c, LOCAL_R) + _count_in(out, c, LOCAL_R) < (lw * 2 if _lured(c) else lw):
 				# anywhere around them except where they are looking, so nothing pops in under the lamp
 				var fwd: Vector3 = near_fwd[i] if i < near_fwd.size() else Vector3.ZERO
 				_push(out, _make_near(c, 1.5, LOCAL_R, fwd, 0.3))
 	if snails.size() + out.size() >= want:
 		return out
-	_spawn_acc += dt * (1.2 + 3.0 * _rain)
+	# walking on into new land, they have to be there before the picker is
+	var lack := 1.0 - (snails.size() + out.size()) / maxf(float(want), 1.0)
+	_spawn_acc += dt * (1.2 + 3.0 * _rain) * (1.0 + (7.0 * lack if world.snail_reach > 0.0 else 0.0))
 	while _spawn_acc >= 1.0 and snails.size() + out.size() < want:
 		_spawn_acc -= 1.0
 		_push(out, make_snail())
@@ -133,14 +180,10 @@ func _push(out: Array, d: Dictionary) -> void:
 	if rng.randf() >= CLUSTER:
 		return
 	for i in rng.randi_range(1, 2):
-		var e := make_snail()
-		e["pos"] = world.snail_spot_beside(rng, d.pos, 0.12, 0.4)
-		out.append(e)
+		out.append(make_snail(world.snail_spot_beside(rng, d.pos, 0.12, 0.4)))
 
 func _make_near(c: Vector3, rmin: float, rmax: float, avoid := Vector3.ZERO, avoid_cos := 2.0) -> Dictionary:
-	var d := make_snail()
-	d["pos"] = world.snail_spot_near(rng, c, rmin, rmax, avoid, avoid_cos)
-	return d
+	return make_snail(world.snail_spot_near(rng, c, rmin, rmax, avoid, avoid_cos))
 
 func _count_in(arr: Array, c: Vector3, r: float) -> int:
 	var n := 0

@@ -198,6 +198,10 @@ HOUSES = {
 PLACES = {"kut": (212, 636), "kazal1": (352, 566), "kazal2": (418, 590), "kazal3": (300, 598), "furgon": (470, 706), "les": (520, 330), "rom": RUIN, "suni": (118, 748),
           "hidfo_d": (831, 490), "hidfo_e": (831, 442), "ter": (832, 672), "kereszt": (668, 742), "kaptarak": (608, 640), "busz": (664, 726)}
 PLACES = {k: P(*v) for k, v in PLACES.items()}
+# where the buyer waits with his van when the pin is on that place: its middle on the drawing and its turn. In its
+# own measures its front is towards +x, the table stands on its -z side and the team's car 7 m behind it. Last:
+# how far the levelled ground reaches along it, from and to
+VANS = {"szel": (470, 706, 0.0, -6.2, 7.8), "erdo": (858, 515, math.pi / 2, -10.0, 3.6), "mocsar": (1042.5, 668.5, -2.584, -10.0, 3.6)}
 
 # the game fence along the wood and the herdsman's electric wire round the marsh; between them they
 # part the valley into three: home with its meadow, the wood with the hill, the marsh
@@ -225,14 +229,14 @@ PICKETS = {
 }
 # what else stands about: middle on the drawing, turn, how much room it needs (metres)
 THINGS = {
-    "lampa": [(944, 730, -0.35, 0.5), (872, 739, -0.6, 0.5), (816, 706, math.pi / 2, 0.5), (850, 640, -math.pi / 2, 0.5), (814, 590, math.pi / 2, 0.5), (848, 530, -math.pi / 2, 0.5), (770, 765, math.pi, 0.5), (690, 744, 0.05, 0.5)],
+    "lampa": [(944, 730, -0.35, 0.5), (872, 739, -0.6, 0.5), (816, 706, math.pi / 2, 0.5), (850, 640, -math.pi / 2, 0.5), (814, 590, math.pi / 2, 0.5), (819, 530, math.pi / 2, 0.5), (770, 765, math.pi, 0.5), (690, 744, 0.05, 0.5)],
     "kerekes": [(808, 644, 0.4, 1.2)],
     "pad": [(853, 704, -math.pi / 2, 0.8), (803, 654.5, math.pi / 2, 0.8)],
     "megallo": [(637, 737, 0.12, 2.0)],
     "utjelzo": [(874, 757, 0.0, 0.5), (846, 424, 0.0, 0.5), (398, 688, 0.0, 0.5), (1098, 640, 0.0, 0.5), (1600, 324, 0.0, 0.5)],
     "madarijeszto": [(690, 838, 0.5, 0.45), (1062, 792, -0.6, 0.45)],
     "kaptar": [(598, 647, 0.45, 0.6), (604, 644, 0.40, 0.6), (610, 641, 0.48, 0.6), (616, 638, 0.42, 0.6), (622, 635, 0.50, 0.6)],
-    "nadkup": [(1062, 655, 0.3, 0.9), (1070, 645, 1.9, 0.9), (1050, 648, 4.0, 0.9), (1290, 700, 2.2, 0.9), (1522, 690, 1.0, 0.9)],
+    "nadkup": [(1046, 626, 0.3, 0.9), (1058, 618, 1.9, 0.9), (1035, 632, 4.0, 0.9), (1290, 700, 2.2, 0.9), (1522, 690, 1.0, 0.9)],
     "leshely": [(1588, 446, math.pi / 2, 2.0)],
     "rakas": [(772, 382, 1.35, 1.9), (648, 366, 0.7, 1.9)],
     "szolopres": [], "nevtabla": [(700, 770, -1.60, 0.8), (1010, 742, 2.02, 0.8)],
@@ -309,12 +313,17 @@ def land():
     k = smooth(10.0, 5.0, np.hypot(X - x, Z - z))
     ruin_y = float(at_grid(H, x, z))
     H = H * (1 - k) + ruin_y * k
-    # the buyer's pull-off
-    x, z = PLACES["furgon"]
-    pad = np.maximum(np.abs(X - x - 0.8) - 7.0, np.abs(Z - z - 0.2) - 2.7)
-    L["pad"] = smooth(1.6, 0.0, pad)
-    y = float(at_grid(H, x, z))
-    H = H * (1 - L["pad"]) + (y + 0.02) * L["pad"]
+    # the buyer's pull-offs
+    L["pad"] = np.zeros(X.shape)
+    for mx, my, a, from_, to in VANS.values():
+        x, z = P(mx, my)
+        c, s = math.cos(a), math.sin(a)
+        dx, dz = X - x, Z - z
+        lx, lz = dx * c - dz * s, dx * s + dz * c
+        pad = smooth(1.6, 0.0, np.maximum(np.abs(lx - (from_ + to) / 2) - (to - from_) / 2, np.abs(lz - 0.2) - 2.7))
+        y = float(at_grid(H, x, z))
+        H = H * (1 - pad) + (y + 0.02) * pad
+        L["pad"] = np.maximum(L["pad"], pad)
 
     # the brook: its own little valley
     bd, blat, bal, bi = brook.grid()
@@ -363,7 +372,7 @@ def land():
         trk[take] = np.stack([lat, al, r.d[i][..., 0], r.d[i][..., 1]], -1)[take]
         road_d = np.minimum(road_d, d)
         # metalled through the village, by the van and on the bridge
-        for (gx, gz), gr in ((P(838, 690), 17.0), (P(832, 620), 9.0), (PLACES["furgon"], 9.0), (P(831, 466), 8.0), (P(*CROSSING), 9.0)):
+        for (gx, gz), gr in ((P(838, 690), 17.0), (P(832, 620), 9.0), (PLACES["furgon"], 9.0), (P(834, 522), 8.0), (P(1046, 694), 8.0), (P(831, 466), 8.0), (P(*CROSSING), 9.0)):
             grav = np.maximum(grav, smooth(gr, gr * 0.72, np.hypot(X - gx, Z - gz)) * smooth(2.7, 1.7, d))
         L.setdefault("prof", {})[name] = prof
     L["road_d"] = road_d
@@ -682,6 +691,10 @@ def plant(L):
     for name, q in (("kut", 3.2), ("kazal1", 2.6), ("kazal2", 2.8), ("kazal3", 2.4), ("furgon", 5.5), ("les", 2.0), ("rom", 5.2), ("kereszt", 1.6), ("kaptarak", 2.6), ("busz", 6.0)):
         room.add(*PLACES[name], q)
     room.add(PLACES["furgon"][0] - 7.2, PLACES["furgon"][1], 3.4)
+    for mx, my, a, from_, to in VANS.values():
+        x, z = P(mx, my)
+        for lx, lz, q in [(t, 0.2, 3.3) for t in np.arange(from_ + 1.2, to, 3.0)] + [(-2.3, -2.2, 2.3)]:
+            room.add(x + math.cos(a) * lx + math.sin(a) * lz, z - math.sin(a) * lx + math.cos(a) * lz, q)
     walk = Line(W(WALK))
     L["walk"] = walk
     for p in walk.p[::4]:
@@ -1240,6 +1253,7 @@ def write(L, preview):
     J = {"x0": X0, "z0": Z0, "nx": NX, "nz": NZ, "step": ST, "size": len(raw), "play": [PLAY[0], PLAY[1], PLAY[2] - PLAY[0], PLAY[3] - PLAY[1]], "water": WATER, "arrays": out, "kinds": kinds,
          "far": {"x0": fx, "z0": fz, "n": fn, "step": fs}, "map": {"mm": 1 / K, "x": MX, "y": MY},
          "places": {k: [round(v[0], 3), round(v[1], 3)] for k, v in PLACES.items()},
+         "vans": {k: [round(P(v[0], v[1])[0], 3), round(P(v[0], v[1])[1], 3), round(v[2], 4)] for k, v in VANS.items()},
          "houses": {k: [round(h["x"], 3), round(h["y"], 3), round(h["z"], 3), round(h["a"], 4), h["hw"], h["hd"]] for k, h in L["houses"].items()},
          "roads": {k: pl(v, 4) for k, v in L["roads"].items()}, "paths": {k: pl(v, 4) for k, v in L["paths"].items()},
          "fences": {k: [[[round(float(a), 3), round(float(b), 3)] for a, b in l] for l in v] for k, v in L["fences"].items()},

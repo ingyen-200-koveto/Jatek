@@ -38,7 +38,7 @@ func _init() -> void:
 	var spot := SpotLight3D.new()
 	spot.position = Vector3(-0.42, 2.02, 0.62)
 	spot.light_color = Color(1.0, 0.80, 0.55)
-	spot.light_energy = 1.25
+	spot.light_energy = 0.42
 	spot.spot_range = 3.4
 	spot.spot_angle = 58.0
 	spot.spot_attenuation = 0.7

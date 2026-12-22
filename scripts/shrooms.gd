@@ -15,7 +15,6 @@ const KINDS := ["eye", "lure", "feather", "rain"]
 const SHARE := [0.26, 0.28, 0.28, 0.18]
 const SECS := {"eye": 45.0, "lure": 35.0, "feather": 60.0, "rain": 40.0}   # eaten at full size
 const RIPE := 0.5              # big enough to eat from here on
-const COUNT := 14
 const SHOW := 1.6              # drawn a bit bigger than life, like the snails, so they read at night
 
 var world: World
@@ -43,7 +42,7 @@ func host_make(seed_v: int) -> Array:
 	_next = 1
 	_regrow.clear()
 	var out: Array = []
-	for i in COUNT:
+	for i in world.shroom_n:
 		out.append(_make(rng.randf_range(0.05, 0.6), out))
 	return out
 

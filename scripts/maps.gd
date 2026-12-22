@@ -1,10 +1,18 @@
 class_name Maps
-## The places a night can be spent, and the team's base. Each place is a World with its own layout.
+## The places a night can be spent, and the team's base. Everything above the ground is one world, the
+## valley of grandad's map; only the cellar under the ruin is a world of its own.
+
+const VALLEY := "volgy"
+static var apart := false            # test runs: the places as the separate worlds they once were (--old)
 
 const LIST := ["szel", "erdo", "mocsar", "pince"]
 ## What it costs to open a place up for the team (-1: it has to be found).
 const COST := {"szel": 0, "erdo": 6000, "mocsar": 14000, "pince": -1}
 const ICON := {"szel": "moon", "erdo": "tree", "mocsar": "rain", "pince": "lamp", "bazis": "people"}
+
+## The world a place is in.
+static func world_id(place: String) -> String:
+	return place if apart or place == "pince" else VALLEY
 
 static func make(id: String) -> World:
 	var w: World

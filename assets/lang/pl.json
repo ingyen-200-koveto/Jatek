@@ -574,5 +574,14 @@
 "sign_kut": "Studnia z żurawiem",
 "sign_vad": "OGRODZENIE LEŚNE\nWstęp tylko za zezwoleniem!",
 "sign_nev": "CSIGAHÁZA",
-"sign_lakos": "37 mieszk.  ·  ślimaków: bez liku"
+"sign_lakos": "37 mieszk.  ·  ślimaków: bez liku",
+"prompt_spare": "Poproś o inne wiadro: [{interact}]",
+"n_spare_t": "Jest zapasowe wiadro!",
+"n_spare_me": "Ślimaki ze starego wiadra możesz jeszcze znaleźć i przesypać do tego.",
+"n_spare": "%s ma od skupującego zapasowe wiadro.",
+"n_poured": "Przesypano %d ślimaków, więcej się nie zmieści. Sprzedaj je i wróć po resztę!",
+"q_spare_1": "Znowu sarna? Weź to, ale oddasz!",
+"q_spare_2": "Niedługo ta sarna będzie miała więcej wiader niż ja.",
+"q_spare_3": "Właśnie dlatego wożę trzy.",
+"sign_spare": "WIADRA NA POŻYCZKĘ\nw razie sarny"
 }

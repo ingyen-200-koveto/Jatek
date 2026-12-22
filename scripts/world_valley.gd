@@ -74,11 +74,11 @@ func _layout() -> void:
 	field_back = 1000.0
 	water_y = -100.0
 	mud_spots = []
-	var f := place("furgon")
-	van_pos = Vector3(f.x, 0, f.y)
-	scale_pos = van_pos + Vector3(-2.3, 0, -2.2)
-	car_pos = van_pos + Vector3(-7.2, 0, 0.1)
 	buyer_style = "van"
+	place_id = ""
+	set_place("szel")
+	snail_reach = 42.0
+	shroom_n = 44
 	hog_ok = true
 	deer_ok = true
 	gate_at = Vector2(-6.3, -10.0)
@@ -98,6 +98,22 @@ func _layout() -> void:
 	_br_d = (pb - pa).normalized()
 	_br_l = pa.distance_to(pb) * 0.5
 	_br_y = Vector2(a[2], b[2])
+
+## The buyer has three places to park: by the meadow, at the bridge and at the marsh gate.
+func set_place(id: String) -> bool:
+	if not (J.vans as Dictionary).has(id):
+		id = "szel"
+	if place_id == id:
+		return false
+	place_id = id
+	var v: Array = J.vans[id]
+	stall_yaw = v[2]
+	van_pos = Vector3(v[0], 0, v[1])
+	scale_pos = van_pos + Vector3(-2.3, 0, -2.2).rotated(Vector3.UP, stall_yaw)
+	car_pos = van_pos + Vector3(-7.2, 0, 0.1).rotated(Vector3.UP, stall_yaw)
+	return true
+
+const PLACE_OF := ["szel", "erdo", "mocsar"]        # the parts of the valley by part_at()
 
 # --- the land ----------------------------------------------------------------------------------
 
@@ -125,6 +141,17 @@ func surface_mix(x: float, z: float) -> Array:
 	if k < 0:
 		return [0.0, 1.0, 0.0, 0.0, 0.0]
 	return [_made[k * 4] / 255.0, _made[k * 4 + 1] / 255.0, _made[k * 4 + 2] / 255.0, _made[k * 4 + 3] / 255.0, _wet[k * 4] / 255.0]
+
+## The cart roads are trodden hard: only their puddles and the soft patches are real mud.
+func surface(x: float, z: float) -> String:
+	if floor_y(x, z) > ground_y(x, z) + 0.05:
+		return "wood" if _on_planks(x, z) else "road"
+	var s := super(x, z)
+	if s == "mud":
+		var k := _at(x, z)
+		if k >= 0 and _wet[k * 4] < 128 and _wet[k * 4 + 1] < 26 and water_depth(x, z) <= 0.02:
+			return "dirt"
+	return s
 
 func deep_mud(x: float, z: float) -> float:
 	var k := _at(x, z)
@@ -368,7 +395,7 @@ func floor_y(x: float, z: float) -> float:
 const STAIR := 0.14                  # how far from its edge you begin to step up on a floor
 
 ## A floor in a building's frame: its middle, half its size, and how high it is there.
-func deck(xf: Transform3D, middle: Vector2, half: Vector2, y: float) -> void:
+func deck(xf: Transform3D, middle: Vector2, half: Vector2, y: float, boards := false) -> void:
 	var c := xf * Vector3(middle.x, y, middle.y)
 	var p := Vector2(c.x, c.z)
 	var r := half.length() + STAIR
@@ -378,7 +405,18 @@ func deck(xf: Transform3D, middle: Vector2, half: Vector2, y: float) -> void:
 			if not _deck_in.has(key):
 				_deck_in[key] = []
 			_deck_in[key].append(_decks.size())
-	_decks.append([p, Vector2(xf.basis.x.x, xf.basis.x.z).normalized(), Vector2(xf.basis.z.x, xf.basis.z.z).normalized(), half, c.y])
+	_decks.append([p, Vector2(xf.basis.x.x, xf.basis.x.z).normalized(), Vector2(xf.basis.z.x, xf.basis.z.z).normalized(), half, c.y, boards])
+
+## Is the floor here planks (the shed, the caravan, the boardwalk, the hide), not stone or brick?
+func _on_planks(x: float, z: float) -> bool:
+	if absf(x) < 14.0 and z > -12.0 or walk_q(x, z).x < WALK_HW:
+		return true
+	for i: int in _deck_in.get(Vector2i(floori(x / 4.0), floori(z / 4.0)), []):
+		var d: Array = _decks[i]
+		var p := Vector2(x, z) - (d[0] as Vector2)
+		if d[5] and maxf(absf(p.dot(d[1])) - (d[3] as Vector2).x, absf(p.dot(d[2])) - (d[3] as Vector2).y) < STAIR:
+			return true
+	return false
 
 ## The top of the stone bridge here (-INF beside it): it rises in the middle.
 func bridge_y(x: float, z: float) -> float:
@@ -620,6 +658,50 @@ func follow(cam_pos: Vector3) -> void:
 
 func snail_ok(x: float, z: float) -> bool:
 	return play.grow(-1.0).has_point(Vector2(x, z)) and not is_solid(x, z) and open_at(x, z)
+
+## They are out where the pin is tonight; elsewhere there are fewer, and in the village hardly any.
+func snail_k_at(p: Vector3) -> float:
+	var z := zone_at(p.x, p.z)
+	var k := (1.0 + 0.10 * z.x + 0.18 * z.y) * lerpf(1.0, 0.16, z.z)
+	return k * (1.0 if PLACE_OF[part_at(p.x, p.z)] == place_id else 0.6)
+
+const RARE_WOOD := [[Snail.Species.ALBINO, 0.0025], [Snail.Species.LEFTY, 0.0018]]
+const RARE_MARSH := [[Snail.Species.POND, 0.006], [Snail.Species.RAMSHORN, 0.004], [Snail.Species.ALBINO, 0.0015]]
+
+func rare_at(p: Vector3) -> Array:
+	var z := zone_at(p.x, p.z)
+	if z.y > 0.45:
+		return RARE_MARSH
+	return RARE_WOOD if z.x > 0.45 else rare
+
+func water_spot(r: RandomNumberGenerator, near: Vector3) -> Vector3:
+	for attempt in 60:
+		var a := r.randf() * TAU
+		var d := r.randf_range(0.5, 14.0)
+		var x := near.x + cos(a) * d
+		var z := near.z + sin(a) * d
+		var deep := water_depth(x, z)
+		if deep > 0.004 and deep < 0.04 and play.has_point(Vector2(x, z)) and not is_solid(x, z):
+			return Vector3(x, ground_y(x, z), z)
+	return Vector3.INF
+
+## Out of the bushes near somebody who is off in the fields, never in the village.
+func beast_spot(r: RandomNumberGenerator, pickers: Array, away: float) -> Vector3:
+	if pickers.is_empty():
+		return Vector3.INF
+	var c: Vector3 = pickers[r.randi() % pickers.size()]
+	if zone_at(c.x, c.z).z > 0.3:
+		return Vector3.INF
+	for i in 40:
+		var p := snail_spot_near(r, c, away, away + 16.0)
+		if zone_at(p.x, p.z).z > 0.25 or water_depth(p.x, p.z) > 0.05:
+			continue
+		var near := false
+		for q in pickers:
+			near = near or (q as Vector3).distance_to(p) < away * 0.9
+		if not near:
+			return p
+	return Vector3.INF
 
 ## Somewhere they like, anywhere in the valley.
 func snail_spot(r: RandomNumberGenerator) -> Vector3:

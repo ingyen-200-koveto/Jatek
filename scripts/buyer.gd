@@ -12,6 +12,7 @@ var scale_dial: Node3D
 var _t := 0.0
 var _weigh := 0.0
 var _sacks: Node3D
+var _loan: Node3D
 var _sack_n := 0
 var _lantern: Node3D
 var _lantern_light: OmniLight3D
@@ -35,16 +36,16 @@ func build(world: World) -> void:
 		car.build()
 		var cp := world.car_pos
 		car.position = Vector3(cp.x, world.ground_y(cp.x, cp.z) + 0.01, cp.z)
-		car.rotation.y = 0.04
+		car.rotation.y = 0.04 + world.stall_yaw
 	_table(world)
 	_light(world)
 	if world.buyer_style == "van":
 		_canopy(world)
 	_chalkboard(world)
+	_loan_buckets(world)
 	npc = CharRig.new()
-	var p := world.scale_pos + Vector3(0.1, 0, 0.95)
-	npc.position = Vector3(p.x, world.ground_y(p.x, p.z), p.z)
-	npc.rotation.y = 0.0
+	npc.position = world.stall(0.1, 0.95)
+	npc.rotation.y = world.stall_yaw
 	add_child(npc)
 	npc.build()
 	var look := CharRig.default_look()
@@ -75,6 +76,7 @@ func _van(world: World) -> void:
 	var van := Node3D.new()
 	var p := world.van_pos
 	van.position = Vector3(p.x, world.ground_y(p.x, p.z) + 0.02, p.z)
+	van.rotation.y = world.stall_yaw
 	add_child(van)
 	var paint := MeshLib.tex("paint", Color(0.86, 0.84, 0.76), 0.8, 1.0, 0.1)
 	var stripe := MeshLib.tex("paint", Color(0.18, 0.46, 0.44), 1.0, 1.0, 0.1)
@@ -210,7 +212,7 @@ func _van(world: World) -> void:
 		l2.rotation.y = 0.0 if s > 0 else PI
 		van.add_child(l2)
 	_van_extras(van)
-	MeshLib.static_box(self, Vector3(4.7, 2.2, 2.0), van.position + Vector3(0.1, 1.1, 0))
+	MeshLib.static_box(self, Vector3(4.7, 2.2, 2.0), van.position + Vector3(0.1, 1.1, 0).rotated(Vector3.UP, world.stall_yaw), world.stall_yaw)
 
 ## The lived-in bits: a cab you can see into, mud up the sides, a spare wheel on the back door,
 ## mud flaps, cargo on the roof, an aerial.
@@ -317,9 +319,9 @@ func _frame(parent: Node3D, pos: Vector3, rot: Vector3, sz: Vector2, mat: Materi
 			f.add_child(MeshLib.box(Vector3(t, sz.y, 0.02), mat, Vector3(x * (sz.x - t) * 0.5, 0, 0)))
 
 func _table(world: World) -> void:
-	var p := world.scale_pos
 	var t := Node3D.new()
-	t.position = Vector3(p.x, world.ground_y(p.x, p.z), p.z)
+	t.position = world.stall(0, 0)
+	t.rotation.y = world.stall_yaw
 	add_child(t)
 	var top := MeshLib.tex("paint", Color(0.88, 0.86, 0.8), 2.0)
 	var leg := MeshLib.tex("metal", Color(0.55, 0.56, 0.58), 4.0, 1.0, 0.8)
@@ -399,7 +401,7 @@ func _table(world: World) -> void:
 	t.add_child(_sacks)
 	for i in 3:
 		_add_sack()
-	MeshLib.static_box(self, Vector3(1.5, 0.8, 0.7), t.position + Vector3(0, 0.4, 0))
+	MeshLib.static_box(self, Vector3(1.5, 0.8, 0.7), t.position + Vector3(0, 0.4, 0), world.stall_yaw)
 
 func dark_slot() -> StandardMaterial3D:
 	return _mat(Color(0.05, 0.12, 0.07), 0.7)
@@ -442,9 +444,9 @@ func _add_sack() -> void:
 	s.add_child(inner)
 
 func _light(world: World) -> void:
-	var p := world.scale_pos + Vector3(-1.4, 0, 0.6)
 	var stand := Node3D.new()
-	stand.position = Vector3(p.x, world.ground_y(p.x, p.z), p.z)
+	stand.position = world.stall(-1.4, 0.6)
+	stand.rotation.y = world.stall_yaw
 	add_child(stand)
 	var metal := _mat(Color(0.2, 0.2, 0.22), 0.5, 0.6)
 	for a in 3:
@@ -467,14 +469,14 @@ func _light(world: World) -> void:
 	stand.add_child(work_light)
 	# a small radio on the table playing quietly
 	radio = AudioStreamPlayer3D.new()
-	radio.position = world.scale_pos + Vector3(0.55, 0.85, 0.15)
-	radio.position.y += world.ground_y(world.scale_pos.x, world.scale_pos.z)
+	radio.position = world.stall(0.55, 0.15)
+	radio.position.y = world.stall(0, 0).y + 0.85
 	radio.unit_size = 2.0
 	radio.max_distance = 22.0
 	radio.volume_db = -14.0
 	radio.bus = "Music"
 	add_child(radio)
-	add_child(MeshLib.box(Vector3(0.22, 0.13, 0.08), _mat(Color(0.45, 0.28, 0.16), 0.6), radio.position - Vector3(0, 0.06, 0)))
+	add_child(MeshLib.box(Vector3(0.22, 0.13, 0.08), _mat(Color(0.45, 0.28, 0.16), 0.6), radio.position - Vector3(0, 0.06, 0), Vector3(0, world.stall_yaw, 0)))
 
 func start_radio() -> void:
 	if radio.playing:
@@ -540,9 +542,9 @@ static func _stripe_tex() -> ImageTexture:
 	return _stripes
 
 func _canopy(world: World) -> void:
-	var p := world.scale_pos
 	var root := Node3D.new()
-	root.position = Vector3(p.x, world.ground_y(p.x, p.z), p.z)
+	root.position = world.stall(0, 0)
+	root.rotation.y = world.stall_yaw
 	add_child(root)
 	var x0 := -1.1
 	var x1 := 1.1
@@ -649,10 +651,9 @@ func _canopy(world: World) -> void:
 	_lantern.add_child(_lantern_light)
 
 func _chalkboard(world: World) -> void:
-	var p := world.scale_pos + Vector3(-1.55, 0, -0.95)
 	var root := Node3D.new()
-	root.position = Vector3(p.x, world.ground_y(p.x, p.z), p.z)
-	root.rotation.y = 0.35
+	root.position = world.stall(-1.55, -0.95)
+	root.rotation.y = 0.35 + world.stall_yaw
 	add_child(root)
 	var wood := MeshLib.tex("wood_fine", Color(0.62, 0.46, 0.3), 2.0)
 	var slate := MeshLib.std(Color(0.09, 0.11, 0.1), 0.95)
@@ -695,6 +696,43 @@ func _chalkboard(world: World) -> void:
 	# a chalk snail in the corner
 	mk.call("@", 60, -0.8, Color(0.95, 0.75, 0.6)).position.x = 0.2
 	MeshLib.static_box(self, Vector3(0.7, 1.0, 0.45), root.position + Vector3(0, 0.5, 0), root.rotation.y)
+
+## Old buckets, one in the other, for whoever has just been robbed by the deer.
+func _loan_buckets(world: World) -> void:
+	_loan = Node3D.new()
+	_loan.position = world.stall(1.62, -0.42)
+	_loan.rotation.y = world.stall_yaw
+	add_child(_loan)
+	for i in 3:
+		var b := Gear.container_model([1, 0, 1][i])
+		Gear.lay_handle(b, 1.0 if i % 2 == 0 else -1.0)
+		b.position = Vector3(0.006 * i, 0.075 * i, 0.004 * i)
+		b.rotation = Vector3(0.012 * i, i * 1.9, 0.016 * i)
+		_loan.add_child(b)
+	# a card on a stick beside them
+	var wood := MeshLib.tex("wood_fine", Color(0.62, 0.46, 0.3), 2.0)
+	_loan.add_child(MeshLib.box(Vector3(0.022, 0.72, 0.014), wood, Vector3(0.29, 0.34, 0.06), Vector3(0.05, 0, 0.03)))
+	var card := Node3D.new()
+	card.position = Vector3(0.28, 0.62, 0.045)
+	card.rotation = Vector3(0.05, 0.06, 0.03)
+	_loan.add_child(card)
+	card.add_child(MeshLib.box(Vector3(0.36, 0.17, 0.004), MeshLib.std(Color(0.80, 0.70, 0.52), 0.95), Vector3.ZERO))
+	var l := ValleyThings.words(Game.t("sign_spare"), 0.31, 0.095, Color(0.14, 0.09, 0.06), "Fredoka")
+	l.position = Vector3(0, 0, -0.0035)
+	l.rotation.y = PI
+	card.add_child(l)
+	MeshLib.static_box(self, Vector3(0.34, 0.5, 0.34), _loan.position + Vector3(0, 0.25, 0), world.stall_yaw)
+
+## One of them goes with somebody. (There is always another one in the van.)
+func lend() -> void:
+	if npc:
+		npc.play("wave", 0.15)
+	if _loan and _loan.get_child_count() > 3:
+		for i in range(2, 0, -1):
+			var b := _loan.get_child(i) as Node3D
+			if b.has_meta("id") and b.visible:
+				b.visible = false
+				return
 
 func on_sold() -> void:
 	_weigh = 1.0
