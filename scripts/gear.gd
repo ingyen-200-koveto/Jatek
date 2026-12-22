@@ -61,8 +61,11 @@ const WEAR := "res://assets/props/wear.glb"        # lamps, boots, coats (tools/
 const SHED := "res://assets/props/shed.glb"        # the shed and what is always in it (shed.py)
 const VAN := "res://assets/props/caravan.glb"      # the caravan from outside (tools/blender/caravan.py)
 const ROOM := "res://assets/props/caravan_in.glb"  # and what is in it (rooms.py)
+const TANKS := "res://assets/props/tanks.glb"      # the terrariums and the aquarium (tanks.py)
+const GARDEN := "res://assets/props/garden.glb"    # what grows and stands in the garden (garden.py)
 const OUT_THERE := ["feszer_kint", "cegtabla", "ladak", "farakas", "tonk", "talicska",     # parts of these two the rain gets to
-	"haz", "ajto", "csapo", "csipke", "alvaz", "parkany", "teto", "kakas_allo", "kakas", "lepcso", "labtorlo", "felirat"]
+	"haz", "ajto", "csapo", "csipke", "alvaz", "parkany", "teto", "kakas_allo", "kakas", "lepcso", "labtorlo", "felirat",
+	"agyas", "salata_a", "salata_b", "salata_c", "hordo", "hordo_cso", "komposzt", "uveghaz", "uveghaz_ajto", "telek"]
 static var _meshes := {}                           # file -> {name: Mesh}
 static var _mats := {}
 
@@ -76,7 +79,7 @@ static func part(n: String, pos := Vector3.ZERO, glb := GLB) -> MeshInstance3D:
 			var me := (c as MeshInstance3D).mesh
 			for i in me.get_surface_count():
 				var m := me.surface_get_material(i)
-				me.surface_set_material(i, mat(String(m.resource_name) if m else "plastic", glb in [SHED, VAN, ROOM] and not String(c.name) in OUT_THERE))
+				me.surface_set_material(i, mat(String(m.resource_name) if m else "plastic", glb in [SHED, VAN, ROOM, TANKS, GARDEN] and not String(c.name) in OUT_THERE))
 			all[String(c.name)] = me
 		root.free()
 		_meshes[glb] = all
@@ -108,6 +111,8 @@ const MATS := {
 	"deszka": ["paint", "wood_fine", 0.78, 1.4, 0.86, 0.0, 0.42, Color(0.50, 0.43, 0.35), 0.0, 0.92, 1.13],     # the caravan's painted boards
 	"card": ["fabric", "fabric", 0.55, 2.0, 1.05, 0.0, 0.25],
 	"bark": ["bark_furrowed", "bark_furrowed", 0.13, 3.0, 1.4, 0.0, 1.2],
+	"kereg": ["bark_furrowed", "bark_furrowed", 0.13, 11.0, 1.4, 0.0, 1.0],           # the same on sticks as thin as a finger
+	"parna": ["moss", "moss", 0.09, 17.0, 1.0, 0.0, 1.0],                             # and cushions of moss
 	"clay": ["paint", "rubber", 0.78, 5.0, 1.35, 0.0, 0.7],
 	"lemez": ["paint", "paint", 0.78, 1.6, 0.55, 0.0, 0.4, Color(0.62, 0.63, 0.62), 0.8, 0.42, 2.2],      # car-body paint on sheet metal
 	"alu": ["paint", "paint", 0.78, 3.0, 0.52, 0.75, 0.35],
@@ -117,7 +122,7 @@ const MATS := {
 	"filc": ["felt", "felt", 0.42, 9.0, 1.0, 0.0, 0.8],
 	"vaszon": ["twill", "twill", 0.33, 14.0, 1.0, 0.0, 0.8],
 	"moha": ["moss", "moss", 0.09, 6.0, 1.0, 0.0, 1.0],
-	"fold": ["mud", "mud", 0.085, 2.6, 1.0, 0.0, 1.2],
+	"fold": ["mud", "mud", 0.085, 2.6, 1.3, 0.0, 1.2],
 }
 
 ## dry = under a roof: rain never wets it.
@@ -191,6 +196,12 @@ static func mat(n: String, dry := false) -> Material:
 			m.roughness = 0.05
 			m.metallic_specular = 0.9
 			out = m
+		"level":
+			# leaves and stalks of what grows in the garden and the tanks
+			var m := ShaderMaterial.new()
+			m.shader = load("res://shaders/level.gdshader")
+			m.set_shader_parameter("outdoor", 0.0 if dry else 1.0)
+			out = m
 		"kepek":
 			# whatever hangs on a wall: tools/drawings.py puts them all on one sheet
 			var m := StandardMaterial3D.new()
@@ -205,6 +216,9 @@ static func mat(n: String, dry := false) -> Material:
 		"izzo":
 			# bulbs that are lit
 			out = MeshLib.std(Color(1.0, 0.85, 0.6), 0.3, 0.0, Color(1.0, 0.72, 0.38), 5.0)
+		"feny":
+			# a light tube that is on
+			out = MeshLib.std(Color(1.0, 0.98, 0.93), 0.3, 0.0, Color(1.0, 0.96, 0.86), 3.5)
 		"reflective":
 			var m := ShaderMaterial.new()
 			m.shader = load("res://shaders/reflective.gdshader")

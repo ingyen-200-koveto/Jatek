@@ -26,6 +26,7 @@ WHERE = {
     "foto87": (1296, 488, 480, 640), "recept": (1784, 488, 256, 380), "kepeslap2": (1784, 876, 256, 170), "naptar": (0, 1136, 320, 480),
     "kreta": (328, 1136, 480, 640), "kepeslap": (816, 1136, 384, 256), "rendszam": (816, 1400, 464, 100), "rendszam2": (816, 1508, 464, 100),
     "festmeny": (1288, 1136, 640, 480), "cimke": (816, 1616, 464, 160),
+    "szallok": (0, 1784, 1024, 128), "kerti": (1032, 1784, 768, 128),
 }
 F = "/usr/share/fonts/truetype/"
 SERIF, SERIF_B, SERIF_I = F + "liberation/LiberationSerif-Regular.ttf", F + "liberation/LiberationSerif-Bold.ttf", F + "liberation/LiberationSerif-Italic.ttf"
@@ -540,6 +541,92 @@ def cimke():
             t.append((x + 116, 214, y, font(HAND, 38), "mm"))
     a = ink(a, arr(m), red, 0.9)
     return ink(a, text_mask(W, H, t), black, 0.92)
+
+
+def little_sign(W, H, base, words, seed, art=None, post=(0.40, 0.30, 0.20)):
+    """A small board painted by hand: words are (x, y, text, size, colour, tilt)."""
+    a = np.ones((H, W, 3)) * np.array(base)
+    grain = nd.gaussian_filter1d(noise((H, W), 2.2, seed), 26, axis=1)
+    a *= (1 + 0.10 * grain + 0.030 * noise((H, W), 20, seed + 1))[..., None]
+    yy, xx = np.mgrid[0:H, 0:W]
+    e = np.minimum(np.minimum(xx, W - 1 - xx), np.minimum(yy, H - 1 - yy))
+    bare = smooth(0.9, 1.7, 0.75 * noise((H, W), 9, seed + 2) + 0.7 * grain + 1.5 * np.exp(-e / 7.0))
+    for x, y, t, size, col, tilt in words:
+        m = text_mask(W, H, [(x, y, t, font(ROUND, size, 600), "mm", 1)])
+        if tilt:
+            m = nd.rotate(m, tilt, reshape=False, order=1)
+        m = nd.map_coordinates(m, [yy + 1.1 * noise((H, W), 22, seed + 5), xx + 1.1 * noise((H, W), 22, seed + 6)], order=1)
+        k = (m * (0.90 + 0.10 * noise((H, W), 5, seed + 7)))[..., None]
+        a = a * (1 - k) + np.array(col) * k
+    if art:
+        for col, mask in art(W, H):
+            k = mask[..., None]
+            a = a * (1 - k) + np.array(col) * k
+    return a * (1 - bare[..., None] * 0.85) + np.array(post) * (1 + 0.25 * grain)[..., None] * bare[..., None] * 0.85
+
+
+def brush_snail(cx, cy, k, flip=1, w=5):
+    """A snail in a few strokes of a brush."""
+    def art(W, H):
+        m = Image.new("L", (W, H), 0)
+        d = ImageDraw.Draw(m)
+        pen_line(d, [(cx - flip * 34 * k, cy + 22 * k), (cx + flip * 8 * k, cy + 21 * k), (cx + flip * 34 * k, cy + 18 * k), (cx + flip * 40 * k, cy - 2 * k)], int(w * 1.5))
+        pen_line(d, [(cx - flip * 6 * k + math.cos(s) * (24 - s * 1.75) * k, cy + math.sin(s) * (22 - s * 1.6) * k) for s in np.linspace(0.5, 12.0, 40)], w)
+        for q in (0, 1):
+            pen_line(d, [(cx + flip * (39 + q * 3) * k, cy - 2 * k), (cx + flip * (43 + q * 9) * k, cy - 18 * k)], max(2, w - 2))
+        return arr(m)
+    return art
+
+
+def szallok():
+    """The names of the snails' lodgings, for the little boards in the tanks: four on a strip."""
+    out = []
+    cream, green, teal, red, sand, navy = (0.92, 0.88, 0.76), (0.20, 0.34, 0.16), (0.16, 0.42, 0.42), (0.68, 0.17, 0.11), (0.88, 0.68, 0.28), (0.15, 0.27, 0.45)
+    star = lambda n: "\u2605" * n
+    for i, (base, top, low, n, c) in enumerate(((cream, "Erdei", "Panzió", 3, green), (teal, "Kert", "Szálló", 4, cream), (sand, "Szikla", "Motel", 2, (0.24, 0.16, 0.10)), (navy, "Csiga", "Strand", 5, cream))):
+        W, H = 512, 256
+        words = [(190, 78, top, 84, c, 1.0), (222, 166, low, 88, c, 1.0)]
+        a = little_sign(W, H, base, words, 300 + i * 11, lambda W, H, c=c, i=i: [((0.80, 0.25, 0.15) if i in (0, 2) else (0.95, 0.75, 0.30), brush_snail(428, 96, 1.35, 1, 8)(W, H))])
+        m = Image.new("L", (W, H), 0)
+        d = ImageDraw.Draw(m)
+        for q in range(n):
+            x, y = 428 + (q - (n - 1) / 2) * 27, 186
+            d.polygon([(x + math.cos(-math.pi / 2 + k * math.pi / 5) * (13 if k % 2 == 0 else 5.5), y + math.sin(-math.pi / 2 + k * math.pi / 5) * (13 if k % 2 == 0 else 5.5)) for k in range(10)], fill=255)
+        k = arr(m)[..., None] * 0.92
+        out.append(a * (1 - k) + np.array((0.92, 0.70, 0.20) if i != 2 else red) * k)
+    return np.concatenate(out, axis=1)
+
+
+def kerti():
+    """Markers for the beds: lettuce, tomatoes, rainwater."""
+    cream, c = (0.93, 0.89, 0.78), (0.22, 0.17, 0.12)
+
+    def blobs(items):
+        def art(W, H):
+            out = []
+            for col, shapes in items:
+                m = Image.new("L", (W, H), 0)
+                d = ImageDraw.Draw(m)
+                for s in shapes:
+                    if s[0] == "o":
+                        d.ellipse((s[1] - s[3], s[2] - s[4], s[1] + s[3], s[2] + s[4]), fill=255)
+                    elif s[0] == "p":
+                        d.polygon(s[1], fill=255)
+                    else:
+                        pen_line(d, s[1], s[2])
+                q = arr(m)
+                yy, xx = np.mgrid[0:H, 0:W]
+                out.append((col, 0.94 * nd.map_coordinates(q, [yy + 1.5 * noise((H, W), 14, 41), xx + 1.5 * noise((H, W), 14, 42)], order=1)))
+            return out
+        return art
+    leaf = lambda a, r, w: [(256 + math.cos(a + t) * r * (1 + 0.10 * math.sin(t * 40)), 96 - math.sin(a + t) * r * 0.80 * (1 + 0.10 * math.sin(t * 40))) for t in np.linspace(-w, w, 14)] + [(256, 128)]
+    salata = blobs([((0.27, 0.47, 0.15), [("p", leaf(a, 84, 0.34)) for a in (0.25, 0.95, 1.6, 2.25, 2.9)]), ((0.45, 0.65, 0.24), [("p", leaf(a, 62, 0.33)) for a in (0.6, 1.25, 1.9, 2.55)]), ((0.70, 0.82, 0.42), [("p", leaf(a, 38, 0.5)) for a in (1.0, 1.6, 2.2)])])
+    paradi = blobs([((0.80, 0.16, 0.09), [("o", 208, 88, 44, 40), ("o", 306, 96, 38, 34)]), ((0.95, 0.52, 0.42), [("o", 192, 72, 11, 7), ("o", 292, 82, 9, 6)]), ((0.24, 0.42, 0.14), [("l", [(180, 52), (208, 56), (238, 50)], 9), ("l", [(208, 56), (212, 30), (256, 22), (300, 40), (306, 66)], 7), ("l", [(284, 66), (306, 68), (330, 62)], 8)])])
+    eso = blobs([((0.22, 0.45, 0.66), [("p", [(256 + dx + 26 * k * math.sin(t) * math.sin(t / 2) ** 1.4, dy - 36 * k * math.cos(t)) for t in np.linspace(0, math.tau, 40)]) for dx, dy, k in ((-70, 84, 1.0), (0, 66, 1.35), (72, 90, 0.95))]), ((0.80, 0.90, 0.95), [("l", [(244, 72), (248, 92), (258, 100)], 6)])])
+    out = []
+    for i, (t, art) in enumerate((("saláta", salata), ("paradicsom", paradi), ("esővíz", eso))):
+        out.append(little_sign(512, 256, cream, [(256, 196, t, 72 if len(t) < 8 else 64, c, 0.8)], 360 + i * 9, art))
+    return np.concatenate(out, axis=1)
 
 
 # ------------------------------------------------------------------ the festival poster

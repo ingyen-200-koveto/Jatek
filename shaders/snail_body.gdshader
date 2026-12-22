@@ -31,21 +31,23 @@ float vnoise(vec3 p) {
 	return mix(mix(mix(hash3(i), hash3(i + vec3(1, 0, 0)), f.x), mix(hash3(i + vec3(0, 1, 0)), hash3(i + vec3(1, 1, 0)), f.x), f.y),
 		mix(mix(hash3(i + vec3(0, 0, 1)), hash3(i + vec3(1, 0, 1)), f.x), mix(hash3(i + vec3(0, 1, 1)), hash3(i + vec3(1, 1, 1)), f.x), f.y), f.z);
 }
-// distance to the nearest cell wall of a 3D Worley pattern: 0 in a groove, larger on a tubercle
-float cells(vec3 p) {
+// x: distance to the nearest cell wall of a 3D Worley pattern: 0 in a groove, larger on a tubercle;
+// y: a number of the tubercle's own
+vec2 cells(vec3 p) {
 	vec3 i = floor(p);
 	vec3 f = fract(p);
 	float d1 = 8.0;
 	float d2 = 8.0;
+	vec3 own = i;
 	for (int x = -1; x <= 1; x++)
 	for (int y = -1; y <= 1; y++)
 	for (int z = -1; z <= 1; z++) {
 		vec3 o = vec3(float(x), float(y), float(z));
 		vec3 r = o + hash33(i + o) * 0.85 - f;
 		float d = dot(r, r);
-		if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) { d2 = d; }
+		if (d < d1) { d2 = d1; d1 = d; own = i + o; } else if (d < d2) { d2 = d; }
 	}
-	return sqrt(d2) - sqrt(d1);
+	return vec2(sqrt(d2) - sqrt(d1), hash3(own));
 }
 vec3 bump(vec3 pos, vec3 n, float h) {
 	vec3 dpdx = dFdx(pos);
@@ -84,17 +86,17 @@ void fragment() {
 	// tubercles: long, flat-topped, in rows that run back and down from the spine to the sole edge,
 	// smaller on the head; narrow grooves between them
 	float headk = smoothstep(-0.7, -0.9, lpos.z);
-	vec3 q = vec3(lpos.x * 15.0, lpos.y * 15.0, (lpos.z + abs(lpos.x) * 0.9 - lpos.y * 0.5) * 7.0);
+	vec3 q = vec3(lpos.x * 18.0, lpos.y * 18.0, (lpos.z + abs(lpos.x) * 0.9 - lpos.y * 0.5) * 8.5);
 	q *= 1.0 + headk * 0.3;
-	float cw = cells(q + seed);
-	float tub = smoothstep(0.0, 0.22, cw);             // 0 in the grooves, 1 on top of a tubercle
-	float tub2 = smoothstep(0.0, 0.5, cells(lpos * vec3(40.0, 44.0, 22.0) + seed * 1.7));
+	vec2 cw = cells(q + seed);
+	float tub = smoothstep(-0.03, 0.40, cw.x);         // 0 in the grooves, 1 on top of a tubercle; they are round
+	float tub2 = smoothstep(0.0, 0.5, cells(lpos * vec3(46.0, 50.0, 25.0) + seed * 1.7).x);
 	float fine = vnoise(lpos * 70.0 + seed);
 	float smooth_k = max(max(sole, tent * 0.7), mantle);
 	float h = mix(tub * 0.75 + tub2 * 0.2 + fine * 0.1, fine * 0.25 + tub2 * 0.1, smooth_k);
-	vec3 skin = mix(vec3(0.3, 0.24, 0.165), vec3(0.36, 0.315, 0.235), fract(seed * 7.7));
-	vec3 groove = vec3(0.115, 0.085, 0.055);
-	vec3 col = mix(groove, skin, mix(tub * (0.8 + 0.2 * tub2), 1.0, mantle));
+	vec3 skin = mix(vec3(0.262, 0.205, 0.136), vec3(0.315, 0.268, 0.192), fract(seed * 7.7));
+	vec3 groove = skin * vec3(0.52, 0.47, 0.42);
+	vec3 col = mix(groove, skin * (0.86 + 0.28 * cw.y), mix(tub * (0.82 + 0.18 * tub2), 1.0, mantle));
 	col *= 0.88 + 0.24 * vnoise(lpos * 6.0 + seed * 2.0);
 	// a faint darker stripe down the back of the neck, a greyer, darker head
 	col *= 1.0 - 0.12 * smoothstep(0.08, 0.0, abs(lpos.x)) * smoothstep(-0.4, -0.8, lpos.z);

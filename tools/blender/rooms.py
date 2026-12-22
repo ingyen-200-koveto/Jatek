@@ -665,7 +665,7 @@ def lamp(g, r=0.150, drop=0.32):
         g.turn(f0, lambda q: (q[0] * f, 0.05 * f, q[2] * f))
     for q, y, rr in ((0.36, -drop - 0.010, 0.0045), (1.0, -drop - 0.150, 0.0055)):
         tube(g, [(math.cos(t) * r * q, y, math.sin(t) * r * q) for t in np.linspace(0, TAU, 48, endpoint=False)], rr, 6, RED, closed=True)
-    g.mat("gyapju")
+    g.mat("canvas")
     for i in range(110):                  # its fringe
         t = TAU * i / 110
         p = np.array([math.cos(t) * r, -drop - 0.153, math.sin(t) * r])

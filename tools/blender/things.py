@@ -288,7 +288,7 @@ def flowerpot(g, at, r=0.055, h=0.10, col=S(0.66, 0.36, 0.23), soil=True, seed=0
     lathe(g, [(0.0, 0.004), (r * 0.62, 0.002), (r * 0.64, 0.0), (r * 0.66, 0.003), (r * 0.90, h * 0.74), (r * 0.985, h * 0.75), (r * 1.0, h * 0.98), (r * 0.98, h), (r * 0.90, h), (r * 0.86, h * 0.74), (r * 0.80, h * 0.5)], 24, c, (at[0], at[1] + y, at[2]), close=False)
     if soil:
         g.mat("fold")
-        lathe(g, [(r * 0.88, h * 0.84), (r * 0.5, h * 0.875), (0.0, h * 0.89)], 14, lambda t, k, p: mul((1, 1, 1), 0.9 + 0.3 * fbm(p, 60, seed)), (at[0], at[1] + y, at[2]), close=False)
+        lathe(g, [(r * 0.88, h * 0.84), (r * 0.5, h * 0.875), (0.0, h * 0.89)], 14, lambda t, k, p: mul(S(0.40, 0.32, 0.25), 0.9 + 0.3 * fbm(p, 60, seed)), (at[0], at[1] + y, at[2]), close=False)
     return at[1] + y + h * 0.88
 
 

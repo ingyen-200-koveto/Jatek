@@ -571,7 +571,6 @@ const TXT := {
 	"customize_short": ["Karakter", "Character"],
 	"leave_short": ["Kilépés", "Leave"],
 	"walk_short": ["Séta", "Walk"],
-	"lettuce_tag": ["Saláta", "Lettuce"],
 	"walk_tip": ["Sétálj körbe a bázison, nézz be a lakókocsiba", "Walk around the base and step into the caravan"],
 	"walk_keys": ["{move}: séta   ·   {sprint}: futás   ·   {interact}: használat   ·   {pause}: vissza a csapathoz", "{move}: walk   ·   {sprint}: run   ·   {interact}: use   ·   {pause}: back to the team"],
 	"use_tanks": ["[{interact}] A gyűjtemény", "[{interact}] The collection"],
