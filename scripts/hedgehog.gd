@@ -424,6 +424,9 @@ func follow(dt: float) -> void:
 var _prev_state := -1
 
 func animate(dt: float) -> void:
+	# a faint line through the grass where it went
+	if world:
+		world.step_at(get_instance_id(), global_position, 0.12, 0.17)
 	if state != _prev_state:
 		if state == S.CURL:
 			Game.play_at("hog_huff", global_position + Vector3(0, 0.1, 0), get_parent(), -2.0, rng.randf_range(0.92, 1.08))

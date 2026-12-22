@@ -408,6 +408,9 @@ func eyeshine(eye: Vector3, look: Vector3, lamp: bool) -> void:
 	_shine_mat.albedo_color.a = lerpf(_shine_mat.albedo_color.a, k, 0.3)
 
 func animate(dt: float) -> void:
+	# its trail stays in the grass: follow it to the bucket
+	if world:
+		world.step_at(get_instance_id(), global_position, 0.24, 0.22)
 	if state != _prev_state:
 		if (state == S.BOLT or state == S.FLEE) and _prev_state != -1:
 			# the alarm bark, a hoarse "bö" a roe deer gives as it runs

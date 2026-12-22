@@ -1,7 +1,8 @@
 class_name VegLib
 extends RefCounted
-## Plants. Grass tufts, weeds, dandelions, burdock, ferns, nettles, wild garlic and the marsh plants
-## are built here (vertex colour = colour, alpha = sway); trees and bushes come from the Blender GLB.
+## Plants that stand one by one: weeds, burdock, ferns, nettles, wild garlic and the marsh plants are
+## built here (vertex colour = colour, alpha = sway); trees and bushes come from the Blender GLB. What
+## covers the ground (grass, meadow flowers, fallen leaves) is in cover.gd.
 
 static var _cache := {}
 
@@ -49,44 +50,6 @@ static func _blade(st: SurfaceTool, base: Vector3, out: Vector3, h: float, w: fl
 		prev_l = l
 		prev_r = r
 
-static func grass_tuft() -> ArrayMesh:
-	if _cache.has("tuft"):
-		return _cache.tuft
-	var st := _st()
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 5
-	# a lush clump: many thin blades, longer in the middle, a few dry ones
-	for i in 16:
-		var a := rng.randf() * TAU
-		var out := Vector3(cos(a), 0, sin(a))
-		var base := out * rng.randf_range(0.0, 0.11)
-		var h := rng.randf_range(0.14, 0.3) * (1.15 - base.length() * 2.5)
-		var tip := Color(0.46, 0.7, 0.16).lerp(Color(0.62, 0.74, 0.22), rng.randf() * 0.5)
-		if rng.randf() < 0.08:
-			tip = Color(0.7, 0.62, 0.32)
-		_blade(st, base, out, h, rng.randf_range(0.007, 0.012), rng.randf_range(0.03, 0.09),
-			Color(0.1, 0.2, 0.04), tip)
-	var m := _done(st)
-	_cache.tuft = m
-	return m
-
-## Short, dense grass that fills the ground between the tufts close to the player.
-static func grass_carpet() -> ArrayMesh:
-	if _cache.has("carpet"):
-		return _cache.carpet
-	var st := _st()
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 6
-	for i in 14:
-		var a := rng.randf() * TAU
-		var out := Vector3(cos(a), 0, sin(a))
-		var base := Vector3(rng.randf_range(-0.16, 0.16), 0, rng.randf_range(-0.16, 0.16))
-		_blade(st, base, out, rng.randf_range(0.05, 0.12), rng.randf_range(0.006, 0.01), rng.randf_range(0.01, 0.04),
-			Color(0.12, 0.22, 0.04), Color(0.36, 0.56, 0.12).lerp(Color(0.5, 0.62, 0.2), rng.randf()), 2)
-	var m := _done(st)
-	_cache.carpet = m
-	return m
-
 static func tall_weed() -> ArrayMesh:
 	if _cache.has("weed"):
 		return _cache.weed
@@ -106,27 +69,6 @@ static func tall_weed() -> ArrayMesh:
 		_ellipsoid(st, top + Vector3(0, 0.05, 0), Vector3(0.012, 0.055, 0.012), Color(0.62, 0.58, 0.32, 1.0), 6)
 	var m := _done(st)
 	_cache.weed = m
-	return m
-
-static func dandelion(clock := false) -> ArrayMesh:
-	var key := "dand%s" % clock
-	if _cache.has(key):
-		return _cache[key]
-	var st := _st()
-	var h := 0.17 if clock else 0.12
-	_tube(st, [Vector3.ZERO, Vector3(0.01, h * 0.5, 0), Vector3(0.0, h, 0.0)], 0.003, 0.0025, Color(0.25, 0.4, 0.1), 4, true)
-	if clock:
-		_ellipsoid(st, Vector3(0, h + 0.022, 0), Vector3(0.024, 0.024, 0.024), Color(1.3, 1.3, 1.25, 1.0), 8)
-	else:
-		_ellipsoid(st, Vector3(0, h + 0.008, 0), Vector3(0.022, 0.011, 0.022), Color(1.4, 0.95, 0.08, 1.0), 10)
-		_ellipsoid(st, Vector3(0, h - 0.004, 0), Vector3(0.012, 0.01, 0.012), Color(0.3, 0.45, 0.1, 1.0), 6)
-	# rosette of toothed leaves
-	for i in 5:
-		var a := TAU * i / 5.0 + 0.3
-		_leaf(st, Vector3(0, 0.005, 0), Vector3(cos(a), 0.15, sin(a)).normalized(), 0.11, 0.022, 0.02,
-			Color(0.1, 0.24, 0.05), Color(0.2, 0.4, 0.08), 5, 0.0, 0.4)
-	var m := _done(st)
-	_cache[key] = m
 	return m
 
 ## A leaf: grid along dir, width profile, droop and cupping. Edge teeth if teeth > 0.
@@ -216,73 +158,296 @@ static func _ellipsoid(st: SurfaceTool, c: Vector3, r: Vector3, col: Color, seg 
 			for q in [grid[j][i], grid[j + 1][i], grid[j + 1][i + 1], grid[j][i], grid[j + 1][i + 1], grid[j][i + 1]]:
 				_v(st, q[0], q[1], col)
 
-static func burdock() -> ArrayMesh:
-	if _cache.has("burdock"):
-		return _cache.burdock
+## A broad leaf with a heart-shaped base, for bigleaf.gdshader: UV along (0 stalk, 1 tip) and across
+## (-1..1), UV2.x = a number per leaf. It hangs from `at`, first along `dir`, then more and more down.
+## wide: half its width (share of the length), lobe: how far it reaches back beside the stalk.
+static func _big_leaf(st: SurfaceTool, r: RandomNumberGenerator, at: Vector3, dir: Vector3, length: float, col: Color, id: float,
+		along := 10, side := 5, wide := 0.46, lobe := 0.2, droops := Vector2(0.7, 1.35), sway := Vector2(0.35, 1.0)) -> void:
+	var flat := dir.cross(Vector3.UP).normalized()
+	var droop := r.randf_range(droops.x, droops.y)
+	var cup := r.randf_range(0.12, 0.34)
+	var wave := r.randf_range(0.02, 0.045)
+	var ph := r.randf() * TAU
+	var twist := r.randf_range(-0.25, 0.25)
+	var pts: Array = []
+	var p := at
+	var d := dir.normalized()
+	for i in along + 1:
+		var u := float(i) / along
+		if i > 0:
+			d = d.rotated(flat, -droop / along)
+			p += d * length / along
+		var up := flat.cross(d).normalized()
+		if up.y < 0.0:
+			up = -up
+		# ovate: widest near the base
+		var w := length * wide * pow(1.0 - pow(u, 1.7), 0.72) * (0.8 + 0.2 * minf(1.0, u * 5.0))
+		var row: Array = []
+		for j in range(-side, side + 1):
+			var v := float(j) / side
+			var a := absf(v)
+			# the lobes on either side of the stalk reach back
+			var q := p - d * length * lobe * a * a * pow(1.0 - u, 3.0) + flat * w * v
+			q += up * (cup * w * a * a + wave * length * a * a * sin(u * 11.0 + ph + signf(v) * 1.1) + twist * w * v * u)
+			row.append(q)
+		pts.append(row)
+	var normals: Array = []
+	for i in along + 1:
+		var row: Array = []
+		for j in side * 2 + 1:
+			var a: Vector3 = pts[maxi(i - 1, 0)][j]
+			var b: Vector3 = pts[mini(i + 1, along)][j]
+			var l: Vector3 = pts[i][maxi(j - 1, 0)]
+			var rr: Vector3 = pts[i][mini(j + 1, side * 2)]
+			var n := (rr - l).cross(b - a)
+			n = n.normalized() if n.length() > 1e-9 else Vector3.UP
+			row.append(n if n.y >= 0.0 else -n)
+		normals.append(row)
+	for i in along:
+		for j in side * 2:
+			for c in [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]]:
+				var ii: int = i + c[0]
+				var jj: int = j + c[1]
+				var u := float(ii) / along
+				var v := float(jj - side) / side
+				st.set_normal(normals[ii][jj])
+				st.set_uv(Vector2(u, v))
+				st.set_uv2(Vector2(id, 0))
+				st.set_tangent(Plane(((pts[mini(ii + 1, along)][jj] as Vector3) - (pts[maxi(ii - 1, 0)][jj] as Vector3)).normalized(), 1.0))
+				st.set_color(Color(col.r, col.g, col.b, lerpf(sway.x, sway.y, u)))
+				st.add_vertex(pts[ii][jj])
+
+## A stalk with a groove, for the same shader (UV.y -9 = no veins). sway: how much the wind moves its
+## two ends; whatever grows on it has to move with it.
+static func _stalk(st: SurfaceTool, pts: Array, r0: float, r1: float, c0: Color, c1: Color, id: float, seg := 7, sway := Vector2(0.0, 0.35)) -> void:
+	var rings: Array = []
+	for i in pts.size():
+		var k := float(i) / (pts.size() - 1)
+		var d := ((pts[mini(i + 1, pts.size() - 1)] as Vector3) - (pts[maxi(i - 1, 0)] as Vector3)).normalized()
+		var u := d.cross(Vector3.UP if absf(d.y) < 0.95 else Vector3.RIGHT).normalized()
+		var w := u.cross(d)
+		if w.y < 0.0:
+			w = -w
+		var ring: Array = []
+		for s in seg:
+			var a := TAU * s / seg
+			var o := u * cos(a) + w * sin(a)
+			# grooved on top
+			var rad := lerpf(r0, r1, k) * (1.0 - 0.35 * maxf(0.0, sin(a)) ** 4.0)
+			var c := c0.lerp(c1, k)
+			c.a = lerpf(sway.x, sway.y, k)
+			ring.append([(pts[i] as Vector3) + o * rad, o, c, d])
+		rings.append(ring)
+	for i in pts.size() - 1:
+		for s in seg:
+			for q in [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]]:
+				var e: Array = rings[i + q[0]][(s + q[1]) % seg]
+				st.set_normal(e[1])
+				st.set_uv(Vector2(0, -9))
+				st.set_uv2(Vector2(id, 0))
+				st.set_tangent(Plane(e[3], 1.0))
+				st.set_color(e[2])
+				st.add_vertex(e[0])
+
+static var _veined := {}
+
+## The material of a plant whose leaves have UVs along and across: "burdock", "nettle" or "fern".
+static func veined_mat(plant: String) -> ShaderMaterial:
+	if _veined.has(plant):
+		return _veined[plant]
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/bigleaf.gdshader")
+	var set_to := {
+		"burdock": {},
+		"nettle": {"sway": 0.045, "teeth": 0.24, "teeth_n": 11.0, "veins": 5.5, "eaten": 0.35},
+		"fern": {"sway": 0.05, "teeth": 0.7, "teeth_n": 8.0, "round_k": 1.0, "veins": 8.0, "eaten": 0.0, "drops": 0.0},
+	}[plant] as Dictionary
+	for k in set_to:
+		m.set_shader_parameter(k, set_to[k])
+	_veined[plant] = m
+	return m
+
+static func burdock(far := false) -> ArrayMesh:
+	var key := "burdock%s" % far
+	if _cache.has(key):
+		return _cache[key]
 	var st := _st()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 21
-	var n := 8
+	var n := 9
 	for i in n:
-		var a := TAU * i / n + rng.randf_range(-0.2, 0.2)
+		# the oldest leaves lie outside and low, the young ones stand in the middle
+		var young := float(i) / (n - 1)
+		var a := i * 2.4 + rng.randf_range(-0.25, 0.25)
 		var out := Vector3(cos(a), 0, sin(a))
-		var stem_end := out * rng.randf_range(0.12, 0.2) + Vector3(0, rng.randf_range(0.18, 0.34), 0)
-		_tube(st, [Vector3.ZERO, stem_end * 0.5 + Vector3(0, 0.04, 0), stem_end], 0.012, 0.008, Color(0.32, 0.3, 0.14), 5, true)
-		var l := rng.randf_range(0.38, 0.55)
-		_leaf(st, stem_end, (out + Vector3(0, rng.randf_range(0.15, 0.5), 0)).normalized(), l, l * 0.42, l * 0.55,
-			Color(0.08, 0.2, 0.04), Color(0.2, 0.38, 0.08), 7, 0.25)
+		var l := lerpf(0.42, 0.2, young) * rng.randf_range(0.9, 1.1)
+		var reach := lerpf(0.24, 0.05, young)
+		var rise := lerpf(0.13, 0.3, young) * rng.randf_range(0.9, 1.15)
+		var top := out * reach + Vector3(0, rise, 0)
+		var stem := [out * 0.02 + Vector3(0, -0.02, 0), out * reach * 0.35 + Vector3(0, rise * 0.55, 0), out * reach * 0.72 + Vector3(0, rise * 0.88, 0), top]
+		if far:
+			stem = [stem[0], stem[2], top]
+		_stalk(st, stem, 0.0125 * (1.0 - 0.45 * young), 0.006, Color(0.24, 0.12, 0.09), Color(0.2, 0.28, 0.1), i * 0.137, 3 if far else 7)
+		var c := Color(0.085, 0.2, 0.05).lerp(Color(0.14, 0.29, 0.07), young) * rng.randf_range(0.9, 1.1)
+		_big_leaf(st, rng, top, (out + Vector3(0, lerpf(0.12, 0.75, young), 0)).normalized(), l, c, i * 0.137 + 0.05, 4 if far else 10, 2 if far else 5)
 	var m := _done(st)
-	_cache.burdock = m
+	_cache[key] = m
 	return m
 
-static func fern() -> ArrayMesh:
-	if _cache.has("fern"):
-		return _cache.fern
+## A fern: arching fronds with their leaflets in one plane, and the young ones still rolled up in
+## the middle. Far off each frond is a single feather-shaped strip.
+static func fern(far := false) -> ArrayMesh:
+	var key := "fern%s" % far
+	if _cache.has(key):
+		return _cache[key]
 	var st := _st()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 33
 	for f in 9:
-		var a := TAU * f / 9.0 + rng.randf_range(-0.2, 0.2)
+		var a := TAU * f / 9.0 + rng.randf_range(-0.22, 0.22)
+		var length := rng.randf_range(0.55, 0.85)
+		var rise := rng.randf_range(0.95, 1.25)          # how steeply it starts
+		var bend := rng.randf_range(1.15, 1.75)
+		var twist := rng.randf_range(-0.25, 0.25)
 		var out := Vector3(cos(a), 0, sin(a))
-		var length := rng.randf_range(0.5, 0.8)
-		var lift := rng.randf_range(0.5, 0.9)
-		var pts: Array = []
-		for i in 9:
-			var k := float(i) / 8.0
-			pts.append(out * length * k + Vector3(0, lift * length * sin(PI * k * 0.75) - 0.25 * length * k * k, 0))
-		_tube(st, pts, 0.006, 0.002, Color(0.15, 0.3, 0.07), 4, true)
-		var side := out.cross(Vector3.UP).normalized()
-		for i in range(1, 15):
-			var k2 := float(i) / 15.0
-			var idx := k2 * 8.0
-			var i0 := int(floor(idx))
-			var p: Vector3 = (pts[i0] as Vector3).lerp(pts[mini(i0 + 1, 8)], idx - i0)
-			var pl := 0.13 * (1.0 - k2 * 0.85) * length
+		var id := f * 0.113
+		var segs := 6 if far else 13
+		# along the midrib: where it is, which way it goes
+		var pts: Array = [out * 0.03 + Vector3(0, -0.02, 0)]
+		var dirs: Array = [(out * cos(rise) + Vector3.UP * sin(rise)).normalized()]
+		for i in segs:
+			var k := (i + 1.0) / segs
+			var e := rise - bend * k * k * 1.1
+			var h := out.rotated(Vector3.UP, twist * k)
+			var d := (h * cos(e) + Vector3.UP * sin(e)).normalized()
+			pts.append((pts[i] as Vector3) + d * length / segs)
+			dirs.append(d)
+		var green := Color(0.06, 0.185, 0.03).lerp(Color(0.12, 0.26, 0.04), rng.randf())
+		_stalk(st, pts, 0.0042, 0.0009, Color(0.19, 0.11, 0.045), Color(0.16, 0.27, 0.07), id, 3 if far else 5, Vector2(0, 1))
+		var half := length * rng.randf_range(0.17, 0.21)
+		if far:
+			_frond_strip(st, pts, dirs, half, green, id)
+			continue
+		var pairs := 23
+		for i in pairs:
+			var k := 0.15 + 0.84 * (i + 0.5) / pairs
+			var q := k * segs
+			var i0 := mini(int(q), segs - 1)
+			var p: Vector3 = (pts[i0] as Vector3).lerp(pts[i0 + 1], q - i0)
+			var d: Vector3 = (dirs[i0] as Vector3).lerp(dirs[i0 + 1], q - i0).normalized()
+			var side := d.cross(Vector3.UP).normalized()
+			var up := side.cross(d).normalized()
+			var pl := half * _frond_w(k)
+			var c := green.lerp(green * 1.35, k) * rng.randf_range(0.9, 1.1)
 			for sgn in [-1.0, 1.0]:
-				var d: Vector3 = (side * sgn + out * 0.35 + Vector3(0, -0.15, 0)).normalized()
-				_leaf(st, p, d, pl, pl * 0.18, pl * 0.15, Color(0.1, 0.27, 0.05), Color(0.27, 0.5, 0.12), 3, 0.0, 0.0)
+				# they stand square to the midrib low down and lean forward towards the tip
+				var fwd := lerpf(0.12, 0.8, k * k) + rng.randf_range(-0.06, 0.06)
+				var pd: Vector3 = (side * sgn + d * fwd + up * rng.randf_range(0.02, 0.16)).normalized()
+				_pinna(st, p, pd, up, pl, maxf(0.004, pl * 0.125), c, id + i * 0.017, k)
+	if not far:
+		# fiddleheads
+		for i in 3:
+			var a := 1.1 + i * 2.2
+			var h := 0.11 + 0.07 * i
+			var out := Vector3(cos(a), 0, sin(a))
+			var p := out * 0.035 + Vector3(0, -0.02, 0)
+			var pts: Array = [p, p + Vector3(0, h * 0.55, 0) + out * 0.006, p + Vector3(0, h, 0) + out * 0.004]
+			var c := (pts[2] as Vector3) + out * 0.02
+			for q in range(1, 15):
+				var u := q / 14.0
+				var ang := PI + u * TAU * -1.35
+				pts.append(c + (out * cos(ang) + Vector3.UP * -sin(ang) * -1.0) * 0.02 * (1.0 - u * 0.75))
+			_stalk(st, pts, 0.0055, 0.0032, Color(0.2, 0.12, 0.05), Color(0.2, 0.3, 0.08), 0.9 + i * 0.03, 6)
 	var m := _done(st)
-	_cache.fern = m
+	_cache[key] = m
 	return m
 
-static func nettle() -> ArrayMesh:
-	if _cache.has("nettle"):
-		return _cache.nettle
+# half width of a frond along it (1 = the widest place)
+static func _frond_w(k: float) -> float:
+	return pow(sin(PI * (0.05 + 0.915 * pow(clampf((k - 0.1) / 0.9, 0.0, 1.0), 0.72))), 0.85)
+
+# one leaflet of a fern; its lobes are cut in the shader
+static func _pinna(st: SurfaceTool, at: Vector3, dir: Vector3, up: Vector3, length: float, half: float, col: Color, id: float, sway: float) -> void:
+	var flat := dir.cross(up).normalized()
+	var rows: Array = []
+	for i in 4:
+		var u := i / 3.0
+		var c := at + dir * length * u - up * length * 0.16 * u * u
+		var w: float = half * [0.8, 1.0, 0.82, 0.1][i]
+		rows.append([c - flat * w, c + up * w * 0.12, c + flat * w])
+	var n := up
+	for i in 3:
+		for j in 2:
+			for e in [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]]:
+				var ii: int = i + e[0]
+				var jj: int = j + e[1]
+				st.set_normal((n + flat * (jj - 1) * 0.3 + dir * ii * 0.08).normalized())
+				st.set_uv(Vector2(ii / 3.0, jj - 1.0))
+				st.set_uv2(Vector2(id, 0))
+				st.set_tangent(Plane(dir, 1.0))
+				st.set_color(Color(col.r, col.g, col.b, sway))
+				st.add_vertex(rows[ii][jj])
+
+# a whole frond as one strip, for far off
+static func _frond_strip(st: SurfaceTool, pts: Array, dirs: Array, half: float, col: Color, id: float) -> void:
+	for i in range(1, pts.size() - 1):
+		for j in [-1.0, 1.0]:
+			for e in [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]]:
+				var ii: int = i + e[0]
+				var k := float(ii) / (pts.size() - 1)
+				var d: Vector3 = dirs[ii]
+				var side := d.cross(Vector3.UP).normalized()
+				var w := half * _frond_w(k) * 0.8 * float(e[1]) * float(j)
+				st.set_normal((side.cross(d).normalized() + side * float(e[1]) * float(j) * 0.2).normalized())
+				# (the shader narrows it again to the average width of its cut edge)
+				st.set_uv(Vector2(k, float(e[1]) * float(j) * 0.7))
+				st.set_uv2(Vector2(id, 0))
+				st.set_tangent(Plane(d, 1.0))
+				st.set_color(Color(col.r, col.g, col.b, k))
+				st.add_vertex((pts[ii] as Vector3) + side * w - Vector3(0, absf(w) * 0.2, 0))
+
+## A clump of stinging nettles: leaves in crossed pairs, tassels of tiny flowers in their axils.
+static func nettle(far := false) -> ArrayMesh:
+	var key := "nettle%s" % far
+	if _cache.has(key):
+		return _cache[key]
 	var st := _st()
-	var h := 0.8
-	_tube(st, [Vector3.ZERO, Vector3(0.02, h * 0.5, 0), Vector3(0.0, h, 0.01)], 0.007, 0.004, Color(0.2, 0.25, 0.1), 5, true)
-	for i in 6:
-		var y := h * (0.25 + 0.13 * i)
-		var a := (PI / 2.0) * i
-		var size := 0.14 - 0.015 * i
-		for sgn in [-1.0, 1.0]:
-			var d := Vector3(cos(a) * sgn, 0.2, sin(a) * sgn).normalized()
-			_leaf(st, Vector3(0, y, 0), d, size, size * 0.38, size * 0.6, Color(0.06, 0.15, 0.03), Color(0.15, 0.3, 0.07), 6, 0.2, 0.6)
-	# drooping flower tassels near the top
-	for sgn in [-1.0, 1.0]:
-		_tube(st, [Vector3(0, h * 0.85, 0), Vector3(sgn * 0.05, h * 0.8, 0.02), Vector3(sgn * 0.08, h * 0.68, 0.03)], 0.004, 0.003, Color(0.35, 0.4, 0.2), 4, true)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 91
+	var tall := [0.82, 0.68, 0.74, 0.5]
+	for s in tall.size():
+		var yaw := rng.randf() * TAU
+		var at := Vector3(cos(s * 2.4), 0, sin(s * 2.4)) * (0.03 + 0.05 * s)
+		var h: float = tall[s]
+		var lean := Vector3(cos(yaw), 0, sin(yaw)) * rng.randf_range(0.03, 0.11)
+		var id := s * 0.21
+		var stem := [at + Vector3(0, -0.02, 0), at + lean * 0.3 + Vector3(0, h * 0.5, 0), at + lean + Vector3(0, h, 0)]
+		_stalk(st, stem, 0.0042, 0.002, Color(0.19, 0.13, 0.08), Color(0.17, 0.26, 0.08), id, 3 if far else 4, Vector2(0, 0.8))
+		var pairs := 4 if far else 8
+		for i in pairs:
+			var k := 0.16 + 0.84 * (i + 0.35) / pairs
+			var p: Vector3 = (stem[0] as Vector3).lerp(stem[1], k * 2.0) if k < 0.5 else (stem[1] as Vector3).lerp(stem[2], k * 2.0 - 1.0)
+			var sw := Vector2(k * 0.8, k * 0.8)
+			var size := 0.125 * (0.35 + 0.65 * sin(PI * clampf(0.2 + 0.75 * k, 0.0, 1.0))) * rng.randf_range(0.9, 1.1)
+			if far:
+				size *= 1.25
+			var c := Color(0.06, 0.155, 0.035).lerp(Color(0.12, 0.26, 0.06), k * k) * rng.randf_range(0.9, 1.1)
+			for q in 2:
+				var a := yaw + i * PI / 2.0 + q * PI + rng.randf_range(-0.15, 0.15)
+				var out := Vector3(cos(a), 0, sin(a))
+				var d := (out + Vector3(0, lerpf(0.15, 0.9, k * k), 0)).normalized()
+				var b := p + d * size * 0.28
+				if not far:
+					_stalk(st, [p, b], 0.0016, 0.0011, Color(0.16, 0.2, 0.07), Color(0.16, 0.24, 0.07), id, 3, sw)
+				_big_leaf(st, rng, b, d, size, c, id + i * 0.031 + q * 0.4, 2 if far else 4, 1 if far else 2, 0.31, 0.08, Vector2(0.5, 1.3), sw + Vector2(0, 0.25))
+				if not far and k > 0.45 and k < 0.95:
+					for e in 2:
+						var o2 := out.rotated(Vector3.UP, (e - 0.5) * 1.3)
+						var l := rng.randf_range(0.03, 0.055)
+						_stalk(st, [p, p + o2 * l * 0.5 + Vector3(0, -l * 0.25, 0), p + o2 * l * 0.75 + Vector3(0, -l, 0)], 0.0017, 0.0024,
+							Color(0.24, 0.28, 0.13), Color(0.3, 0.32, 0.17), id, 3, sw + Vector2(0, 0.1))
 	var m := _done(st)
-	_cache.nettle = m
+	_cache[key] = m
 	return m
 
 static func wild_garlic() -> ArrayMesh:
@@ -333,6 +498,10 @@ static func snag() -> Array:
 	return [nature_mesh("snag_wood"), nature_mesh("snag_wood_lod")]
 
 ## Bushes: [leaves, wood, far leaves, far wood]. kind 0 hazel, 1 hawthorn in blossom, 2 elder in flower.
+## How far a bush is let into the ground. Its stems start 0.1 m down already, and the flat ones would
+## come up half a metre from the middle if it stood any deeper.
+const BUSH_SINK := -0.04
+
 static func bush(kind := 0) -> Array:
 	return [nature_mesh("bush%d_leaves" % kind), nature_mesh("bush%d_wood" % kind),
 		nature_mesh("bush%d_leaves_lod" % kind), nature_mesh("bush%d_wood_lod" % kind)]

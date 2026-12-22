@@ -77,10 +77,14 @@ def blur(a, s):
     return ndimage.gaussian_filter(a, s, mode="wrap")
 
 
-def normal_map(h, strength):
-    """Height (0..1, rows go down the image) to an OpenGL tangent-space normal map."""
+def normal_map(h, strength, steepest=None):
+    """Height (0..1, rows go down the image) to an OpenGL tangent-space normal map. steepest: slopes
+    flatten out towards this one, so a leaf lying over another has an edge and not a black cliff."""
     dx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * 0.5 * strength
     dr = (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * 0.5 * strength
+    if steepest:
+        k = 1.0 / np.sqrt(1.0 + (dx * dx + dr * dr) / steepest ** 2)
+        dx, dr = dx * k, dr * k
     nx, ny, nz = -dx, dr, np.ones_like(h)
     ln = np.sqrt(nx * nx + ny * ny + nz * nz)
     return np.stack([nx / ln, ny / ln, nz / ln], axis=-1) * 0.5 + 0.5
@@ -91,14 +95,14 @@ def lin2srgb(c):
     return np.where(c <= 0.0031308, c * 12.92, 1.055 * np.power(c, 1 / 2.4) - 0.055)
 
 
-def save(name, albedo_lin, rough, height=None, strength=6.0, nrm=None):
+def save(name, albedo_lin, rough, height=None, strength=6.0, nrm=None, steepest=None):
     os.makedirs(OUT, exist_ok=True)
     rgb = lin2srgb(albedo_lin)
     a = np.clip(rough, 0, 1)[..., None]
     img = np.concatenate([rgb, a], axis=-1)
     Image.fromarray((img * 255 + 0.5).astype(np.uint8), "RGBA").save(os.path.join(OUT, name + "_col.png"), optimize=True)
     if nrm is None:
-        nrm = normal_map(height, strength)
+        nrm = normal_map(height, strength, steepest)
     Image.fromarray((np.clip(nrm, 0, 1) * 255 + 0.5).astype(np.uint8), "RGB").save(os.path.join(OUT, name + "_nrm.png"), optimize=True)
     print("wrote", name)
 
@@ -201,7 +205,7 @@ def soil(n, seed, dark=0.6):
     return alb, h
 
 
-def pebbles(n, alb, h, rough, count, rmin, rmax, seed, tint=(0.33, 0.31, 0.28)):
+def pebbles(n, alb, h, rough, count, rmin, rmax, seed, tint=(0.33, 0.31, 0.28), flat=18.0):
     r = np.random.default_rng(seed)
     for _ in range(count):
         rad = r.uniform(rmin, rmax)
@@ -213,7 +217,7 @@ def pebbles(n, alb, h, rough, count, rmin, rmax, seed, tint=(0.33, 0.31, 0.28)):
         v = (-xx * math.sin(a) + yy * math.cos(a)) / e
         d = np.sqrt(u * u + v * v) / rad
         m = np.clip((1 - d) * rad * 0.8, 0, 1)
-        dome = np.sqrt(np.clip(1 - d * d, 0, 1)) * rad / 18.0
+        dome = np.sqrt(np.clip(1 - d * d, 0, 1)) * rad / flat
         x0, y0 = r.integers(0, n, 2)
         t = r.uniform(0.7, 1.3)
         c = np.broadcast_to(col(*tint) * t * (0.85 + 0.3 * r.random()), (S, S, 3))
@@ -292,56 +296,109 @@ def make_litter(n=1024):
         wrap_add(h, (1.0 - 0.15 * (d < 0.4)) * m, x0, y0, "max")
     ao = np.clip(1.0 - (blur(h, 6) - h) * 2.4, 0.45, 1.0)
     alb = alb * ao[..., None]
-    save("litter", alb, rough, h, strength=14.0)
+    save("litter", alb, rough, h, strength=14.0, steepest=0.75)
+
+
+def clods(n, count, seed, rmin, rmax, keep=1.0):
+    """Rounded lumps of earth, each an uneven dome with its own size: (height 0..1, one number per lump)."""
+    r = np.random.default_rng(seed)
+    out = np.zeros((n, n))
+    ids = np.zeros((n, n))
+    rough = fbm(n, 1.2, seed + 7, lo=6)
+    for _ in range(int(count * keep)):
+        rad = r.uniform(rmin, rmax)
+        S = int(rad * 2.8 + 4)
+        yy, xx = np.mgrid[0:S, 0:S].astype(np.float64) - S / 2
+        x0, y0 = r.integers(0, n, 2)
+        ix = np.ix_((np.arange(S) + y0) % n, (np.arange(S) + x0) % n)
+        a, e = r.uniform(0, np.pi), r.uniform(0.62, 1.0)
+        u = xx * math.cos(a) + yy * math.sin(a)
+        v = (-xx * math.sin(a) + yy * math.cos(a)) / e
+        ang = np.arctan2(v, u)
+        wob = 1 + 0.12 * np.sin(ang * 3 + r.uniform(0, 6)) + 0.08 * np.sin(ang * 5 + r.uniform(0, 6)) + 0.35 * (rough[ix] - 0.5)
+        d = np.sqrt(u * u + v * v) / (rad * wob)
+        dome = np.clip(1 - d ** 2.6, 0, 1) ** 0.75 * (0.6 + 0.4 * rad / rmax)
+        m = dome > out[ix]
+        out[ix] = np.where(m, dome, out[ix])
+        ids[ix] = np.where(m, r.random(), ids[ix])
+    return out, ids
+
+
+def boot(n, h, r, length=150.0):
+    """One boot print: a sole with a narrow waist and lugs, the mud squeezed up around it."""
+    S = int(length * 1.7)
+    yy, xx = np.mgrid[0:S, 0:S].astype(np.float64) - S / 2
+    ang = r.uniform(0, 2 * np.pi)
+    u = (xx * math.cos(ang) + yy * math.sin(ang)) / length  # -0.5 heel .. 0.5 toe
+    v = (-xx * math.sin(ang) + yy * math.cos(ang)) / length
+    side = 1.0 if r.random() < 0.5 else -1.0
+    v = v * side + 0.035 * np.cos(u * 5.0)
+    half = np.where(u < -0.12, 0.128, 0.128 + 0.05 * smooth(-0.12, 0.22, u)) - 0.03 * np.exp(-((u + 0.09) / 0.09) ** 2)
+    ends = np.sqrt(np.clip(1 - np.clip((np.abs(u) - 0.36) / 0.14, 0, 1) ** 2, 0, 1))
+    d = (half * ends - np.abs(v)) * length  # pixels inside the outline
+    d = np.where(np.abs(u) < 0.5, d, -99.0)
+    sole = smooth(-1.0, 5.0, d) * (1 - np.exp(-((u + 0.13) / 0.025) ** 2) * 0.6)
+    lug = ((np.sin(u * 62 + np.abs(v) * 26) > 0.1) * (np.abs(v) > 0.018)).astype(float)
+    rim = np.exp(-((d + 7) / 5.0) ** 2)
+    x0, y0 = r.integers(0, n, 2)
+    ix = np.ix_((np.arange(S) + y0) % n, (np.arange(S) + x0) % n)
+    old = h[ix]
+    floor = blur(old, 14) - 0.24 - 0.09 * blur(lug, 1.0)
+    fade = 0.55 + 0.45 * smooth(0.2, 0.7, fbm(256, 2.0, int(r.integers(1e6)))[:S, :S] if S <= 256 else 1.0)
+    h[ix] = old * (1 - sole * fade) + floor * sole * fade + rim * 0.1 * fade
+    return ix, sole * fade
 
 
 def make_mud(n=1024):
-    """Wet track mud: soft lumps, sharp little ridges, stones, straw, and boot treads pressed in."""
-    a = fbm(n, 2.6, 21)
-    b = fbm(n, 1.6, 22)
-    c = fbm(n, 1.0, 23, lo=40)
-    f1, f2, _ = worley(n, 140, 24)
-    ridges = smooth(0.0, 6.0, f2 - f1)
-    h = a * 0.55 + b * 0.25 + c * 0.06 + ridges * 0.06
-    # puddle hollows are lower and smoother
-    alb = mixc(col(0.085, 0.052, 0.03), col(0.17, 0.105, 0.055), smooth(0.3, 0.75, b) * 0.7 + c * 0.3)
-    alb = mixc(alb, col(0.2, 0.15, 0.09), smooth(0.6, 0.9, a) * 0.5)  # drier crowns of the lumps
-    wetp = smooth(0.35, 0.15, a)  # the hollows hold water: darker and glossy
-    alb = alb * (1 - 0.35 * wetp[..., None])
-    rough = 0.6 + 0.3 * smooth(0.45, 0.85, a) - 0.12 * wetp
-    pebbles(n, alb, h, rough, 70, 3, 8, 25, (0.13, 0.115, 0.095))
-    # straw and grass bits trodden in
+    """Trodden wet earth: clods and crumbs over smeared hollows, stones, straw and boot prints.
+    The alpha channel holds the height here, not the roughness: water finds the hollows in the game."""
+    broad = fbm(n, 2.8, 21)
+    mid = fbm(n, 1.9, 22)
+    fine = fbm(n, 1.0, 23, lo=40)
+    churn = smooth(0.35, 0.65, fbm(n, 2.4, 27))  # where the ground is broken up; the rest is smeared flat
+    big, idb = clods(n, 260, 31, 16, 40)
+    small, ids = clods(n, 1500, 32, 6, 15)
+    crumbs, idc = clods(n, 5200, 33, 2.2, 5.5)
+    h = broad * 0.6 + blur(mid, 1.2) * 0.2 + fine * 0.012
+    h = h + churn * (big * 0.26 + small * 0.15 + crumbs * 0.055) + (1 - churn) * crumbs * 0.012
+    h = blur(h, 0.7)
+    alb_t = smooth(0.25, 0.85, broad * 0.6 + mid * 0.4)
+    alb = mixc(col(0.066, 0.041, 0.025), col(0.152, 0.098, 0.056), alb_t)
+    alb = alb * (0.86 + 0.28 * fine[..., None])
+    top = churn * np.maximum(small * (0.6 + 0.5 * ids), big * (0.5 + 0.5 * idb))
+    alb = mixc(alb, col(0.2, 0.146, 0.094), np.clip(top * 0.62, 0, 1))
+    alb = mixc(alb, col(0.105, 0.062, 0.034), churn * (crumbs > 0.3) * (idc > 0.55) * 0.5)
     r = np.random.default_rng(26)
-    for _ in range(70):
-        L = r.uniform(30, 90)
-        a2 = r.uniform(0, np.pi)
-        S = int(L + 6)
+    for _ in range(7):
+        ix, m = boot(n, h, r)
+        alb[ix] = mixc(alb[ix], alb[ix] * 0.62, m)
+    # stones, half sunk
+    rough = np.full((n, n), 0.7)
+    h = norm01(h)
+    h = h * 0.8
+    pebbles(n, alb, h, rough, 60, 3, 7, 25, (0.17, 0.15, 0.125), 32.0)
+    pebbles(n, alb, h, rough, 12, 9, 16, 28, (0.2, 0.18, 0.155), 42.0)
+    # straw and bits of grass, bent and partly trodden under
+    bury = fbm(n, 1.6, 29, lo=6)
+    for _ in range(85):
+        L = r.uniform(26, 84)
+        a2 = r.uniform(0, 2 * np.pi)
+        S = int(L * 1.2 + 8)
         yy, xx = np.mgrid[0:S, 0:S].astype(np.float64) - S / 2
         u = xx * math.cos(a2) + yy * math.sin(a2)
         v = -xx * math.sin(a2) + yy * math.cos(a2)
-        m = np.clip((1.3 - np.abs(v)) * 0.9, 0, 1) * (np.abs(u) < L / 2) * r.uniform(0.6, 1.0)
+        v = v - (u / L) ** 2 * L * r.uniform(-0.5, 0.5) - (u / L) ** 3 * L * r.uniform(-0.6, 0.6)
+        wd = r.uniform(0.9, 1.9) * np.clip(1.2 - np.abs(u) / L * 1.6, 0.2, 1)
         x0, y0 = r.integers(0, n, 2)
-        c = col(0.45, 0.36, 0.17) * r.uniform(0.5, 1.0) if r.random() < 0.7 else col(0.16, 0.24, 0.06)
-        wrap_add(alb, np.broadcast_to(c, (S, S, 3)), x0, y0, "over", m)
-    # two boot prints with a lug tread
-    for k in range(2):
-        S = 180
-        yy, xx = np.mgrid[0:S, 0:S].astype(np.float64) - S / 2
-        ang = r.uniform(0, 2 * np.pi)
-        u = (xx * math.cos(ang) + yy * math.sin(ang)) / 70.0
-        v = (-xx * math.sin(ang) + yy * math.cos(ang)) / 70.0
-        sole = ((u / 1.0) ** 2 + (v / (0.36 + 0.08 * u)) ** 2 < 1.0) & (np.abs(u) < 0.98)
-        heel_gap = np.abs(u + 0.25) < 0.08
-        m = blur(((sole & ~heel_gap) * 1.0), 1.5)
-        lugs = (np.sin(u * 22) > 0.3) * (np.sin(v * 18 + u * 4) > -0.4)
-        depth = -m * (0.22 + 0.06 * lugs)
-        x0, y0 = r.integers(0, n, 2)
-        wrap_add(h, depth, x0, y0, "add")
-        wrap_add(rough, -m * 0.2, x0, y0, "add")
-    h = norm01(h)
-    ao = np.clip(1.0 - (blur(h, 5) - h) * 2.0, 0.5, 1.0)
+        ix = np.ix_((np.arange(S) + y0) % n, (np.arange(S) + x0) % n)
+        m = np.clip((wd - np.abs(v)) * 0.9, 0, 1) * (np.abs(u) < L / 2) * smooth(0.36, 0.5, bury[ix]) * r.uniform(0.6, 1.0)
+        c = col(0.36, 0.28, 0.14) * r.uniform(0.45, 1.0) if r.random() < 0.72 else col(0.13, 0.19, 0.055)
+        alb[ix] = alb[ix] * (1 - m[..., None]) + c * m[..., None]
+        h[ix] = h[ix] + m * 0.02
+    ao = np.clip(1.0 - (blur(h, 5) - h) * 3.2, 0.42, 1.08)
     alb = alb * ao[..., None]
-    save("mud", alb, rough, h, strength=9.0)
+    h = np.clip((h - 0.4) * 1.35 + 0.45, 0, 1)
+    save("mud", alb, h, h, strength=14.0, steepest=1.0)
 
 
 def make_grass(n=1024):
@@ -391,7 +448,7 @@ def make_grass(n=1024):
         wrap_add(rough, np.full((S, S), 0.7), x0 - S // 2, y0 - S // 2, "over", m)
     ao = np.clip(1.0 - (blur(h, 4) - h) * 2.2, 0.45, 1.0)
     alb = alb * ao[..., None]
-    save("grass", alb, rough, h, strength=10.0)
+    save("grass", alb, rough, h, strength=10.0, steepest=0.7)
 
 
 def make_road(n=1024):

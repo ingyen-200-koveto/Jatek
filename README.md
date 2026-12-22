@@ -41,6 +41,10 @@ The host picks where the team goes. New places are bought with the team's money;
 
 Every place has deep mud patches that hold your boots.
 
+## The ground and what grows on it
+
+`scripts/cover.gd` plants grass, tussocks, flowering stems, clover, daisies, dandelions, wood anemones, violets, moss and dead leaves in small patches on a plain grid. The patches know nothing about the place: `shaders/cover.gdshaderinc` reads maps of the land (what the ground is made of, how much room there is, the exact terrain heights) and decides plant by plant what stands where. Grass that has been walked on lies down the way the feet went and rises again over a few minutes (`World.step_at()`), so the way to the van becomes a path, and a deer that ran off with a bucket leaves a trail. `shaders/ground.gdshader` draws the soil under it: wheel ruts with tyre marks, boot prints, and water that stands at a level and fills whatever lies lower. The thickness follows the grass setting, the distance the view setting.
+
 ## Mushrooms
 
 Four kinds of mushroom come up at night and grow while it rains. A ripe one can be eaten for a short power:

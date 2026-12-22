@@ -1,8 +1,11 @@
 shader_type spatial;
 // Terrain: mud, grass, leaf litter and asphalt blended by vertex colour (r, g, b, a),
-// puddles from UV2.x with rain ripples, deep sucking mud from UV2.y.
-// The surfaces are the hand-made textures in assets/textures (albedo + roughness, normal map),
-// each read at two sizes and turned so the tiling never lines up.
+// how wet the place is from UV2.x, deep sucking mud from UV2.y, and a farm track with two wheel ruts
+// from UV (metres from its middle, metres along it; its direction is the tangent).
+// The surfaces are the hand-made textures in assets/textures (albedo + roughness, normal map; the
+// mud has its height instead of roughness), each laid twice so the tiling never lines up.
+// Water is not a painted spot: it stands at a level and fills whatever lies lower, the hollows
+// between the clods, the boot prints and the ruts.
 
 global uniform float rain_amount;
 
@@ -18,12 +21,17 @@ uniform sampler2D road_nrm : hint_normal, filter_linear_mipmap_anisotropic, repe
 uniform vec4 tile = vec4(2.0, 1.7, 1.9, 2.6);
 uniform vec3 grass_tint : source_color = vec3(1.0);
 uniform vec3 litter_tint : source_color = vec3(1.0);
+uniform float gauge = 0.65;      // from the middle of a track to each rut
+uniform sampler2D tread : filter_linear, repeat_disable, hint_default_black;   // see Cover
+uniform vec2 org;
 
 varying vec3 wpos;
 varying vec3 wnorm;
 varying vec4 mask;
 varying float puddle;
 varying float deep;
+varying vec2 track;
+varying vec3 tdir;
 
 float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vnoise2(vec2 p) {
@@ -64,6 +72,19 @@ void vertex() {
 	mask = COLOR;
 	puddle = UV2.x;
 	deep = UV2.y;
+	track = UV;
+	tdir = TANGENT;
+}
+
+// the two ruts of a track in metres: worn flat at the bottom, the mud squeezed up beside them,
+// deeper where the ground was soft
+float ruts(float lat, float al) {
+	float side = lat < 0.0 ? 3.0 : 11.0;
+	float r = abs(abs(lat) - gauge + 0.12 * (vnoise2(vec2(al * 0.7, side)) - 0.5) + 0.3 * (vnoise2(vec2(al * 0.17, side + 0.4 * sign(lat))) - 0.5));
+	float soft = 0.4 + 0.95 * vnoise2(vec2(al * 0.4 + 3.0, side));
+	float q = r / 0.145;
+	float e = (r - 0.235) / 0.07;
+	return soft * (0.034 * exp(-e * e) - 0.07 * exp(-q * q * q * q));
 }
 
 // slow, soft swells in deep mud, in metres
@@ -71,15 +92,23 @@ float sludge(vec2 p) {
 	return vnoise2(p * 2.6) * 0.035 + vnoise2(p * 7.3 + 3.1) * 0.012;
 }
 
-// a texture at two sizes, the second turned and shifted; k mixes them
+// a texture laid twice, the second time turned, shifted and a little larger. k picks between them in
+// patches with narrow seams, so the pattern never repeats and never shows double.
+const mat2 TURN = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8));
+
 vec4 two(sampler2D t, vec2 p, float size, float k) {
 	vec4 a = texture(t, p / size);
-	vec4 b = texture(t, mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * p / (size * 2.3) + vec2(0.37, 0.71));
-	return mix(a, b, k);
+	vec4 b = texture(t, TURN * p / (size * 1.17) + vec2(0.37, 0.71));
+	return mix(a, b, smoothstep(0.44, 0.56, k + dot(b.rgb - a.rgb, vec3(0.35))));
 }
 
-vec2 nxy(sampler2D t, vec2 p, float size) {
-	return texture(t, p / size).rg * 2.0 - 1.0;
+vec2 nxy(sampler2D t, vec2 p, float size, float k) {
+	vec2 a = texture(t, p / size).rg * 2.0 - 1.0;
+	vec2 b = (texture(t, TURN * p / (size * 1.17) + vec2(0.37, 0.71)).rg * 2.0 - 1.0);
+	b.y = -b.y;
+	b = b * TURN;
+	b.y = -b.y;
+	return mix(a, b, smoothstep(0.44, 0.56, k));
 }
 
 void fragment() {
@@ -88,26 +117,46 @@ void fragment() {
 	float n2 = vnoise2(p * 2.2);
 	float n3 = vnoise2(p * 9.0);
 	float n4 = vnoise2(p * 31.0);
-	float k = smoothstep(0.3, 0.7, vnoise2(p * 0.18 + 3.7)) * 0.6;
+	float k = vnoise2(TURN * p * 0.55 + 3.7) * 0.75 + n2 * 0.25;
 	vec4 g = two(grass_col, p, tile.x, k);
 	vec4 md = two(mud_col, p, tile.y, k);
 	vec4 lv = two(litter_col, p, tile.z, k);
 	vec4 rd = two(road_col, p, tile.w, k);
 	// a slow wash of colour over each, so a meadow is not one even green
 	g.rgb *= grass_tint * mix(vec3(0.85, 0.9, 0.85), vec3(1.15, 1.08, 0.9), n1);
+	// near the eye the blades stand on it: what shows between them is the shaded thatch
+	float eye = distance(wpos, CAMERA_POSITION_WORLD);
+	float away = smoothstep(4.0, 17.0, eye);
+	g.rgb = mix(g.rgb * vec3(0.5, 0.56, 0.42), g.rgb, away);
 	lv.rgb *= litter_tint * (0.85 + 0.3 * n1);
 	md.rgb *= 0.9 + 0.2 * n2;
+	vec2 lat = vec2(-tdir.z, tdir.x);
+	float on = smoothstep(2.1, 1.7, abs(track.x));
+	float rut = 0.0;
+	float rut_s = 0.0;
+	if (on > 0.0) {
+		rut = ruts(track.x, track.y) * on;
+		rut_s = (ruts(track.x + 0.012, track.y) * on - rut) / 0.012;
+	}
+	float worn = smoothstep(-0.008, -0.03, rut);
+	// where many boots have gone the thatch is broken and the soil shows
+	float trod = texture(tread, (p - org) * 4.0 / vec2(textureSize(tread, 0))).g;
+	g.rgb = mix(g.rgb, md.rgb * 0.75, trod * (0.25 + 0.35 * n3) * (1.0 - away));
 	// height blend: litter and grass sit on top of the mud, so their edges are ragged, not smeared
 	vec4 m = mask / max(0.001, mask.r + mask.g + mask.b + mask.a);
-	vec4 hgt = m + vec4(0.0, dot(g.rgb, vec3(1.2)), dot(lv.rgb, vec3(1.0)), 0.05) * 0.6;
+	m.g *= 1.0 - worn;
+	m.b *= 1.0 - 0.8 * worn;
+	m.r += worn + 0.001;
+	vec4 hgt = m + vec4((md.a - 0.47) * 0.5, dot(g.rgb, vec3(1.2)) * 0.6, dot(lv.rgb, vec3(1.0)) * 0.6, 0.03);
 	float mx = max(max(hgt.x, hgt.y), max(hgt.z, hgt.w)) - 0.22;
 	vec4 w = max(hgt - mx, vec4(0.0));
 	w /= max(0.0001, w.x + w.y + w.z + w.w);
-	vec3 col = md.rgb * w.r + g.rgb * w.g + lv.rgb * w.b + rd.rgb * w.a;
-	float rough = md.a * w.r + g.a * w.g + lv.a * w.b + rd.a * w.a;
-	vec2 tn = nxy(mud_nrm, p, tile.y) * w.r + nxy(grass_nrm, p, tile.x) * w.g + nxy(litter_nrm, p, tile.z) * w.b + nxy(road_nrm, p, tile.w) * w.a;
 	float wet = rain_amount;
-	rough = mix(rough, rough * 0.5, wet);
+	// the mud's hollows keep a film of water, its crowns dry first
+	float md_rough = mix(mix(0.55, 0.34, wet), mix(0.92, 0.72, wet), smoothstep(0.34, 0.74, md.a));
+	vec3 col = md.rgb * w.r + g.rgb * w.g + lv.rgb * w.b + rd.rgb * w.a;
+	float rough = md_rough * w.r + g.a * mix(1.0, mix(0.5, 0.86, 1.0 - away), wet) * w.g + (lv.a * w.b + rd.a * w.a) * mix(1.0, 0.5, wet);
+	vec2 tn = nxy(mud_nrm, p, tile.y, k) * 1.25 * w.r + nxy(grass_nrm, p, tile.x, k) * w.g * mix(0.5, 1.0, away) + nxy(litter_nrm, p, tile.z, k) * w.b + nxy(road_nrm, p, tile.w, k) * w.a;
 	col *= mix(1.0, 0.75, wet * (w.r + w.a));
 	m = w;
 	// deep mud: dark, glossy sludge
@@ -116,12 +165,35 @@ void fragment() {
 	slime = mix(slime, md.rgb * 0.6, 0.35);
 	col = mix(col, slime, dk * 0.85);
 	rough = mix(rough, mix(0.3, 0.1, wet), dk);
-	float pd = smoothstep(0.5, 0.62, puddle + (n2 - 0.5) * 0.3);
-	col = mix(col, col * 0.35 + vec3(0.01, 0.012, 0.014), pd);
-	rough = mix(rough, 0.03, pd);
-	vec2 rip = (ripple(p, 0.33, 1.1) + ripple(p + 7.7, 0.21, 1.37)) * wet * pd;
+	// tyre bars pressed into the soft floor of the ruts
+	float bars = worn * smoothstep(0.4, 0.62, vnoise2(p * 0.8 + 4.0)) * on;
+	float phase = track.y * 80.0 + abs(abs(track.x) - gauge) * 34.0;
+	col *= 1.0 - 0.28 * bars * smoothstep(0.2, -0.6, sin(phase));
+	// how far the water stands above the ground here, in metres
+	// (far off the clods are smaller than a pixel: there the water keeps to its larger shape)
+	float lump = (md.a - 0.47) * 0.045 * (1.0 - 0.6 * dk) * (1.0 - 0.85 * smoothstep(6.0, 22.0, eye)) + rut;
+	float level = mix(-0.05, 0.014, puddle) + (vnoise2(p * 0.6 + 9.0) - 0.5) * 0.02;
+	float depth = level - lump;
+	float some = smoothstep(0.03, 0.14, puddle);
+	float blur = clamp(fwidth(depth), 0.0, 0.05);
+	float pd = smoothstep(-blur * 0.6, 0.0035 + blur, depth) * some;
+	float rim = smoothstep(-0.02 - blur, 0.0, depth) * some;
+	col *= mix(1.0, 0.62, rim);
+	rough = mix(rough, min(rough, 0.3), rim);
+	col = mix(col, mix(col * 0.8, vec3(0.03, 0.021, 0.012), smoothstep(0.0, 0.035, depth)), pd);
+	// the rings of the drops are drawn while they are wider than a pixel; beyond that they only
+	// blur the mirror
+	float rings = wet * smoothstep(0.045, 0.012, max(length(dFdx(p)), length(dFdy(p))));
+	rough = mix(rough, 0.03 + 0.14 * (wet - rings), pd);
+	vec2 rip = vec2(0.0);
+	float calm = rings * pd;
+	if (calm > 0.0) {
+		rip = (ripple(p, 0.33, 1.1) + ripple(p + 7.7, 0.21, 1.37)) * calm;
+	}
 	// texture relief (image up the tile = -z in the world); flattened under water and in the sludge
 	vec3 bump = vec3(tn.x, 0.0, -tn.y) * 0.9 * (1.0 - pd) * (1.0 - dk * 0.7);
+	bump -= vec3(lat.x, 0.0, lat.y) * rut_s * (1.0 - pd);
+	bump -= vec3(tdir.x, 0.0, tdir.z) * 0.42 * cos(phase) * bars * (1.0 - pd);
 	if (dk > 0.001) {
 		float s0 = sludge(p);
 		vec2 ss = vec2(sludge(p + vec2(0.02, 0.0)) - s0, sludge(p + vec2(0.0, 0.02)) - s0) / 0.02;
@@ -132,5 +204,5 @@ void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(nrm, 0.0)).xyz);
 	ALBEDO = col;
 	ROUGHNESS = clamp(rough, 0.07, 1.0);
-	SPECULAR = 0.5;
+	SPECULAR = mix(0.5, 0.22, m.g * (1.0 - pd) * (1.0 - dk));
 }

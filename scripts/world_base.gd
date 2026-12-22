@@ -163,7 +163,7 @@ func _plants() -> void:
 	# (the two by the caravan stand clear of its ends, so their crowns don't grow through it)
 	for b in [Vector2(-11.45, -9.55), Vector2(-11.4, 1.6), Vector2(-10.8, 5.5), Vector2(11.4, -8.4), Vector2(11.6, 6.8), Vector2(-6.5, -9.6), Vector2(5.6, -9.7)]:
 		var kind := rng.randi() % 3
-		bushes[kind].append(_xf(b.x, b.y, rng.randf() * TAU, rng.randf_range(0.9, 1.3), 0.1))
+		bushes[kind].append(_xf(b.x, b.y, rng.randf() * TAU, rng.randf_range(0.9, 1.3), VegLib.BUSH_SINK))
 		_block(b, 1.1)
 	for i in 120:
 		var x := rng.randf_range(-40, 40)
@@ -171,7 +171,7 @@ func _plants() -> void:
 		if absf(x) < 13.5 and z > -11.5 and z < 10.5:
 			continue
 		var kind := rng.randi() % 3
-		bushes[kind].append(_xf(x, z, rng.randf() * TAU, rng.randf_range(0.8, 1.4), 0.1))
+		bushes[kind].append(_xf(x, z, rng.randf() * TAU, rng.randf_range(0.8, 1.4), VegLib.BUSH_SINK))
 	# weeds where the mower doesn't reach: behind the shed and along the fence
 	for i in 90:
 		var x := rng.randf_range(-12.5, 12.5)
@@ -189,8 +189,8 @@ func _plants() -> void:
 		var parts := VegLib.bush(kind)
 		_scatter(parts[0], VegLib.leaf_mat("bush%d" % kind), bushes[kind], _tree_tints(bushes[kind]), 20.0, 90.0, true, parts[2], 28.0)
 		_scatter(parts[1], VegLib.bark_mat("bush%d" % kind), bushes[kind], [], 20.0, 60.0, false, parts[3], 28.0)
-	_scatter(VegLib.nettle(), _leaf_mat(0.04), nettles, [], 16.0, 45.0, false)
-	_scatter(VegLib.burdock(), _leaf_mat(0.035, Color(0.22, 0.3, 0.07)), burdock, [], 16.0, 55.0, true)
+	_scatter(VegLib.nettle(), VegLib.veined_mat("nettle"), nettles, [], 16.0, 48.0, false, VegLib.nettle(true), 14.0)
+	_scatter(VegLib.burdock(), VegLib.veined_mat("burdock"), burdock, [], 16.0, 55.0, true, VegLib.burdock(true), 14.0)
 
 # --- the yard ----------------------------------------------------------------------------------
 
@@ -1036,7 +1036,7 @@ func _caravan() -> void:
 		root.add_child(MeshLib.cyl(0.045, 0.045, 0.14, jar, Vector3(-1.6 + i * 0.13, CV_FLOOR + 1.71, -hw + 0.15), Vector3.ZERO, 10))
 	root.add_child(MeshLib.box(Vector3(0.3, 0.17, 0.12), MeshLib.tex_in("wood_fine", Color(0.45, 0.3, 0.18), 2.0, 0.6), Vector3(-0.6, CV_FLOOR + 1.72, -hw + 0.15)))
 	root.add_child(MeshLib.box(Vector3(0.22, 0.05, 0.16), MeshLib.std(Color(0.2, 0.3, 0.45), 0.7), Vector3(0.0, CV_FLOOR + 1.665, -hw + 0.15), Vector3(0, 0.2, 0)))
-	var fern := MeshLib.mi(VegLib.fern(), _leaf_mat(0.0), Vector3(0.5, CV_FLOOR + 1.7, -hw + 0.15), Vector3.ZERO, false)
+	var fern := MeshLib.mi(VegLib.fern(), VegLib.veined_mat("fern"), Vector3(0.5, CV_FLOOR + 1.7, -hw + 0.15), Vector3.ZERO, false)
 	fern.scale = Vector3.ONE * 0.35
 	root.add_child(fern)
 	var fpot := MeshLib.mi(MeshLib.prop("pot"), MeshLib.tex("terracotta", Color.WHITE, 4.0, 1.0, 0.0, 0.0, true), Vector3(0.5, CV_FLOOR + 1.637, -hw + 0.15))

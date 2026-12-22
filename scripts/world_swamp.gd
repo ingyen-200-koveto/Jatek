@@ -723,7 +723,7 @@ func _plants() -> void:
 		if e < 0.14 or _walk_q(x, zz).x < 2.0 or not _free_spot(p, 1.8):
 			continue
 		_block(p, 1.1)
-		bushes.append(_xf(x, zz, rng.randf() * TAU, rng.randf_range(0.8, 1.3), 0.1))
+		bushes.append(_xf(x, zz, rng.randf() * TAU, rng.randf_range(0.8, 1.3), VegLib.BUSH_SINK))
 		_habitat.append([p, 2.0, 1.0])
 		if bushes.size() >= 45:
 			break
@@ -749,4 +749,4 @@ func _plants() -> void:
 	var bk := VegLib.bush(0)
 	_scatter(bk[0], VegLib.leaf_mat("bush0"), bushes, _tree_tints(bushes), 20.0, 90.0, true, bk[2], 28.0)
 	_scatter(bk[1], VegLib.bark_mat("bush0"), bushes, [], 20.0, 60.0, false, bk[3], 28.0)
-	_scatter(VegLib.nettle(), _leaf_mat(0.04), nettles, [], 16.0, 45.0, false)
+	_scatter(VegLib.nettle(), VegLib.veined_mat("nettle"), nettles, [], 16.0, 48.0, false, VegLib.nettle(true), 14.0)

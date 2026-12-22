@@ -17,6 +17,7 @@ const CROSS_POS := Vector3(-20.5, 0.0, 25.4)
 const HIVES_POS := Vector3(19.0, 0.0, -9.0)
 const STAND_POS := Vector3(33.0, 0.0, -14.5)
 const TUB_POS := Vector3(25.0, 0.0, 9.0)
+const NO_TRACK := Vector4(99, 0, 1, 0)
 const TRACK := [Vector2(-16, 34), Vector2(-16.5, 22), Vector2(-14.5, 10), Vector2(-17.5, -2), Vector2(-21, -12), Vector2(-23, -24), Vector2(-24, -40)]
 
 # Where things are on this map. The constants above are the forest edge's; other maps set their own
@@ -33,6 +34,7 @@ var buyer_style := "van"           # "van": the buyer's van on the road; "cellar
 var hog_ok := true                 # the hedgehog comes out here
 var deer_ok := true                # ...and a deer from the wood
 var outdoors := true               # sky, sun, moon and rain
+var farm_track := false            # the farm track of TRACK runs through this map
 var mud_spots: Array = []          # deep mud: [Vector2 centre, Vector2 radii, angle]
 var snail_k := 1.0                 # share of the usual snail numbers that come out here
 var light_k := 1.0                 # how much of the sky's light gets down to the ground (canopy, cellar)
@@ -59,10 +61,17 @@ var _noise2: FastNoiseLite
 var _heights := PackedFloat32Array()
 var _hw := 0
 var _hd := 0
-var _blockers: Array = []          # [Vector2 centre, radius] for placing things
+var _blockers: Array = []          # [Vector2 centre, radius, is it a plant] for placing things
+var _planting := false             # trees and bushes are being placed right now
 var _bgrid := {}                   # the same, by 4 m cell
 const BCELL := 4.0
 var _habitat: Array = []           # [Vector2 centre, radius, weight] spots snails like
+var _mix_c := PackedColorArray()   # what the ground is made of at each terrain point (while building)
+var _mix_w := PackedVector2Array() # ...and how wet it is: puddle, deep mud
+var _leaf_spots: Array = []        # [Vector2 centre, radius, how thick]: fallen leaves under trees
+var field_tex: ImageTexture        # maps of the land for the plants' shaders (see Cover)
+var tread_img: Image
+var tread_tex: ImageTexture
 var _solid := PackedByteArray()    # 0.25 m cells over the play area that snails keep out of (props, water)
 var _solid_w := 0
 const SOLID_CELL := 0.25
@@ -100,6 +109,7 @@ func build(seed_v := 2026) -> void:
 		var step: Callable = steps[i]
 		var ts := Time.get_ticks_msec()
 		_step_span = Vector2(float(i) / steps.size(), (i + 1.0) / steps.size())
+		_planting = step.get_method() in ["_trees", "_plants"]
 		step.call()
 		times.append("%s %d" % [step.get_method().trim_prefix("_"), Time.get_ticks_msec() - ts])
 		Game.build_step((i + 1.0) / steps.size())
@@ -112,6 +122,7 @@ func build(seed_v := 2026) -> void:
 
 ## Sets this map's places (play area, spawn, the buyer, deep mud). Maps override it.
 func _layout() -> void:
+	farm_track = true
 	lineup_pos = [Vector3(3.3, 0, 16.6), Vector3(4.5, 0, 16.0), Vector3(5.75, 0, 16.3), Vector3(6.9, 0, 16.9)]
 	# aimed a little left so the lineup clears the menu text
 	cam_views = {"team": [Vector3(3.2, 1.2, 21.1), Vector3(3.95, 0.85, 16.2)]}
@@ -244,6 +255,32 @@ func _track_dist(x: float, z: float) -> float:
 		best = minf(best, p.distance_to(a + ab * t))
 	return best
 
+## A farm track with wheel ruts here: (metres from its middle, metres along it, its direction x and z).
+## Far from any track the first is 99.
+func _track_at(x: float, z: float) -> Vector4:
+	var p := Vector2(x, z)
+	var out := NO_TRACK
+	if not farm_track or absf(x + 19.0) > 9.0:
+		return out
+	var best := 4.0
+	var before := 0.0
+	for i in TRACK.size() - 1:
+		var a: Vector2 = TRACK[i]
+		var ab: Vector2 = TRACK[i + 1] - a
+		var n := ab.length()
+		var d := ab / n
+		var t := (p - a).dot(d)
+		var q := p.distance_to(a + d * clampf(t, 0.0, n))
+		if q < best:
+			best = q
+			out = Vector4((p - a).dot(Vector2(-d.y, d.x)), before + t, d.x, d.y)
+		before += n
+	return out
+
+## Water that shows on the ground besides what surface_mix() says: along the ruts of a track.
+func _rut_water(x: float, z: float, lat: float) -> float:
+	return smoothstep(track_gauge + 0.85, track_gauge + 0.35, absf(lat)) * smoothstep(-0.3, 0.35, _noise.get_noise_2d(x * 3.0, z * 3.0)) * 0.85
+
 func height(x: float, z: float) -> float:
 	return _height(x, z) - 0.07 * deep_mud(x, z)
 
@@ -313,7 +350,8 @@ func _mix(x: float, z: float) -> Array:
 	if td < 2.2:
 		var rut := exp(-pow((td - 0.65) / 0.3, 2.0))
 		mud += (1.0 - td / 2.2) * 0.8 + rut
-		grass *= 0.2 + 0.8 * smoothstep(0.2, 0.0, rut) * 0.0 + td / 2.2 * 0.6
+		# a strip of grass between the ruts, more of it again towards the edges
+		grass *= maxf(0.2 + td / 2.2 * 0.6, 0.75 * smoothstep(0.55, 0.1, td)) * (1.0 - 0.7 * rut)
 		puddle = maxf(puddle, rut * smoothstep(-0.2, 0.4, _noise.get_noise_2d(x * 3.0, z * 3.0)))
 	var dk := exp(-pow((z - DITCH_Z) / 0.9, 2.0))
 	mud += dk * 0.7
@@ -600,6 +638,88 @@ func set_players(positions: Array) -> void:
 			var p: Vector3 = positions[i]
 			v = Vector4(p.x, p.y, p.z, 1)
 		RenderingServer.global_shader_parameter_set("pp%d" % i, v)
+	_walkers(positions)
+
+# --- trodden grass ---------------------------------------------------------------------------
+# Where people and deer walk the grass stays down for a while (see Cover): one pass leaves a faint
+# line that is gone in a minute or two, a way walked again and again becomes a path.
+
+const TREAD_UP := 270.0            # seconds until flat grass stands again
+var _trod := PackedInt32Array()    # cells of tread_img that are not standing yet
+var _trod_in := {}                 # the same as a set
+var _trod_i := 0
+var _trod_last := {}               # who -> where their last step was
+var _trod_new := false             # steps the graphics card has not seen yet
+var _trod_t := 0.0
+var _trod_up := 0.0
+
+func _walkers(positions: Array) -> void:
+	for i in positions.size():
+		step_at(i, positions[i], 0.34, 0.3)
+
+## Somebody or something (`who` is any key) is at p. Leaves trodden grass once it has moved a step.
+func step_at(who: Variant, p: Vector3, amount: float, r: float) -> void:
+	if tread_tex == null:
+		return
+	var last: Vector3 = _trod_last.get(who, Vector3.INF)
+	var d := Vector2(p.x - last.x, p.z - last.z)
+	if last != Vector3.INF and d.length() < 0.17:
+		return
+	_trod_last[who] = p
+	# just placed there, or walking on planks
+	if last == Vector3.INF or d.length() > 2.0 or p.y > ground_y(p.x, p.z) + 0.3:
+		return
+	tread(Vector2(p.x, p.z), d.normalized(), amount, r)
+
+func tread(at: Vector2, dir: Vector2, amount: float, r: float) -> void:
+	var c := (at - inner.position) * 4.0
+	var rr := r * 4.0
+	var w := tread_img.get_width()
+	for y in range(maxi(0, int(c.y - rr)), mini(tread_img.get_height(), int(c.y + rr) + 1)):
+		for x in range(maxi(0, int(c.x - rr)), mini(w, int(c.x + rr) + 1)):
+			var q := Vector2(x + 0.5, y + 0.5).distance_to(c) / rr
+			if q >= 1.0:
+				continue
+			var a := amount * (1.0 - q * q)
+			var px := tread_img.get_pixel(x, y)
+			# it lies the way the last feet went
+			var lie := (Vector2(px.b, px.a) * 2.0 - Vector2.ONE).lerp(dir, clampf(a / maxf(0.05, px.g + a), 0.0, 1.0))
+			tread_img.set_pixel(x, y, Color(px.r, minf(1.0, px.g + a), lie.x * 0.5 + 0.5, lie.y * 0.5 + 0.5))
+			var i := y * w + x
+			if not _trod_in.has(i):
+				_trod_in[i] = true
+				_trod.push_back(i)
+	_trod_new = true
+
+## Lets trodden grass rise again, a few cells at a time, and sends the map to the graphics card.
+func _rise(dt: float) -> void:
+	_trod_t += dt
+	_trod_up += dt
+	if _trod_t < 0.12 or _trod.is_empty():
+		return
+	# each cell comes round every 3 seconds or so
+	var n := mini(_trod.size(), int(ceil(_trod.size() * _trod_t / 3.0)))
+	var less := 3.0 / TREAD_UP
+	var w := tread_img.get_width()
+	for q in n:
+		if _trod.is_empty():
+			break
+		_trod_i = _trod_i % _trod.size()
+		var i := _trod[_trod_i]
+		var px := tread_img.get_pixel(i % w, i / w)
+		px.g = maxf(0.0, px.g - less)
+		tread_img.set_pixel(i % w, i / w, px)
+		if px.g <= 0.0:
+			_trod_in.erase(i)
+			_trod[_trod_i] = _trod[_trod.size() - 1]
+			_trod.resize(_trod.size() - 1)
+		else:
+			_trod_i += 1
+	if _trod_new or _trod_up > 1.0:
+		tread_tex.update(tread_img)
+		_trod_new = false
+		_trod_up = 0.0
+	_trod_t = 0.0
 
 func follow(cam_pos: Vector3) -> void:
 	if rain_fx:
@@ -608,6 +728,8 @@ func follow(cam_pos: Vector3) -> void:
 		fireflies.global_position = cam_pos
 
 func _process(dt: float) -> void:
+	if tread_tex:
+		_rise(dt)
 	if _flash > 0.0:
 		_flash_t += dt
 		var f := 0.0
@@ -630,6 +752,11 @@ func _terrain() -> void:
 	var norms := PackedVector3Array()
 	var cols := PackedColorArray()
 	var uv2 := PackedVector2Array()
+	var uv := PackedVector2Array()
+	var tan := PackedFloat32Array()
+	uv.resize(_hw * _hd)
+	tan.resize(_hw * _hd * 4)
+	_mix_w.resize(_hw * _hd)
 	verts.resize(_hw * _hd)
 	norms.resize(_hw * _hd)
 	cols.resize(_hw * _hd)
@@ -643,7 +770,17 @@ func _terrain() -> void:
 			verts[j * _hw + i] = Vector3(x, h, z)
 			var m := surface_mix(x, z)
 			cols[j * _hw + i] = Color(m[0], m[1], m[2], m[3])
-			uv2[j * _hw + i] = Vector2(m[4], deep_mud(x, z))
+			var q := j * _hw + i
+			_mix_w[q] = Vector2(m[4], deep_mud(x, z))
+			uv2[q] = _mix_w[q]
+			var tr := _track_at(x, z)
+			uv[q] = Vector2(tr.x, tr.y)
+			tan[q * 4] = tr.z
+			tan[q * 4 + 2] = tr.w
+			tan[q * 4 + 3] = 1.0
+			if absf(tr.x) < 2.0:
+				uv2[q].x = maxf(uv2[q].x, _rut_water(x, z, tr.x))
+	_mix_c = cols
 	for j in _hd:
 		for i in _hw:
 			var hl := _heights[j * _hw + maxi(i - 1, 0)]
@@ -670,6 +807,8 @@ func _terrain() -> void:
 	arrays[Mesh.ARRAY_NORMAL] = norms
 	arrays[Mesh.ARRAY_COLOR] = cols
 	arrays[Mesh.ARRAY_TEX_UV2] = uv2
+	arrays[Mesh.ARRAY_TEX_UV] = uv
+	arrays[Mesh.ARRAY_TANGENT] = tan
 	arrays[Mesh.ARRAY_INDEX] = idx
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
@@ -708,10 +847,12 @@ func ground_mat() -> ShaderMaterial:
 		_ground_mat.set_shader_parameter(t + "_nrm", load("res://assets/textures/%s_nrm.png" % t))
 	_ground_mat.set_shader_parameter("grass_tint", grass_tint)
 	_ground_mat.set_shader_parameter("litter_tint", litter_tint)
+	_ground_mat.set_shader_parameter("gauge", track_gauge)
 	return _ground_mat
 
 ## Each map can shift the colour of its grass and leaf litter.
 var grass_tint := Color(1, 1, 1)
+var track_gauge := 0.65            # from the middle of a farm track to each of its ruts
 var litter_tint := Color(1, 1, 1)
 
 func _far_terrain() -> void:
@@ -745,6 +886,8 @@ func _far_terrain() -> void:
 				st.set_normal(Vector3(hl - hr, 2.0 * step, hd - hu).normalized())
 				st.set_color(_far_col(x, z))
 				st.set_uv2(Vector2(0, 0))
+				st.set_uv(Vector2(99, 0))
+				st.set_tangent(Plane(1, 0, 0, 1))
 				st.add_vertex(Vector3(x, h - 0.02, z))
 	add_child(MeshLib.mi(st.commit(), ground_mat(), Vector3.ZERO, Vector3.ZERO, false))
 
@@ -778,8 +921,10 @@ func _free_spot(p: Vector2, r: float) -> bool:
 	return true
 
 func _block(p: Vector2, r: float) -> void:
-	var e := [p, r]
+	var e := [p, r, _planting]
 	_blockers.append(e)
+	if _planting and r >= 1.0:
+		_leaf_spots.append([p, r + 1.0, 0.8])
 	for cz in range(int(floor((p.y - r) / BCELL)), int(floor((p.y + r) / BCELL)) + 1):
 		for cx in range(int(floor((p.x - r) / BCELL)), int(floor((p.x + r) / BCELL)) + 1):
 			var k := Vector2i(cx, cz)
@@ -1200,10 +1345,12 @@ func _trees() -> void:
 	for w in [Vector2(-38, 21.2), Vector2(-29, 21.6), Vector2(23, 21.3), Vector2(36, 21.5), Vector2(-6, 21.4)]:
 		variants[5].append([w.x, w.y, rng.randf() * TAU, rng.randf_range(0.9, 1.2)])
 		_block(w, 1.5)
+		_leaf_spots.append([w, 4.0, 0.7])
 		_habitat.append([w, 2.5, 1.0])
 	for s in [Vector2(-8, 2), Vector2(14, -2)]:
 		variants[0].append([s.x, s.y, rng.randf() * TAU, 1.35])
 		_block(s, 2.5)
+		_leaf_spots.append([s, 6.5, 1.0])
 		_habitat.append([s, 4.5, 0.9])
 	for kind in variants:
 		var parts := VegLib.tree(kind)
@@ -1243,7 +1390,7 @@ func _plants() -> void:
 			continue
 		_block(Vector2(x, z), 1.1)
 		var kind := rng.randi() % 3
-		bushes[kind].append(_xf(x, z, rng.randf() * TAU, rng.randf_range(0.8, 1.4), 0.1))
+		bushes[kind].append(_xf(x, z, rng.randf() * TAU, rng.randf_range(0.8, 1.4), VegLib.BUSH_SINK))
 		_habitat.append([Vector2(x, z), 2.2, 1.0])
 	# burdock along the edge, the ditch and the track
 	for i in 160:
@@ -1296,82 +1443,15 @@ func _plants() -> void:
 		var parts := VegLib.bush(kind)
 		_scatter(parts[0], VegLib.leaf_mat("bush%d" % kind), bushes[kind], _tree_tints(bushes[kind]), 20.0, 90.0, true, parts[2], 28.0)
 		_scatter(parts[1], VegLib.bark_mat("bush%d" % kind), bushes[kind], [], 20.0, 60.0, false, parts[3], 28.0)
-	_scatter(VegLib.burdock(), _leaf_mat(0.035, Color(0.22, 0.3, 0.07)), burdock, [], 16.0, 55.0, true)
-	_scatter(VegLib.fern(), _leaf_mat(0.05), ferns, [], 16.0, 45.0, false)
-	_scatter(VegLib.nettle(), _leaf_mat(0.04), nettles, [], 16.0, 45.0, false)
+	_scatter(VegLib.burdock(), VegLib.veined_mat("burdock"), burdock, [], 16.0, 55.0, true, VegLib.burdock(true), 14.0)
+	_scatter(VegLib.fern(), VegLib.veined_mat("fern"), ferns, [], 16.0, 48.0, false, VegLib.fern(true), 15.0)
+	_scatter(VegLib.nettle(), VegLib.veined_mat("nettle"), nettles, [], 16.0, 48.0, false, VegLib.nettle(true), 14.0)
 	_scatter(VegLib.wild_garlic(), _leaf_mat(0.03), garlic, [], 16.0, 40.0, false)
 
 func _grass() -> void:
-	var gm := ShaderMaterial.new()
-	gm.shader = load("res://shaders/grass.gdshader")
-	var wm := ShaderMaterial.new()
-	wm.shader = load("res://shaders/grass.gdshader")
-	wm.set_shader_parameter("stiffness", 0.6)
-	var tufts: Array = []
-	var tuft_c: Array = []
-	var weeds: Array = []
-	var weed_c: Array = []
-	var dand: Array = []
-	var clocks: Array = []
-	var area := inner.grow(-1.0)
-	var spacing := 0.3 / sqrt(Game.grass_k())
-	var z := area.position.y
-	while z < area.end.y:
-		_sub_step((z - area.position.y) / maxf(1.0, area.size.y))
-		var x := area.position.x
-		while x < area.end.x:
-			var jx := x + rng.randf_range(-0.2, 0.2)
-			var jz := z + rng.randf_range(-0.2, 0.2)
-			var m := surface_mix(jx, jz)
-			var g: float = m[1] / maxf(0.01, m[0] + m[1] + m[2] + m[3])
-			var dens: float = g * g * (1.0 - m[4])
-			var patch := _noise2.get_noise_2d(jx * 1.3, jz * 1.3)
-			dens *= 0.55 + 0.45 * smoothstep(-0.4, 0.3, patch)
-			if rng.randf() < dens:
-				var tall := _tall_grass(jx, jz)
-				var near_free := _free_spot(Vector2(jx, jz), 0.15)
-				if near_free:
-					var tint := Color(rng.randf_range(0.8, 1.15), rng.randf_range(0.85, 1.12), rng.randf_range(0.75, 1.1), 1.0)
-					if rng.randf() < tall * 0.45:
-						weeds.append(_xf(jx, jz, rng.randf() * TAU, rng.randf_range(0.8, 1.3)))
-						weed_c.append(tint)
-					else:
-						# grazed meadow out in the open, long grass by the ditch and the forest
-						var tx := _xf(jx, jz, rng.randf() * TAU, rng.randf_range(0.75, 1.35))
-						tx.basis = tx.basis * Basis.from_scale(Vector3(1.0, lerpf(0.5, 1.0, clampf(tall * 1.6, 0.0, 1.0)), 1.0))
-						tufts.append(tx)
-						tuft_c.append(tint)
-					# spring meadow flowers
-					if _flowers_ok(jx, jz) and rng.randf() < 0.05:
-						if rng.randf() < 0.8:
-							dand.append(_xf(jx + 0.1, jz + 0.1, rng.randf() * TAU, rng.randf_range(0.8, 1.2)))
-						else:
-							clocks.append(_xf(jx + 0.1, jz + 0.1, rng.randf() * TAU, rng.randf_range(0.8, 1.2)))
-			x += spacing
-		z += spacing
-	_scatter(VegLib.grass_tuft(), gm, tufts, tuft_c, 8.0, 34.0)
-	# a short carpet between the tufts, only near the player
-	var carpet: Array = []
-	var carpet_c: Array = []
-	var area2 := play.grow(2.0)
-	var cz := area2.position.y
-	while cz < area2.end.y:
-		var cx := area2.position.x
-		while cx < area2.end.x:
-			var jx := cx + rng.randf_range(-0.1, 0.1)
-			var jz := cz + rng.randf_range(-0.1, 0.1)
-			var m2 := surface_mix(jx, jz)
-			var g2: float = m2[1] / maxf(0.01, m2[0] + m2[1] + m2[2] + m2[3])
-			if rng.randf() < g2 * g2 * (1.0 - m2[4]) * _carpet_k(jx, jz):
-				carpet.append(_xf(jx, jz, rng.randf() * TAU, rng.randf_range(0.8, 1.3)))
-				carpet_c.append(Color(rng.randf_range(0.85, 1.1), rng.randf_range(0.9, 1.1), rng.randf_range(0.8, 1.05), 1.0))
-			cx += 0.26 / sqrt(Game.grass_k())
-		cz += 0.26 / sqrt(Game.grass_k())
-	_scatter(VegLib.grass_carpet(), gm, carpet, carpet_c, 6.0, 17.0)
-	_scatter(VegLib.tall_weed(), wm, weeds, weed_c, 8.0, 40.0)
-	var fm := _leaf_mat(0.02)
-	_scatter(VegLib.dandelion(false), fm, dand, [], 10.0, 34.0)
-	_scatter(VegLib.dandelion(true), fm, clocks, [], 10.0, 34.0)
+	Cover.lay(self)
+	_mix_c = PackedColorArray()
+	_mix_w = PackedVector2Array()
 
 # --- snails' habitat ------------------------------------------------------------------------
 
@@ -1625,6 +1705,15 @@ func splat(pos: Vector3, yaw: float) -> void:
 	_splat_mm.visible_instance_count = mini(_splat_i, SPLAT_MAX)
 
 func clear_marks() -> void:
+	_trod_last.clear()
+	if tread_tex:
+		for i in _trod:
+			var px := tread_img.get_pixel(i % tread_img.get_width(), i / tread_img.get_width())
+			px.g = 0.0
+			tread_img.set_pixel(i % tread_img.get_width(), i / tread_img.get_width(), px)
+		_trod.clear()
+		_trod_in.clear()
+		tread_tex.update(tread_img)
 	_trail_i = 0
 	_trail_mm.visible_instance_count = 0
 	_splat_i = 0

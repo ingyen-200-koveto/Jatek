@@ -43,6 +43,7 @@ var _big_trees: Array = []       # [Vector2, trunk radius at chest height] for t
 var _stone: ShaderMaterial
 
 func _layout() -> void:
+	track_gauge = 1.1               # timber trucks go wider than a farm cart
 	lineup_pos = [Vector3(3.3, 0, 16.6), Vector3(4.5, 0, 16.0), Vector3(5.75, 0, 16.3), Vector3(6.9, 0, 16.9)]
 	cam_views = {"team": [Vector3(3.2, 1.2, 21.1), Vector3(3.95, 0.85, 16.2)]}
 	rare = [[Snail.Species.ALBINO, 0.0025], [Snail.Species.LEFTY, 0.0018]]
@@ -237,13 +238,17 @@ func _mix(x: float, z: float) -> Array:
 	# a gravel forest road: grey stones in brown earth, water standing in the wheel ruts
 	var rk := smoothstep(26.2, 27.0, z) * (1.0 - smoothstep(33.4, 34.2, z))
 	if rk > 0.0:
-		var rut := exp(-pow((absf(z - ROAD_Z) - 1.2) / 0.35, 2.0))
+		var rut := exp(-pow((absf(z - ROAD_Z) - track_gauge) / 0.35, 2.0))
 		road = maxf(road, rk * 0.55)
 		mud = lerpf(mud, 0.9 + rut * 0.5, rk)
 		grass *= 1.0 - rk
 		leaves *= 1.0 - rk
 		puddle = maxf(puddle, rk * rut * smoothstep(-0.1, 0.4, _noise.get_noise_2d(x * 1.1, z * 3.0)))
 	return [maxf(mud, 0.0), maxf(grass, 0.0), maxf(leaves, 0.0), road, puddle]
+
+## The gravel road carries the ruts here.
+func _track_at(x: float, z: float) -> Vector4:
+	return Vector4(z - ROAD_Z, x, 1, 0) if absf(z - ROAD_Z) < 3.0 else NO_TRACK
 
 func _tall_grass(x: float, z: float) -> float:
 	var sd := _stream_d(x, z)
@@ -972,14 +977,14 @@ func _plants() -> void:
 		if _trail_d(x, z) < 1.8 or _stream_d(x, z) < 2.0 or not _free_spot(Vector2(x, z), 1.5) or _pad_k(x, z) > 0.05:
 			continue
 		_block(Vector2(x, z), 1.1)
-		bushes[rng.randi() % 3 if edge else 0].append(_xf(x, z, rng.randf() * TAU, rng.randf_range(0.8, 1.3), 0.1))
+		bushes[rng.randi() % 3 if edge else 0].append(_xf(x, z, rng.randf() * TAU, rng.randf_range(0.8, 1.3), VegLib.BUSH_SINK))
 		_habitat.append([Vector2(x, z), 2.0, 1.0])
 	for k in 7:
 		var a := TAU * k / 7.0 + rng.randf_range(-0.3, 0.3)
 		var w := _ruin_world(Vector2(cos(a) * (RUIN_HALF.x + 2.0), sin(a) * (RUIN_HALF.y + 2.0)))
 		if _trail_d(w.x, w.y) < 1.6:
 			continue
-		bushes[1].append(_xf(w.x, w.y, rng.randf() * TAU, rng.randf_range(1.0, 1.4), 0.1))
+		bushes[1].append(_xf(w.x, w.y, rng.randf() * TAU, rng.randf_range(1.0, 1.4), VegLib.BUSH_SINK))
 		_block(w, 1.2)
 	# wild garlic carpets the damp hollows, ferns the drier slopes
 	for i in 11000:
@@ -1007,7 +1012,7 @@ func _plants() -> void:
 		if _trail_d(x, z) < 2.0 or _stream_d(x, z) < 2.5 or _clearing_k(x, z) > 0.3 or not _free_spot(Vector2(x, z), 1.6):
 			continue
 		_block(Vector2(x, z), 1.1)
-		bushes[0 if rng.randf() < 0.7 else 1].append(_xf(x, z, rng.randf() * TAU, rng.randf_range(0.9, 1.5), 0.1))
+		bushes[0 if rng.randf() < 0.7 else 1].append(_xf(x, z, rng.randf() * TAU, rng.randf_range(0.9, 1.5), VegLib.BUSH_SINK))
 		_habitat.append([Vector2(x, z), 2.0, 1.0])
 	# nettles grow where people once lived, burdock where the trucks turn
 	for i in 520:
@@ -1035,7 +1040,7 @@ func _plants() -> void:
 		var parts := VegLib.bush(kind)
 		_scatter(parts[0], VegLib.leaf_mat("bush%d" % kind), bushes[kind], _tree_tints(bushes[kind]), 20.0, 90.0, true, parts[2], 28.0)
 		_scatter(parts[1], VegLib.bark_mat("bush%d" % kind), bushes[kind], [], 20.0, 60.0, false, parts[3], 28.0)
-	_scatter(VegLib.fern(), _leaf_mat(0.05), ferns, [], 16.0, 45.0, false)
+	_scatter(VegLib.fern(), VegLib.veined_mat("fern"), ferns, [], 16.0, 48.0, false, VegLib.fern(true), 15.0)
 	_scatter(VegLib.wild_garlic(), _leaf_mat(0.03), garlic, [], 16.0, 40.0, false)
-	_scatter(VegLib.nettle(), _leaf_mat(0.04), nettles, [], 16.0, 45.0, false)
-	_scatter(VegLib.burdock(), _leaf_mat(0.035, Color(0.22, 0.3, 0.07)), burdock, [], 16.0, 55.0, true)
+	_scatter(VegLib.nettle(), VegLib.veined_mat("nettle"), nettles, [], 16.0, 48.0, false, VegLib.nettle(true), 14.0)
+	_scatter(VegLib.burdock(), VegLib.veined_mat("burdock"), burdock, [], 16.0, 55.0, true, VegLib.burdock(true), 14.0)
