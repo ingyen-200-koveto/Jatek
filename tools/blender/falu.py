@@ -158,7 +158,7 @@ def bench(g, at, L, yaw=0.0, col=LARCH, seed=0.0):
     beam(g, (-L / 2, 0.36, 0), (L / 2, 0.36, 0), 0.26, 0.045, (0, 0, 1), seed, col)
     for x in (-L / 2 + 0.16, L / 2 - 0.16):
         for z in (-0.085, 0.085):
-            rod(g.mat("beam"), (x, 0.345, z * 0.7), (x + 0.03 * np.sign(x), 0.0, z * 1.35), 0.022, 0.018, 8, wood_tone(col, seed, 0.0) if False else mul(col, 0.85))
+            rod(g.mat("beam"), (x, 0.345, z * 0.7), (x + 0.03 * np.sign(x), 0.0, z * 1.35), 0.022, 0.018, 8, mul(col, 0.85))
     g.move(rot((0, 1, 0), yaw), at, s0)
 
 
@@ -201,7 +201,7 @@ def brace(g, a, b, sag, seed, w=0.055, t=0.05):
 
 def gable(g, x, sgn, openings, col, seed, z1=HZ, h1=None):
     """The end wall at x (sgn: the way it looks): openings in (z towards +z as a). Reaches from -HZ to z1."""
-    P = Plane((x, 0, -HZ * -sgn), (0, 0, -sgn)) if False else Plane((x, 0, 0), (0, 0, 1) if sgn < 0 else (0, 0, -1))
+    P = Plane((x, 0, 0), (0, 0, 1) if sgn < 0 else (0, 0, -1))
     k = 1 if sgn < 0 else -1
     r = 0.055
     ap = RIDGE - 0.13
@@ -276,7 +276,7 @@ def haz(kind):
     # --- the back
     P3 = Plane((0, 0, -HZ), (-1, 0, 0))
     b1, b2 = opening(-2.6, SILL + 0.12, 0.48, 0.58), opening(2.2, SILL + 0.12, 0.48, 0.58)
-    wall(g, P3, rect(-HX + r, -0.42, HX - r, PLATE + 0.02), [b1, b2], col, seed=seed + 3)
+    wall(g, P3, rect(-HX + r, -0.42, HX - r, PLATE - 0.08), [b1, b2], col, seed=seed + 3)
     for i, o in enumerate((b1, b2)):
         window(g, glass, P3.at(*o[0]), 0.48, 0.58, bars=2, seed=seed * 7 + i, wear=0.3 + old, style=0.5)
     plinth(c, P3, -HX, HX, seed + 4, old + 0.25)
@@ -323,7 +323,7 @@ def haz(kind):
         P4 = Plane((0, 0, HZ))
         door = opening(-0.55, 0.20, DW, DH)
         w4 = [opening(1.75, SILL, WW, WH), opening(-3.0, SILL, WW, WH)]
-        wall(g, P4, rect(-HX + r, -0.42, HX - r, PLATE + 0.02), [door] + w4, col, seed=seed + 5)
+        wall(g, P4, rect(-HX + r, -0.42, HX - r, PLATE - 0.08), [door] + w4, col, seed=seed + 5)
         panel_door(c, glass, P4.at(*door[0]), DW, DH, -0.12, WHITE, seed, pane=False, wear=0.75, style=0.35)
         frame_band(c, P4, door, 0.075, 0.014, white(seed + 3, old, 0.2), seed, open_foot=True)
         window(g, glass, P4.at(*w4[0][0]), WW, WH, seed=seed * 9, wear=0.8, style=0.9)
@@ -332,7 +332,7 @@ def haz(kind):
         # boards nailed across the other window
         for i, (y, a) in enumerate(((SILL + 0.14, 0.05), (SILL + 0.42, -0.09), (SILL + 0.70, 0.03))):
             p, q = P4(-3.0 - 0.50, y - a * 0.5, 0.022 + 0.004 * i), P4(-3.0 + 0.50, y + a * 0.5, 0.022 + 0.004 * i)
-            board(g.mat("beam"), p, q, 0.13, 0.022, (0, 1, 0), wood_tone(S(0.52, 0.45, 0.37), i + 3.0) if False else (lambda t, x, p: mul(S(0.50, 0.43, 0.35), 0.85 + 0.2 * fbm(p, 6))), 0.003, 1, 0.004, i)
+            board(g.mat("beam"), p, q, 0.13, 0.022, (0, 1, 0), lambda t, x, p: mul(S(0.50, 0.43, 0.35), 0.85 + 0.2 * fbm(p, 6)), 0.003, 1, 0.004, i)
             for e in (-0.42, 0.42):
                 screw(g.mat("iron"), P4(-3.0 + e, y + a * e, 0.036 + 0.004 * i), P4.n, 0.007, S(0.25, 0.18, 0.13))
         plinth(c, P4, -HX, door[0][0] - 0.02, seed + 6, old + 0.2)
@@ -354,7 +354,7 @@ def haz(kind):
             wall(g, Q, out, hole, col, r=0.02, depth=0.02, seed=seed + 8 + s)
             if s < 0 or True:
                 e = Plane((x + (0.0 if s > 0 else -0.24), 0, HZ), (1, 0, 0))
-                wall(g, e, rect(0.055 if s > 0 else 0.0, -0.42, 0.24 if s > 0 else 0.185, PLATE + 0.05), (), col, seed=seed + 12 + s)
+                wall(g, e, rect(0.055 if s > 0 else 0.0, -0.42, 0.24 if s > 0 else 0.185, PLATE - 0.08), (), col, seed=seed + 12 + s)
     out = [build("haz_%s" % kind, g, 48.0), build("haz_%s_szin" % kind, c, 48.0), build("haz_%s_uveg" % kind, glass, 30.0, recalc=False)]
     return out
 

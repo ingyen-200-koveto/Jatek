@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cjeyjvtigsvi6"
-path="res://.godot/imported/szalma_nrm.png-2fe91f60ec9abcd6eba9383b73776524.ctex"
+path.s3tc="res://.godot/imported/szalma_nrm.png-2fe91f60ec9abcd6eba9383b73776524.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/textures/szalma_nrm.png"
-dest_files=["res://.godot/imported/szalma_nrm.png-2fe91f60ec9abcd6eba9383b73776524.ctex"]
+dest_files=["res://.godot/imported/szalma_nrm.png-2fe91f60ec9abcd6eba9383b73776524.s3tc.ctex"]
 
 [params]
 

@@ -132,6 +132,7 @@ const MATS := {
 	"vakolat": ["vakolat", "vakolat", 0.715, 0.5, 1.0, 0.0, 1.0, Color(0.50, 0.43, 0.34), 0.0, 0.96, 0.42],      # lime on mud brick
 	"ko": ["ko", "ko", 0.49, 1.0, 1.0, 0.0, 1.0],
 	"cserep": ["cserep", "cserep", 0.508, 0.83, 1.0, 0.0, 0.9],
+	"szalma": ["szalma", "szalma", 0.52, 1.25, 1.0, 0.0, 1.0],
 }
 
 ## dry = under a roof: rain never wets it.

@@ -128,7 +128,7 @@ def hid():
         for x, y, w, h in courses(-HL - 0.06, HL + 0.06, 0.0, PARAPET - 0.02, 31 + sx, (0.14, 0.22), (0.20, 0.46)):
             z = x
             t = along(z)
-            M = np.stack([-t * sx if False else t * (-sx), np.cross(Q.n, t * (-sx)), Q.n], axis=1)
+            M = np.stack([t * (-sx), np.cross(Q.n, t * (-sx)), Q.n], axis=1)
             if M[1, 1] < 0:
                 M[:, 0] *= -1
                 M[:, 1] *= -1
