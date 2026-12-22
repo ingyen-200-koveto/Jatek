@@ -19,7 +19,7 @@ import zlib
 import numpy as np
 from PIL import Image, ImageDraw
 from scipy.interpolate import PchipInterpolator, RBFInterpolator
-from scipy.ndimage import distance_transform_edt, gaussian_filter, gaussian_filter1d, zoom
+from scipy.ndimage import distance_transform_edt, gaussian_filter, gaussian_filter1d, label, zoom
 from scipy.spatial import cKDTree
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
@@ -198,6 +198,45 @@ HOUSES = {
 PLACES = {"kut": (212, 636), "kazal1": (352, 566), "kazal2": (418, 590), "kazal3": (300, 598), "furgon": (470, 706), "les": (520, 330), "rom": RUIN, "suni": (118, 748),
           "hidfo_d": (831, 490), "hidfo_e": (831, 442), "ter": (832, 672), "kereszt": (668, 742), "kaptarak": (608, 640), "busz": (664, 726)}
 PLACES = {k: P(*v) for k, v in PLACES.items()}
+
+# the game fence along the wood and the herdsman's electric wire round the marsh; between them they
+# part the valley into three: home with its meadow, the wood with the hill, the marsh
+FENCES = {
+    "vad": [[(44, 512), (100, 500), (150, 487), (200, 488), (226, 489)],
+            [(242, 489), (290, 474), (330, 464), (390, 467), (450, 471), (505, 482), (560, 497), (610, 497), (660, 491), (700, 481), (740, 471), (765, 452), (792, 442), (821, 438)],
+            [(837, 438), (850, 447), (866, 455), (910, 461), (960, 468), (1010, 485), (1060, 503), (1078, 508)]],
+    "villany": [[(1078, 508), (1060, 528), (1054, 545), (1070, 592), (1092, 626), (1108.3, 647)],
+                [(1115.7, 659), (1134, 667), (1157, 677), (1182, 691), (1215, 712), (1250, 732), (1340, 752), (1420, 765), (1510, 761), (1600, 757), (1662, 735)],
+                [(1078, 508), (1068, 480), (1070, 440), (1104, 416), (1180, 378), (1240, 371), (1300, 364.5), (1380, 359.5), (1480, 354), (1560, 360), (1618, 373.3)],
+                [(1628, 368.7), (1662, 360)]],
+}
+GATES = {"hid": [(821, 438), (837, 438)], "csapas": [(226, 489), (242, 489)], "lap": [(1108.3, 647), (1115.7, 659)], "nadas": [(1618, 373.3), (1628, 368.7)]}
+PANEL = {"vad": 2.5, "villany": 4.0}        # from post to post
+RAILS = [[(1006, 763), (1060, 731), (1112, 700), (1146, 681)], [(150, 585), (146, 630), (156, 676), (206, 704)]]      # old rail fences, 2.5 m a panel
+# the picket fences round the front gardens, in the game's metres: the line, where along it the little gates
+# are (metres from its start, None for none), and how much of it has fallen down
+PICKETS = {
+    "haz1": ([(-20.0, -45.9), (-16.9, -46.2), (-16.7, -36.1), (-20.9, -35.4)], 8.6, 0.0),
+    "haz2": ([(0.0, -47.3), (-4.4, -47.1), (-4.0, -36.6), (0.4, -36.5)], None, 0.42),
+    "haz3": ([(-37.5, -29.4), (-36.9, -26.5), (-26.6, -26.3), (-25.4, -32.6)], 9.2, 0.06),
+    "haz4": ([(12.6, -28.7), (11.7, -26.9), (21.4, -25.2), (22.9, -29.6)], 5.2, 0.0),
+    "haz5": ([(13.2, -22.7), (11.4, -21.6), (13.9, -16.1), (15.6, -16.8)], 3.4, 0.03),
+    "haz6": ([(-38.6, -17.5), (-39.2, -15.6), (-30.9, -15.4), (-30.5, -17.4)], 6.0, 0.10),
+}
+# what else stands about: middle on the drawing, turn, how much room it needs (metres)
+THINGS = {
+    "lampa": [(944, 730, -0.35, 0.5), (872, 739, -0.6, 0.5), (816, 706, math.pi / 2, 0.5), (850, 640, -math.pi / 2, 0.5), (814, 590, math.pi / 2, 0.5), (848, 530, -math.pi / 2, 0.5), (770, 765, math.pi, 0.5), (690, 744, 0.05, 0.5)],
+    "kerekes": [(808, 644, 0.4, 1.2)],
+    "pad": [(853, 704, -math.pi / 2, 0.8), (803, 654.5, math.pi / 2, 0.8)],
+    "megallo": [(637, 737, 0.12, 2.0)],
+    "utjelzo": [(874, 757, 0.0, 0.5), (846, 424, 0.0, 0.5), (398, 688, 0.0, 0.5), (1098, 640, 0.0, 0.5), (1600, 324, 0.0, 0.5)],
+    "madarijeszto": [(690, 838, 0.5, 0.45), (1062, 792, -0.6, 0.45)],
+    "kaptar": [(598, 647, 0.45, 0.6), (604, 644, 0.40, 0.6), (610, 641, 0.48, 0.6), (616, 638, 0.42, 0.6), (622, 635, 0.50, 0.6)],
+    "nadkup": [(1062, 655, 0.3, 0.9), (1070, 645, 1.9, 0.9), (1050, 648, 4.0, 0.9), (1290, 700, 2.2, 0.9), (1522, 690, 1.0, 0.9)],
+    "leshely": [(1588, 446, math.pi / 2, 2.0)],
+    "rakas": [(772, 382, 1.35, 1.9), (648, 366, 0.7, 1.9)],
+    "szolopres": [], "nevtabla": [(700, 770, -1.60, 0.8), (1010, 742, 2.02, 0.8)],
+}
 
 # height of the open land, metres
 LEVELS = [
@@ -385,6 +424,49 @@ def land():
 # ------------------------------------------------------------------ our yard (the same ground as scripts/world_base.gd)
 
 BED, BARREL, COMPOST, GLASS, WALNUT = (6.4, -1.0), (3.75, -5.55), (10.0, -4.6), (9.2, 2.6), (-8.2, 2.2)
+
+
+def fences(L):
+    """Where the posts stand, how far everything is from them, and which part of the valley a place is in."""
+    out, d = {}, np.full(X.shape, 99.0)
+    for kind, lines in FENCES.items():
+        out[kind] = []
+        for ln in lines:
+            l = Line(W(ln))
+            n = max(1, int(round(l.s[-1] / PANEL[kind])))
+            t = np.linspace(0, l.s[-1], n + 1)
+            out[kind].append(np.stack([np.interp(t, l.s, l.p[:, 0]), np.interp(t, l.s, l.p[:, 1])], 1))
+            d = np.minimum(d, l.grid()[0])
+    L["fences"], L["fence_d"] = out, d
+    # flood each part from a place in it, the fences and shut gates holding
+    w, h = (NX - 1) // 2, (NZ - 1) // 2
+    im = Image.new("L", (w * 4, h * 4), 0)
+    dr = ImageDraw.Draw(im)
+    q = lambda p: ((p[0] - X0) * 4, (p[1] - Z0) * 4)
+    for lines in out.values():
+        for l in lines:
+            dr.line([q(p) for p in l], fill=1, width=3)
+    for g in GATES.values():
+        dr.line([q(P(*p)) for p in g], fill=1, width=3)
+    wall = np.asarray(im) > 0
+    play = np.zeros(wall.shape, bool)
+    play[int((PLAY[1] - Z0) * 4):int((PLAY[3] - Z0) * 4), int((PLAY[0] - X0) * 4):int((PLAY[2] - X0) * 4)] = True
+    lab, n = label(~wall & play)
+    part = np.zeros(lab.shape, np.uint8)
+    seeds = [(0, (890, 815)), (0, (300, 700)), (1, (902, 372)), (1, (415, 302)), (1, (1540, 230)), (2, (1468, 470)), (2, (1572, 590)), (2, (1420, 700))]
+    seen = {}
+    for k, m in seeds:
+        x, z = P(*m)
+        i = lab[int((z - Z0) * 4), int((x - X0) * 4)]
+        assert i > 0 and seen.get(i, k) == k, "the fences leak at %s" % (m,)
+        seen[i] = k
+    known = np.zeros(lab.shape, bool)
+    for i, k in seen.items():
+        part[lab == i] = k
+        known |= lab == i
+    print("  parts of the valley, m2:", {k: int(sum((lab == i).sum() for i, kk in seen.items() if kk == k) / 16) for k in (0, 1, 2)}, "lost corners", int((~wall & play & ~known).sum() / 16))
+    near = distance_transform_edt(~known, return_distances=False, return_indices=True)
+    L["part"] = part[near[0], near[1]][2::4, 2::4]
 
 
 def yard(L):
@@ -604,6 +686,31 @@ def plant(L):
     L["walk"] = walk
     for p in walk.p[::4]:
         room.add(p[0], p[1], 1.0)
+    for lines in L["fences"].values():
+        for l in lines:
+            for a, b in zip(l, l[1:]):
+                for t in np.linspace(0, 1, 4)[:-1]:
+                    room.add(*(a + (b - a) * t), 0.45)
+    for l in THINGS.values():
+        for mx, my, _, q in l:
+            room.add(*P(mx, my), q)
+    for line, _gate, _gone in PICKETS.values():
+        for a, b in zip(line, line[1:]):
+            n = max(2, int(math.dist(a, b) / 0.7))
+            for t in range(n + 1):
+                room.add(a[0] + (b[0] - a[0]) * t / n, a[1] + (b[1] - a[1]) * t / n, 0.5)
+    L["rails"] = []
+    for ln in RAILS:
+        l = Line(W(ln))
+        n = int(round(l.s[-1] / 2.5))
+        for t in (np.arange(n) + 0.5) * l.s[-1] / n:
+            i = int(np.argmin(np.abs(l.s - t)))
+            L["rails"].append((l.p[i][0], l.p[i][1], -math.atan2(l.d[i][1], l.d[i][0])))
+            for o in (-1.2, 0, 1.2):
+                room.add(l.p[i][0] + l.d[i][0] * o, l.p[i][1] + l.d[i][1] * o, 0.4)
+    for g in GATES.values():
+        a, b = (np.array(P(*q)) for q in g)
+        room.add(*((a + b) / 2), 2.6)
     glade = L["glade"]
     crops = np.max(np.stack(list(L["crop"].values())), 0)
     way = np.minimum(L["road_d"], L["path_d"])
@@ -879,12 +986,18 @@ def plant(L):
                 if a[int(np.clip((q[1] - Z0) / ST, 0, NZ - 1)), int(np.clip((q[0] - X0) / ST, 0, NX - 1))] > 0.35:
                     yield q[0], q[1], math.atan2(d[0], d[1])
     for x, z, a in rows("buza", 0.42, 0.42, 0.45):
+        if not room.free(x, z, 0.0):
+            continue
         put("buza", x, z, u(0.86, 1.10))
     for x, z, a in rows("napraforgo", 0.95, 0.62, 0.15):
+        if not room.free(x, z, 0.25):
+            continue
         put("napraforgo", x, z, u(0.85, 1.15), math.pi / 2 + u(-0.35, 0.35))       # they look east in the evening already
         if u(0, 1) < 0.12:
             spots.append((x, z, 0.8, 0.8))
     for x, z, a in rows("veteny", 0.9, 0.55, 0.12):
+        if not room.free(x, z, 0.25):
+            continue
         put("kaposzta", x, z, u(0.8, 1.2))
         if u(0, 1) < 0.3:
             spots.append((x, z, 0.7, 1.8))
@@ -934,7 +1047,7 @@ def cover(L):
     tall = np.maximum(tall, out * np.max(np.stack([
         0.70 * smooth(3.2, 0.0, np.abs(L["wood_d"] + 1.2)), 0.95 * smooth(0.02, 0.35, L["ditch"]), 0.9 * smooth(1.6, 2.1, q) * smooth(4.2, 2.8, q),
         smooth(0.24, 0.04, L["H"] - WATER) * smooth(0.1, 0.5, L["marsh"]), 0.55 * smooth(0.12, 0.45, n) * (1 - L["wood"]) * (1 - L["village"]), 0.8 * smooth(-1.4, -0.4, crop) * smooth(0.6, 0.0, crop),
-        0.6 * smooth(0.6, 0.2, np.abs(L["glade"] - 0.5)) * L["wood"], 0.8 * smooth(1.8, 0.8, np.minimum.reduce([h["out"] for h in L["houses"].values()])), 0.7 * smooth(0.9, 1.7, np.minimum(L["road_d"], 9)) * smooth(3.4, 2.2, L["road_d"])]), 0))
+        0.6 * smooth(0.6, 0.2, np.abs(L["glade"] - 0.5)) * L["wood"], 0.75 * smooth(1.0, 0.2, L["fence_d"]) * smooth(1.4, 2.2, np.minimum(L["road_d"], L["path_d"])), 0.8 * smooth(1.8, 0.8, np.minimum.reduce([h["out"] for h in L["houses"].values()])), 0.7 * smooth(0.9, 1.7, np.minimum(L["road_d"], 9)) * smooth(3.4, 2.2, L["road_d"])]), 0))
     # the hay round the stacks is mown
     for name in ("kazal1", "kazal2", "kazal3"):
         x, z = PLACES[name]
@@ -997,7 +1110,7 @@ def far_land(L):
     out = np.hypot(A - ix, B - iz)
     a = np.arctan2(B + 70, A + 30)
     lift = 0.35 + 0.65 * smooth(0.55, -0.35, np.sin(a))              # hills behind, open country to the south
-    rise = (out / 40.0) ** 1.35 * 6.5 * lift * (0.65 + 0.7 * fbm(0.0075, 3, 121, A, B))
+    rise = lift * (0.055 * out + 15.0 * smooth(30, 260, out) * (0.5 + fbm(0.0055, 3, 121, A, B)))     # long soft hills
     h = h * smooth(260, 20, out) + 6.0 * lift * smooth(20, 260, out) + rise + 1.2 * smooth(0, 30, out) * fbm(0.03, 2, 123, A, B)
     wood = np.where(perlin(A * 0.012, B * 0.012, 9) > np.where(B > zs[-1], 0.10, -0.16), 1.0, 0.0)
     field = 0.5 + 0.5 * np.sin(A * 0.09 + np.floor(B / 30) * 2)
@@ -1028,6 +1141,7 @@ def write(L, preview):
     add("trk", L["trk"].astype(np.float16))
     add("field", u8(L["field"]))
     add("zones", u8(L["zones"]))
+    add("part", L["part"])
     # by 4 m cells: the lowest and highest ground, and which layers of the grass have anything there
     n = 8
     F = u8(L["field"]).astype(int)
@@ -1077,7 +1191,8 @@ def write(L, preview):
         h1 = np.mod(np.sin(x * 12.9898 + z * 78.233) * 43758.5453, 1.0)
         h2 = np.mod(np.sin(x * 39.346 + z * 11.135) * 24634.6345, 1.0)
         t = np.concatenate([B[:, 0], x[:, None], B[:, 1], y[:, None], B[:, 2], z[:, None], (0.9 + 0.22 * h1)[:, None], (0.92 + 0.14 * h2)[:, None], (0.85 + 0.2 * (1 - h1))[:, None], np.ones((len(a), 1))], 1)
-        chunk = 32.0 if kind.startswith("tree") or kind == "snag" else 16.0
+        chunk = {"buza": 4.0, "napraforgo": 6.0, "kaposzta": 8.0, "szolo": 8.0, "nettle": 8.0, "garlic": 9.0, "fern": 10.0, "reed0": 10.0, "reed1": 10.0,
+                 "cattail": 10.0, "tussock": 12.0}.get(kind, 32.0 if kind.startswith("tree") or kind == "snag" else 16.0)
         key = np.floor(x / chunk).astype(int) * 1000 + np.floor(z / chunk).astype(int)
         o = np.argsort(key, kind="stable")
         t, key = t[o], key[o]
@@ -1127,6 +1242,10 @@ def write(L, preview):
          "places": {k: [round(v[0], 3), round(v[1], 3)] for k, v in PLACES.items()},
          "houses": {k: [round(h["x"], 3), round(h["y"], 3), round(h["z"], 3), round(h["a"], 4), h["hw"], h["hd"]] for k, h in L["houses"].items()},
          "roads": {k: pl(v, 4) for k, v in L["roads"].items()}, "paths": {k: pl(v, 4) for k, v in L["paths"].items()},
+         "fences": {k: [[[round(float(a), 3), round(float(b), 3)] for a, b in l] for l in v] for k, v in L["fences"].items()},
+         "things": {**{k: [[round(float(c), 3) for c in (*P(mx, my), a)] for mx, my, a, _ in v] for k, v in THINGS.items()}, "karam": [[round(float(c), 3) for c in q] for q in L["rails"]]},
+         "pickets": {k: {"line": [list(q) for q in v[0]], "gate": v[1], "gone": v[2]} for k, v in PICKETS.items()},
+         "gates": {k: [round(float(c), 3) for q in v for c in P(*q)] for k, v in GATES.items()},
          "walk": pl(L["walk"], 2), "ruin_y": round(L["ruin_y"], 3),
          "bridge": {"a": [round(float(v), 3) for v in (*r.p[a], L["prof"]["falu"][a])], "b": [round(float(v), 3) for v in (*r.p[b], L["prof"]["falu"][b])]},
          "brook": [[round(float(br.p[i][0]), 3), round(float(br.p[i][1]), 3), round(float(L["brook_wl"][i]), 3), round(float(L["brook_hw"][i]), 3)] for i in range(0, len(br.p), e)],
@@ -1175,6 +1294,23 @@ def picture(L, path):
         d.polygon([pos(h["x"] + a * cs + b * sn, h["z"] - a * sn + b * cs) for a, b in ((-h["hw"], -h["hd"]), (h["hw"], -h["hd"]), (h["hw"], h["hd"]), (-h["hw"], h["hd"]))], fill=(200, 70, 40, 255), outline=(60, 20, 10, 255))
     d.line([pos(*p) for p in L["walk"].p], fill=(130, 90, 50, 255), width=6)
     d.rectangle([*pos(-12, -10), *pos(12, 9)], outline=(255, 255, 255, 255), width=3)
+    for k, col in (("vad", (60, 40, 20, 255)), ("villany", (250, 230, 60, 255))):
+        for l in L["fences"][k]:
+            d.line([pos(*p) for p in l], fill=col, width=4)
+            for p in l:
+                a, b = pos(*p)
+                d.rectangle([a - 3, b - 3, a + 3, b + 3], fill=col)
+    for g in GATES.values():
+        d.line([pos(*P(*q)) for q in g], fill=(255, 60, 200, 255), width=7)
+    for x, z, a in L["rails"]:
+        d.line([pos(x - 1.2 * math.cos(a), z + 1.2 * math.sin(a)), pos(x + 1.2 * math.cos(a), z - 1.2 * math.sin(a))], fill=(120, 90, 60, 255), width=4)
+    for line, _gate, _gone in PICKETS.values():
+        d.line([pos(*q) for q in line], fill=(250, 250, 240, 255), width=4)
+    for k, l in THINGS.items():
+        for mx, my, _, _q in l:
+            a, b = pos(*P(mx, my))
+            d.ellipse([a - 5, b - 5, a + 5, b + 5], fill=(40, 90, 255, 255), outline=(255, 255, 255, 255))
+            d.text((a + 7, b - 6), k, fill=(0, 0, 60, 255))
     d.rectangle([*pos(-3.1, -8.7), *pos(3.1, -5.3)], fill=(150, 100, 60, 255))
     d.rectangle([*pos(-10.35, -6.9), *pos(-8.25, -1.9)], fill=(230, 230, 210, 255))
     d.rectangle([*pos(PLAY[0], PLAY[1]), *pos(PLAY[2], PLAY[3])], outline=(200, 30, 20, 255), width=4)
@@ -1195,6 +1331,7 @@ def main():
     L["reed_n"] = fbm(0.06, 2, 133)
     L["cat_n"] = fbm(0.075, 2, 135)
     L["walk_d"] = Line(W(WALK)).grid()[0]
+    fences(L)
     print("ground %.1f s" % (time.time() - T0))
     plant(L)
     print("plants %.1f s" % (time.time() - T0))

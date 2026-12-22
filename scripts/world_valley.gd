@@ -34,6 +34,11 @@ var _br_c := Vector2.ZERO            # the stone bridge: middle, direction, half
 var _br_d := Vector2.ZERO
 var _br_l := 0.0
 var _br_y := Vector2.ZERO
+var _part := PackedByteArray()       # by metre: 0 home, village and meadow, 1 the wood and the hill, 2 the marsh
+var _decks: Array = []               # floors above the ground: [middle, along x, along z, half size, height]
+var _deck_in := {}                   # 4 m square -> which of them reach into it
+var things: ValleyThings
+var _hole_mat: ShaderMaterial
 
 func _bytes(what: String) -> PackedByteArray:
 	var a: Array = J.arrays[what]
@@ -62,6 +67,7 @@ func _layout() -> void:
 	_wl = _floats("wl")
 	_zone = _bytes("zones")
 	_zw = (_hw - 1) / 2
+	_part = _bytes("part")
 	_cell_y = _floats("cell_y")
 	_far_h = _floats("far_h")
 	_far = Rect2(J.far.x0, J.far.z0, J.far.n, J.far.step)
@@ -139,6 +145,21 @@ func zone_at(x: float, z: float) -> Vector4:
 	var k := (j * _zw + i) * 4
 	return Vector4(_zone[k], _zone[k + 1], _zone[k + 2], _zone[k + 3]) / 255.0
 
+## Which part of the valley this is: 0 ours and the village's, 1 behind the game fence, 2 the marsh.
+func part_at(x: float, z: float) -> int:
+	var i := int(x - inner.position.x)
+	var j := int(z - inner.position.y)
+	return _part[j * _zw + i] if i >= 0 and j >= 0 and i < _zw and (j * _zw + i) < _part.size() else 0
+
+## May we go there yet?
+func open_at(x: float, z: float) -> bool:
+	match part_at(x, z):
+		1:
+			return Maps.unlocked("erdo")
+		2:
+			return Maps.unlocked("mocsar")
+	return true
+
 func _solid_init() -> void:
 	_solid_w = int(inner.size.x / SOLID_CELL)
 	_solid = _bytes("solid")
@@ -193,6 +214,11 @@ func _terrain() -> void:
 	gm.set_shader_parameter("wetness", _image_tex("wet", Image.FORMAT_RGBA8, true))
 	gm.set_shader_parameter("tracks", _image_tex("trk", Image.FORMAT_RGBAH))
 	_ground_mat = gm
+	var ruin := place("rom")
+	_hole_mat = gm.duplicate()
+	_hole_mat.shader = load("res://shaders/ground_valley_hole.gdshader")
+	_hole_mat.set_shader_parameter("hole", Vector4(ruin.x + ValleyThings.HATCH.x, ruin.y + ValleyThings.HATCH.y, 0.49, 0.42))
+	var ruin_tile := Vector2i(((ruin - inner.position) / TILE).floor())
 	# one flat grid for all the squares, in three finenesses; the shader lifts it
 	var grids := [_grid(64, 0.5), _grid(32, 1.0), _grid(16, 2.0)]
 	var from := [0.0, 58.0, 125.0]
@@ -207,7 +233,7 @@ func _terrain() -> void:
 					lo = minf(lo, _cell_y[k])
 					hi = maxf(hi, _cell_y[k + 1])
 			for l in 3:
-				var g := MeshLib.mi(grids[l], gm, Vector3(inner.position.x + cx * TILE, 0, inner.position.y + cz * TILE), Vector3.ZERO, false)
+				var g := MeshLib.mi(grids[l], _hole_mat if l == 0 and Vector2i(cx, cz) == ruin_tile else gm, Vector3(inner.position.x + cx * TILE, 0, inner.position.y + cz * TILE), Vector3.ZERO, false)
 				g.custom_aabb = AABB(Vector3(0, lo - 1.0, 0), Vector3(TILE, hi - lo + 1.1, TILE))
 				g.visibility_range_begin = from[l]
 				if l < 2:
@@ -320,6 +346,17 @@ func floor_y(x: float, z: float) -> float:
 	if absf(x) < 14.0 and z > -12.0:
 		return super(x, z)
 	var gy := ground_y(x, z)
+	var key := Vector2i(floori(x / 4.0), floori(z / 4.0))
+	if _deck_in.has(key):
+		var up := gy
+		for i: int in _deck_in[key]:
+			var d: Array = _decks[i]
+			var p := Vector2(x, z) - (d[0] as Vector2)
+			var out := maxf(absf(p.dot(d[1])) - (d[3] as Vector2).x, absf(p.dot(d[2])) - (d[3] as Vector2).y)
+			if out < STAIR:
+				up = maxf(up, lerpf(d[4], gy, clampf(out / STAIR, 0.0, 1.0)))
+		if up > gy:
+			return up
 	var b := bridge_y(x, z)
 	if b > gy:
 		return b
@@ -327,6 +364,21 @@ func floor_y(x: float, z: float) -> float:
 	if w.x < WALK_HW:
 		return maxf(gy, float(J.water) + DECK * smoothstep(0.0, 1.0, minf(w.y, w.z) / 1.2))
 	return gy
+
+const STAIR := 0.14                  # how far from its edge you begin to step up on a floor
+
+## A floor in a building's frame: its middle, half its size, and how high it is there.
+func deck(xf: Transform3D, middle: Vector2, half: Vector2, y: float) -> void:
+	var c := xf * Vector3(middle.x, y, middle.y)
+	var p := Vector2(c.x, c.z)
+	var r := half.length() + STAIR
+	for j in range(floori((p.y - r) / 4.0), floori((p.y + r) / 4.0) + 1):
+		for i in range(floori((p.x - r) / 4.0), floori((p.x + r) / 4.0) + 1):
+			var key := Vector2i(i, j)
+			if not _deck_in.has(key):
+				_deck_in[key] = []
+			_deck_in[key].append(_decks.size())
+	_decks.append([p, Vector2(xf.basis.x.x, xf.basis.x.z).normalized(), Vector2(xf.basis.z.x, xf.basis.z.z).normalized(), half, c.y])
 
 ## The top of the stone bridge here (-INF beside it): it rises in the middle.
 func bridge_y(x: float, z: float) -> float:
@@ -364,7 +416,15 @@ func walk_q(x: float, z: float) -> Vector3:
 func _props() -> void:
 	super()
 	_waters()
-	_boards()
+	things = ValleyThings.new(self)
+	add_child(things)
+	things.build()
+
+func _mirrors_sky(m: ShaderMaterial) -> void:
+	m.set_meta("sky", true)
+	m.set_shader_parameter("shape_tex", sky_mat.get_shader_parameter("shape_tex"))
+	m.set_shader_parameter("detail_tex", sky_mat.get_shader_parameter("detail_tex"))
+	water_mats.append(m)
 
 func _waters() -> void:
 	# the brook: a ribbon along its middle, a little wider than the water so it runs into the banks
@@ -395,7 +455,9 @@ func _waters() -> void:
 	run.shader = load("res://shaders/water.gdshader")
 	run.set_shader_parameter("flow", 0.35)
 	run.set_shader_parameter("murk", Vector3(0.02, 0.032, 0.026))
-	water_mats.append(run)
+	run.set_shader_parameter("open", 0.85)
+	run.set_shader_parameter("banks", 0.34)
+	_mirrors_sky(run)
 	add_child(MeshLib.mi(MeshLib.agree_winding(st.commit()), run, Vector3.ZERO, Vector3.ZERO, false))
 	# the marsh: one still sheet, only where it shows
 	st = SurfaceTool.new()
@@ -420,13 +482,16 @@ func _waters() -> void:
 	var still := ShaderMaterial.new()
 	still.shader = load("res://shaders/water.gdshader")
 	still.set_shader_parameter("flow", 0.0)
-	still.set_shader_parameter("murk", Vector3(0.022, 0.03, 0.018))
+	still.set_shader_parameter("murk", Vector3(0.024, 0.036, 0.026))
+	still.set_shader_parameter("open", 1.0)
+	still.set_shader_parameter("banks", 0.12)
 	still.set_shader_parameter("duck", 1.0)
-	water_mats.append(still)
+	_mirrors_sky(still)
 	add_child(MeshLib.mi(MeshLib.agree_winding(st.commit()), still, Vector3.ZERO, Vector3.ZERO, false))
 
-func _boards() -> void:
-	pass
+func use(id: String) -> void:
+	if id == "hatch":
+		things.open_hatch()
 
 # --- trees and plants -------------------------------------------------------------------------------
 
@@ -439,7 +504,14 @@ func _grow(kind: String, mesh: Mesh, mat: Material, vis_end: float, shadows := f
 		var starts: Array = J.kinds[kind].chunks
 		var out: Array = []
 		for c in starts.size() - 1:
-			out.append(buf.slice(int(starts[c]) * 16, int(starts[c + 1]) * 16))
+			var part := buf.slice(int(starts[c]) * 16, int(starts[c + 1]) * 16)
+			# the box round the roots and the biggest scale, so that a chunk's reach needs no counting later
+			var box := AABB(Vector3(part[3], part[7], part[11]), Vector3.ZERO)
+			var big := 0.0
+			for i in range(0, part.size(), 16):
+				box = box.expand(Vector3(part[i + 3], part[i + 7], part[i + 11]))
+				big = maxf(big, Vector3(part[i + 1], part[i + 5], part[i + 9]).length_squared())
+			out.append([part, box, sqrt(big)])
 		_slices[kind] = out
 	var vk := Game.view_k()
 	vis_end *= vk
@@ -452,7 +524,8 @@ func _grow(kind: String, mesh: Mesh, mat: Material, vis_end: float, shadows := f
 		versions = [[mesh, 0.0, lod_from, off], [lod, lod_from, vis_end, on if shadows else off]]
 		if shadows:
 			versions.append([lod, 0.0, lod_from, only])
-	for buf: PackedFloat32Array in _slices[kind]:
+	for slice: Array in _slices[kind]:
+		var buf: PackedFloat32Array = slice[0]
 		var made := {}
 		for v: Array in versions:
 			if not made.has(v[0]):
@@ -461,10 +534,12 @@ func _grow(kind: String, mesh: Mesh, mat: Material, vis_end: float, shadows := f
 				mm.use_custom_data = true
 				mm.mesh = v[0]
 				mm.instance_count = buf.size() / 16
+				mm.custom_aabb = MeshLib.reach(slice[1], v[0], slice[2])
 				mm.buffer = buf
 				made[v[0]] = mm
 			var inst := MultiMeshInstance3D.new()
 			inst.multimesh = made[v[0]]
+			inst.set_meta("kind", kind)
 			inst.material_override = mat
 			inst.cast_shadow = v[3]
 			if float(v[1]) > 0.0:
@@ -499,21 +574,29 @@ func _plants() -> void:
 		_grow(n, parts[0], VegLib.leaf_mat(n), 110.0, true, parts[2], 28.0)
 		_grow(n, parts[1], VegLib.bark_mat(n), 60.0, false, parts[3], 28.0)
 	_grow("burdock", VegLib.burdock(), VegLib.veined_mat("burdock"), 55.0, true, VegLib.burdock(true), 14.0)
-	_grow("fern", VegLib.fern(), VegLib.veined_mat("fern"), 48.0, false, VegLib.fern(true), 15.0)
-	_grow("nettle", VegLib.nettle(), VegLib.veined_mat("nettle"), 48.0, false, VegLib.nettle(true), 14.0)
-	_grow("garlic", VegLib.wild_garlic(), _leaf_mat(0.03), 40.0)
+	_grow("fern", VegLib.fern(), VegLib.veined_mat("fern"), 48.0, false, VegLib.fern(true), 12.0)
+	_grow("nettle", VegLib.nettle(), VegLib.veined_mat("nettle"), 48.0, false, VegLib.nettle(true), 9.5)
+	_grow("garlic", VegLib.wild_garlic(), _leaf_mat(0.03), 40.0, false, VegLib.wild_garlic(true), 10.0)
 	var reed := _leaf_mat(0.07, Color(0.3, 0.27, 0.16))
 	for v in 2:
-		_grow("reed%d" % v, VegLib.reed_clump(v), reed, 80.0)
-		_grow("lily%d" % v, VegLib.lily_pads(v == 1), _leaf_mat(0.0, Color(0.12, 0.2, 0.05)), 50.0)
-	_grow("cattail", VegLib.cattail(), _leaf_mat(0.05, Color(0.2, 0.26, 0.12)), 60.0)
-	_grow("tussock", VegLib.tussock(), _leaf_mat(0.02, Color(0.3, 0.27, 0.16)), 55.0)
+		_grow("reed%d" % v, MarshVeg.reed(v), reed, 80.0, false, MarshVeg.reed(v, true), 17.0)
+		_grow("lily%d" % v, MarshVeg.lily(v), _leaf_mat(0.0, Color(0.12, 0.2, 0.05)), 50.0, false, MarshVeg.lily(v, true), 15.0)
+	_grow("cattail", MarshVeg.cattail(), _leaf_mat(0.05, Color(0.2, 0.26, 0.12)), 60.0, false, MarshVeg.cattail(true), 16.0)
+	_grow("tussock", MarshVeg.tussock(), _leaf_mat(0.02, Color(0.3, 0.27, 0.16)), 55.0, false, MarshVeg.tussock(true), 14.0)
+	# what the village has sown
+	var ears := _leaf_mat(0.06, Color(0.34, 0.25, 0.08))
+	ears.set_shader_parameter("mottle", 0.5)
+	_grow("buza", Crops.wheat(), ears, 90.0, false, Crops.wheat(true), 7.0)
+	_grow("napraforgo", Crops.sunflower(), VegLib.veined_mat("sunflower"), 100.0, true, Crops.sunflower(true), 12.0)
+	_grow("kaposzta", Crops.cabbage(), VegLib.veined_mat("cabbage"), 60.0, false, Crops.cabbage(true), 10.0)
+	_grow("szolo", Crops.vine(), VegLib.veined_mat("vine"), 90.0, true, Crops.vine(true), 12.0)
 	_slices.clear()
 
 func _grass() -> void:
 	field_tex = _image_tex("field", Image.FORMAT_RGBA8)
 	tread_tex = ImageTexture.create_from_image(tread_img)
 	_ground_mat.set_shader_parameter("tread", tread_tex)
+	_hole_mat.set_shader_parameter("tread", tread_tex)
 	_stream = Cover.Stream.new()
 	add_child(_stream)
 	_stream.setup(self, _ht, _cell_y, _bytes("cell_bits"))
@@ -536,7 +619,7 @@ func follow(cam_pos: Vector3) -> void:
 # --- snails -----------------------------------------------------------------------------------------------
 
 func snail_ok(x: float, z: float) -> bool:
-	return play.grow(-1.0).has_point(Vector2(x, z)) and not is_solid(x, z)
+	return play.grow(-1.0).has_point(Vector2(x, z)) and not is_solid(x, z) and open_at(x, z)
 
 ## Somewhere they like, anywhere in the valley.
 func snail_spot(r: RandomNumberGenerator) -> Vector3:

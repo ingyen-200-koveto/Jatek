@@ -146,6 +146,17 @@ static func shader_mat(path: String) -> ShaderMaterial:
 
 # --- node helpers -----------------------------------------------------------------------------
 
+## How far a group of the same mesh reaches: `roots` is the box round their origins, `big` their
+## largest scale (they may be turned and tilted any way).
+static func reach(roots: AABB, mesh: Mesh, big: float) -> AABB:
+	var b := mesh.get_aabb()
+	var side := Vector2(maxf(absf(b.position.x), absf(b.end.x)), maxf(absf(b.position.z), absf(b.end.z))).length() * big
+	var up := maxf(b.end.y, 0.0) * big
+	var down := maxf(-b.position.y, 0.0) * big
+	# a tilted one leans out by a part of its height
+	side += up * 0.25
+	return AABB(roots.position - Vector3(side, down + side * 0.3, side), roots.size + Vector3(side * 2.0, up + down + side * 0.6, side * 2.0))
+
 static func mi(mesh: Mesh, mat: Material, pos := Vector3.ZERO, rot := Vector3.ZERO, shadows := true) -> MeshInstance3D:
 	var n := MeshInstance3D.new()
 	n.mesh = mesh

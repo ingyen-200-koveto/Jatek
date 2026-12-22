@@ -3,11 +3,16 @@ shader_type spatial;
 // rings where raindrops land, and a little murk so the bottom never shows clearly.
 render_mode cull_disabled, ambient_light_disabled;
 
+#include "res://shaders/sky.gdshaderinc"
+
 global uniform float rain_amount;
 uniform float flow = 0.25;          // metres a second along UV.y (0 for a still pool)
 uniform vec3 murk = vec3(0.02, 0.035, 0.03);
 uniform vec3 sky = vec3(0.03, 0.035, 0.04);   // what it mirrors: set by the world as the light changes
 uniform float duck = 0.0;           // duckweed on still water
+uniform float open = 0.0;           // 0 under trees, above 0: out in the open, it mirrors the real sky ...
+uniform float banks = 0.13;         // ... over trees that stand this high above the horizon
+uniform vec3 bank = vec3(0.03, 0.035, 0.02);  // the colour of those trees in this light
 
 varying vec3 wpos;
 
@@ -69,6 +74,33 @@ void fragment() {
 	vec2 sp = rv.xz / max(rv.y, 0.3);
 	float gap = smoothstep(0.45, 0.85, vnoise2(sp * 0.45 + wpos.xz * 0.12));
 	EMISSION = sky * (0.05 + (0.25 + 0.75 * fres) * gap * 2.4) * (0.8 + 0.4 * h0);
+	if (open > 0.0) {
+		// how far off the surface is decides how much of the swell is still seen as slopes
+		float far = clamp(length(wpos - CAMERA_POSITION_WORLD) / 60.0, 0.0, 1.0);
+		vec2 lean = sl * mix(0.030, 0.012, far) + rip * 0.10 * (1.0 - far);
+		vec3 up = normalize(vec3(-lean.x, 1.0, -lean.y));
+		vec3 r = reflect(wv, up);
+		r.y = max(r.y, 0.004);
+		r = normalize(r);
+		vec4 cl = clouds(r, true);
+		vec3 seen = mix(sky_gradient(r), cl.rgb, cl.a);
+		vec3 sd = normalize(sun_dir);
+		float s = max(dot(r, sd), 0.0);
+		seen += sun_col * (pow(s, 6.0) * 0.45 + pow(s, 64.0) * 1.2) * (1.0 - night);
+		// the trees on the far side: their crowns stand uneven against the sky
+		float az = atan(r.x, r.z);
+		float crown = banks * (0.55 + 0.75 * vnoise2(vec2(az * 9.0, 1.7)) + 0.30 * vnoise2(vec2(az * 41.0, 5.1)));
+		// here and there they stand apart and the sky comes down to the bank between them
+		crown *= mix(1.0, 0.18, smoothstep(0.52, 0.66, vnoise2(vec2(az * 13.0, 8.3))));
+		// darkest down by the bank, broken by light between the stems and through the leaves
+		float leaves = vnoise2(vec2(az * 60.0, r.y * 70.0)) * 0.6 + vnoise2(vec2(az * 170.0, r.y * 160.0)) * 0.4;
+		float up_k = clamp(r.y / max(crown, 0.01), 0.0, 1.0);
+		vec3 wood = bank * mix(0.45, 1.5, up_k) * (0.5 + leaves);
+		float shut = smoothstep(crown + 0.035, crown - 0.02, r.y) * (1.0 - 0.75 * smoothstep(0.62, 0.78, leaves) * smoothstep(0.25, 0.9, up_k));
+		seen = mix(seen, wood, shut);
+		float f = 0.02 + 0.98 * pow(1.0 - clamp(dot(up, -wv), 0.0, 1.0), 5.0);
+		EMISSION = mix(EMISSION, seen * f, open);
+	}
 	ROUGHNESS = 0.08;
 	// duckweed: a green skin in sheltered patches, broken up by open leads of black water
 	float dw = duck * smoothstep(0.5, 0.64, vnoise2(wpos.xz * 0.21) * 0.7 + vnoise2(wpos.xz * 1.6) * 0.3);

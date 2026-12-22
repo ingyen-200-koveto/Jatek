@@ -33,6 +33,7 @@ var field_back := DITCH_Z          # snails stay on the near side of this line (
 var buyer_style := "van"           # "van": the buyer's van on the road; "cellar": at the foot of the stairs
 var hog_ok := true                 # the hedgehog comes out here
 var deer_ok := true                # ...and a deer from the wood
+var people: Array = []             # where the pickers are just now
 var outdoors := true               # sky, sun, moon and rain
 var farm_track := false            # the farm track of TRACK runs through this map
 var mud_spots: Array = []          # deep mud: [Vector2 centre, Vector2 radii, angle]
@@ -557,9 +558,9 @@ func apply_quality() -> void:
 
 const KEYS := [
 	# k, sun elevation, sun colour, sun energy, ambient colour, ambient energy, zenith, horizon, fog colour, night, exposure
-	[0.0, 13.0, Color(1.0, 0.74, 0.44), 2.8, Color(0.72, 0.66, 0.6), 0.8, Color(0.36, 0.48, 0.7), Color(1.0, 0.72, 0.45), Color(0.95, 0.72, 0.52), 0.0, 1.0],
-	[0.16, 5.0, Color(1.0, 0.56, 0.28), 2.0, Color(0.6, 0.5, 0.52), 0.6, Color(0.26, 0.32, 0.58), Color(1.0, 0.55, 0.32), Color(0.88, 0.55, 0.42), 0.05, 1.05],
-	[0.28, -2.5, Color(0.95, 0.38, 0.25), 0.25, Color(0.32, 0.32, 0.48), 0.42, Color(0.12, 0.16, 0.36), Color(0.6, 0.34, 0.36), Color(0.38, 0.32, 0.45), 0.35, 1.15],
+	[0.0, 13.0, Color(1.0, 0.74, 0.44), 2.8, Color(0.70, 0.67, 0.66), 1.05, Color(0.36, 0.48, 0.7), Color(1.0, 0.72, 0.45), Color(0.95, 0.72, 0.52), 0.0, 1.0],
+	[0.16, 5.0, Color(1.0, 0.56, 0.28), 2.0, Color(0.60, 0.54, 0.62), 1.0, Color(0.26, 0.32, 0.58), Color(1.0, 0.55, 0.32), Color(0.88, 0.55, 0.42), 0.05, 1.05],
+	[0.28, -2.5, Color(0.95, 0.38, 0.25), 0.25, Color(0.34, 0.34, 0.50), 0.58, Color(0.12, 0.16, 0.36), Color(0.6, 0.34, 0.36), Color(0.38, 0.32, 0.45), 0.35, 1.15],
 	[0.42, -9.0, Color(0.6, 0.4, 0.5), 0.0, Color(0.16, 0.2, 0.34), 0.36, Color(0.035, 0.055, 0.13), Color(0.13, 0.13, 0.22), Color(0.12, 0.14, 0.22), 0.85, 1.3],
 	[1.0, -16.0, Color(0.5, 0.5, 0.6), 0.0, Color(0.12, 0.15, 0.27), 0.33, Color(0.015, 0.022, 0.055), Color(0.06, 0.07, 0.12), Color(0.07, 0.08, 0.14), 1.0, 1.35],
 ]
@@ -589,15 +590,15 @@ func set_time(k: float) -> void:
 	var zen: Color = (a[6] as Color).lerp(b[6], t)
 	var hor: Color = (a[7] as Color).lerp(b[7], t)
 	var grey := Color(0.4, 0.42, 0.46) * (1.0 - night * 0.85)
-	sky_mat.set_shader_parameter("zenith", zen.lerp(grey, overcast * 0.45))
-	sky_mat.set_shader_parameter("horizon", hor.lerp(grey * 1.2, overcast * 0.35))
-	sky_mat.set_shader_parameter("sun_col", sun.light_color)
-	sky_mat.set_shader_parameter("cloud_lit", (a[7] as Color).lerp(b[7], t).lightened(0.2))
-	sky_mat.set_shader_parameter("cloud_dark", zen.lerp(Color(0.2, 0.2, 0.25), 0.5) * (1.0 - night * 0.6))
-	sky_mat.set_shader_parameter("night", night)
-	sky_mat.set_shader_parameter("ground_col", hor * 0.15)
-	sky_mat.set_shader_parameter("sun_dir", sun.transform.basis.z.normalized())
-	sky_mat.set_shader_parameter("moon_dir", moon.transform.basis.z.normalized())
+	_sky_set("zenith", zen.lerp(grey, overcast * 0.45))
+	_sky_set("horizon", hor.lerp(grey * 1.2, overcast * 0.35))
+	_sky_set("sun_col", sun.light_color)
+	_sky_set("cloud_lit", (a[7] as Color).lerp(b[7], t).lightened(0.2))
+	_sky_set("cloud_dark", zen.lerp(Color(0.2, 0.2, 0.25), 0.5) * (1.0 - night * 0.6))
+	_sky_set("night", night)
+	_sky_set("ground_col", hor * 0.15)
+	_sky_set("sun_dir", sun.transform.basis.z.normalized())
+	_sky_set("moon_dir", moon.transform.basis.z.normalized())
 	var fog: Color = (a[8] as Color).lerp(b[8], t)
 	env.fog_light_color = fog
 	env.fog_density = (0.0018 + 0.0035 * _rain + 0.002 * night) * fog_k
@@ -607,7 +608,19 @@ func set_time(k: float) -> void:
 	env.tonemap_exposure = lerpf(a[10], b[10], t)
 	for wm in water_mats:
 		(wm as ShaderMaterial).set_shader_parameter("sky", Vector3(fog.r, fog.g, fog.b) * (0.08 + 0.16 * light_k) * (1.0 - 0.6 * night))
+	# the trees round open water, as it mirrors them: leaves in what light there is, a little haze over them
+	var amb := env.ambient_light_color.srgb_to_linear() * env.ambient_light_energy + sun.light_color.srgb_to_linear() * sun.light_energy * 0.08
+	var hz := fog.srgb_to_linear() * 0.045
+	_sky_set("bank", Vector3(amb.r * 0.055 + hz.r, amb.g * 0.085 + hz.g, amb.b * 0.035 + hz.b), true)
 	cam_attr.dof_blur_far_distance = lerpf(32.0, 18.0, night)
+
+## A value of the sky, for the sky itself and for the open water that mirrors it.
+func _sky_set(what: String, v: Variant, water_only := false) -> void:
+	if not water_only:
+		sky_mat.set_shader_parameter(what, v)
+	for m: ShaderMaterial in water_mats:
+		if m.get_meta("sky", false):
+			m.set_shader_parameter(what, v)
 
 func night_factor() -> float:
 	return clampf((_time_k - 0.2) / 0.25, 0.0, 1.0)
@@ -619,7 +632,7 @@ func set_rain(r: float) -> void:
 	if rain_fx:
 		rain_fx.amount_ratio = clampf(_rain * 1.1 - 0.08, 0.0, 1.0)
 		rain_fx.emitting = rain_fx.amount_ratio > 0.01
-	sky_mat.set_shader_parameter("cloud_cover", 0.35 + _rain * 0.55)
+	_sky_set("cloud_cover", 0.35 + _rain * 0.55)
 	set_time(_time_k)
 
 func set_season_night(n: int) -> void:
@@ -632,6 +645,7 @@ func lightning() -> void:
 	_flash_t = 0.0
 
 func set_players(positions: Array) -> void:
+	people = positions
 	for i in 4:
 		var v := Vector4(0, -100, 0, 0)
 		if i < positions.size():
@@ -739,7 +753,7 @@ func _process(dt: float) -> void:
 			f = 0.3 * (1.0 - _flash_t / 0.7)
 		else:
 			_flash = 0.0
-		sky_mat.set_shader_parameter("flash", f)
+		_sky_set("flash", f)
 		moon.light_energy = (0.16 * night_factor() + f * 2.5) * light_k
 
 # --- terrain -------------------------------------------------------------------------------

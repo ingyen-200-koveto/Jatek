@@ -33,6 +33,9 @@ uniform sampler2D heights : filter_nearest, repeat_disable;
 uniform sampler2D made : filter_linear_mipmap, repeat_disable;       // mud, grass, leaves, road
 uniform sampler2D wetness : filter_linear_mipmap, repeat_disable;    // puddle, deep mud, puddle with the ruts' water
 uniform sampler2D tracks : filter_linear, repeat_disable;     // as UV and TANGENT of the small maps
+#ifdef HOLE
+uniform vec4 hole = vec4(0.0);   // its middle and half its size
+#endif
 #else
 varying vec4 mask;
 varying float puddle;
@@ -138,6 +141,11 @@ vec2 nxy(sampler2D t, vec2 p, float size, float k) {
 }
 
 void fragment() {
+#ifdef HOLE
+	if (all(lessThan(abs(wpos.xz - hole.xy), hole.zw))) {
+		discard;
+	}
+#endif
 	vec2 p = wpos.xz;
 #ifdef BAKED
 	vec2 at = ((p - org) * 2.0 + 0.5) / vec2(textureSize(made, 0));

@@ -93,6 +93,11 @@ const PRESETS := {
 const RESOLUTIONS := ["1280x720", "1366x768", "1600x900", "1920x1080", "2560x1440", "3840x2160"]
 const FPS_CAPS := [0, 30, 60, 90, 120, 144, 165, 240]
 
+## What the team can have mended in the village, in the order it is asked for.
+const VILLAGE := [
+	{"id": "lampak", "cost": 4000}, {"id": "ora", "cost": 9000}, {"id": "bolt", "cost": 16000}, {"id": "szinpad", "cost": 30000},
+]
+
 ## Keys the player can change, with their defaults (physical keys, so they sit in the same place
 ## on any keyboard layout). Escape stays the pause key so nobody can lock themselves out.
 const REBIND := {
@@ -113,6 +118,7 @@ var collection: Array = []         # snails kept at the base: [species, mm, seed
 var tanks := 1                     # terrariums on the shelf
 var aquarium := false
 var vehicle := 0                   # 0 the old caravan, 1 the Csigabusz
+var village: Array = []            # what the team has had mended in the village (see VILLAGE)
 ## Grandad's notebook: the page the team is on and the team's own counts for its tasks.
 var story := {"ch": 0, "nights": 0, "goals": 0, "best": 0.0}
 var _sounds := {}
@@ -592,6 +598,13 @@ const TXT := {
 	"map_pince": ["Titkos pince", "Secret cellar"],
 	"map_pince_d": ["Boltíves, nyirkos folyosók az erdészház alatt. Nincs eső, nincs hold, csak a fejlámpád.", "Damp vaulted passages under the forester's house. No rain, no moon, only your headlamp."],
 	"map_bazis": ["Csigabázis", "Snail base"],
+	"sign_falu": ["Falu", "Village"],
+	"sign_ret": ["Kaszáló", "Meadow"],
+	"sign_hegy": ["Szőlőhegy", "Vineyard hill"],
+	"sign_kut": ["Gémeskút", "Sweep well"],
+	"sign_vad": ["VADKERÍTÉS\nBelépés csak engedéllyel!", "GAME FENCE\nEntry by permit only!"],
+	"sign_nev": ["CSIGAHÁZA", "CSIGAHÁZA"],
+	"sign_lakos": ["37 lakos  ·  csiga: megszámlálhatatlan", "pop. 37  ·  snails: beyond counting"],
 	"map_secret": ["???", "???"],
 	"sh_eye": ["Csigaszem", "Snail-eye"],
 	"sh_lure": ["Csalogató", "Lurecap"],
@@ -1207,6 +1220,7 @@ func reset_game() -> void:
 	tanks = 1
 	aquarium = false
 	vehicle = 0
+	village = []
 	story = {"ch": 0, "nights": 0, "goals": 0, "best": 0.0}
 	save_game()
 	money_changed.emit(money)
@@ -1215,7 +1229,7 @@ func reset_game() -> void:
 func progress_state() -> Dictionary:
 	return {"money": money, "season": season, "night": night, "total_kg": total_kg, "season_kg": season_kg, "xp": xp, "lv": lv.duplicate(),
 		"maps": maps.duplicate(), "map": map, "garden": garden.duplicate(), "lettuce": lettuce,
-		"collection": collection.duplicate(true), "tanks": tanks, "aquarium": aquarium, "vehicle": vehicle, "story": story.duplicate()}
+		"collection": collection.duplicate(true), "tanks": tanks, "aquarium": aquarium, "vehicle": vehicle, "village": village.duplicate(), "story": story.duplicate()}
 
 func apply_progress(d: Dictionary) -> void:
 	money = int(d.get("money", money))
@@ -1264,6 +1278,12 @@ func _read_home(d: Dictionary) -> void:
 			if typeof(e) == TYPE_ARRAY and e.size() >= 3 and Snail.RARE.has(int(e[0])):
 				collection.append([int(e[0]), float(e[1]), float(e[2])])
 	vehicle = clampi(int(d.get("vehicle", vehicle)), 0, 1)
+	var vl = d.get("village", null)
+	if typeof(vl) == TYPE_ARRAY:
+		village = []
+		for e in VILLAGE:
+			if vl.has(e.id):
+				village.append(e.id)
 	tanks = clampi(int(d.get("tanks", tanks)), 1, max_tanks())
 	aquarium = bool(d.get("aquarium", aquarium))
 	var sd = d.get("story", null)

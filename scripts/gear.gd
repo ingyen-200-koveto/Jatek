@@ -68,6 +68,7 @@ const FALU := "res://assets/props/falu.glb"        # the village: houses, shop, 
 const HID := "res://assets/props/hid.glb"          # the stone bridge and the ruin (hid.py)
 const TEMPLOM := "res://assets/props/templom.glb"  # the church (templom.py)
 const MEZO := "res://assets/props/mezo.glb"        # out in the fields, the marsh and the wood (mezo.py)
+const HEGY := "res://assets/props/hegy.glb"        # the press house on the vineyard hill (hegy.py)
 const OUT_THERE := ["feszer_kint", "cegtabla", "ladak", "farakas", "tonk", "talicska",     # parts of these two the rain gets to
 	"haz", "ajto", "csapo", "csipke", "alvaz", "parkany", "teto", "kakas_allo", "kakas", "lepcso", "labtorlo", "felirat",
 	"agyas", "salata_a", "salata_b", "salata_c", "hordo", "hordo_cso", "komposzt", "uveghaz", "uveghaz_ajto", "telek",

@@ -32,6 +32,7 @@ const GLASS_YAW := -0.15
 signal vehicle_show(phase: String)   # trading the caravan up: "start", "swap" (the bus is there), "done"
 
 var shed: Shed
+var board: MapBoard
 var _home: Node3D                    # rebuilt whenever the base changes
 var _veh: Node3D                     # the caravan or the bus with everything of theirs, solids too
 var _veh_root: Node3D                # its body frame
@@ -324,15 +325,9 @@ func _fence() -> void:
 	mb.add_child(MeshLib.rbox(Vector3(0.3, 0.24, 0.36), 0.03, MeshLib.tex("paint", Color(0.2, 0.36, 0.24), 3.0, 1.0, 0.3), Vector3(0, 1.2, 0)))
 
 func _board_stand() -> void:
-	var root := Node3D.new()
-	_on_ground(root, BOARD.x, BOARD.z, 0.45)
-	var post := _plank_mat(Color(0.34, 0.26, 0.18))
-	for s in [-1.0, 1.0]:
-		root.add_child(MeshLib.box(Vector3(0.1, 2.1, 0.1), post, Vector3(s * 0.92, 1.05, 0)))
-	root.add_child(MeshLib.box(Vector3(1.9, 1.15, 0.05), _plank_mat(Color(0.42, 0.32, 0.22)), Vector3(0, 1.38, 0)))
-	var roof := MeshLib.box(Vector3(2.15, 0.04, 0.42), _plank_mat(Color(0.28, 0.2, 0.14)), Vector3(0, 2.12, 0.08), Vector3(0.35, 0, 0))
-	root.add_child(roof)
-	MeshLib.static_box(self, Vector3(2.0, 2.1, 0.3), Vector3(BOARD.x, ground_y(BOARD.x, BOARD.z) + 1.0, BOARD.z), 0.45)
+	board = MapBoard.new()
+	_on_ground(board, BOARD.x, BOARD.z, 0.45)
+	MeshLib.static_box(self, Vector3(2.2, 2.4, 0.3), Vector3(BOARD.x, ground_y(BOARD.x, BOARD.z) + 1.2, BOARD.z), 0.45)
 
 func _bench() -> void:
 	var root := Node3D.new()
@@ -512,7 +507,7 @@ func refresh_home() -> void:
 	_kept.clear()
 	_garden()
 	_tanks()
-	_map_pins()
+	board.refresh()
 	shed.refresh()
 
 ## A place in the garden: its things stand on the ground there, solids with them.
@@ -644,50 +639,6 @@ func _put_snail(parent: Node3D, e: Array, c: Vector3, half: Vector2, k: int, n :
 	m.rotation.y = k * 1.9
 	parent.add_child(m)
 	_kept.append([m, c, half, float(k) * 1.7 + float(e[2])])
-
-## The map board: a painted map with a pin in the chosen place; places not yet open are pale.
-func _map_pins() -> void:
-	var root := Node3D.new()
-	_home.add_child(root)
-	root.position = Vector3(BOARD.x, ground_y(BOARD.x, BOARD.z), BOARD.z)
-	root.rotation.y = 0.45
-	var paper := MeshLib.std(Color(0.86, 0.8, 0.64), 0.9)
-	root.add_child(MeshLib.box(Vector3(1.7, 0.95, 0.01), paper, Vector3(0, 1.38, 0.03)))
-	var spots := {"szel": [Vector2(-0.45, -0.18), Color(0.45, 0.62, 0.25)], "erdo": [Vector2(-0.2, 0.2), Color(0.2, 0.4, 0.18)],
-		"mocsar": [Vector2(0.45, -0.05), Color(0.3, 0.5, 0.55)], "pince": [Vector2(0.05, 0.28), Color(0.3, 0.25, 0.22)]}
-	for id in Maps.LIST:
-		var sp: Array = spots[id]
-		var p: Vector2 = sp[0]
-		var open := Maps.unlocked(id)
-		if id == "pince" and not open:
-			continue
-		var col: Color = sp[1]
-		if not open:
-			col = col.lerp(Color(0.86, 0.8, 0.64), 0.65)
-		var blob := MeshLib.sphere(0.2, MeshLib.std(col, 0.9), Vector3(p.x, 1.38 + p.y, 0.04), 12)
-		blob.scale = Vector3(1.3, 0.75, 0.04)
-		root.add_child(blob)
-		var l := Label3D.new()
-		l.text = Maps.title(id)
-		l.font = load("res://assets/fonts/Fredoka.ttf")
-		l.font_size = 40
-		l.pixel_size = 0.0016
-		l.modulate = Color(0.2, 0.14, 0.1, 1.0 if open else 0.5)
-		l.outline_size = 0
-		l.shaded = true
-		l.double_sided = false
-		l.position = Vector3(p.x, 1.38 + p.y - 0.17, 0.05)
-		root.add_child(l)
-		if id == Game.map:
-			var pin := MeshLib.std(Color(0.85, 0.12, 0.08), 0.4)
-			root.add_child(MeshLib.cyl(0.004, 0.004, 0.09, MeshLib.std(Color(0.7, 0.7, 0.7), 0.3, 0.8), Vector3(p.x, 1.38 + p.y, 0.08), Vector3(PI / 2, 0, 0)))
-			root.add_child(MeshLib.sphere(0.025, pin, Vector3(p.x, 1.38 + p.y, 0.125), 10))
-	# a dotted line of the way between the places
-	var ink := MeshLib.std(Color(0.35, 0.25, 0.18), 0.9)
-	for i in 14:
-		var t := float(i) / 13.0
-		var q := Vector2(-0.45, -0.18).lerp(Vector2(0.45, -0.05), t) + Vector2(0, 0.12 * sin(t * PI))
-		root.add_child(MeshLib.box(Vector3(0.025, 0.008, 0.004), ink, Vector3(q.x, 1.38 + q.y, 0.04)))
 
 func _process(dt: float) -> void:
 	super(dt)

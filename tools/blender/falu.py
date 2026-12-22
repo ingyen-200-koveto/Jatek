@@ -737,13 +737,15 @@ def oszlop():
     pts = [(0.010 * math.sin(i * 0.9), 0.10 + (H - 0.10) * i / n, 0.008 * math.cos(i * 1.3)) for i in range(n + 1)]
     tube(g.mat("beam"), pts, [0.095 - 0.030 * i / n for i in range(n + 1)], 14, lambda i, k, p: mul(mix(pole, S(0.30, 0.31, 0.28), 0.3 * smooth(-0.2, 0.4, fbm((p[0] * 9, p[1] * 0.7, p[2] * 9), 2))), 0.92 + 0.2 * fbm((p[0] * 14, p[1], p[2] * 14), 2, 3)), caps="flat")
     lathe(g.mat("lemez"), [(0.0, H + 0.055), (0.080, H + 0.005), (0.084, H - 0.010), (0.0, H - 0.005)], 16, worn(TIN, 0.4), (pts[-1][0], 0, pts[-1][2]))
-    # the cross arm and its porcelain
-    beam(g, (-0.52, H - 0.42, 0.085), (0.52, H - 0.42, 0.085), 0.085, 0.075, (0, 1, 0), 4.0, pole)
+    # the cross arm and its porcelain: a part of its own, turned to where the wires go
+    k = Geo()
+    lathe(k.mat("iron"), [(0.071, -0.016), (0.077, -0.016), (0.077, 0.016), (0.071, 0.016)], 16, S(0.2, 0.17, 0.15), (pts[-2][0], H - 0.42, pts[-2][2]))
+    beam(k, (-0.52, H - 0.42, 0.085), (0.52, H - 0.42, 0.085), 0.085, 0.075, (0, 1, 0), 4.0, pole)
     for s in (-1, 1):
-        tube(g.mat("iron"), [(s * 0.36, H - 0.45, 0.080), (0, H - 0.82, 0.072)], 0.009, 6, S(0.20, 0.17, 0.15), caps="flat")
+        tube(k.mat("iron"), [(s * 0.36, H - 0.45, 0.080), (0, H - 0.82, 0.072)], 0.009, 6, S(0.20, 0.17, 0.15), caps="flat")
     for x in (-0.46, -0.22, 0.22, 0.46):
-        rod(g.mat("iron"), (x, H - 0.38, 0.085), (x, H - 0.28, 0.085), 0.007, None, 8, S(0.2, 0.17, 0.15))
-        lathe(g.mat("glaze"), [(0.0, 0.0), (0.030, 0.002), (0.034, 0.012), (0.026, 0.028), (0.028, 0.040), (0.030, 0.048), (0.018, 0.058), (0.022, 0.070), (0.020, 0.080), (0.0, 0.084)], 14, S(0.86, 0.84, 0.77), (x, H - 0.31, 0.085), close=False)
+        rod(k.mat("iron"), (x, H - 0.38, 0.085), (x, H - 0.28, 0.085), 0.007, None, 8, S(0.2, 0.17, 0.15))
+        lathe(k.mat("glaze"), [(0.0, 0.0), (0.030, 0.002), (0.034, 0.012), (0.026, 0.028), (0.028, 0.040), (0.030, 0.048), (0.018, 0.058), (0.022, 0.070), (0.020, 0.080), (0.0, 0.084)], 14, S(0.86, 0.84, 0.77), (x, H - 0.31, 0.085), close=False)
     # the lamp's arm, bent like a crook
     arm = spline([(0.0, H - 1.55, 0.07), (0.0, H - 1.05, 0.30), (0.0, H - 0.92, 0.78), (0.0, H - 1.06, 1.12), (0.0, H - 1.16, 1.18)], 26)
     tube(g.mat("black"), arm, 0.017, 8, worn(S(0.18, 0.22, 0.19), 0.25), caps="flat")
@@ -765,7 +767,7 @@ def oszlop():
     blob(e.mat("izzo"), c - (0, 0.115, 0), (0.038, 0.050, 0.038), S(1.0, 0.86, 0.60), None, 14, 10, 0.0)
     lathe(e, [(0.0, -0.045), (0.018, -0.046), (0.018, -0.080), (0.0, -0.081)], 12, S(1.0, 0.86, 0.60), c, close=False)
     print("lamp at", (c - (0, 0.12, 0)).round(3), "wires at y", round(H - 0.24, 3), "z 0.085")
-    return [build("villanyoszlop", g, 45.0), build("lampa_bura", b, 40.0, recalc=False), build("lampa_ego", e, 60.0)]
+    return [build("villanyoszlop", g, 45.0), build("villanykar", k, 45.0), build("lampa_bura", b, 40.0, recalc=False), build("lampa_ego", e, 60.0)]
 
 
 def utca():

@@ -313,24 +313,111 @@ def grow_poplar():
 
 
 def grow_willow():
-    """Pollarded willow: a short fat trunk, a knobbly head, a fan of straight rods with narrow leaves."""
-    T = Tree(61, seg=[0.4, 0.35, 0.3], trop=[0.0, 0.25, 0.2], wobble=[0.05, 0.04, 0.1], count=[0, 0, 0],
+    """Pollarded willow: a stout trunk, split open on one side, under a head of fists that have grown
+    where the rods are cut back every few years; a fan of straight rods with narrow leaves on it."""
+    T = Tree(61, seg=[0.4, 0.35, 0.3], trop=[0.0, 0.22, 0.2], wobble=[0.05, 0.05, 0.1], count=[0, 0, 0],
              t0=[0.5, 0.3], angle=[0.5, 0.5], clen=[0.5, 0.5], crad=[0.5, 0.5], profile=lambda t: 1.0,
-             sides=[16, 4, 3], leaf_level=1, leaf_every=0.32, flare=root_flare(0.42, 5, 0.45, 61))
+             sides=[16, 4, 3], leaf_level=1, leaf_every=0.30, flare=None)
     R = T.R
-    T.branch(0, Vector((0, 0, -0.35)), Vector((0.04, 0.02, 1)), 2.6, 0.42, 0.5)
-    top = Vector((0.1, 0.05, 2.2))
-    # the head: a ring of thick knuckles where the rods have been cut back year after year
-    for i in range(7):
-        a = i * 2 * math.pi / 7 + R.uniform(-0.3, 0.3)
-        d = Vector((math.cos(a), math.sin(a), R.uniform(0.6, 1.2))).normalized()
-        T.branch(0, top + Vector((math.cos(a), math.sin(a), 0)) * 0.15, d, R.uniform(0.35, 0.55), R.uniform(0.17, 0.24), 0.5)
-    for i in range(30):
-        a = R.uniform(0, 2 * math.pi)
-        base = top + Vector((math.cos(a) * 0.32, math.sin(a) * 0.32, R.uniform(0.25, 0.45)))
-        d = Vector((math.cos(a) * R.uniform(0.25, 0.6), math.sin(a) * R.uniform(0.25, 0.6), 1)).normalized()
-        T.branch(1, base, d, R.uniform(1.8, 3.4), R.uniform(0.018, 0.03), R.random())
-    T.foliage(CELL["willow"], 0.85, centre=Vector((0, 0, 3.8)), crown=1.8, width=0.85, droop=0.25, extra=0)
+    tau = 2 * math.pi
+    fists = []
+    for i in range(11):                              # angle, height, how far it stands out, how wide it is
+        a = i * tau / 11 + R.uniform(-0.2, 0.2)
+        fists.append((a, 1.98 + 0.26 * (i % 2) + R.uniform(-0.06, 0.06), R.uniform(0.17, 0.29), R.uniform(0.11, 0.155)))
+    for i in range(5):
+        fists.append((i * tau / 5 + R.uniform(-0.3, 0.3), 2.40 + R.uniform(-0.03, 0.05), R.uniform(0.08, 0.15), R.uniform(0.12, 0.15)))
+    foot = root_flare(0.40, 6, 0.42, 61)
+    split = 2.1                                      # where the trunk has opened
+    ph = [R.uniform(0, tau) for _ in range(6)]
+
+    def wrap(d):
+        return (d + math.pi) % tau - math.pi
+
+    def surface(a, z):
+        """Radius and shade of the trunk at an angle and a height."""
+        r = 0.385 * foot(Vector((0, 0, z)), a, None)
+        r *= 1.0 - 0.10 * math.exp(-((z - 1.15) / 0.5) ** 2)
+        k = max(0.0, min(1.0, (z - 1.50) / 0.55))
+        r *= 1.0 + 0.30 * k * k * (3 - 2 * k)
+        r *= 1.0 + 0.035 * math.sin(5 * a + ph[0] + z * 0.9) + 0.022 * math.sin(9 * a + ph[1] - z * 1.6) + 0.018 * math.sin(3 * a + ph[2] + z * 3.1)
+        k = max(0.0, min(1.0, (z - 2.10) / 0.36))    # the head rounds off towards the top
+        r *= 1.0 - 0.36 * k * k * (3 - 2 * k)
+        shade = 1.0
+        bump = 0.0
+        for (fa, fz, fh, fw) in fists:
+            dx = wrap(a - fa) * 0.46
+            dz = z - fz
+            bump = max(bump, fh * math.exp(-(dx * dx + dz * dz * 0.8) / (fw * fw)) * (1 + 0.10 * math.sin(dx * 40 + ph[3]) * math.sin(dz * 34 + ph[4])))
+        r += bump
+        if z > 1.75:
+            shade = 0.50 + 0.50 * min(1.0, bump / 0.12)
+        # the split: lips standing out, dark inside
+        d = wrap(a - split - 0.10 * math.sin(z * 2.3))
+        w = max(0.0, 1.0 - abs(z - 0.95) / 0.75) ** 0.5 if abs(z - 0.95) < 0.75 else 0.0
+        inside = math.exp(-(d / 0.20) ** 2) * w
+        lip = math.exp(-((abs(d) - 0.36) / 0.14) ** 2) * w
+        r = r * (1.0 - 0.62 * inside) + 0.035 * lip
+        shade *= 1.0 - 0.93 * min(1.0, inside * 1.25)
+        return r, max(0.05, shade)
+
+    def trunk(g, zs, sides, cap):
+        lean = lambda z: Vector((0.045 * z + 0.03 * math.sin(z * 1.7), 0.02 * z - 0.03 * math.sin(z * 1.3 + 1.0), 0))
+        rings = []
+        for z in zs:
+            row = []
+            for j in range(sides):
+                a = tau * j / sides
+                r, sh = surface(a, z)
+                row.append(g.vert(lean(z) + Vector((math.cos(a) * r, math.sin(a) * r, z)), (sh, 0.5, 0.5, 0.0)))
+            rings.append((row, z))
+        z1 = zs[-1]                                  # over the top: hollowed between the fists
+        for i, (q, dz) in enumerate(cap):
+            row = []
+            for j in range(sides):
+                a = tau * j / sides
+                r, sh = surface(a, z1)
+                rr = r * q
+                h = dz + 0.05 * math.sin(3 * a + ph[5]) * q
+                row.append(g.vert(lean(z1) + Vector((math.cos(a) * rr, math.sin(a) * rr, z1 + h)), (0.55 * sh + 0.10, 0.5, 0.5, 0.0)))
+            rings.append((row, z1 + (1 - q) * 0.4))
+        around = 3
+        for i in range(len(rings) - 1):
+            (r0, v0), (r1, v1) = rings[i], rings[i + 1]
+            for j in range(sides):
+                j2 = (j + 1) % sides
+                g.face((r0[j], r0[j2], r1[j2], r1[j]), [(around * j / sides, v0), (around * (j + 1) / sides, v0), (around * (j + 1) / sides, v1), (around * j / sides, v1)])
+        mid = g.vert(lean(z1) + Vector((0, 0, z1 + cap[-1][1] - 0.01)), (0.3, 0.5, 0.5, 0.0))
+        row, v0 = rings[-1]
+        for j in range(sides):
+            g.face((row[j], row[(j + 1) % sides], mid), [(around * j / sides, v0), (around * (j + 1) / sides, v0), (around * (j + 0.5) / sides, v0 + 0.1)])
+        return lean
+
+    zs = [-0.35, -0.1, 0.0, 0.08, 0.18, 0.30, 0.45, 0.62, 0.80, 0.98, 1.16, 1.34, 1.50, 1.62, 1.72, 1.80, 1.87, 1.94, 2.01, 2.08, 2.15, 2.22, 2.29, 2.36, 2.43]
+    lean = trunk(T.wood, zs, 44, [(0.84, 0.075), (0.60, 0.120), (0.32, 0.130)])
+    trunk(T.wood_lod, [-0.35, 0.05, 0.35, 0.95, 1.55, 1.85, 2.05, 2.25, 2.43], 14, [(0.6, 0.11)])
+    # rods out of every fist, some thick and four years old, some of this spring; stubs of the last cut
+    for (fa, fz, fh, fw) in fists:
+        out = Vector((math.cos(fa), math.sin(fa), 0))
+        r, _ = surface(fa, fz)
+        tip = lean(fz) + out * (r - 0.03) + UP * fz
+        for k in range(3 + (R.random() < 0.6)):
+            side = Vector((-out.y, out.x, 0)) * R.uniform(-0.5, 0.5)
+            at = tip + side * fw * 0.9 + UP * R.uniform(0.01, 0.10) - out * R.uniform(0.0, 0.05)
+            d = (out * R.uniform(0.18, 0.62) + side * 0.5 + UP).normalized()
+            T.p["lod_level"] = 1 if k == 0 else 0    # one rod a fist is enough from afar
+            T.branch(1, at, d, R.uniform(1.7, 3.3), R.uniform(0.016, 0.031), R.random())
+        for k in range(2):
+            side = Vector((-out.y, out.x, 0)) * R.uniform(-1, 1)
+            at = tip + side * fw * 0.6 + UP * R.uniform(-0.05, 0.05) - out * 0.03
+            d = (out * 0.9 + side * 0.4 + UP * R.uniform(0.1, 0.8)).normalized()
+            q = R.uniform(0.014, 0.026)
+            tube(T.wood, [at, at + d * R.uniform(0.05, 0.10)], [q, q * 0.92], 7, lambda k: (1.0, 0.5, 0.5, 0.0))
+    T.p["lod_level"] = 0
+    for i in range(9):                               # a few more out of the crown of the head
+        a = R.uniform(0, tau)
+        at = lean(2.4) + Vector((math.cos(a) * 0.22, math.sin(a) * 0.22, 2.42))
+        T.branch(1, at, Vector((math.cos(a) * R.uniform(0.05, 0.3), math.sin(a) * R.uniform(0.05, 0.3), 1)).normalized(), R.uniform(2.2, 3.5), R.uniform(0.018, 0.030), R.random())
+    T.foliage(CELL["willow"], 0.85, centre=Vector((0, 0, 3.9)), crown=1.8, width=0.85, droop=0.25, extra=0)
     return T
 
 

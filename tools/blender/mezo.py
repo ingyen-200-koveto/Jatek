@@ -13,7 +13,11 @@ exported to one GLB.
   gem, gem_repul, gem_szarny   the grey heron standing, in flight, and one wing (its root at the origin,
                     reaching towards +x);  beka  a frog
   madarijeszto      the scarecrow;  karam  a split-rail fence, 2.5 m along x
-  vadkerites        2.5 m of game fence along x, post at the start; vadkapu  one leaf of its gate
+  vadkerites        2.5 m of game fence along x, post at the start; vadoszlop  the post alone (the game
+                    draws the netting itself); vadkapu  one leaf of its gate
+  villanykaro       a stake of the electric fence, its insulators towards +z; villanydoboz  the battery
+                    and the ticking box; tabla_villany  the little sign on the wire
+  nevtabla          the white name board at the end of a village, blank
   rakas             felled logs;  utjelzo  the signpost, utjelzo_nyil  one arm pointing to +x
   megallo           the bus stop;  leshely  the bird hide at the end of the boardwalk
   kilato            the lookout tower on the vineyard hill, the ladder at +z
@@ -665,11 +669,91 @@ def magasles():
     return [build("magasles", g, 50.0)]
 
 
+def post_only():
+    g = Geo()
+    pole(g, [(0, -0.4, 0), (0.012, 0.9, 0.0), (0, 1.97, 0)], 0.058, 0.046, PEEL, 3, 9)
+    for y in (0.30, 0.91, 1.57):
+        lathe(g.mat("iron"), [(0.0, 0.010), (0.006, 0.008), (0.007, 0.0)], 6, IRON, (0, y, 0.047), rot((1, 0, 0), math.pi / 2), close=False)
+    return g
+
+
+def villany():
+    out = []
+    g = Geo()
+    pole(g, [(0, -0.3, 0), (0.006, 0.5, 0.0), (0, 1.06, 0)], 0.024, 0.019, mul(PEEL, 0.92), 9, 7)
+    for y in (0.42, 0.82):
+        rod(g.mat("plastic"), (0, y, 0.012), (0, y, 0.052), 0.010, 0.008, 7, lambda *q: S(0.80, 0.66, 0.10))
+        tube(g, [(math.sin(t) * 0.015, y + math.cos(t) * 0.015, 0.060) for t in np.linspace(0.6, TAU - 0.2, 8)], 0.0042, 5, S(0.80, 0.66, 0.10), caps="flat")
+    out.append(build("villanykaro", g, 50.0))
+    # the box that ticks, on its stake; a car battery under it, a hand-sized solar panel on top
+    g = Geo()
+    pole(g, [(0, -0.3, 0), (0.0, 0.5, 0.0), (0, 1.22, 0)], 0.036, 0.031, PEEL, 5, 9)
+    red = lambda l, p: worn(mul(S(0.66, 0.13, 0.09), 0.92 + 0.16 * fbm(p, 6)), 0.35)
+    box(g.mat("painted_steel"), (0, 0.86, 0.085), (0.23, 0.29, 0.11), 0.012, None, red)
+    box(g.mat("painted_steel"), (0, 0.90, 0.1415), (0.17, 0.12, 0.003), 0.001, None, S(0.86, 0.84, 0.76))
+    for x, c in ((-0.05, S(0.10, 0.09, 0.09)), (0.05, S(0.62, 0.10, 0.08))):
+        lathe(g.mat("plastic"), [(0.0, 0.024), (0.011, 0.022), (0.014, 0.0)], 10, c, (x, 0.765, 0.140), rot((1, 0, 0), math.pi / 2), close=False)
+    M = rot((1, 0, 0), 0.60)
+    box(g.mat("black"), (0, 1.25, 0.03), (0.30, 0.016, 0.22), 0.004, M, S(0.13, 0.13, 0.15))
+    box(g.mat("glaze"), np.array([0, 1.25, 0.03]) + M @ np.array([0, 0.0088, 0]), (0.276, 0.002, 0.196), 0.0, M, S(0.055, 0.07, 0.16))
+    for i in range(1, 4):
+        box(g.mat("alu"), np.array([0, 1.25, 0.03]) + M @ np.array([-0.138 + i * 0.069, 0.0101, 0]), (0.002, 0.0006, 0.196), 0.0, M, S(0.6, 0.6, 0.62))
+    box(g.mat("plastic"), (0.02, 0.135, 0.14), (0.24, 0.19, 0.17), 0.010, None, lambda l, p: mul(S(0.10, 0.10, 0.11), 0.9 + 0.3 * fbm(p, 9)))
+    box(g.mat("card"), (0.02, 0.14, 0.2255), (0.17, 0.08, 0.001), 0.0, None, S(0.75, 0.68, 0.30))
+    for x, c in ((-0.055, S(0.08, 0.08, 0.08)), (0.095, S(0.60, 0.08, 0.07))):
+        lathe(g.mat("steel"), [(0.0, 0.030), (0.008, 0.029), (0.009, 0.0)], 10, S(0.55, 0.54, 0.50), (x, 0.23, 0.14), close=False)
+        tube(g.mat("rubber"), spline([(x, 0.255, 0.14), (x * 1.6, 0.40, 0.19), (x, 0.60, 0.19), (x * 0.6, 0.72, 0.145)], 14), 0.0045, 6, c)
+    out.append(build("villanydoboz", g, 45.0))
+    g = Geo()
+    yellow = lambda l, p: worn(S(0.90, 0.74, 0.12), 0.10)
+    box(g.mat("painted_steel"), (0, -0.055, 0), (0.20, 0.10, 0.003), 0.001, None, yellow)
+    zig = [(0.016, 0.040), (-0.022, 0.002), (0.004, 0.004), (-0.012, -0.040), (0.028, 0.012), (0.004, 0.010), (0.034, 0.040)]
+    for sz in (1, -1):
+        s0 = len(g.f)
+        g.mat("plastic").face([g.vert((x * sz, -0.055 + y, 0.0022 * sz), S(0.08, 0.07, 0.07)) for x, y in zig])
+        g.turn(s0, (0, 0, sz))
+    for x in (-0.085, 0.085):
+        tube(g.mat("wire"), [(x, -0.012, 0.0), (x, 0.004, 0.0)], 0.0016, 5, S(0.5, 0.5, 0.48), caps="flat")
+    out.append(build("tabla_villany", g, 45.0))
+    # the name board: enamelled, dented by hail and by somebody's air rifle
+    g = Geo()
+    grey = lambda *q: worn(S(0.55, 0.56, 0.55), 0.30)
+    for x in (-0.52, 0.52):
+        rod(g.mat("painted_steel"), (x, -0.4, -0.030), (x, 1.62, -0.030), 0.024, None, 12, lambda t, k, p: worn(S(0.55, 0.56, 0.55), 0.30 + 0.3 * smooth(0.3, 0.0, p[1])))
+        lathe(g.mat("plastic"), [(0.0, 1.632), (0.026, 1.624), (0.026, 1.600)], 12, S(0.10, 0.10, 0.10), (x, 0, -0.030), close=False)
+        for y in (1.12, 1.46):
+            lathe(g.mat("iron"), [(0.0, 0.007), (0.008, 0.006), (0.010, 0.0)], 8, IRON, (x, y, 0.0035), rot((1, 0, 0), math.pi / 2), close=False)
+    g.mat("painted_steel")
+    W, H, y0 = 1.30, 0.52, 1.03
+    nx, ny = 26, 11
+    rnd = np.random.default_rng(8)
+    dents = [(rnd.uniform(-0.6, 0.6), rnd.uniform(0.05, 0.47), rnd.uniform(0.010, 0.022)) for _ in range(7)]
+    def sheet(z, sgn, col):
+        s0 = len(g.f)
+        ids = []
+        for j in range(ny + 1):
+            for i in range(nx + 1):
+                x, y = -W / 2 + W * i / nx, H * j / ny
+                d = sum(-0.006 * math.exp(-((x - a) ** 2 + (y - b) ** 2) / (2 * r * r)) for a, b, r in dents)
+                ids.append(g.vert((x, y0 + y, z + d + 0.004 * math.sin(x * 2.1)), col(x, y)))
+        for j in range(ny):
+            for i in range(nx):
+                a = j * (nx + 1) + i
+                q = (ids[a], ids[a + 1], ids[a + nx + 2], ids[a + nx + 1])
+                g.face(q, [(k * 0.05, l * 0.05) for k, l in ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))])
+        g.turn(s0, (0, 0, sgn))
+    sheet(0.0, 1, lambda x, y: worn(S(0.90, 0.90, 0.88), 0.18 + 0.35 * smooth(0.45, 0.62, abs(x))))
+    sheet(-0.003, -1, lambda x, y: worn(S(0.50, 0.50, 0.49), 0.4))
+    out.append(build("nevtabla", g, 50.0))
+    return out
+
+
 def vadkerites():
     out = []
     g = Geo()
     H = 1.85
     pole(g, [(0, -0.4, 0), (0.012, 0.9, 0.0), (0, H + 0.12, 0)], 0.058, 0.046, PEEL, 3, 9)
+    out.append(build("vadoszlop", post_only(), 50.0))
     wire = S(0.50, 0.50, 0.47)
 
     def w(a, b, r=0.0016, sag=0.0):
@@ -919,7 +1003,7 @@ def kilato():
     return [build("kilato", g, 50.0)]
 
 
-ALL = [gemeskut, boglya, kaptar, madarijeszto, karam, pallo, ladik, nadkup, leshely, gem, beka, magasles, vadkerites, rakas, utjelzo, megallo, kilato]
+ALL = [gemeskut, boglya, kaptar, madarijeszto, karam, pallo, ladik, nadkup, leshely, gem, beka, magasles, vadkerites, villany, rakas, utjelzo, megallo, kilato]
 
 
 def main():

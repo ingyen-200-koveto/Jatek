@@ -741,11 +741,11 @@ func _plants() -> void:
 			nettles.append(_xf(cx + cos(a) * d, cz + sin(a) * d, rng.randf() * TAU, rng.randf_range(0.6, 1.2) * (1.0 - 0.3 * d / r)))
 	var reed_m := _leaf_mat(0.07, Color(0.3, 0.27, 0.16))
 	for v in 2:
-		_scatter(VegLib.reed_clump(v), reed_m, reeds[v], [], 12.0, 70.0, false)
-	_scatter(VegLib.cattail(), _leaf_mat(0.05, Color(0.2, 0.26, 0.12)), cattails, [], 12.0, 60.0, false)
-	_scatter(VegLib.tussock(), _leaf_mat(0.02, Color(0.3, 0.27, 0.16)), tussocks, [], 12.0, 55.0, false)
+		_scatter(MarshVeg.reed(v), reed_m, reeds[v], [], 12.0, 70.0, false)
+	_scatter(MarshVeg.cattail(), _leaf_mat(0.05, Color(0.2, 0.26, 0.12)), cattails, [], 12.0, 60.0, false)
+	_scatter(MarshVeg.tussock(), _leaf_mat(0.02, Color(0.3, 0.27, 0.16)), tussocks, [], 12.0, 55.0, false)
 	for v in 2:
-		_scatter(VegLib.lily_pads(v == 1), _leaf_mat(0.0, Color(0.12, 0.2, 0.06)), lilies[v], [], 16.0, 50.0, false)
+		_scatter(MarshVeg.lily(v), _leaf_mat(0.0, Color(0.12, 0.2, 0.06)), lilies[v], [], 16.0, 50.0, false)
 	var bk := VegLib.bush(0)
 	_scatter(bk[0], VegLib.leaf_mat("bush0"), bushes, _tree_tints(bushes), 20.0, 90.0, true, bk[2], 28.0)
 	_scatter(bk[1], VegLib.bark_mat("bush0"), bushes, [], 20.0, 60.0, false, bk[3], 28.0)

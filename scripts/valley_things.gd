@@ -1,0 +1,1131 @@
+class_name ValleyThings
+extends Node3D
+## What people have built and left about in the valley: the village with its church, its shop and its
+## lamps, the stone bridge, the ruin in the wood, the fences that part the meadow from the wood and
+## the marsh, the boardwalk and the hide, hay, hives, haystacks, the press house and the lookout.
+##
+## Where everything is comes from the survey (tools/volgy.py -> volgy.json); the models are those of
+## tools/blender/falu.py, templom.py, hid.py, mezo.py and hegy.py. refresh() shows how far the village
+## has come back to life (Game.village) and which gates are open (Game.maps).
+
+const FALU := Gear.FALU
+const MEZO := Gear.MEZO
+const HEGY := Gear.HEGY
+const HID := Gear.HID
+const TEMPLOM := Gear.TEMPLOM
+
+## The six houses: which model, what colour its woodwork is, and who lives there: "ott" somebody does,
+## "tv" they sit before the television, "ures" nobody any more, "" + a name: from when that is mended.
+const HOUSES := {
+	"haz1": ["a", Color(0.42, 0.52, 0.62), "ott"],
+	"haz2": ["b", Color(0.60, 0.42, 0.24), "ures"],
+	"haz3": ["c", Color(0.45, 0.52, 0.45), "tv"],
+	"haz4": ["a", Color(0.56, 0.28, 0.22), "bolt"],
+	"haz5": ["b", Color(0.36, 0.48, 0.37), "ott"],
+	"haz6": ["c", Color(0.72, 0.60, 0.36), "lampak"],
+}
+const ROOF := 5.46                       # what a house measures (falu.py)
+const PORCH := 1.35
+const LAMP := Color(1.0, 0.76, 0.46)     # an old bulb
+const ROOM := Color(1.0, 0.70, 0.38)
+
+var w: WorldValley
+var _homes := {}                         # house -> [its panes, its lights, its bulbs]
+var _lamps: Array = []                   # [bulb, light] of every street lamp
+var _hands: Array = []                   # [hour hand, minute hand] on each side of the tower
+var _bell: Node3D
+var _swing := 0.0                        # how hard the bell still swings
+var _struck := -1
+var _gates := {}                         # name -> {map, leaves [[node, shut, open]], shut [nodes], body, k}
+var _live: Array = []                    # [a, b] stretches of electric wire that are switched on
+var _lid: Node3D                         # the ruin's hatch
+var _lid_k := 0.0
+var _lid_open := false
+var _heron: Node3D
+var _heron_at := Vector3.ZERO
+var _fly := {}                           # the heron on its way: from, to, t
+var _tv: Array = []
+var _t := 0.0
+
+func _init(world: WorldValley) -> void:
+	w = world
+	name = "Things"
+
+func build() -> void:
+	_houses()
+	_shop()
+	_church()
+	_street_lamps()
+	_pickets()
+	_square()
+	_meadow()
+	_fences()
+	_bridge()
+	_ruin()
+	_walkway()
+	_marsh()
+	_wood()
+	_hill()
+	_signs()
+	refresh()
+	Game.base_changed.connect(refresh)
+
+# --- putting things down -------------------------------------------------------------------------
+
+func at(x: float, z: float, up := 0.0) -> Vector3:
+	return Vector3(x, w.ground_y(x, z) + up, z)
+
+func spot(x: float, z: float, yaw := 0.0, up := 0.0) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, yaw), at(x, z, up))
+
+## One part of a model, `end` metres away it is no longer drawn (0: always).
+func put(part: String, glb: String, xf: Transform3D, end := 0.0, shadow := true) -> MeshInstance3D:
+	var m := Gear.part(part, Vector3.ZERO, glb)
+	m.transform = xf
+	if end > 0.0:
+		far(m, end)
+	if not shadow:
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(m)
+	return m
+
+func far(m: GeometryInstance3D, end: float) -> void:
+	end *= Game.view_k()
+	m.visibility_range_end = end
+	m.visibility_range_end_margin = end * 0.1
+	m.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+
+## The same mesh many times over, cut up into squares of 24 m so that what is behind you costs nothing.
+func many(mesh: Mesh, xfs: Array, end: float, shadow := false, mat: Material = null) -> void:
+	var lots := {}
+	for x: Transform3D in xfs:
+		var k := Vector2i(floori(x.origin.x / 24.0), floori(x.origin.z / 24.0))
+		if not lots.has(k):
+			lots[k] = []
+		lots[k].append(x)
+	for k: Vector2i in lots:
+		var l: Array = lots[k]
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = mesh
+		mm.instance_count = l.size()
+		var box := AABB(l[0].origin, Vector3.ZERO)
+		var big := 0.0
+		for i in l.size():
+			mm.set_instance_transform(i, l[i])
+			box = box.expand(l[i].origin)
+			big = maxf(big, l[i].basis.y.length())
+		mm.custom_aabb = MeshLib.reach(box, mesh, big)
+		var mi := MultiMeshInstance3D.new()
+		mi.multimesh = mm
+		mi.material_override = mat
+		if not shadow:
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		far(mi, end)
+		add_child(mi)
+
+func shape_of(part: String, glb: String) -> Mesh:
+	var m := Gear.part(part, Vector3.ZERO, glb)
+	var mesh := m.mesh
+	m.free()
+	return mesh
+
+## Something to bump into; `grid`: snails and deer go round it too, and no grass grows inside it.
+func solid(xf: Transform3D, middle: Vector3, size: Vector3, turn := 0.0, grid := true) -> StaticBody3D:
+	var c := xf * middle
+	var yaw := xf.basis.get_euler().y + turn
+	if grid:
+		w.solid_box(Vector2(c.x, c.z), Vector2(size.x, size.z) * 0.5, yaw)
+	return MeshLib.static_box(self, size, c, yaw)
+
+func post(xf: Transform3D, middle: Vector3, r: float, h := 2.0) -> void:
+	var c := xf * middle
+	w.solid_circle(Vector2(c.x, c.z), r)
+	MeshLib.static_cyl(self, r, h, c + Vector3(0, h * 0.5, 0))
+
+## A lamp's light without a shadow of its own, off as soon as nobody is near.
+func glow(p: Vector3, energy: float, reach: float, col := ROOM, seen := 40.0) -> OmniLight3D:
+	var l := OmniLight3D.new()
+	l.position = p
+	l.light_color = col
+	l.light_energy = energy
+	l.omni_range = reach
+	l.omni_attenuation = 1.2
+	l.distance_fade_enabled = true
+	l.distance_fade_begin = seen
+	l.distance_fade_length = 10.0
+	add_child(l)
+	return l
+
+## Big roofs of single tiles do not throw their own shadows; a plain block with a ridge does it for them.
+func _shade(xf: Transform3D, x0: float, x1: float, hz: float, wall: float, over: Vector2, eave: float, ridge: float) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var box := func(a: Array) -> void:
+		# eight corners: 0-3 below, 4-7 above, both going round
+		for q: Array in [[0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7], [4, 5, 6, 7], [3, 2, 1, 0]]:
+			for i: int in [0, 1, 2, 0, 2, 3]:
+				st.add_vertex(a[q[i]])
+	box.call([Vector3(x0, -0.3, -hz), Vector3(x1, -0.3, -hz), Vector3(x1, -0.3, hz), Vector3(x0, -0.3, hz), Vector3(x0, wall, -hz), Vector3(x1, wall, -hz), Vector3(x1, wall, hz), Vector3(x0, wall, hz)])
+	var a0 := x0 - over.x
+	var a1 := x1 + over.x
+	var z := hz + over.y
+	box.call([Vector3(a0, eave, -z), Vector3(a1, eave, -z), Vector3(a1, eave, z), Vector3(a0, eave, z), Vector3(a0, ridge, -0.04), Vector3(a1, ridge, -0.04), Vector3(a1, ridge, 0.04), Vector3(a0, ridge, 0.04)])
+	var m := MeshLib.mi(st.commit(), _dark(), xf.origin, xf.basis.get_euler())
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	add_child(m)
+
+static var _black: StandardMaterial3D
+static func _dark() -> StandardMaterial3D:
+	if _black == null:
+		_black = StandardMaterial3D.new()
+		_black.albedo_color = Color.BLACK
+		_black.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return _black
+
+static var _paints := {}
+## Paints what the model left white. Every colour is mixed once.
+static func paint(mi: MeshInstance3D, c: Color) -> void:
+	for n in mi.mesh.get_surface_count():
+		var m := mi.mesh.surface_get_material(n) as ShaderMaterial
+		if m == null or m == Gear.mat("iron"):
+			continue
+		var key := "%d %s" % [m.get_instance_id(), c.to_html()]
+		if not _paints.has(key):
+			var d := m.duplicate() as ShaderMaterial
+			var t: Color = (d.get_shader_parameter("tint") as Color).srgb_to_linear()
+			var l := c.srgb_to_linear()
+			d.set_shader_parameter("tint", Color(t.r * l.r, t.g * l.g, t.b * l.b).linear_to_srgb())
+			_paints[key] = d
+		mi.set_surface_override_material(n, _paints[key])
+
+## Words on a sign, at most `wide` metres long and `high` high, lit by what light falls on them.
+static func words(text: String, wide: float, high: float, col := Color(0.09, 0.08, 0.08), face := "Nunito", outline := 0) -> Label3D:
+	var l := Label3D.new()
+	var f: Font = load("res://assets/fonts/%s.ttf" % face)
+	var size := 72
+	l.font = f
+	l.font_size = size
+	l.outline_size = outline
+	l.outline_modulate = col
+	l.text = text
+	l.modulate = col
+	l.shaded = true
+	l.double_sided = false
+	l.alpha_cut = Label3D.ALPHA_CUT_OPAQUE_PREPASS
+	l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	var s := f.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, -1, size)
+	l.pixel_size = minf(high / (size * 0.72 * text.count("\n") + size * 0.72), wide / maxf(s.x, 1.0))
+	l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	l.visibility_range_end = 40.0
+	return l
+
+static func _hash(a: float) -> float:
+	return fposmod(sin(a * 12.9898) * 43758.5453, 1.0)
+
+# --- wires and ropes ---------------------------------------------------------------------------------
+
+## A rope from a to b into `st` (see shaders/drot.gdshader), hanging `sag` lower in its middle.
+static func rope(st: SurfaceTool, a: Vector3, b: Vector3, sag: float, r: float, n: int, along := 0.0) -> float:
+	var last := a
+	var s := along
+	var rows: Array = []
+	for i in n + 1:
+		var t := float(i) / n
+		var p := a.lerp(b, t) - Vector3(0, sag * 4.0 * t * (1.0 - t), 0)
+		s += p.distance_to(last)
+		var d := (b - a) / n - Vector3(0, sag * 4.0 * (1.0 - 2.0 * t) / n, 0)
+		rows.append([p, d.normalized(), s, sin(PI * t)])
+		last = p
+	for i in n:
+		for q: Array in [[i, -1.0], [i + 1, -1.0], [i, 1.0], [i, 1.0], [i + 1, -1.0], [i + 1, 1.0]]:
+			var row: Array = rows[q[0]]
+			st.set_normal(row[1])
+			st.set_uv(Vector2(q[1], row[2]))
+			st.set_uv2(Vector2(r, row[3]))
+			st.add_vertex(row[0])
+	return s
+
+func _ropes(st: SurfaceTool, col: Color, end: float, twist := 0.0, sway := 0.0) -> MeshInstance3D:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/drot.gdshader")
+	m.set_shader_parameter("colour", col)
+	m.set_shader_parameter("twist", twist)
+	m.set_shader_parameter("sway", sway)
+	var mi := MeshLib.mi(st.commit(), m, Vector3.ZERO, Vector3.ZERO, false)
+	mi.extra_cull_margin = 1.0
+	if end > 0.0:
+		mi.visibility_range_end = end * Game.view_k()
+	add_child(mi)
+	return mi
+
+static func _strips() -> SurfaceTool:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	return st
+
+# --- the village ---------------------------------------------------------------------------------------
+
+func home(id: String) -> Transform3D:
+	var h: Array = w.J.houses[id]
+	return Transform3D(Basis(Vector3.UP, h[3]), Vector3(h[0], h[1], h[2]))
+
+func _houses() -> void:
+	for id: String in HOUSES:
+		var h: Array = HOUSES[id]
+		var kind: String = h[0]
+		var xf := home(id)
+		put("haz_teto", FALU, xf, 0.0, false)
+		put("haz_" + kind, FALU, xf, 0.0, false)
+		paint(put("haz_%s_szin" % kind, FALU, xf, 90.0, false), h[1])
+		var pane := put("haz_%s_uveg" % kind, FALU, xf, 0.0, false)
+		pane.set_instance_shader_parameter("lit", 0.0)
+		_shade(xf, -4.86, 4.86, 2.66 if kind == "c" else 1.31, 2.1, Vector2(0.30, 0.38), 1.86, 4.5)
+		if kind != "c":
+			# the eaves' shadow over the porch
+			_shade(xf, -4.86, 4.86, 2.66, 0.2, Vector2(0.30, 0.38), 1.86, 4.5)
+		w.shelter(xf.origin, Vector3(10.4, 3.4, 6.2), xf.basis.get_euler().y)
+		var lights: Array = []
+		if kind == "c":
+			solid(xf, Vector3(0, 1.5, 0), Vector3(9.9, 3.4, 5.5))
+			w.deck(xf, Vector2(-0.55, 2.94), Vector2(0.52, 0.23), 0.19)
+			lights.append(glow(xf * Vector3(1.75, 1.35, 3.35), 0.35, 4.0))
+			lights.append(glow(xf * Vector3(-5.6, 1.3, -0.8), 0.30, 3.6))
+		else:
+			solid(xf, Vector3(0, 1.5, -0.70), Vector3(9.9, 3.4, 4.12))
+			# the porch: its floor, the wall with the arch at one end, what closes the other, the balustrades
+			w.deck(xf, Vector2(0.0, 2.04), Vector2(4.9, 0.70), 0.245)
+			w.deck(xf, Vector2(-1.22, 2.94), Vector2(0.58, 0.18), 0.125)
+			solid(xf, Vector3(-4.78, 1.2, 1.49), Vector3(0.26, 2.4, 0.26))
+			solid(xf, Vector3(-4.78, 1.2, 2.58), Vector3(0.26, 2.4, 0.30))
+			solid(xf, Vector3(4.78, 1.2, 2.04), Vector3(0.26, 2.4, 1.42))
+			solid(xf, Vector3(-3.66, 0.7, 2.60), Vector3(2.42, 1.3, 0.16))
+			solid(xf, Vector3(2.40, 0.7, 2.60), Vector3(4.80, 1.3, 0.16))
+			lights.append(glow(xf * Vector3(0.35, 1.35, 1.95), 0.35, 4.0))
+			lights.append(glow(xf * Vector3(-5.6, 1.3, -0.7), 0.30, 3.6))
+			if h[2] == "ott":
+				# somebody waters these
+				put("muskatli", FALU, xf * Transform3D(Basis(), Vector3(-2.62, 0.245, 1.53)), 34.0, false)
+				put("pad", FALU, xf * Transform3D(Basis(), Vector3(1.55, 0.245, 1.62)), 50.0, false)
+				put("tejeskanna", FALU, xf * Transform3D(Basis(Vector3.UP, 0.7), Vector3(3.85, 0.245, 1.62)), 50.0, false)
+		if h[2] == "tv":
+			_tv = lights
+		var smoke := _smoke(xf * Vector3(1.15, ROOF - 0.05, -0.42))
+		_homes[id] = [pane, lights, smoke]
+
+## Wood smoke from a chimney, more seen than there is of it.
+func _smoke(p: Vector3) -> GPUParticles3D:
+	var g := GPUParticles3D.new()
+	g.amount = 18
+	g.lifetime = 7.0
+	g.preprocess = 7.0
+	g.position = p
+	g.visibility_aabb = AABB(Vector3(-4, -1, -4), Vector3(8, 9, 8))
+	var pm := ParticleProcessMaterial.new()
+	pm.direction = Vector3(0.25, 1, 0.12)
+	pm.spread = 8.0
+	pm.initial_velocity_min = 0.5
+	pm.initial_velocity_max = 0.8
+	pm.gravity = Vector3(0.06, 0.02, 0.03)
+	pm.scale_min = 0.8
+	pm.scale_max = 1.3
+	var sc := CurveTexture.new()
+	var c := Curve.new()
+	c.max_value = 4.0
+	c.add_point(Vector2(0, 0.35))
+	c.add_point(Vector2(1, 3.2))
+	sc.curve = c
+	pm.scale_curve = sc
+	pm.angle_min = -180.0
+	pm.angle_max = 180.0
+	var fade := GradientTexture1D.new()
+	var gr := Gradient.new()
+	gr.offsets = PackedFloat32Array([0.0, 0.12, 1.0])
+	gr.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 0.30), Color(1, 1, 1, 0)])
+	fade.gradient = gr
+	pm.color_ramp = fade
+	g.process_material = pm
+	var q := QuadMesh.new()
+	q.size = Vector2(0.5, 0.5)
+	q.material = _puff()
+	g.draw_pass_1 = q
+	g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	g.visibility_range_end = 90.0
+	add_child(g)
+	return g
+
+static var _puff_mat: StandardMaterial3D
+static func _puff() -> StandardMaterial3D:
+	if _puff_mat == null:
+		var im := Image.create_empty(64, 64, true, Image.FORMAT_RGBA8)
+		var n := FastNoiseLite.new()
+		n.seed = 7
+		n.frequency = 0.05
+		for y in 64:
+			for x in 64:
+				var d := Vector2(x - 31.5, y - 31.5).length() / 31.5
+				var a := smoothstep(1.0, 0.15, d + 0.35 * n.get_noise_2d(x, y))
+				im.set_pixel(x, y, Color(1, 1, 1, clampf(a, 0.0, 1.0)))
+		im.generate_mipmaps()
+		_puff_mat = StandardMaterial3D.new()
+		_puff_mat.albedo_texture = ImageTexture.create_from_image(im)
+		_puff_mat.albedo_color = Color(0.62, 0.63, 0.66)
+		_puff_mat.vertex_color_use_as_albedo = true
+		_puff_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_puff_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		_puff_mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
+		_puff_mat.roughness = 1.0
+	return _puff_mat
+
+func _shop() -> void:
+	var xf := home("bolt")
+	put("bolt", FALU, xf, 0.0, false)
+	put("bolt_teto", FALU, xf, 0.0, false)
+	put("bolt_felirat", FALU, xf, 60.0, false)
+	paint(put("bolt_szin", FALU, xf, 90.0, false), Color(0.33, 0.44, 0.38))
+	var pane := put("bolt_uveg", FALU, xf, 0.0, false)
+	pane.set_instance_shader_parameter("lit", 0.0)
+	_shade(xf, -4.92, 4.92, 2.90, 2.9, Vector2(0.38, 0.36), 2.70, 5.30)
+	w.shelter(xf.origin, Vector3(10.6, 4.4, 6.6), xf.basis.get_euler().y)
+	solid(xf, Vector3(0, 1.6, 0), Vector3(10.0, 3.6, 6.0))
+	w.deck(xf, Vector2(0, 3.36), Vector2(0.95, 0.36), 0.075)
+	w.deck(xf, Vector2(0, 3.18), Vector2(0.78, 0.19), 0.205)
+	for q: Array in [[0.95, 3.72, 0.3], [1.22, 3.58, 1.9]]:
+		put("tejeskanna", FALU, xf * Transform3D(Basis(Vector3.UP, q[2]), Vector3(q[0], 0, q[1])), 50.0)
+	solid(xf, Vector3(1.09, 0.3, 3.65), Vector3(0.5, 0.6, 0.36))
+	var lights: Array = [glow(xf * Vector3(-2.6, 1.6, 3.9), 0.7, 5.0), glow(xf * Vector3(2.6, 1.6, 3.9), 0.7, 5.0)]
+	_homes["bolt"] = [pane, lights, null]
+
+func _church() -> void:
+	var xf := home("templom")
+	put("templom", TEMPLOM, xf, 0.0, false)
+	put("templom_teto", TEMPLOM, xf, 0.0, false)
+	var pane := put("templom_uveg", TEMPLOM, xf, 0.0, false)
+	pane.set_instance_shader_parameter("lit", 0.0)
+	_homes["templom"] = [pane, [], null]
+	_shade(xf, -4.5, 5.8, 3.6, 4.9, Vector2(0.1, 0.5), 4.6, 8.6)
+	var tower := MeshLib.box(Vector3(4.3, 13.0, 4.3), _dark(), xf * Vector3(-6.8, 6.2, 0), xf.basis.get_euler())
+	tower.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	add_child(tower)
+	var apse := MeshLib.cyl(2.7, 2.7, 4.6, _dark(), xf * Vector3(5.9, 2.0, 0), Vector3.ZERO, 14)
+	apse.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	add_child(apse)
+	# walls, buttresses, the round end, the steps
+	solid(xf, Vector3(-6.8, 3.0, 0), Vector3(4.56, 7.0, 4.56))
+	solid(xf, Vector3(0.65, 2.5, 0), Vector3(10.5, 6.0, 7.5))
+	var c := xf * Vector3(5.9, 0, 0)
+	w.solid_circle(Vector2(c.x, c.z), 2.85)
+	MeshLib.static_cyl(self, 2.85, 6.0, c + Vector3(0, 2.5, 0))
+	for s: float in [-1.0, 1.0]:
+		for x: float in [-1.1, 2.4, 5.6]:
+			solid(xf, Vector3(x, 1.7, s * 3.97), Vector3(0.68, 3.6, 0.62))
+	for i in 3:
+		var d := 1.02 - 0.32 * i
+		w.deck(xf, Vector2(-9.0 - d * 0.5 + 0.03, 0), Vector2(d * 0.5, 1.5 - 0.26 * i), [0.13, 0.205, 0.31][i])
+	for i in 2:
+		w.deck(xf, Vector2(-6.8, 2.2 + 0.30 - 0.12 * i), Vector2(0.85 - 0.15 * i, 0.33 - 0.12 * i), 0.12 + 0.09 * i)
+	w.shelter(xf * Vector3(0.65, 0, 0), Vector3(10.6, 7.0, 8.0), xf.basis.get_euler().y)
+	w.shelter(xf * Vector3(-6.8, 0, 0), Vector3(4.6, 14.0, 4.6), xf.basis.get_euler().y)
+	# the clock on three sides, and the bell under it
+	for q: Array in [[Vector3(-9.05, 9.98, 0), -PI / 2], [Vector3(-6.8, 9.98, 2.25), 0.0], [Vector3(-6.8, 9.98, -2.25), PI]]:
+		var dial := xf * Transform3D(Basis(Vector3.UP, q[1]), q[0])
+		put("templom_ora", TEMPLOM, dial, 0.0, false)
+		_hands.append([put("templom_mutato_o", TEMPLOM, dial, 0.0, false), put("templom_mutato_p", TEMPLOM, dial, 0.0, false), dial])
+	_bell = put("templom_harang", TEMPLOM, xf * Transform3D(Basis(), Vector3(-6.8, 8.36, 0)), 90.0, false)
+	put("kocsi_lampas", Gear.GLB, xf * Transform3D(Basis().scaled(Vector3.ONE * 2.2), Vector3(-9.46, 3.40, 0)), 60.0, false)
+	_homes["templom"][1].append(glow(xf * Vector3(-9.75, 3.05, 0), 0.7, 5.0, LAMP, 50.0))
+
+func _street_lamps() -> void:
+	var at_: Array = w.J.things.lampa
+	var ways := [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [1, 6], [6, 7]]
+	var foot: Array = []
+	var out: Array = []
+	for q: Array in at_:
+		foot.append(at(q[0], q[1]))
+		out.append(Vector2.ZERO)
+	for e: Array in ways:
+		var d := Vector2(foot[e[1]].x - foot[e[0]].x, foot[e[1]].z - foot[e[0]].z).normalized()
+		for i: int in e:
+			out[i] += d if (out[i] as Vector2).dot(d) >= 0.0 else -d
+	# four wires from pole to pole, each pair of ends in the same order across the line
+	var pegs: Array = []
+	for i in foot.size():
+		var d: Vector2 = (out[i] as Vector2).normalized()
+		var arm := Transform3D(Basis(Vector3.UP, atan2(-d.x, -d.y)), foot[i])
+		put("villanyoszlop", FALU, Transform3D(Basis(Vector3.UP, at_[i][2]), foot[i]), 120.0)
+		put("villanykar", FALU, arm, 90.0, false)
+		var p: Array = []
+		for x: float in [-0.46, -0.22, 0.22, 0.46]:
+			p.append(arm * Vector3(x, 5.36, 0.085))
+		pegs.append(p)
+		var lx := Transform3D(Basis(Vector3.UP, at_[i][2]), foot[i])
+		post(lx, Vector3.ZERO, 0.16, 3.0)
+		put("lampa_bura", FALU, lx, 90.0, false)
+		var bulb := put("lampa_ego", FALU, lx, 120.0, false)
+		var l := SpotLight3D.new()
+		l.transform = lx * Transform3D(Basis(Vector3.RIGHT, -PI / 2), Vector3(0, 4.36, 1.18))
+		l.light_color = LAMP
+		l.light_energy = 3.2
+		l.spot_range = 9.0
+		l.spot_angle = 66.0
+		l.spot_angle_attenuation = 0.7
+		l.spot_attenuation = 0.9
+		l.light_volumetric_fog_energy = 1.6
+		l.shadow_enabled = true
+		l.shadow_blur = 1.5
+		l.distance_fade_enabled = true
+		l.distance_fade_begin = 55.0
+		l.distance_fade_shadow = 20.0
+		l.distance_fade_length = 14.0
+		add_child(l)
+		_lamps.append([bulb, l])
+	var st := _strips()
+	for e: Array in ways:
+		var a: Vector3 = foot[e[0]]
+		var b: Vector3 = foot[e[1]]
+		var n := Vector3(-(b.z - a.z), 0, b.x - a.x)
+		var pa: Array = pegs[e[0]].duplicate()
+		var pb: Array = pegs[e[1]].duplicate()
+		var by := func(p: Vector3, q: Vector3) -> bool: return p.dot(n) < q.dot(n)
+		pa.sort_custom(by)
+		pb.sort_custom(by)
+		for i in 4:
+			rope(st, pa[i], pb[i], a.distance_to(b) * (0.022 + 0.003 * _hash(i + e[0] * 7.0)), 0.006, 14)
+	# and one from the nearest pole to every gable
+	var gables: Array = [home("bolt") * Vector3(-5.0, 4.3, 0.0), home("templom") * Vector3(-4.62, 5.2, 3.72)]
+	for id: String in HOUSES:
+		gables.append(home(id) * Vector3(-4.98, 3.72, 0.55))
+	for g: Vector3 in gables:
+		var best := 0
+		for i in foot.size():
+			if g.distance_to(foot[i]) < g.distance_to(foot[best]):
+				best = i
+		rope(st, pegs[best][1 if g.x < foot[best].x else 2] - Vector3(0, 0.05, 0), g, g.distance_to(foot[best]) * 0.03, 0.009, 12)
+	_ropes(st, Color(0.035, 0.035, 0.04), 140.0)
+
+## Picket fences round the front gardens. What has fallen down lies about or hangs askew.
+func _pickets() -> void:
+	var stakes: Array = []
+	var posts: Array = []
+	var rails: Array = []
+	for id: String in w.J.pickets:
+		var q: Dictionary = w.J.pickets[id]
+		var line: Array = q.line
+		var s0 := 0.0
+		for i in line.size() - 1:
+			var a := Vector2(line[i][0], line[i][1])
+			var b := Vector2(line[i + 1][0], line[i + 1][1])
+			var len := a.distance_to(b)
+			var d := (b - a) / len
+			var yaw := atan2(-d.y, d.x)
+			# the stretches between which there is a gate
+			var runs := [Vector2(0.0, len)]
+			if q.gate != null and float(q.gate) > s0 and float(q.gate) + 1.0 < s0 + len:
+				var g := float(q.gate) - s0
+				runs = [Vector2(0.0, g), Vector2(g + 1.02, len)]
+				var hinge := a + d * g
+				put("kiskapu", FALU, spot(hinge.x + d.x * 0.03, hinge.y + d.y * 0.03, yaw + (1.15 if id != "haz3" else -0.9)), 60.0)
+			for r: Vector2 in runs:
+				var n := maxi(1, int(round((r.y - r.x) / 2.1)))
+				for k in n + 1:
+					var p := a + d * lerpf(r.x, r.y, float(k) / n)
+					if k == 0 and r.x == 0.0 and i > 0:
+						continue
+					posts.append(spot(p.x, p.y, yaw))
+				for k in n:
+					var p0 := a + d * lerpf(r.x, r.y, float(k) / n)
+					var p1 := a + d * lerpf(r.x, r.y, float(k + 1) / n)
+					var h := _hash(p0.x * 3.1 + p0.y * 1.7)
+					for y: float in [0.27, 0.73]:
+						if h < float(q.gone) * 0.55 and y > 0.5:
+							continue
+						var v0 := at(p0.x, p0.y, y)
+						var v1 := at(p1.x, p1.y, y - (0.42 if h < float(q.gone) * 0.8 and y > 0.5 else 0.0))
+						var x := (v1 - v0).normalized()
+						var z := Vector3(-d.y, 0, d.x)
+						rails.append(Transform3D(Basis(x * v0.distance_to(v1), z.cross(x) * 0.075, z * 0.034), (v0 + v1) * 0.5 - z * 0.030))
+				var m := int((r.y - r.x - 0.1) / 0.125)
+				for k in m:
+					var t := r.x + 0.05 + (k + 0.5) * (r.y - r.x - 0.1) / m
+					var p := a + d * t
+					var h := _hash(p.x * 7.7 + p.y * 3.3)
+					var gone := h < float(q.gone) * (0.4 + 1.2 * _hash(floorf((s0 + t) / 1.7) + 5.0))
+					if gone and _hash(h * 91.0) < 0.7:
+						continue
+					var xf := spot(p.x, p.y, yaw, 0.02 * _hash(h + 3.0) - 0.01)
+					xf.basis = xf.basis * Basis(Vector3.BACK, (h - 0.5) * (0.7 if gone else 0.045))
+					stakes.append(xf)
+				var c := (a + d * r.x + a + d * r.y) * 0.5
+				if id != "haz2":
+					solid(Transform3D(Basis(Vector3.UP, yaw), at(c.x, c.y)), Vector3(0, 0.6, 0), Vector3(r.y - r.x, 1.4, 0.14))
+			s0 += len
+	many(shape_of("kerites", FALU), stakes, 75.0, true)
+	many(shape_of("kerites_oszlop", FALU), posts, 75.0)
+	many(BoxMesh.new(), rails, 75.0, false, w._plank_mat(Color(0.52, 0.45, 0.36)))
+
+func _square() -> void:
+	var q: Array = w.J.things.kerekes[0]
+	var xf := spot(q[0], q[1], q[2])
+	put("kut", FALU, xf, 90.0)
+	post(xf, Vector3.ZERO, 0.66, 1.9)
+	for p: Array in w.J.things.pad:
+		xf = spot(p[0], p[1], p[2])
+		put("pad", FALU, xf, 70.0)
+		solid(xf, Vector3(0, 0.3, 0), Vector3(1.45, 0.7, 0.32))
+	var c := w.place("kereszt")
+	xf = spot(c.x, c.y, 0.06)
+	put("kereszt", FALU, xf, 90.0)
+	solid(xf, Vector3(0, 1.0, 0), Vector3(0.95, 2.2, 0.95))
+	q = w.J.things.megallo[0]
+	xf = spot(q[0], q[1], q[2])
+	put("megallo", MEZO, xf, 100.0)
+	solid(xf, Vector3(0, 1.0, -0.55), Vector3(3.0, 2.2, 0.42))
+	for s: float in [-1.0, 1.0]:
+		solid(xf, Vector3(s * 1.45, 1.0, 0.0), Vector3(0.12, 2.2, 1.5))
+	post(xf, Vector3(2.2, 0, 0.92), 0.05)
+	w.shelter(xf.origin, Vector3(3.3, 2.2, 1.9), q[2])
+
+# --- the meadow -------------------------------------------------------------------------------------------
+
+func _meadow() -> void:
+	var c := w.place("kut")
+	var xf := spot(c.x, c.y, 0.35)
+	put("gemeskut", MEZO, xf, 140.0)
+	post(xf, Vector3.ZERO, 0.75, 1.4)
+	post(xf, Vector3(-2.75, 0, 0), 0.2, 4.0)
+	solid(xf, Vector3(0, 0.3, 1.35), Vector3(2.1, 0.8, 0.6))
+	for i in 3:
+		c = w.place("kazal%d" % (i + 1))
+		xf = spot(c.x, c.y, i * 2.1)
+		put("boglya", MEZO, xf, 150.0)
+		post(xf, Vector3.ZERO, 1.35, 2.4)
+	var k := 0
+	for q: Array in w.J.things.kaptar:
+		xf = spot(q[0], q[1], q[2])
+		put("kaptar_" + "abcab"[k], MEZO, xf, 80.0)
+		solid(xf, Vector3(0, 0.45, 0), Vector3(0.55, 1.1, 0.55))
+		k += 1
+	for q: Array in w.J.things.madarijeszto:
+		xf = spot(q[0], q[1], q[2])
+		put("madarijeszto", MEZO, xf, 100.0)
+		post(xf, Vector3.ZERO, 0.1, 1.8)
+	# the old rail fences
+	var rails: Array = []
+	for q: Array in w.J.things.karam:
+		var d := Vector2(cos(q[2]), -sin(q[2])) * 1.25
+		var a := at(q[0] - d.x, q[1] - d.y)
+		var b := at(q[0] + d.x, q[1] + d.y)
+		var x := (b - a) / 2.5
+		rails.append(Transform3D(Basis(x, Vector3.UP, Basis(Vector3.UP, q[2]).z), a))
+		solid(Transform3D(Basis(Vector3.UP, q[2]), (a + b) * 0.5), Vector3(0, 0.5, 0), Vector3(2.5, 1.3, 0.16))
+	many(shape_of("karam", MEZO), rails, 110.0, true)
+
+# --- the fences --------------------------------------------------------------------------------------------
+
+func _fences() -> void:
+	# round the wood: game netting between posts
+	var posts: Array = []
+	var st := _strips()
+	for line: Array in w.J.fences.vad:
+		var s := 0.0
+		for i in line.size():
+			var p := Vector2(line[i][0], line[i][1])
+			var a := Vector2(line[maxi(i - 1, 0)][0], line[maxi(i - 1, 0)][1])
+			var b := Vector2(line[mini(i + 1, line.size() - 1)][0], line[mini(i + 1, line.size() - 1)][1])
+			var d := (b - a).normalized()
+			var xf := spot(p.x, p.y, atan2(-d.y, d.x), -0.04 * _hash(p.x))
+			xf.basis = xf.basis * Basis(Vector3.RIGHT, (_hash(p.y) - 0.5) * 0.07)
+			posts.append(xf)
+			if i == 0:
+				continue
+			var n := 3
+			var side := Vector3(-d.y, 0, d.x) * 0.049
+			var len := a.distance_to(p)
+			for k in n:
+				var p0 := a.lerp(p, float(k) / n)
+				var p1 := a.lerp(p, float(k + 1) / n)
+				var v0 := at(p0.x, p0.y) + side
+				var v1 := at(p1.x, p1.y) + side
+				var s0 := s + len * k / n
+				var s1 := s + len * (k + 1) / n
+				for v: Array in [[v0, s0, 0.0], [v1, s1, 0.0], [v1, s1, 1.95], [v0, s0, 0.0], [v1, s1, 1.95], [v0, s0, 1.95]]:
+					st.set_normal(Vector3(-d.y, 0, d.x))
+					st.set_uv(Vector2(v[1], v[2]))
+					st.add_vertex((v[0] as Vector3) + Vector3(0, v[2], 0))
+			s += len
+		_wall(line, 3.0)
+	many(shape_of("vadoszlop", MEZO), posts, 120.0, true)
+	var net := ShaderMaterial.new()
+	net.shader = load("res://shaders/halo.gdshader")
+	var mi := MeshLib.mi(st.commit(), net, Vector3.ZERO, Vector3.ZERO, false)
+	mi.visibility_range_end = 90.0 * Game.view_k()
+	add_child(mi)
+	# round the marsh: two live ropes on stakes
+	var stakes: Array = []
+	st = _strips()
+	for line: Array in w.J.fences.villany:
+		var last: Array = []
+		var s := 0.0
+		for i in line.size():
+			var p := Vector2(line[i][0], line[i][1])
+			var a := Vector2(line[maxi(i - 1, 0)][0], line[maxi(i - 1, 0)][1])
+			var b := Vector2(line[mini(i + 1, line.size() - 1)][0], line[mini(i + 1, line.size() - 1)][1])
+			var d := (b - a).normalized()
+			var xf := spot(p.x, p.y, atan2(-d.y, d.x), 0.03 * _hash(p.x) - 0.02)
+			xf.basis = xf.basis * Basis(Vector3.RIGHT, (_hash(p.y) - 0.5) * 0.12) * Basis(Vector3.BACK, (_hash(p.x + 2.0) - 0.5) * 0.10)
+			stakes.append(xf)
+			var here := [xf * Vector3(0, 0.42, 0.060), xf * Vector3(0, 0.82, 0.060)]
+			if i > 0:
+				var e := s
+				for k in 2:
+					e = rope(st, last[k], here[k], 0.035 + 0.02 * _hash(p.x + k), 0.0042, 5, s)
+				s = e
+			last = here
+		_wall(line, 2.2)
+	many(shape_of("villanykaro", MEZO), stakes, 70.0, true)
+	_ropes(st, Color(0.86, 0.87, 0.84), 90.0, 16.0, 0.02)
+	_fence_gates()
+
+## A thin wall along a fence, reaching into the ground and over everybody's head.
+func _wall(line: Array, up: float) -> void:
+	var f := PackedVector3Array()
+	for i in line.size() - 1:
+		var a := at(line[i][0], line[i][1])
+		var b := at(line[i + 1][0], line[i + 1][1])
+		var lo := Vector3(0, -1.0, 0)
+		var hi := Vector3(0, up, 0)
+		f.append_array(PackedVector3Array([a + lo, b + lo, b + hi, a + lo, b + hi, a + hi]))
+	var shape := ConcavePolygonShape3D.new()
+	shape.backface_collision = true
+	shape.set_faces(f)
+	var body := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	cs.shape = shape
+	body.add_child(cs)
+	add_child(body)
+
+func _fence_gates() -> void:
+	for id: String in w.J.gates:
+		var g: Array = w.J.gates[id]
+		var a := Vector2(g[0], g[1])
+		var b := Vector2(g[2], g[3])
+		var d := (b - a).normalized()
+		var yaw := atan2(-d.y, d.x)
+		var e := {"map": "erdo" if id in ["hid", "csapas"] else "mocsar", "leaves": [], "shut": [], "open": [], "k": 0.0}
+		var c := (a + b) * 0.5
+		var mid := Transform3D(Basis(Vector3.UP, yaw), at(c.x, c.y))
+		e.body = MeshLib.static_box(self, Vector3(a.distance_to(b), 4.0, 0.14), mid.origin + Vector3(0, 1.0, 0), yaw)
+		if e.map == "erdo":
+			# two leaves of netting, a padlock and what the forester has to say
+			var out := 1.0 if id == "hid" else -1.0
+			for s in 2:
+				var p := a if s == 0 else b
+				var leaf := put("vadkapu", MEZO, spot(p.x, p.y, yaw + PI * s), 100.0)
+				e.leaves.append([leaf, yaw + PI * s, yaw + PI * s + (1.75 if s == 0 else -1.75) * out])
+				var w2 := (b - a).length() * 0.5 - 0.02
+				leaf.scale.x = w2 / 1.56
+			e.shut.append(put("lakat", MEZO, mid * Transform3D(Basis(), Vector3(0, 0.98, 0.07)), 25.0, false))
+			for s in 2:
+				# one board on each leaf, to be read from the one side and from the other
+				var board := Gear.part("tabla_badog", Vector3(0.80, 1.30, 0.034), MEZO)
+				board.rotation.z = 0.03 - 0.05 * s
+				far(board, 60.0)
+				var l := words(Game.t("sign_vad"), 0.52, 0.20, Color(0.09, 0.08, 0.08), "Nunito", 4)
+				l.position = Vector3(0, 0, 0.0055)
+				board.add_child(l)
+				(e.leaves[s][0] as Node3D).add_child(board)
+		else:
+			# two ropes with spring handles and a little sign on the upper one
+			var st := _strips()
+			var t0 := spot(a.x, a.y, yaw)
+			var t1 := spot(b.x, b.y, yaw)
+			for y: float in [0.42, 0.82]:
+				rope(st, t0 * Vector3(0, y, 0.06), t1 * Vector3(0, y, 0.06), 0.05, 0.0042, 6)
+			e.shut.append(_ropes(st, Color(0.86, 0.87, 0.84), 90.0, 16.0, 0.02))
+			var tab := put("tabla_villany", MEZO, mid * Transform3D(Basis(), Vector3(0.1, 0.785, 0.06)), 40.0, false)
+			e.shut.append(tab)
+			# let down: the ropes lie coiled at the foot of the stake
+			var coil := _strips()
+			for k in 26:
+				var a0 := k * 0.62
+				var a1 := (k + 1) * 0.62
+				var r := 0.13 + 0.03 * _hash(k)
+				rope(coil, t0 * Vector3(cos(a0) * r, 0.05 + 0.002 * k, 0.16 + sin(a0) * r), t0 * Vector3(cos(a1) * r, 0.05 + 0.002 * k, 0.16 + sin(a1) * r), 0.0, 0.0042, 1, a0 * r)
+			e.open.append(_ropes(coil, Color(0.86, 0.87, 0.84), 40.0, 16.0))
+		_gates[id] = e
+	# what makes it tick
+	var l: Array = w.J.gates.lap
+	var dd := Vector2(l[2] - l[0], l[3] - l[1]).normalized()
+	var xf := spot(l[0] - dd.x * 0.9, l[1] - dd.y * 0.9, atan2(-dd.y, dd.x))
+	xf.origin += xf.basis.z * -0.35
+	put("villanydoboz", MEZO, xf, 60.0)
+	post(xf, Vector3(0, 0, 0.05), 0.16, 1.2)
+	xf.basis = xf.basis.orthonormalized()
+
+# --- the bridge, the ruin -----------------------------------------------------------------------------------
+
+func _bridge() -> void:
+	var c := Vector3(w._br_c.x, (w._br_y.x + w._br_y.y) * 0.5, w._br_c.y)
+	var xf := Transform3D(Basis(Vector3.UP, atan2(-w._br_d.x, -w._br_d.y)), c)
+	put("hid", HID, xf)
+	for s: float in [-1.0, 1.0]:
+		# the parapets, down to the bed: nobody walks under it
+		solid(xf, Vector3(s * 1.80, -0.6, 0), Vector3(0.40, 5.0, 10.1))
+	put("kocsi_lampas", Gear.GLB, xf * Transform3D(Basis().scaled(Vector3.ONE * 1.6), Vector3(1.58, 1.16, 4.9)), 50.0, false)
+
+const RUIN_WALLS := [[Vector2(-3.75, -2.6), Vector2(3.75, -2.6)], [Vector2(-3.5, 2.85), Vector2(-3.5, -2.85)], [Vector2(3.5, -2.85), Vector2(3.5, 2.85)],
+	[Vector2(3.75, 2.6), Vector2(1.52, 2.6)], [Vector2(0.48, 2.6), Vector2(-3.75, 2.6)]]
+const HATCH := Vector2(-1.45, -1.2)
+
+func _ruin() -> void:
+	var c := w.place("rom")
+	var xf := Transform3D(Basis(), Vector3(c.x, w.J.ruin_y, c.y))
+	put("rom", HID, xf)
+	put("rom_gerenda", HID, xf, 90.0)
+	put("rom_akna", HID, xf, 40.0, false)
+	_lid = put("rom_csapo", HID, xf * Transform3D(Basis(), Vector3(HATCH.x, 0.18, HATCH.y - 0.45)), 60.0)
+	for q: Array in RUIN_WALLS:
+		var m: Vector2 = (q[0] + q[1]) * 0.5
+		var along := absf(q[1].x - q[0].x) > absf(q[1].y - q[0].y)
+		var l := (q[0] as Vector2).distance_to(q[1])
+		solid(xf, Vector3(m.x, 1.2, m.y), Vector3(l, 2.8, 0.54) if along else Vector3(0.54, 2.8, l))
+	solid(xf, Vector3(1.65, 0.5, 0.18), Vector3(3.3, 1.2, 0.2), 0.49)
+	solid(xf, Vector3(HATCH.x, 0.2, HATCH.y), Vector3(1.36, 0.6, 1.24))
+	_lid_open = Maps.unlocked("pince")
+	_lid_k = 1.0 if _lid_open else 0.0
+	_lid.rotation.x = -1.95 * _lid_k
+	w.interactables.append({"id": "hatch", "pos": xf * Vector3(HATCH.x, 0.3, HATCH.y), "r": 1.0, "prompt": "use_hatch"})
+
+## Lifts the lid of the cellar.
+func open_hatch() -> void:
+	if _lid_open:
+		return
+	_lid_open = true
+	w.interactables = w.interactables.filter(func(it): return it.id != "hatch")
+	Game.play_at("slide", _lid.global_position, self, 0.0)
+
+# --- the marsh ----------------------------------------------------------------------------------------------
+
+func _walkway() -> void:
+	var p := w._walk
+	var step := p[0].distance_to(p[1])
+	var n := int((p.size() - 1) * step / 2.0)
+	var lots := [[], [], []]
+	var legs: Array = []
+	var top := float(w.J.water) + WorldValley.DECK
+	for i in n + 1:
+		var s := i * 2.0
+		var a := p[clampi(int((s - 1.0) / step), 0, p.size() - 1)]
+		var b := p[clampi(int((s + 1.0) / step), 0, p.size() - 1)]
+		var c := p[clampi(int(s / step), 0, p.size() - 1)]
+		var d := (b - a).normalized()
+		var h := _hash(i * 3.7)
+		var xf := Transform3D(Basis(Vector3.UP, atan2(d.x, d.y)), Vector3(c.x, top + (0.004 if i % 2 else -0.004), c.y))
+		legs.append(xf * Transform3D(Basis(), Vector3(0, -0.02, 1.0)))
+		xf.basis = xf.basis * Basis(Vector3.BACK, (h - 0.5) * 0.03) * Basis(Vector3.UP, PI if i % 3 == 1 else 0.0)
+		lots[int(h * 2.99)].append(xf)
+	for k in 3:
+		many(shape_of("pallo_" + "abc"[k], MEZO), lots[k], 110.0, true)
+	many(shape_of("pallo_cov", MEZO), legs, 90.0)
+
+func _marsh() -> void:
+	var wy := float(w.J.water)
+	# the reed cutter's boat beside the boards
+	var a := w._walk[70]
+	var b := w._walk[74]
+	var d := (b - a).normalized()
+	var c := a + Vector2(-d.y, d.x) * 1.45
+	var boat := Transform3D(Basis(Vector3.UP, atan2(d.x, d.y) + 0.10), Vector3(c.x, wy, c.y))
+	put("ladik", MEZO, boat, 90.0)
+	solid(boat, Vector3(0, 0.2, -0.1), Vector3(1.0, 1.6, 4.6))
+	for q: Array in w.J.things.nadkup:
+		var xf := spot(q[0], q[1], q[2])
+		put("nadkup", MEZO, xf, 120.0)
+		post(xf, Vector3.ZERO, 0.75, 2.2)
+	var l: Array = w.J.things.leshely[0]
+	var hide := spot(l[0], l[1], l[2], 0.22)
+	put("leshely", MEZO, hide, 110.0)
+	solid(hide, Vector3(0, 0.7, -0.95), Vector3(2.4, 2.6, 0.14))
+	solid(hide, Vector3(0, 0.3, -0.10), Vector3(2.2, 0.9, 0.3))
+	for s: float in [-1.0, 1.0]:
+		solid(hide, Vector3(s * 1.15, 0.7, 0), Vector3(0.14, 2.6, 2.0))
+	w.deck(hide, Vector2(0, 0), Vector2(1.2, 1.0), 0.0)
+	w.shelter(hide.origin, Vector3(2.7, 2.1, 2.4), l[2])
+	# the heron, where it can be seen from the boards
+	_heron_at = _shallows(Vector2(110.0, -45.0), 5.0)
+	_heron = Node3D.new()
+	_heron.position = _heron_at
+	_heron.rotation.y = 0.8
+	add_child(_heron)
+	var stands := Gear.part("gem", Vector3.ZERO, MEZO)
+	stands.name = "stands"
+	far(stands, 90.0)
+	_heron.add_child(stands)
+	var flies := Node3D.new()
+	flies.name = "flies"
+	flies.visible = false
+	flies.add_child(Gear.part("gem_repul", Vector3.ZERO, MEZO))
+	for s: float in [1.0, -1.0]:
+		var wing := Gear.part("gem_szarny", Vector3.ZERO, MEZO)
+		wing.name = "wing%d" % int(s)
+		if s < 0.0:
+			wing.scale.x = -1.0
+		flies.add_child(wing)
+	_heron.add_child(flies)
+	# frogs on the edges of the water
+	var r := RandomNumberGenerator.new()
+	r.seed = 77
+	var made := 0
+	for i in 900:
+		var q := w._walk[r.randi_range(6, w._walk.size() - 6)] + Vector2.from_angle(r.randf() * TAU) * r.randf_range(1.0, 4.0)
+		var y := w.ground_y(q.x, q.y) - wy
+		if y < 0.01 or y > 0.10 or w.is_solid(q.x, q.y):
+			continue
+		put("beka", MEZO, Transform3D(Basis(Vector3.UP, r.randf() * TAU) * Basis.from_scale(Vector3.ONE * r.randf_range(0.8, 1.35)), at(q.x, q.y, 0.0)), 16.0, false)
+		made += 1
+		if made >= 9:
+			break
+
+## A place near p where the water is a hand deep; the heron's feet are on the ground there.
+func _shallows(p: Vector2, r: float) -> Vector3:
+	var best := Vector3(p.x, w.ground_y(p.x, p.y), p.y)
+	var bd := INF
+	for j in 24:
+		for i in 24:
+			var q := p + Vector2(i - 11.5, j - 11.5) * r / 11.5
+			var d := absf(w.water_depth(q.x, q.y) - 0.16)
+			if d < bd:
+				bd = d
+				best = Vector3(q.x, w.ground_y(q.x, q.y), q.y)
+	return best
+
+# --- the wood and the hill -------------------------------------------------------------------------------------
+
+func _wood() -> void:
+	var c := w.place("les")
+	var xf := spot(c.x, c.y, PI / 2)
+	put("magasles", MEZO, xf, 130.0)
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			post(xf, Vector3(sx * 0.9, 0, sz * 0.87), 0.1)
+	solid(xf, Vector3(0, 1.0, 1.35), Vector3(0.6, 2.4, 0.7))
+	for q: Array in w.J.things.rakas:
+		xf = spot(q[0], q[1], q[2])
+		put("rakas", MEZO, xf, 110.0)
+		solid(xf, Vector3(0, 0.5, 0), Vector3(2.3, 1.6, 2.7))
+
+func _hill() -> void:
+	var xf := home("preshaz")
+	put("preshaz", HEGY, xf, 0.0, false)
+	put("preshaz_teto", HEGY, xf, 0.0, false)
+	var pane := put("preshaz_uveg", HEGY, xf, 0.0, false)
+	pane.set_instance_shader_parameter("lit", 1.0)
+	_shade(xf, -3.06, 3.06, 2.06, 2.0, Vector2(0.28, 0.46), 1.80, 4.0)
+	w.shelter(xf.origin, Vector3(6.8, 3.6, 5.2), xf.basis.get_euler().y)
+	solid(xf, Vector3(0, 1.5, 0), Vector3(6.3, 3.4, 4.3))
+	w.deck(xf, Vector2(-0.35, 2.30), Vector2(0.95, 0.20), 0.06)
+	put("lugas", HEGY, xf * Transform3D(Basis(), Vector3(0, 0, 2.1)), 100.0)
+	var leaves := MeshLib.mi(Crops.arbour(2.38, 1.65), VegLib.veined_mat("vine"))
+	leaves.transform = xf * Transform3D(Basis(), Vector3(2.11, 2.19, 3.025))
+	far(leaves, 70.0)
+	add_child(leaves)
+	for q: Vector2 in [Vector2(0.86, 3.95), Vector2(3.36, 3.95)]:
+		post(xf, Vector3(q.x, 0, q.y), 0.07)
+	for q: Array in [["aszok", Vector3(-1.95, 0, 3.0), 0.5, 80.0, Vector3(0.8, 1.0, 1.0)], ["szolopres", Vector3(-3.3, 0, 3.6), 0.2, 80.0, Vector3(1.3, 1.7, 1.1)],
+			["demizson", Vector3(2.75, 0, 2.45), 0.3, 45.0, Vector3(0.36, 0.5, 0.36)], ["demizson", Vector3(2.35, 0, 2.38), 1.3, 45.0, Vector3(0.36, 0.5, 0.36)]]:
+		var x := _level(xf, q[1], q[2])
+		put(q[0], HEGY, x, q[3])
+		solid(x, Vector3(0.0, (q[4] as Vector3).y * 0.5, 0), q[4])
+	var seat := _level(xf, Vector3(1.55, 0, 2.42), 0.0)
+	put("pad", FALU, seat, 60.0)
+	solid(seat, Vector3(0, 0.3, 0), Vector3(1.45, 0.7, 0.32))
+	put("kocsi_lampas", Gear.GLB, xf * Transform3D(Basis().scaled(Vector3.ONE * 1.6), Vector3(-1.45, 1.70, 2.34)), 70.0, false)
+	glow(xf * Vector3(-1.45, 1.45, 2.75), 0.9, 6.0, Color(1.0, 0.62, 0.28), 110.0)
+	# the lookout above it
+	var t: Array = w.J.houses.kilato
+	xf = spot(t[0], t[2], t[3])
+	put("kilato", MEZO, xf)
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			post(xf, Vector3(sx * 1.42, 0, sz * 1.42), 0.16)
+	solid(xf, Vector3(0, 1.0, 1.95), Vector3(0.6, 2.4, 0.9))
+
+## The place at p in a house's frame, down on the ground there.
+func _level(xf: Transform3D, p: Vector3, turn: float) -> Transform3D:
+	var q := xf * p
+	return Transform3D(xf.basis * Basis(Vector3.UP, turn), at(q.x, q.z))
+
+# --- signs ---------------------------------------------------------------------------------------------------
+
+## Which way the arms of each signpost point: words and a place on the way there.
+const WAYS := [
+	[["sign_falu", Vector2(-11.6, -26.0)], ["map_mocsar", Vector2(30.0, -24.0)], ["sign_ret", Vector2(-40.0, -11.4)], ["map_bazis", Vector2(-6.3, -8.5)]],
+	[["map_erdo", Vector2(-40.0, -92.0)], ["sign_hegy", Vector2(40.0, -84.0)], ["sign_falu", Vector2(-11.9, -60.0)]],
+	[["sign_kut", Vector2(-132.0, -36.0)], ["sign_falu", Vector2(-78.0, -20.0)], ["map_erdo", Vector2(-131.0, -66.0)]],
+	[["map_mocsar", Vector2(60.0, -41.0)], ["sign_falu", Vector2(22.0, -21.0)]],
+	[["sign_hegy", Vector2(134.0, -103.0)], ["map_mocsar", Vector2(147.0, -89.0)]],
+]
+
+func _signs() -> void:
+	var i := 0
+	for q: Array in w.J.things.utjelzo:
+		var xf := spot(q[0], q[1], i * 0.8)
+		put("utjelzo", MEZO, xf, 80.0)
+		post(xf, Vector3.ZERO, 0.12)
+		var y := 1.86
+		for a: Array in WAYS[i]:
+			var d := (a[1] as Vector2) - Vector2(q[0], q[1])
+			var arm := put("utjelzo_nyil", MEZO, Transform3D(Basis(Vector3.UP, atan2(-d.y, d.x)) * Basis(Vector3.BACK, (_hash(y + i) - 0.5) * 0.09), xf.origin + Vector3(0, y, 0)), 60.0)
+			for s in 2:
+				# the arrow's tip is not for writing on
+				var l := words(Game.t(a[0]), 0.66, 0.085, Color(0.20, 0.11, 0.06), "Fredoka", 6)
+				l.position = Vector3(0.38, -0.004, 0.0142 if s == 0 else -0.0142)
+				l.rotation.y = PI * s
+				arm.add_child(l)
+			y -= 0.205
+		i += 1
+	for q: Array in w.J.things.nevtabla:
+		var xf := spot(q[0], q[1], q[2])
+		var b := put("nevtabla", MEZO, xf, 90.0)
+		solid(xf, Vector3(0, 0.8, -0.03), Vector3(1.15, 1.7, 0.1))
+		var l := words(Game.t("sign_nev"), 1.10, 0.20, Color(0.08, 0.08, 0.09), "Nunito", 8)
+		l.position = Vector3(0, 1.335, 0.0075)
+		b.add_child(l)
+		l = words(Game.t("sign_lakos"), 1.0, 0.075, Color(0.08, 0.08, 0.09), "Nunito", 2)
+		l.position = Vector3(0, 1.125, 0.0075)
+		b.add_child(l)
+
+# --- how things stand -------------------------------------------------------------------------------------------
+
+func _has(what: String) -> bool:
+	return Game.village.has(what)
+
+## Shows what has been mended in the village and which gates stand open.
+func refresh() -> void:
+	for id: String in _homes:
+		var who := "ott"
+		match id:
+			"bolt":
+				who = "bolt"
+			"templom":
+				who = "ora"
+			_:
+				who = HOUSES[id][2]
+		var on := who in ["ott", "tv"] or (who != "ures" and _has(who))
+		var h: Array = _homes[id]
+		var pane: MeshInstance3D = h[0]
+		pane.set_instance_shader_parameter("lit", (0.55 if id == "templom" else 1.0) if on else 0.0)
+		for l: Light3D in h[1]:
+			l.visible = on
+		if h[2] != null:
+			(h[2] as GPUParticles3D).visible = on
+			(h[2] as GPUParticles3D).emitting = on
+	var lit := _has("lampak")
+	for q: Array in _lamps:
+		(q[0] as MeshInstance3D).material_override = null if lit else Gear.mat("glass")
+		(q[1] as Light3D).visible = lit
+	for id: String in _gates:
+		var g: Dictionary = _gates[id]
+		var open := Maps.unlocked(g.map)
+		for n: Node3D in g.shut:
+			n.visible = not open
+		for n: Node3D in g.open:
+			n.visible = open
+		var body: StaticBody3D = g.body
+		body.process_mode = Node.PROCESS_MODE_DISABLED if open else Node.PROCESS_MODE_INHERIT
+	_live.clear()
+	if not Maps.unlocked("mocsar"):
+		for line: Array in w.J.fences.villany:
+			for i in line.size() - 1:
+				_live.append([Vector2(line[i][0], line[i][1]), Vector2(line[i + 1][0], line[i + 1][1])])
+		for id: String in ["lap", "nadas"]:
+			var g: Array = w.J.gates[id]
+			_live.append([Vector2(g[0], g[1]), Vector2(g[2], g[3])])
+	_set_clock()
+
+## Is there a live wire within reach of p?
+func shock_at(p: Vector3) -> Vector3:
+	var q := Vector2(p.x, p.z)
+	for e: Array in _live:
+		var c := Geometry2D.get_closest_point_to_segment(q, e[0], e[1])
+		if c.distance_squared_to(q) < 0.36 * 0.36:
+			var d := (q - c).normalized()
+			return Vector3(d.x, 0, d.y)
+	return Vector3.ZERO
+
+func _set_clock() -> void:
+	# it stopped one evening in 1987
+	var m := 22 * 60 + 36.0
+	if _has("ora"):
+		m = 20 * 60 + 300.0 * w._time_k
+	for h: Array in _hands:
+		(h[0] as Node3D).basis = (h[2] as Transform3D).basis * Basis(Vector3.BACK, -TAU * fmod(m / 720.0, 1.0))
+		(h[1] as Node3D).basis = (h[2] as Transform3D).basis * Basis(Vector3.BACK, -TAU * fmod(m / 60.0, 1.0))
+	var hour := int(m / 60.0)
+	if _has("ora") and _struck >= 0 and hour != _struck:
+		_swing = 1.0
+	_struck = hour
+
+func _process(dt: float) -> void:
+	_t += dt
+	if int(_t * 2.0) != int((_t - dt) * 2.0):
+		_set_clock()
+	if _swing > 0.0:
+		_swing = maxf(0.0, _swing - dt * 0.09)
+		_bell.rotation.z = 0.62 * sin(_t * 2.6) * smoothstep(0.0, 0.4, _swing)
+	for id: String in _gates:
+		var g: Dictionary = _gates[id]
+		var to := 1.0 if Maps.unlocked(g.map) else 0.0
+		if g.k != to:
+			g.k = move_toward(g.k, to, dt * 0.5)
+			var e := smoothstep(0.0, 1.0, float(g.k))
+			for l: Array in g.leaves:
+				(l[0] as Node3D).rotation.y = lerpf(l[1], l[2], e)
+	if _lid_open and _lid_k < 1.0:
+		_lid_k = minf(1.0, _lid_k + dt * 0.7)
+		_lid.rotation.x = -1.95 * (1.0 - pow(1.0 - _lid_k, 3.0))
+	if not _tv.is_empty():
+		var f := 0.24 + 0.14 * _hash(floorf(_t * 3.0)) + 0.10 * _hash(floorf(_t * 0.7) + 9.0)
+		for l: Light3D in _tv:
+			l.light_energy = lerpf(l.light_energy, f, minf(1.0, dt * 9.0))
+			l.light_color = Color(0.62, 0.74, 1.0).lerp(Color(0.95, 0.85, 0.75), _hash(floorf(_t * 0.7)))
+	_bird(dt)
+
+## The heron lets nobody come near: it takes off and comes down again farther along the water.
+func _bird(dt: float) -> void:
+	if _heron == null:
+		return
+	if _fly.is_empty():
+		for p: Vector3 in w.people:
+			if p.distance_to(_heron_at) < 9.0:
+				var to := _shallows(Vector2(98.0, -64.0) if _heron_at.z > -58.0 else Vector2(110.0, -45.0), 4.0)
+				_fly = {"from": _heron_at, "to": to, "t": 0.0}
+				_heron.get_node("stands").visible = false
+				_heron.get_node("flies").visible = true
+				Game.play_at("heron", _heron_at, self, 0.0)
+				break
+		return
+	_fly.t += dt / 11.0
+	var t: float = _fly.t
+	var a: Vector3 = _fly.from
+	var b: Vector3 = _fly.to
+	var pos := func(k: float) -> Vector3:
+		var e := smoothstep(0.0, 1.0, k)
+		var side := (b - a).cross(Vector3.UP).normalized() * 16.0 * sin(PI * e)
+		return a.lerp(b, e) + side + Vector3(0, 0.6 + 7.0 * sin(PI * clampf(k, 0.0, 1.0)), 0)
+	var p: Vector3 = pos.call(t)
+	var d: Vector3 = pos.call(t + 0.01) - p
+	_heron.position = p
+	if d.length() > 0.001:
+		_heron.rotation.y = atan2(d.x, d.z)
+		_heron.rotation.x = -clampf(d.normalized().y, -0.5, 0.5) * 0.6
+	var beat := 0.55 * sin(_t * 9.0) if t < 0.6 or t > 0.92 else 0.12 * sin(_t * 2.0)
+	(_heron.get_node("flies/wing1") as Node3D).rotation.z = beat + 0.1
+	(_heron.get_node("flies/wing-1") as Node3D).rotation.z = -beat - 0.1
+	if t >= 1.0:
+		_heron_at = b
+		_heron.position = b
+		_heron.rotation = Vector3(0, _heron.rotation.y, 0)
+		_heron.get_node("stands").visible = true
+		_heron.get_node("flies").visible = false
+		_fly = {}

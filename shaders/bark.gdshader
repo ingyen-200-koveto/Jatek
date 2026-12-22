@@ -1,7 +1,8 @@
 shader_type spatial;
 // Bark from the hand-made textures (assets/textures/bark_*): albedo + roughness, normal map.
 // Moss creeps up the shady north side and sits on the tops of big limbs; rain darkens and wets it.
-// Vertex colour a = how much a branch sways with the leaves.
+// Vertex colour r = how much light gets there (a hollow, a crack), a = how much a branch sways with
+// the leaves.
 
 global uniform float wind_strength;
 global uniform float rain_amount;
@@ -19,11 +20,13 @@ uniform float uv_scale = 1.0;
 varying vec3 wn;
 varying float lh;
 varying float vsway;
+varying float shade;
 
 void vertex() {
 	lh = VERTEX.y;
 	wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	vsway = COLOR.a;
+	shade = COLOR.r;
 	if (COLOR.a > 0.0) {
 		vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 		float t = TIME * (1.0 + wind_strength * 0.8);
@@ -50,9 +53,11 @@ void fragment() {
 	rough = mix(rough, 0.8, moss);
 	float wet = rain_amount;
 	col *= mix(1.0, 0.72, wet);
-	ALBEDO = col;
+	ALBEDO = col * shade;
+	AO = shade;
+	AO_LIGHT_AFFECT = 0.6;
 	ROUGHNESS = max(mix(rough, rough * 0.55, wet), 0.08);
-	SPECULAR = 0.35;
+	SPECULAR = 0.35 * shade;
 	NORMAL_MAP = nm;
 	NORMAL_MAP_DEPTH = 1.0;
 }
