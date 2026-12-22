@@ -215,6 +215,14 @@ func hold(grip: Vector3, axis: Vector3, elbow: Vector3, bar: String) -> void:
 	global_transform = Transform3D(bs.orthonormalized().scaled(Vector3.ONE * size), org)
 	aim(elbow)
 
+## Across the palm at right angles to the bar, towards the wrist: thumb and fingers squeeze along
+## this line, so this is how tongs open.
+func palm_side(n: String) -> Vector3:
+	var d: Vector3 = FpPoses.BARS[n][1]
+	if left:
+		d.x = -d.x
+	return (global_basis * (Vector3.BACK - d * d.z)).normalized()
+
 ## Where a bar lies in the closed hand right now: [point, direction], global.
 func bar(n: String) -> Array:
 	var b: Array = FpPoses.BARS[n]

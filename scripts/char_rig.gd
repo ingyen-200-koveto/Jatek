@@ -49,15 +49,14 @@ var meshes := {}             # name -> MeshInstance3D
 var lamp: SpotLight3D
 var lamp_on := false
 var arms: ArmRig               # what the hands do
+const BACK_AT := {"esokabat": 0.350, "pulcsi": 0.334, "ing": 0.324, "melleny": 0.326, "triko": 0.318}
 var container: Node3D          # what they carry (none in hand when pulling a handcart)
 var tool: Node3D
 var fill_k := 0.0
-var _shells: Array = []
 var _gear := Vector2i(-1, 0)
 var head_slot: Node3D
 var back_slot: Node3D          # on the spine, turned so +Z is the picker's back; origin at the spine bone
 var carry_back := false         # a basket on the back: straps on, the backpack accessory off
-var _straps: MeshInstance3D
 var tag: Label3D
 var _lid_bone := -1
 var _lid_rest := Quaternion.IDENTITY
@@ -147,6 +146,10 @@ func build() -> void:
 		var mi := m as MeshInstance3D
 		meshes[String(mi.name)] = mi
 		mi.material_override = _mat
+		if String(mi.name).begins_with("hev_"):
+			mi.material_override = Gear.mat("leather")
+		elif String(mi.name).begins_with("csat_"):
+			mi.material_override = Gear.mat("steel")
 		mi.set_instance_shader_parameter("tint", Vector3.ONE)
 		mi.set_instance_shader_parameter("tint2", Vector3(0.2, 0.2, 0.2))
 		mi.set_instance_shader_parameter("pattern", 0.0)
@@ -314,14 +317,19 @@ func set_look(l: Dictionary) -> void:
 						pattern = 4.0 if val == "gumicsizma" else 0.0
 					"acc":
 						show = look.acc == val and not (val == "hatizsak" and carry_back)
+					"hev", "csat":
+						show = carry_back and look.top == val
 		mi.visible = show
 		mi.set_instance_shader_parameter("tint", tint)
 		mi.set_instance_shader_parameter("tint2", tint2)
 		mi.set_instance_shader_parameter("pattern", pattern)
+	if carry_back and container:
+		# a thick coat pushes the basket out a little, a vest lets it lie right against the back
+		container.position = Vector3(0, -0.155, BACK_AT.get(look.top, 0.34))
 	_apply_lid()
 
 ## Puts a container (index in Gear.CONTAINERS, -1 = none) and a picking tool (0 = bare hands) in
-## this character's hands. The handcart is not one of them: main.gd keeps it and sets `arms.pull`.
+## this character's hands. The handcart is not one of them: it rolls behind and sets `arms.pull`.
 func equip(ct: int, tt: int) -> void:
 	if _gear == Vector2i(ct, tt):
 		return
@@ -333,14 +341,13 @@ func equip(ct: int, tt: int) -> void:
 		container = null
 		arms.cont = null
 		arms.reset()
-		_shells = []
 		var kind := String(Gear.CONTAINERS[ct].kind) if ct >= 0 else ""
 		if kind == "hand" or kind == "sack":
 			container = Gear.container_model(ct)
 			var id := String(Gear.CONTAINERS[ct].id)
-			arms.cont_scale = {"kosar": 0.62, "zsak": 0.68}.get(id, 0.67)
-			arms.cont_out = 0.135 if id == "kosar" else 0.115
-			arms.cont_bar = {"vodor": "wire", "zsak": "neck"}.get(id, "wood")
+			arms.cont_scale = {"kosar": 0.62, "zsak": 0.6}.get(id, 0.67)
+			arms.cont_out = {"kosar": 0.135, "zsak": 0.14}.get(id, 0.115)
+			arms.cont_bar = String(container.get_meta("bar", "wood"))
 			container.top_level = true
 			add_child(container)
 			arms.cont = container
@@ -348,12 +355,9 @@ func equip(ct: int, tt: int) -> void:
 			# on the spine, its near side upright against the back, held by two straps
 			container = Gear.container_model(ct)
 			container.scale = Vector3.ONE * 0.95
-			container.position = Vector3(0, -0.14, 0.324)
-			container.rotation.x = 0.159
 			back_slot.add_child(container)
 		set_carry_back(kind == "back")
 		if container:
-			_shells = Gear.add_shells(container, 10, 17)
 			Gear.no_shadows(container)
 			set_fill(fill_k)
 	if tt != was.y:
@@ -368,7 +372,7 @@ func equip(ct: int, tt: int) -> void:
 			add_child(tool)
 			Gear.no_shadows(tool)
 			arms.tool = tool
-			arms.tool_bar = "tongs" if String(Gear.TOOLS[tt].id) == "csipesz" else "tool"
+			arms.tool_bar = Gear.tool_bar(tt)
 			arms.tool_len = (tool.get_meta("tip") as Vector3).length()
 			arms.tool_sweeps = float(Gear.TOOLS[tt].sweep) > 0.0
 
@@ -377,7 +381,7 @@ func set_fill(k: float) -> void:
 	fill_k = clampf(k, 0.0, 1.0)
 	arms.cont_full = fill_k
 	if container:
-		Gear.set_fill(container, fill_k, 0 if fill_k < 0.01 else clampi(int(ceil(fill_k * _shells.size())), 1, _shells.size()), _shells)
+		Gear.set_fill(container, fill_k, 0 if fill_k < 0.01 else maxi(1, int(fill_k * 60.0)))
 
 ## Holds a picked snail up to look at it, or stops doing so.
 func show_snail(on: bool) -> void:
@@ -392,61 +396,10 @@ func show_snail(on: bool) -> void:
 		b.set_instance_shader_parameter("crawl", 0.0)
 		arms.snail = s
 
-## Leather straps for a basket worn on the back, and the backpack accessory out of the way.
+## A basket on the back: its straps go on over the coat, the backpack accessory comes off.
 func set_carry_back(on: bool) -> void:
 	carry_back = on
-	if on and _straps == null:
-		_straps = MeshLib.mi(_strap_mesh(), MeshLib.vc(0.75), Vector3.ZERO, Vector3.ZERO, false)
-		back_slot.add_child(_straps)
-	if _straps:
-		_straps.visible = on
 	set_look(look)
-
-static var _strap_cache: ArrayMesh
-
-## Two straps that run from the basket's rim round the sides of the body above the arms, down the
-## front and back under the arms to the basket's foot, just outside the clothes. Built in the
-## back slot's frame: the rig's frame moved down to the spine bone (0, 0.52, 0).
-static func _strap_mesh() -> ArrayMesh:
-	if _strap_cache:
-		return _strap_cache
-	# how deep the body is (centre to skin) at a few heights, plus room for a coat
-	var depth := [[0.35, 0.142], [0.45, 0.195], [0.55, 0.221], [0.65, 0.23], [0.75, 0.227], [0.85, 0.221], [0.95, 0.216]]
-	var radius := func(y: float) -> float:
-		var r: float = depth[0][1]
-		for i in depth.size() - 1:
-			var a: Array = depth[i]
-			var b: Array = depth[i + 1]
-			if y >= float(a[0]) and y <= float(b[0]):
-				r = lerpf(a[1], b[1], (y - float(a[0])) / (float(b[0]) - float(a[0])))
-			elif y > float(b[0]):
-				r = b[1]
-		return r + 0.045
-	# (angle from the middle of the back, height): over the side, down the front, back under the arm
-	var path := [[0.42, 0.88], [1.0, 0.86], [1.57, 0.8], [2.2, 0.7], [2.62, 0.6], [2.7, 0.5], [2.3, 0.44], [1.57, 0.42], [0.8, 0.42], [0.42, 0.44]]
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for sx in [-1.0, 1.0]:
-		var pts: Array = []
-		for i in path.size() - 1:
-			var a: Array = path[i]
-			var b: Array = path[i + 1]
-			for k in 6:
-				var t := float(k) / 6.0
-				var ang := lerpf(a[0], b[0], t)
-				var y := lerpf(a[1], b[1], t)
-				var r: float = radius.call(y)
-				pts.append(Vector3(sx * sin(ang) * r, y - 0.52, cos(ang) * r))
-		var last: Array = path[-1]
-		var rl: float = radius.call(float(last[1]))
-		pts.append(Vector3(sx * sin(float(last[0])) * rl, float(last[1]) - 0.52, cos(float(last[0])) * rl))
-		MeshLib.tube_into(st, pts, 0.013, 0.013, Color(0.3, 0.17, 0.08), 6, false, false)
-		# a buckle on the front
-		var bk: Vector3 = pts[int(pts.size() * 0.42)]
-		MeshLib.ellipsoid_into(st, bk + Vector3(0, 0, -0.008), Vector3(0.022, 0.026, 0.008), Color(0.55, 0.5, 0.4), 8)
-	st.generate_normals()
-	_strap_cache = st.commit()
-	return _strap_cache
 
 func set_wet(w: float) -> void:
 	for n in meshes:

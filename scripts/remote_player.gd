@@ -104,3 +104,10 @@ func running() -> bool:
 
 func fall() -> void:
 	_fall_t = 0.0
+
+func is_down() -> bool:
+	return _fall_t >= 0.0
+
+## The wagon behind them has moved: their hand goes along with its grip (null: there is no wagon).
+func hold_cart(c: Cart) -> void:
+	rig.arms.pull = c.grip if c and c.held else null

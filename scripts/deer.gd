@@ -527,8 +527,7 @@ func _update_carried(dt: float, run: float) -> void:
 		_carried = Gear.container_model(_carried_tier)
 		_carried.scale = Vector3.ONE * 0.78
 		_carried_grip = float(_carried.get_meta("grip", 0.4)) * 0.78
-		var sh := Gear.add_shells(_carried, 12, 5)
-		Gear.set_fill(_carried, 0.5, 6, sh)
+		Gear.set_fill(_carried, 0.5, 20)
 		_carried.top_level = true
 		add_child(_carried)
 		Gear.no_shadows(_carried, 0)

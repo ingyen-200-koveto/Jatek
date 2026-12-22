@@ -1163,6 +1163,103 @@ def build_accessories():
             tube(p, [o, o + Vector((0.0, -0.004, -0.022))], 0.0035, 0.0025, cream, "spine", tint=False, seg=5)
 
 
+def loop_path(pts, n):
+    """n points along a smooth curve through (angle, height) pairs."""
+    out = []
+    m = len(pts) - 1
+    for i in range(n + 1):
+        q = m * i / n
+        k = min(int(q), m - 1)
+        t = q - k
+        P = [pts[min(max(k + d, 0), m)] for d in (-1, 0, 1, 2)]
+        out.append(tuple(0.5 * (2 * P[1][c] + (P[2][c] - P[0][c]) * t + (2 * P[0][c] - 5 * P[1][c] + 4 * P[2][c] - P[3][c]) * t * t
+                                + (3 * P[1][c] - P[0][c] - 3 * P[2][c] + P[3][c]) * t ** 3) for c in (0, 1)))
+    return out
+
+
+def build_straps():
+    """The back basket's two leather straps, one pair cut to lie on each top: from the basket's rim
+    over the shoulder, down the chest and back under the arm to the basket's foot, with a buckle on
+    the chest. The game gives them the gear's leather (UVs in metres, colour alpha = not worn)."""
+    LEA, EDGE, THREAD = (0.23, 0.105, 0.045), (0.105, 0.048, 0.022), (0.66, 0.52, 0.32)
+    # angle from the front (radians, pi = the middle of the back) and height
+    way = [(math.pi - 0.40, 0.830), (2.25, 0.852), (1.75, 0.862), (1.30, 0.842), (0.95, 0.790), (0.74, 0.715), (0.66, 0.635),
+           (0.70, 0.565), (0.88, 0.510), (1.20, 0.474), (1.65, 0.456), (2.20, 0.446), (math.pi - 0.42, 0.440)]
+    for top, off in (("triko", 0.013), ("pulcsi", 0.0215), ("ing", 0.0195), ("melleny", 0.0265), ("esokabat", 0.0245)):
+        p, b = new("hev_" + top), new("csat_" + top)
+        for sx in (1, -1):
+            n = 64
+            A = loop_path(way, n)
+
+            def coat(a, z):
+                o = off
+                if top == "esokabat" and z < 0.45:
+                    u = (0.45 - z) / 0.145
+                    o += u * u * 0.007 + u * 0.0085
+                elif top in ("pulcsi", "ing"):
+                    lo, hi = 0.37, 0.845
+                    o += (0.012 if top == "pulcsi" else 0.010) * (1 - min(1.0, (z - lo) / (hi - lo))) ** 2
+                return o
+            C = [surf(z, a * sx, coat(a, z)) for a, z in A]
+            dist = [0.0]
+            for i in range(n):
+                dist.append(dist[-1] + (C[i + 1] - C[i]).length)
+            rows, uvs, cols = [], [], []
+            # across: outer edge .. inner edge, 3.4 cm wide; padded where it bears on the shoulder
+            sec = [(-1.0, 0.0), (-1.0, 0.55), (-0.93, 0.95), (-0.80, 1.0), (-0.72, 1.0), (0.0, 1.06), (0.72, 1.0), (0.80, 1.0), (0.93, 0.95), (1.0, 0.55), (1.0, 0.0)]
+            tone = [EDGE, EDGE, LEA, LEA, THREAD, LEA, THREAD, LEA, LEA, EDGE, EDGE]
+            for i in range(n + 1):
+                a, z = A[i]
+                t = (C[min(i + 1, n)] - C[max(i - 1, 0)]).normalized()
+                nn = Vector((math.sin(a * sx), -math.cos(a * sx) / FLAT, 0)).normalized()
+                w = nn.cross(t).normalized()
+                pad = math.exp(-((dist[i] / dist[-1] - 0.24) / 0.13) ** 2)
+                hw, th = 0.0165 + 0.005 * pad, 0.0042 + 0.0035 * pad
+                row, urow, crow = [], [], []
+                for (x, y), c in zip(sec, tone):
+                    # the strap follows the body's curve across its width too
+                    q = C[i] + w * (x * hw)
+                    ang = math.atan2(q.x, -q.y / FLAT)
+                    base = surf(min(max(q.z, 0.31), 1.3), ang, coat(abs(ang), q.z))
+                    row.append(base + nn * (th * y + 0.0004))
+                    urow.append((dist[i], x * hw))
+                    k = 1.0 if c is not THREAD else (1.0 if i % 2 == 0 else 0.0)
+                    c2 = tuple(LEA[j] + (c[j] - LEA[j]) * k for j in range(3))
+                    crow.append(c2)
+                rows.append(row)
+                uvs.append(urow)
+                cols.append(crow)
+            base = len(p.v)
+            p.add_grid(rows, LEA, "body", tint=False, uvs=uvs, flip=sx > 0)
+            for i, crow in enumerate(cols):
+                for j, c in enumerate(crow):
+                    p.col[base + i * len(sec) + j] = (c[0], c[1], c[2], 1.0)
+            # the buckle on the chest: a brass frame with its tongue, and a leather keeper under it
+            i = 31
+            a, z = A[i]
+            t = (C[i + 1] - C[i - 1]).normalized()
+            nn = Vector((math.sin(a * sx), -math.cos(a * sx) / FLAT, 0)).normalized()
+            w = nn.cross(t).normalized()
+            c = C[i] + nn * 0.0075
+            BR = (0.62, 0.45, 0.17)
+            hw, hl = 0.0225, 0.0165
+            fr = [c + w * (hw * math.copysign(abs(math.cos(u)) ** 0.45, math.cos(u))) + t * (hl * math.copysign(abs(math.sin(u)) ** 0.45, math.sin(u)))
+                  for u in [TAU * k / 24 for k in range(25)]]
+            tube(b, fr, 0.0030, 0.0030, BR, "body", seg=7, caps=False)
+            tube(b, [c - t * hl + nn * 0.001, c + nn * 0.0025, c + t * (hl + 0.002) + nn * 0.001], 0.0018, 0.0014, BR, "body", seg=6)
+            for dk, (hw2, th2) in ((4, (0.0195, 0.0068)),):
+                q = C[i + dk] + nn * 0.002
+                t2 = (C[i + dk + 1] - C[i + dk - 1]).normalized()
+                w2 = nn.cross(t2).normalized()
+                ring = [q + w2 * (hw2 * math.copysign(abs(math.cos(u)) ** 0.35, math.cos(u))) + nn * (th2 * math.copysign(abs(math.sin(u)) ** 0.35, math.sin(u)))
+                        for u in [TAU * k / 20 for k in range(21)]]
+                ribbon(p, ring, 0.0055, 0.0012, tuple(t2), EDGE, "body", seg=8)
+            # the holes
+            for dk in (-3, -5, -7):
+                q = C[i + dk] + nn * 0.0047
+                ellipsoid(p, q, (0.0022, 0.0022, 0.0022), (0.03, 0.015, 0.01), "body", seg=6, rings=4)
+
+
 # --- make Blender objects -----------------------------------------------------------------
 def make_armature():
     arm_data = bpy.data.armatures.new("Rig")
@@ -1411,6 +1508,7 @@ def main():
     build_bottoms()
     build_feet()
     build_accessories()
+    build_straps()
     arm = make_armature()
     make_objects(arm)
     build_actions(arm)

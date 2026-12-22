@@ -1316,8 +1316,8 @@ func _deer_dropped(who: int, p: Vector3) -> void:
 	holder.rotation.y = randf() * TAU
 	add_child(holder)
 	var b := Gear.container_model(Gear.container_tier())
-	var sh := Gear.add_shells(b, 12, who % 97)
-	Gear.set_fill(b, 0.35, 4, sh)
+	Gear.set_fill(b, 0.35, 6)
+	Gear.lay_handle(b)
 	var r := 0.13
 	for c in b.find_children("*", "MeshInstance3D", true, false):
 		var ab := (c as MeshInstance3D).get_aabb()
@@ -1434,10 +1434,10 @@ func _update_carts() -> void:
 	for id in carts:
 		var c := carts[id] as Cart
 		if id == Net.me():
-			c.set_fill(player.bucket_kg / player.capacity(), mini(player.bucket.size(), c.shells.size()))
+			c.set_fill(player.bucket_kg / player.capacity(), player.bucket.size())
 		elif remotes.has(id):
 			var k := (remotes[id] as RemotePlayer).fill_k
-			c.set_fill(k, 0 if k < 0.01 else clampi(int(ceil(k * c.shells.size())), 1, c.shells.size()))
+			c.set_fill(k, 0 if k < 0.01 else maxi(1, int(k * 200.0)))
 
 ## Someone used a thing in the world. Only the host checks it is there and still unused.
 func _host_use(id: String, from: int) -> void:
@@ -1717,7 +1717,7 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 					_make_hog(Vector3(float(data[0]), 0, float(data[1])))
 				hog.apply_state(data)
 		"pick_fail":
-			player.pending_pick = 0
+			player.pick_failed()
 		"raked":
 			player.pending_pick = 0
 			ui.notify("rake", Game.t("n_rake_t"), Game.t("n_rake") % int(data))

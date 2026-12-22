@@ -21,6 +21,7 @@ varying vec3 world_pos;
 varying vec3 obj_pos;
 varying vec3 obj_n;
 varying float obj_scale;
+varying flat float sd;                   // this shell's seed (a heap of shells carries it per instance)
 
 float hash(float n) { return fract(sin(n) * 43758.5453); }
 float noise1(float x) {
@@ -58,6 +59,7 @@ void vertex() {
 	obj_pos = VERTEX;
 	obj_n = NORMAL;
 	obj_scale = length(MODEL_MATRIX[0].xyz);
+	sd = seed + INSTANCE_CUSTOM.x;
 }
 
 void fragment() {
@@ -66,15 +68,15 @@ void fragment() {
 	float vv = fract(v + 0.25); // 0 at the base, 0.25 at the periphery, 0.5 at the suture
 	float lipk = smoothstep(0.992, 1.003, u);
 	// growth ridges: irregular, crowded on the early whorls, coarse on the body whorl
-	float g = u * 520.0 + noise1(u * 47.0 + seed * 3.0) * 14.0 + noise1(vv * 5.0 + u * 13.0) * 1.2;
+	float g = u * 520.0 + noise1(u * 47.0 + sd * 3.0) * 14.0 + noise1(vv * 5.0 + u * 13.0) * 1.2;
 	float fw = fwidth(g);
 	float ridge = pow(max(0.5 + 0.5 * sin(g * 6.2831), 0.0), 3.0) * (1.0 - smoothstep(0.15, 0.4, fw));
-	ridge *= pow(hash(floor(g) + seed * 13.0), 2.0);   // every growth line its own strength
-	float g2 = u * 140.0 + noise1(u * 23.0 + seed) * 6.0;
+	ridge *= pow(hash(floor(g) + sd * 13.0), 2.0);   // every growth line its own strength
+	float g2 = u * 140.0 + noise1(u * 23.0 + sd) * 6.0;
 	// coarse ridges come and go: some growth stops are strong, most are faint
 	float coarse = pow(max(0.5 + 0.5 * sin(g2 * 6.2831), 0.0), 2.0) * (1.0 - smoothstep(0.2, 0.5, fwidth(g2))) * smoothstep(0.4, 0.9, u);
-	coarse *= smoothstep(0.25, 0.8, noise1(g2 * 0.37 + seed * 7.0));
-	ridge *= 0.45 + 0.55 * noise1(g * 0.11 + seed);
+	coarse *= smoothstep(0.25, 0.8, noise1(g2 * 0.37 + sd * 7.0));
+	ridge *= 0.45 + 0.55 * noise1(g * 0.11 + sd);
 	float h = ridge * 0.5 + coarse * 0.65;
 	int kind = int(bands + 0.5);
 	vec3 col;
@@ -84,50 +86,50 @@ void fragment() {
 	if (kind >= 2) {
 		if (kind == 2) {
 			// albino: creamy white, the bands only a ghost of themselves
-			col = vec3(0.74, 0.69, 0.58) * (0.92 + 0.12 * noise1(u * 95.0 + seed * 5.0));
+			col = vec3(0.74, 0.69, 0.58) * (0.92 + 0.12 * noise1(u * 95.0 + sd * 5.0));
 			col *= 0.9 + 0.1 * smoothstep(0.3, 0.0, abs(vv - 0.25));
 			lip_col = vec3(0.95, 0.9, 0.84);
 		} else if (kind == 3) {
 			// pond snail: thin horn-brown, fine growth lines, darker at the tip
-			col = mix(vec3(0.3, 0.2, 0.095), vec3(0.19, 0.12, 0.058), noise1(u * 60.0 + seed * 3.0));
+			col = mix(vec3(0.3, 0.2, 0.095), vec3(0.19, 0.12, 0.058), noise1(u * 60.0 + sd * 3.0));
 			col = mix(col, vec3(0.1, 0.06, 0.034), smoothstep(0.5, 0.0, u));
 			h *= 0.45;
 			lip_col = vec3(0.3, 0.2, 0.11);
 		} else if (kind == 4) {
 			// ramshorn: dark chestnut, glossy, with faint spiral lines
-			col = vec3(0.3, 0.16, 0.08) * (0.85 + 0.25 * noise1(u * 80.0 + seed));
+			col = vec3(0.3, 0.16, 0.08) * (0.85 + 0.25 * noise1(u * 80.0 + sd));
 			col *= 0.94 + 0.08 * sin(vv * 60.0);
 			h *= 0.3;
 			rough_k = 0.6;
 			lip_col = vec3(0.24, 0.12, 0.06);
 		} else if (kind == 5) {
 			// glass snail: smooth, amber-green and see-through
-			col = mix(vec3(0.42, 0.46, 0.2), vec3(0.58, 0.44, 0.18), noise1(u * 20.0 + vv * 3.0 + seed));
+			col = mix(vec3(0.42, 0.46, 0.2), vec3(0.58, 0.44, 0.18), noise1(u * 20.0 + vv * 3.0 + sd));
 			h *= 0.12;
 			rough_k = 0.35;
 			lip_col = col * 1.1;
 		} else {
 			// golden: a legend among the pickers
 			col = mix(vec3(1.0, 0.74, 0.3), vec3(0.85, 0.52, 0.16), smoothstep(0.1, 0.4, abs(vv - 0.25)) * 0.6);
-			col *= 0.9 + 0.15 * noise1(u * 95.0 + seed * 5.0);
+			col *= 0.9 + 0.15 * noise1(u * 95.0 + sd * 5.0);
 			metal = 0.85;
 			rough_k = 0.55;
 			lip_col = vec3(1.0, 0.86, 0.5);
 		}
 		col *= 0.95 + 0.08 * ridge;
 	} else if (bands < 0.5) {
-		float own = hash(seed * 5.3 + 1.0);
-		float own2 = hash(seed * 9.1 + 4.0);
+		float own = hash(sd * 5.3 + 1.0);
+		float own2 = hash(sd * 9.1 + 4.0);
 		vec3 buff = mix(vec3(0.235, 0.14, 0.062), vec3(0.45, 0.325, 0.175), own);
 		vec3 band = mix(vec3(0.075, 0.033, 0.014), vec3(0.15, 0.074, 0.03), own2);
 		float sb = 0.0;
 		for (int i = 0; i < 5; i++) {
-			float c = 0.105 + float(i) * 0.083 + (hash(seed + float(i)) - 0.5) * 0.026;
-			float w = 0.024 + 0.022 * hash(seed * 1.7 + float(i));
-			sb = max(sb, smoothstep(w, w * 0.4, abs(vv - c)) * (0.45 + 0.55 * hash(seed * 3.1 + float(i))));
+			float c = 0.105 + float(i) * 0.083 + (hash(sd + float(i)) - 0.5) * 0.026;
+			float w = 0.024 + 0.022 * hash(sd * 1.7 + float(i));
+			sb = max(sb, smoothstep(w, w * 0.4, abs(vv - c)) * (0.45 + 0.55 * hash(sd * 3.1 + float(i))));
 		}
 		// on some the two bands above the middle have run together
-		sb = max(sb, step(0.62, hash(seed * 2.3 + 8.0)) * smoothstep(0.078, 0.05, abs(vv - 0.312)) * 0.8);
+		sb = max(sb, step(0.62, hash(sd * 2.3 + 8.0)) * smoothstep(0.078, 0.05, abs(vv - 0.312)) * 0.8);
 		sb *= mix(1.0, 0.4, smoothstep(0.55, 1.0, own));
 		// bands break up along the growth lines, as they do on real shells
 		sb *= 0.62 + 0.5 * noise1(g * 0.15 + vv * 3.0);
@@ -135,24 +137,24 @@ void fragment() {
 		// paler towards the base
 		col = mix(col, buff * 1.25, 0.45 * smoothstep(0.09, 0.0, vv) + 0.45 * smoothstep(0.75, 1.0, vv));
 		// darker and lighter streaks across the whorl, and a dark line where growth stopped for a winter
-		col *= 0.76 + 0.44 * noise1(u * 95.0 + seed * 5.0);
-		float stop = smoothstep(0.72, 0.92, noise1(u * 41.0 + seed * 11.0)) * smoothstep(0.3, 0.6, u);
+		col *= 0.76 + 0.44 * noise1(u * 95.0 + sd * 5.0);
+		float stop = smoothstep(0.72, 0.92, noise1(u * 41.0 + sd * 11.0)) * smoothstep(0.3, 0.6, u);
 		col = mix(col, band * 0.8, stop * 0.55);
 		// the old whorls: the skin has worn off in patches and the chalk shows
-		float worn = smoothstep(0.5, 0.8, noise2(vec2(u * 26.0, vv * 11.0) + seed * 3.0)) * smoothstep(0.85, 0.45, u);
+		float worn = smoothstep(0.5, 0.8, noise2(vec2(u * 26.0, vv * 11.0) + sd * 3.0)) * smoothstep(0.85, 0.45, u);
 		col = mix(col, vec3(0.5, 0.42, 0.32), worn * 0.55);
 		col = mix(col, vec3(0.34, 0.18, 0.095), smoothstep(0.16, 0.0, u) * 0.7);
 		// ridge crests paler, troughs darker
 		col *= 0.9 + 0.14 * ridge + 0.26 * coarse;
-		col *= mix(0.88, 1.1, noise2(vec2(u * 40.0, vv * 12.0) + seed));
+		col *= mix(0.88, 1.1, noise2(vec2(u * 40.0, vv * 12.0) + sd));
 	} else {
-		vec3 yellow = mix(vec3(0.6, 0.42, 0.095), vec3(0.58, 0.3, 0.2), step(0.6, hash(seed * 7.3)));
+		vec3 yellow = mix(vec3(0.6, 0.42, 0.095), vec3(0.58, 0.3, 0.2), step(0.6, hash(sd * 7.3)));
 		float b = 0.0;
 		for (int i = 0; i < 5; i++) {
 			float c = 0.1 + float(i) * 0.075;
-			b = max(b, smoothstep(0.022, 0.008, abs(vv - c)) * step(0.3, hash(seed + float(i) * 3.7)));
+			b = max(b, smoothstep(0.022, 0.008, abs(vv - c)) * step(0.3, hash(sd + float(i) * 3.7)));
 		}
-		col = mix(yellow * (0.9 + 0.2 * noise1(u * 70.0 + seed)), vec3(0.085, 0.038, 0.02), b);
+		col = mix(yellow * (0.9 + 0.2 * noise1(u * 70.0 + sd)), vec3(0.085, 0.038, 0.02), b);
 		col = mix(col, vec3(0.1, 0.05, 0.03), smoothstep(0.975, 0.995, u));
 		h *= 0.35;   // grove snails are smooth and shiny
 	}
@@ -194,10 +196,10 @@ void fragment() {
 	// the eye, so every bead throws back one hot point of light: the spot on the dome whose normal
 	// points half way between the lamp and the eye. Step sideways and the points slide over the
 	// beads and some of them wink out, which is the glitter that gives a snail away in the grass.
-	vec3 q = obj_pos * 10.0 + vec3(seed * 1.31, seed * 0.77, seed * 2.03);
+	vec3 q = obj_pos * 10.0 + vec3(sd * 1.31, sd * 0.77, sd * 2.03);
 	vec3 ci = floor(q);
 	vec3 f = q - ci - 0.5;
-	float hh = hash(dot(ci, vec3(1.0, 57.0, 113.0)) + seed * 7.0);
+	float hh = hash(dot(ci, vec3(1.0, 57.0, 113.0)) + sd * 7.0);
 	vec3 jit = (vec3(hash(hh * 17.1 + 1.0), hash(hh * 31.7 + 2.0), hash(hh * 47.3 + 3.0)) - 0.5) * 0.4;
 	// only some cells hold a bead: a handful of glints on a shell, not glitter
 	float rad = mix(0.15, 0.3, hash(hh * 71.9 + 4.0)) * step(0.84, hash(hh * 5.3 + 9.0));
