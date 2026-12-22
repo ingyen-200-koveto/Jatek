@@ -172,17 +172,23 @@ TAU = math.tau
 
 
 def sign(name, text, size, face, shade, h_letter, seed, snails=None, seam=None, down=0.0):
+    brushed(text, size, face, shade, h_letter, seed, snails, seam, down).save(os.path.join(TEX, name), optimize=True)
+    print(name, *size)
+
+
+def brushed(text, size, face, shade, h_letter, seed, snails=None, seam=None, down=0.0, wght=600, tight=0.055, fnt="Fredoka.ttf", weather=1.0):
+    """One line of painted letters on a clear ground, as a picture `size` pixels large."""
     w, h = size
     ss = 2
     W, H = w * ss, h * ss
-    font = ImageFont.truetype(os.path.join(ROOT, "assets/fonts/Fredoka.ttf"), int(h_letter * ss * 1.38))
+    font = ImageFont.truetype(os.path.join(ROOT, "assets/fonts", fnt), int(h_letter * ss * 1.38))
     try:
-        font.set_variation_by_axes([600, 100])
+        font.set_variation_by_axes([wght, 100] if fnt == "Fredoka.ttf" else [wght])
     except Exception:
         pass
     r = np.random.default_rng(seed)
     letters = Image.new("L", (W, H), 0)
-    adv = [font.getlength(c) + 0.055 * h_letter * ss for c in text]
+    adv = [font.getlength(c) + tight * h_letter * ss for c in text]
     x = (W - sum(adv)) / 2
     mid = H * (0.5 + down)
     for c, a in zip(text, adv):          # every letter set by eye
@@ -221,7 +227,7 @@ def sign(name, text, size, face, shade, h_letter, seed, snails=None, seam=None, 
     streak /= streak.std()
     col *= np.clip(1 + 0.055 * streak + 0.05 * noise((H, W), 40, seed + 4), 0.75, 1.25)[..., None]
     gone = 0.55 * noise((H, W), 2.2 * ss, seed + 5) + 0.62 * noise((H, W), 34, seed + 6) + 0.5 * streak
-    al *= 1 - np.clip((gone - 1.62) * 3.0, 0, 1)
+    al *= 1 - weather * np.clip((gone - 1.62) * 3.0, 0, 1)
     al *= np.clip(0.96 + 0.04 * streak, 0, 1)
     if seam is not None:                  # nothing over the gap between the planks
         al *= 1 - np.exp(-((yy - seam * H) / (2.2 * ss)) ** 2)
@@ -233,8 +239,7 @@ def sign(name, text, size, face, shade, h_letter, seed, snails=None, seam=None, 
     k = a[..., 3] > 40
     idx = nd.distance_transform_edt(~k, return_distances=False, return_indices=True)
     a[..., :3] = a[idx[0], idx[1], :3]
-    Image.fromarray(a, "RGBA").save(os.path.join(TEX, name), optimize=True)
-    print(name, w, h)
+    return Image.fromarray(a, "RGBA")
 
 
 if __name__ == "__main__":
