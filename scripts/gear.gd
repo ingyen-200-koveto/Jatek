@@ -57,29 +57,34 @@ static func sweeps() -> bool:
 #   that folds down on its hinges, or null), body (a MeshInstance3D with the blend shape "tele").
 
 const GLB := "res://assets/props/gear.glb"
-static var _meshes := {}
+const WEAR := "res://assets/props/wear.glb"        # lamps, boots, coats (tools/blender/wear.py)
+const SHED := "res://assets/props/shed.glb"        # the shed and what is always in it (shed.py)
+const OUT_THERE := ["feszer_kint", "cegtabla", "ladak", "farakas", "tonk", "talicska"]     # parts of it the rain gets to
+static var _meshes := {}                           # file -> {name: Mesh}
 static var _mats := {}
 
-## A mesh from gear.glb with the game's materials on it.
-static func part(n: String, pos := Vector3.ZERO) -> MeshInstance3D:
-	if _meshes.is_empty():
-		var scene: PackedScene = load(GLB)
+## A mesh from one of the model files with the game's materials on it.
+static func part(n: String, pos := Vector3.ZERO, glb := GLB) -> MeshInstance3D:
+	if not _meshes.has(glb):
+		var all := {}
+		var scene: PackedScene = load(glb)
 		var root := scene.instantiate()
 		for c in root.find_children("*", "MeshInstance3D", true, false):
 			var me := (c as MeshInstance3D).mesh
 			for i in me.get_surface_count():
 				var m := me.surface_get_material(i)
-				me.surface_set_material(i, mat(String(m.resource_name) if m else "plastic"))
-			_meshes[String(c.name)] = me
+				me.surface_set_material(i, mat(String(m.resource_name) if m else "plastic", glb == SHED and not String(c.name) in OUT_THERE))
+			all[String(c.name)] = me
 		root.free()
+		_meshes[glb] = all
 	var mi := MeshInstance3D.new()
 	mi.name = n
-	mi.mesh = _meshes.get(n)
+	mi.mesh = _meshes[glb].get(n)
 	mi.position = pos
 	return mi
 
 ## What the gear is made of: colour map, normal map, their mean brightness, tiles a metre, roughness,
-## metal, relief, and what is under the paint (colour, metal, roughness).
+## metal, relief, what is under the paint (colour, metal, roughness), and how often its flakes repeat.
 const MATS := {
 	"plastic": ["paint", "paint", 0.78, 4.0, 0.62, 0.0, 0.6],
 	"painted": ["paint", "wood_fine", 0.78, 4.0, 0.95, 0.0, 0.8, Color(0.52, 0.42, 0.31), 0.0, 0.9],
@@ -95,11 +100,18 @@ const MATS := {
 	"leather": ["leather", "leather", 0.63, 5.0, 0.95, 0.0, 0.7, Color(0.36, 0.22, 0.13), 0.0, 0.9],
 	"canvas": ["fabric", "fabric", 0.55, 7.0, 1.0, 0.0, 1.0],
 	"burlap": ["burlap", "burlap", 1.0, 8.0, 1.0, 0.0, 1.0],
+	"beam": ["wood_fine", "wood_fine", 0.5, 1.5, 1.05, 0.0, 1.4],
+	"fal": ["paint", "wood_fine", 0.78, 1.4, 0.98, 0.0, 0.9, Color(0.50, 0.43, 0.35), 0.0, 0.92, 1.13],
+	"card": ["fabric", "fabric", 0.55, 2.0, 1.05, 0.0, 0.25],
+	"bark": ["bark_furrowed", "bark_furrowed", 0.13, 3.0, 1.4, 0.0, 1.2],
+	"clay": ["paint", "rubber", 0.78, 5.0, 1.35, 0.0, 0.7],
 }
 
-static func mat(n: String) -> Material:
-	if _mats.has(n):
-		return _mats[n]
+## dry = under a roof: rain never wets it.
+static func mat(n: String, dry := false) -> Material:
+	var key := n + ("|dry" if dry else "")
+	if _mats.has(key):
+		return _mats[key]
 	var out: Material
 	match n:
 		"enamel":
@@ -140,6 +152,27 @@ static func mat(n: String) -> Material:
 			m.roughness = 0.06
 			m.cull_mode = BaseMaterial3D.CULL_DISABLED
 			out = m
+		"jar":
+			# jam jars and window panes: vertex colour, its alpha how much you see of the glass
+			var m := StandardMaterial3D.new()
+			m.vertex_color_use_as_albedo = true
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.roughness = 0.07
+			m.metallic_specular = 0.65
+			m.cull_mode = BaseMaterial3D.CULL_DISABLED
+			out = m
+		"lens":
+			# a headlamp's glass while it is off: clear, with a sheen; light_lens() makes it glow
+			var m := StandardMaterial3D.new()
+			m.vertex_color_use_as_albedo = true
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.roughness = 0.05
+			m.metallic_specular = 0.9
+			out = m
+		"reflective":
+			var m := ShaderMaterial.new()
+			m.shader = load("res://shaders/reflective.gdshader")
+			out = m
 		"flame":
 			var m := StandardMaterial3D.new()
 			m.albedo_color = Color(1.0, 0.72, 0.3)
@@ -164,8 +197,11 @@ static func mat(n: String) -> Material:
 				m.set_shader_parameter("bare", d[7])
 				m.set_shader_parameter("bare_metal", float(d[8]))
 				m.set_shader_parameter("bare_rough", float(d[9]))
+			if d.size() > 10:
+				m.set_shader_parameter("wear_tiles", float(d[10]))
+			m.set_shader_parameter("outdoor", 0.0 if dry else 1.0)
 			out = m
-	_mats[n] = out
+	_mats[key] = out
 	return out
 
 ## The snails in a container: a heap of shells that starts as a handful on the bottom and then rises.
@@ -383,3 +419,32 @@ static func no_shadows(n: Node3D, layer := 0) -> void:
 		(c as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if layer > 0:
 			(c as GeometryInstance3D).layers = layer
+
+# --- what the pickers wear ---------------------------------------------------------------------------
+
+const STRAP_Y := 0.40                  # the strap's height in the head bone's space
+const STRAP_Z := 0.187                 # and how far in front of the bone the lamp sits on it
+const HUNG_Y := 0.315                  # from the peg down to the lamp when it is hung up
+
+## A headlamp: worn (in the head bone's space) or hanging from a peg at the origin, facing +Z.
+## Meta "lens" is the glass, with a material of its own so it can be lit.
+static func headlamp(tier: int, hung := false) -> Node3D:
+	var n := Node3D.new()
+	var id := "lampa%d" % clampi(tier, 0, 2)
+	n.add_child(part(id + ("_log" if hung else "_pant"), Vector3.ZERO, WEAR))
+	var at := Vector3(0, -HUNG_Y, 0.014) if hung else Vector3(0, STRAP_Y, STRAP_Z)
+	n.add_child(part(id, at, WEAR))
+	var lens := part(id + "_lencse", at, WEAR)
+	var m := (mat("lens") as StandardMaterial3D).duplicate() as StandardMaterial3D
+	m.emission = Color(1.0, 0.94, 0.82)
+	lens.material_override = m
+	n.add_child(lens)
+	n.set_meta("lens", lens)
+	n.set_meta("tier", tier)
+	return n
+
+static func light_lens(n: Node3D, on: bool, energy := 6.0) -> void:
+	var m := (n.get_meta("lens") as MeshInstance3D).material_override as StandardMaterial3D
+	m.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED if on else BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.emission_enabled = on
+	m.emission_energy_multiplier = energy if on else 0.0

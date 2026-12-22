@@ -1711,7 +1711,7 @@ func set_roam_prompt(text: String) -> void:
 
 func set_base_tab(id: String) -> void:
 	_base_tab = id
-	base_view.emit({"story": "caravan", "team": "team", "garden": "garden", "tanks": "caravan", "shop": "team", "awards": "team"}[id])
+	base_view.emit({"story": "caravan", "team": "team", "garden": "garden", "tanks": "caravan", "shop": "shed", "awards": "team"}[id])
 	refresh_lobby()
 
 ## The host's addresses, each with a copy button: the home-network one for friends on the same
@@ -3014,6 +3014,12 @@ func _fill_upgrades(list: VBoxContainer) -> void:
 		b.pressed.connect(func(): buy.emit(id))
 		row.add_child(b)
 		list.add_child(bg)
+		if list == _tab_box:
+			# at the base the camera goes to where it hangs in the shed
+			var look := func(): base_view.emit("shed_" + id)
+			bg.mouse_entered.connect(look)
+			b.mouse_entered.connect(look)
+			b.focus_entered.connect(look)
 
 # --- screens -----------------------------------------------------------------------------------
 

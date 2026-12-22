@@ -17,6 +17,7 @@ var lamp_on := false
 var inspecting := false
 var crouching := false
 var lost := false
+var home := false                # walking about the base, where the gear hangs in the shed
 var _fall_t := -1.0              # >= 0 while they lie in the mud after slipping
 
 func setup(id: int, pname: String, look: Dictionary) -> void:
@@ -32,9 +33,9 @@ func set_look(pname: String, look: Dictionary) -> void:
 	rig.set_look(look)
 	rig.set_name_tag(pname)
 
-## Gives this picker the team's current container and tool.
+## Gives this picker the team's current container and tool (at the base both are hung up).
 func refresh_gear() -> void:
-	rig.equip(Gear.container_tier(), Gear.tool_tier())
+	rig.equip(-1 if home else Gear.container_tier(), 0 if home else Gear.tool_tier())
 	set_lost(lost)
 
 ## [position, yaw, pitch, anim, lamp, inspecting, container fill, crouching]

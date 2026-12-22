@@ -11,6 +11,7 @@ uniform sampler2D nrm_tex : hint_normal, filter_linear_mipmap_anisotropic, repea
 uniform sampler2D wear_tex : filter_linear_mipmap, repeat_enable;
 uniform vec3 tint : source_color = vec3(1.0);
 uniform float tiles = 5.0;
+uniform float wear_tiles = 5.0;          // how many times a metre the pattern of the flaking repeats
 uniform float rough_mul = 1.0;
 uniform float metal = 0.0;
 uniform float bump = 1.0;
@@ -29,7 +30,7 @@ void vertex() {
 void fragment() {
 	vec2 uv = UV * tiles;
 	vec4 c = texture(col_tex, uv);
-	float w = texture(wear_tex, UV * 5.0).r;
+	float w = texture(wear_tex, UV * wear_tiles).r;
 	float k = (1.0 - vc.a) + (w - 0.5) * 0.96;
 	float e = clamp(fwidth(k), 0.015, 0.25);
 	float gone = smoothstep(0.5 - e, 0.5 + e, k) * step(0.004, 1.0 - vc.a);

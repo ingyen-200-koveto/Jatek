@@ -1,0 +1,301 @@
+"""The pickers' rubber boots, used twice: characters.py puts them on the legs, wear.py stands them on
+the boot rack in the shed.
+
+boot(tier, side) gives a Geo in the game's axes (y up, toe towards +z), the ankle's middle over the
+origin, the ground at y = 0. side +1 is the character's left foot (towards +x), -1 the right one.
+
+  0  the plain old pair: a glued patch on the toe, heel worn down
+  1  green wellingtons with a buckled strap and a ribbed toe cap
+  2  tall yellow ones with studded soles, pull-on loops and a reflecting band
+"""
+import math
+
+import numpy as np
+
+from shapes import TAU, Geo, S, box, fbm, mix, mul, smooth, spline, tube, turned, unit
+
+NR = 28                                  # points round a section
+CY, CZ = 0.165, 0.105                    # the sections of the ankle fan out from here (y, z)
+HEEL, TOE = -0.083, 0.172                # the foot's ends
+SOLE_H = 0.020
+TOP = {0: 0.235, 1: 0.255, 2: 0.300}
+
+SHAPE = {
+    # colours: rubber, sole, accent
+    0: (S(0.30, 0.235, 0.155), S(0.13, 0.115, 0.10), S(0.55, 0.17, 0.10)),
+    1: (S(0.115, 0.27, 0.125), S(0.10, 0.105, 0.09), S(0.62, 0.47, 0.20)),
+    2: (S(0.90, 0.63, 0.055), S(0.085, 0.085, 0.09), S(0.80, 0.82, 0.80)),
+}
+MUD = S(0.31, 0.23, 0.145)
+
+
+def half_width(z):
+    """Half the foot's width seen from above, z from the heel to the toe."""
+    k = (z - HEEL) / (TOE - HEEL)
+    w = float(np.interp(k, [0.0, 0.05, 0.12, 0.22, 0.40, 0.62, 0.74, 0.84, 0.92, 0.97, 1.0],
+                        [0.0, 0.030, 0.047, 0.058, 0.060, 0.0715, 0.0735, 0.066, 0.049, 0.029, 0.0]))
+    return w
+
+
+def bend(z):
+    """The foot turns out a little and its inner side is straighter."""
+    k = (z - HEEL) / (TOE - HEEL)
+    return -0.006 * math.sin(math.pi * k) + 0.010 * smooth(0.55, 1.0, k)
+
+
+def outline(n=72, grow=0.0):
+    """The sole's edge seen from above, as (x, z), for the left foot (x positive outside)."""
+    pts = []
+    for i in range(n):
+        t = TAU * i / n
+        zc, zl = (HEEL + TOE) / 2, (TOE - HEEL) / 2
+        z = zc + zl * math.sin(t)
+        w = half_width(z) if abs(math.sin(t)) < 0.9995 else 0.0
+        pts.append((math.copysign(w, math.cos(t)) + bend(z), z))
+    P = np.array(pts)
+    for _ in range(3):                     # soften the corners at toe and heel
+        P = 0.5 * P + 0.25 * (np.roll(P, 1, 0) + np.roll(P, -1, 0))
+    if grow:
+        d = np.roll(P, -1, 0) - np.roll(P, 1, 0)
+        nrm = np.stack([d[:, 1], -d[:, 0]], 1)
+        nrm /= np.linalg.norm(nrm, axis=1, keepdims=True)
+        if np.sum(nrm * (P - P.mean(0))) < 0:
+            nrm = -nrm
+        P = P + nrm * grow
+    return P
+
+
+# the line down the front, from the shaft over the instep to the tip of the toe (z, y)
+_FRONT = spline([(0.0735, 0.180, 0), (0.0735, 0.165, 0), (0.0775, 0.146, 0), (0.0890, 0.127, 0), (0.1070, 0.110, 0), (0.1290, 0.094, 0), (0.1480, 0.075, 0),
+                 (0.1625, 0.053, 0), (0.1700, 0.034, 0), (0.1712, 0.022, 0)], 160)[:, :2]
+
+
+def front_reach(f):
+    """From the point the ankle's sections fan out of to the front line, in the direction f."""
+    a = np.arctan2(CY - _FRONT[:, 1], CZ - _FRONT[:, 0])
+    i = np.argsort(a)
+    return float(np.interp(f, a[i], np.hypot(CY - _FRONT[:, 1], CZ - _FRONT[:, 0])[i]))
+
+
+def section(k, tier):
+    """One ring of the boot's skin. k: 0 the top of the shaft, 1 where the ankle starts to bend,
+    2 where the foot starts, 3 the tip of the toe. Returns the middle, the up/out vector towards the
+    front or top, its two half lengths, the half width and the squareness underneath."""
+    top = TOP[tier]
+    if k <= 1.0:
+        y = top + (CY - top) * k
+        h = (y - CY) / max(1e-6, top - CY)
+        r = 0.0735 + 0.0060 * smooth(0.0, 1.0, h) + (0.0012 * math.sin(h * 7.0) if tier == 0 else 0.0)
+        z0 = -0.0012 - 0.002 * h
+        return np.array([0, y, z0]), np.array([0, 0, 1.0]), r * 1.02, r * 1.02, r, 2.0
+    if k <= 2.0:
+        f = (k - 1.0) * math.pi / 2
+        d = np.array([0, -math.sin(f), -math.cos(f)])
+        # towards the instep, and out to the heel or the ground
+        a_in = front_reach(max(0.0, min(f, math.pi / 2)))
+        back = (CZ - HEEL + 0.004) / max(1e-6, math.cos(f))
+        down = (CY - SOLE_H * 0.45) / max(1e-6, math.sin(f))
+        q = 9.0
+        a_out = (back ** -q + down ** -q) ** (-1 / q)
+        shaft = CZ + 0.0012 + 0.0735 * 1.02
+        a_out = a_out + (shaft - a_out) * smooth(0.30, 0.0, f)
+        mid = (a_in + a_out) / 2
+        w = float(np.interp(k, [1.0, 1.25, 1.5, 1.75, 2.0], [0.0735, 0.0700, 0.0660, 0.0660, 0.0705]))
+        return np.array([0, CY, CZ]) + d * mid, -d, a_out - mid, a_out - mid, w, 2.0 + 0.9 * smooth(1.3, 2.0, k)
+    s = k - 2.0
+    z = CZ + (TOE - CZ - 0.001) * math.sin(s * math.pi / 2)
+    ht = max(float(np.interp(z, _FRONT[40:, 0], _FRONT[40:, 1])), SOLE_H * 0.45 + 0.014)
+    lo = SOLE_H * 0.45
+    w = max(0.004, min(0.0735, half_width(z) * 0.99))
+    return np.array([0, (ht + lo) / 2, z]), np.array([0, 1.0, 0]), (ht - lo) / 2, (ht - lo) / 2, w, 2.9 + 0.4 * s
+
+
+def skin_point(k, j, tier, off=0.0):
+    """A point on the skin: ring k, j 0..1 round it (0 the front or top, 0.25 the outside, 0.5 the
+    back or underneath)."""
+    c, up, a, b, w, sq = section(k, tier)
+    t = TAU * j
+    co, si = math.cos(t), math.sin(t)
+    n = 2.0 if co > 0 else sq
+    m = (abs(co) ** n + abs(si) ** n) ** (-1.0 / n)
+    v = c + up * (co * m * (a if co > 0 else b)) + np.array([1.0, 0, 0]) * (si * m * w)
+    v[0] += bend(v[2]) * smooth(1.2, 2.0, k)
+    if off:
+        e = 1e-3
+        d1 = skin_point(min(3.0, k + e), j, tier) - skin_point(max(0.0, k - e), j, tier)
+        d2 = skin_point(k, j + e, tier) - skin_point(k, j - e, tier)
+        nn = unit(np.cross(d1, d2))
+        if nn @ (v - c) < 0:
+            nn = -nn
+        v = v + nn * off
+    return v
+
+
+def boot(tier, side=1, rings=1.0, plain=False, dirt=1.0):
+    """plain: one white rubber the game tints (the boots everyone can pick in the wardrobe)."""
+    g = Geo().mat("rubber")
+    rub, sole, acc = SHAPE[tier]
+    if plain:
+        rub = (1.0, 1.0, 1.0)
+    top = TOP[tier]
+
+    def shade(p, k):
+        c = mul(rub, 1.0 + 0.09 * fbm(p, 17, 1 + tier))
+        if not plain:
+            # rubbed pale at the ankle's folds and the toe, muddy low down
+            c = mix(c, mix(rub, S(0.62, 0.60, 0.50), 0.5), 0.40 * smooth(0.15, 0.7, fbm(p, 24, 4 + tier)) * smooth(0.0, 0.05, abs(p[1] - 0.05)))
+            m = smooth(0.085, 0.0, p[1] + 0.05 * fbm(p, 22, 7 + tier)) * (0.9 if tier == 0 else 0.62) * dirt
+            c = mix(c, MUD, m)
+        else:
+            c = mul(c, 1.0 - 0.14 * smooth(0.05, 0.0, p[1]))
+        return c
+    # --- the skin, from the rim down to the tip of the toe
+    ks = [0.0, 0.03, 0.10]
+    ks += list(np.linspace(0.16, 1.0, max(3, int((3 + tier * 2) * rings)))) + list(np.linspace(1.0, 2.0, int(12 * rings) + 1))[1:]
+    ks += list(2.0 + np.array([0.12, 0.26, 0.40, 0.54, 0.67, 0.78, 0.87, 0.94, 0.985]))
+    rows, L = [], [0.0]
+    last = None
+    for k in ks:
+        off = 0.0
+        # folds where the ankle bends, the rolled rim, the edge of the toe cap
+        row = []
+        for j in range(NR):
+            q = j / NR
+            fr = math.cos(TAU * q)
+            o = 0.0
+            if 1.0 < k < 2.0:
+                o += (0.0022 if tier < 2 else 0.0016) * math.sin((k - 1.0) * 15.0 + 0.8 * math.sin(TAU * q)) * smooth(-0.3, 0.7, fr) * math.sin(math.pi * (k - 1))
+            if k < 0.05:
+                o += 0.0030
+            row.append(g.vert(skin_point(k, q, tier, o), (1, 1, 1)))
+        rows.append(row)
+        m = np.mean([g.v[i] for i in row], axis=0)
+        if last is not None:
+            L.append(L[-1] + float(np.linalg.norm(m - last)))
+        last = m
+    for i, row in enumerate(rows):
+        for j in row:
+            g.c[j] = tuple(shade(g.v[j], ks[i]))[:3] + (1.0,)
+    for i in range(len(rows) - 1):
+        for j in range(NR):
+            jj = (j + 1) % NR
+            u = [(L[i], j / NR * 0.45), (L[i], (j + 1) / NR * 0.45), (L[i + 1], (j + 1) / NR * 0.45), (L[i + 1], j / NR * 0.45)]
+            g.face((rows[i][j], rows[i][jj], rows[i + 1][jj], rows[i + 1][j]), u)
+    tip = g.vert(np.mean([g.v[i] for i in rows[-1]], axis=0) + np.array([0, 0, 0.0008]), shade((0, 0.03, TOE), 3))
+    for j in range(NR):
+        g.face((rows[-1][j], rows[-1][(j + 1) % NR], tip), [(0, 0), (0.01, 0), (0.005, 0.01)])
+    # --- the rim turns in; the lining goes dark down the shaft
+    lin = S(0.42, 0.38, 0.30) if not plain else (0.34, 0.33, 0.31)
+    prev = rows[0]
+    for kk, off, f in ((0.0, -0.0045, 1.0), (0.30, -0.0075, 0.45), (0.95, -0.0090, 0.14)):
+        ring = []
+        for j in range(NR):
+            c = mul(rub if kk == 0.0 else lin, f)
+            ring.append(g.vert(skin_point(kk, j / NR, tier, off), c))
+        for j in range(NR):
+            jj = (j + 1) % NR
+            g.face((prev[jj], prev[j], ring[j], ring[jj]), [((j + 1) / NR * 0.45, 0), (j / NR * 0.45, 0), (j / NR * 0.45, 0.01), ((j + 1) / NR * 0.45, 0.01)])
+        prev = ring
+    g.face(prev[::-1], [(0, 0)] * NR)
+
+    def along(k0, k1, j0, j1, n, off):
+        return [skin_point(k0 + (k1 - k0) * i / n, j0 + (j1 - j0) * i / n, tier, off) for i in range(n + 1)]
+    # --- the rolled rim, the seam at the back, the edges of toe cap and heel cap
+    tube(g, [skin_point(0.045, j / NR, tier, 0.0012) for j in range(NR)], 0.0034, 6, lambda i, j, p: shade(p, 0), closed=True)
+    tube(g, along(0.06, 1.62, 0.5, 0.5, 14, 0.0004), 0.0021, 5, lambda i, j, p: mul(shade(p, 0), 0.93), caps="flat")
+    cap = [skin_point(2.13 + 0.10 * abs(math.sin(TAU * q)) ** 2, q, tier, 0.0002) for q in np.linspace(-0.36, 0.36, 19)]
+    tube(g, cap, 0.0024, 5, lambda i, j, p: mul(shade(p, 0), 0.94), caps="flat")
+    if tier == 1:                         # ribs across the toe cap
+        for n in range(3):
+            tube(g, [skin_point(2.27 + 0.12 * n + 0.09 * abs(math.sin(TAU * q)) ** 2, q, tier, 0.0) for q in np.linspace(-0.17, 0.17, 11)], 0.0017, 5,
+                 lambda i, j, p: mul(shade(p, 0), 0.95), caps="flat")
+    # --- the sole: a welt round the edge, lugs under it, a heel block
+    W0 = outline(76, 0.0045)
+    W1 = outline(76, 0.0012)
+    n = len(W0)
+    lug = 1 if tier < 2 else 1
+
+    def srow(P, y, c, notch=0.0):
+        out = []
+        for i in range(n):
+            x, z = P[i]
+            q = 1.0
+            if notch:
+                q = 1.0 - notch * (0.5 + 0.5 * math.copysign(1, math.sin(TAU * i / n * 19))) / max(0.03, math.hypot(x - bend(z), z - 0.045))
+            cx = bend(z)
+            p = (cx + (x - cx) * q, y, 0.045 + (z - 0.045) * q)
+            cc = mix(c, MUD, (0.0 if plain else 0.55 * dirt) * smooth(0.3, -0.5, fbm(p, 30, 5)))
+            out.append(g.vert(p, cc))
+        return out
+    lift = lambda z: 0.0
+    sr = [srow(W1, SOLE_H + 0.006, sole), srow(W0, SOLE_H + 0.0035, sole), srow(W0, SOLE_H - 0.004, sole), srow(W1, SOLE_H - 0.006, mul(sole, 0.8)),
+          srow(W1, SOLE_H - 0.007, mul(sole, 0.75), 0.0035), srow(W1, 0.002, mul(sole, 0.75), 0.0035), srow(outline(76, -0.002), 0.0, mul(sole, 0.6), 0.003)]
+    # the arch: in front of the heel block the sole is hollow
+    for r in sr[4:]:
+        for i in r:
+            x, y, z = g.v[i]
+            a = smooth(-0.022, -0.012, z) * smooth(0.050, 0.030, z)
+            g.v[i] = (x, y + a * 0.0075, z)
+    acc_len = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(np.vstack([W0, W0[:1]]), axis=0), axis=1))])
+    for a in range(len(sr) - 1):
+        for i in range(n):
+            ii = (i + 1) % n
+            g.face((sr[a][i], sr[a][ii], sr[a + 1][ii], sr[a + 1][i]), [(acc_len[i], a * 0.006), (acc_len[i + 1], a * 0.006), (acc_len[i + 1], a * 0.006 + 0.006), (acc_len[i], a * 0.006 + 0.006)])
+    g.face(sr[-1][::-1], [(x, z) for x, z in W1][::-1])
+    # --- what sets the pairs apart
+    if tier == 0 and not plain:           # a bicycle patch glued on the outside of the toe
+        g.mat("rubber")
+        c0, r0 = (2.02, 0.17), 0.021
+        ring = []
+        cen = g.vert(skin_point(c0[0], c0[1], tier, 0.0026), S(0.40, 0.115, 0.07))
+        for q in range(18):
+            a = TAU * q / 18
+            ring.append((g.vert(skin_point(c0[0] + math.cos(a) * r0 * 6.5, c0[1] + math.sin(a) * r0 * 2.6, tier, 0.0024), S(0.36, 0.105, 0.065)),
+                         g.vert(skin_point(c0[0] + math.cos(a) * r0 * 8.0, c0[1] + math.sin(a) * r0 * 3.2, tier, 0.0004), S(0.24, 0.10, 0.07))))
+        for q in range(18):
+            a, b = ring[q], ring[(q + 1) % 18]
+            g.face((cen, a[0], b[0]), [(0, 0), (0.02, 0), (0.02, 0.01)])
+            g.face((a[0], a[1], b[1], b[0]), [(0.02, 0), (0.03, 0), (0.03, 0.01), (0.02, 0.01)])
+    if tier == 1:                         # the strap under the rim with its buckle on the outside
+        kk = 0.20
+        g.mat("leather")
+        ring = [skin_point(kk, q, tier, 0.0016) for q in np.linspace(0, 1, 40, endpoint=False)]
+        tube(g, ring, 0.0016, 8, S(0.27, 0.16, 0.08), closed=True, ry=0.0075, up=(0, 1, 0), square=0.75)
+        tail = [skin_point(kk + 0.02 * i, 0.27 + 0.022 * i, tier, 0.0050 - 0.0004 * i) for i in range(5)]
+        tube(g, tail, 0.0013, 8, S(0.30, 0.18, 0.09), ry=0.0066, up=(0, 1, 0), square=0.75)
+        g.mat("steel")
+        c = skin_point(kk, 0.25, tier, 0.0058)
+        ax = unit(skin_point(kk, 0.27, tier, 0.0058) - skin_point(kk, 0.23, tier, 0.0058))
+        fr = [c + ax * (0.0105 * math.copysign(abs(math.cos(a)) ** 0.4, math.cos(a))) + np.array([0, 1, 0]) * (0.0115 * math.copysign(abs(math.sin(a)) ** 0.4, math.sin(a)))
+              for a in np.linspace(0, TAU, 20, endpoint=False)]
+        tube(g, fr, 0.0015, 6, S(0.70, 0.62, 0.42), closed=True)
+        tube(g, [c + np.array([0, 0.011, 0]) * 0, c + ax * 0.0115], 0.0011, 5, S(0.70, 0.62, 0.42))
+        g.mat("rubber")
+    if tier == 2:
+        # the reflecting band
+        g.mat("reflective")
+        kb = (0.34, 0.50)
+        a = [[g.vert(skin_point(kk, q / 40, tier, 0.0010), acc) for q in range(40)] for kk in kb]
+        for q in range(40):
+            qq = (q + 1) % 40
+            g.face((a[0][q], a[0][qq], a[1][qq], a[1][q]), [(q * 0.0115, 0), (q * 0.0115 + 0.0115, 0), (q * 0.0115 + 0.0115, 0.02), (q * 0.0115, 0.02)])
+        g.mat("rubber")
+        for q in (0.25, 0.75):            # webbing loops to pull them on by: up the outside, over, down the inside
+            o0, i0 = skin_point(0.16, q, tier, 0.0014), skin_point(0.16, q, tier, -0.0060)
+            o1, i1 = skin_point(0.0, q, tier, 0.0052), skin_point(0.0, q, tier, -0.0080)
+            up = np.array([0, 1.0, 0])
+            loop = spline([o0, (o0 + o1) / 2, o1 + up * 0.004, o1 + up * 0.024, (o1 + i1) / 2 + up * 0.034, i1 + up * 0.024, i1 + up * 0.002, i0], 30)
+            tube(g, loop, 0.0092, 8, mul(sole, 1.5), ry=0.0011, up=lambda i, L=loop: unit(np.cross(L[min(i + 1, 29)] - L[max(i - 1, 0)], (0, 0, 1))), square=0.8, caps="flat")
+        # steel studs all round the edge of the sole and under the heel
+        g.mat("steel")
+        P = outline(26, -0.007)
+        for x, z in P:
+            turned(g, (x, 0.004, z), (x, -0.0075, z), [(0, 0.0046), (0.35, 0.0044), (0.45, 0.0024), (1, 0.0009)], 7, S(0.66, 0.66, 0.68))
+        g.mat("rubber")
+    if side < 0:
+        g.v = [(-x, y, z) for x, y, z in g.v]
+        g.f = [f[::-1] for f in g.f]
+        g.uv = [u[::-1] if u is not None else None for u in g.uv]
+    if tier == 2:                          # the studs stand on the ground, not in it
+        g.v = [(x, y + 0.0075, z) for x, y, z in g.v]
+    return g

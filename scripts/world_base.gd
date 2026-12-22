@@ -8,7 +8,6 @@ extends World
 const SHED_Z := -7.0                 # middle of the shed
 const SHED_W := 6.2
 const SHED_D := 3.4
-const SHELF_Y := 0.86
 # the old caravan: its long side with the hatch faces the yard (+x)
 const CARAVAN := Vector3(-9.3, 0.0, -4.4)
 const CV_YAW := PI / 2
@@ -31,6 +30,7 @@ const GARDEN_AT := {"bed": Vector3(6.4, 0, -1.0), "barrel": Vector3(3.75, 0, -5.
 
 signal vehicle_show(phase: String)   # trading the caravan up: "start", "swap" (the bus is there), "done"
 
+var shed: Shed
 var _home: Node3D                    # rebuilt whenever the base changes
 var _veh: Node3D                     # the caravan or the bus with everything of theirs, solids too
 var _veh_root: Node3D                # its body frame
@@ -207,9 +207,7 @@ func _props() -> void:
 	_board_stand()
 	_bench()
 	_lamp_post()
-	_cart()
-	_woodpile()
-	_crates()
+	_yard_things()
 	_home = Node3D.new()
 	add_child(_home)
 	refresh_home()
@@ -231,394 +229,16 @@ func _shell_mat() -> ShaderMaterial:
 	m.set_shader_parameter("panel", 0.62)
 	return m
 
+## The board shed: the workbench and the hand tools, and the team's gear on its hooks (scripts/shed.gd).
 func _shed() -> void:
 	var gy := ground_y(0.0, SHED_Z)
-	var root := Node3D.new()
-	root.position = Vector3(0, gy, SHED_Z)
-	add_child(root)
-	var dark := _plank_mat(Color(0.2, 0.15, 0.11))
-	var r := RandomNumberGenerator.new()
-	r.seed = 31
-	var front := SHED_D * 0.5
 	shelter(Vector3(0, gy, SHED_Z + 0.1), Vector3(SHED_W + 0.6, 2.8, SHED_D + 0.6))
-	# floor of planks, a little above the ground
-	root.add_child(MeshLib.grain(MeshLib.box(Vector3(SHED_W, 0.12, SHED_D), MeshLib.tex("wood_planks", Color(0.34, 0.27, 0.19), 0.85), Vector3(0, 0.06, 0)), 0))
-	# back and side walls: vertical boards on a dark backing
-	root.add_child(MeshLib.box(Vector3(SHED_W, 2.5, 0.04), dark, Vector3(0, 1.3, -front + 0.02)))
-	for s in [-1.0, 1.0]:
-		root.add_child(MeshLib.box(Vector3(0.04, 2.5, SHED_D), dark, Vector3(s * (SHED_W * 0.5 - 0.02), 1.3, 0)))
-	var x := -SHED_W * 0.5 + 0.1
-	while x < SHED_W * 0.5 - 0.05:
-		var c := Color(0.36, 0.27, 0.19).lerp(Color(0.46, 0.35, 0.24), r.randf())
-		root.add_child(MeshLib.box(Vector3(0.17, 2.48 + r.randf_range(-0.03, 0.02), 0.03), _plank_mat(c), Vector3(x, 1.3, -front - 0.01)))
-		x += 0.19
-	for s in [-1.0, 1.0]:
-		var z := -front + 0.1
-		while z < front - 0.05:
-			var c := Color(0.36, 0.27, 0.19).lerp(Color(0.46, 0.35, 0.24), r.randf())
-			root.add_child(MeshLib.box(Vector3(0.03, 2.48 + r.randf_range(-0.03, 0.02), 0.17), _plank_mat(c), Vector3(s * (SHED_W * 0.5 + 0.01), 1.3, z)))
-			z += 0.19
-	# corner posts and the beam over the open front
-	var post := _plank_mat(Color(0.3, 0.22, 0.15))
-	for px in [-SHED_W * 0.5, SHED_W * 0.5, -1.0, 1.0]:
-		if absf(px) < 2.0:
-			continue
-		root.add_child(MeshLib.box(Vector3(0.14, 2.62, 0.14), post, Vector3(px, 1.31, front)))
-	root.add_child(MeshLib.box(Vector3(SHED_W + 0.2, 0.18, 0.14), post, Vector3(0, 2.55, front)))
-	# corrugated roof, sloping gently to the back, with an overhang
-	var roof := Node3D.new()
-	roof.position = Vector3(0, 2.72, 0.05)
-	roof.rotation.x = 0.07
-	root.add_child(roof)
-	# overlapping sheets of corrugated iron: most still galvanised, two gone to rust
-	var tin := MeshLib.tex("metal", Color(0.55, 0.58, 0.56), 1.2, 1.1, 0.6, 1.0, true)
-	var rusty := MeshLib.tex("rust", Color.WHITE, 1.2, 1.0, 0.1, 1.0, true)
-	var sheets := 7
-	var sw := (SHED_W + 0.7) / sheets
-	var sheet := MeshLib.corrugated(sw + 0.08, SHED_D + 0.8)
-	for i in sheets:
-		var sx := -(SHED_W + 0.7) * 0.5 + (i + 0.5) * sw
-		var m := rusty if i == 2 or i == 5 else tin
-		roof.add_child(MeshLib.mi(sheet, m, Vector3(sx, 0.012 + 0.004 * (i % 2), 0), Vector3(0, 0, 0.004 * (i % 3 - 1))))
-	roof.add_child(MeshLib.box(Vector3(SHED_W + 0.7, 0.02, SHED_D + 0.8), dark, Vector3(0, -0.012, 0)))
-	roof.add_child(MeshLib.box(Vector3(SHED_W + 0.7, 0.16, 0.04), post, Vector3(0, -0.06, (SHED_D + 0.8) * 0.5)))
-	for s in [-1.0, 1.0]:
-		roof.add_child(MeshLib.box(Vector3(0.04, 0.22, SHED_D + 0.8), post, Vector3(s * (SHED_W + 0.7) * 0.5, -0.08, 0)))
-	# shelves on the back wall: the tanks stand on the lower one
-	var shelf := _plank_mat(Color(0.5, 0.39, 0.27))
-	# the top shelf runs the whole wall; the lower one only on the left, the workbench is beside it
-	root.add_child(MeshLib.box(Vector3(SHED_W - 0.3, 0.05, 0.55), shelf, Vector3(0, 1.62, -front + 0.33)))
-	for bx in [-2.6, -0.5, 2.15, 2.75]:
-		root.add_child(MeshLib.box(Vector3(0.05, 0.3, 0.05), post, Vector3(bx, 1.62 - 0.17, -front + 0.08)))
-	root.add_child(MeshLib.box(Vector3(2.4, 0.05, 0.55), shelf, Vector3(-1.75, SHELF_Y, -front + 0.33)))
-	for bx in [-2.6, -0.75]:
-		root.add_child(MeshLib.box(Vector3(0.05, 0.3, 0.05), post, Vector3(bx, SHELF_Y - 0.17, -front + 0.08)))
-	for lx in [-2.85, -0.62]:
-		root.add_child(MeshLib.box(Vector3(0.06, SHELF_Y, 0.06), post, Vector3(lx, SHELF_Y * 0.5, -front + 0.55)))
-	MeshLib.static_box(self, Vector3(2.45, 1.0, 0.6), Vector3(-1.75, gy + 0.5, SHED_Z - front + 0.33))
-	_workshop(root, front, gy)
-	# on the top shelf: jars, a box of lettuce seed, a field guide, a coil of rope
-	var jar := MeshLib.std(Color(0.75, 0.82, 0.8, 1.0), 0.1)
-	for i in 6:
-		root.add_child(MeshLib.cyl(0.05, 0.05, 0.16, jar, Vector3(-2.4 + i * 0.16, 1.72, -front + 0.3), Vector3.ZERO, 10))
-		root.add_child(MeshLib.cyl(0.052, 0.052, 0.025, MeshLib.std([Color(0.7, 0.15, 0.1), Color(0.85, 0.65, 0.15), Color(0.2, 0.4, 0.2)][i % 3], 0.5), Vector3(-2.4 + i * 0.16, 1.81, -front + 0.3), Vector3.ZERO, 10))
-	root.add_child(MeshLib.box(Vector3(0.32, 0.22, 0.24), MeshLib.std(Color(0.75, 0.58, 0.35), 0.8), Vector3(-0.9, 1.755, -front + 0.3)))
-	root.add_child(MeshLib.box(Vector3(0.24, 0.32, 0.05), MeshLib.std(Color(0.2, 0.35, 0.25), 0.7), Vector3(-0.35, 1.8, -front + 0.2), Vector3(0, 0, 0.1)))
-	var rope := TorusMesh.new()
-	rope.inner_radius = 0.1
-	rope.outer_radius = 0.15
-	root.add_child(MeshLib.mi(rope, MeshLib.std(Color(0.7, 0.6, 0.4), 0.9), Vector3(0.6, 1.67, -front + 0.3)))
-	root.add_child(MeshLib.box(Vector3(0.2, 0.12, 0.1), MeshLib.std(Color(0.45, 0.28, 0.16), 0.6), Vector3(1.6, 1.705, -front + 0.25)))
-	# on the lower shelf: flower pots, seed trays, a toolbox and a watering can
-	var clay := MeshLib.tex("terracotta", Color.WHITE, 3.0, 1.0, 0.0, 1.0, true)
-	for i in 5:
-		var pot := MeshLib.mi(MeshLib.prop("pot"), clay, Vector3(-2.5 + i * 0.2, SHELF_Y + 0.025, -front + 0.3 + (i % 2) * 0.08), Vector3(0, i, 0))
-		pot.scale = Vector3.ONE * 0.65
-		root.add_child(pot)
-	root.add_child(MeshLib.box(Vector3(0.55, 0.06, 0.34), MeshLib.std(Color(0.12, 0.12, 0.12), 0.7), Vector3(-1.2, SHELF_Y + 0.055, -front + 0.33)))
-	for k in 6:
-		var sprout := MeshLib.sphere(0.03, MeshLib.std(Color(0.3, 0.55, 0.15), 0.8), Vector3(-1.4 + (k % 3) * 0.2, SHELF_Y + 0.1, -front + 0.26 + (k / 3) * 0.14), 6)
-		sprout.scale = Vector3(1.0, 0.6, 1.0)
-		root.add_child(sprout)
-	# the watering can on the floor by the bench, spare buckets by the door
-	var can_m := MeshLib.tex("paint", Color(0.3, 0.45, 0.32), 3.0, 0.9, 0.5)
-	root.add_child(MeshLib.cyl(0.11, 0.12, 0.26, can_m, Vector3(-2.2, 0.25, -1.35), Vector3.ZERO, 16))
-	root.add_child(MeshLib.cyl(0.015, 0.025, 0.36, can_m, Vector3(-2.0, 0.34, -1.35), Vector3(0, 0, -0.9), 8))
-	var b := MeshLib.bucket(Color(0.2, 0.45, 0.7))
-	b.position = Vector3(-2.5, 0.12, 1.2)
-	root.add_child(b)
-	var b2 := MeshLib.bucket(Color(0.86, 0.42, 0.12))
-	b2.position = Vector3(-2.1, 0.12, 1.3)
-	b2.rotation.y = 0.8
-	root.add_child(b2)
-	# garden tools hung on nails along the left wall, and a coiled hose
-	var handle := _plank_mat(Color(0.62, 0.47, 0.3))
-	var steel := MeshLib.tex("metal", Color(0.42, 0.42, 0.44), 4.0, 1.0, 0.8)
-	var wx := -SHED_W * 0.5 + 0.09
-	var spade := Node3D.new()
-	spade.position = Vector3(wx, 0.3, 0.2)
-	spade.rotation.x = 0.05
-	root.add_child(spade)
-	spade.add_child(MeshLib.cyl(0.018, 0.018, 1.1, handle, Vector3(0, 0.85, 0), Vector3.ZERO, 6))
-	spade.add_child(MeshLib.rbox(Vector3(0.02, 0.28, 0.2), 0.01, steel, Vector3(0, 0.18, 0)))
-	spade.add_child(MeshLib.box(Vector3(0.03, 0.03, 0.14), handle, Vector3(0, 1.42, 0)))
-	var rake := Node3D.new()
-	rake.position = Vector3(wx, 0.4, 0.75)
-	rake.rotation.x = -0.04
-	root.add_child(rake)
-	rake.add_child(MeshLib.cyl(0.016, 0.016, 1.5, handle, Vector3(0, 0.75, 0), Vector3.ZERO, 6))
-	rake.add_child(MeshLib.box(Vector3(0.03, 0.03, 0.36), steel, Vector3(0, 1.5, 0)))
-	for k in 10:
-		rake.add_child(MeshLib.cyl(0.005, 0.004, 0.07, steel, Vector3(0.0, 1.55, -0.16 + k * 0.035), Vector3.ZERO, 4))
-	var hose := TorusMesh.new()
-	hose.inner_radius = 0.16
-	hose.outer_radius = 0.22
-	root.add_child(MeshLib.mi(hose, MeshLib.tex("rubber", Color(0.2, 0.5, 0.22), 6.0, 0.6), Vector3(wx + 0.02, 1.35, -0.4), Vector3(0, 0, PI / 2)))
-	var hose2 := TorusMesh.new()
-	hose2.inner_radius = 0.15
-	hose2.outer_radius = 0.21
-	root.add_child(MeshLib.mi(hose2, MeshLib.tex("rubber", Color(0.22, 0.54, 0.24), 6.0, 0.6), Vector3(wx + 0.05, 1.32, -0.38), Vector3(0.1, 0, PI / 2)))
-	# a bare bulb under the roof and a string of little lights along the front
-	var bulb := MeshLib.sphere(0.04, MeshLib.std(Color(1, 0.9, 0.7), 0.2, 0.0, Color(1.0, 0.8, 0.5), 2.5), Vector3(0.2, 2.2, -0.3), 10)
-	root.add_child(bulb)
-	root.add_child(MeshLib.cyl(0.004, 0.004, 0.42, MeshLib.std(Color(0.1, 0.1, 0.1), 0.5), Vector3(0.2, 2.44, -0.3)))
-	var lamp := OmniLight3D.new()
-	lamp.position = Vector3(0.2, 2.1, -0.3)
-	lamp.light_color = Color(1.0, 0.78, 0.5)
-	lamp.light_energy = 1.6
-	lamp.omni_range = 6.5
-	lamp.omni_attenuation = 1.2
-	lamp.shadow_enabled = true
-	lamp.light_volumetric_fog_energy = 0.6
-	root.add_child(lamp)
-	var bead := MeshLib.std(Color(1, 0.85, 0.6), 0.3, 0.0, Color(1.0, 0.72, 0.38), 5.0)
-	var wire := MeshLib.std(Color(0.08, 0.08, 0.08), 0.6)
-	for i in 17:
-		var t := float(i) / 16.0
-		var bx := lerpf(-SHED_W * 0.5 - 0.1, SHED_W * 0.5 + 0.1, t)
-		var by := 2.42 - 0.16 * sin(fmod(t * 3.0, 1.0) * PI)
-		root.add_child(MeshLib.sphere(0.022, bead, Vector3(bx, by, front + 0.12), 8))
-		if i < 16:
-			var t2 := float(i + 1) / 16.0
-			var bx2 := lerpf(-SHED_W * 0.5 - 0.1, SHED_W * 0.5 + 0.1, t2)
-			var by2 := 2.42 - 0.16 * sin(fmod(t2 * 3.0, 1.0) * PI)
-			if fmod(t2 * 3.0, 1.0) < 0.001:
-				by2 = 2.42
-			var a := Vector3(bx, by, front + 0.12)
-			var c2 := Vector3(bx2, by2, front + 0.12)
-			var seg := MeshLib.cyl(0.003, 0.003, a.distance_to(c2), wire, (a + c2) * 0.5, Vector3(0, 0, -PI / 2 + atan2(c2.y - a.y, c2.x - a.x)), 4)
-			seg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			root.add_child(seg)
-	var glow := OmniLight3D.new()
-	glow.position = Vector3(0, 2.3, front + 0.4)
-	glow.light_color = Color(1.0, 0.72, 0.42)
-	glow.light_energy = 0.7
-	glow.omni_range = 5.0
-	root.add_child(glow)
-	# the hand-painted name board over the front
-	var sign_board := MeshLib.box(Vector3(2.3, 0.42, 0.04), _plank_mat(Color(0.82, 0.78, 0.66)), Vector3(0, 2.95, front + 0.12), Vector3(-0.05, 0, 0))
-	root.add_child(sign_board)
-	var l := Label3D.new()
-	l.text = "CSIGABÁZIS"
-	l.font = load("res://assets/fonts/Fredoka.ttf")
-	l.font_size = 96
-	l.pixel_size = 0.0034
-	l.modulate = Color(0.45, 0.16, 0.1)
-	l.outline_size = 0
-	l.shaded = true
-	l.double_sided = false
-	l.position = Vector3(0, 2.95, front + 0.145)
-	l.rotation.x = -0.05
-	root.add_child(l)
-	MeshLib.static_box(self, Vector3(SHED_W, 2.6, 0.2), Vector3(0, gy + 1.3, SHED_Z - front))
-	for s in [-1.0, 1.0]:
-		MeshLib.static_box(self, Vector3(0.2, 2.6, SHED_D), Vector3(s * SHED_W * 0.5, gy + 1.3, SHED_Z))
-
-## The workbench where the gear gets fixed up: a thick beech top with a vice, a pegboard of
-## tools each hanging over its painted outline, a clamp lamp, and odds and ends underneath.
-func _workshop(root: Node3D, front: float, gy: float) -> void:
-	var bx := 0.8
-	var bz := -front + 0.43
-	var top_y := 0.95
-	var beech := MeshLib.tex_in("wood_fine", Color(0.78, 0.6, 0.4), 1.5, 0.8)
-	var frame := MeshLib.tex_in("wood_planks", Color(0.46, 0.34, 0.22), 1.0)
-	var steel := MeshLib.tex_in("metal", Color(0.55, 0.56, 0.58), 4.0, 0.8, 0.85)
-	var iron := MeshLib.tex_in("paint", Color(0.2, 0.32, 0.4), 3.0, 0.8, 0.5)
-	root.add_child(MeshLib.grain(MeshLib.box(Vector3(2.4, 0.07, 0.74), beech, Vector3(bx, top_y - 0.035, bz)), 0))
-	root.add_child(MeshLib.box(Vector3(2.4, 0.08, 0.03), frame, Vector3(bx, top_y - 0.1, bz + 0.36)))
-	for sx in [-1.12, 1.12]:
-		for sz in [-0.3, 0.3]:
-			root.add_child(MeshLib.grain(MeshLib.box(Vector3(0.08, top_y - 0.19, 0.08), frame, Vector3(bx + sx, (top_y - 0.19) * 0.5 + 0.12, bz + sz)), 1))
-		root.add_child(MeshLib.box(Vector3(0.06, 0.06, 0.6), frame, Vector3(bx + sx, 0.3, bz)))
-	root.add_child(MeshLib.grain(MeshLib.box(Vector3(2.3, 0.03, 0.62), frame, Vector3(bx, 0.33, bz)), 0))
-	MeshLib.static_box(self, Vector3(2.4, 1.0, 0.75), Vector3(bx, gy + 0.5, SHED_Z + bz))
-	# under the bench: a cardboard box, a tin of paint and an extension reel
-	root.add_child(MeshLib.box(Vector3(0.5, 0.3, 0.4), MeshLib.tex_in("fabric", Color(0.62, 0.48, 0.32), 2.0), Vector3(bx - 0.6, 0.495, bz - 0.05), Vector3(0, 0.1, 0)))
-	root.add_child(MeshLib.cyl(0.1, 0.1, 0.16, MeshLib.tex_in("paint", Color(0.85, 0.82, 0.75), 3.0, 0.8, 0.4), Vector3(bx + 0.2, 0.425, bz + 0.05), Vector3.ZERO, 14))
-	root.add_child(MeshLib.cyl(0.101, 0.101, 0.05, MeshLib.tex_in("paint", Color(0.2, 0.42, 0.62), 3.0), Vector3(bx + 0.2, 0.42, bz + 0.05), Vector3.ZERO, 14))
-	var reel := MeshLib.cyl(0.13, 0.13, 0.12, MeshLib.tex_in("paint", Color(0.9, 0.62, 0.1), 3.0, 0.8, 0.3), Vector3(bx + 0.72, 0.48, bz), Vector3(PI / 2, 0, 0), 16)
-	root.add_child(reel)
-	var cord := TorusMesh.new()
-	cord.inner_radius = 0.06
-	cord.outer_radius = 0.11
-	root.add_child(MeshLib.mi(cord, MeshLib.tex_in("rubber", Color(0.12, 0.12, 0.13), 6.0), Vector3(bx + 0.72, 0.48, bz), Vector3(PI / 2, 0, 0)))
-	# the vice at the left end, holding a rake head that lost a tine
-	var vx := bx - 1.0
-	var vz := bz + 0.3
-	root.add_child(MeshLib.rbox(Vector3(0.2, 0.1, 0.16), 0.02, iron, Vector3(vx, top_y + 0.05, vz - 0.04)))
-	for jz in [-0.02, 0.06]:
-		root.add_child(MeshLib.box(Vector3(0.18, 0.09, 0.03), iron, Vector3(vx, top_y + 0.14, vz + jz)))
-		root.add_child(MeshLib.box(Vector3(0.17, 0.035, 0.008), steel, Vector3(vx, top_y + 0.17, vz + jz + (0.019 if jz < 0.0 else -0.019))))
-	root.add_child(MeshLib.cyl(0.012, 0.012, 0.22, steel, Vector3(vx, top_y + 0.11, vz + 0.17), Vector3(PI / 2, 0, 0), 8))
-	root.add_child(MeshLib.cyl(0.008, 0.008, 0.2, steel, Vector3(vx, top_y + 0.11, vz + 0.27), Vector3(0, 0, PI / 2), 6))
-	for hx in [-0.1, 0.1]:
-		root.add_child(MeshLib.sphere(0.016, steel, Vector3(vx + hx, top_y + 0.11, vz + 0.27), 8))
-	var rake_head := Node3D.new()
-	rake_head.position = Vector3(vx, top_y + 0.2, vz + 0.02)
-	root.add_child(rake_head)
-	rake_head.add_child(MeshLib.box(Vector3(0.34, 0.03, 0.025), steel, Vector3(0, 0.0, 0)))
-	for k in 9:
-		if k == 6:
-			continue
-		rake_head.add_child(MeshLib.cyl(0.004, 0.003, 0.07, steel, Vector3(-0.15 + k * 0.0375, 0.045, 0.0), Vector3.ZERO, 4))
-	# on the bench: a hammer, two screwdrivers, a tape measure, a mug, the red toolbox
-	var handle := MeshLib.tex_in("wood_fine", Color(0.7, 0.52, 0.32), 4.0)
-	var ham := Node3D.new()
-	ham.position = Vector3(bx - 0.45, top_y + 0.02, bz + 0.12)
-	ham.rotation.y = 0.5
-	root.add_child(ham)
-	ham.add_child(MeshLib.grain(MeshLib.cyl(0.014, 0.016, 0.3, handle, Vector3(0, 0, 0), Vector3(0, 0, PI / 2), 8), 1))
-	ham.add_child(MeshLib.box(Vector3(0.035, 0.035, 0.11), steel, Vector3(0.16, 0.005, 0)))
-	for i in 2:
-		var sd := Node3D.new()
-		sd.position = Vector3(bx - 0.15 + i * 0.09, top_y + 0.015, bz + 0.2 - i * 0.04)
-		sd.rotation.y = -0.3 + i * 0.5
-		root.add_child(sd)
-		sd.add_child(MeshLib.cyl(0.016, 0.016, 0.1, MeshLib.std([Color(0.85, 0.2, 0.12), Color(0.95, 0.75, 0.1)][i], 0.4), Vector3(0, 0, 0), Vector3(0, 0, PI / 2), 8))
-		sd.add_child(MeshLib.cyl(0.004, 0.004, 0.12, steel, Vector3(0.11, 0, 0), Vector3(0, 0, PI / 2), 6))
-	root.add_child(MeshLib.cyl(0.035, 0.035, 0.03, MeshLib.std(Color(0.95, 0.78, 0.12), 0.4), Vector3(bx + 0.2, top_y + 0.035, bz + 0.22), Vector3(PI / 2, 0, 0), 14))
-	root.add_child(MeshLib.cyl(0.04, 0.036, 0.09, MeshLib.std(Color(0.92, 0.9, 0.84), 0.3), Vector3(bx + 0.55, top_y + 0.045, bz + 0.18), Vector3.ZERO, 12))
-	root.add_child(MeshLib.cyl(0.033, 0.033, 0.004, MeshLib.std(Color(0.22, 0.12, 0.05), 0.15), Vector3(bx + 0.55, top_y + 0.085, bz + 0.18), Vector3.ZERO, 12))
-	root.add_child(MeshLib.rbox(Vector3(0.5, 0.22, 0.24), 0.015, MeshLib.tex_in("paint", Color(0.7, 0.14, 0.1), 3.0, 0.9, 0.3), Vector3(bx + 0.4, top_y + 0.11, bz - 0.18)))
-	root.add_child(MeshLib.box(Vector3(0.52, 0.03, 0.04), MeshLib.tex_in("metal", Color(0.15, 0.15, 0.15), 4.0, 1.0, 0.5), Vector3(bx + 0.4, top_y + 0.235, bz - 0.18)))
-	# the pegboard: every tool over its own painted outline, so you'd see at once what's missing
-	var board_z := -front + 0.05
-	var board := StandardMaterial3D.new()
-	board.albedo_texture = _pegboard_tex()
-	board.uv1_scale = Vector3(18, 5, 1)
-	board.uv1_triplanar = false
-	board.roughness = 0.85
-	root.add_child(MeshLib.box(Vector3(2.3, 0.56, 0.015), board, Vector3(bx, 1.28, board_z)))
-	var outline := MeshLib.std(Color(0.22, 0.16, 0.12), 0.9)
-	var hang := func(size: Vector3, mat: Material, pos: Vector3, rot_z := 0.0) -> void:
-		root.add_child(MeshLib.box(size + Vector3(0.016, 0.016, 0.0), outline, Vector3(pos.x, pos.y, board_z + 0.009), Vector3(0, 0, rot_z)))
-		root.add_child(MeshLib.box(size, mat, Vector3(pos.x, pos.y, board_z + 0.012 + size.z * 0.5), Vector3(0, 0, rot_z)))
-	# spanners, smallest to biggest
-	for i in 6:
-		var h := 0.13 + i * 0.025
-		hang.call(Vector3(0.022 + i * 0.003, h, 0.008), steel, Vector3(bx - 1.0 + i * 0.07, 1.45 - h * 0.5, 0))
-	# a saw
-	hang.call(Vector3(0.5, 0.11, 0.004), steel, Vector3(bx - 0.25, 1.4, 0), -0.04)
-	hang.call(Vector3(0.12, 0.1, 0.025), handle, Vector3(bx + 0.06, 1.41, 0))
-	# a claw hammer and a mallet
-	hang.call(Vector3(0.03, 0.3, 0.03), handle, Vector3(bx + 0.3, 1.27, 0))
-	hang.call(Vector3(0.12, 0.035, 0.035), steel, Vector3(bx + 0.3, 1.43, 0))
-	hang.call(Vector3(0.03, 0.26, 0.03), handle, Vector3(bx + 0.45, 1.25, 0))
-	hang.call(Vector3(0.11, 0.06, 0.06), MeshLib.tex_in("rubber", Color(0.15, 0.15, 0.15), 6.0), Vector3(bx + 0.45, 1.41, 0))
-	# pliers, a spirit level, a coil of wire
-	hang.call(Vector3(0.025, 0.18, 0.012), MeshLib.std(Color(0.8, 0.15, 0.1), 0.5), Vector3(bx + 0.6, 1.3, 0), 0.12)
-	hang.call(Vector3(0.025, 0.18, 0.012), MeshLib.std(Color(0.8, 0.15, 0.1), 0.5), Vector3(bx + 0.64, 1.3, 0), -0.12)
-	hang.call(Vector3(0.5, 0.05, 0.03), MeshLib.tex_in("paint", Color(0.95, 0.72, 0.1), 3.0, 0.8, 0.3), Vector3(bx - 0.25, 1.1, 0))
-	root.add_child(MeshLib.box(Vector3(0.06, 0.02, 0.005), MeshLib.std(Color(0.55, 0.85, 0.35), 0.1, 0.0, Color(0.4, 0.8, 0.2), 0.4), Vector3(bx - 0.25, 1.1, board_z + 0.044)))
-	var wire := TorusMesh.new()
-	wire.inner_radius = 0.06
-	wire.outer_radius = 0.08
-	root.add_child(MeshLib.mi(wire, MeshLib.tex_in("metal", Color(0.72, 0.45, 0.3), 6.0, 0.6, 0.9), Vector3(bx + 0.85, 1.25, board_z + 0.02), Vector3(PI / 2, 0, 0)))
-	# the empty outline of the snail tongs: someone has them out tonight
-	root.add_child(MeshLib.box(Vector3(0.03, 0.34, 0.002), outline, Vector3(bx + 1.0, 1.25, board_z + 0.009), Vector3(0, 0, 0.06)))
-	# a clamp lamp on the back edge, aimed at the work
-	var lamp_m := MeshLib.tex_in("paint", Color(0.16, 0.36, 0.3), 3.0, 0.7, 0.4)
-	var lx := bx + 0.95
-	var lz := bz - 0.3
-	root.add_child(MeshLib.cyl(0.05, 0.06, 0.03, lamp_m, Vector3(lx, top_y + 0.015, lz), Vector3.ZERO, 14))
-	root.add_child(MeshLib.cyl(0.01, 0.01, 0.42, steel, Vector3(lx - 0.06, top_y + 0.22, lz + 0.02), Vector3(0, 0, 0.3), 6))
-	root.add_child(MeshLib.cyl(0.01, 0.01, 0.36, steel, Vector3(lx - 0.26, top_y + 0.44, lz + 0.08), Vector3(0.35, 0, -1.15), 6))
-	var head := MeshLib.cyl(0.03, 0.075, 0.13, lamp_m, Vector3(lx - 0.43, top_y + 0.4, lz + 0.15), Vector3(0.4, 0, -0.5), 16)
-	root.add_child(head)
-	root.add_child(MeshLib.sphere(0.03, MeshLib.std(Color(1, 0.95, 0.85), 0.2, 0.0, Color(1.0, 0.85, 0.6), 4.0), Vector3(lx - 0.45, top_y + 0.36, lz + 0.17), 10))
-	var spot := SpotLight3D.new()
-	spot.position = Vector3(lx - 0.45, top_y + 0.36, lz + 0.17)
-	root.add_child(spot)
-	spot.look_at(root.to_global(Vector3(bx - 0.2, top_y, bz + 0.15)), Vector3.UP)
-	spot.light_color = Color(1.0, 0.86, 0.62)
-	spot.light_energy = 1.4
-	spot.spot_range = 2.6
-	spot.spot_angle = 48.0
-	spot.shadow_enabled = false
-	# the hand-painted board on the right wall, over the gear
-	var sign_board := MeshLib.box(Vector3(0.04, 0.3, 1.2), _plank_mat(Color(0.82, 0.78, 0.66)), Vector3(SHED_W * 0.5 - 0.07, 2.05, 0.15))
-	root.add_child(sign_board)
-	var l := Label3D.new()
-	l.text = "MŰHELY"
-	l.font = load("res://assets/fonts/Fredoka.ttf")
-	l.font_size = 72
-	l.pixel_size = 0.0034
-	l.modulate = Color(0.2, 0.3, 0.22)
-	l.shaded = true
-	l.double_sided = false
-	l.position = Vector3(SHED_W * 0.5 - 0.095, 2.05, 0.15)
-	l.rotation.y = -PI / 2
-	root.add_child(l)
-	# the rail of pegs the gear hangs on (what hangs there depends on what's been bought)
-	root.add_child(MeshLib.box(Vector3(0.03, 0.08, 1.9), frame, Vector3(SHED_W * 0.5 - 0.06, 1.62, 0.15)))
-	for k in 5:
-		root.add_child(MeshLib.cyl(0.012, 0.014, 0.1, frame, Vector3(SHED_W * 0.5 - 0.11, 1.62, -0.6 + k * 0.38), Vector3(0, 0, PI / 2 - 0.25), 6))
-	# a slatted boot rack on the floor
-	for k in 4:
-		root.add_child(MeshLib.box(Vector3(0.42, 0.025, 0.06), frame, Vector3(SHED_W * 0.5 - 0.32, 0.2, -0.5 + k * 0.12 + 0.6)))
-	for sz in [0.02, 0.5]:
-		root.add_child(MeshLib.box(Vector3(0.42, 0.08, 0.03), frame, Vector3(SHED_W * 0.5 - 0.32, 0.16, sz + 0.1)))
-	MeshLib.static_box(self, Vector3(0.5, 1.0, 2.0), Vector3(SHED_W * 0.5 - 0.3, gy + 0.5, SHED_Z + 0.15))
-
-static var _peg: ImageTexture
-
-static func _pegboard_tex() -> ImageTexture:
-	if _peg:
-		return _peg
-	var img := Image.create(32, 32, false, Image.FORMAT_RGB8)
-	var base := Color(0.66, 0.53, 0.38)
-	for y in 32:
-		for x in 32:
-			var d := Vector2(x - 15.5, y - 15.5).length()
-			var c := base.darkened(0.04 * sin(x * 0.7 + y * 0.3))
-			if d < 4.0:
-				c = Color(0.16, 0.12, 0.09)
-			elif d < 5.5:
-				c = base.darkened(0.25)
-			img.set_pixel(x, y, c)
-	img.generate_mipmaps()
-	_peg = ImageTexture.create_from_image(img)
-	return _peg
-
-## What hangs on the pegs and stands on the boot rack: everything the team has bought so far.
-func _gear_rack() -> void:
-	var gy := ground_y(0.0, SHED_Z)
-	var root := Node3D.new()
-	root.position = Vector3(SHED_W * 0.5 - 0.15, gy, SHED_Z)
-	_home.add_child(root)
-	# headlamps: the old grey one, then the brighter ones as they're bought
-	var lamps := [Color(0.5, 0.5, 0.48), Color(0.9, 0.5, 0.1), Color(0.95, 0.82, 0.12)]
-	for i in 1 + int(Game.lv.lamp):
-		var z := -0.74 + i * 0.1
-		var band := TorusMesh.new()
-		band.inner_radius = 0.075
-		band.outer_radius = 0.09
-		root.add_child(MeshLib.mi(band, MeshLib.tex_in("fabric", Color(0.15, 0.15, 0.16), 4.0), Vector3(-0.02, 1.52, z), Vector3(0, 0, PI / 2 - 0.15)))
-		root.add_child(MeshLib.rbox(Vector3(0.05, 0.05, 0.07), 0.012, MeshLib.std(lamps[i], 0.4, 0.2), Vector3(-0.04, 1.44, z)))
-		root.add_child(MeshLib.cyl(0.018, 0.018, 0.01, MeshLib.std(Color(1, 0.97, 0.85), 0.1, 0.0, Color(1, 0.9, 0.6), 0.5 + i), Vector3(-0.068, 1.44, z), Vector3(0, 0, PI / 2), 10))
-	# raincoats on the next pegs
-	var coats := [Color(0.95, 0.78, 0.1), Color(0.9, 0.42, 0.1)]
-	for i in int(Game.lv.coat):
-		var z := 0.1 + i * 0.52
-		var coat := Node3D.new()
-		coat.position = Vector3(-0.08, 1.58, z)
-		root.add_child(coat)
-		var cm := MeshLib.tex_in("rubber", coats[i], 3.0, 0.7)
-		coat.add_child(MeshLib.rbox(Vector3(0.1, 0.75, 0.42), 0.04, cm, Vector3(0, -0.42, 0)))
-		coat.add_child(MeshLib.rbox(Vector3(0.12, 0.16, 0.3), 0.05, cm, Vector3(-0.01, -0.02, 0)))
-		for sz in [-1.0, 1.0]:
-			coat.add_child(MeshLib.rbox(Vector3(0.09, 0.55, 0.1), 0.04, cm, Vector3(-0.01, -0.35, sz * 0.25), Vector3(sz * 0.12, 0, 0)))
-		for k in 4:
-			coat.add_child(MeshLib.cyl(0.012, 0.012, 0.01, MeshLib.std(Color(0.15, 0.15, 0.15), 0.4), Vector3(-0.055, -0.2 - k * 0.15, 0.03), Vector3(0, 0, PI / 2), 8))
-	# boots on the rack: the old ones always, new pairs as they're bought
-	var boots := [Color(0.3, 0.22, 0.15), Color(0.2, 0.42, 0.2), Color(0.95, 0.75, 0.1)]
-	for i in 1 + int(Game.lv.boots):
-		for side in [-1.0, 1.0]:
-			var bz: float = 0.12 + i * 0.2 + side * 0.045
-			var h := 0.32 if i == 2 else 0.24
-			var bm := MeshLib.tex_in("rubber", boots[i], 4.0, 0.7 if i > 0 else 1.0)
-			root.add_child(MeshLib.rbox(Vector3(0.09, h, 0.08), 0.03, bm, Vector3(-0.17, 0.215 + h * 0.5, bz)))
-			root.add_child(MeshLib.rbox(Vector3(0.24, 0.07, 0.085), 0.03, bm, Vector3(-0.23, 0.25, bz)))
+	shed = Shed.new()
+	shed.position = Vector3(0, gy, SHED_Z)
+	add_child(shed)
+	shed.solids(self, shed.position)
+	cam_views.merge(Shed.cam_views(Vector3(0, 0, SHED_Z), 50.0))
+	Game.gear_changed.connect(shed.refresh)
 
 func _fence() -> void:
 	var wood: ShaderMaterial = _plank_mat(Color(0.78, 0.76, 0.7)).duplicate()
@@ -706,43 +326,18 @@ func _lamp_post() -> void:
 	l.shadow_enabled = true
 	root.add_child(l)
 
-func _cart() -> void:
-	var root := Node3D.new()
-	_on_ground(root, 4.6, -3.9, -0.5)
-	var wood := _plank_mat(Color(0.5, 0.36, 0.22))
-	root.add_child(MeshLib.box(Vector3(1.1, 0.3, 0.7), wood, Vector3(0, 0.55, 0)))
-	for s in [-1.0, 1.0]:
-		MeshLib.wheel(root, Vector3(0.1, 0.24, s * 0.4), s, 0.8, 0.5, Color(0.55, 0.18, 0.12))
-	root.add_child(MeshLib.box(Vector3(0.9, 0.04, 0.04), wood, Vector3(-0.95, 0.62, 0.22), Vector3(0, 0, 0.35)))
-	root.add_child(MeshLib.box(Vector3(0.9, 0.04, 0.04), wood, Vector3(-0.95, 0.62, -0.22), Vector3(0, 0, 0.35)))
-	for i in 3:
-		var sack := MeshLib.sphere(0.16, MeshLib.tex("fabric", Color(0.62, 0.16, 0.1), 5.0), Vector3(-0.3 + i * 0.3, 0.78, 0.05 * i), 14)
-		sack.scale = Vector3(1.0, 0.7, 0.9)
-		root.add_child(sack)
-	MeshLib.static_box(self, Vector3(1.2, 0.8, 0.9), Vector3(4.6, ground_y(4.6, -3.9) + 0.4, -3.9), -0.5)
-
-func _woodpile() -> void:
-	var p := Vector2(-4.3, -7.6)
-	var root := Node3D.new()
-	_on_ground(root, p.x, p.y, PI / 2)
-	var bark := MeshLib.tex("bark_furrowed", Color(0.9, 0.85, 0.8), 2.5)
-	var ends := MeshLib.tex("wood_fine", Color(0.72, 0.58, 0.4), 4.0)
-	for row in 4:
-		for i in 7 - row:
-			var x := (i - (6 - row) * 0.5) * 0.22
-			var y := 0.1 + row * 0.19
-			root.add_child(MeshLib.grain(MeshLib.cyl(0.1, 0.11, 0.9, bark, Vector3(x, y, 0), Vector3(PI / 2, 0, 0), 10), 0))
-			root.add_child(MeshLib.cyl(0.095, 0.095, 0.01, ends, Vector3(x, y, 0.45), Vector3(PI / 2, 0, 0), 9))
-	MeshLib.static_box(self, Vector3(1.0, 0.9, 1.7), Vector3(p.x, ground_y(p.x, p.y) + 0.45, p.y))
-
-func _crates() -> void:
-	var green := MeshLib.tex("paint", Color(0.22, 0.45, 0.3), 2.0, 1.3)
-	var pos := [Vector3(-3.6, 0, -4.8), Vector3(-3.55, 0.31, -4.78), Vector3(-3.0, 0, -5.0)]
-	for i in pos.size():
-		var p: Vector3 = pos[i]
-		var c := MeshLib.box(Vector3(0.55, 0.3, 0.38), green, Vector3(p.x, ground_y(p.x, p.z) + p.y + 0.15, p.z), Vector3(0, 0.1 * i, 0))
-		add_child(c)
-
+## What stands about by the shed: the wheelbarrow, the wood pile with the chopping block, some crates
+## (all from tools/blender/shed.py).
+func _yard_things() -> void:
+	for q in [
+			# part, x, z, turn, the box to bump into and its middle
+			["talicska", 4.55, -4.0, -0.55, Vector3(1.35, 0.8, 0.7), Vector3(0.17, 0.4, 0)],
+			["farakas", -4.25, -7.45, 0.03, Vector3(1.75, 1.0, 0.5), Vector3(0, 0.5, 0)],
+			["tonk", -4.75, -6.15, 0.6, Vector3(0.36, 0.7, 0.36), Vector3(0, 0.3, 0)],
+			["ladak", -3.75, -4.75, 0.35, Vector3(1.15, 0.6, 0.5), Vector3(0.28, 0.3, 0)]]:
+		var m := Gear.part(q[0], Vector3.ZERO, Gear.SHED)
+		_on_ground(m, q[1], q[2], q[3])
+		MeshLib.static_box(self, q[4], m.position + m.basis * (q[5] as Vector3), q[3])
 
 # --- the caravan -------------------------------------------------------------------------------
 
@@ -1548,7 +1143,7 @@ func refresh_home() -> void:
 		_greenhouse(GARDEN_AT.glass)
 	_tanks()
 	_map_pins()
-	_gear_rack()
+	shed.refresh()
 
 func _bed(p: Vector3) -> void:
 	var root := Node3D.new()

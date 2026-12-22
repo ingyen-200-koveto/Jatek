@@ -327,9 +327,19 @@ func _menu_lineup() -> void:
 			r.set_look(look)
 			CharRig.fitting_name(look, rng)    # still drawn, so the same faces stand there as before
 		r.set_name_tag("")
+	_menu_gear(true)
 	_place_lineup()
 
+## The crew on the title screen is ready to go: we carry what we own, the others show off the rest.
+func _menu_gear(on: bool) -> void:
+	for i in 4:
+		var g := Vector2i(-1, 0)
+		if on:
+			g = [Vector2i(Gear.container_tier(), Gear.tool_tier()), Vector2i(2, 1), Vector2i(1, 2), Vector2i(4, 3)][i]
+		(lineup[i] as CharRig).equip(g.x, g.y)
+
 func _team_lineup() -> void:
+	_menu_gear(false)
 	var ids: Array = Net.players.keys()
 	ids.sort()
 	for i in 4:
@@ -366,6 +376,8 @@ func _on_look_changed() -> void:
 
 func _on_screen(s: String) -> void:
 	_custom_cam = s == "custom"
+	if mode == Mode.MENU and not lineup.is_empty():
+		_menu_gear(not _custom_cam)      # nothing in hand while the clothes are being picked
 
 func _go_lobby() -> void:
 	if world.map_id != "bazis":
@@ -1568,6 +1580,7 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 					var info: Dictionary = Net.players[from]
 					var rp := RemotePlayer.new()
 					rp.process_mode = Node.PROCESS_MODE_PAUSABLE
+					rp.home = true
 					add_child(rp)
 					rp.setup(from, String(info.name), info.look)
 					remotes[from] = rp
