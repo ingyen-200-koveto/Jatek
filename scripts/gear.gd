@@ -59,7 +59,10 @@ static func sweeps() -> bool:
 const GLB := "res://assets/props/gear.glb"
 const WEAR := "res://assets/props/wear.glb"        # lamps, boots, coats (tools/blender/wear.py)
 const SHED := "res://assets/props/shed.glb"        # the shed and what is always in it (shed.py)
-const OUT_THERE := ["feszer_kint", "cegtabla", "ladak", "farakas", "tonk", "talicska"]     # parts of it the rain gets to
+const VAN := "res://assets/props/caravan.glb"      # the caravan from outside (tools/blender/caravan.py)
+const ROOM := "res://assets/props/caravan_in.glb"  # and what is in it (rooms.py)
+const OUT_THERE := ["feszer_kint", "cegtabla", "ladak", "farakas", "tonk", "talicska",     # parts of these two the rain gets to
+	"haz", "ajto", "csapo", "csipke", "alvaz", "parkany", "teto", "kakas_allo", "kakas", "lepcso", "labtorlo", "felirat"]
 static var _meshes := {}                           # file -> {name: Mesh}
 static var _mats := {}
 
@@ -73,7 +76,7 @@ static func part(n: String, pos := Vector3.ZERO, glb := GLB) -> MeshInstance3D:
 			var me := (c as MeshInstance3D).mesh
 			for i in me.get_surface_count():
 				var m := me.surface_get_material(i)
-				me.surface_set_material(i, mat(String(m.resource_name) if m else "plastic", glb == SHED and not String(c.name) in OUT_THERE))
+				me.surface_set_material(i, mat(String(m.resource_name) if m else "plastic", glb in [SHED, VAN, ROOM] and not String(c.name) in OUT_THERE))
 			all[String(c.name)] = me
 		root.free()
 		_meshes[glb] = all
@@ -102,9 +105,19 @@ const MATS := {
 	"burlap": ["burlap", "burlap", 1.0, 8.0, 1.0, 0.0, 1.0],
 	"beam": ["wood_fine", "wood_fine", 0.5, 1.5, 1.05, 0.0, 1.4],
 	"fal": ["paint", "wood_fine", 0.78, 1.4, 0.98, 0.0, 0.9, Color(0.50, 0.43, 0.35), 0.0, 0.92, 1.13],
+	"deszka": ["paint", "wood_fine", 0.78, 1.4, 0.86, 0.0, 0.42, Color(0.50, 0.43, 0.35), 0.0, 0.92, 1.13],     # the caravan's painted boards
 	"card": ["fabric", "fabric", 0.55, 2.0, 1.05, 0.0, 0.25],
 	"bark": ["bark_furrowed", "bark_furrowed", 0.13, 3.0, 1.4, 0.0, 1.2],
 	"clay": ["paint", "rubber", 0.78, 5.0, 1.35, 0.0, 0.7],
+	"lemez": ["paint", "paint", 0.78, 1.6, 0.55, 0.0, 0.4, Color(0.62, 0.63, 0.62), 0.8, 0.42, 2.2],      # car-body paint on sheet metal
+	"alu": ["paint", "paint", 0.78, 3.0, 0.52, 0.75, 0.35],
+	"arany": ["paint", "paint", 0.78, 5.0, 0.40, 0.9, 0.3],
+	"lino": ["vinyl", "paint", 0.6, 1.6, 0.8, 0.0, 0.3],
+	"gyapju": ["knit", "knit", 0.46, 10.0, 1.0, 0.0, 1.0],
+	"filc": ["felt", "felt", 0.42, 9.0, 1.0, 0.0, 0.8],
+	"vaszon": ["twill", "twill", 0.33, 14.0, 1.0, 0.0, 0.8],
+	"moha": ["moss", "moss", 0.09, 6.0, 1.0, 0.0, 1.0],
+	"fold": ["mud", "mud", 0.085, 2.6, 1.0, 0.0, 1.2],
 }
 
 ## dry = under a roof: rain never wets it.
@@ -123,10 +136,10 @@ static func mat(n: String, dry := false) -> Material:
 			m.normal_texture = load("res://assets/textures/gear_enamel_nrm.png")
 			m.vertex_color_use_as_albedo = true
 			out = m
-		"festes":
-			# the hand-painted snails on the wagon, and its number plate
+		"festes", "csigahaz":
+			# the hand-painted snails on the wagon, and its number plate; the caravan's name
 			var m := StandardMaterial3D.new()
-			m.albedo_texture = load("res://assets/textures/gear_festes.png")
+			m.albedo_texture = load("res://assets/textures/gear_festes.png" if n == "festes" else "res://assets/textures/tabla_csigahaz.png")
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 			m.alpha_scissor_threshold = 0.45
 			m.roughness = 0.6
@@ -161,6 +174,15 @@ static func mat(n: String, dry := false) -> Material:
 			m.metallic_specular = 0.65
 			m.cull_mode = BaseMaterial3D.CULL_DISABLED
 			out = m
+		"acryl":
+			# the caravan's tinted panes: vertex colour, its alpha how dark they are
+			var m := StandardMaterial3D.new()
+			m.vertex_color_use_as_albedo = true
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.roughness = 0.08
+			m.metallic_specular = 0.8
+			m.cull_mode = BaseMaterial3D.CULL_DISABLED
+			out = m
 		"lens":
 			# a headlamp's glass while it is off: clear, with a sheen; light_lens() makes it glow
 			var m := StandardMaterial3D.new()
@@ -169,6 +191,20 @@ static func mat(n: String, dry := false) -> Material:
 			m.roughness = 0.05
 			m.metallic_specular = 0.9
 			out = m
+		"kepek":
+			# whatever hangs on a wall: tools/drawings.py puts them all on one sheet
+			var m := StandardMaterial3D.new()
+			m.albedo_texture = load("res://assets/textures/kepek.png")
+			m.roughness = 0.6
+			out = m
+		"erny":
+			# a lampshade with the light on behind the cloth
+			var m := MeshLib.std(Color.WHITE, 0.9, 0.0, Color(1.0, 0.60, 0.26), 0.42)
+			m.vertex_color_use_as_albedo = true
+			out = m
+		"izzo":
+			# bulbs that are lit
+			out = MeshLib.std(Color(1.0, 0.85, 0.6), 0.3, 0.0, Color(1.0, 0.72, 0.38), 5.0)
 		"reflective":
 			var m := ShaderMaterial.new()
 			m.shader = load("res://shaders/reflective.gdshader")

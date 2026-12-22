@@ -11,6 +11,7 @@ import bpy
 import bmesh
 import numpy as np
 from mathutils import Vector, noise
+from mathutils.geometry import delaunay_2d_cdt
 
 TAU = math.tau
 
@@ -55,6 +56,7 @@ class Geo:
     def __init__(self):
         self.v, self.c, self.f, self.m, self.uv = [], [], [], [], []
         self.mats, self.cur = [], 0
+        self.set = {}                    # faces turned by hand: build() leaves them as they are
 
     def mat(self, name):
         if name not in self.mats:
@@ -84,6 +86,22 @@ class Geo:
         t = np.asarray(t, float)
         for i in range(start, len(self.v)):
             self.v[i] = tuple(M @ np.asarray(self.v[i]) + t)
+
+
+    def turn(self, start, out):
+        """Makes the faces from `start` on look towards out (a direction, or fn(middle)) for good."""
+        for i in range(start, len(self.f)):
+            q = np.array([self.v[k] for k in self.f[i]])
+            m = q.mean(0)
+            n = np.zeros(3)
+            for a, b in zip(q, np.roll(q, -1, 0)):
+                n += np.cross(a - m, b - m)
+            o = np.asarray(out(m) if callable(out) else out, float)
+            if n @ o < 0:
+                self.f[i] = self.f[i][::-1]
+                if self.uv[i] is not None:
+                    self.uv[i] = self.uv[i][::-1]
+            self.set[i] = True
 
 
 def rot(axis, a):
@@ -387,6 +405,122 @@ def on_board(a, b, w, t, side, x, z, lift=0.0, n=1, warp=0.0, seed=0.0, out=1):
     return a + d * L * q + bend(cuts[i]) * (1 - k) + bend(cuts[i + 1]) * k + s * x + u * out * (t * 0.5 + lift)
 
 
+# ------------------------------------------------------------------ sheets cut from a flat outline
+
+def rrect(cx, cy, w, h, r, n=6):
+    """A rectangle with rounded corners, anticlockwise."""
+    r = min(r, w * 0.5, h * 0.5)
+    out = []
+    for k, (sx, sy) in enumerate(((1, 1), (-1, 1), (-1, -1), (1, -1))):
+        for i in range(n + 1):
+            a = math.pi / 2 * (k + i / n)
+            out.append((cx + sx * (w * 0.5 - r) + math.cos(a) * r, cy + sy * (h * 0.5 - r) + math.sin(a) * r))
+    return out
+
+
+def inside(q, poly):
+    """Which of the points q (n, 2) lie inside a closed outline."""
+    q, P = np.asarray(q, float), np.asarray(poly, float)
+    x, y = q[:, :1], q[:, 1:]
+    x0, y0 = P[:, 0], P[:, 1]
+    x1, y1 = np.roll(x0, -1), np.roll(y0, -1)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        hit = ((y0 > y) != (y1 > y)) & (x < (x1 - x0) * (y - y0) / (y1 - y0) + x0)
+    return hit.sum(1) % 2 == 1
+
+
+def edge_dist(q, poly, closed=True):
+    """How far the points q (n, 2) are from an outline."""
+    q, A = np.asarray(q, float), np.asarray(poly, float)
+    B = np.roll(A, -1, 0)
+    if not closed:
+        A, B = A[:-1], B[:-1]
+    d = B - A
+    L = np.maximum((d * d).sum(1), 1e-18)
+    t = np.clip(((q[:, None] - A) * d).sum(2) / L, 0, 1)
+    return np.linalg.norm(q[:, None] - A - d * t[..., None], axis=2).min(1)
+
+
+def mesh2d(outline, holes=(), pts=(), lines=(), gap=0.012):
+    """Triangles filling a flat outline round its holes, through the extra points that keep gap clear
+    of the edges, with edges along the extra lines. Returns points (n, 2) and triangles (m, 3)."""
+    V, E = [], []
+
+    def chain(q, closed):
+        s, m = len(V), len(q)
+        V.extend(Vector((float(a), float(b))) for a, b in q)
+        E.extend((s + i, s + (i + 1) % m) for i in range(m if closed else m - 1))
+    chain(outline, True)
+    for h in holes:
+        chain(h, True)
+    for l in lines:
+        chain(l, False)
+    if len(pts):
+        q = np.asarray(pts, float)
+        ok = inside(q, outline) & (edge_dist(q, outline) > gap)
+        for h in holes:
+            ok &= ~inside(q, h) & (edge_dist(q, h) > gap)
+        V.extend(Vector((float(a), float(b))) for a, b in q[ok])
+    v, _, f = delaunay_2d_cdt(V, E, [], 0, 1e-6)[:3]
+    P = np.array([(q[0], q[1]) for q in v])
+    T = np.array([t for t in f if len(t) == 3])
+    c = P[T].mean(1)
+    keep = inside(c, outline)
+    for h in holes:
+        keep &= ~inside(c, h)
+    a, b = P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]]
+    area = a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]
+    keep &= np.abs(area) > 1e-9
+    T, area = T[keep], area[keep]
+    T[area < 0] = T[area < 0][:, ::-1]
+    used, inv = np.unique(T, return_inverse=True)
+    return P[used], inv.reshape(-1, 3)
+
+
+def lay(g, mesh, fn, col=(1, 1, 1), uv=None, flip=False):
+    """Puts a mesh2d into space: fn(x, y) the place of a point, col a colour or fn(p, x, y), uv(x, y,
+    cx, cy) texture coordinates of a corner (c = the triangle's middle). Returns the vertex numbers."""
+    P, T = mesh
+    ids = []
+    for x, y in P:
+        p = fn(float(x), float(y))
+        ids.append(g.vert(p, col(p, float(x), float(y)) if callable(col) else col))
+    for t in T:
+        t = t[::-1] if flip else t
+        cx, cy = P[t].mean(0)
+        g.face([ids[i] for i in t], [uv(float(P[i][0]), float(P[i][1]), float(cx), float(cy)) if uv else (float(P[i][0]), float(P[i][1])) for i in t])
+    return ids
+
+
+def loft(g, loops, col=(1, 1, 1), closed=True, caps=(False, False), uv=None, flip=False):
+    """Skins a row of outlines with the same number of points. col a colour or fn(p, loop, k)."""
+    rows = [[g.vert(p, col(p, i, k) if callable(col) else col) for k, p in enumerate(l)] for i, l in enumerate(loops)]
+    m = len(rows[0])
+    s = [0.0]
+    for a, b in zip(loops, loops[1:]):
+        s.append(s[-1] + float(np.mean(np.linalg.norm(np.asarray(b, float) - np.asarray(a, float), axis=1))))
+    big = np.asarray(max(loops, key=lambda l: np.linalg.norm(np.ptp(np.asarray(l, float), axis=0))), float)
+    t = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(np.vstack([big, big[:1]]), axis=0), axis=1))])
+    u0, v0 = _shift(loops[0][0])
+    for i in range(len(rows) - 1):
+        for k in range(m if closed else m - 1):
+            j = (k + 1) % m
+            q = (rows[i][k], rows[i][j], rows[i + 1][j], rows[i + 1][k])
+            w = [(u0 + s[i], v0 + t[k]), (u0 + s[i], v0 + t[k + 1]), (u0 + s[i + 1], v0 + t[k + 1]), (u0 + s[i + 1], v0 + t[k])]
+            if uv:
+                w = [uv(i, k), uv(i, k + 1), uv(i + 1, k + 1), uv(i + 1, k)]
+            g.face(q[::-1] if flip else q, w[::-1] if flip else w)
+    for e, on in ((0, caps[0]), (-1, caps[1])):
+        if on:
+            c = np.mean(np.asarray(loops[e], float), axis=0)
+            i = g.vert(c, col(c, e % len(loops), 0) if callable(col) else col)
+            for k in range(m):
+                q = (rows[e][(k + 1) % m], rows[e][k], i) if e == 0 else (rows[e][k], rows[e][(k + 1) % m], i)
+                w = [(u0 + float(np.asarray(g.v[a])[0]), v0 + float(np.asarray(g.v[a])[2])) for a in q]
+                g.face(q[::-1] if flip else q, w[::-1] if flip else w)
+    return rows
+
+
 def screw(g, p, n, r=0.005, col=(1, 1, 1)):
     """A round-headed bolt or rivet on a surface."""
     n = unit(n)
@@ -394,7 +528,7 @@ def screw(g, p, n, r=0.005, col=(1, 1, 1)):
     turned(g, p - n * r * 0.3, p + n * r * 0.55, [(0.0, r), (0.45, r), (0.8, r * 0.72), (1.0, r * 0.3)], 10, col)
 
 
-def build(name, g, smooth_angle=50.0, weighted=True, origin=(0, 0, 0), recalc=True):
+def build(name, g, smooth_angle=50.0, weighted=True, origin=(0, 0, 0), recalc=True, merge=0.0):
     me = bpy.data.meshes.new(name)
     o = origin
     me.from_pydata([(x - o[0], -(z - o[2]), y - o[1]) for x, y, z in g.v], [], g.f)
@@ -412,10 +546,13 @@ def build(name, g, smooth_angle=50.0, weighted=True, origin=(0, 0, 0), recalc=Tr
             for j in range(len(f)):
                 uvl.data[k].uv = u[j] if u is not None else (0.0, 0.0)
                 k += 1
-    if recalc:
+    if recalc or merge > 0:
         bm = bmesh.new()
         bm.from_mesh(me)
-        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        if recalc:
+            bmesh.ops.recalc_face_normals(bm, faces=[f for i, f in enumerate(bm.faces) if i not in g.set] if g.set else bm.faces)
+        if merge > 0:
+            bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=merge)
         bm.to_mesh(me)
         bm.free()
     me.use_auto_smooth = True

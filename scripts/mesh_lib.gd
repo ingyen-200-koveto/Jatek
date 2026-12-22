@@ -464,23 +464,41 @@ const SHELL_POS := Vector3(0.0, 0.46, 0.18)
 
 ## Shell shapes. turns; how much the whorl grows each turn; tube size against the coil; how fast the
 ## whorls step down the axis; whorl height against width; the coil axis as the snail carries it;
-## where the shell sits on the body; mirrored (coiled to the left); how long the eye tentacles are.
+## where the shell sits on the body; mirrored (coiled to the left); how long the eye tentacles are;
+## how far (degrees) the mouth has come round under the shell; which way it faces.
 const SHAPES := {
 	# Helix pomatia: a globular shell of about four and a half rounded whorls, a low domed spire,
 	# a big body whorl that dips a little just before the wide, slightly flared and thickened lip
-	"roman": [4.6, 2.25, 0.95, 1.45, 1.1, Vector3(-0.75, 0.45, 0.45), Vector3(0.0, 0.46, 0.18), false, 1.0],
+	"roman": [4.6, 2.25, 0.95, 1.45, 1.1, Vector3(0.75, 0.45, 0.45), Vector3(0.0, 0.46, 0.16), false, 1.0, 20.0, Vector3(0, -1, 0)],
 	# the same, coiled the other way: one in many thousands
-	"lefty": [4.6, 2.25, 0.95, 1.45, 1.1, Vector3(-0.75, 0.45, 0.45), Vector3(0.0, 0.46, 0.18), true, 1.0],
+	"lefty": [4.6, 2.25, 0.95, 1.45, 1.1, Vector3(0.75, 0.45, 0.45), Vector3(0.0, 0.46, 0.16), true, 1.0, 20.0, Vector3(0, -1, 0)],
 	# Lymnaea stagnalis: a tall, sharp spire of thin whorls over a huge body whorl
-	"pond": [6.2, 1.72, 0.86, 3.6, 1.25, Vector3(-0.12, 0.5, 0.86), Vector3(0.0, 0.4, 0.32), false, 0.42],
+	"pond": [6.2, 1.72, 0.84, 3.6, 1.55, Vector3(0.18, 0.5, 0.86), Vector3(-0.08, 0.39, 0.26), false, 0.42, 18.0, Vector3(0, -1, 0)],
 	# Planorbarius corneus: a flat coil carried upright like a wheel
-	"ram": [4.3, 2.0, 0.42, 0.0, 1.05, Vector3(-1.0, 0.06, 0.1), Vector3(0.02, 0.56, 0.2), false, 0.5],
+	"ram": [4.3, 2.0, 0.42, 0.0, 1.05, Vector3(1.0, 0.06, 0.1), Vector3(0.0, 0.52, 0.22), false, 0.5, 28.0, Vector3(0, -1, -0.1)],
 	# a low, flattened, glassy shell with a wide last whorl
-	"glass": [4.2, 2.6, 0.9, 0.42, 0.78, Vector3(-0.3, 0.88, 0.32), Vector3(0.0, 0.34, 0.14), false, 1.0],
+	"glass": [4.4, 2.0, 0.62, 0.35, 0.8, Vector3(0.52, 0.74, 0.38), Vector3(-0.06, 0.375, 0.17), false, 1.0, 14.0, Vector3(0, -1, -0.15)],
 }
 
 static func shell_pos(shape := "roman") -> Vector3:
 	return SHAPES.get(shape, SHAPES.roman)[6]
+
+## One point of the shell's tube: [place, normal, uv]. u along the coil, a round the tube, k its width,
+## out how far it sticks out of the mouth, roll how far the lip's normal has turned over (0..2).
+static func _shell_point(theta_end: float, u: float, a: float, expand: float, tube_k: float, drop: float, ell: float, slant: Vector2, k: float, out: float, roll: float, uv: Vector2, basis: Basis) -> Array:
+	var th := theta_end * u + tube_k * (slant.x * ell * sin(a) - slant.y * cos(a)) * smoothstep(0.0, 0.12, u)
+	var r := pow(expand, th / TAU)
+	var radial := Vector3(cos(th), 0, sin(th))
+	var fwd := Vector3(-sin(th), 0, cos(th))
+	var dip := smoothstep(0.88, 1.0, u) * 0.1 * r
+	var centre := radial * r + Vector3(0, -drop * r - dip, 0)
+	var p := centre + (radial * cos(a) + Vector3.UP * sin(a) * ell) * tube_k * r * k + fwd * out * r
+	var n := Vector3(cos(a) * radial.x, sin(a) / ell, cos(a) * radial.z).normalized()
+	if roll > 1.0:
+		n = -n
+	elif roll > 0.0:
+		n = n.lerp((fwd - Vector3.UP * slant.x + radial * slant.y).normalized(), roll).normalized()
+	return [basis * p, basis * n, uv]
 
 static func shell_mesh(steps := 150, seg := 18, shape := "roman") -> ArrayMesh:
 	var key := "shell%d_%d_%s" % [steps, seg, shape]
@@ -494,44 +512,34 @@ static func shell_mesh(steps := 150, seg := 18, shape := "roman") -> ArrayMesh:
 	var ell: float = sh[4]             # whorls a touch taller than wide
 	var mirror: bool = sh[7]
 	var theta_end := TAU * turns
-	# How a crawling snail carries it: the apex up, back and to the left (from the left you see
-	# the spiral), the aperture low on the right, facing down onto the body that comes out of it.
+	# How a crawling snail carries it: the apex up, back and to the right (from its right side you see
+	# the spiral), the last whorl coming over the top and down in front, its mouth on the neck.
 	var f0 := Vector3(-sin(theta_end), 0, cos(theta_end))
 	var a1: Vector3 = (sh[5] as Vector3).normalized()
-	var f1 := Vector3(0.3, -0.9, 0.0)
-	f1 = (f1 - a1 * f1.dot(a1)).normalized()
+	var down := (sh[10] as Vector3).normalized()
+	var f1 := (down - a1 * down.dot(a1)).normalized()
 	var m0 := Basis(Vector3.UP, f0, Vector3.UP.cross(f0))
 	var m1 := Basis(a1, f1, a1.cross(f1))
-	var basis := m1 * m0.transposed()
+	var basis := m1 * m0.transposed() * Basis(Vector3.UP, -deg_to_rad(float(sh[9])))
+	# The mouth is cut aslant, so that it lies flat on the neck while the axis leans over: the lip runs
+	# ahead on some sides. The growth lines are old lips, so every ring is slanted the same way.
+	var face := down.dot(basis * Vector3(-sin(theta_end), 0, cos(theta_end)))
+	var slant := Vector2(-down.dot(basis * Vector3.UP), down.dot(basis * Vector3(cos(theta_end), 0, sin(theta_end)))) / face
+	slant.x = minf(slant.x, 0.72)       # a flat shell can't lay its mouth quite flat
 	var rows: Array = []
 	for i in steps + 1:
 		var u := float(i) / steps
-		var th := theta_end * u
-		var r := pow(expand, th / TAU)
-		var radial := Vector3(cos(th), 0, sin(th))
-		var dip := smoothstep(0.88, 1.0, u) * 0.1 * r
-		var centre := radial * r + Vector3(0, -drop * r - dip, 0)
-		var tr := tube_k * r * (1.0 + 0.05 * smoothstep(0.95, 1.0, u))
 		var row: Array = []
 		for s in seg + 1:
 			var a := TAU * float(s) / seg
-			var nrm := Vector3(cos(a) * radial.x, sin(a) / ell, cos(a) * radial.z).normalized()
-			row.append([basis * (centre + (radial * cos(a) + Vector3.UP * sin(a) * ell) * tr), basis * nrm, Vector2(u, float(s) / seg)])
+			row.append(_shell_point(theta_end, u, a, expand, tube_k, drop, ell, slant, 1.0 + 0.05 * smoothstep(0.95, 1.0, u), 0.0, 0.0, Vector2(u, float(s) / seg), basis))
 		rows.append(row)
 	# the lip: a few rings that roll the rim over and back inside, so the edge has thickness
-	var th_l := theta_end
-	var r_l := pow(expand, turns)
-	var rad_l := Vector3(cos(th_l), 0, sin(th_l))
-	var fwd := Vector3(-sin(th_l), 0, cos(th_l))
-	var c_l := rad_l * r_l + Vector3(0, -drop * r_l - 0.1 * r_l, 0)
 	for l in [[1.075, 0.012, 0.4, 1.004], [1.06, -0.012, 1.0, 1.008], [0.99, -0.05, 2.0, 1.012]]:
 		var row: Array = []
 		for s in seg + 1:
 			var a := TAU * float(s) / seg
-			var dirv := rad_l * cos(a) + Vector3.UP * sin(a) * ell
-			var out := Vector3(cos(a) * rad_l.x, sin(a) / ell, cos(a) * rad_l.z).normalized()
-			var nrm := out.lerp(fwd, float(l[2])).normalized() if float(l[2]) <= 1.0 else -out
-			row.append([basis * (c_l + dirv * tube_k * r_l * float(l[0]) + fwd * float(l[1]) * r_l), basis * nrm, Vector2(float(l[3]), float(s) / seg)])
+			row.append(_shell_point(theta_end, 1.0, a, expand, tube_k, drop, ell, slant, float(l[0]), float(l[1]), float(l[2]), Vector2(float(l[3]), float(s) / seg), basis))
 		rows.append(row)
 	# normalise: widest horizontal extent = 1, centred on the origin
 	var lo := Vector3(1e9, 1e9, 1e9)
@@ -544,8 +552,11 @@ static func shell_mesh(steps := 150, seg := 18, shape := "roman") -> ArrayMesh:
 	var sc := 1.0 / maxf(size.x, size.z)
 	var mid := (lo + hi) * 0.5
 	var flip := Vector3(-1, 1, 1) if mirror else Vector3.ONE
-	# where the mouth is, for the body to fill it: [centre, facing, radius] in shell space
-	_cache["aperture_" + shape] = [(basis * c_l - mid) * sc * flip, basis * fwd * flip, tube_k * r_l * sc]
+	# the edge of the mouth in shell space, for the body to fill it
+	var lip := PackedVector3Array()
+	for s in seg:
+		lip.append((rows[steps][s][0] - mid) * sc * flip)
+	_cache["lip_" + shape] = [lip, down * flip]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in rows.size() - 1:
@@ -620,15 +631,34 @@ static func body_mesh(shape := "roman") -> ArrayMesh:
 	# the head: a slightly broader brow over the mouth, with lips
 	ellipsoid_into(st, Vector3(0, 0.175, -0.88), Vector3(0.135, 0.1, 0.18), Color(0, 0, 0, 0), 14)
 	ellipsoid_into(st, Vector3(0, 0.1, -1.02), Vector3(0.115, 0.065, 0.075), Color(0, 0, 0, 0), 10)
-	# the mantle and the body inside the shell's mouth, so the mouth is never an empty hole
+	# the mantle: a soft collar that fills the shell's mouth, bulging out a little over the neck
 	shell_mesh(90, 20, shape)
-	var ap: Array = _cache["aperture_" + shape]
-	var ac: Vector3 = sp + (ap[0] as Vector3)
-	var an: Vector3 = ap[1]
-	var ar: float = ap[2]
-	var ab := Basis((an.cross(Vector3.FORWARD)).normalized(), an, (an.cross(Vector3.FORWARD)).normalized().cross(an))
-	ellipsoid_into(st, ac - an * ar * 0.2, Vector3(ar * 0.9, ar * 0.26, ar * 0.9), Color(0.4, 0, 0, 0), 16, ab)
-	ellipsoid_into(st, (ac + Vector3(0, 0.12, 0.2)) * 0.5 + Vector3(0, 0.02, -0.02), Vector3(0.14, 0.13, 0.28), Color(0.4, 0, 0, 0), 14)
+	var lip: PackedVector3Array = _cache["lip_" + shape][0]
+	var out: Vector3 = _cache["lip_" + shape][1]
+	var mid := Vector3.ZERO
+	for q in lip:
+		mid += q / lip.size()
+	var rings: Array = []
+	for r: Array in [[0.86, -0.03], [0.92, -0.01], [0.83, 0.016], [0.55, 0.036], [0.0, 0.046]]:
+		var ring: Array = []
+		for q in lip:
+			ring.append(sp + mid + (q - mid) * float(r[0]) + out * float(r[1]))
+		rings.append(ring)
+	for j in rings.size() - 1:
+		for i in lip.size():
+			var k := (i + 1) % lip.size()
+			var quad := [rings[j][i], rings[j][k], rings[j + 1][k], rings[j][i], rings[j + 1][k], rings[j + 1][i]]
+			if not bool(sh[7]):
+				quad = [quad[0], quad[2], quad[1], quad[3], quad[5], quad[4]]
+			for q: Vector3 in quad:
+				st.set_color(Color(0.4, 0, 0, 0))
+				st.set_normal(out)
+				st.set_uv(Vector2.ZERO)
+				st.add_vertex(q)
+	# what joins it to the foot
+	var root := sp + mid
+	var hh := maxf(0.1, (root.y + 0.02) * 0.5)
+	ellipsoid_into(st, Vector3(root.x * 0.5, hh + 0.03, root.z + 0.02), Vector3(0.17, hh, 0.27), Color(0.4, 0, 0, 0), 14)
 	for sx in [-1.0, 1.0]:
 		if tl < 0.7:
 			# a water snail: one pair of short, flat, pointed feelers, black eyes at their inner base
