@@ -22,12 +22,12 @@ const RARE := {
 const LOOK := {
 	Species.ROMAN: ["roman", 0, Vector3(1, 1, 1)],
 	Species.GROVE: ["roman", 1, Vector3(1, 1, 1)],
-	Species.ALBINO: ["roman", 2, Vector3(1.75, 1.58, 1.5)],
+	Species.ALBINO: ["roman", 2, Vector3(2.5, 2.5, 2.7)],
 	Species.LEFTY: ["lefty", 0, Vector3(1, 1, 1)],
-	Species.POND: ["pond", 3, Vector3(0.5, 0.47, 0.42)],
-	Species.RAMSHORN: ["ram", 4, Vector3(1.45, 0.42, 0.36)],
-	Species.GLASS: ["glass", 5, Vector3(0.45, 0.5, 0.6)],
-	Species.GOLDEN: ["roman", 6, Vector3(1.45, 1.12, 0.62)],
+	Species.POND: ["pond", 3, Vector3(0.72, 0.72, 0.72)],
+	Species.RAMSHORN: ["ram", 4, Vector3(2.0, 0.6, 0.55)],
+	Species.GLASS: ["glass", 5, Vector3(0.65, 0.75, 1.0)],
+	Species.GOLDEN: ["roman", 6, Vector3(2.1, 1.7, 1.05)],
 }
 
 static func is_rare(sp: int) -> bool:

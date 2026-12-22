@@ -92,26 +92,26 @@ void fragment() {
 	float fine = vnoise(lpos * 70.0 + seed);
 	float smooth_k = max(max(sole, tent * 0.7), mantle);
 	float h = mix(tub * 0.75 + tub2 * 0.2 + fine * 0.1, fine * 0.25 + tub2 * 0.1, smooth_k);
-	vec3 skin = vec3(0.47, 0.42, 0.34);
-	vec3 groove = vec3(0.3, 0.26, 0.2);
+	vec3 skin = mix(vec3(0.3, 0.24, 0.165), vec3(0.36, 0.315, 0.235), fract(seed * 7.7));
+	vec3 groove = vec3(0.115, 0.085, 0.055);
 	vec3 col = mix(groove, skin, mix(tub * (0.8 + 0.2 * tub2), 1.0, mantle));
 	col *= 0.88 + 0.24 * vnoise(lpos * 6.0 + seed * 2.0);
 	// a faint darker stripe down the back of the neck, a greyer, darker head
 	col *= 1.0 - 0.12 * smoothstep(0.08, 0.0, abs(lpos.x)) * smoothstep(-0.4, -0.8, lpos.z);
 	col = mix(col, col * vec3(0.82, 0.84, 0.88), smoothstep(-0.55, -0.85, lpos.z));
 	// the mantle collar in the shell mouth: smooth, thick, a little paler and yellower
-	col = mix(col, vec3(0.5, 0.44, 0.34) * (0.88 + 0.2 * fine + 0.1 * tub2), mantle);
-	col = mix(col, vec3(0.55, 0.5, 0.42), sole);
-	col = mix(col, vec3(0.22, 0.205, 0.19) * (0.9 + 0.2 * fine), tent);
-	col *= skin_tint;
+	col = mix(col, vec3(0.38, 0.31, 0.2) * (0.88 + 0.2 * fine + 0.1 * tub2), mantle);
+	col = mix(col, vec3(0.4, 0.34, 0.25), sole);
+	col = mix(col, vec3(0.155, 0.135, 0.115) * (0.9 + 0.2 * fine), tent);
+	col = min(col * skin_tint, vec3(0.8));
 	col = mix(col, vec3(0.03, 0.03, 0.03), eye);
 	ALBEDO = col;
 	NORMAL = bump(VERTEX, NORMAL, h * 0.011 * obj_scale);
 	// slime: wet and shiny, glossier in the grooves where it pools
-	ROUGHNESS = mix(0.24, 0.52, tub * (1.0 - smooth_k * 0.5)) - eye * 0.14;
-	SPECULAR = 0.45;
-	CLEARCOAT = 0.14;
-	CLEARCOAT_ROUGHNESS = 0.25;
+	ROUGHNESS = mix(0.34, 0.6, tub * (1.0 - smooth_k * 0.5)) - eye * 0.2;
+	SPECULAR = 0.33;
+	CLEARCOAT = 0.35;
+	CLEARCOAT_ROUGHNESS = 0.16;
 	// light shines through the thin parts
 	BACKLIGHT = vec3(0.16, 0.13, 0.1) * (0.5 + tent * 0.8);
 	EMISSION = vec3(1.0, 0.85, 0.5) * highlight * 0.2 + vec3(0.32, 0.95, 0.82) * sense * 0.3;

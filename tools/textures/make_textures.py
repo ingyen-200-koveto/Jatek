@@ -182,7 +182,8 @@ def leaf_stamp(size, angle, kind, r, curl=0.6):
     stalk = (along > -0.18) & (along <= 0.02)
     stalk_cov = np.clip((0.012 - np.abs(across)) * size * 1.5, 0, 1) * stalk
     cov = np.maximum(inside, stalk_cov)
-    rel = np.abs(across) / np.maximum(w, 1e-3)
+    # 0 on the midrib, 1 on the margin; along the stalk, where the blade has no width, it stays 1
+    rel = np.clip(np.abs(across) / np.maximum(w, 1e-3), 0.0, 1.0)
     midrib = np.exp(-((across / 0.012) ** 2)) * (along > 0)
     nv = LEAF[kind]["veins"]
     phase = along * nv - np.abs(across) * nv * 1.6

@@ -39,6 +39,8 @@ void vertex() {
 void fragment() {
 	vec3 up = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
 	vec3 n = unit(NORMAL, up);
+	// the side you see is the lit one, whichever way a leaf or twig is turned
+	n = dot(n, VIEW) < 0.0 ? -n : n;
 	float wet = rain_amount;
 	vec3 col = vcol;
 	float a = abs(luv.y);
@@ -52,7 +54,9 @@ void fragment() {
 	col *= mix(1.12, 0.62, smoothstep(0.45, 0.8, b));
 	col *= FRONT_FACING ? 1.0 : 1.18;
 	n = unit(n + unit(TANGENT, vec3(1.0, 0.0, 0.0)) * v * fine * 0.25, n);
-	ALBEDO = col * mix(1.0, 0.78, wet);
+	// a twig is only a pixel or two wide: its edges must not turn so far away that they go black
+	n = unit(n + VIEW * max(0.0, 0.4 - dot(n, VIEW)), VIEW);
+	ALBEDO = col * mix(1.0, 0.58, wet);
 	NORMAL = n;
 	ROUGHNESS = mix(0.8, 0.42, wet) + 0.1 * b;
 	SPECULAR = mix(0.25, 0.45, wet);

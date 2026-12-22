@@ -86,6 +86,7 @@ void fragment() {
 	vec3 n = unit(NORMAL, up);
 	vec3 side = unit(TANGENT, vec3(1.0, 0.0, 0.0));
 	bool blade = half_w > 0.00001;
+	n = !blade && dot(n, VIEW) < 0.0 ? -n : n;
 	float wet = rain_amount;
 	// light is lost between the stems: dark at the soil, open at the tips
 	float open = blade ? smoothstep(-0.01, 0.06, up_h) * mix(0.55, 1.0, hk) : mix(0.55, 1.0, smoothstep(0.0, 0.035, up_h));

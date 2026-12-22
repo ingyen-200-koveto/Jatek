@@ -128,7 +128,7 @@ void fragment() {
 	float eye = distance(wpos, CAMERA_POSITION_WORLD);
 	float away = smoothstep(4.0, 17.0, eye);
 	g.rgb = mix(g.rgb * vec3(0.5, 0.56, 0.42), g.rgb, away);
-	lv.rgb *= litter_tint * (0.85 + 0.3 * n1);
+	lv.rgb *= litter_tint * (0.85 + 0.3 * n1) * mix(1.0, 0.7, rain_amount);
 	md.rgb *= 0.9 + 0.2 * n2;
 	vec2 lat = vec2(-tdir.z, tdir.x);
 	float on = smoothstep(2.1, 1.7, abs(track.x));
@@ -201,6 +201,10 @@ void fragment() {
 	}
 	vec3 nrm = wnorm + bump + vec3(rip.x, 0.0, rip.y) * 0.5;
 	nrm = dot(nrm, nrm) > 1e-12 ? normalize(nrm) : vec3(0.0, 1.0, 0.0);
+	// a slope that would face away from the eye can't be seen: without this the steep sides of twigs
+	// and leaves come out as dotted black lines in the headlamp
+	vec3 toeye = (CAMERA_POSITION_WORLD - wpos) / max(eye, 0.01);
+	nrm = normalize(nrm + toeye * max(0.0, 0.3 - dot(nrm, toeye)) * 1.5);
 	NORMAL = normalize((VIEW_MATRIX * vec4(nrm, 0.0)).xyz);
 	ALBEDO = col;
 	ROUGHNESS = clamp(rough, 0.07, 1.0);

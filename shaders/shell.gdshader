@@ -1,8 +1,9 @@
 shader_type spatial;
-// Helix pomatia shell: pale buff to light brown, four or five broad, washed-out brown spiral bands,
-// coarse irregular growth ridges with paler crests, a worn reddish apex,
-// and a thickened whitish lip. Wet from the rain, so it shines, but the ridges keep it from looking
-// like plastic.
+// Helix pomatia shell: buff to chestnut, up to five broad brown spiral bands (some snails are nearly
+// plain, some dark and boldly striped), coarse irregular growth ridges with paler crests, dark lines
+// where growth stopped for a winter, a worn chalky top, and a thickened whitish lip. A thin film of
+// rain gives one small sharp highlight; the shell under it stays matt, so the lamp does not wash out
+// the colours.
 render_mode cull_disabled;
 
 global uniform vec4 lamp_pos;   // the local headlamp: xyz = where, w = 1 when on
@@ -79,19 +80,19 @@ void fragment() {
 	vec3 col;
 	float rough_k = 1.0;
 	float metal = 0.0;
-	vec3 lip_col = vec3(0.82, 0.72, 0.64);
+	vec3 lip_col = vec3(0.6, 0.49, 0.4);
 	if (kind >= 2) {
 		if (kind == 2) {
 			// albino: creamy white, the bands only a ghost of themselves
-			col = vec3(0.86, 0.82, 0.72) * (0.92 + 0.12 * noise1(u * 95.0 + seed * 5.0));
+			col = vec3(0.74, 0.69, 0.58) * (0.92 + 0.12 * noise1(u * 95.0 + seed * 5.0));
 			col *= 0.9 + 0.1 * smoothstep(0.3, 0.0, abs(vv - 0.25));
 			lip_col = vec3(0.95, 0.9, 0.84);
 		} else if (kind == 3) {
 			// pond snail: thin horn-brown, fine growth lines, darker at the tip
-			col = mix(vec3(0.5, 0.38, 0.22), vec3(0.36, 0.26, 0.15), noise1(u * 60.0 + seed * 3.0));
-			col = mix(col, vec3(0.2, 0.14, 0.09), smoothstep(0.3, 0.0, u));
+			col = mix(vec3(0.3, 0.2, 0.095), vec3(0.19, 0.12, 0.058), noise1(u * 60.0 + seed * 3.0));
+			col = mix(col, vec3(0.1, 0.06, 0.034), smoothstep(0.5, 0.0, u));
 			h *= 0.45;
-			lip_col = vec3(0.45, 0.33, 0.2);
+			lip_col = vec3(0.3, 0.2, 0.11);
 		} else if (kind == 4) {
 			// ramshorn: dark chestnut, glossy, with faint spiral lines
 			col = vec3(0.3, 0.16, 0.08) * (0.85 + 0.25 * noise1(u * 80.0 + seed));
@@ -115,32 +116,43 @@ void fragment() {
 		}
 		col *= 0.95 + 0.08 * ridge;
 	} else if (bands < 0.5) {
-		vec3 buff = vec3(0.6, 0.5, 0.36);
-		vec3 band = vec3(0.4, 0.28, 0.17);
+		float own = hash(seed * 5.3 + 1.0);
+		float own2 = hash(seed * 9.1 + 4.0);
+		vec3 buff = mix(vec3(0.235, 0.14, 0.062), vec3(0.45, 0.325, 0.175), own);
+		vec3 band = mix(vec3(0.075, 0.033, 0.014), vec3(0.15, 0.074, 0.03), own2);
 		float sb = 0.0;
 		for (int i = 0; i < 5; i++) {
-			float c = 0.12 + float(i) * 0.085 + (hash(seed + float(i)) - 0.5) * 0.03;
-			float w = 0.03 + 0.025 * hash(seed * 1.7 + float(i));
-			sb += smoothstep(w, w * 0.25, abs(vv - c)) * (0.3 + 0.45 * hash(seed * 3.1 + float(i)));
+			float c = 0.105 + float(i) * 0.083 + (hash(seed + float(i)) - 0.5) * 0.026;
+			float w = 0.024 + 0.022 * hash(seed * 1.7 + float(i));
+			sb = max(sb, smoothstep(w, w * 0.4, abs(vv - c)) * (0.45 + 0.55 * hash(seed * 3.1 + float(i))));
 		}
+		// on some the two bands above the middle have run together
+		sb = max(sb, step(0.62, hash(seed * 2.3 + 8.0)) * smoothstep(0.078, 0.05, abs(vv - 0.312)) * 0.8);
+		sb *= mix(1.0, 0.4, smoothstep(0.55, 1.0, own));
 		// bands break up along the growth lines, as they do on real shells
-		sb *= 0.55 + 0.6 * noise1(g * 0.15 + vv * 3.0);
-		col = mix(buff, band, clamp(sb, 0.0, 0.85));
-		// darker and lighter axial streaks where growth paused
-		col *= 0.82 + 0.3 * noise1(u * 95.0 + seed * 5.0);
-		// the apex: worn and reddish brown
-		col = mix(col, vec3(0.45, 0.28, 0.17), smoothstep(0.16, 0.0, u) * 0.8);
+		sb *= 0.62 + 0.5 * noise1(g * 0.15 + vv * 3.0);
+		col = mix(buff, band, clamp(sb, 0.0, 0.92));
+		// paler towards the base
+		col = mix(col, buff * 1.25, 0.45 * smoothstep(0.09, 0.0, vv) + 0.45 * smoothstep(0.75, 1.0, vv));
+		// darker and lighter streaks across the whorl, and a dark line where growth stopped for a winter
+		col *= 0.76 + 0.44 * noise1(u * 95.0 + seed * 5.0);
+		float stop = smoothstep(0.72, 0.92, noise1(u * 41.0 + seed * 11.0)) * smoothstep(0.3, 0.6, u);
+		col = mix(col, band * 0.8, stop * 0.55);
+		// the old whorls: the skin has worn off in patches and the chalk shows
+		float worn = smoothstep(0.5, 0.8, noise2(vec2(u * 26.0, vv * 11.0) + seed * 3.0)) * smoothstep(0.85, 0.45, u);
+		col = mix(col, vec3(0.5, 0.42, 0.32), worn * 0.55);
+		col = mix(col, vec3(0.34, 0.18, 0.095), smoothstep(0.16, 0.0, u) * 0.7);
 		// ridge crests paler, troughs darker
-		col *= 0.92 + 0.1 * ridge + 0.2 * coarse;
-		col *= mix(0.9, 1.08, noise2(vec2(u * 40.0, vv * 12.0) + seed));
+		col *= 0.9 + 0.14 * ridge + 0.26 * coarse;
+		col *= mix(0.88, 1.1, noise2(vec2(u * 40.0, vv * 12.0) + seed));
 	} else {
-		vec3 yellow = mix(vec3(0.74, 0.6, 0.2), vec3(0.76, 0.48, 0.38), step(0.6, hash(seed * 7.3)));
+		vec3 yellow = mix(vec3(0.6, 0.42, 0.095), vec3(0.58, 0.3, 0.2), step(0.6, hash(seed * 7.3)));
 		float b = 0.0;
 		for (int i = 0; i < 5; i++) {
 			float c = 0.1 + float(i) * 0.075;
 			b = max(b, smoothstep(0.022, 0.008, abs(vv - c)) * step(0.3, hash(seed + float(i) * 3.7)));
 		}
-		col = mix(yellow * (0.9 + 0.2 * noise1(u * 70.0 + seed)), vec3(0.14, 0.07, 0.04), b);
+		col = mix(yellow * (0.9 + 0.2 * noise1(u * 70.0 + seed)), vec3(0.085, 0.038, 0.02), b);
 		col = mix(col, vec3(0.1, 0.05, 0.03), smoothstep(0.975, 0.995, u));
 		h *= 0.35;   // grove snails are smooth and shiny
 	}
@@ -158,14 +170,14 @@ void fragment() {
 	h *= mix(0.25, 1.0, smoothstep(0.15, 0.6, abs(dot(n, VIEW))));
 	NORMAL = bump(VERTEX, n, h * 0.0062 * obj_scale);
 	ALBEDO = col;
-	ROUGHNESS = (mix(0.55, 0.36, ridge) - lipk * 0.1) * rough_k;
+	ROUGHNESS = (mix(0.66, 0.5, ridge) - lipk * 0.1) * rough_k;
 	METALLIC = metal;
 	if (kind == 5) {
 		BACKLIGHT = col * 0.6;
 	}
-	SPECULAR = 0.5;
-	CLEARCOAT = 0.22;
-	CLEARCOAT_ROUGHNESS = 0.32;
+	SPECULAR = 0.3;
+	CLEARCOAT = 0.25 + 0.3 * rain_amount;
+	CLEARCOAT_ROUGHNESS = 0.15;
 	EMISSION = vec3(1.0, 0.85, 0.5) * highlight * 0.35 + vec3(0.32, 0.95, 0.82) * sense * (0.5 + 0.15 * sin(TIME * 3.0));
 	// a wet shell flashes back at the headlamp: this is how pickers spot them at night
 	vec3 tl = world_pos - lamp_pos.xyz;
@@ -174,9 +186,9 @@ void fragment() {
 	float lit = cone * lamp_pos.w * (FRONT_FACING ? 1.0 : 0.0);
 	// the whole shell brightens from a few metres off; closer in the lamp itself lights it enough,
 	// and the glow on top would bleach the bands out of a shell you are about to pick
-	float reach = smoothstep(2.0, 4.5, dl) * (1.0 - smoothstep(7.0, 13.0, dl));
+	float reach = smoothstep(1.3, 3.6, dl) * (1.0 - smoothstep(8.0, 14.0, dl));
 	float facing = pow(clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-	EMISSION += vec3(1.0, 0.92, 0.75) * col * 1.8 * lit * reach * facing;
+	EMISSION += vec3(1.0, 0.9, 0.72) * (col * 3.4 + 0.012) * lit * reach * facing;
 
 	// Rain beads on the shell. Each bead is a little dome of water, and the lamp sits right next to
 	// the eye, so every bead throws back one hot point of light: the spot on the dome whose normal
