@@ -174,14 +174,19 @@ def main():
         "neck": dict(close(cross[0] + [0, -12.0, 5.0], cross[1], 22.0), bar=(cross[0] + [0, -12.0, 5.0], cross[1])),
         "tool": dict(close(slant[0], slant[1], 13.0, thumb=62.0), bar=slant),
     }
-    P["tongs"] = dict(close(slant[0] + [0, -7.0, 0], slant[1], 20.0, thumb=58.0), bar=(slant[0] + [0, -7.0, 0], slant[1]))
+    # the way you hold a long spoon or barbecue tongs out in front of you: the shaft runs from the
+    # heel of the hand out past the forefinger, which lies along it with the thumb
+    a = math.radians(44)
+    rod = (np.array([1.0, -27.0, -78.0]), np.array([-math.sin(a), 0.02, -math.cos(a)]))
+    P["rod"] = dict(close(rod[0], rod[1], 13.0, thumb=57.0), bar=rod)
+    P["tongs"] = dict(close(rod[0] + [0, -4.0, 0], rod[1], 18.0, thumb=55.0), bar=(rod[0] + [0, -4.0, 0], rod[1]))
     # an open palm that cups a snail a little; fingers ready to take one; a relaxed hand
     P["palm"] = dict(index=[13, 16, 9], middle=[16, 19, 10], ring=[21, 23, 12], little=[27, 27, 14], thumb=[0.10, -0.25, 0.10, 4, 6])
     P["reach"] = dict(index=[34, 30, 16], middle=[38, 36, 20], ring=[46, 48, 26], little=[52, 54, 30], thumb=[0.30, 0.20, 0.10, 16, 18])
     P["pinch"] = dict(index=[52, 44, 24], middle=[54, 50, 28], ring=[58, 66, 38], little=[62, 72, 40], thumb=[0.45, 0.35, 0.10, 24, 26])
     P["rest"] = dict(index=[20, 28, 16], middle=[24, 32, 18], ring=[28, 35, 19], little=[32, 37, 20], thumb=[0.06, 0.02, 0.0, 8, 10])
     lines = ["class_name FpPoses", "extends RefCounted",
-             "## Finger poses for the first-person hands, worked out by tools/blender/hand_pose.py.",
+             "## Finger poses for the gloved hands, worked out by tools/blender/hand_pose.py.",
              "## Rotation vectors (radians) about each joint, in the hand's own rest space.", ""]
     lines.append("const POSES := {")
     for k, p in P.items():

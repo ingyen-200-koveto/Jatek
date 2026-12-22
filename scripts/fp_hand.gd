@@ -1,11 +1,13 @@
 class_name FpHand
 extends Node3D
-## One arm of the first-person view: a hand in a garden glove whose fingers really close (31 bones,
-## poses in fp_poses.gd) and the outfit's sleeve, or the bare forearm under short sleeves.
+## A hand in a garden glove whose fingers really close (31 bones, poses in fp_poses.gd). In the
+## first-person view it comes with the outfit's sleeve, or the bare forearm under short sleeves;
+## the characters wear a lighter copy of the same glove on their own arms (arm_rig.gd).
 ## This node's own space is the hand's: x to the little finger (right hand), y out of the back of
 ## the hand, -z to the fingertips, the wrist at the origin. The left hand is the same, mirrored.
 
 const SCENE := "res://assets/characters/hands.glb"
+const SCENE_LIGHT := "res://assets/characters/hands_light.glb"
 const JOINTS := ["index_1", "index_2", "index_3", "middle_1", "middle_2", "middle_3", "ring_1", "ring_2", "ring_3",
 	"little_1", "little_2", "little_3", "thumb_1", "thumb_2", "thumb_3"]
 const LONG_SLEEVES := {"esokabat": "coat", "pulcsi": "knit"}
@@ -21,13 +23,22 @@ var _arm: Node3D                       # the sleeve or the bare forearm, hinged 
 var _rest := {}                        # bone -> [index, parent's rest turn undone, own rest turn]
 var _now := {}                         # joint -> how far it is turned from its rest (hand space)
 var _goal := {}
+var _pose := ""
 var _fore := Quaternion.IDENTITY       # the forearm's turn at the wrist
-var _dirty := true
+var _moving := false                   # the fingers are on their way to a new pose
+var _dirty := true                     # the wrist's bend has changed
 
 static func make(is_left: bool, look: Dictionary) -> FpHand:
 	var h := FpHand.new()
 	h.left = is_left
-	h._build(look)
+	h._build(look, false)
+	return h
+
+## The glove alone, for a character's arm.
+static func make_light(is_left: bool) -> FpHand:
+	var h := FpHand.new()
+	h.left = is_left
+	h._build({}, true)
 	return h
 
 static func _mat(kind: String, tint: Color) -> ShaderMaterial:
@@ -37,6 +48,8 @@ static func _mat(kind: String, tint: Color) -> ShaderMaterial:
 	# texture, gain, relief, folds, soak, beads
 	var spec: Array = {
 		"glove": ["glove", 1.0, 1.0, false, 0.4, 0.7],
+		# seen from a few steps away they need to stand out a little more
+		"glove_light": ["glove", 1.45, 1.0, false, 0.25, 0.0],
 		"coat": ["sleeve_coat", 4.3, 1.0, true, 0.1, 1.0],
 		"knit": ["sleeve_knit", 5.2, 1.0, true, 0.38, 0.0],
 		"arm": ["sleeve_arm", 4.6, 0.8, true, 0.0, 0.8],
@@ -51,24 +64,24 @@ static func _mat(kind: String, tint: Color) -> ShaderMaterial:
 	m.set_shader_parameter("folds", spec[3])
 	m.set_shader_parameter("soak", spec[4])
 	m.set_shader_parameter("bead_k", spec[5])
-	m.set_shader_parameter("span", Vector2(300, 300) if kind == "glove" else Vector2(300, 480))
+	m.set_shader_parameter("span", Vector2(300, 300) if spec[0] == "glove" else Vector2(300, 480))
 	_mats[key] = m
 	return m
 
-func _build(look: Dictionary) -> void:
+func _build(look: Dictionary, light: bool) -> void:
 	var flip := Node3D.new()
 	if left:
 		flip.transform = Transform3D(Basis(Vector3(-1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, 1)), Vector3.ZERO)
 	add_child(flip)
-	var root := (load(SCENE) as PackedScene).instantiate() as Node3D
+	var root := (load(SCENE_LIGHT if light else SCENE) as PackedScene).instantiate() as Node3D
 	flip.add_child(root)
 	_skel = root.find_children("*", "Skeleton3D", true, false)[0]
-	var sleeve: String = LONG_SLEEVES.get(String(look.top), "arm")
+	var sleeve: String = "" if light else String(LONG_SLEEVES.get(String(look.top), "arm"))
 	for m in root.find_children("*", "MeshInstance3D", true, false):
 		var mi := m as MeshInstance3D
 		var n := String(mi.name)
 		if n == "glove":
-			mi.material_override = _mat("glove", Color.WHITE)
+			mi.material_override = _mat("glove_light" if light else "glove", Color.WHITE)
 		elif n == sleeve:
 			var skin := Color.html(look.skin)
 			skin = skin.lerp(Color.from_hsv(0.0, 0.0, skin.get_luminance()), 0.14).darkened(0.06)
@@ -77,10 +90,11 @@ func _build(look: Dictionary) -> void:
 		else:
 			mi.free()
 			continue
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mi.layers = 4
 		# the fingers move out of the box the mesh was measured in
 		mi.extra_cull_margin = 0.2
+		if not light:
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.layers = 4
 	for i in _skel.get_bone_count():
 		var p := _skel.get_bone_parent(i)
 		var pr := _skel.get_bone_global_rest(p).basis.get_rotation_quaternion() if p >= 0 else Quaternion.IDENTITY
@@ -96,6 +110,10 @@ static func _turn(v: Vector3) -> Quaternion:
 
 ## Moves the fingers towards a pose (see FpPoses). `mix` blends a second pose in by k.
 func pose(n: String, at_once := false, mix := "", k := 0.0) -> void:
+	var key := "%s/%s/%.2f" % [n, mix, k]
+	if key == _pose and not at_once:
+		return
+	_pose = key
 	var a: Dictionary = FpPoses.POSES[n]
 	var b: Dictionary = FpPoses.POSES.get(mix, {})
 	for j in JOINTS:
@@ -105,24 +123,31 @@ func pose(n: String, at_once := false, mix := "", k := 0.0) -> void:
 		_goal[j] = q
 		if at_once:
 			_now[j] = q
+	_moving = not at_once
 	if at_once:
 		_apply()
 
 func _process(dt: float) -> void:
 	if not is_visible_in_tree():
 		return
-	var k := 1.0 - exp(-quick * dt)
-	for j in JOINTS:
-		var n: Quaternion = _now[j]
-		var g: Quaternion = _goal[j]
-		if absf(n.dot(g)) < 0.99999:
-			_now[j] = n.slerp(g, k)
-			_dirty = true
+	if _moving:
+		var k := 1.0 - exp(-quick * dt)
+		_moving = false
+		for j in JOINTS:
+			var n: Quaternion = _now[j]
+			var g: Quaternion = _goal[j]
+			if absf(n.dot(g)) < 0.99999:
+				_now[j] = n.slerp(g, k)
+				_moving = true
+		_bend_fingers()
 	if _dirty:
-		_apply()
+		_bend_wrist()
 
 func _apply() -> void:
-	_dirty = false
+	_bend_fingers()
+	_bend_wrist()
+
+func _bend_fingers() -> void:
 	for j in JOINTS:
 		var d: Quaternion = _now[j]
 		var r: Array = _rest[j]
@@ -130,14 +155,18 @@ func _apply() -> void:
 		# the skin over a joint follows it half way
 		var h: Array = _rest[j + "h"]
 		_skel.set_bone_pose_rotation(h[0], (h[1] as Quaternion) * Quaternion.IDENTITY.slerp(d, 0.5) * (h[2] as Quaternion))
-	# the forearm (and the glove's cuff) turns about the wrist while the hand stays put
+
+## The forearm (and the glove's cuff) turns about the wrist while the hand stays put.
+func _bend_wrist() -> void:
+	_dirty = false
 	var fb := Basis(_fore)
 	var fi: int = _rest["forearm"][0]
 	var hi: int = _rest["hand"][0]
 	var fg := Transform3D(fb, Vector3.ZERO) * _skel.get_bone_global_rest(fi)
 	_skel.set_bone_pose(fi, fg)
 	_skel.set_bone_pose(hi, fg.affine_inverse() * _skel.get_bone_global_rest(hi))
-	_arm.transform = Transform3D(fb, Vector3.ZERO)
+	if _arm:
+		_arm.transform = Transform3D(fb, Vector3.ZERO)
 
 ## Points the forearm at the elbow (global space).
 func aim(elbow: Vector3) -> void:
@@ -150,8 +179,15 @@ func aim(elbow: Vector3) -> void:
 	var a := Vector3.BACK.angle_to(d)
 	if a > MAX_BEND:
 		d = Vector3.BACK.slerp(d, MAX_BEND / a)
-	_fore = Quaternion(Vector3.BACK, d)
-	_dirty = true
+	var q := Quaternion(Vector3.BACK, d)
+	if absf(q.dot(_fore)) < 0.999999:
+		_fore = q
+		_dirty = true
+
+## Bends the wrist now instead of on the next frame.
+func settle() -> void:
+	if _dirty:
+		_bend_wrist()
 
 ## Closes the hand round a bar: `grip` is the middle of the grip, `axis` the bar's direction
 ## (towards the little finger for a handle, towards the working end for a tool), `elbow` where the
@@ -178,3 +214,13 @@ func hold(grip: Vector3, axis: Vector3, elbow: Vector3, bar: String) -> void:
 		org = grip - bs * c * size
 	global_transform = Transform3D(bs.orthonormalized().scaled(Vector3.ONE * size), org)
 	aim(elbow)
+
+## Where a bar lies in the closed hand right now: [point, direction], global.
+func bar(n: String) -> Array:
+	var b: Array = FpPoses.BARS[n]
+	var c: Vector3 = b[0]
+	var d: Vector3 = b[1]
+	if left:
+		c.x = -c.x
+		d.x = -d.x
+	return [global_transform * c, (global_basis * d).normalized()]

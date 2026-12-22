@@ -3,9 +3,11 @@
 #
 #   blender -b --factory-startup --python tools/blender/hand.py -- SHAPE.npz THIN.npz
 #   blender -b --factory-startup --python tools/blender/hand.py -- THIN.npz OUT.glb SLEEVE.npz...
+#   blender -b --factory-startup --python tools/blender/hand.py -- --light THIN.npz OUT.glb
 #
 # The first call writes the thin mesh with its UVs, for hand_paint.py. The second puts the hand,
-# its bones and the sleeves (tools/blender/sleeve.py) into one GLB.
+# its bones and the sleeves (tools/blender/sleeve.py) into one GLB. The third makes the light copy
+# of the glove that the characters wear.
 
 import math
 import os
@@ -21,6 +23,7 @@ import hand_def as H  # noqa: E402
 
 ARGS = sys.argv[sys.argv.index("--") + 1:]
 TRIS = 11000
+LIGHT_TRIS = 2600
 SLEEVE_TRIS = 7500
 SLEEVE_LEN = 0.48          # metres of arm in one texture height (sleeve_paint.py)
 
@@ -157,11 +160,8 @@ def uv_mesh(name, v, tris, uv, normals=None):
     return o
 
 
-def second(thin, out, sleeves):
-    clear()
-    d = np.load(thin)
-    v = d["verts"]
-    o = uv_mesh("glove", v, d["tris"], d["uv"], d["normals"])
+def rig(o, v):
+    """The bones of hand_def.py on mesh o, whose vertices (Godot axes) are v."""
     B = H.bones()
     arm = bpy.data.armatures.new("rig")
     ao = bpy.data.objects.new("rig", arm)
@@ -191,6 +191,41 @@ def second(thin, out, sleeves):
     o.parent = ao
     mod = o.modifiers.new("rig", "ARMATURE")
     mod.object = ao
+
+
+def export(out):
+    bpy.ops.object.select_all(action="SELECT")
+    bpy.ops.export_scene.gltf(filepath=out, export_format="GLB", use_selection=True, export_yup=True, export_materials="PLACEHOLDER",
+                              export_animations=False, export_tangents=True, export_skins=True, export_def_bones=False, export_colors=True)
+    print("wrote", out, os.path.getsize(out) // 1024, "KB")
+
+
+def light(thin, out):
+    """The same glove with far fewer triangles, same UVs and bones."""
+    clear()
+    d = np.load(thin)
+    o = uv_mesh("glove", d["verts"], d["tris"], d["uv"])
+    active(o)
+    # one surface: the corners along the UV seams share their vertices
+    m = o.modifiers.new("d", "DECIMATE")
+    m.ratio = LIGHT_TRIS / len(d["tris"])
+    m.use_collapse_triangulate = True
+    bpy.ops.object.modifier_apply(modifier="d")
+    for p in o.data.polygons:
+        p.use_smooth = True
+    b = co(o.data)
+    rig(o, np.stack([b[:, 0], b[:, 2], -b[:, 1]], axis=1))
+    o.data.materials.append(bpy.data.materials.new("glove"))
+    print("light glove: %d tris" % len(o.data.polygons))
+    export(out)
+
+
+def second(thin, out, sleeves):
+    clear()
+    d = np.load(thin)
+    v = d["verts"]
+    o = uv_mesh("glove", v, d["tris"], d["uv"], d["normals"])
+    rig(o, v)
     mat = bpy.data.materials.new("glove")
     o.data.materials.append(mat)
     for path in sleeves:
@@ -207,13 +242,12 @@ def second(thin, out, sleeves):
             m.ratio = SLEEVE_TRIS / len(s[n + ".t"])
             bpy.ops.object.modifier_apply(modifier="d")
         q.data.materials.append(bpy.data.materials.new(n))
-    bpy.ops.object.select_all(action="SELECT")
-    bpy.ops.export_scene.gltf(filepath=out, export_format="GLB", use_selection=True, export_yup=True, export_materials="PLACEHOLDER",
-                              export_animations=False, export_tangents=True, export_skins=True, export_def_bones=False, export_colors=True)
-    print("wrote", out, os.path.getsize(out) // 1024, "KB")
+    export(out)
 
 
-if len(ARGS) == 2:
+if ARGS[0] == "--light":
+    light(*ARGS[1:])
+elif len(ARGS) == 2:
     first(*ARGS)
 else:
     second(ARGS[0], ARGS[1], ARGS[2:])

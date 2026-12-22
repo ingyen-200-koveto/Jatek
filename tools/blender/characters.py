@@ -91,8 +91,8 @@ BONES = {
     "foot.R": ((-0.115, 0, 0.065), (-0.115, -0.11, 0.03), "shin.R"),
 }
 CHAINS = {
-    "arm.L": ["upper_arm.L", "forearm.L", "hand.L"],
-    "arm.R": ["upper_arm.R", "forearm.R", "hand.R"],
+    "arm.L": ["upper_arm.L", "forearm.L"],
+    "arm.R": ["upper_arm.R", "forearm.R"],
     "leg.L": ["thigh.L", "shin.L", "foot.L"],
     "leg.R": ["thigh.R", "shin.R", "foot.R"],
 }
@@ -341,6 +341,82 @@ def lathe(part, profile, col, rule, tint=True, seg=32, center=(0, 0, 0), flat=1.
     part.add_grid(rows, col, rule, tint)
 
 
+def arm_line(side, s):
+    """The middle of the arm: s = 0 at the shoulder, 1 at the elbow, 2 at the wrist, rounded at the elbow."""
+    sx = 1 if side == "L" else -1
+    sh, el, wr = Vector(BONES["upper_arm." + side][0]), Vector(BONES["forearm." + side][0]), Vector(BONES["hand." + side][0])
+    sh = sh + Vector((-sx * 0.025, 0, 0.006))
+    q = sh.lerp(el, s) if s <= 1.0 else el.lerp(wr, s - 1.0)
+    d = abs(s - 1.0)
+    if d < 0.35:
+        # cut the corner a little
+        a, b = sh.lerp(el, 0.65), el.lerp(wr, 0.35)
+        u = (s - 0.65) / 0.7
+        c = a.lerp(el, u).lerp(el.lerp(b, u), u)
+        q = q.lerp(c, 1.0 - (d / 0.35) ** 2)
+    return q
+
+
+def limb(p, side, s0, s1, shape, col, tint=True, rows=26, seg=18, rule=None, caps=(True, True)):
+    """A sleeve or a bare arm. shape(s, a) = radius at s along the arm (see arm_line), a round it:
+    0 = outer side, pi/2 = front (the inside of the elbow), pi = towards the body."""
+    sx = 1 if side == "L" else -1
+    grid = []
+    for j in range(rows + 1):
+        s = s0 + (s1 - s0) * j / rows
+        c = arm_line(side, s)
+        t = (arm_line(side, min(2.0, s + 0.03)) - arm_line(side, max(0.0, s - 0.03))).normalized()
+        out = Vector((sx, 0, 0))
+        out = (out - t * out.dot(t)).normalized()
+        fr = Vector((0, -1, 0))
+        fr = (fr - t * fr.dot(t) - out * fr.dot(out)).normalized()
+        row = []
+        for i in range(seg + 1):
+            a = TAU * i / seg
+            row.append(c + (out * math.cos(a) + fr * math.sin(a)) * shape(s, a))
+        grid.append(row)
+    base = len(p.v)
+    uvs = [[(i / seg * 1.4, (s0 + (s1 - s0) * j / rows) * 0.18) for i in range(seg + 1)] for j in range(rows + 1)]
+    # which way round the rows run depends on the side
+    p.add_grid(grid, col, rule or "arm." + side, tint, uvs=uvs, flip=sx > 0)
+    nc = seg + 1
+    c0 = col(grid[0][0]) if callable(col) else col
+    if caps[0]:
+        p.add_tri_fan(arm_line(side, s0), [base + i for i in range(nc)], rule or "arm." + side, c0, tint, flip=sx > 0)
+    if caps[1]:
+        p.add_tri_fan(arm_line(side, s1), [base + rows * nc + i for i in range(nc)], rule or "arm." + side, c0, tint, flip=sx < 0)
+
+
+def key(s, pts):
+    """Smooth interpolation through (s, value) pairs."""
+    if s <= pts[0][0]:
+        return pts[0][1]
+    for (a, va), (b, vb) in zip(pts, pts[1:]):
+        if s <= b:
+            u = (s - a) / (b - a)
+            u = u * u * (3 - 2 * u)
+            return va + (vb - va) * u
+    return pts[-1][1]
+
+
+def bare_arm(s, a):
+    r = key(s, ((0.0, 0.046), (0.45, 0.044), (0.95, 0.0365), (1.28, 0.0375), (1.62, 0.028), (1.8, 0.0215), (2.0, 0.017)))
+    # the elbow's bony point at the back
+    r += 0.003 * max(0.0, -math.sin(a)) ** 3 * math.exp(-((s - 1.0) / 0.1) ** 2)
+    return r
+
+
+def creases(s, a, k=1.0, seed=0.0):
+    """Cloth gathered on the inside of the elbow and pulled smooth over its point."""
+    front = max(0.0, math.sin(a + 0.2 * math.sin(seed)))
+    w = math.exp(-((s - 1.0) / 0.2) ** 2)
+    pinch = -0.006 * front * math.exp(-((s - 1.0) / 0.045) ** 2)
+    folds = 0.0042 * front ** 0.7 * w * math.cos((s - 1.0) * 40.0)
+    # long slack folds winding round the sleeve
+    slack = 0.0022 * math.sin(s * 9.0 + 2.0 * a + seed) + 0.0014 * math.sin(s * 17.0 - 3.0 * a + seed * 2.0)
+    return k * (pinch + folds + slack * min(1.0, s / 0.4))
+
+
 # --- colours (linear, the game multiplies tinted ones by the chosen colour) -------------
 WHITE = (1, 1, 1)
 EYE_WHITE = (0.92, 0.9, 0.86)
@@ -388,15 +464,9 @@ def build_body():
         z = 1.0
         r = body_r(z)
         ellipsoid(p, (sx * (r - 0.005), 0.015, z), (0.03, 0.045, 0.055), WHITE, "head", seg=12, rings=8)
-    # arms and mitten hands
+    # arms, down to the wrist: the game puts gloved hands on them (hand.py --light)
     for side, sx in (("L", 1), ("R", -1)):
-        sh, el, wr = Vector(BONES["upper_arm." + side][0]), Vector(BONES["forearm." + side][0]), Vector(BONES["hand." + side][0])
-        pts = [sh + Vector((-sx * 0.03, 0, 0.0)), sh.lerp(el, 0.5), el, el.lerp(wr, 0.5), wr]
-        tube(p, pts, 0.046, 0.038, WHITE, "arm." + side, seg=12)
-        hc = wr + Vector((sx * 0.005, -0.012, -0.045))
-        ellipsoid(p, hc, (0.04, 0.032, 0.058), WHITE, "hand." + side, seg=12, rings=8)
-        ellipsoid(p, hc + Vector((-sx * 0.028, -0.02, 0.018)), (0.014, 0.014, 0.032), WHITE, "hand." + side, seg=8, rings=6,
-                  rot=Euler((0.4, 0, sx * 0.6)).to_matrix())
+        limb(p, side, 0.0, 2.0, bare_arm, WHITE, rows=22)
         # legs
         hip, knee, ank = Vector(BONES["thigh." + side][0]), Vector(BONES["shin." + side][0]), Vector(BONES["foot." + side][0])
         tube(p, [hip + Vector((0, 0, 0.04)), hip, hip.lerp(knee, 0.5), knee, knee.lerp(ank, 0.5), ank], 0.056, 0.046, WHITE, "leg." + side, seg=12)
@@ -843,15 +913,50 @@ def build_hats():
 
 
 # --- clothes ------------------------------------------------------------------------------
-def sleeve(p, side, length, r0, r1, col=WHITE, tint=True):
+def coat_sleeve(p, side):
+    """A raincoat's wide sleeve: soft folds, a strap with a press stud over the wrist, a turned hem."""
     sx = 1 if side == "L" else -1
-    sh, el, wr = Vector(BONES["upper_arm." + side][0]), Vector(BONES["forearm." + side][0]), Vector(BONES["hand." + side][0])
-    pts = [sh + Vector((-sx * 0.02, 0, 0.012)), sh.lerp(el, 0.5), el]
-    if length > 1.0:
-        pts += [el.lerp(wr, 0.5), el.lerp(wr, min(1.0, length - 1.0))]
-    else:
-        pts = [sh + Vector((-sx * 0.02, 0, 0.012)), sh.lerp(el, length * 0.5), sh.lerp(el, length)]
-    tube(p, pts, r0, r1, col, "arm." + side, tint=tint, seg=12)
+    sd = 1.3 if side == "L" else 4.1
+
+    def r(s, a):
+        q = key(s, ((0.0, 0.066), (0.5, 0.0625), (1.0, 0.0555), (1.45, 0.052), (1.72, 0.0485), (1.82, 0.0495)))
+        q += creases(s, a, 1.0, sd)
+        # gathered under the strap, the hem flares a little and has a thick edge
+        q -= 0.0035 * math.exp(-((s - 1.64) / 0.045) ** 2)
+        return q + 0.0022 * math.exp(-((s - 1.8) / 0.03) ** 2)
+    limb(p, side, 0.0, 1.82, r, WHITE, rows=40, seg=20)
+
+    def strap(s, a):
+        return key(1.64, ((0.0, 0.066), (0.5, 0.0625), (1.0, 0.0555), (1.45, 0.052), (1.72, 0.0485), (1.82, 0.0495))) - 0.0005 \
+            + creases(s, a, 1.0, sd) * 0.4
+    limb(p, side, 1.585, 1.695, strap, (0.82, 0.82, 0.82), rows=2, seg=20)
+    q = arm_line(side, 1.64) + Vector((sx * 0.049, -0.012, 0.004))
+    ellipsoid(p, q, (0.004, 0.007, 0.007), DARK, "forearm." + side, tint=False, seg=8, rings=5)
+
+
+def knit_sleeve(p, side):
+    """A hoodie's sleeve: baggy above a ribbed cuff that hugs the wrist."""
+    sd = 0.4 if side == "L" else 2.9
+
+    def r(s, a):
+        q = key(s, ((0.0, 0.064), (0.5, 0.06), (1.0, 0.0555), (1.4, 0.0535), (1.6, 0.051), (1.68, 0.0385), (1.84, 0.037)))
+        q += creases(s, a, 1.25 if s < 1.6 else 0.15, sd)
+        # it sags in rolls over the cuff
+        return q + 0.0032 * math.exp(-((s - 1.5) / 0.05) ** 2) - 0.0025 * math.exp(-((s - 1.42) / 0.03) ** 2)
+    limb(p, side, 0.0, 1.84, r, WHITE, rows=42, seg=20)
+
+
+def short_sleeve(p, side, s1, r0, r1, col=WHITE, tint=True, rolled=False):
+    sd = 0.9 if side == "L" else 3.6
+
+    def r(s, a):
+        q = r0 + (r1 - r0) * s / s1 + creases(s, a, 0.7, sd)
+        if rolled:
+            # turned up twice: a thick band at the end
+            q += 0.007 * min(1.0, max(0.0, (s - (s1 - 0.24)) / 0.03))
+            q -= 0.0025 * math.exp(-((s - (s1 - 0.11)) / 0.015) ** 2)
+        return q + 0.0012 * math.exp(-((s - s1) / 0.03) ** 2)
+    limb(p, side, 0.0, s1, r, col, tint=tint, rows=26 if rolled else 14, seg=18)
 
 
 def build_tops():
@@ -864,11 +969,35 @@ def build_tops():
     shell(p, 0.42, 0, 0.013, WHITE, "body", seg=44, rings=12, z_hi_fn=hi)
     # raincoat
     p = new("top_esokabat")
-    shell(p, 0.25, 0.86, 0.024, WHITE, "body", seg=44, rings=16, flare=0.05)
+    rows = []
+    uvs = []
+    hem = 0.305
+    for j in range(23):
+        k = j / 22
+        z = 0.86 + (hem - 0.86) * k
+        row = []
+        urow = []
+        for i in range(49):
+            a = TAU * i / 48
+            r = body_r(max(z, 0.405)) + 0.024
+            if z < 0.45:
+                # below the belly it hangs free, in soft folds round the thighs
+                u = (0.45 - z) / (0.45 - hem)
+                r += u * u * 0.007 + u * (0.0055 * math.sin(a * 7.0 + 0.6) + 0.003 * math.sin(a * 11.0 + 2.0))
+            if j == 22:
+                r -= 0.004            # the hem is turned in
+            row.append(Vector((math.sin(a) * r, -math.cos(a) * r * FLAT, z)))
+            urow.append((i / 48 * 4.0, z * 4.0))
+        rows.append(row)
+        uvs.append(urow)
+    p.add_grid(rows, WHITE, "body", uvs=uvs, flip=True)
+    # what you see looking up under it
+    under = [[Vector((q.x * f, q.y * f, hem + h)) for q in rows[-1]] for f, h in ((1.0, 0.0), (0.985, 0.03), (0.5, 0.06), (0.02, 0.06))]
+    p.add_grid(under, (0.32, 0.32, 0.32), "hips", flip=True)
     torus(p, (0, 0.04, 0.855), 0.17, 0.035, WHITE, "head", seg=20, sides=8, rot=Matrix.Rotation(-0.2, 3, 'X'),
           arc=math.pi * 1.3, a0=-0.15 * math.pi)
     for side in ("L", "R"):
-        sleeve(p, side, 1.9, 0.064, 0.056)
+        coat_sleeve(p, side)
     for k in range(4):
         z = 0.78 - k * 0.12
         ellipsoid(p, (0, front_y(z, 0, 0.03) - 0.004, z), (0.013, 0.006, 0.013), DARK, "body", tint=False, seg=8, rings=5)
@@ -878,7 +1007,7 @@ def build_tops():
     torus(p, (0, 0.06, 0.83), 0.15, 0.045, WHITE, "head", seg=20, sides=8, rot=Matrix.Rotation(-0.35, 3, 'X'),
           arc=math.pi * 1.2, a0=-0.1 * math.pi)
     for side in ("L", "R"):
-        sleeve(p, side, 1.92, 0.062, 0.054)
+        knit_sleeve(p, side)
     for sx in (1, -1):
         x = sx * 0.05
         top = Vector((x, front_y(0.8, x, 0.02) - 0.006, 0.8))
@@ -896,7 +1025,7 @@ def build_tops():
             pts.append(surf(0.84 - 0.02 * t, a, 0.03))
         tube(p, pts, 0.022, 0.018, WHITE, "spine", seg=8)
     for side in ("L", "R"):
-        sleeve(p, side, 0.95, 0.06, 0.058)
+        short_sleeve(p, side, 0.92, 0.061, 0.0545, rolled=True)
     for k in range(5):
         z = 0.8 - k * 0.09
         ellipsoid(p, (0, front_y(z, 0, 0.02) - 0.003, z), (0.009, 0.004, 0.009), (0.9, 0.88, 0.8), "body", tint=False, seg=8, rings=5)
@@ -904,7 +1033,7 @@ def build_tops():
     p = new("top_melleny")
     shell(p, 0.4, 0.82, 0.012, (0.85, 0.85, 0.83), "body", tint=False, seg=44, rings=12)
     for side in ("L", "R"):
-        sleeve(p, side, 0.6, 0.058, 0.056, col=(0.85, 0.85, 0.83), tint=False)
+        short_sleeve(p, side, 0.6, 0.059, 0.056, col=(0.85, 0.85, 0.83), tint=False)
     def vhi(a):
         return 0.8 - 0.14 * abs(math.sin(a)) ** 1.5
     shell(p, 0.42, 0, 0.026, WHITE, "body", seg=40, rings=10, z_hi_fn=vhi, ang_range=(0.25, TAU - 0.25))
@@ -956,7 +1085,7 @@ def build_feet():
             foot_c = Vector((ank.x, -0.04, 0.04))
             if name == "feet_gumicsizma":
                 tube(p, [Vector((ank.x, 0.0, 0.035)), Vector((ank.x, 0, 0.12)), Vector((ank.x, 0, 0.24))], 0.074, 0.08, WHITE, "leg." + side, seg=14)
-                torus(p, (ank.x, 0, 0.24), 0.08, 0.008, WHITE, "shin." + side, seg=16, sides=6)
+                torus(p, (ank.x, 0, 0.24), 0.08, 0.008, WHITE, "leg." + side, seg=16, sides=6)
                 ellipsoid(p, foot_c, (0.074, 0.12, 0.048), WHITE, "foot." + side, seg=16, rings=10)
                 superquad(p, foot_c + Vector((0, 0, -0.028)), (0.076, 0.122, 0.016), SOLE, "foot." + side, tint=False, e=0.5)
             elif name == "feet_szandal":

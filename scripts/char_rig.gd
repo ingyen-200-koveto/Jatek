@@ -1,8 +1,8 @@
 class_name CharRig
 extends Node3D
 ## A player character built from the Blender export: shows the chosen parts, colours them,
-## blinks, looks around, moves its mouth when the player talks, plays animations and carries
-## a headlamp and the bucket.
+## blinks, looks around, moves its mouth when the player talks, plays animations, wears a headlamp
+## and holds the container and the tool in gloved hands (arm_rig.gd).
 
 const GLB := "res://assets/characters/csigasz.glb"
 const LOOPS := ["idle", "walk", "run", "crouch", "crouch_walk", "inspect", "inspect_walk"]
@@ -48,9 +48,13 @@ var anim: AnimationPlayer
 var meshes := {}             # name -> MeshInstance3D
 var lamp: SpotLight3D
 var lamp_on := false
-var bucket_slot: Node3D
+var arms: ArmRig               # what the hands do
+var container: Node3D          # what they carry (none in hand when pulling a handcart)
+var tool: Node3D
+var fill_k := 0.0
+var _shells: Array = []
+var _gear := Vector2i(-1, 0)
 var head_slot: Node3D
-var hand_r_slot: Node3D
 var back_slot: Node3D          # on the spine, turned so +Z is the picker's back; origin at the spine bone
 var carry_back := false         # a basket on the back: straps on, the backpack accessory off
 var _straps: MeshInstance3D
@@ -160,9 +164,10 @@ func build() -> void:
 			_eye_rest.append(skeleton.get_bone_rest(bi).basis.get_rotation_quaternion())
 	_blink_t = randf_range(0.5, 4.0)
 	_gaze_t = randf_range(0.3, 2.0)
+	arms = ArmRig.new()
+	skeleton.add_child(arms)
+	arms.setup(self)
 	head_slot = _attach("head")
-	hand_r_slot = _attach("hand.R")
-	bucket_slot = _attach("hand.L")
 	back_slot = _attach("spine")
 	back_slot.rotation.y = PI
 	# headlamp beam from the lens, pointing where the face points
@@ -315,6 +320,78 @@ func set_look(l: Dictionary) -> void:
 		mi.set_instance_shader_parameter("pattern", pattern)
 	_apply_lid()
 
+## Puts a container (index in Gear.CONTAINERS, -1 = none) and a picking tool (0 = bare hands) in
+## this character's hands. The handcart is not one of them: main.gd keeps it and sets `arms.pull`.
+func equip(ct: int, tt: int) -> void:
+	if _gear == Vector2i(ct, tt):
+		return
+	var was := _gear
+	_gear = Vector2i(ct, tt)
+	if ct != was.x:
+		if container:
+			container.queue_free()
+		container = null
+		arms.cont = null
+		arms.reset()
+		_shells = []
+		var kind := String(Gear.CONTAINERS[ct].kind) if ct >= 0 else ""
+		if kind == "hand" or kind == "sack":
+			container = Gear.container_model(ct)
+			var id := String(Gear.CONTAINERS[ct].id)
+			arms.cont_scale = {"kosar": 0.62, "zsak": 0.68}.get(id, 0.67)
+			arms.cont_out = 0.135 if id == "kosar" else 0.115
+			arms.cont_bar = {"vodor": "wire", "zsak": "neck"}.get(id, "wood")
+			container.top_level = true
+			add_child(container)
+			arms.cont = container
+		elif kind == "back":
+			# on the spine, its near side upright against the back, held by two straps
+			container = Gear.container_model(ct)
+			container.scale = Vector3.ONE * 0.95
+			container.position = Vector3(0, -0.14, 0.324)
+			container.rotation.x = 0.159
+			back_slot.add_child(container)
+		set_carry_back(kind == "back")
+		if container:
+			_shells = Gear.add_shells(container, 10, 17)
+			Gear.no_shadows(container)
+			set_fill(fill_k)
+	if tt != was.y:
+		if tool:
+			tool.queue_free()
+		tool = null
+		arms.tool = null
+		if tt > 0:
+			tool = Gear.tool_model(tt)
+			tool.top_level = true
+			tool.scale = Vector3.ONE * 1.12
+			add_child(tool)
+			Gear.no_shadows(tool)
+			arms.tool = tool
+			arms.tool_bar = "tongs" if String(Gear.TOOLS[tt].id) == "csipesz" else "tool"
+			arms.tool_len = (tool.get_meta("tip") as Vector3).length()
+			arms.tool_sweeps = float(Gear.TOOLS[tt].sweep) > 0.0
+
+## How full the container in hand or on the back is, 0..1.
+func set_fill(k: float) -> void:
+	fill_k = clampf(k, 0.0, 1.0)
+	arms.cont_full = fill_k
+	if container:
+		Gear.set_fill(container, fill_k, 0 if fill_k < 0.01 else clampi(int(ceil(fill_k * _shells.size())), 1, _shells.size()), _shells)
+
+## Holds a picked snail up to look at it, or stops doing so.
+func show_snail(on: bool) -> void:
+	arms.showing = on
+	if on and arms.snail == null:
+		var s := Snail.make_model(34.0, Snail.Species.ROMAN, randf() * 40.0)
+		s.top_level = true
+		add_child(s)
+		Gear.no_shadows(s)
+		var b := s.get_node("Body") as GeometryInstance3D
+		b.set_instance_shader_parameter("retract", 0.72)
+		b.set_instance_shader_parameter("crawl", 0.0)
+		arms.snail = s
+
 ## Leather straps for a basket worn on the back, and the backpack accessory out of the way.
 func set_carry_back(on: bool) -> void:
 	carry_back = on
@@ -392,6 +469,9 @@ func set_first_person(on: bool) -> void:
 	for n in meshes:
 		var mi: MeshInstance3D = meshes[n]
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if on else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	for h in arms.hands:
+		for m in (h as Node).find_children("*", "GeometryInstance3D", true, false):
+			(m as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if on else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	tag.visible = tag.text != "" and not on
 
 func play(n: String, blend := 0.2, speed := 1.0) -> void:
@@ -404,6 +484,7 @@ func play(n: String, blend := 0.2, speed := 1.0) -> void:
 		return
 	_anim = n
 	_oneshot = not (n in LOOPS)
+	arms.set_action(n)
 	anim.play(n, blend)
 	anim.speed_scale = speed
 
