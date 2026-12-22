@@ -571,8 +571,9 @@ def tris(ob):
     return sum(len(p.vertices) - 2 for p in ob.data.polygons)
 
 
-def bake_ao(group, strength=0.8, samples=48, dist=0.12, floor=0.3):
-    """Darkens the vertex colours in the hollows of a group of objects that belong together."""
+def bake_ao(group, strength=0.8, samples=48, dist=0.12, floor=0.3, others=()):
+    """Darkens the vertex colours in the hollows of a group of objects that belong together; others
+    only cast their shade on them."""
     sc = bpy.context.scene
     sc.render.engine = 'CYCLES'
     sc.cycles.device = 'CPU'
@@ -583,7 +584,7 @@ def bake_ao(group, strength=0.8, samples=48, dist=0.12, floor=0.3):
     sc.world.light_settings.distance = dist
     hidden = [(o, o.hide_render) for o in bpy.data.objects]
     for o in bpy.data.objects:
-        o.hide_render = o not in group
+        o.hide_render = o not in group and o not in others
     for ob in group:
         me = ob.data
         ao = me.color_attributes.new(name="AO", type='FLOAT_COLOR', domain='POINT')

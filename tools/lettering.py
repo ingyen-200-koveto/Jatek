@@ -241,3 +241,4 @@ if __name__ == "__main__":
     pen_sheet()
     sign("tabla_csigabazis.png", "CSIGABÁZIS", (1472, 272), (134, 38, 26), (52, 40, 30), 136, 5, snails=[(0.058, 0.56, 0.205, False), (0.942, 0.56, 0.205, True)], seam=0.5)
     sign("tabla_muhely.png", "MŰHELY", (576, 128), (226, 212, 172), None, 70, 9, down=0.055)
+    sign("tabla_bolt.png", "VEGYESBOLT", (1376, 128), (232, 214, 168), (24, 34, 28), 92, 14, down=0.05)

@@ -64,6 +64,10 @@ const ROOM := "res://assets/props/caravan_in.glb"  # and what is in it (rooms.py
 const TANKS := "res://assets/props/tanks.glb"      # the terrariums and the aquarium (tanks.py)
 const GARDEN := "res://assets/props/garden.glb"    # what grows and stands in the garden (garden.py)
 const YARD := "res://assets/props/yard.glb"        # the map board and the yard's furniture (yard.py)
+const FALU := "res://assets/props/falu.glb"        # the village: houses, shop, lamp posts (falu.py)
+const HID := "res://assets/props/hid.glb"          # the stone bridge and the ruin (hid.py)
+const TEMPLOM := "res://assets/props/templom.glb"  # the church (templom.py)
+const MEZO := "res://assets/props/mezo.glb"        # out in the fields, the marsh and the wood (mezo.py)
 const OUT_THERE := ["feszer_kint", "cegtabla", "ladak", "farakas", "tonk", "talicska",     # parts of these two the rain gets to
 	"haz", "ajto", "csapo", "csipke", "alvaz", "parkany", "teto", "kakas_allo", "kakas", "lepcso", "labtorlo", "felirat",
 	"agyas", "salata_a", "salata_b", "salata_c", "hordo", "hordo_cso", "komposzt", "uveghaz", "uveghaz_ajto", "telek",
@@ -125,6 +129,9 @@ const MATS := {
 	"vaszon": ["twill", "twill", 0.33, 14.0, 1.0, 0.0, 0.8],
 	"moha": ["moss", "moss", 0.09, 6.0, 1.0, 0.0, 1.0],
 	"fold": ["mud", "mud", 0.085, 2.6, 1.3, 0.0, 1.2],
+	"vakolat": ["vakolat", "vakolat", 0.715, 0.5, 1.0, 0.0, 1.0, Color(0.50, 0.43, 0.34), 0.0, 0.96, 0.42],      # lime on mud brick
+	"ko": ["ko", "ko", 0.49, 1.0, 1.0, 0.0, 1.0],
+	"cserep": ["cserep", "cserep", 0.508, 0.83, 1.0, 0.0, 0.9],
 }
 
 ## dry = under a roof: rain never wets it.
@@ -134,6 +141,11 @@ static func mat(n: String, dry := false) -> Material:
 		return _mats[key]
 	var out: Material
 	match n:
+		"ablak":
+			# lit or dark: each window's own `lit`
+			var m := ShaderMaterial.new()
+			m.shader = load("res://shaders/ablak.gdshader")
+			out = m
 		"enamel":
 			var m := StandardMaterial3D.new()
 			m.albedo_texture = load("res://assets/textures/gear_enamel_col.png")
@@ -143,10 +155,10 @@ static func mat(n: String, dry := false) -> Material:
 			m.normal_texture = load("res://assets/textures/gear_enamel_nrm.png")
 			m.vertex_color_use_as_albedo = true
 			out = m
-		"festes", "csigahaz":
+		"festes", "csigahaz", "tabla_bolt":
 			# the hand-painted snails on the wagon, and its number plate; the caravan's name
 			var m := StandardMaterial3D.new()
-			m.albedo_texture = load("res://assets/textures/gear_festes.png" if n == "festes" else "res://assets/textures/tabla_csigahaz.png")
+			m.albedo_texture = load("res://assets/textures/%s.png" % {"festes": "gear_festes", "csigahaz": "tabla_csigahaz"}.get(n, n))
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 			m.alpha_scissor_threshold = 0.45
 			m.roughness = 0.6

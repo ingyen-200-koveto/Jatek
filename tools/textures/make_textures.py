@@ -896,7 +896,143 @@ def make_rubber(n=256):
     save("rubber", alb, 0.85 + 0.1 * a, a, strength=1.5)
 
 
+def cracks(n, count, seed, width=1.1, share=0.45):
+    """Hairline cracks: cell edges bent out of true, only some of them really open."""
+    f1, f2, _ = worley(n, count, seed, jitter=warp(n, n * 0.035, seed + 5, 2.2))
+    gone = smooth(share, share + 0.10, fbm(n, 2.4, seed + 9))
+    return np.clip(1 - (f2 - f1) / width, 0, 1) * (1 - gone)
+
+
+def bend(a, amp, seed, beta=2.4):
+    """The same picture with its straight lines gone wavy."""
+    n = a.shape[0]
+    yy, xx = np.mgrid[0:n, 0:n].astype(np.float64)
+    j = warp(n, amp, seed, beta).reshape(n, n, 2)
+    return ndimage.map_coordinates(a, [yy + j[..., 1], xx + j[..., 0]], order=1, mode="grid-wrap")
+
+
+def make_vakolat(n=1024):
+    """Limewashed mud plaster, 2 m wide: trowelled by hand, gone over with the lime brush every spring."""
+    wave = fbm(n, 3.0, 301, hi=9)
+    a = bend(fbm(n, 1.9, 302, lo=2, sx=0.7, sy=3.6), 95, 402)    # sweeps of the brush, two ways
+    b = bend(fbm(n, 1.9, 303, lo=2, sx=3.6, sy=0.7), 95, 403)
+    k = smooth(0.30, 0.70, fbm(n, 2.6, 304, hi=16))
+    brush = a * (1 - k) + b * k
+    grain = fbm(n, 0.7, 305, lo=60)
+    pits = smooth(0.80, 0.90, fbm(n, 0.9, 306, lo=40, hi=190)) * smooth(0.45, 0.7, fbm(n, 2.2, 307))
+    cr = np.maximum(cracks(n, 34, 308), 0.7 * cracks(n, 190, 318, 0.9, 0.30))
+    h = 0.60 * wave + 0.20 * brush + 0.10 * grain - 0.22 * pits - 0.24 * cr
+    # older coats show through a little yellower and greyer
+    old = smooth(0.35, 0.75, fbm(n, 2.2, 309))
+    damp = smooth(0.55, 0.9, fbm(n, 2.6, 310))
+    alb = mixc(col(0.80, 0.79, 0.76), col(0.72, 0.68, 0.59), 0.55 * old)
+    alb = mixc(alb, col(0.60, 0.59, 0.55), 0.30 * damp)
+    alb = alb * (0.90 + 0.10 * brush + 0.06 * (grain - 0.5))[..., None]
+    alb = alb * (1 - 0.45 * pits - 0.60 * cr)[..., None]
+    print("vakolat linear mean", alb.mean((0, 1)))
+    save("vakolat", alb, 0.93 - 0.05 * brush, h, strength=26.0, steepest=0.8)
+
+
+def make_ko(n=1024):
+    """The face of a hewn stone, 1 m wide: grey, the stone's own colour comes from the model."""
+    lumps = fbm(n, 2.4, 321, lo=2, hi=60)
+    grit = fbm(n, 1.0, 322, lo=30)
+    beds = fbm(n, 1.8, 323, lo=2, sx=0.4, sy=3.2)               # the layers it was laid down in
+    pits = smooth(0.70, 0.86, fbm(n, 1.1, 324, lo=18, hi=110))
+    # strokes of the pick, in patches that lean one way or the other
+    yy, xx = np.mgrid[0:n, 0:n].astype(np.float64)
+    strokes = np.zeros((n, n))
+    for i, (u, v) in enumerate(((11, 27), (-13, 25), (29, 8))):
+        ph = 2 * np.pi * (u * xx + v * yy) / n + 5.0 * (fbm(n, 2.2, 330 + i) - 0.5) * 2
+        m = smooth(0.52, 0.66, fbm(n, 2.4, 340 + i, hi=22)) * smooth(0.35, 0.6, fbm(n, 1.2, 350 + i, lo=9, hi=60))
+        strokes = np.maximum(strokes, m * np.clip(np.sin(ph), 0, 1) ** 2)
+    cr = cracks(n, 26, 326, 1.3, 0.55)
+    h = 0.55 * lumps + 0.16 * beds + 0.12 * grit - 0.28 * pits - 0.13 * strokes - 0.25 * cr
+    v = 0.50 + 0.22 * (lumps - 0.5) + 0.16 * (beds - 0.5) + 0.16 * (grit - 0.5) - 0.16 * pits - 0.07 * strokes - 0.22 * cr
+    warm = fbm(n, 2.4, 327)[..., None]
+    alb = v[..., None] * mixc(col(1.04, 1.0, 0.93), col(0.95, 1.0, 1.05), warm[..., 0])
+    print("ko linear mean", alb.mean((0, 1)))
+    save("ko", np.clip(alb, 0.02, 1), 0.90 - 0.08 * lumps, h, strength=34.0, steepest=1.0)
+
+
+def make_cserep(n=1024):
+    """Old roof clay, 1.2 m wide: sandy, streaked by the rain, with rosettes of lichen. Grey-white,
+    the clay's red comes from the model; the lichen keeps its own colour by being paler than it."""
+    r = np.random.default_rng(361)
+    sand = fbm(n, 0.8, 362, lo=50)
+    lumps = fbm(n, 2.0, 363, lo=3)
+    streak = fbm(n, 1.9, 364, lo=2, sx=4.0, sy=0.5)
+    v = 0.52 + 0.20 * (lumps - 0.5) + 0.14 * (sand - 0.5) - 0.20 * smooth(0.55, 0.85, streak)
+    alb = np.repeat(v[..., None], 3, 2)
+    h = 0.4 * lumps + 0.3 * sand
+    yy, xx = np.mgrid[0:n, 0:n].astype(np.float64)
+    wob = fbm(n, 1.6, 366, lo=6)
+    rag = fbm(n, 1.0, 367, lo=30)
+    lich = np.zeros((n, n))
+    tone = np.zeros((n, n))
+    for i in range(150):
+        cx, cy = r.uniform(0, n, 2)
+        rad = 5 + 34 * r.random() ** 3.2
+        dx = (xx - cx + n / 2) % n - n / 2
+        dy = (yy - cy + n / 2) % n - n / 2
+        q = np.hypot(dx, dy) / rad + (wob - 0.5) * 0.9 + (rag - 0.5) * 0.7
+        k = smooth(1.0, 0.82, q) * (0.55 + 0.45 * smooth(0.25, 0.9, q))
+        new = k > lich
+        lich[new] = k[new]
+        tone[new] = r.random()
+    lich *= smooth(0.42, 0.62, fbm(n, 2.4, 368))
+    pale = mixc(col(0.95, 1.12, 0.98), col(1.10, 0.98, 0.42), smooth(0.62, 0.7, tone))
+    alb = mixc(alb, pale * (0.62 + 0.25 * rag)[..., None], 0.85 * lich)
+    h = h + 0.35 * lich * (0.6 + 0.4 * rag)
+    print("cserep linear mean", alb.mean((0, 1)))
+    save("cserep", np.clip(alb, 0.02, 1), 0.90 + 0.06 * lich - 0.05 * lumps, h, strength=16.0, steepest=0.8)
+
+
+def make_szalma(n=1024):
+    """Hay and thatch, 0.8 m wide: thousands of stalks lying over each other, most of them downhill (v)."""
+    from PIL import Image as Im, ImageDraw
+    r = np.random.default_rng(371)
+    big = 2 * n
+    H = Im.new("F", (big, big), 0.0)
+    T = Im.new("F", (big, big), 0.5)
+    dh, dt = ImageDraw.Draw(H), ImageDraw.Draw(T)
+    m = 15000
+    for i in range(m):
+        lay = i / m
+        x, y = r.uniform(0, big, 2)
+        L = r.uniform(130, 520)
+        a = r.normal(0, 0.20) + (r.uniform(-1.2, 1.2) if r.random() < 0.16 else 0)
+        b = r.normal(0, 0.12)
+        w = int(r.integers(5, 13))
+        t = r.random()
+        pts = []
+        for k in range(6):
+            q = k / 5
+            pts.append((x + math.sin(a + b * q) * L * q, y + math.cos(a + b * q) * L * q))
+        for ox in (0, -big, big):
+            for oy in (0, -big):
+                if max(p[0] for p in pts) + ox < -20 or min(p[0] for p in pts) + ox > big + 20 or max(p[1] for p in pts) + oy < -20:
+                    continue
+                Q = [(p[0] + ox, p[1] + oy) for p in pts]
+                dh.line(Q, fill=lay * 0.75, width=w)
+                dt.line(Q, fill=t, width=w)
+                if w > 6:                  # the round back of the stalk
+                    dh.line([(p[0] - 1, p[1]) for p in Q], fill=lay * 0.75 + 0.10, width=w // 2)
+    h = np.asarray(H.resize((n, n), Im.BOX), np.float64)
+    t = np.asarray(T.resize((n, n), Im.BOX), np.float64)
+    low = ndimage.gaussian_filter(h, 7, mode="wrap")
+    deep = np.clip((low - h) * 3.2, 0, 1)
+    v = (0.42 + 0.22 * (t - 0.5) * 2 * 0.8 + 0.20 * h) * (1 - 0.75 * deep)
+    warm = (t * 7.3) % 1.0
+    alb = v[..., None] * mixc(col(1.06, 1.0, 0.86), col(0.96, 1.02, 0.90), warm)
+    alb = alb * (0.92 + 0.16 * fbm(n, 2.4, 372))[..., None]
+    print("szalma linear mean", alb.mean((0, 1)))
+    save("szalma", np.clip(alb, 0.01, 1), 0.92 - 0.10 * h, h, strength=20.0, steepest=1.1)
+
+
 JOBS = {
+    "szalma": make_szalma,
+    "vakolat": make_vakolat, "ko": make_ko, "cserep": make_cserep,
     "litter": make_litter, "mud": make_mud, "grass": make_grass, "road": make_road, "moss": make_moss,
     "bark_furrowed": make_bark_furrowed, "bark_smooth": make_bark_smooth, "bark_fissured": make_bark_fissured,
     "leaves": make_leaves,
