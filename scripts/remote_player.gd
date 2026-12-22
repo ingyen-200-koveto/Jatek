@@ -33,9 +33,10 @@ func set_look(pname: String, look: Dictionary) -> void:
 	rig.set_look(look)
 	rig.set_name_tag(pname)
 
-## Gives this picker the team's current container and tool (at the base both are hung up).
+## Gives this picker what the team has bought, in hand and to wear (at the base it is all hung up).
 func refresh_gear() -> void:
 	rig.equip(-1 if home else Gear.container_tier(), 0 if home else Gear.tool_tier())
+	rig.wear({} if home else Game.lv)
 	set_lost(lost)
 
 ## [position, yaw, pitch, anim, lamp, inspecting, container fill, crouching]

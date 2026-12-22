@@ -431,17 +431,29 @@ const HUNG_Y := 0.315                  # from the peg down to the lamp when it i
 static func headlamp(tier: int, hung := false) -> Node3D:
 	var n := Node3D.new()
 	var id := "lampa%d" % clampi(tier, 0, 2)
-	n.add_child(part(id + ("_log" if hung else "_pant"), Vector3.ZERO, WEAR))
+	var strap := part(id + ("_log" if hung else "_pant"), Vector3.ZERO, WEAR)
+	n.add_child(strap)
 	var at := Vector3(0, -HUNG_Y, 0.014) if hung else Vector3(0, STRAP_Y, STRAP_Z)
-	n.add_child(part(id, at, WEAR))
+	var body := part(id, at, WEAR)
+	n.add_child(body)
 	var lens := part(id + "_lencse", at, WEAR)
 	var m := (mat("lens") as StandardMaterial3D).duplicate() as StandardMaterial3D
 	m.emission = Color(1.0, 0.94, 0.82)
 	lens.material_override = m
 	n.add_child(lens)
 	n.set_meta("lens", lens)
+	n.set_meta("strap", strap)
+	n.set_meta("body", body)
 	n.set_meta("tier", tier)
 	return n
+
+## A worn headlamp over a hat: its strap fit.x times as wide, fit.z times as long and fit.y higher.
+static func fit_headlamp(n: Node3D, fit: Vector3) -> void:
+	var strap := n.get_meta("strap") as Node3D
+	strap.scale = Vector3(fit.x, 1.0, fit.z)
+	strap.position.y = fit.y
+	for k in ["body", "lens"]:
+		(n.get_meta(k) as Node3D).position = Vector3(0, STRAP_Y + fit.y, STRAP_Z * fit.z)
 
 static func light_lens(n: Node3D, on: bool, energy := 6.0) -> void:
 	var m := (n.get_meta("lens") as MeshInstance3D).material_override as StandardMaterial3D

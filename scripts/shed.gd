@@ -53,6 +53,7 @@ var bulb: OmniLight3D
 var _gear: Node3D                       # what hangs here now
 var _had := {}                          # upgrade -> level at the last look
 var _shown := ""                        # what the shed was last hung with
+var _wagon_box: Node3D                  # what one bumps into where the wagon stands
 
 func _ready() -> void:
 	if _gear == null:
@@ -229,7 +230,15 @@ func solids(world: Node3D, at: Vector3) -> void:
 	MeshLib.static_box(world, Vector3(0.25, 1.9, 1.5), at + Vector3(2.88, 0.95, 0.72))        # the coats
 	MeshLib.static_box(world, Vector3(0.20, 1.9, 1.0), at + Vector3(-2.90, 0.95, 1.0))        # the garden tools
 	MeshLib.static_box(world, Vector3(0.48, 0.6, 1.15), at + Vector3(-2.75, 0.3, -0.30))      # the can and the crate
-	MeshLib.static_box(world, Vector3(1.75, 0.7, 0.72), at + Vector3(-1.10, 0.35, -1.20))     # the wagon's place
+	_wagon_box = MeshLib.static_box(world, Vector3(1.75, 0.7, 0.72), at + Vector3(-1.10, 0.35, -1.20))
+	_wagon_solid()
+
+## The wagon is only in the way once it stands there.
+func _wagon_solid() -> void:
+	if _wagon_box:
+		for c in _wagon_box.get_children():
+			if c is CollisionShape3D:
+				(c as CollisionShape3D).set_deferred("disabled", int(Game.lv.bucket) < 5)
 
 # --- the team's gear -----------------------------------------------------------------------------
 
@@ -239,6 +248,7 @@ func refresh() -> void:
 	if now == _shown:
 		return
 	_shown = now
+	_wagon_solid()
 	for c in _gear.get_children():
 		c.queue_free()
 	for p in PLACES:

@@ -10,9 +10,16 @@
 
 import bpy
 import math
+import os
 import random
 import sys
 from mathutils import Vector, Matrix, Euler
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import boots          # the rubber boots, on the rack in the shed and on the feet
+import hats
+import shapes
+import worn           # the raincoats as they are worn
 
 OUT = "assets/characters/csigasz.glb"
 if "--" in sys.argv:
@@ -436,6 +443,7 @@ SOLE = (0.04, 0.035, 0.03)
 SOCK = (0.88, 0.88, 0.85)
 
 parts = []
+geos = []             # (name, shapes.Geo, skin rule of each vertex, turn its faces outwards), with materials of their own
 
 
 def new(name):
@@ -504,18 +512,6 @@ def build_body():
         h = (d * 0.052 + Vector((0.007, -0.004, 0.012))).normalized()
         hrot = Matrix.Rotation(math.atan2(h.x, -h.y), 3, 'Z') @ Matrix.Rotation(-math.asin(h.z), 3, 'X')
         ellipsoid(eyes, ec + h * 0.0603, (0.0062, 0.0016, 0.0062), WHITE, "head", tint=False, seg=8, rings=6, rot=hrot)
-    # headlamp: strap, housing and a separate lens the game lights up
-    lamp = new("headlamp")
-    zb = 1.205
-    rows = []
-    for j in range(3):
-        z = zb - 0.012 + 0.012 * j
-        rows.append([surf(z, TAU * i / 40, 0.03) for i in range(41)])
-    lamp.add_grid(rows, (0.05, 0.05, 0.06), "head", tint=False)
-    fy = front_y(zb, 0, 0.03)
-    superquad(lamp, (0, fy - 0.018, zb), (0.042, 0.022, 0.028), (0.08, 0.085, 0.09), "head", tint=False, e=0.4)
-    lens = new("lamp_lens")
-    ellipsoid(lens, (0, fy - 0.04, zb), (0.026, 0.006, 0.019), (1.0, 0.95, 0.8), "head", tint=False, seg=14, rings=6)
 
 
 def eye_centre(sx):
@@ -798,8 +794,10 @@ def hair_cap(p, off=0.018):
 
 
 def build_hair():
-    # curly: small balls over the cap, the ones on top go in a separate mesh (hidden under hats)
+    # curly: small balls over the cap; those on top go in a separate mesh, hidden under any hat, and
+    # those round the temples in another, hidden under the hats that come down over them
     p = new("hair_gondor")
+    pm = new("hairm_gondor")
     px = new("hairx_gondor")
     hair_cap(p, 0.012)
     rnd = random.Random(3)
@@ -811,7 +809,7 @@ def build_hair():
         if z > 1.30:
             q = Vector((q.x * 0.9, q.y * 0.9, z + 0.012))
         rr = rnd.uniform(0.024, 0.036)
-        target = px if z > 1.235 else p
+        target = px if z > 1.188 else (pm if z > 1.142 else p)
         ellipsoid(target, q, (rr, rr, rr * 0.9), WHITE, "head", seg=8, rings=6)
     # side part with a front quiff
     p = new("hair_oldalt")
@@ -847,93 +845,17 @@ def build_hair():
 
 
 # --- hats ---------------------------------------------------------------------------------
-BAND = (0.06, 0.04, 0.035)
-
-
 def build_hats():
-    zb = 1.232
-    rb = body_r(zb)
-    # felt hat with a band and a pinched top
-    p = new("hat_kalap")
-    prof = [(rb + 0.035, zb), (rb + 0.03, zb + 0.06), (rb + 0.01, zb + 0.13), (rb - 0.03, zb + 0.16), (0.04, zb + 0.145), (0.0, zb + 0.14)]
-    lathe(p, prof, WHITE, "head", seg=36, flat=FLAT)
-    lathe(p, [(rb + 0.036, zb + 0.004), (rb + 0.034, zb + 0.032)], BAND, "head", tint=False, seg=36, flat=FLAT)
-    brim = [(rb + 0.03, zb - 0.002), (rb + 0.07, zb - 0.004), (rb + 0.11, zb + 0.0), (rb + 0.125, zb + 0.016),
-            (rb + 0.115, zb + 0.022), (rb + 0.07, zb + 0.008), (rb + 0.03, zb + 0.01)]
-    lathe(p, brim, WHITE, "head", seg=36, flat=FLAT)
-    # knitted beanie with a folded cuff and a pompom
-    p = new("hat_sapka")
-    z0 = 1.165
-    shell(p, z0 + 0.05, Z1, 0.04, WHITE, "head", seg=36, rings=10, cap_top=True)
-    shell(p, z0, z0 + 0.06, 0.055, WHITE, "head", seg=36, rings=3)
-    shell(p, z0 - 0.002, z0 + 0.06, 0.035, WHITE, "head", seg=36, rings=2)
-    ellipsoid(p, (0, 0, Z1 + 0.07), (0.06, 0.06, 0.055), WHITE, "head", seg=12, rings=8)
-    # baseball cap
-    p = new("hat_baseball")
-    shell(p, 1.205, Z1, 0.03, WHITE, "head", seg=36, rings=10, cap_top=True)
-    ellipsoid(p, (0, 0, Z1 + 0.03), (0.018, 0.018, 0.012), WHITE, "head", seg=8, rings=5)
-    fy = front_y(1.21, 0, 0.03)
-    rows = []
-    for j in range(6):
-        k = j / 5
-        row = []
-        for i in range(17):
-            a = -1.15 + 2.3 * i / 16
-            r = 0.04 + 0.13 * k
-            x = math.sin(a) * (0.2 if k > 0 else 0.2) * (0.6 + 0.4 * k) * 1.05
-            y = fy + 0.02 - math.cos(a) * 0.0 - 0.13 * k * math.cos(a * 0.8)
-            z = 1.215 - 0.035 * k * k
-            row.append(Vector((x, y, z)))
-        rows.append(row)
-    p.add_grid(rows, WHITE, "head")
-    rows2 = [[v + Vector((0, 0, -0.008)) for v in row] for row in rows]
-    p.add_grid(rows2, WHITE, "head", flip=True)
-    # sou'wester rain hat, the brim drops at the back
-    p = new("hat_eso")
-    shell(p, 1.205, Z1, 0.04, WHITE, "head", seg=36, rings=10, cap_top=True)
-    rows = []
-    for j in range(5):
-        k = j / 4
-        row = []
-        for i in range(41):
-            a = TAU * i / 40
-            r = body_r(1.21) + 0.04 + 0.12 * k
-            back = 0.5 - 0.5 * math.cos(a)
-            z = 1.205 - k * (0.02 + 0.09 * back)
-            rr = r + 0.04 * k * back
-            row.append(Vector((math.sin(a) * rr, -math.cos(a) * rr * FLAT, z)))
-        rows.append(row)
-    p.add_grid(rows, WHITE, "head")
-    p.add_grid([[v + Vector((0, 0, -0.007)) for v in row] for row in rows], WHITE, "head", flip=True)
-    # beret
-    p = new("hat_svajci")
-    ellipsoid(p, (0.03, 0.01, Z1 - 0.02), (0.25, 0.24, 0.06), WHITE, "head", seg=28, rings=10,
-              rot=Euler((0.12, -0.18, 0)).to_matrix())
-    ellipsoid(p, (0.045, 0.018, Z1 + 0.045), (0.012, 0.012, 0.022), WHITE, "head", seg=8, rings=5)
+    """See hats.py. The headlamp's strap goes over them, so the game needs to know how far out they
+    stand at its height (LAMP_FIT in scripts/char_rig.gd)."""
+    strap = body_r(1.205) + 0.03
+    for name, make in hats.ALL.items():
+        g = make()
+        geos.append(("hat_" + name, g, g.rules, False))
+        print("  hat_%-9s strap: %s" % (name, "  ".join("%+.3f:%.3f/%.3f" % ((y - 1.205,) + hats.girth(g, y, strap)) for y in (1.195, 1.201, 1.205, 1.245, 1.249, 1.251, 1.255))))
 
 
 # --- clothes ------------------------------------------------------------------------------
-def coat_sleeve(p, side):
-    """A raincoat's wide sleeve: soft folds, a strap with a press stud over the wrist, a turned hem."""
-    sx = 1 if side == "L" else -1
-    sd = 1.3 if side == "L" else 4.1
-
-    def r(s, a):
-        q = key(s, ((0.0, 0.066), (0.5, 0.0625), (1.0, 0.0555), (1.45, 0.052), (1.72, 0.0485), (1.82, 0.0495)))
-        q += creases(s, a, 1.0, sd)
-        # gathered under the strap, the hem flares a little and has a thick edge
-        q -= 0.0035 * math.exp(-((s - 1.64) / 0.045) ** 2)
-        return q + 0.0022 * math.exp(-((s - 1.8) / 0.03) ** 2)
-    limb(p, side, 0.0, 1.82, r, WHITE, rows=40, seg=20)
-
-    def strap(s, a):
-        return key(1.64, ((0.0, 0.066), (0.5, 0.0625), (1.0, 0.0555), (1.45, 0.052), (1.72, 0.0485), (1.82, 0.0495))) - 0.0005 \
-            + creases(s, a, 1.0, sd) * 0.4
-    limb(p, side, 1.585, 1.695, strap, (0.82, 0.82, 0.82), rows=2, seg=20)
-    q = arm_line(side, 1.64) + Vector((sx * 0.049, -0.012, 0.004))
-    ellipsoid(p, q, (0.004, 0.007, 0.007), DARK, "forearm." + side, tint=False, seg=8, rings=5)
-
-
 def knit_sleeve(p, side):
     """A hoodie's sleeve: baggy above a ribbed cuff that hugs the wrist."""
     sd = 0.4 if side == "L" else 2.9
@@ -967,40 +889,6 @@ def build_tops():
         c = math.cos(a)
         return 0.8 - 0.15 * s ** 1.5 - (0.06 * c ** 6 if c > 0 else 0.0)
     shell(p, 0.42, 0, 0.013, WHITE, "body", seg=44, rings=12, z_hi_fn=hi)
-    # raincoat
-    p = new("top_esokabat")
-    rows = []
-    uvs = []
-    hem = 0.305
-    for j in range(23):
-        k = j / 22
-        z = 0.86 + (hem - 0.86) * k
-        row = []
-        urow = []
-        for i in range(49):
-            a = TAU * i / 48
-            r = body_r(max(z, 0.405)) + 0.024
-            if z < 0.45:
-                # below the belly it hangs free, in soft folds round the thighs
-                u = (0.45 - z) / (0.45 - hem)
-                r += u * u * 0.007 + u * (0.0055 * math.sin(a * 7.0 + 0.6) + 0.003 * math.sin(a * 11.0 + 2.0))
-            if j == 22:
-                r -= 0.004            # the hem is turned in
-            row.append(Vector((math.sin(a) * r, -math.cos(a) * r * FLAT, z)))
-            urow.append((i / 48 * 4.0, z * 4.0))
-        rows.append(row)
-        uvs.append(urow)
-    p.add_grid(rows, WHITE, "body", uvs=uvs, flip=True)
-    # what you see looking up under it
-    under = [[Vector((q.x * f, q.y * f, hem + h)) for q in rows[-1]] for f, h in ((1.0, 0.0), (0.985, 0.03), (0.5, 0.06), (0.02, 0.06))]
-    p.add_grid(under, (0.32, 0.32, 0.32), "hips", flip=True)
-    torus(p, (0, 0.04, 0.855), 0.17, 0.035, WHITE, "head", seg=20, sides=8, rot=Matrix.Rotation(-0.2, 3, 'X'),
-          arc=math.pi * 1.3, a0=-0.15 * math.pi)
-    for side in ("L", "R"):
-        coat_sleeve(p, side)
-    for k in range(4):
-        z = 0.78 - k * 0.12
-        ellipsoid(p, (0, front_y(z, 0, 0.03) - 0.004, z), (0.013, 0.006, 0.013), DARK, "body", tint=False, seg=8, rings=5)
     # hoodie
     p = new("top_pulcsi")
     shell(p, 0.37, 0.84, 0.02, WHITE, "body", seg=44, rings=14, flare=0.012)
@@ -1076,19 +964,66 @@ def build_bottoms():
         ellipsoid(p, q, (0.014, 0.006, 0.014), METAL, "body", tint=False, seg=8, rings=5)
 
 
+def boot_rule(side):
+    """The foot turns at the ankle, the shaft goes with the shin and its top a little with the thigh."""
+    def rule(p):
+        f = shapes.smooth(0.135, 0.070, p.z)
+        w = {"foot." + side: f}
+        k = 0.35 * shapes.smooth(0.19, 0.29, p.z)
+        w["shin." + side] = (1 - f) * (1 - k)
+        w["thigh." + side] = (1 - f) * k
+        return {b: v for b, v in w.items() if v > 0.001}
+    return rule
+
+
+def build_boots():
+    """The wardrobe's rubber boots, which the game tints, and the two pairs the team can buy."""
+    for name, tier, plain in (("feet_gumicsizma", 0, True), ("feet_csizma1", 1, False), ("feet_csizma2", 2, False)):
+        both = shapes.Geo()
+        rules = []
+        for side, sx in (("L", 1), ("R", -1)):
+            g = boots.boot(tier, sx, plain=plain, dirt=0.6)
+            if plain:
+                # the rubber takes the chosen colour, the sole and the lining keep theirs (see worn.py)
+                g.c = [(0.0, 0.0, 0.0, min(1.0, c[0])) if min(c[:3]) > 0.5 else (c[0], c[1], c[2], 0.0) for c in g.c]
+                g.mats = ["kabat" if m == "rubber" else m for m in g.mats]
+            merge(both, g, (sx * BONES["foot.L"][0][0], 0, 0))
+            rules += [boot_rule(side)] * (len(both.v) - len(rules))
+        geos.append((name, both, rules, True))
+
+
+def merge(into, g, shift):
+    base = len(into.v)
+    into.v += [(x + shift[0], y + shift[1], z + shift[2]) for x, y, z in g.v]
+    into.c += list(g.c)
+    slot = {}
+    for i, m in enumerate(g.mats):
+        if m not in into.mats:
+            into.mats.append(m)
+        slot[i] = into.mats.index(m)
+    into.f += [tuple(base + i for i in f) for f in g.f]
+    into.uv += list(g.uv)
+    into.m += [slot[i] for i in g.m]
+
+
+def build_coats():
+    """The wardrobe's own raincoat, and those the team can buy with their collars: with the hood down
+    on the back, or without it when a basket or a backpack hangs there."""
+    g = worn.coat(0)
+    geos.append(("top_esokabat", g, g.rules, False))
+    for tier in (1, 2):
+        for name, g in (("top_kabat%d" % tier, worn.coat(tier)), ("kapu_kabat%d" % tier, worn.neck(tier, True)), ("gall_kabat%d" % tier, worn.neck(tier, False))):
+            geos.append((name, g, g.rules, False))
+
+
 def build_feet():
-    for name in ("feet_gumicsizma", "feet_szandal", "feet_cipo"):
+    for name in ("feet_szandal", "feet_cipo"):
         p = new(name)
         for side in ("L", "R"):
             sx = 1 if side == "L" else -1
             ank = Vector(BONES["foot." + side][0])
             foot_c = Vector((ank.x, -0.04, 0.04))
-            if name == "feet_gumicsizma":
-                tube(p, [Vector((ank.x, 0.0, 0.035)), Vector((ank.x, 0, 0.12)), Vector((ank.x, 0, 0.24))], 0.074, 0.08, WHITE, "leg." + side, seg=14)
-                torus(p, (ank.x, 0, 0.24), 0.08, 0.008, WHITE, "leg." + side, seg=16, sides=6)
-                ellipsoid(p, foot_c, (0.074, 0.12, 0.048), WHITE, "foot." + side, seg=16, rings=10)
-                superquad(p, foot_c + Vector((0, 0, -0.028)), (0.076, 0.122, 0.016), SOLE, "foot." + side, tint=False, e=0.5)
-            elif name == "feet_szandal":
+            if name == "feet_szandal":
                 tube(p, [Vector((ank.x, 0.0, 0.03)), Vector((ank.x, 0, 0.1)), Vector((ank.x, 0, 0.16))], 0.058, 0.06, SOCK, "leg." + side, tint=False, seg=12)
                 torus(p, (ank.x, 0, 0.16), 0.06, 0.007, (0.7, 0.2, 0.2), "shin." + side, tint=False, seg=14, sides=6)
                 ellipsoid(p, foot_c + Vector((0, -0.005, 0.0)), (0.062, 0.105, 0.04), SOCK, "foot." + side, tint=False, seg=14, rings=8)
@@ -1181,11 +1116,12 @@ def build_straps():
     """The back basket's two leather straps, one pair cut to lie on each top: from the basket's rim
     over the shoulder, down the chest and back under the arm to the basket's foot, with a buckle on
     the chest. The game gives them the gear's leather (UVs in metres, colour alpha = not worn)."""
-    LEA, EDGE, THREAD = (0.23, 0.105, 0.045), (0.105, 0.048, 0.022), (0.66, 0.52, 0.32)
+    LEA, EDGE, THREAD = (0.23, 0.105, 0.045), (0.105, 0.048, 0.022), (0.44, 0.30, 0.155)
+    cloth = {"esokabat": worn.Cloth(0), "kabat1": worn.Cloth(1), "kabat2": worn.Cloth(2)}
     # angle from the front (radians, pi = the middle of the back) and height
     way = [(math.pi - 0.40, 0.830), (2.25, 0.852), (1.75, 0.862), (1.30, 0.842), (0.95, 0.790), (0.74, 0.715), (0.66, 0.635),
            (0.70, 0.565), (0.88, 0.510), (1.20, 0.474), (1.65, 0.456), (2.20, 0.446), (math.pi - 0.42, 0.440)]
-    for top, off in (("triko", 0.013), ("pulcsi", 0.0215), ("ing", 0.0195), ("melleny", 0.0265), ("esokabat", 0.0245)):
+    for top, off in (("triko", 0.013), ("pulcsi", 0.0215), ("ing", 0.0195), ("melleny", 0.0265), ("esokabat", 0.0022), ("kabat1", 0.0022), ("kabat2", 0.0022)):
         p, b = new("hev_" + top), new("csat_" + top)
         for sx in (1, -1):
             n = 64
@@ -1200,14 +1136,21 @@ def build_straps():
                     lo, hi = 0.37, 0.845
                     o += (0.012 if top == "pulcsi" else 0.010) * (1 - min(1.0, (z - lo) / (hi - lo))) ** 2
                 return o
-            C = [surf(z, a * sx, coat(a, z)) for a, z in A]
+
+            def lay(a, z):
+                """A point on the top the strap lies on, angle a (either side), height z."""
+                if top in cloth:
+                    q, _ = worn.strap_point(cloth[top], a % TAU, z, off)
+                    return Vector((q[0], -q[2], q[1]))
+                return surf(z, a, coat(abs(a), z))
+            C = [lay(a * sx, z) for a, z in A]
             dist = [0.0]
             for i in range(n):
                 dist.append(dist[-1] + (C[i + 1] - C[i]).length)
             rows, uvs, cols = [], [], []
             # across: outer edge .. inner edge, 3.4 cm wide; padded where it bears on the shoulder
-            sec = [(-1.0, 0.0), (-1.0, 0.55), (-0.93, 0.95), (-0.80, 1.0), (-0.72, 1.0), (0.0, 1.06), (0.72, 1.0), (0.80, 1.0), (0.93, 0.95), (1.0, 0.55), (1.0, 0.0)]
-            tone = [EDGE, EDGE, LEA, LEA, THREAD, LEA, THREAD, LEA, LEA, EDGE, EDGE]
+            sec = [(-1.0, 0.0), (-1.0, 0.55), (-0.93, 0.95), (-0.79, 1.0), (-0.74, 0.97), (-0.69, 1.0), (0.0, 1.06), (0.69, 1.0), (0.74, 0.97), (0.79, 1.0), (0.93, 0.95), (1.0, 0.55), (1.0, 0.0)]
+            tone = [EDGE, EDGE, LEA, LEA, THREAD, LEA, LEA, LEA, THREAD, LEA, LEA, EDGE, EDGE]
             for i in range(n + 1):
                 a, z = A[i]
                 t = (C[min(i + 1, n)] - C[max(i - 1, 0)]).normalized()
@@ -1220,12 +1163,10 @@ def build_straps():
                     # the strap follows the body's curve across its width too
                     q = C[i] + w * (x * hw)
                     ang = math.atan2(q.x, -q.y / FLAT)
-                    base = surf(min(max(q.z, 0.31), 1.3), ang, coat(abs(ang), q.z))
+                    base = lay(ang, min(max(q.z, 0.31), 1.3))
                     row.append(base + nn * (th * y + 0.0004))
                     urow.append((dist[i], x * hw))
-                    k = 1.0 if c is not THREAD else (1.0 if i % 2 == 0 else 0.0)
-                    c2 = tuple(LEA[j] + (c[j] - LEA[j]) * k for j in range(3))
-                    crow.append(c2)
+                    crow.append(c)
                 rows.append(row)
                 uvs.append(urow)
                 cols.append(crow)
@@ -1258,6 +1199,9 @@ def build_straps():
             for dk in (-3, -5, -7):
                 q = C[i + dk] + nn * 0.0047
                 ellipsoid(p, q, (0.0022, 0.0022, 0.0022), (0.03, 0.015, 0.01), "body", seg=6, rings=4)
+        # the alpha is how whole the leather's finish is: all of it
+        p.col = [(c[0], c[1], c[2], 1.0) for c in p.col]
+        b.col = [(c[0], c[1], c[2], 1.0) for c in b.col]
 
 
 # --- make Blender objects -----------------------------------------------------------------
@@ -1323,6 +1267,23 @@ def make_objects(arm):
         bpy.ops.mesh.normals_make_consistent(inside=False)
         bpy.ops.object.mode_set(mode='OBJECT')
         ob.select_set(False)
+
+
+def make_geos(arm):
+    """The parts made with shapes.py (game axes, several materials) on the same skeleton."""
+    for name, g, rules, turn in geos:
+        ob = shapes.build(name, g, 58.0, weighted=False, recalc=turn)
+        groups = {}
+        for i, (x, y, z) in enumerate(g.v):
+            q = Vector((x, -z, y))
+            for bn, val in weights(rules[i], q).items():
+                if bn not in groups:
+                    groups[bn] = ob.vertex_groups.new(name=bn)
+                groups[bn].add([i], val, 'REPLACE')
+        ob.parent = arm
+        mod = ob.modifiers.new("Armature", 'ARMATURE')
+        mod.object = arm
+        print("  %-18s %6d tris  %s" % (name, shapes.tris(ob), g.mats))
 
 
 # --- animation ----------------------------------------------------------------------------
@@ -1507,10 +1468,13 @@ def main():
     build_tops()
     build_bottoms()
     build_feet()
+    build_boots()
+    build_coats()
     build_accessories()
     build_straps()
     arm = make_armature()
     make_objects(arm)
+    make_geos(arm)
     build_actions(arm)
     total = sum(len(p.v) for p in parts)
     print("parts:", len(parts), "verts:", total)

@@ -17,6 +17,7 @@ uniform bool folds = false;          // the vertex colours are there
 uniform float soak = 0.35;           // how much cloth darkens in the rain
 uniform vec2 span = vec2(300.0, 300.0);   // millimetres in one texture
 uniform float bead_k = 1.0;
+uniform vec2 band = vec2(-1.0, -1.0);     // a reflecting tape round the sleeve (millimetres from its edge)
 
 varying vec4 vc;
 
@@ -67,6 +68,19 @@ void fragment() {
 		orm.r = 1.0;
 	}
 	vec2 mm = UV * span;
+	if (band.y > 0.0) {
+		float along = (1.0 - UV.y) * span.y;        // from the sleeve's edge towards the elbow
+		float w = fwidth(along) + 0.05;
+		float on = smoothstep(band.x - w, band.x + w, along) * smoothstep(band.y + w, band.y - w, along);
+		// the cloth is a little darker where the tape's edge lies on it
+		col *= 1.0 - 0.35 * (1.0 - on) * smoothstep(band.x - 2.5, band.x, along) * smoothstep(band.y + 2.5, band.y, along);
+		float weave = 0.5 + 0.5 * sin(mm.x * 5.0) * sin(mm.y * 5.0);
+		weave = mix(0.5, weave, 1.0 - smoothstep(0.3, 1.2, w * 3.0));
+		// a lamp beside your eyes comes straight back from it
+		col = mix(col, vec3(0.92, 0.95, 0.93) * (0.86 + 0.2 * weave) * mix(0.7, 1.05, fold), on);
+		rough = mix(rough, 0.45, on);
+		n *= 1.0 - 0.6 * on;
+	}
 	vec3 w = beads(mm, 6.5, 0.0) + beads(mm + 3.7, 3.4, 19.0) * 0.8;
 	float wk = clamp(w.z, 0.0, 1.0) * orm.b * bead_k * (1.0 - stud);
 	n = mix(n * relief, w.xy * 0.85, wk);

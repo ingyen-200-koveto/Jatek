@@ -1,0 +1,580 @@
+"""The raincoats as the characters wear them, for tools/blender/characters.py (the ones hanging in the
+shed are in coat.py). On the material "kabat" (shaders/coat.gdshader) a vertex colour holds two paints:
+its alpha is how much of the wearer's own colour there is, its rgb what is added to that, so a clean
+coloured cloth is DYE = (0, 0, 0, 1) and mud or a lining has alpha 0.
+
+  coat(0)    the picker's own from the wardrobe: short and plain, big buttons, a turned-down collar
+  coat(1)    the raincoat: a storm flap with press studs, two pockets, one reflecting band
+  coat(2)    the long one: dark, with a coloured shoulder cape and hood, buckles, bands on it and the sleeves
+  neck(t, hood)   its collar, with the hood lying on the back or without (under a basket or a backpack)
+
+Game axes: x to the character's left, y up, z out of its face, the ground at y = 0. Angles round the
+body start at the front and go towards its left arm.
+"""
+import math
+import os
+import random
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import numpy as np
+
+from shapes import TAU, Geo, S, fbm, mix, mul, smooth, spline, tube, turned, unit
+
+Z0, Z1, FLAT, P = 0.30, 1.34, 0.92, 2.4      # the character's body (characters.py)
+OFF = 0.0225                                 # how far the cloth lies off the skin
+NA = 132                                     # threads round the coat
+STEP = 0.0118                                # and down it
+TOP = 0.862                                  # the neckline
+BELLY = 0.535                                # the widest place: below it the cloth hangs free
+HEM = {0: 0.322, 1: 0.288, 2: 0.246}
+FLAP = (-0.115, 0.135)                       # the storm flap's edges (angles)
+DYE = (0.0, 0.0, 0.0, 1.0)
+NAVY = S(0.135, 0.165, 0.215) + (0.0,)
+MUD = S(0.30, 0.22, 0.14) + (0.0,)
+TAPE = S(0.86, 0.88, 0.86)
+LINING = {0: S(0.40, 0.37, 0.30) + (0.0,), 1: S(0.42, 0.40, 0.34) + (0.0,), 2: S(0.30, 0.13, 0.09) + (0.0,)}
+
+
+def dim(c, k):
+    """A darker shade: of both paints on the coat's cloth, of the colour alone on anything else."""
+    return tuple(x * k for x in c) if len(c) == 4 else mul(c, k)
+
+
+def body_r(y):
+    t = (y - Z0) / (Z1 - Z0)
+    if t <= 0.0 or t >= 1.0:
+        return 0.0
+    base = (1.0 - abs(2.0 * t - 1.0) ** P) ** (1.0 / P)
+    return (0.264 + (0.22 - 0.264) * t + 0.014 * math.exp(-((t - 0.22) / 0.16) ** 2)) * base
+
+
+def skirt(p):
+    """Skin weights of the coat (p in Blender's axes): like the body's, and the hem goes with the legs."""
+    x, y = p[0], p[2]
+    ramp = lambda v, c, w: max(0.0, min(1.0, (v - (c - w)) / (2 * w)))
+    a, b = ramp(y, 0.52, 0.08), ramp(min(y, 0.875), 0.82, 0.07)
+    leg = 0.40 * smooth(0.45, 0.27, y)
+    left = smooth(-0.11, 0.11, x)
+    w = {"hips": (1 - a) * (1 - leg), "thigh.L": (1 - a) * leg * left, "thigh.R": (1 - a) * leg * (1 - left), "spine": a * (1 - b), "head": a * b}
+    return {k: v for k, v in w.items() if v > 0.001}
+
+
+class Worn(Geo):
+    """A Geo that remembers which bones each vertex goes with: mark(rule) names those of all the
+    vertices added since the last mark."""
+
+    def __init__(self):
+        super().__init__()
+        self.rules = []
+
+    def mark(self, rule):
+        self.rules += [rule] * (len(self.v) - len(self.rules))
+        return self
+
+
+class Cloth:
+    """The coat's body as a grid, rows down it and threads round it, and what is laid on it."""
+
+    def __init__(self, tier):
+        self.tier = tier
+        ys = np.concatenate([np.linspace(TOP, BELLY, 200), np.linspace(BELLY, HEM[tier], 120)[1:]])
+        rs = np.array([body_r(max(y, BELLY)) + OFF for y in ys])
+        s = np.concatenate([[0], np.cumsum(np.hypot(np.diff(ys), np.diff(rs)))])
+        n = int(round(s[-1] / STEP))
+        self.s = np.linspace(0, s[-1], n + 1)
+        rnd = random.Random(11 + tier)
+        # the skirt's folds: where, how wide, how deep, how far up, which way they lean
+        self.folds = []
+        for k in range(11):
+            a = 0.38 + (TAU - 0.76) * k / 10 + rnd.uniform(-0.10, 0.10)
+            self.folds.append((a, rnd.uniform(0.085, 0.135), rnd.uniform(0.0075, 0.0125), rnd.uniform(-0.10, 0.22), rnd.uniform(-0.10, 0.10)))
+        self.P = np.zeros((n + 1, NA, 3))
+        for j, q in enumerate(self.s):
+            y = float(np.interp(q, s, ys))
+            for i in range(NA):
+                self.P[j, i] = self.place(TAU * i / NA, y)
+        # which way the cloth faces
+        da = np.roll(self.P, -1, 1) - np.roll(self.P, 1, 1)
+        ds = np.gradient(self.P, axis=0)
+        N = np.cross(ds, da)
+        self.N = N / np.linalg.norm(N, axis=2, keepdims=True)
+        if np.sum(self.N * self.P * np.array([1, 0, 1])) < 0:
+            self.N = -self.N
+
+    def place(self, a, y):
+        u = (BELLY - y) / (BELLY - HEM[self.tier])
+        r = body_r(max(y, BELLY)) + OFF
+        si, co = math.sin(a), math.cos(a)
+        lift = 0.0
+        if u > -0.3:
+            v = max(0.0, u)
+            r += 0.012 * v ** 1.4 * (1 - abs(si) ** 3)
+            # the arms press it in at the sides
+            r -= 0.021 * smooth(0.0, 0.42, u) * smooth(0.72, 0.97, abs(si))
+            f = 0.0
+            for (c, w, d, up, lean) in self.folds:
+                k = smooth(up - 0.25, 1.05, u)
+                if k <= 0:
+                    continue
+                x = (a - c - lean * v + math.pi) % TAU - math.pi
+                w2 = w * (0.72 + 0.35 * v)
+                g = lambda q: math.exp(-abs(q) ** 1.8)
+                f += d * k * (g(x / w2) - 0.55 * g((x - 1.75 * w2) / (0.8 * w2)) - 0.55 * g((x + 1.75 * w2) / (0.8 * w2)))
+            r += f * (1.0 - 0.55 * smooth(0.80, 0.98, abs(si)))
+            lift = 0.25 * f * v
+        # cloth pulled out of the armpits: short folds that fan out from under each arm
+        for sx in (-1, 1):
+            dx = ((a - sx * math.pi / 2 + math.pi) % TAU - math.pi) * 0.27
+            dy = y - 0.685
+            q = math.hypot(dx, dy)
+            if q < 0.19 and dy < 0.10:
+                th = math.atan2(dx, -dy)
+                r += 0.0030 * smooth(0.185, 0.085, q) * smooth(0.035, 0.075, q) * math.sin(th * 7.0 + sx * 0.8 + q * 9)
+        # and a little slack everywhere
+        p = (si, y * 3.0, co)
+        r += 0.0011 * fbm(p, 2.6, 4 + self.tier) * smooth(0.87, 0.80, y)
+        return np.array([si * r, y + lift, co * r * FLAT])
+
+    def at(self, a, s, off=0.0):
+        i = (a / TAU * NA) % NA
+        j = min(max(s / (self.s[1] - self.s[0]), 0.0), len(self.s) - 1.0)
+        i0, j0 = int(i), min(int(j), len(self.s) - 2)
+        fi, fj = i - i0, j - j0
+        i1 = (i0 + 1) % NA
+
+        def mixed(G):
+            return (G[j0, i0] * (1 - fi) + G[j0, i1] * fi) * (1 - fj) + (G[j0 + 1, i0] * (1 - fi) + G[j0 + 1, i1] * fi) * fj
+        n = unit(mixed(self.N))
+        return mixed(self.P) + n * off, n
+
+    def down(self, y, a=0.0):
+        """How far down the cloth the height y is at the angle a."""
+        i = int(round(a / TAU * NA)) % NA
+        return float(np.interp(-y, -self.P[:, i, 1], self.s))
+
+
+def sheet(g, C, fn, nu, nv, off, col, seam=True, sides=(1, 1, 1, 1)):
+    """A piece of cloth laid on the coat: fn(u, v) gives its (angle, distance down), off its height
+    over the coat (a number or fn(a, s)). Its edges turn down to the coat (sides: u0, u1, v0, v1) and a
+    line of stitches runs along them."""
+    (a0, s0), (a1, s1), (a2, s2) = fn(0.0, 0.5), fn(1.0, 0.5), fn(0.5, 0.0)
+    Lu = max(0.01, math.hypot((a1 - a0) * 0.28, s1 - s0))
+    a3, s3 = fn(0.5, 1.0)
+    Lv = max(0.01, math.hypot((a3 - a2) * 0.28, s3 - s2))
+
+    def steps(n, L, lo, hi):
+        """Places along one side, how high the cloth stands there and how dark it is."""
+        e = [0.0, 0.0, 0.0011] + ([0.0038, 0.0046, 0.0054] if seam else [])
+        h = [-1.0, 0.72, 1.0] + ([1.0, 0.86, 1.0] if seam else [])
+        c = [0.55, 0.80, 0.97] + ([1.0, 0.66, 1.0] if seam else [])
+        t0, h0, c0 = ([x / L for x in e], h, c) if lo else ([0.0], [1.0], [1.0])
+        t1, h1, c1 = ([1 - x / L for x in e][::-1], h[::-1], c[::-1]) if hi else ([1.0], [1.0], [1.0])
+        inner = [t for t in np.linspace(0, 1, n + 1) if t0[-1] + 0.3 / n < t < t1[0] - 0.3 / n]
+        return t0 + inner + t1, h0 + [1.0] * len(inner) + h1, c0 + [1.0] * len(inner) + c1
+    U, Hu, Cu = steps(nu, Lu, sides[0], sides[1])
+    V, Hv, Cv = steps(nv, Lv, sides[2], sides[3])
+    rows, uv = [], []
+    for v, hv, cv in zip(V, Hv, Cv):
+        row, ur = [], []
+        for u, hu, cu in zip(U, Hu, Cu):
+            a, s = fn(u, v)
+            h = min(hu, hv)
+            o = off(a, s) if callable(off) else off
+            p, _ = C.at(a, s, -0.0012 if h < 0 else o * h)
+            c = col(a, s, p) if callable(col) else col
+            k = min(cu, cv)
+            row.append(g.vert(p, dim(c, k)))
+            ur.append((a * 0.28, s))
+        rows.append(row)
+        uv.append(ur)
+    flip = (a1 - a0) * (s3 - s2) - (s1 - s0) * (a3 - a2) > 0
+    for j in range(len(V) - 1):
+        for i in range(len(U) - 1):
+            f = (rows[j][i], rows[j][i + 1], rows[j + 1][i + 1], rows[j + 1][i])
+            t = [uv[j][i], uv[j][i + 1], uv[j + 1][i + 1], uv[j + 1][i]]
+            g.face(f[::-1] if flip else f, t[::-1] if flip else t)
+
+
+def button(g, p, n, r=0.0125, col=S(0.13, 0.085, 0.06)):
+    """A big horn button: a rim, a sunk middle, four holes with thread through them."""
+    g.mat("black")
+    turned(g, p - n * 0.0004, p + n * r * 0.36, [(0.0, r * 0.90), (0.45, r), (0.85, r * 0.96), (1.0, r * 0.84), (0.72, r * 0.70), (0.70, 0.0)], 18, col)
+    e1 = unit(np.cross(n, np.array([0.0, 1.0, 0.0])))
+    e2 = np.cross(n, e1)
+    q = p + n * r * 0.30
+    for s in (-1, 1):
+        a, b = q + (e1 * s + e2) * r * 0.22, q + (e1 * s - e2) * r * 0.22
+        tube(g, [a - n * 0.0006, a + n * 0.0006, (a + b) / 2 + n * 0.0011, b + n * 0.0006, b - n * 0.0006], r * 0.085, 5, S(0.62, 0.56, 0.44))
+
+
+def stud(g, p, n, r=0.0078, col=S(0.62, 0.62, 0.60)):
+    turned(g, p - n * 0.0004, p + n * r * 0.42, [(0.0, r), (0.45, r), (0.8, r * 0.80), (1.0, r * 0.35)], 12, col)
+
+
+# --- the arms (characters.py: arm_line, key, creases, limb) ------------------------------------------
+
+def arm_line(sx, s):
+    sh, el, wr = np.array([sx * 0.200, 0.746, 0.0]), np.array([sx * 0.30, 0.55, 0.0]), np.array([sx * 0.325, 0.40, 0.02])
+    q = sh + (el - sh) * s if s <= 1.0 else el + (wr - el) * (s - 1.0)
+    d = abs(s - 1.0)
+    if d < 0.35:
+        a, b = sh + (el - sh) * 0.65, el + (wr - el) * 0.35
+        u = (s - 0.65) / 0.7
+        m, k = a + (el - a) * u, el + (b - el) * u
+        c = m + (k - m) * u
+        q = q + (c - q) * (1.0 - (d / 0.35) ** 2)
+    return q
+
+
+def key(s, pts):
+    if s <= pts[0][0]:
+        return pts[0][1]
+    for (a, va), (b, vb) in zip(pts, pts[1:]):
+        if s <= b:
+            u = (s - a) / (b - a)
+            return va + (vb - va) * u * u * (3 - 2 * u)
+    return pts[-1][1]
+
+
+def creases(s, a, k=1.0, seed=0.0):
+    front = max(0.0, math.sin(a + 0.2 * math.sin(seed)))
+    w = math.exp(-((s - 1.0) / 0.2) ** 2)
+    pinch = -0.006 * front * math.exp(-((s - 1.0) / 0.045) ** 2)
+    folds = 0.0046 * front ** 0.7 * w * math.cos((s - 1.0) * 40.0)
+    slack = 0.0024 * math.sin(s * 9.0 + 2.0 * a + seed) + 0.0015 * math.sin(s * 17.0 - 3.0 * a + seed * 2.0)
+    return k * (pinch + folds + slack * min(1.0, s / 0.4))
+
+
+def ring(sx, s, a, r):
+    """A point round the arm: a 0 its outer side, pi/2 its front."""
+    c = arm_line(sx, s)
+    t = unit(arm_line(sx, min(2.0, s + 0.03)) - arm_line(sx, max(0.0, s - 0.03)))
+    out = np.array([sx, 0.0, 0.0])
+    out = unit(out - t * (out @ t))
+    fr = np.array([0.0, 0.0, 1.0])
+    fr = unit(fr - t * (fr @ t) - out * (fr @ out))
+    d = out * math.cos(a) + fr * math.sin(a)
+    return c + d * r, d
+
+
+def limb(g, sx, ss, shape, col, seg=22):
+    """Cloth round the arm through the places ss: shape(s, a, j) its radius, col(s, a, p) its colour."""
+    rows, us = [], []
+    for j, s in enumerate(ss):
+        rows.append([g.vert(p, col(s, TAU * i / seg, p)) for i in range(seg) for p in [ring(sx, s, TAU * i / seg, shape(s, TAU * i / seg, j))[0]]])
+        us.append(s * 0.175)
+    for j in range(len(ss) - 1):
+        for i in range(seg):
+            k = (i + 1) % seg
+            f = (rows[j][i], rows[j][k], rows[j + 1][k], rows[j + 1][i])
+            t = [(i * 0.0165, us[j]), ((i + 1) * 0.0165, us[j]), ((i + 1) * 0.0165, us[j + 1]), (i * 0.0165, us[j + 1])]
+            g.face(f if sx > 0 else f[::-1], t if sx > 0 else t[::-1])
+    return rows
+
+
+SLEEVE = ((0.0, 0.0670), (0.5, 0.0640), (1.0, 0.0570), (1.45, 0.0535), (1.72, 0.0500), (1.82, 0.0510))
+
+
+def sleeve(g, sx, tier):
+    sd = 1.3 if sx > 0 else 4.1
+    main = DYE if tier < 2 else NAVY
+
+    def r(s, a, j=0):
+        q = key(s, SLEEVE) + creases(s, a, 1.0, sd)
+        q -= 0.0038 * math.exp(-((s - 1.64) / 0.045) ** 2)          # gathered under the strap
+        return q + 0.0024 * math.exp(-((s - 1.8) / 0.03) ** 2)
+
+    def tone(s, a, p):
+        k = 1.0 - 0.10 * smooth(0.25, 0.0, s) + 0.05 * fbm(p, 14, 3)
+        m = 0.42 * smooth(1.45, 1.85, s) * smooth(-0.1, 0.5, fbm(p, 30, 8 + sx))
+        return mix(dim(main, k), MUD, m)
+    ss = list(np.linspace(0.0, 1.82, 46))
+    rows = limb(g, sx, ss, r, tone)
+    # the cuff turns in over the glove
+    last = rows[-1]
+    seg = len(last)
+    prev = last
+    for off, s, k in ((-0.0022, 1.832, 0.8), (-0.0052, 1.826, 0.45), (-0.0080, 1.74, 0.16)):
+        cur = [g.vert(ring(sx, s, TAU * i / seg, r(1.82, TAU * i / seg) + off)[0], dim(main, k)) for i in range(seg)]
+        for i in range(seg):
+            q = (i + 1) % seg
+            f = (prev[i], prev[q], cur[q], cur[i])
+            t = [(i * 0.0165, 0), ((i + 1) * 0.0165, 0), ((i + 1) * 0.0165, 0.004), (i * 0.0165, 0.004)]
+            g.face(f if sx > 0 else f[::-1], t if sx > 0 else t[::-1])
+        prev = cur
+    # the strap over the wrist
+    st = [1.578, 1.580, 1.590, 1.640, 1.690, 1.700, 1.702]
+    sh = [-0.004, 0.0012, 0.0024, 0.0026, 0.0024, 0.0012, -0.004]
+    limb(g, sx, st, lambda s, a, j: r(s, a) * 0.35 + (key(1.64, SLEEVE) - 0.0012) * 0.65 + sh[j], lambda s, a, p: dim(main, 0.80))
+    side = "arm.L" if sx > 0 else "arm.R"
+    if tier == 2:
+        # the cape's own short sleeve
+        ce = [0.0, 0.12, 0.24, 0.36, 0.46, 0.50, 0.512, 0.512, 0.508]
+        ch = [0.0050, 0.0055, 0.0062, 0.0072, 0.0086, 0.0092, 0.0090, 0.0060, -0.002]
+        ck = [0.94, 1.0, 1.0, 1.0, 0.98, 0.72, 0.95, 0.7, 0.5]
+        limb(g, sx, ce, lambda s, a, j: r(s, a) + ch[j] + 0.0016 * math.sin(a * 5 + sd) * smooth(0.2, 0.5, s),
+             lambda s, a, p: dim(DYE, float(np.interp(s, ce[:7], ck[:7]))))
+    g.mark(side)
+    p, n = ring(sx, 1.64, 0.25, key(1.64, SLEEVE) + 0.0014)
+    if tier == 0:
+        button(g, p, n, 0.0085)
+    else:
+        g.mat("steel")
+        stud(g, p, n, 0.0068)
+    g.mark(side)
+    if tier == 2:
+        g.mat("reflective")
+        ts = [1.300, 1.302, 1.40, 1.458, 1.460]
+        th = [-0.002, 0.0016, 0.0018, 0.0016, -0.002]
+        limb(g, sx, ts, lambda s, a, j: r(s, a) + th[j], lambda s, a, p: TAPE)
+        g.mark(side)
+    g.mat("kabat")
+
+
+def coat(tier):
+    C = Cloth(tier)
+    g = Worn()
+    g.mat("kabat")
+    main = DYE if tier < 2 else NAVY
+    S_ = C.s[-1]
+
+    def tone(p, base=main):
+        # darker in the folds' bottoms, splashed with mud low down
+        a, y = math.atan2(p[0], p[2] / FLAT), p[1]
+        k = 1.0 + 0.05 * fbm(p, 11, 2)
+        if y < BELLY:
+            r = math.hypot(p[0], p[2] / FLAT)
+            k *= 1.0 - 0.30 * smooth(0.006, -0.010, r - (body_r(BELLY) + OFF) + 0.018 * smooth(0.72, 0.97, abs(math.sin(a)))) * smooth(BELLY, 0.40, y)
+        m = (0.45 if tier == 0 else 0.85) * smooth(0.05, 0.55, fbm(p, 26, 5) + 0.6 * smooth(HEM[tier] + 0.11, HEM[tier], y) - 0.42) * smooth(HEM[tier] + 0.16, HEM[tier] + 0.02, y)
+        return mix(dim(base, k), MUD, m)
+    n = len(C.s)
+    rows = [[g.vert(C.P[j, i], tone(C.P[j, i])) for i in range(NA)] for j in range(n)]
+    uv = lambda i, j: (TAU * i / NA * 0.28, C.s[min(j, n - 1)])
+    for j in range(n - 1):
+        for i in range(NA):
+            k = (i + 1) % NA
+            g.face((rows[j][k], rows[j][i], rows[j + 1][i], rows[j + 1][k]), [uv(i + 1, j), uv(i, j), uv(i, j + 1), uv(i + 1, j + 1)])
+    # the hem turned up inside, the lining, and the dark one sees looking up under it
+    prev = rows[-1]
+    lin = LINING[tier]
+    for dn, dy, f, c in ((-0.0016, -0.0016, 0.72, main), (-0.0042, -0.0004, 0.45, main), (-0.0052, 0.030, 0.50, lin), (-0.0075, 0.085, 0.16, lin)):
+        cur = []
+        for i in range(NA):
+            jj = n - 1 if dy < 0.01 else n - 1 - int(round(dy / STEP))
+            p = C.P[jj, i] + C.N[jj, i] * dn
+            if dy < 0.01:
+                p = p + np.array([0, dy, 0])
+            cur.append(g.vert(p, dim(c, f)))
+        for i in range(NA):
+            k = (i + 1) % NA
+            g.face((prev[k], prev[i], cur[i], cur[k]), [(i * 0.012 + 0.012, 0), (i * 0.012, 0), (i * 0.012, 0.01), (i * 0.012 + 0.012, 0.01)])
+        prev = cur
+    mid = g.vert((0, HEM[tier] + 0.095, 0), dim(lin, 0.10))
+    for i in range(NA):
+        g.face((prev[(i + 1) % NA], prev[i], mid), [(0, 0), (0.01, 0), (0.005, 0.01)])
+    g.mark(skirt)
+    a0, a1 = FLAP
+    fl = lambda a: smooth(a0 - 0.012, a0 + 0.004, a) * smooth(a1 + 0.012, a1 - 0.004, a)
+    around = lambda a: (a + math.pi) % TAU - math.pi
+    if tier == 2:                           # the shoulder cape
+        def edge(a):
+            return C.down(0.628 + 0.026 * abs(math.sin(a)) ** 2 + 0.004 * math.sin(a * 5.0 + 1.0), a)
+        ca, cb = a1 - 0.03, TAU + a0 + 0.03
+        sheet(g, C, lambda u, v: (ca + (cb - ca) * u, 0.002 + (edge(ca + (cb - ca) * u) - 0.002) * v), 104, 16,
+              lambda a, s: 0.0052 + 0.0030 * smooth(0.12, 0.24, s), lambda a, s, p: tone(p, DYE), sides=(1, 1, 0, 1))
+    # the storm flap down the front
+    flap_top = 0.004
+    sheet(g, C, lambda u, v: (a0 + (a1 - a0) * u + 0.010 * (v - 0.5) * (v < 2), flap_top + (S_ - 0.0015 - flap_top) * v), 8, 46,
+          0.0046 if tier < 2 else 0.0100, lambda a, s, p: tone(p), sides=(1, 1, 1, 1))
+    # the pockets and their flaps; on the plain coat only a slanting welt
+    top_y, bot_y = (0.468, 0.342) if tier == 1 else (0.482, 0.352)
+    if tier == 0:
+        for sx in (1, -1):
+            s0 = C.down(0.462, sx * 0.62)
+            sheet(g, C, lambda u, v: (sx * (0.50 + 0.30 * v + 0.085 * (u - 0.5)), s0 + 0.082 * v + 0.022 * (u - 0.5)), 4, 10, 0.0052, lambda a, s, p: tone(p))
+        g.mark(skirt)
+    for sx in (1, -1) if tier else ():
+        mid_a = sx * 0.70
+        y0, y1 = C.down(top_y, mid_a), C.down(bot_y, mid_a)
+
+        def pocket(u, v, sx=sx):
+            w = 0.255 - 0.040 * smooth(0.72, 1.0, v) ** 2
+            return mid_a + sx * (u - 0.5) * 2 * w, y0 + 0.004 + (y1 - y0) * v
+
+        def lid(u, v, sx=sx):
+            w = 0.272 - 0.020 * smooth(0.6, 1.0, v) ** 2
+            return mid_a + sx * (u - 0.5) * 2 * w, y0 - 0.010 + (0.043 + 0.008 * math.sin(math.pi * u)) * v
+        sheet(g, C, pocket, 14, 10, 0.0050, lambda a, s, p: tone(p), sides=(1, 1, 0, 1))
+        sheet(g, C, lid, 14, 4, 0.0092, lambda a, s, p: tone(p), sides=(1, 1, 1, 1))
+        g.mark(skirt)
+        g.mat("steel")
+        p, nn = C.at(mid_a, y0 + 0.024, 0.0092)
+        stud(g, p, nn, 0.0070)
+        g.mark(skirt)
+        g.mat("kabat")
+    g.mark(skirt)
+    # how it does up
+    mid_f = (a0 + a1) / 2 + 0.028
+    if tier == 0:
+        for y in (0.795, 0.690, 0.575, 0.460):
+            p, nn = C.at(mid_f - 0.020, C.down(y), 0.0046)
+            button(g, p, nn)
+        g.mark(skirt)
+    elif tier == 1:
+        g.mat("steel")
+        for y in (0.822, 0.735, 0.655, 0.530, 0.442, 0.355):
+            p, nn = C.at(mid_f, C.down(y), 0.0046)
+            stud(g, p, nn, 0.0085)
+        g.mark(skirt)
+    else:
+        for y in (0.800, 0.700, 0.520, 0.415):
+            s = C.down(y)
+            g.mat("black")
+            strap = [C.at(a0 - 0.045 + (a1 - a0 + 0.105) * q / 12, s, 0.0122 if 0.8 < q < 11.2 else 0.0096)[0] for q in range(13)]
+            tube(g, strap, 0.0012, 8, S(0.10, 0.10, 0.105), ry=0.0092, up=(0, 1, 0), square=0.8)
+            g.mat("steel")
+            c, nn = C.at(mid_f + 0.006, s, 0.0140)
+            ax = unit(C.at(mid_f + 0.03, s, 0.0140)[0] - C.at(mid_f - 0.02, s, 0.0140)[0])
+            up = np.array([0, 1.0, 0])
+            fr = [c + ax * (0.0150 * math.copysign(abs(math.cos(t)) ** 0.4, math.cos(t))) + up * (0.0128 * math.copysign(abs(math.sin(t)) ** 0.4, math.sin(t)))
+                  for t in np.linspace(0, TAU, 24, endpoint=False)]
+            tube(g, fr, 0.0021, 6, S(0.66, 0.66, 0.65), closed=True)
+            tube(g, [c - ax * 0.013 + nn * 0.001, c + nn * 0.0032, c + ax * 0.0155 + nn * 0.001], 0.0026, 7, S(0.68, 0.68, 0.67), ry=0.0017, up=nn)
+            g.mark(skirt)
+    # the reflecting bands, over the flap too
+    high = 0.0046 if tier == 1 else 0.0100
+    bands = [[], [(0.592, 0.030)], [(0.582, 0.030), (0.312, 0.032)]][tier]
+    for y, h in bands:
+        g.mat("reflective")
+        sheet(g, C, lambda u, v: (TAU * u, C.down(y + h / 2, TAU * u) + h * v), 132, 2, lambda a, s: 0.0013 + high * fl(around(a)), TAPE, seam=False, sides=(0, 0, 1, 1))
+        g.mark(skirt)
+    g.mat("kabat")
+    for sx in (1, -1):
+        sleeve(g, sx, tier)
+    if tier == 0:
+        collar(g, C)
+    return g
+
+
+def collar(g, C):
+    """The plain coat's collar: it stands up round the neck and turns down, with two points in front."""
+    g.mat("kabat")
+    N = 84
+    lo, hi = 0.055, TAU - 0.050
+    rows, uv = [], []
+    for i in range(N + 1):
+        t = i / N
+        a = lo + (hi - lo) * t
+        b = abs((a + math.pi) % TAU - math.pi)
+        p0, _ = C.at(a, C.down(0.846, a))
+        d = np.array([math.sin(a), 0.0, math.cos(a) * FLAT])
+        low = -0.012 * (1 - smooth(0.15, 1.2, b))
+        fall = 0.052 + 0.024 * smooth(0.75, 0.10, b)                      # the points hang lower
+        e = 0.45 + 0.55 * smooth(0.0, 0.02, min(t, 1 - t))
+        #        out     up
+        sec = [(-0.022, -0.004), (-0.010, 0.000), (-0.0065, 0.012), (-0.0045, 0.026), (0.0010, 0.0345), (0.0072, 0.0330), (0.0112, 0.0240),
+               (0.0136, 0.034 - fall * 0.55), (0.0152, 0.034 - fall * 0.90), (0.0150, 0.034 - fall), (0.0112, 0.034 - fall * 0.98), (0.0080, 0.034 - fall * 0.80)]
+        sh = [0.25, 0.35, 0.5, 0.72, 0.95, 1.0, 1.0, 1.0, 0.86, 0.95, 0.5, 0.3]
+        row, ur = [], []
+        for q, (o, h) in enumerate(sec):
+            y = p0[1] + h + low
+            # lie on the coat, which widens below
+            base = body_r(max(y, BELLY)) + OFF - math.hypot(p0[0], p0[2] / FLAT)
+            p = np.array([p0[0], 0, p0[2]]) + d * (o * e + max(0.0, base) + 0.0010 * math.sin(a * 9 + q)) + np.array([0, y, 0])
+            c = LINING[0] if q < 3 else DYE
+            row.append(g.vert(p, dim(c, sh[q] * (1 + 0.04 * fbm(p, 14, 6)))))
+            ur.append((a * 0.28, q * 0.010))
+        rows.append(row)
+        uv.append(ur)
+    m = len(rows[0])
+    for i in range(N):
+        for q in range(m - 1):
+            g.face((rows[i][q], rows[i][q + 1], rows[i + 1][q + 1], rows[i + 1][q]), [uv[i][q], uv[i][q + 1], uv[i + 1][q + 1], uv[i + 1][q]])
+    for r, fl in ((rows[0], True), (rows[-1], False)):
+        f = r if fl else r[::-1]
+        g.face(list(f), [(g.v[x][0], g.v[x][1]) for x in f])
+    g.mark(skirt)
+
+
+def neck(tier, hood):
+    """The collar round the neckline; with hood, its back half opens into the hood lying down."""
+    C = Cloth(tier)
+    g = Worn()
+    g.mat("kabat")
+    off = 0.0 if tier == 1 else 0.0052
+    y0 = 0.838
+    # sections (out, up) from the coat's outside over the rim and down inside to the neck
+    slim = [(-0.003, -0.026), (0.0035, -0.021), (0.0085, -0.008), (0.0105, 0.008), (0.0105, 0.024), (0.0090, 0.036), (0.0055, 0.0425), (0.0010, 0.0420), (-0.0030, 0.036),
+            (-0.0050, 0.026), (-0.0060, 0.012), (-0.0080, 0.000), (-0.0160, -0.004), (-0.0260, -0.004)]
+    bag = [(-0.004, -0.080), (0.0260, -0.086), (0.0580, -0.070), (0.0800, -0.036), (0.0880, 0.004), (0.0850, 0.040), (0.0770, 0.060), (0.0680, 0.0615), (0.0620, 0.050),
+           (0.0600, 0.026), (0.0560, 0.004), (0.0440, -0.012), (0.0160, -0.010), (-0.0260, 0.010)]
+    N = 76
+    lo, hi = FLAP[1] - 0.045, TAU + FLAP[0] + 0.045
+    rows, cols, uv = [], [], []
+    lin = LINING[tier]
+    shade = [0.60, 0.80, 0.95, 1.0, 1.0, 1.0, 0.97, 0.78, 0.62, 0.52, 0.42, 0.34, 0.26, 0.20]
+    for i in range(N + 1):
+        t = i / N
+        a = lo + (hi - lo) * t
+        b = abs((a + math.pi) % TAU - math.pi)             # 0 the front .. pi the back
+        k = smooth(1.30, 2.45, b) if hood else 0.0
+        rise = 0.0 if b > 1.3 else -0.016 * (1 - smooth(0.25, 1.3, b))     # lower under the mouth
+        end = 0.62 + 0.38 * smooth(0.0, 0.03, min(t, 1 - t))
+        p0, _ = C.at(a, C.down(y0, a), off)
+        d = unit(np.array([math.sin(a), 0.0, math.cos(a)]))
+        row, ur = [], []
+        for q, ((ox, oy), (hx, hy)) in enumerate(zip(slim, bag)):
+            o, h = ox + (hx - ox) * k, oy + (hy - oy) * k
+            if k > 0:
+                # the hood's own folds, and the point at its middle
+                w = math.sin(q / 13 * math.pi)
+                pt = math.exp(-((b - math.pi) / 0.30) ** 2) * k
+                o += k * w * (0.0060 * math.sin(a * 9.0 + 1.0) + 0.0040 * math.sin(a * 15.0 + q * 0.5)) + 0.013 * pt * (1 if q < 7 else 0.6)
+                h += k * w * 0.0060 * math.sin(a * 7.0 + 2.0) - 0.016 * pt * smooth(6, 2, q) + 0.010 * pt * (4 < q < 9)
+            else:
+                o += 0.0010 * math.sin(a * 11.0 + q * 0.4)
+            h = h * (1.0 if h < 0 else end) + rise * smooth(-0.02, 0.03, oy)
+            o *= 1.0 if o < 0 else end
+            p = p0 + d * np.array([1, 0, FLAT]) * o + np.array([0, h, 0])
+            inner = q >= 8
+            c = lin if inner else DYE
+            f = shade[q] * (1.0 - 0.25 * k * (q in (10, 11, 12, 13)) + 0.04 * fbm(p, 14, 6))
+            if q == 5:
+                f *= 0.80 if not hood else 0.86           # the stitching under the rim
+            row.append(g.vert(p, dim(c, f)))
+            ur.append((a * 0.28, q * 0.012 * (1 + 1.5 * k)))
+        rows.append(row)
+        uv.append(ur)
+    m = len(slim)
+    for i in range(N):
+        for q in range(m - 1):
+            g.face((rows[i][q], rows[i + 1][q], rows[i + 1][q + 1], rows[i][q + 1]), [uv[i][q], uv[i + 1][q], uv[i + 1][q + 1], uv[i][q + 1]])
+    # its two front ends
+    for r, fl in ((rows[0], False), (rows[-1], True)):
+        f = r if fl else r[::-1]
+        g.face(list(f), [(g.v[x][0], g.v[x][1]) for x in f])
+    g.mark(skirt)
+    if hood:                              # the draw cord's ends on the chest
+        g.mat("canvas")
+        for sx in (1, -1):
+            a = sx * 0.30 + 0.01
+            s = C.down(0.826, a)
+            pts = [C.at(a + 0.012 * sx * math.sin(q * 0.9), s + 0.0095 * q, off + 0.0042)[0] for q in range(9 if sx > 0 else 8)]
+            tube(g, spline(pts, 22), 0.0024, 6, S(0.84, 0.82, 0.74) if tier == 1 else S(0.62, 0.62, 0.60))
+            e = pts[-1]
+            g.mark(skirt)
+            g.mat("black")
+            turned(g, e + np.array([0, 0.010, 0]), e - np.array([0, 0.008, 0]), [(0, 0.0032), (0.2, 0.0054), (0.8, 0.0054), (1, 0.0034)], 10, S(0.08, 0.08, 0.085))
+            g.mark(skirt)
+            g.mat("canvas")
+        g.mat("kabat")
+    g.mark(skirt)
+    return g
+
+
+def strap_point(C, a, y, off):
+    """Where a basket's strap lies on the coat: angle a, height y, off over the cloth."""
+    cape = 0.0082 if C.tier == 2 and y > 0.625 else 0.0
+    return C.at(a, C.down(y, a), off + cape)

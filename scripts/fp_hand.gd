@@ -10,7 +10,9 @@ const SCENE := "res://assets/characters/hands.glb"
 const SCENE_LIGHT := "res://assets/characters/hands_light.glb"
 const JOINTS := ["index_1", "index_2", "index_3", "middle_1", "middle_2", "middle_3", "ring_1", "ring_2", "ring_3",
 	"little_1", "little_2", "little_3", "thumb_1", "thumb_2", "thumb_3"]
-const LONG_SLEEVES := {"esokabat": "coat", "pulcsi": "knit"}
+const LONG_SLEEVES := {"esokabat": "coat", "pulcsi": "knit", "kabat1": "coat", "kabat2": "coat2"}
+const DARK_CLOTH := Color(0.135, 0.165, 0.215)     # the long raincoat's sleeves (worn.py: NAVY)
+const BAND := Vector2(66.0, 92.0)      # and its tape, millimetres from the cuff
 const MAX_BEND := 1.05                 # how far a wrist bends (radians)
 
 static var _mats := {}
@@ -41,6 +43,7 @@ static func make_light(is_left: bool) -> FpHand:
 	h._build({}, true)
 	return h
 
+## kind: glove, glove_light, arm (bare), knit, coat, coat2 (dark, with a reflecting band).
 static func _mat(kind: String, tint: Color) -> ShaderMaterial:
 	var key := "%s|%s" % [kind, tint.to_html()]
 	if _mats.has(key):
@@ -51,6 +54,7 @@ static func _mat(kind: String, tint: Color) -> ShaderMaterial:
 		# seen from a few steps away they need to stand out a little more
 		"glove_light": ["glove", 1.45, 1.0, false, 0.25, 0.0],
 		"coat": ["sleeve_coat", 4.3, 1.0, true, 0.1, 1.0],
+		"coat2": ["sleeve_coat", 7.0, 1.0, true, 0.1, 1.0],
 		"knit": ["sleeve_knit", 5.2, 1.0, true, 0.38, 0.0],
 		"arm": ["sleeve_arm", 4.6, 0.8, true, 0.0, 0.8],
 	}[kind]
@@ -65,6 +69,8 @@ static func _mat(kind: String, tint: Color) -> ShaderMaterial:
 	m.set_shader_parameter("soak", spec[4])
 	m.set_shader_parameter("bead_k", spec[5])
 	m.set_shader_parameter("span", Vector2(300, 300) if spec[0] == "glove" else Vector2(300, 480))
+	if kind == "coat2":
+		m.set_shader_parameter("band", BAND)
 	_mats[key] = m
 	return m
 
@@ -82,10 +88,11 @@ func _build(look: Dictionary, light: bool) -> void:
 		var n := String(mi.name)
 		if n == "glove":
 			mi.material_override = _mat("glove_light" if light else "glove", Color.WHITE)
-		elif n == sleeve:
+		elif n == sleeve.trim_suffix("2"):
 			var skin := Color.html(look.skin)
 			skin = skin.lerp(Color.from_hsv(0.0, 0.0, skin.get_luminance()), 0.14).darkened(0.06)
-			mi.material_override = _mat(sleeve, skin if sleeve == "arm" else Color.html(look.top_color))
+			var cloth := DARK_CLOTH if sleeve == "coat2" else Color.html(look.top_color)
+			mi.material_override = _mat(sleeve, skin if sleeve == "arm" else cloth)
 			_arm = mi
 		else:
 			mi.free()

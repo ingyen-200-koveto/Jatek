@@ -49,7 +49,22 @@ var meshes := {}             # name -> MeshInstance3D
 var lamp: SpotLight3D
 var lamp_on := false
 var arms: ArmRig               # what the hands do
-const BACK_AT := {"esokabat": 0.350, "pulcsi": 0.334, "ing": 0.324, "melleny": 0.326, "triko": 0.318}
+const BACK_AT := {"esokabat": 0.350, "pulcsi": 0.334, "ing": 0.324, "melleny": 0.326, "triko": 0.318, "kabat1": 0.350, "kabat2": 0.358}
+# how the headlamp's strap goes round each hat: how much wider, how much higher, how much longer from
+# front to back (tools/blender/hats.py measures them)
+const LAMP_FIT := {"kalap": Vector3(1.03, -0.014, 1.03), "sapka": Vector3(1.226, -0.004, 1.228), "baseball": Vector3(0.974, 0.046, 1.038),
+	"eso": Vector3(1.028, 0.047, 1.028), "svajci": Vector3(1.03, -0.006, 1.03)}
+# cloth: texture, its mean brightness, tiles in a metre, roughness, unevenness, relief, how much
+# darker it gets when it is soaked
+const CLOTHS := {
+	"kabat": ["rubber", 0.612, 7.0, 0.72, 0.6, 0.75, 0.0],
+	"filc": ["felt", 0.430, 9.0, 1.0, 0.8, 1.0, 0.3],
+	"kotott": ["knit", 0.468, 10.0, 1.0, 1.0, 1.0, 0.35],
+	"vaszon": ["twill", 0.333, 15.0, 1.0, 0.8, 0.8, 0.35],
+}
+var gear := {"lamp": 0, "boots": 0, "coat": 0}    # what the team has bought that is worn (steps)
+var headlamp: Node3D
+var _first := false
 var container: Node3D          # what they carry (none in hand when pulling a handcart)
 var tool: Node3D
 var fill_k := 0.0
@@ -80,6 +95,7 @@ var _oneshot := false
 
 static var _scene: PackedScene
 static var _mat: ShaderMaterial
+static var _cloth := {}                # rubber, felt, wool and cotton in the wearer's colour
 
 static func default_look() -> Dictionary:
 	var l := {}
@@ -132,6 +148,19 @@ func build() -> void:
 	if _mat == null:
 		_mat = ShaderMaterial.new()
 		_mat.shader = load("res://shaders/character.gdshader")
+		for c in CLOTHS:
+			var spec: Array = CLOTHS[c]
+			var m := ShaderMaterial.new()
+			m.shader = load("res://shaders/coat.gdshader")
+			m.set_shader_parameter("col_tex", load("res://assets/textures/%s_col.png" % spec[0]))
+			m.set_shader_parameter("nrm_tex", load("res://assets/textures/%s_nrm.png" % spec[0]))
+			m.set_shader_parameter("mean", spec[1])
+			m.set_shader_parameter("tiles", spec[2])
+			m.set_shader_parameter("rough_mul", spec[3])
+			m.set_shader_parameter("grain", spec[4])
+			m.set_shader_parameter("relief", spec[5])
+			m.set_shader_parameter("soak", spec[6])
+			_cloth[c] = m
 	var inst := _scene.instantiate()
 	inst.rotation.y = PI       # the export faces +Z, the game's forward is -Z
 	add_child(inst)
@@ -145,11 +174,18 @@ func build() -> void:
 	for m in skeleton.find_children("*", "MeshInstance3D", true, false):
 		var mi := m as MeshInstance3D
 		meshes[String(mi.name)] = mi
-		mi.material_override = _mat
-		if String(mi.name).begins_with("hev_"):
+		var kind := String(mi.name).get_slice("_", 0)
+		if kind == "hev":
 			mi.material_override = Gear.mat("leather")
-		elif String(mi.name).begins_with("csat_"):
+		elif kind == "csat":
 			mi.material_override = Gear.mat("steel")
+		elif _named(mi.mesh, 0) != "":
+			# the hats, raincoats and boots come with several materials, named in Blender
+			for s in mi.mesh.get_surface_count():
+				var mn := _named(mi.mesh, s)
+				mi.set_surface_override_material(s, _cloth[mn] if _cloth.has(mn) else Gear.mat(mn))
+		else:
+			mi.material_override = _mat
 		mi.set_instance_shader_parameter("tint", Vector3.ONE)
 		mi.set_instance_shader_parameter("tint2", Vector3(0.2, 0.2, 0.2))
 		mi.set_instance_shader_parameter("pattern", 0.0)
@@ -185,6 +221,7 @@ func build() -> void:
 	lamp.light_volumetric_fog_energy = 1.4
 	lamp.shadow_enabled = false
 	head_slot.add_child(lamp)
+	_put_on_lamp()
 	tag = Label3D.new()
 	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	tag.no_depth_test = false
@@ -249,6 +286,14 @@ func set_look(l: Dictionary) -> void:
 	var skin := _lin(look.skin)
 	var hair := _lin(look.hair_color)
 	var hat_on: bool = look.hat != "nincs"
+	var deep_hat: bool = look.hat in ["sapka", "baseball", "eso"]      # these come down over the temples
+	# what has been bought goes on over the picker's own clothes, in the picker's own colour
+	var top := worn_top(look, gear)
+	var bottom := String(look.bottom)
+	if top in ["esokabat", "kabat1", "kabat2"] and bottom == "kertesz":
+		bottom = "farmer"                # the bib is under the coat
+	var feet := String(look.feet) if int(gear.boots) == 0 else "csizma%d" % int(gear.boots)
+	var pack: bool = carry_back or look.acc == "hatizsak"
 	for n in meshes:
 		var mi: MeshInstance3D = meshes[n]
 		var show := false
@@ -260,7 +305,7 @@ func set_look(l: Dictionary) -> void:
 				show = true
 				tint = skin
 				pattern = 5.0
-			"eyes", "headlamp", "lamp_lens":
+			"eyes":
 				show = true
 			_:
 				var p: PackedStringArray = n.split("_", true, 1)
@@ -289,6 +334,10 @@ func set_look(l: Dictionary) -> void:
 						show = look.hair == val
 						tint = hair
 						pattern = 6.0
+					"hairm":
+						show = look.hair == val and not deep_hat
+						tint = hair
+						pattern = 6.0
 					"hairx":
 						show = look.hair == val and not hat_on
 						tint = hair
@@ -298,7 +347,7 @@ func set_look(l: Dictionary) -> void:
 						tint = _lin(look.hat_color)
 						pattern = 3.0 if val == "sapka" else (4.0 if val == "eso" else 0.0)
 					"top":
-						show = look.top == val
+						show = top == val
 						tint = _lin(look.top_color)
 						if val == "ing":
 							pattern = 1.0
@@ -308,25 +357,72 @@ func set_look(l: Dictionary) -> void:
 						elif val == "pulcsi":
 							pattern = 3.0
 					"bot":
-						show = look.bottom == val
+						show = bottom == val
 						tint = _lin(look.bottom_color)
 						pattern = 2.0
 					"feet":
-						show = look.feet == val
+						show = feet == val
 						tint = _lin(look.feet_color)
-						pattern = 4.0 if val == "gumicsizma" else 0.0
+					"kapu":
+						show = top == val and not pack
+						tint = _lin(look.top_color)
+					"gall":
+						show = top == val and pack
+						tint = _lin(look.top_color)
 					"acc":
 						show = look.acc == val and not (val == "hatizsak" and carry_back)
 					"hev", "csat":
-						show = carry_back and look.top == val
+						show = carry_back and top == val
 		mi.visible = show
 		mi.set_instance_shader_parameter("tint", tint)
 		mi.set_instance_shader_parameter("tint2", tint2)
 		mi.set_instance_shader_parameter("pattern", pattern)
 	if carry_back and container:
 		# a thick coat pushes the basket out a little, a vest lets it lie right against the back
-		container.position = Vector3(0, -0.155, BACK_AT.get(look.top, 0.34))
+		container.position = Vector3(0, -0.155, BACK_AT.get(top, 0.34))
+	_fit_lamp()
 	_apply_lid()
+
+## The gear or cloth material a surface was given in Blender, "" for the painted parts.
+static func _named(m: Mesh, s: int) -> String:
+	var sm := m.surface_get_material(s)
+	var mn := sm.resource_name if sm else ""
+	return mn if _cloth.has(mn) or Gear.MATS.has(mn) or mn == "reflective" else ""
+
+## The top that shows: the raincoat once the team has bought one, else what the picker chose.
+static func worn_top(l: Dictionary, g: Dictionary) -> String:
+	var c := clampi(int(g.get("coat", 0)), 0, 2)
+	return "kabat%d" % c if c > 0 else String(l.top)
+
+## Puts on what the team has bought (steps of Game.lv: lamp, boots, coat); {} is the picker's own things.
+func wear(lv: Dictionary) -> void:
+	var g := {}
+	for k in ["lamp", "boots", "coat"]:
+		g[k] = clampi(int(lv.get(k, 0)), 0, 2)
+	if g == gear:
+		return
+	var lamp_was := int(gear.lamp)
+	gear = g
+	if int(g.lamp) != lamp_was:
+		_put_on_lamp()
+	set_look(look)
+
+func _put_on_lamp() -> void:
+	if headlamp:
+		headlamp.queue_free()
+	headlamp = Gear.headlamp(int(gear.lamp))
+	head_slot.add_child(headlamp)
+	Gear.light_lens(headlamp, lamp_on)
+	_fit_lamp()
+	if _first:
+		set_first_person(true)
+
+## The strap goes round whatever is on the head, and the lamp sits on the strap.
+func _fit_lamp() -> void:
+	if headlamp and not look.is_empty():
+		var f: Vector3 = LAMP_FIT.get(look.hat, Vector3(1.03, 0.0, 1.03))
+		Gear.fit_headlamp(headlamp, f)
+		lamp.position = Vector3(0, Gear.STRAP_Y + f.y, Gear.STRAP_Z * f.z + 0.055)
 
 ## Puts a container (index in Gear.CONTAINERS, -1 = none) and a picking tool (0 = bare hands) in
 ## this character's hands. The handcart is not one of them: it rolls behind and sets `arms.pull`.
@@ -411,18 +507,16 @@ func set_lamp(on: bool, energy := 2.2, angle := 26.0, reach := 16.0, shadows := 
 	lamp.spot_angle = angle
 	lamp.spot_range = reach
 	lamp.shadow_enabled = shadows and on
-	var lens: MeshInstance3D = meshes.get("lamp_lens")
-	if lens:
-		lens.set_instance_shader_parameter("tint", Vector3(6, 5.5, 4.5) if on else Vector3.ONE)
-		lens.set_instance_shader_parameter("pattern", 0.0)
+	Gear.light_lens(headlamp, on)
 
 ## Shows this rig only to other people: the first-person player hides their own body
 ## but keeps casting its shadow.
 func set_first_person(on: bool) -> void:
+	_first = on
 	for n in meshes:
 		var mi: MeshInstance3D = meshes[n]
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if on else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	for h in arms.hands:
+	for h in arms.hands + [headlamp]:
 		for m in (h as Node).find_children("*", "GeometryInstance3D", true, false):
 			(m as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if on else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	tag.visible = tag.text != "" and not on

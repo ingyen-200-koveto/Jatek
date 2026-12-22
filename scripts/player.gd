@@ -78,9 +78,7 @@ func setup(w: World, f: SnailField) -> void:
 	rig.build()
 	rig.set_look(Game.settings.look)
 	rig.set_first_person(true)
-	# our own body and the things in our hands never throw shadows from our own headlamp
-	for m in rig.find_children("*", "GeometryInstance3D", true, false):
-		(m as GeometryInstance3D).layers = 2
+	_own_layers()
 	camera = Camera3D.new()
 	camera.fov = float(Game.settings.fov)
 	camera.near = 0.02
@@ -440,11 +438,21 @@ func _update_look() -> void:
 func show_hands(on: bool) -> void:
 	if view:
 		view.visible = on
+		refresh_gear()
 
+## The tools in hand, and what the team has bought to wear: it goes on for the picking, at the base
+## it hangs in the shed.
 func refresh_gear() -> void:
 	if view:
 		view.refresh_gear()
 		_update_fill()
+		rig.wear(Game.lv if view.visible else {})
+		_own_layers()
+
+## Our own body and the things in our hands never throw shadows from our own headlamp.
+func _own_layers() -> void:
+	for m in rig.find_children("*", "GeometryInstance3D", true, false):
+		(m as GeometryInstance3D).layers = 2
 
 ## The wagon behind us has moved: our hand goes along with its grip (null: there is no wagon).
 func hold_cart(c: Cart) -> void:
@@ -457,8 +465,7 @@ func is_down() -> bool:
 
 func refresh_look() -> void:
 	rig.set_look(Game.settings.look)
-	for m in rig.find_children("*", "GeometryInstance3D", true, false):
-		(m as GeometryInstance3D).layers = 2
+	_own_layers()
 	view.refresh_look()
 	_update_fill()
 

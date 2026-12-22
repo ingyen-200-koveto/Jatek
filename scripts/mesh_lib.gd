@@ -245,7 +245,7 @@ static func sphere(r: float, mat: Material, pos := Vector3.ZERO, seg := 16) -> M
 	s.rings = seg / 2
 	return mi(s, mat, pos)
 
-static func static_box(parent: Node3D, size: Vector3, pos: Vector3, rot_y := 0.0) -> void:
+static func static_box(parent: Node3D, size: Vector3, pos: Vector3, rot_y := 0.0) -> StaticBody3D:
 	var body := StaticBody3D.new()
 	var cs := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
@@ -255,6 +255,7 @@ static func static_box(parent: Node3D, size: Vector3, pos: Vector3, rot_y := 0.0
 	body.position = pos
 	body.rotation.y = rot_y
 	parent.add_child(body)
+	return body
 
 static func static_cyl(parent: Node3D, r: float, h: float, pos: Vector3) -> void:
 	var body := StaticBody3D.new()
