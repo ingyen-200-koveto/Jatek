@@ -17,7 +17,9 @@ from mathutils import Vector, Matrix, Euler
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import boots          # the rubber boots, on the rack in the shed and on the feet
+import hajak          # hair
 import hats
+import ruhatar        # the picker's own clothes
 import shapes
 import worn           # the raincoats as they are worn
 
@@ -802,64 +804,13 @@ def build_facial_hair():
 
 
 # --- hair ---------------------------------------------------------------------------------
-def hairline(ang):
-    c = math.cos(ang)        # 1 at the front, -1 at the back
-    return 1.17 + 0.035 * c if c > 0 else 1.17 + 0.13 * c
-
-
-def hair_cap(p, off=0.018):
-    shell(p, 0, Z1, off, WHITE, "head", seg=40, rings=12, z_lo_fn=hairline, z_hi_fn=lambda a: Z1 - 0.004, cap_top=True)
-
-
 def build_hair():
-    # curly: small balls over the cap; those on top go in a separate mesh, hidden under any hat, and
-    # those round the temples in another, hidden under the hats that come down over them
-    p = new("hair_gondor")
-    pm = new("hairm_gondor")
-    px = new("hairx_gondor")
-    hair_cap(p, 0.012)
-    rnd = random.Random(3)
-    for k in range(150):
-        ang = rnd.uniform(0, TAU)
-        lo = hairline(ang)
-        z = rnd.uniform(lo + 0.01, Z1 - 0.01)
-        q = surf(z, ang, 0.03)
-        if z > 1.30:
-            q = Vector((q.x * 0.9, q.y * 0.9, z + 0.012))
-        rr = rnd.uniform(0.024, 0.036)
-        target = px if z > 1.188 else (pm if z > 1.142 else p)
-        ellipsoid(target, q, (rr, rr, rr * 0.9), WHITE, "head", seg=8, rings=6)
-    # side part with a front quiff
-    p = new("hair_oldalt")
-    hair_cap(p, 0.022)
-    px = new("hairx_oldalt")
-    ellipsoid(px, (0.05, front_y(1.25) + 0.05, 1.27), (0.15, 0.1, 0.07), WHITE, "head", seg=16, rings=10,
-              rot=Euler((0.3, 0, -0.2)).to_matrix())
-    # ponytail
-    p = new("hair_copf")
-    hair_cap(p, 0.016)
-    back = surf(1.2, math.pi, 0.02)
-    pts = [back + Vector((0, 0.0, 0.03)), back + Vector((0, 0.06, -0.03)), back + Vector((0, 0.09, -0.12)), back + Vector((0, 0.08, -0.25))]
-    tube(p, pts, 0.038, 0.016, WHITE, "head", seg=10)
-    torus(p, back + Vector((0, 0.035, 0.0)), 0.035, 0.009, (0.7, 0.15, 0.2), "head", tint=False, seg=14, sides=6,
-          rot=Matrix.Rotation(0.6, 3, 'X'))
-    # bun
-    p = new("hair_konty")
-    hair_cap(p, 0.016)
-    px = new("hairx_konty")
-    ellipsoid(px, (0, 0.05, Z1 + 0.035), (0.075, 0.075, 0.065), WHITE, "head", seg=14, rings=10)
-    # spiky
-    p = new("hair_tuske")
-    hair_cap(p, 0.014)
-    px = new("hairx_tuske")
-    rnd = random.Random(9)
-    for k in range(34):
-        ang = rnd.uniform(-1.4, 1.4) + (math.pi if k % 3 == 0 else 0.0)
-        z = rnd.uniform(1.22, 1.32)
-        base = surf(z, ang, 0.01)
-        n = (base - Vector((0, 0, 1.05))).normalized()
-        tip = base + n * rnd.uniform(0.05, 0.08)
-        tube(px, [base, base.lerp(tip, 0.5), tip], 0.022, 0.003, WHITE, "head", seg=6)
+    cap, temples, top = hajak.gondor()
+    parts_ = {"hair_gondor": cap, "hairm_gondor": temples, "hairx_gondor": top, "hair_copf": hajak.copf()}
+    for name, make in (("oldalt", hajak.oldalt), ("konty", hajak.konty), ("tuske", hajak.tuske)):
+        parts_["hair_" + name], parts_["hairx_" + name] = make()
+    for name, g in parts_.items():
+        geos.append((name, g, g.rules, False))
 
 
 # --- hats ---------------------------------------------------------------------------------
@@ -874,112 +825,23 @@ def build_hats():
 
 
 # --- clothes ------------------------------------------------------------------------------
-def knit_sleeve(p, side):
-    """A hoodie's sleeve: baggy above a ribbed cuff that hugs the wrist."""
-    sd = 0.4 if side == "L" else 2.9
-
-    def r(s, a):
-        q = key(s, ((0.0, 0.064), (0.5, 0.06), (1.0, 0.0555), (1.4, 0.0535), (1.6, 0.051), (1.68, 0.0385), (1.84, 0.037)))
-        q += creases(s, a, 1.25 if s < 1.6 else 0.15, sd)
-        # it sags in rolls over the cuff
-        return q + 0.0032 * math.exp(-((s - 1.5) / 0.05) ** 2) - 0.0025 * math.exp(-((s - 1.42) / 0.03) ** 2)
-    limb(p, side, 0.0, 1.84, r, WHITE, rows=42, seg=20)
-
-
-def short_sleeve(p, side, s1, r0, r1, col=WHITE, tint=True, rolled=False):
-    sd = 0.9 if side == "L" else 3.6
-
-    def r(s, a):
-        q = r0 + (r1 - r0) * s / s1 + creases(s, a, 0.7, sd)
-        if rolled:
-            # turned up twice: a thick band at the end
-            q += 0.007 * min(1.0, max(0.0, (s - (s1 - 0.24)) / 0.03))
-            q -= 0.0025 * math.exp(-((s - (s1 - 0.11)) / 0.015) ** 2)
-        return q + 0.0012 * math.exp(-((s - s1) / 0.03) ** 2)
-    limb(p, side, 0.0, s1, r, col, tint=tint, rows=26 if rolled else 14, seg=18)
-
-
 def build_tops():
-    # tank top: armholes cut low at the sides, scooped neck
-    p = new("top_triko")
-    def hi(a):
-        s = abs(math.sin(a))
-        c = math.cos(a)
-        return 0.8 - 0.15 * s ** 1.5 - (0.06 * c ** 6 if c > 0 else 0.0)
-    shell(p, 0.42, 0, 0.013, WHITE, "body", seg=44, rings=12, z_hi_fn=hi)
-    # hoodie
-    p = new("top_pulcsi")
-    shell(p, 0.37, 0.84, 0.02, WHITE, "body", seg=44, rings=14, flare=0.012)
-    torus(p, (0, 0.06, 0.83), 0.15, 0.045, WHITE, "head", seg=20, sides=8, rot=Matrix.Rotation(-0.35, 3, 'X'),
-          arc=math.pi * 1.2, a0=-0.1 * math.pi)
-    for side in ("L", "R"):
-        knit_sleeve(p, side)
-    for sx in (1, -1):
-        x = sx * 0.05
-        top = Vector((x, front_y(0.8, x, 0.02) - 0.006, 0.8))
-        tube(p, [top, top + Vector((0, -0.004, -0.07)), top + Vector((sx * 0.004, -0.006, -0.12))], 0.0045, 0.0045, (0.85, 0.85, 0.82), "body", tint=False, seg=6)
-    # pocket band
-    shell(p, 0.47, 0.56, 0.026, WHITE, "body", seg=20, rings=3, ang_range=(-0.75, 0.75))
-    # flannel shirt with collar, rolled sleeves and buttons (the game draws the check)
-    p = new("top_ing")
-    shell(p, 0.37, 0.85, 0.018, WHITE, "body", seg=44, rings=14, flare=0.01)
-    for sx in (1, -1):
-        pts = []
-        for k in range(5):
-            t = k / 4
-            a = sx * (0.15 + 0.9 * t)
-            pts.append(surf(0.84 - 0.02 * t, a, 0.03))
-        tube(p, pts, 0.022, 0.018, WHITE, "spine", seg=8)
-    for side in ("L", "R"):
-        short_sleeve(p, side, 0.92, 0.061, 0.0545, rolled=True)
-    for k in range(5):
-        z = 0.8 - k * 0.09
-        ellipsoid(p, (0, front_y(z, 0, 0.02) - 0.003, z), (0.009, 0.004, 0.009), (0.9, 0.88, 0.8), "body", tint=False, seg=8, rings=5)
-    # hi-vis vest over a white tee
-    p = new("top_melleny")
-    shell(p, 0.4, 0.82, 0.012, (0.85, 0.85, 0.83), "body", tint=False, seg=44, rings=12)
-    for side in ("L", "R"):
-        short_sleeve(p, side, 0.6, 0.059, 0.056, col=(0.85, 0.85, 0.83), tint=False)
-    def vhi(a):
-        return 0.8 - 0.14 * abs(math.sin(a)) ** 1.5
-    shell(p, 0.42, 0, 0.026, WHITE, "body", seg=40, rings=10, z_hi_fn=vhi, ang_range=(0.25, TAU - 0.25))
-    for z in (0.52, 0.62):
-        shell(p, z, z + 0.028, 0.03, (0.75, 0.76, 0.78), "body", tint=False, seg=40, rings=1, ang_range=(0.25, TAU - 0.25))
+    """The tops the picker can choose; the hood of the jumper is a mesh of its own, or it would go
+    through whatever hangs on the back."""
+    for name, g in (("top_triko", ruhatar.triko()), ("top_pulcsi", ruhatar.pulcsi()), ("kapu_pulcsi", ruhatar.kapucni(True)), ("gall_pulcsi", ruhatar.kapucni(False)),
+                    ("top_ing", ruhatar.ing()), ("top_melleny", ruhatar.melleny())):
+        geos.append((name, g, g.rules, False))
 
 
 def build_bottoms():
-    def hip_cap(p, top):
-        shell(p, Z0 + 0.012, top, 0.016, WHITE, "body", seg=40, rings=8, cap_bottom=True)
-    p = new("bot_rovid")
-    hip_cap(p, 0.46)
-    for side in ("L", "R"):
-        hip, knee = Vector(BONES["thigh." + side][0]), Vector(BONES["shin." + side][0])
-        tube(p, [hip + Vector((0, 0, 0.03)), hip, hip.lerp(knee, 0.55)], 0.078, 0.074, WHITE, "leg." + side, seg=12)
-    p = new("bot_farmer")
-    hip_cap(p, 0.46)
-    for side in ("L", "R"):
-        hip, knee, ank = Vector(BONES["thigh." + side][0]), Vector(BONES["shin." + side][0]), Vector(BONES["foot." + side][0])
-        tube(p, [hip + Vector((0, 0, 0.03)), hip, hip.lerp(knee, 0.5), knee, knee.lerp(ank, 0.5), ank + Vector((0, 0, 0.012))],
-             0.072, 0.066, WHITE, "leg." + side, seg=12)
-    p = new("bot_kertesz")
-    hip_cap(p, 0.47)
-    for side in ("L", "R"):
-        hip, knee, ank = Vector(BONES["thigh." + side][0]), Vector(BONES["shin." + side][0]), Vector(BONES["foot." + side][0])
-        tube(p, [hip + Vector((0, 0, 0.03)), hip, hip.lerp(knee, 0.5), knee, knee.lerp(ank, 0.5), ank + Vector((0, 0, 0.012))],
-             0.074, 0.068, WHITE, "leg." + side, seg=12)
-    shell(p, 0.44, 0.74, 0.03, WHITE, "body", seg=16, rings=6, ang_range=(-0.62, 0.62))
-    shell(p, 0.44, 0.7, 0.03, WHITE, "body", seg=16, rings=6, ang_range=(math.pi - 0.5, math.pi + 0.5))
-    for sx in (1, -1):
-        a0 = sx * 0.5
-        pts = [surf(0.735, a0, 0.03)]
-        for k in range(1, 7):
-            t = k / 6
-            ang = a0 + sx * (math.pi - 1.0) * t
-            z = 0.735 + 0.12 * math.sin(math.pi * t) ** 0.6 - 0.04 * t
-            pts.append(surf(min(z, 0.86), ang, 0.03 + 0.012 * math.sin(math.pi * t)))
-        tube(p, pts, 0.016, 0.016, WHITE, "spine", seg=6, caps=False)
-        q = surf(0.72, sx * 0.5, 0.034)
-        ellipsoid(p, q, (0.014, 0.006, 0.014), METAL, "body", tint=False, seg=8, rings=5)
+    """Trousers: bot_ tucked into boots, botl_ over shoes; kant_ the dungarees' bib and braces on each top."""
+    for kind in ("farmer", "rovid", "kertesz"):
+        for pre, low in (("bot_", False), ("botl_", True)):
+            g = ruhatar.nadrag(kind, low)
+            geos.append((pre + kind, g, g.rules, False))
+    for top in ("triko", "pulcsi", "ing"):
+        g = ruhatar.kant(top)
+        geos.append(("kant_" + top, g, g.rules, False))
 
 
 def boot_rule(side):
@@ -1043,27 +905,13 @@ def build_coats():
 
 
 def build_feet():
-    for name in ("feet_szandal", "feet_cipo"):
-        p = new(name)
-        for side in ("L", "R"):
-            sx = 1 if side == "L" else -1
-            ank = Vector(BONES["foot." + side][0])
-            foot_c = Vector((ank.x, -0.04, 0.04))
-            if name == "feet_szandal":
-                tube(p, [Vector((ank.x, 0.0, 0.03)), Vector((ank.x, 0, 0.1)), Vector((ank.x, 0, 0.16))], 0.058, 0.06, SOCK, "leg." + side, tint=False, seg=12)
-                torus(p, (ank.x, 0, 0.16), 0.06, 0.007, (0.7, 0.2, 0.2), "shin." + side, tint=False, seg=14, sides=6)
-                ellipsoid(p, foot_c + Vector((0, -0.005, 0.0)), (0.062, 0.105, 0.04), SOCK, "foot." + side, tint=False, seg=14, rings=8)
-                superquad(p, foot_c + Vector((0, -0.005, -0.03)), (0.07, 0.122, 0.013), WHITE, "foot." + side, e=0.5)
-                for k, yy in enumerate((-0.07, -0.015)):
-                    torus(p, foot_c + Vector((0, yy, -0.012)), 0.06, 0.01, WHITE, "foot." + side, seg=14, sides=6,
-                          rot=Matrix.Rotation(math.pi / 2, 3, 'Y') @ Matrix.Scale(1.0, 3), arc=math.pi, a0=0.0)
-            else:
-                ellipsoid(p, foot_c, (0.07, 0.115, 0.05), WHITE, "foot." + side, seg=16, rings=10)
-                superquad(p, foot_c + Vector((0, 0, -0.03)), (0.073, 0.118, 0.016), (0.9, 0.9, 0.88), "foot." + side, tint=False, e=0.5)
-                for k in range(3):
-                    yy = -0.05 + 0.025 * k
-                    tube(p, [foot_c + Vector((-0.025, yy, 0.044 - 0.004 * k)), foot_c + Vector((0.025, yy, 0.044 - 0.004 * k))],
-                         0.005, 0.005, (0.9, 0.9, 0.88), "foot." + side, tint=False, seg=6)
+    for name, make in (("feet_szandal", ruhatar.szandal), ("feet_cipo", ruhatar.tornacipo)):
+        both, rules = shapes.Geo(), []
+        for side, sx in (("L", 1), ("R", -1)):
+            g = make(sx)
+            merge(both, g, (sx * BONES["foot.L"][0][0], 0, 0))
+            rules += [ruhatar.ankle(side) if r == "sock" else "foot." + side for r in g.rules]
+        geos.append((name, both, rules, False))
 
 
 def build_accessories():
@@ -1077,51 +925,8 @@ def build_accessories():
              0.005, 0.005, DARK, "head", tint=False, seg=6)
     a, b = eye_centre(1) + Vector((-0.066, -0.062, 0.01)), eye_centre(-1) + Vector((0.066, -0.062, 0.01))
     tube(p, [a, (a + b) / 2 + Vector((0, -0.004, 0.01)), b], 0.005, 0.005, DARK, "head", tint=False, seg=6)
-    p = new("acc_hatizsak")
-    z = 0.66
-    yb = -front_y(z) + 0.06
-    superquad(p, (0, yb, z), (0.17, 0.075, 0.2), (0.22, 0.3, 0.16), "spine", tint=False, e=0.45)
-    superquad(p, (0, yb + 0.07, z - 0.06), (0.12, 0.03, 0.09), (0.18, 0.25, 0.13), "spine", tint=False, e=0.45)
-    tube(p, [(0, yb - 0.02, z + 0.2), (0, yb, z + 0.24), (0, yb + 0.02, z + 0.2)], 0.012, 0.012, (0.1, 0.1, 0.1), "spine", tint=False, seg=6)
-    for sx in (1, -1):
-        pts = [surf(z + 0.18, math.pi - sx * 0.5, 0.03)]
-        for k in range(1, 6):
-            t = k / 5
-            ang = math.pi - sx * (0.5 + 2.1 * t)
-            pts.append(surf(z + 0.18 - 0.36 * t + 0.08 * math.sin(math.pi * t), ang, 0.03))
-        tube(p, pts, 0.014, 0.014, (0.1, 0.1, 0.1), "spine", tint=False, seg=6, caps=False)
-    p = new("acc_sal")
-    rows = []
-    for j in range(5):
-        z = 0.8 + 0.018 * j
-        row = []
-        for i in range(41):
-            ang = TAU * i / 40
-            off = 0.035 + 0.012 * math.sin(math.pi * j / 4)
-            row.append(surf(z, ang, off))
-        rows.append(row)
-    cols = lambda q: (0.7, 0.08, 0.08) if int((q.z - 0.79) / 0.016) % 2 == 0 else (0.9, 0.88, 0.82)
-    p.add_grid(rows, cols, "spine", tint=False)
-    # knot at the front, two knitted tails hanging over the chest, cream fringe at the ends
-    red, cream = (0.7, 0.08, 0.08), (0.9, 0.88, 0.82)
-    stripe = lambda q: red if int((0.84 - q.z) / 0.035) % 3 != 2 else cream
-    knot_c = surf(0.805, 0.42, 0.05)
-    superquad(p, tuple(knot_c), (0.034, 0.026, 0.03), red, "spine", tint=False, e=0.6, seg=12, rings=8)
-    for ang0, z_end, lean in ((0.36, 0.6, -0.06), (0.52, 0.645, 0.08)):
-        pts = []
-        n = 8
-        for k in range(n + 1):
-            t = k / n
-            z = 0.8 - (0.8 - z_end) * t
-            ang = ang0 + lean * t
-            pts.append(surf(z, ang, 0.032 + 0.006 * math.sin(math.pi * t)))
-        wide = lambda t, a0=ang0, l=lean: (math.cos(a0 + l * t), math.sin(a0 + l * t) * FLAT, 0.0)
-        ribbon(p, pts, lambda t: 0.03 + 0.004 * t, 0.007, wide, stripe, "spine", tint=False)
-        end = pts[-1]
-        wv = Vector(wide(1.0)).normalized()
-        for f in range(5):
-            o = end + wv * (-0.026 + 0.013 * f)
-            tube(p, [o, o + Vector((0.0, -0.004, -0.022))], 0.0035, 0.0025, cream, "spine", tint=False, seg=5)
+    for name, g in (("acc_hatizsak", ruhatar.hatizsak()), ("sal_vekony", ruhatar.sal(False)), ("sal_vastag", ruhatar.sal(True))):
+        geos.append((name, g, g.rules, False))
 
 
 def loop_path(pts, n):
@@ -1144,31 +949,21 @@ def build_straps():
     the chest. The game gives them the gear's leather (UVs in metres, colour alpha = not worn)."""
     LEA, EDGE, THREAD = (0.23, 0.105, 0.045), (0.105, 0.048, 0.022), (0.44, 0.30, 0.155)
     cloth = {"esokabat": worn.Cloth(0), "kabat1": worn.Cloth(1), "kabat2": worn.Cloth(2)}
+    for top in ruhatar.FITS:
+        cloth[top] = ruhatar.fit(top)
     # angle from the front (radians, pi = the middle of the back) and height
     way = [(math.pi - 0.40, 0.830), (2.25, 0.852), (1.75, 0.862), (1.30, 0.842), (0.95, 0.790), (0.74, 0.715), (0.66, 0.635),
            (0.70, 0.565), (0.88, 0.510), (1.20, 0.474), (1.65, 0.456), (2.20, 0.446), (math.pi - 0.42, 0.440)]
-    for top, off in (("triko", 0.013), ("pulcsi", 0.0215), ("ing", 0.0195), ("melleny", 0.0265), ("esokabat", 0.0022), ("kabat1", 0.0022), ("kabat2", 0.0022)):
+    for top, off in (("triko", 0.0024), ("pulcsi", 0.0026), ("ing", 0.0042), ("melleny", 0.0040), ("esokabat", 0.0022), ("kabat1", 0.0022), ("kabat2", 0.0022)):
         p, b = new("hev_" + top), new("csat_" + top)
         for sx in (1, -1):
             n = 64
             A = loop_path(way, n)
 
-            def coat(a, z):
-                o = off
-                if top == "esokabat" and z < 0.45:
-                    u = (0.45 - z) / 0.145
-                    o += u * u * 0.007 + u * 0.0085
-                elif top in ("pulcsi", "ing"):
-                    lo, hi = 0.37, 0.845
-                    o += (0.012 if top == "pulcsi" else 0.010) * (1 - min(1.0, (z - lo) / (hi - lo))) ** 2
-                return o
-
             def lay(a, z):
                 """A point on the top the strap lies on, angle a (either side), height z."""
-                if top in cloth:
-                    q, _ = worn.strap_point(cloth[top], a % TAU, z, off)
-                    return Vector((q[0], -q[2], q[1]))
-                return surf(z, a, coat(abs(a), z))
+                q, _ = worn.strap_point(cloth[top], a % TAU, z, off)
+                return Vector((q[0], -q[2], q[1]))
             C = [lay(a * sx, z) for a, z in A]
             dist = [0.0]
             for i in range(n):
@@ -1298,7 +1093,8 @@ def make_objects(arm):
 def make_geos(arm):
     """The parts made with shapes.py (game axes, several materials) on the same skeleton."""
     for name, g, rules, turn in geos:
-        ob = shapes.build(name, g, 58.0, weighted=False, recalc=turn)
+        turned = 0 if turn else shapes.right_way(g)
+        ob = shapes.build(name, g, 85.0 if name.startswith("hair") else 58.0, weighted=False, recalc=turn)
         groups = {}
         for i, (x, y, z) in enumerate(g.v):
             q = Vector((x, -z, y))
@@ -1309,7 +1105,7 @@ def make_geos(arm):
         ob.parent = arm
         mod = ob.modifiers.new("Armature", 'ARMATURE')
         mod.object = arm
-        print("  %-18s %6d tris  %s" % (name, shapes.tris(ob), g.mats))
+        print("  %-18s %6d tris  %s%s" % (name, shapes.tris(ob), g.mats, "  %d pieces turned" % turned if turned else ""))
 
 
 # --- animation ----------------------------------------------------------------------------

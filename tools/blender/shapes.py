@@ -585,6 +585,52 @@ def outward(bm, leave=()):
             f.normal_flip()
 
 
+def right_way(g):
+    """Turns every closed piece (a tube, a rod, a button) that looks inwards; sheets stay as they are, and so do
+    faces turned by hand. Returns how many pieces were turned."""
+    top = np.arange(len(g.v))
+
+    def root(i):
+        while top[i] != i:
+            top[i] = top[top[i]]
+            i = top[i]
+        return i
+    for f in g.f:
+        a = root(f[0])
+        for i in f[1:]:
+            b = root(i)
+            if a != b:
+                top[b] = a
+    pieces = {}
+    for i, f in enumerate(g.f):
+        pieces.setdefault(root(f[0]), []).append(i)
+    V = np.asarray(g.v, float)
+    n = 0
+    for fs in pieces.values():
+        if any(i in g.set for i in fs):
+            continue
+        runs = {}
+        for i in fs:
+            f = g.f[i]
+            for a, b in zip(f, f[1:] + f[:1]):
+                runs[(a, b)] = runs.get((a, b), 0) + 1
+        if any(k != 1 or runs.get((b, a), 0) != 1 for (a, b), k in runs.items() if a != b):
+            continue                          # open, or its faces do not agree with each other
+        c = V[g.f[fs[0]][0]]
+        vol = 0.0
+        for i in fs:
+            q = V[list(g.f[i])] - c
+            for k in range(1, len(q) - 1):
+                vol += q[0] @ np.cross(q[k], q[k + 1])
+        if vol < 0:
+            n += 1
+            for i in fs:
+                g.f[i] = g.f[i][::-1]
+                if g.uv[i] is not None:
+                    g.uv[i] = g.uv[i][::-1]
+    return n
+
+
 def build(name, g, smooth_angle=50.0, weighted=True, origin=(0, 0, 0), recalc=True, merge=0.0):
     me = bpy.data.meshes.new(name)
     o = origin

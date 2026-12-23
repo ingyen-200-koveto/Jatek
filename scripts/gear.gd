@@ -85,13 +85,15 @@ const TEMPLOM := "res://assets/props/templom.glb"  # the church (templom.py)
 const MEZO := "res://assets/props/mezo.glb"        # out in the fields, the marsh and the wood (mezo.py)
 const HEGY := "res://assets/props/hegy.glb"        # the press house on the vineyard hill (hegy.py)
 const FELV := "res://assets/props/felvasarlo.glb"   # the snail buyer's van and stall (felvasarlo.py)
+const BUSZ := "res://assets/props/busz.glb"        # the old coach the caravan is traded up for (busz.py)
 const SZINPAD := "res://assets/props/szinpad.glb"  # the festival's stage, mended and in ruins (szinpad.py)
 const BARLANG := "res://assets/props/barlang.glb"  # the cave behind the cellar (barlang_shape.py)
 const KIS := "res://assets/props/aprosag.glb"      # what goes along for one night, and the kettle at home (aprosag.py)
 const OUT_THERE := ["feszer_kint", "cegtabla", "ladak", "farakas", "tonk", "talicska",     # parts of these two the rain gets to
 	"haz", "ajto", "csapo", "csipke", "alvaz", "parkany", "teto", "kakas_allo", "kakas", "lepcso", "labtorlo", "felirat",
 	"agyas", "salata_a", "salata_b", "salata_c", "hordo", "hordo_cso", "komposzt", "uveghaz", "uveghaz_ajto", "telek",
-	"terkep_allvany", "kapufelfa", "kapu", "karo", "postalada", "pad_dio", "lampaoszlop", "cserep", "muskatli_a", "muskatli_b", "kocsi_alvaz", "kocsi_teto", "kocsi_csapo", "kreta", "ladak_felv", "zsak", "allvany"]
+	"terkep_allvany", "kapufelfa", "kapu", "karo", "postalada", "pad_dio", "lampaoszlop", "cserep", "muskatli_a", "muskatli_b", "kocsi_alvaz", "kocsi_teto", "kocsi_csapo", "kreta", "ladak_felv", "zsak", "allvany",
+	"busz", "busz_alvaz", "busz_kepek", "busz_ajto", "busz_csapo", "busz_csipke", "busz_udvar"]
 static var _meshes := {}                           # file -> {name: Mesh}
 static var _shades := {}                           # file -> {name: Mesh that throws its shadow}
 static var _mats := {}
@@ -131,7 +133,7 @@ static func _open(glb: String) -> void:
 		root.free()
 	for n: String in all:
 		var me: ArrayMesh = all[n]
-		var dry: bool = glb in [SHED, VAN, ROOM, TANKS, GARDEN, YARD, FELV] and not (n in OUT_THERE or (glb == FELV and n == "kocsi"))
+		var dry: bool = glb in [SHED, VAN, ROOM, TANKS, GARDEN, YARD, FELV, BUSZ] and not (n in OUT_THERE or (glb == FELV and n == "kocsi"))
 		for i in me.get_surface_count():
 			var m := me.surface_get_material(i)
 			var of := me.surface_get_name(i) if light else (String(m.resource_name) if m else "")
@@ -179,6 +181,12 @@ const MATS := {
 	"szalma": ["szalma", "szalma", 0.52, 1.25, 1.0, 0.0, 1.0],
 }
 
+## Painted on a wall, a hair before it: seen from afar the wall is a simpler shape and would swallow parts of
+## the picture, so its depth is taken a little nearer to the eye (half a centimetre for every metre away).
+static func _on_top(m: BaseMaterial3D) -> void:
+	m.use_z_clip_scale = true
+	m.z_clip_scale = 0.995
+
 ## dry = under a roof: rain never wets it.
 static func mat(n: String, dry := false) -> Material:
 	var key := n + ("|dry" if dry else "")
@@ -200,13 +208,29 @@ static func mat(n: String, dry := false) -> Material:
 			m.normal_texture = load("res://assets/textures/gear_enamel_nrm.png")
 			m.vertex_color_use_as_albedo = true
 			out = m
-		"festes", "csigahaz", "tabla_bolt", "kocsi":
-			# the hand-painted snails on the wagon, and its number plate; the caravan's name; the buyer's van
+		"festes", "csigahaz", "tabla_bolt", "kocsi", "busz":
+			# the hand-painted snails on the wagon, and its number plate; the caravan's name; the buyer's van; the bus
 			var m := StandardMaterial3D.new()
 			m.albedo_texture = load("res://assets/textures/%s.png" % {"festes": "gear_festes", "csigahaz": "tabla_csigahaz"}.get(n, n))
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 			m.alpha_scissor_threshold = 0.45
 			m.roughness = 0.6
+			_on_top(m)
+			out = m
+		"busz_fel":
+			# the destination blind of the bus and the clocks on its dashboard, lit from behind
+			var m := StandardMaterial3D.new()
+			m.albedo_texture = load("res://assets/textures/busz.png")
+			m.albedo_color = Color(0.55, 0.55, 0.55)
+			m.roughness = 0.35
+			m.emission_enabled = true
+			m.emission_texture = m.albedo_texture
+			m.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+			m.emission = Color(1.0, 0.86, 0.62)
+			m.emission_energy_multiplier = 1.3
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+			m.alpha_scissor_threshold = 0.45
+			_on_top(m)
 			out = m
 		"pecset":
 			var m := StandardMaterial3D.new()

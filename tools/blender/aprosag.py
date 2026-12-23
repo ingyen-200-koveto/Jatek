@@ -130,9 +130,8 @@ def kolomp():
     return [build("kolomp", g)]
 
 
-def termosz():
-    """The flask every Hungarian grandmother has: a tartan sleeve, a red cup for a lid, a carrying strap."""
-    g = Geo()
+def flask(g):
+    """The one every Hungarian grandmother has: a tartan sleeve, a red cup for a lid, a carrying strap."""
     R = 0.046
 
     def tartan(t, k, p):
@@ -158,6 +157,11 @@ def termosz():
     g.mat("leather")
     P = spline([(-0.046, 0.200, 0.004), (-0.064, 0.232, 0.010), (-0.060, 0.170, 0.050), (-0.052, 0.080, 0.048), (-0.052, 0.030, 0.010)], 26)
     tube(g, P, 0.0013, 6, lambda i, j, p: mul(S(0.38, 0.21, 0.11), 0.85 + 0.3 * fbm(p, 50, 2)), ry=0.0070, up=(0, 0, 1), square=0.7)
+
+
+def termosz():
+    g = Geo()
+    flask(g)
     return [build("termosz", g)]
 
 

@@ -167,7 +167,7 @@ func _process(dt: float) -> void:
 		for j in JOINTS:
 			var n: Quaternion = _now[j]
 			var g: Quaternion = _goal[j]
-			if absf(n.dot(g)) < 0.99999:
+			if absf(n.dot(g)) < 0.999999:
 				_now[j] = n.slerp(g, k)
 				_moving = true
 		_bend_fingers()
@@ -216,7 +216,7 @@ func aim(elbow: Vector3) -> void:
 		if a > most:
 			d = Vector3(n.x * sin(most), n.y * sin(most), cos(most))
 	var q := Quaternion(Vector3.BACK, d)
-	if absf(q.dot(_fore)) < 0.999999:
+	if (q - _fore).length_squared() > 1e-11:        # (any coarser, and the arm creeps in steps one can see)
 		_fore = q
 		_dirty = true
 

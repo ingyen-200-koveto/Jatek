@@ -11,7 +11,7 @@ uniform float rough_mul = 0.72;
 uniform float grain = 0.6;            // how much of its unevenness shows
 uniform float relief = 0.75;
 uniform float soak = 0.0;             // wool and felt darken in the rain, rubber only shines
-uniform float printed = 0.0;          // flowers printed on the cloth
+uniform float printed = 0.0;          // 1 flowers printed on the cloth, 2 woven checks, 3 denim
 
 instance uniform vec3 tint = vec3(1.0);
 instance uniform float wet = 0.0;
@@ -57,11 +57,41 @@ vec3 flowers(vec2 uv, vec3 ground) {
 	return c;
 }
 
+// A flannel's check, 4.4 cm from one repeat to the next (forty of them go round a shirt): broad dark bands
+// both ways, darker still where they cross, a thin pale line in the middle of the light ones.
+vec3 checks(vec2 uv, vec3 dye) {
+	const float P = 0.043982;
+	vec2 q = uv / P;
+	vec2 w = clamp(fwidth(q) * 1.2, 0.004, 1.0);
+	vec2 f = abs(fract(q) - 0.5);
+	vec2 band = smoothstep(vec2(0.25) + w, vec2(0.25) - w, f);
+	vec2 line = smoothstep(vec2(0.030) + w, vec2(0.030) - w, abs(f - 0.5)) + 0.8 * smoothstep(vec2(0.018) + w, vec2(0.018) - w, abs(f - 0.33));
+	vec3 deep = dye * 0.16 + vec3(0.006, 0.005, 0.006);
+	vec3 c = mix(dye, deep, (band.x + band.y) * 0.44);
+	float far = smoothstep(0.30, 0.08, max(w.x, w.y));
+	c = mix(c, vec3(0.74, 0.70, 0.58), clamp(line.x + line.y, 0.0, 1.0) * 0.50 * far);
+	return c;
+}
+
+// Denim: a dyed thread over a pale one, slubs along the cloth.
+vec3 denim(vec2 uv, vec3 dye) {
+	float s = h21(vec2(floor(uv.x * 900.0), floor(uv.y * 34.0 + h21(vec2(floor(uv.x * 900.0), 3.0)) * 9.0)));
+	float w = clamp(1.0 - fwidth(uv.x) * 500.0, 0.0, 1.0);
+	return mix(dye, dye * 0.70 + vec3(0.14, 0.145, 0.15), 0.12 + 0.34 * (s - 0.35) * w);
+}
+
 void fragment() {
 	vec4 c = texture(col_tex, UV * tiles);
 	// the texture is a plain grey: only its unevenness is wanted
 	float g = dot(c.rgb, vec3(0.3333)) / mean;
-	vec3 dye = printed > 0.5 ? flowers(UV, tint) : tint;
+	vec3 dye = tint;
+	if (printed > 2.5) {
+		dye = denim(UV, tint);
+	} else if (printed > 1.5) {
+		dye = checks(UV, tint);
+	} else if (printed > 0.5) {
+		dye = flowers(UV, tint);
+	}
 	ALBEDO = (vc.rgb + vc.a * dye) * mix(1.0, g, grain) * (1.0 - soak * wet);
 	ROUGHNESS = clamp(mix(c.a * rough_mul, c.a * rough_mul * 0.5, wet), 0.1, 1.0);
 	SPECULAR = 0.5;

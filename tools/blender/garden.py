@@ -591,15 +591,16 @@ def uveghaz():
         for y_ in (0.35, 1.25):
             tube(g, [(sx * (GW + 0.030) + 0.027 * math.cos(b), y_, -GD + 0.12 + 0.027 * math.sin(b)) for b in np.linspace(0, TAU, 16, endpoint=False)], 0.0035, 6, zc((0, y_, 0)), closed=True)
     # a step of stone before the door
-    box(g.mat("clay"), (0, 0.020, GD + 0.17), (1.02, 0.075, 0.34), 0.014, ry(0.02), lambda l, p: mul(S(0.52, 0.50, 0.46), 0.85 + 0.3 * fbm(p, 9, 3)))
+    box(g.mat("clay"), (0, -0.018, GD + 0.17), (1.02, 0.075, 0.34), 0.014, ry(0.02), lambda l, p: mul(S(0.52, 0.50, 0.46), 0.85 + 0.3 * fbm(p, 9, 3)))
     out = [build("uveghaz", g, 45.0), build("uveghaz_uveg", gl, 60.0)]
 
-    # --- the door, its hinge at the origin, opening outwards; x to the right along it
+    # --- the door, the pin of its hinges at the origin, in front of the post, so that it swings clear of it;
+    # x to the right along it
     d, dg = Geo(), Geo()
     w, H = 2 * DOORW - 0.012, EAVES - 0.040
     for x in (0.030, w - 0.030):
         bar(d, (x, 0.03, 0), (x, H, 0), 0.060, 0.036, (1, 0, 0), 0.65)
-    for y, h_ in ((0.075, 0.110), (0.70, 0.080), (1.20, 0.030), (H - 0.030, 0.060)):
+    for y, h_ in ((0.085, 0.110), (0.70, 0.080), (1.20, 0.030), (H - 0.030, 0.060)):
         bar(d, (0.058, y, 0), (w - 0.058, y, 0), h_, 0.034, (0, 1, 0), 0.65, n=2)
     for i in range(6):
         x = 0.062 + (w - 0.124) * (i + 0.5) / 6
@@ -614,6 +615,8 @@ def uveghaz():
             screw(d, (x, y, 0.023), (0, 0, 1), 0.0045, S(0.30, 0.28, 0.26))
     for sz in (-1, 1):
         tube(d, spline([(w - 0.030, 0.86, sz * 0.018), (w - 0.030, 0.87, sz * 0.050), (w - 0.030, 0.93, sz * 0.056), (w - 0.030, 0.99, sz * 0.050), (w - 0.030, 1.00, sz * 0.018)], 14), 0.0062, 8, S(0.22, 0.21, 0.20))
+    for q in (d, dg):
+        q.move(np.eye(3), (0.006, 0, -0.0215))
     out += [build("uveghaz_ajto", d, 45.0), build("uveghaz_ajto_uveg", dg, 60.0)]
     return out + uveghaz_belso()
 

@@ -5,7 +5,7 @@ extends RefCounted
 
 const LETTUCES := ["salata_a", "salata_b", "salata_c", "salata_a", "salata_b", "salata_b", "salata_a", "salata_b", "salata_c", "salata_a"]
 const CROOK := Vector3(-0.30, 1.112, -0.395)      # where the lantern hangs over the bed
-const DOOR := Vector3(-0.404, 0, 1.45)          # the greenhouse door's hinge; it swings out
+const DOOR := Vector3(-0.408, 0, 1.4835)         # the greenhouse door's hinge; it swings out
 const DOOR_OPEN := -1.9
 const BULB := Vector3(0, 1.99, 0.15)
 ## What you bump into in the greenhouse: size, middle.

@@ -374,7 +374,7 @@ def alvaz():
     g.mat("painted_steel")
     s0 = len(g.v)
     slab(g, [(-0.085, 0.0), (0.085, 0.0), (0.080, 0.020), (-0.045, 0.105), (-0.070, 0.105), (-0.085, 0.080)], -0.055, 0.055, lambda p: worn(mix(ylw, MUDDY, 0.5 * smooth(0.04, 0.0, p[1])), 0.35), 0.004)
-    g.move(rot((0, 1, 0), 0.05), (AXLE + 0.375, 0.004, HW - 0.10), s0)
+    g.move(rot((0, 1, 0), math.pi + 0.05), (AXLE + 0.200, 0.004, HW - 0.10), s0)
     return [build("alvaz", g, 40.0)]
 
 
@@ -459,7 +459,12 @@ def _cable(g):
     P = spline([(L + 0.045, 0.850, -0.55), (L + 0.085, 0.760, -0.552), (L + 0.110, 0.50, -0.556), (L + 0.150, 0.16, -0.566), (L + 0.210, 0.024, -0.585), (L + 0.34, 0.013, -0.60), (L + 0.52, 0.013, -0.52),
                 (L + 0.66, 0.013, -0.58), (L + 0.68, 0.013, -0.74), (L + 0.74, 0.020, -0.88), (L + 0.80, 0.100, -0.96)], 90)
     tube(g, P, 0.0078, 7, lambda i, j, p: mix(org, MUDDY, 0.4 * smooth(0.06, 0.0, p[1])))
-    # the reel: two flanges with fingers, wound full, on a tube stand with a grip
+    cable_reel(g, reel, 0.5)
+
+
+def cable_reel(g, at, a):
+    """Two flanges with fingers, wound full, on a tube stand with a grip; at: the ground under it."""
+    org = S(0.82, 0.24, 0.025)
     s0 = len(g.v)
     for i in range(11):                   # turns of cable in two layers
         x = -0.070 + i * 0.0140
@@ -479,7 +484,7 @@ def _cable(g):
         tube(g, [(sx * 0.128, 0.02, 0.022), (sx * 0.128, -0.196, -0.100)], 0.0085, 8, S(0.52, 0.52, 0.51))
     g.mat("rubber")
     rod(g, (-0.046, 0.200, -0.020), (0.046, 0.200, -0.020), 0.0145, None, 12, S(0.09, 0.09, 0.085))
-    g.move(rot((0, 1, 0), 0.5), reel + (0, 0.206, 0), s0)
+    g.move(rot((0, 1, 0), a), np.asarray(at, float) + (0, 0.206, 0), s0)
 
 
 # ------------------------------------------------------------------ the roof

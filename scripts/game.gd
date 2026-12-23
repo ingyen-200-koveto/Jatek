@@ -378,7 +378,7 @@ const TXT := {
 	"task_garden": ["Építsétek meg a kertben: %s", "Build in the garden: %s"],
 	"task_map": ["Jussatok el ide: %s", "Get to: %s"],
 	"task_bus": ["Cseréljétek le a lakókocsit a Csigabuszra", "Trade the caravan for the Snail Bus"],
-	"bus_d": ["Az öreg busz a falu széléről, kibővítve: négy terrárium fér a pultra, hat hely az akváriumban, ágy, konyha és egy hatalmas csiga a tetején.", "The old bus from the edge of the village, done up: four terrariums on the counter, six places in the aquarium, a bed, a kitchen and a giant snail on the roof."],
+	"bus_d": ["Az öreg busz a falu széléről, rendbe hozva: négy terrárium fér a pultra, hat hely az akváriumban, ágy, konyha, a régi ülések és egy csíkos ponyva, ami alatt jó üldögélni.", "The old bus from the edge of the village, done up: four terrariums on the counter, six places in the aquarium, a bed, a kitchen, the old seats and a striped awning to sit under."],
 	"bus_locked": ["A napló 6. oldalától vehető meg.", "For sale from page 6 of the notebook."],
 	"bus_build": ["Szerelik a Csigabuszt…", "The Snail Bus is being fitted out…"],
 	"bus_built_t": ["Megérkezett a Csigabusz!", "The Snail Bus is here!"],

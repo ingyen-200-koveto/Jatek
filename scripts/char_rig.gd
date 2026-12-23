@@ -65,6 +65,9 @@ const CLOTHS := {
 	"kotott": ["knit", 0.468, 10.0, 1.0, 1.0, 1.0, 0.35],
 	"vaszon": ["twill", 0.333, 15.0, 1.0, 0.8, 0.8, 0.35],
 	"viragos": ["twill", 0.333, 20.0, 0.8, 0.35, 0.4, 0.2, 1.0],      # with flowers printed on it
+	"kockas": ["twill", 0.333, 18.0, 1.0, 0.7, 0.7, 0.35, 2.0],       # woven in checks
+	"farmer": ["twill", 0.333, 21.0, 1.0, 0.9, 0.9, 0.3, 3.0],        # denim: a pale thread shows through
+	"pamut": ["knit", 0.468, 27.0, 1.0, 0.55, 0.6, 0.35],             # cotton jersey
 }
 var gear := {"lamp": 0, "boots": 0, "coat": 0}    # what the team has bought that is worn (steps)
 var headlamp: Node3D
@@ -167,6 +170,10 @@ func build() -> void:
 			m.set_shader_parameter("soak", spec[6])
 			m.set_shader_parameter("printed", spec[7] if spec.size() > 7 else 0.0)
 			_cloth[c] = m
+		var hm := ShaderMaterial.new()
+		hm.shader = load("res://shaders/haj.gdshader")
+		hm.set_shader_parameter("nrm_tex", load("res://assets/textures/wood_fine_nrm.png"))
+		_cloth["haj"] = hm
 	var inst := _scene.instantiate()
 	inst.rotation.y = PI       # the export faces +Z, the game's forward is -Z
 	add_child(inst)
@@ -300,6 +307,8 @@ func set_look(l: Dictionary) -> void:
 		bottom = "farmer"                # the bib is under the coat or the vest
 	var feet := String(look.feet) if int(gear.boots) == 0 else "csizma%d" % int(gear.boots)
 	var pack: bool = carry_back or look.acc == "hatizsak"
+	var low: bool = feet in ["szandal", "cipo", "felcipo"]       # trouser legs hang over these, boots go over them
+	var scarf := "vastag" if top in ["esokabat", "kabat1", "kabat2", "felolto", "kopeny", "ing", "pulcsi", "melleny"] else "vekony"
 	for n in meshes:
 		var mi: MeshInstance3D = meshes[n]
 		var show := false
@@ -355,17 +364,12 @@ func set_look(l: Dictionary) -> void:
 					"top":
 						show = top == val
 						tint = _lin(look.top_color)
-						if val == "ing":
-							pattern = 1.0
-							tint2 = tint * 0.25
-						elif val == "esokabat" or val == "melleny":
-							pattern = 4.0
-						elif val == "pulcsi":
-							pattern = 3.0
-					"bot":
-						show = bottom == val
+					"bot", "botl":
+						show = bottom == val and low == (kind == "botl")
 						tint = _lin(look.bottom_color)
-						pattern = 2.0
+					"kant":
+						show = bottom == "kertesz" and top == val
+						tint = _lin(look.bottom_color)
 					"feet":
 						show = feet == val
 						tint = _lin(look.feet_color)
@@ -377,8 +381,12 @@ func set_look(l: Dictionary) -> void:
 						tint = _lin(look.top_color)
 					"acc":
 						show = look.acc == val and not (val == "hatizsak" and carry_back)
+						if val == "hatizsak":              # as far out as the coat under it is thick
+							mi.position.z = 0.318 - float(BACK_AT.get(top, 0.34))
+					"sal":
+						show = look.acc == "sal" and val == scarf
 					"hev", "csat":
-						show = carry_back and top == val
+						show = pack and top == val
 		mi.visible = show
 		mi.set_instance_shader_parameter("tint", tint)
 		mi.set_instance_shader_parameter("tint2", tint2)
