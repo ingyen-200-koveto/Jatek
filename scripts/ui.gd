@@ -1675,7 +1675,7 @@ func _build_lobby() -> void:
 	v.add_theme_constant_override("separation", 10)
 	_lobby_title = _label(Game.t("base_title"), 70, title_font)
 	v.add_child(_lobby_title)
-	_lobby_info = _label("", 20, body_font, MUTED)
+	_lobby_info = _shadowed(_label("", 20, body_font, Color(0.86, 0.86, 0.82)))
 	_lobby_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_lobby_info.custom_minimum_size.x = 640
 	v.add_child(_lobby_info)

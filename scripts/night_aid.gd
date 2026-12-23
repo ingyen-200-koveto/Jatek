@@ -122,7 +122,7 @@ func wet(p: Vector3) -> void:
 	var d := Decal.new()
 	d.texture_albedo = _wet_tex()
 	d.texture_orm = _wet_orm()
-	d.albedo_mix = 0.62            # the soil shows through; the shine is the water's
+	d.albedo_mix = 0.45            # the soil and the grass show through
 	d.size = Vector3(2.5, 1.4, 2.5)
 	d.upper_fade = 0.6
 	d.lower_fade = 0.2
@@ -144,7 +144,7 @@ func _dry(dt: float) -> void:
 			(m[0] as Node).queue_free()
 			_wet.erase(m)
 			continue
-		(m[0] as Decal).modulate.a = smoothstep(0.0, WET_IN, s) * (1.0 - smoothstep(WET_SECS * 0.45, WET_SECS, s))
+		(m[0] as Decal).modulate.a = 0.72 * smoothstep(0.0, WET_IN, s) * (1.0 - smoothstep(WET_SECS * 0.45, WET_SECS, s))
 
 static var _wet_col: ImageTexture
 static var _wet_shine: ImageTexture
@@ -179,7 +179,7 @@ static func _wet_orm() -> ImageTexture:
 		n.frequency = 0.09
 		for y in 64:
 			for x in 64:
-				im.set_pixel(x, y, Color(1.0, clampf(0.24 + 0.30 * n.get_noise_2d(x, y), 0.10, 0.5), 0.0, 1.0))
+				im.set_pixel(x, y, Color(1.0, clampf(0.36 + 0.36 * n.get_noise_2d(x, y), 0.2, 0.6), 0.0, 1.0))
 		im.generate_mipmaps()
 		_wet_shine = ImageTexture.create_from_image(im)
 	return _wet_shine

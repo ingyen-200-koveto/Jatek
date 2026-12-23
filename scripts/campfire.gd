@@ -26,8 +26,11 @@ func _init() -> void:
 	_light.distance_fade_length = 12.0
 	add_child(_light)
 	_hot.append(_light)
-	# little tongues of flame, the smoke of the fire, the steam off the stew
-	_hot.append(_rising(Vector3(0, 0.13, 0), 16, 0.55, 0.11, 0.17, 0.32, Vector2(1.0, 0.25), Color(1.0, 0.47, 0.13, 0.75), true))
+	# tongues of flame between the logs, sparks, the smoke of the fire, the steam off the stew
+	for f: Array in [[Vector3(0.01, 0.07, 0.02), 0.26, 0.40, 0.0], [Vector3(-0.09, 0.06, 0.05), 0.20, 0.29, 0.37],
+			[Vector3(0.10, 0.06, -0.03), 0.20, 0.31, 0.71], [Vector3(0.03, 0.05, 0.12), 0.17, 0.22, 0.19]]:
+		_hot.append(_tongue(f[0], f[1], f[2], f[3]))
+	_hot.append(_rising(Vector3(0, 0.22, 0), 9, 1.5, 0.10, 0.013, 0.50, Vector2(1.0, 0.3), Color(1.0, 0.45, 0.12, 1.0), true))
 	_hot.append(_rising(Vector3(0, 0.42, 0), 16, 6.0, 0.16, 0.26, 0.55, Vector2(0.5, 3.4), Color(0.75, 0.75, 0.78, 0.16), false))
 	_hot.append(_rising(Vector3(0, 0.62, 0), 12, 2.2, 0.13, 0.20, 0.22, Vector2(0.6, 1.9), Color(1, 1, 1, 0.20), false))
 	_sound = AudioStreamPlayer3D.new()
@@ -54,8 +57,37 @@ func _process(dt: float) -> void:
 	_t += dt
 	_light.light_energy = 1.25 + 0.22 * sin(_t * 9.1) * sin(_t * 5.3 + 1.0) + 0.16 * sin(_t * 2.3 + 0.7)
 
+static var _flame: ShaderMaterial
+
+func _tongue(at: Vector3, wide: float, high: float, phase: float) -> MeshInstance3D:
+	if _flame == null:
+		var n := FastNoiseLite.new()
+		n.seed = 11
+		n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+		n.frequency = 0.022
+		n.fractal_octaves = 3
+		var im := n.get_seamless_image(128, 128)
+		im.generate_mipmaps()
+		_flame = ShaderMaterial.new()
+		_flame.shader = load("res://shaders/lang.gdshader")
+		_flame.set_shader_parameter("noise_tex", ImageTexture.create_from_image(im))
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE
+	q.center_offset = Vector3(0, 0.5, 0)
+	q.material = _flame
+	var m := MeshInstance3D.new()
+	m.mesh = q
+	m.position = at
+	m.scale = Vector3(wide, high, wide)
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.set_instance_shader_parameter("phase", phase)
+	m.visibility_range_end = 60.0
+	add_child(m)
+	return m
+
 ## Puffs going up from a spot: size grows (or shrinks) over their life from grow.x to grow.y times.
-func _rising(at: Vector3, n: int, life: float, r: float, size: float, speed: float, grow: Vector2, col: Color, flame: bool) -> GPUParticles3D:
+## Sparks are the same, only tiny and glowing.
+func _rising(at: Vector3, n: int, life: float, r: float, size: float, speed: float, grow: Vector2, col: Color, spark: bool) -> GPUParticles3D:
 	var g := GPUParticles3D.new()
 	g.amount = n
 	g.lifetime = life
@@ -68,11 +100,15 @@ func _rising(at: Vector3, n: int, life: float, r: float, size: float, speed: flo
 	pm.emission_ring_radius = r
 	pm.emission_ring_inner_radius = 0.0
 	pm.emission_ring_height = 0.02
-	pm.direction = Vector3(0.05, 1, 0.02) if flame else Vector3(0.22, 1, 0.10)
-	pm.spread = 9.0
+	pm.direction = Vector3(0.10, 1, 0.05) if spark else Vector3(0.22, 1, 0.10)
+	pm.spread = 22.0 if spark else 9.0
 	pm.initial_velocity_min = speed * 0.75
 	pm.initial_velocity_max = speed * 1.2
-	pm.gravity = Vector3.ZERO if flame else Vector3(0.05, 0.02, 0.03)
+	pm.gravity = Vector3(0.08, 0.05, 0.02) if spark else Vector3(0.05, 0.02, 0.03)
+	if spark:
+		pm.turbulence_enabled = true
+		pm.turbulence_noise_strength = 0.6
+		pm.turbulence_noise_scale = 1.4
 	pm.scale_min = 0.7
 	pm.scale_max = 1.2
 	var sc := CurveTexture.new()
@@ -87,16 +123,16 @@ func _rising(at: Vector3, n: int, life: float, r: float, size: float, speed: flo
 	var fade := GradientTexture1D.new()
 	var gr := Gradient.new()
 	gr.offsets = PackedFloat32Array([0.0, 0.2, 1.0])
-	var red := Color(0.85, 0.16, 0.03, 0.0) if flame else Color(col, 0.0)
+	var red := Color(0.85, 0.16, 0.03, 0.0) if spark else Color(col, 0.0)
 	gr.colors = PackedColorArray([Color(col, 0.0), col, red])
 	fade.gradient = gr
 	pm.color_ramp = fade
 	g.process_material = pm
 	var q := QuadMesh.new()
 	q.size = Vector2(size, size)
-	if flame:
+	if spark:
 		var fm := ValleyThings._puff().duplicate() as StandardMaterial3D
-		fm.albedo_color = Color.WHITE
+		fm.albedo_color = Color(1.6, 1.6, 1.6)
 		fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		fm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 		q.material = fm
