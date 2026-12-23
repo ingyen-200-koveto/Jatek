@@ -340,9 +340,10 @@ def iron(p, seed=0.0):
     return mix(mul(IRON, 1 + 0.2 * fbm(p, 20, seed)), RUST, 0.7 * smooth(0.05, 0.6, fbm(p, 15, seed + 4)))
 
 
-STAKES = (-0.30, -0.14, 0.14, 0.30)
+STAKES = (-0.35, -0.16, 0.16, 0.35)
 FLOOR, TOP, LEAN = 0.318, 0.548, 0.31     # bed floor, top of the sides, how far the sides lean out (tan)
-W0, L0 = 0.178, 0.375                     # half width and half length at the floor
+W0, L0 = 0.235, 0.425                     # half width and half length at the floor: five buckets stand in it, like the five on a dice
+AXLE = 0.28                               # the axles, this far before and behind the middle
 
 
 def wall_at(h):
@@ -352,9 +353,9 @@ def wall_at(h):
 
 def kocsi():
     g = Geo().mat("wood")
-    for i in range(5):                  # floor boards with gaps between them
-        x = (i - 2) * 0.071
-        board(g, (x, FLOOR - 0.008, -L0 - 0.004), (x, FLOOR - 0.008, L0 + 0.004), 0.067, 0.016, (1, 0, 0),
+    for i in range(6):                  # floor boards with gaps between them
+        x = (i - 2.5) * W0 / 3
+        board(g, (x, FLOOR - 0.008, -L0 - 0.004), (x, FLOOR - 0.008, L0 + 0.004), W0 / 3 - 0.0045, 0.016, (1, 0, 0),
               lambda q, x_, p, i=i: muddy(mul(PLANK, 0.8 + 0.1 * ((i * 7) % 4) + 0.12 * fbm(p, 9, i)), (p[0], 0.05 + 0.02 * fbm(p, 8, 3), p[2]), 0.07, 0.55),
               warp=0.0015, seed=i)
     g.mat("painted")
@@ -362,8 +363,8 @@ def kocsi():
     def green(q, x_, p):
         return mul(GREEN, 1.0 + 0.10 * fbm(p, 11, 3))
     for sx in (-1, 1):                  # beams under the bed
-        board(g, (sx * 0.105, FLOOR - 0.038, -L0 + 0.01), (sx * 0.105, FLOOR - 0.038, L0 - 0.01), 0.034, 0.044, (1, 0, 0), green, wear=0.6)
-    for z in (-0.33, 0.02, 0.33):
+        board(g, (sx * 0.135, FLOOR - 0.038, -L0 + 0.01), (sx * 0.135, FLOOR - 0.038, L0 - 0.01), 0.034, 0.044, (1, 0, 0), green, wear=0.6)
+    for z in (-0.38, 0.02, 0.38):
         board(g, (-W0 - 0.012, FLOOR - 0.028, z), (W0 + 0.012, FLOOR - 0.028, z), 0.036, 0.024, (0, 0, 1), green, wear=0.55)
     n = unit((1, -LEAN, 0))
     hs = [0.040, 0.116, 0.194]
@@ -376,14 +377,14 @@ def kocsi():
             board(g, a, b, w, 0.0125, (sx * LEAN, 1, 0), green, wear=0.85, warp=0.0015, seed=k + sx, bev=0.0022)
         for z in STAKES:
             lo, hi = wall_at(-0.036)[0] + 0.0175, wall_at(0.232)[0] + 0.0175
-            f = 1 + 0.06 * (z / 0.3)
+            f = 1 + 0.06 * (z / 0.35)
             board(g, (sx * lo, FLOOR - 0.036, z), (sx * hi, FLOOR + 0.232, z * 1.05), 0.034, 0.020, (0, 0, 1), green, wear=0.8, seed=z)
     for sz in (-1, 1):
         for k, (h, w) in enumerate(zip(hs, slat_w)):
             hw, hl = wall_at(h)
             hw -= 0.008
             board(g, (-hw, FLOOR + h, sz * hl), (hw, FLOOR + h, sz * hl), w, 0.0125, (0, 1, sz * LEAN * 0.6), green, wear=0.85, seed=k * 2 + sz, bev=0.0022)
-        for x in (-0.105, 0.105):
+        for x in (-0.14, 0.14):
             lo, hi = wall_at(-0.02)[1] + 0.0165, wall_at(0.232)[1] + 0.0165
             board(g, (x, FLOOR - 0.02, sz * lo), (x * 1.12, FLOOR + 0.232, sz * hi), 0.034, 0.019, (1, 0, 0), green, wear=0.8, seed=x)
     # the capping rail all round
@@ -395,18 +396,18 @@ def kocsi():
     for sz in (-1, 1):
         board(g, (-hw + 0.021, y, sz * hl), (hw - 0.021, y, sz * hl), 0.036, 0.0175, (0, 0, 1), green, wear=1.0, seed=sz)
     # rear axle under the back
-    AX, AZ = 0.155, 0.25
-    board(g, (-0.215, AX, AZ), (0.215, AX, AZ), 0.046, 0.046, (0, 0, 1), green, wear=0.6)
+    AX, AZ = 0.155, AXLE
+    board(g, (-W0 - 0.037, AX, AZ), (W0 + 0.037, AX, AZ), 0.046, 0.046, (0, 0, 1), green, wear=0.6)
     for sx in (-1, 1):
-        board(g, (sx * 0.105, AX + 0.02, AZ), (sx * 0.105, FLOOR - 0.058, AZ), 0.052, 0.036, (0, 0, 1), green, wear=0.5)
+        board(g, (sx * 0.135, AX + 0.02, AZ), (sx * 0.135, FLOOR - 0.058, AZ), 0.052, 0.036, (0, 0, 1), green, wear=0.5)
     # bolster over the front axle, and the pole that ties the two together
-    board(g, (-0.15, FLOOR - 0.062, -0.25), (0.15, FLOOR - 0.062, -0.25), 0.056, 0.026, (0, 0, 1), green, wear=0.6)
-    tube(g, [(0, 0.20, 0.27), (0, 0.205, 0.0), (0, 0.232, -0.23)], 0.0135, 8, lambda i, j, p: mul(GREEN, 0.9 + 0.1 * fbm(p, 12, 2)))
+    board(g, (-0.18, FLOOR - 0.062, -AXLE), (0.18, FLOOR - 0.062, -AXLE), 0.056, 0.026, (0, 0, 1), green, wear=0.6)
+    tube(g, [(0, 0.20, AXLE + 0.02), (0, 0.205, 0.0), (0, 0.232, 0.02 - AXLE)], 0.0135, 8, lambda i, j, p: mul(GREEN, 0.9 + 0.1 * fbm(p, 12, 2)))
     # ironwork
     g.mat("iron")
     for sx in (-1, 1):
-        rod(g, (sx * 0.2, AX, AZ), (sx * 0.318, AX, AZ), 0.0085, None, 10, iron((sx, 0, 0)))
-        tube(g, [(sx * 0.105, FLOOR - 0.062, AZ + 0.018), (sx * 0.12, AX + 0.05, AZ + 0.026), (sx * 0.17, AX + 0.015, AZ + 0.026)], 0.0042, 6, lambda i, j, p: iron(p, 1))
+        rod(g, (sx * (W0 + 0.022), AX, AZ), (sx * (W0 + 0.140), AX, AZ), 0.0085, None, 10, iron((sx, 0, 0)))
+        tube(g, [(sx * 0.135, FLOOR - 0.062, AZ + 0.018), (sx * 0.15, AX + 0.05, AZ + 0.026), (sx * 0.20, AX + 0.015, AZ + 0.026)], 0.0042, 6, lambda i, j, p: iron(p, 1))
         for sz in (-1, 1):
             for h in (hs[0], hs[2]):   # angle irons round the corners
                 hw, hl = wall_at(h)
@@ -422,20 +423,27 @@ def kocsi():
                 f = 1 + 0.05 * (h + 0.036) / 0.268
                 screw(g, (sx * x, FLOOR + h, z * f), (sx, -LEAN, 0), 0.0055, iron((z, h, sx), 5))
     for sz in (-1, 1):
-        for x in (-0.105, 0.105):
+        for x in (-0.14, 0.14):
             for h in hs:
                 f = 1 + 0.12 * (h + 0.02) / 0.252
                 screw(g, (x * f, FLOOR + h, sz * (wall_at(h)[1] + 0.026)), (0, -LEAN * 0.6, sz), 0.0055, iron((x, h, sz), 5))
-    ring = [(math.cos(a) * 0.088, FLOOR - 0.0795, -0.25 + math.sin(a) * 0.088) for a in np.linspace(0, TAU, 32, endpoint=False)]
+    ring = [(math.cos(a) * 0.088, FLOOR - 0.0795, -AXLE + math.sin(a) * 0.088) for a in np.linspace(0, TAU, 32, endpoint=False)]
     tube(g, ring, 0.0065, 6, lambda i, j, p: iron(p, 6), closed=True, ry=0.0035, up=(0, 1, 0))
     # a hook for the lantern at the back, on the right
-    hx, hz = 0.205, wall_at(0.236)[1]
+    hx, hz = 0.265, wall_at(0.236)[1]
     tube(g, spline([(hx, y - 0.02, hz + 0.012), (hx, y + 0.05, hz + 0.022), (hx, y + 0.115, hz + 0.045), (hx, y + 0.125, hz + 0.078), (hx, y + 0.105, hz + 0.098), (hx, y + 0.094, hz + 0.088)], 22),
          0.0036, 7, lambda i, j, p: iron(p, 9))
+    # and a stout one in front, for the bucket of whoever pulls
+    tube(g, spline([(0, FLOOR + 0.150, -hz - 0.012), (0, y + 0.01, -hz - 0.024), (0, y + 0.085, -hz - 0.045), (0, y + 0.118, -hz - 0.085), (0, y + 0.098, -hz - 0.128), (0, y + 0.082, -hz - 0.148), (0, y + 0.096, -hz - 0.168)], 30),
+         0.0062, 8, lambda i, j, p: iron(p, 10))
+    box(g, (0, FLOOR + 0.165, -hz - 0.004), (0.036, 0.062, 0.004), 0.001, rot((1, 0, 0), -math.atan(LEAN * 0.6)), lambda l, p: iron(p, 11))
+    for dy in (-0.018, 0.022):
+        for dx in (-0.011, 0.011):
+            screw(g, (dx, FLOOR + 0.165 + dy, -hz - 0.0062), (0, -LEAN * 0.6, -1), 0.0036, iron((dx, dy, 3), 3))
     # reflectors on the tail board
     g.mat("reflector")
     for sx in (-1, 1):
-        p = np.array([sx * 0.165, FLOOR + hs[0], wall_at(hs[0])[1] + 0.0068])
+        p = np.array([sx * 0.215, FLOOR + hs[0], wall_at(hs[0])[1] + 0.0068])
         turned(g, p, p + unit((0, -LEAN * 0.6, 1)) * 0.007, [(0, 0.0195), (0.6, 0.0195), (0.8, 0.0165), (1, 0.0155)], 20, S(0.75, 0.06, 0.04))
     parts = [build("kocsi_test", g)]
 
@@ -446,7 +454,7 @@ def kocsi():
             hw, hl = wall_at(h)
             a = np.array([sx * hw, FLOOR + h, -hl - 0.004])
             b = np.array([sx * hw, FLOOR + h, hl + 0.004])
-            half = 0.285
+            half = 0.32
             y0 = h - w / 2 + 0.003
             y1 = h + w / 2 - 0.003
             ids = []
@@ -476,11 +484,11 @@ def kocsi():
 
     # the front axle, turning on the bolster
     f = Geo().mat("painted")
-    FX, O = 0.130, (0, 0, -0.25)
+    FX = 0.130
 
     def fg(q, x_, p):
         return mul(GREEN, 1.0 + 0.1 * fbm(p, 11, 8))
-    board(f, (-0.205, FX, 0), (0.205, FX, 0), 0.046, 0.044, (0, 0, 1), fg, wear=0.65)
+    board(f, (-W0 - 0.027, FX, 0), (W0 + 0.027, FX, 0), 0.046, 0.044, (0, 0, 1), fg, wear=0.65)
     board(f, (-0.085, FX + 0.05, 0), (0.085, FX + 0.05, 0), 0.050, 0.056, (0, 0, 1), fg, wear=0.4)
     for sx in (-1, 1):                  # the fork the drawbar hangs in
         board(f, (sx * 0.075, FX + 0.002, 0.03), (sx * 0.030, FX + 0.002, -0.118), 0.034, 0.020, (0, 1, 0), fg, wear=0.8)
@@ -489,7 +497,7 @@ def kocsi():
     tube(f, ring, 0.0065, 6, lambda i, j, p: iron(p, 6), closed=True, ry=0.0035, up=(0, 1, 0))
     rod(f, (0, FX - 0.03, 0), (0, FLOOR - 0.07, 0), 0.008, None, 10, IRON)
     for sx in (-1, 1):
-        rod(f, (sx * 0.19, FX, 0), (sx * 0.308, FX, 0), 0.0085, None, 10, iron((sx, 1, 0)))
+        rod(f, (sx * (W0 + 0.012), FX, 0), (sx * (W0 + 0.130), FX, 0), 0.0085, None, 10, iron((sx, 1, 0)))
         screw(f, (sx * 0.048, FX + 0.002, -0.105), (sx, 0, -0.3), 0.0085, iron((sx, 2, 0)))
     rod(f, (-0.047, FX + 0.002, -0.105), (0.047, FX + 0.002, -0.105), 0.0055, None, 8, IRON)
     parts.append(build("kocsi_elso", f))

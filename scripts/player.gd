@@ -40,6 +40,9 @@ var _again := 0.0                      # E pressed a moment too early: the next 
 var _got: Array = []                   # what the host says we have picked, told once it has dropped in
 var prompt := ""
 var near_van := false
+var cart: Cart                         # the team's handcart, while it is out
+var cart_aim := ""                     # what E does with it: "take" the handle, "put" our bucket on, "get" an empty one, "full"
+var load_here := 0.0                   # kg on the cart, when it stands by the van: that goes on the scale too
 var use_target := {}                   # something in the world to use with E (a hatch…)
 var fx := {}                           # mushroom effects on us: kind -> seconds left
 var fx_len := {}                       # kind -> how long it lasts in all (for the HUD bar)
@@ -202,6 +205,14 @@ func capacity() -> float:
 func is_full() -> bool:
 	return bucket_kg >= capacity() - 0.02
 
+## Pulling the handcart just now?
+func pulling() -> bool:
+	return cart != null and cart.puller == self
+
+## Full, and no cart behind us with an empty bucket on it.
+func no_room() -> bool:
+	return is_full() and not (pulling() and cart.spare())
+
 func set_bucket(arr: Array) -> void:
 	bucket = arr
 	bucket_kg = 0.0
@@ -340,6 +351,11 @@ func _actions() -> void:
 		_wave_cd = 1.6
 		rig.play("wave", 0.15)
 		said.emit("wave", null)
+	if Input.is_action_just_pressed("cart") and cart:
+		if pulling():
+			said.emit("cart_let", null)
+		elif cart.puller == null and cart.gap(position) < Cart.USE_R and loft == "":
+			said.emit("cart_take", null)
 	if Input.is_action_just_pressed("map") and (paper.wanted or can_read()) and not view.garden.busy():
 		paper.open(not paper.wanted)
 	if not inspecting() and pending_pick == 0 and not paper.wanted and not view.busy():
@@ -369,11 +385,17 @@ func _actions() -> void:
 				if _wave_cd <= 0.0:
 					_wave_cd = 1.0
 					said.emit("spare", null)
-			elif bucket.size() > 0:
+			elif bucket.size() > 0 or load_here > 0.0:
 				said.emit("sell", null)
 			elif _wave_cd <= 0.0:
 				_wave_cd = 2.5
 				said.emit("empty_van", null)
+			return
+		if cart_aim != "":
+			if cart_aim == "full":
+				said.emit("note_full", null)
+			else:
+				said.emit("cart_" + cart_aim, null)
 			return
 		if not candidate and not use_target.is_empty():
 			var id := String(use_target.id)
@@ -419,7 +441,7 @@ func _pick(c: Snail) -> void:
 		said.emit("pick", c.id)
 
 func _fits(c: Snail) -> bool:
-	return bucket_kg + c.weight() / 1000.0 <= capacity() + 0.001
+	return bucket_kg + c.weight() / 1000.0 <= capacity() + 0.001 or (pulling() and cart.spare())
 
 ## The host has given us these: [[millimetres, species], ...]. They count when they have dropped in.
 func got(list: Array) -> void:
@@ -483,12 +505,13 @@ func _within_sweep(c: Snail) -> Array:
 			near.append([d, s])
 	near.sort_custom(func(a, b): return float(a[0]) < float(b[0]))
 	var kg := bucket_kg
+	var most := capacity() * (2.0 if pulling() and cart.spare() else 1.0)
 	var out: Array = []
 	for n in near:
 		var s := n[1] as Snail
 		if not Snail.is_rare(s.species):
 			kg += s.weight() / 1000.0
-			if kg > capacity() + 0.001:
+			if kg > most + 0.001:
 				break
 		out.append(s)
 		if out.size() >= 12:
@@ -517,6 +540,8 @@ func _walk(dt: float) -> void:
 		speed *= 0.42
 	if paper.wanted:
 		speed *= 0.8                       # with your nose in the map
+	if pulling():
+		speed *= Gear.PULL - Gear.PULL_FULL * cart.full()
 	surface = world.surface(position.x, position.z) if loft == "" else "wood"
 	if deep > 0.02:
 		var hold := Game.mud_slow(true)
@@ -629,6 +654,14 @@ func _update_look() -> void:
 	if candidate:
 		candidate.set_highlight(0.6 + 0.4 * sin(Time.get_ticks_msec() * 0.008))
 	use_target = world.interactable(from, dir) if enabled and not inspecting() else {}
+	cart_aim = ""
+	if cart and enabled and not inspecting() and loft == "":
+		var a := cart.aimed(from, dir)
+		if String(a[0]) != "" and (candidate == null or float(a[1]) < candidate.global_position.distance_to(from)):
+			cart_aim = _cart_use(String(a[0]))
+			if cart_aim != "" and candidate:
+				candidate.set_highlight(0.0)
+				candidate = null
 	if carrying():
 		if fest == null:
 			prompt = ""
@@ -643,19 +676,33 @@ func _update_look() -> void:
 	elif near_van and bucket_lost:
 		prompt = Game.t("prompt_spare")
 	elif near_van:
-		prompt = Game.t("prompt_sell") % Game.fmt_kg(bucket_kg) if bucket.size() > 0 else Game.t("prompt_sell_empty")
+		var all := bucket_kg + load_here
+		prompt = Game.t("prompt_sell") % Game.fmt_kg(all) if all > 0.0 else Game.t("prompt_sell_empty")
+	elif cart_aim != "":
+		prompt = Game.t("prompt_cart_" + cart_aim)
+		if cart_aim == "put":
+			prompt = prompt % cart.full()
 	elif candidate and candidate.species == Snail.Species.GOLDEN:
 		prompt = Game.t("fest_pick")
 	elif bucket_lost and (candidate or lost_at == Vector3.INF):
 		prompt = Game.t("prompt_lost")
 	elif candidate:
-		prompt = Game.t("prompt_full") if is_full() and not Snail.is_rare(candidate.species) else Game.t(String(Gear.tool().get("prompt", "prompt_pick")))
+		prompt = Game.t("prompt_full") if no_room() and not Snail.is_rare(candidate.species) else Game.t(String(Gear.tool().get("prompt", "prompt_pick")))
 	elif not use_target.is_empty():
 		prompt = Game.t(String(use_target.prompt))
 		if use_target.has("arg"):
 			prompt = prompt % Game.t(String(use_target.arg))
 	else:
 		prompt = ""
+
+## What E does with the part of the handcart we look at (see cart_aim).
+func _cart_use(part: String) -> String:
+	var free := cart.puller == null
+	if bucket_lost:
+		return "get" if cart.spare() else ("take" if free else "")
+	if part == "bed" and bucket.size() > 0:
+		return "put" if cart.spare() else "full"
+	return "take" if free else ""
 
 # --- the snail in hand (what it looks like is in fp_view.gd) --------------------------------------
 
@@ -679,10 +726,12 @@ func _own_layers() -> void:
 	for m in rig.find_children("*", "GeometryInstance3D", true, false):
 		(m as GeometryInstance3D).layers = 2
 
-## The wagon behind us has moved: our hand goes along with its grip (null: there is no wagon).
+## The wagon behind us has moved: our hand goes along with its grip (null: we have let go of it).
 func hold_cart(c: Cart) -> void:
 	var g: Node3D = c.grip if c and c.held else null
 	rig.arms.pull = g
+	rig.arms.hooked = c != null
+	view.set_pulling(c != null)
 	view.hold_cart(g)
 
 func is_down() -> bool:

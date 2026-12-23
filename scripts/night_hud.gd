@@ -562,7 +562,7 @@ func _build_bottom() -> void:
 	_bar_box.offset_top = -26 - SLOT
 	_bar_box.offset_bottom = -26
 	add_child(_bar_box)
-	for q in [["lamp", "lamp", 0.0, "lamp"], ["tool", "glove", 0.0, "interact"], ["bucket", "bucket", 168.0, ""], ["cart", "cart", 0.0, ""], ["bait", "lettuce", 0.0, "bait"],
+	for q in [["lamp", "lamp", 0.0, "lamp"], ["tool", "glove", 0.0, "interact"], ["bucket", "bucket", 168.0, ""], ["cart", "cart", 0.0, "cart"], ["bait", "lettuce", 0.0, "bait"],
 			["water", "can", 0.0, "water"], ["map", "map", 0.0, "map"]]:
 		var s := Slot.new(self, q[1], q[2])
 		s.key = q[3]

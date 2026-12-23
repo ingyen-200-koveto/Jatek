@@ -85,6 +85,8 @@ func _layout() -> void:
 	deer_ok = true
 	gate_at = Vector2(-6.3, -10.0)
 	spawn = Vector3(-5.9, 0.0, 0.8)
+	cart_at = Vector3(-4.1, 0.0, -1.9)
+	cart_yaw = 2.48
 	rare = [[Snail.Species.ALBINO, 0.004]]
 	for w: Array in J.walk:
 		_walk.push_back(Vector2(w[0], w[1]))

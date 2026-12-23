@@ -46,7 +46,7 @@ const PLACES := [
 	{"lv": "bucket", "step": 2, "mark": "kosar", "wall": "back", "at": Vector3(-1.075, 1.675, -1.404), "tag": Vector3(-1.075, 1.604, -1.398)},
 	{"lv": "bucket", "step": 3, "mark": "zsak", "wall": "back", "at": Vector3(-0.60, 1.678, -1.469), "tag": Vector3(-0.60, 1.604, -1.463)},
 	{"lv": "bucket", "step": 4, "mark": "puttony", "wall": "back", "at": Vector3(-0.10, 1.688, -1.462), "tag": Vector3(-0.185, 1.60, -1.528)},
-	{"lv": "bucket", "step": 5, "mark": "kocsi", "wall": "floor", "at": Vector3(-1.02, FLOOR, -1.16), "yaw": PI / 2, "tag": Vector3(-0.98, FLOOR + 0.004, -1.12)},
+	{"lv": "cart", "step": 1, "mark": "kocsi", "wall": "floor", "at": Vector3(-1.02, FLOOR, -1.16), "yaw": PI / 2, "tag": Vector3(-0.98, FLOOR + 0.004, -1.12)},
 	{"lv": "tool", "step": 1, "mark": "csipesz", "wall": "back", "at": Vector3(-2.86, 1.871, -1.548), "tag": Vector3(-2.86, 1.80, -1.53)},
 	{"lv": "tool", "step": 2, "mark": "kanal", "wall": "back", "at": Vector3(-2.655, 1.871, -1.546), "tag": Vector3(-2.655, 1.80, -1.53)},
 	{"lv": "tool", "step": 3, "mark": "gereblye", "wall": "back", "at": Vector3(-2.33, 1.871, -1.542), "tag": Vector3(-2.37, 1.80, -1.53)},
@@ -251,7 +251,7 @@ func _wagon_solid() -> void:
 	if _wagon_box:
 		for c in _wagon_box.get_children():
 			if c is CollisionShape3D:
-				(c as CollisionShape3D).set_deferred("disabled", int(Game.lv.bucket) < 5)
+				(c as CollisionShape3D).set_deferred("disabled", int(Game.lv.cart) < 1)
 
 # --- the team's gear -----------------------------------------------------------------------------
 
@@ -304,11 +304,12 @@ func _hung(p: Dictionary) -> Node3D:
 					n.rotation.y = PI
 				"puttony":
 					n.position.y = -0.55
-				"kocsi":
-					# parked, the drawbar resting on the floor
-					(n.get_meta("front") as Node3D).rotation.y = -0.22
-					(n.get_meta("handle") as Node3D).rotation.x = -0.125
 			Gear.set_fill(n, 0.0, 0)
+		"cart":
+			# parked, the drawbar resting on the floor
+			n = Gear.cart_model()
+			(n.get_meta("front") as Node3D).rotation.y = -0.22
+			(n.get_meta("handle") as Node3D).rotation.x = -0.125
 		"tool":
 			n = Gear.tool_model(step)
 			match String(p.mark):

@@ -100,8 +100,12 @@ func _process(dt: float) -> void:
 func set_lost(on: bool) -> void:
 	lost = on
 	rig.arms.gone = on
+	_show_container()
+
+## Not in their hand: the deer has it, or it hangs from the handcart they pull.
+func _show_container() -> void:
 	if rig.container:
-		rig.container.visible = not on
+		rig.container.visible = not lost and not (rig.arms.hooked and rig.arms.cont != null)
 
 ## Where they look (for the deer: is it in their lamp?).
 func look_dir() -> Vector3:
@@ -125,6 +129,9 @@ func pour() -> void:
 func is_down() -> bool:
 	return _fall_t >= 0.0
 
-## The wagon behind them has moved: their hand goes along with its grip (null: there is no wagon).
+## The wagon behind them has moved: their hand goes along with its grip (null: they have let go of it).
 func hold_cart(c: Cart) -> void:
 	rig.arms.pull = c.grip if c and c.held else null
+	if rig.arms.hooked != (c != null):
+		rig.arms.hooked = c != null
+		_show_container()

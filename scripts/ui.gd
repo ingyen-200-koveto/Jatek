@@ -43,7 +43,7 @@ const NOTE_COLORS := {
 	"sh_eye": FX_COL, "sh_lure": FX_COL, "sh_feather": FX_COL, "sh_rain": FX_COL,
 }
 const FX_COL := Color(0.45, 0.9, 0.75)
-const UPGRADE_ICONS := {"bucket": "bucket", "lamp": "lamp", "boots": "boot", "coat": "coat"}
+const UPGRADE_ICONS := {"bucket": "bucket", "lamp": "lamp", "boots": "boot", "coat": "coat", "cart": "cart"}
 
 var main_ref: Node
 var cam: Camera3D

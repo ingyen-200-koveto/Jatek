@@ -49,6 +49,8 @@ func _layout() -> void:
 	play = Rect2(-12.5, -35.5, 25.0, 55.5)
 	inner = Rect2(-16.0, -40.0, 32.0, 64.0)
 	spawn = Vector3(-0.4, 0.0, 12.2)
+	cart_at = Vector3(-2.1, 0.0, 10.6)
+	cart_yaw = 2.7
 	van_pos = Vector3(2.4, 0.0, 9.4)
 	scale_pos = Vector3(1.9, 0.0, 9.3)
 	field_back = 11.8

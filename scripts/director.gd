@@ -75,7 +75,7 @@ func _ground(p: Vector3) -> Vector3:
 	p.y = m.world.ground_y(p.x, p.z)
 	return p
 
-func _actor(pos: Vector3, yaw: float, look: Dictionary, cont: int, tool: int, lamp := true, anim := "idle", pitch := -0.5) -> RemotePlayer:
+func _actor(pos: Vector3, yaw: float, look: Dictionary, cont: int, tool: int, lamp := true, anim := "idle", pitch := -0.5, cart := false) -> RemotePlayer:
 	var keep: Dictionary = Game.lv.duplicate()
 	Game.lv.bucket = cont
 	Game.lv.tool = tool
@@ -89,11 +89,13 @@ func _actor(pos: Vector3, yaw: float, look: Dictionary, cont: int, tool: int, la
 	if lamp:
 		rp.rig.set_lamp(true, 3.0, 30.0, 16.0, actors.size() == 0)
 		m._art_lamps.append(rp.rig.lamp)
-	if cont == Gear.CONTAINERS.size() - 1:
+	if cart:
 		var c := Cart.new()
 		m.add_child(c)
-		c.setup(m.world, rp)
-		c.set_fill(0.55, 12)
+		c.setup(m.world)
+		c.take(rp)
+		c.set_load([[60, 1.4], [52, 1.2], [60, 1.4], [0, 0.0], [0, 0.0]])
+		c.set_hung(0.5, 30)
 	Game.lv = keep
 	actors.append(rp)
 	_paths.append(null)
@@ -242,7 +244,7 @@ func _cart() -> void:
 	_sky(0.58, 0.45)
 	var a := Vector3(-4.0, 0, 15.5)
 	var b := Vector3(3.0, 0, 13.0)
-	_actor(a, 0.0, LOOKS[0], 5, 3, true, "walk", -0.7)
+	_actor(a, 0.0, LOOKS[0], 1, 1, true, "walk", -0.7, true)
 	_walk(0, a, b, 0.0, 1.25)
 	_snails(Vector3(-0.5, 0, 14.0), 25, 4.0, 13)
 	_camera_lamp()
@@ -251,7 +253,7 @@ func _cart() -> void:
 	_cam = [Vector3(-5.2, gy + 1.0, 11.9), a.lerp(b, 0.1) + Vector3(0, gy + 0.6, 0), Vector3(1.2, gy + 1.05, 10.2), a.lerp(b, 0.85) + Vector3(0, gy + 0.6, 0)]
 	m.menu_cam.fov = 48.0
 
-## All six containers side by side at dusk, a slow pan along the line.
+## All the containers and the cart side by side at dusk, a slow pan along the line.
 func _gear() -> void:
 	length = 5.5
 	m._gear_show("side")

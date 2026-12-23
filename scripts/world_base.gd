@@ -24,7 +24,8 @@ const DOOR_OPEN := 1.75             # the door swings out this far (radians)
 const TANK_AT := [-1.93, -1.07, -0.21]   # terrariums on the counter (local x); the aquarium after them
 const AQUA_AT := 0.73
 const COUNTER_Z := 0.8
-const BOARD := Vector3(-4.7, 0.0, -2.6)
+const BOARD := Vector3(6.7, 0.0, -5.7)      # at the end of the path, to the right of the shed
+const BOARD_YAW := -0.4
 const WALNUT := Vector2(-8.2, 2.2)
 const GARDEN_AT := {"bed": Vector3(6.4, 0, -1.0), "barrel": Vector3(3.75, 0, -5.55), "compost": Vector3(10.0, 0, -4.6), "glass": Vector3(9.2, 0, 2.6)}
 const GLASS_YAW := -0.15
@@ -61,7 +62,7 @@ func _layout() -> void:
 		"team": [Vector3(-2.5, 1.55, 5.0), Vector3(-0.35, 1.2, -2.2)],
 		"garden": [Vector3(3.2, 1.75, 4.6), Vector3(7.6, 0.55, -1.6)],
 		"caravan": [Vector3(-3.9, 1.85, -3.75), Vector3(-8.6, 1.42, -2.95)],
-		"board": [Vector3(-3.0, 1.55, 0.6), Vector3(-4.75, 1.35, -2.6)],
+		"board": Shed.aim(Vector3(5.0, 1.55, -2.0), Vector3(6.7, 1.30, -5.7)),
 	}
 
 # --- the land --------------------------------------------------------------------------------
@@ -333,8 +334,8 @@ func _fence() -> void:
 
 func _board_stand() -> void:
 	board = MapBoard.new()
-	_on_ground(board, BOARD.x, BOARD.z, 0.45)
-	MeshLib.static_box(self, Vector3(2.2, 2.4, 0.3), Vector3(BOARD.x, ground_y(BOARD.x, BOARD.z) + 1.2, BOARD.z), 0.45)
+	_on_ground(board, BOARD.x, BOARD.z, BOARD_YAW)
+	MeshLib.static_box(self, Vector3(2.2, 2.4, 0.3), Vector3(BOARD.x, ground_y(BOARD.x, BOARD.z) + 1.2, BOARD.z), BOARD_YAW)
 
 func _bench() -> void:
 	var root := Node3D.new()

@@ -1,8 +1,9 @@
 class_name Gear
 extends RefCounted
 ## The team's gear, bought from the night's money: what the snails go into (from a small plastic
-## bucket up to a handcart pulled behind you) and what they are picked with (from bare hands up to a
-## snail rake that sweeps in every snail around). Everyone on the team uses the same gear.
+## bucket up to a basket on the back) and what they are picked with (from bare hands up to a snail
+## rake that sweeps in every snail around). Everyone on the team uses the same gear. And the handcart:
+## the team has one of it, with room for five of those containers (see Cart).
 
 const CONTAINERS := [
 	{"id": "vodor", "cap": 1.0, "speed": 1.0, "kind": "hand", "icon": "bucket"},
@@ -10,7 +11,6 @@ const CONTAINERS := [
 	{"id": "kosar", "cap": 2.4, "speed": 1.0, "kind": "hand", "icon": "basket"},
 	{"id": "zsak", "cap": 3.5, "speed": 0.97, "kind": "sack", "icon": "sack"},
 	{"id": "puttony", "cap": 5.0, "speed": 0.95, "kind": "back", "icon": "backbasket"},
-	{"id": "kocsi", "cap": 7.0, "speed": 0.9, "kind": "cart", "icon": "cart"},
 ]
 const TOOLS := [
 	# pace: how quick one pick is (see FpView: 0.54 s at 1.0); better tools are quicker
@@ -19,6 +19,17 @@ const TOOLS := [
 	{"id": "kanal", "reach": 3.1, "sweep": 0.45, "icon": "scoop", "pace": 1.0, "prompt": "prompt_scoop"},     # takes the close neighbours too
 	{"id": "gereblye", "reach": 3.2, "sweep": 1.1, "icon": "rake", "pace": 1.0, "prompt": "prompt_rake"},     # sweeps in everything around
 ]
+
+## The handcart: how they stand in it, like the five on a dice (x, z), and how fast one walks with it:
+## a little slower with every full one.
+const PLACES := [Vector2(-0.142, -0.292), Vector2(0.142, -0.292), Vector2(0.0, 0.0), Vector2(-0.142, 0.292), Vector2(0.142, 0.292)]
+const BED_Y := 0.319
+const PULL := 0.94
+const PULL_FULL := 0.022
+## How big each kind of container is in the bed, which way round, and on the hook in front.
+const IN_CART := {
+	"vodor": [0.88, 0.0, 0.90], "zomanc": [0.90, 0.0, 0.90], "kosar": [0.60, PI / 2, 0.66], "zsak": [0.84, 0.0, 0.76], "puttony": [0.66, PI / 2, 0.0],
+}
 
 static func container_tier() -> int:
 	return clampi(Game.gear_lv("bucket"), 0, CONTAINERS.size() - 1)
@@ -390,14 +401,12 @@ static func container_model(tier: int, fine := false) -> Node3D:
 		"puttony":
 			n.add_child(part("puttony_test"))
 			_heap(n, "back", 0.03, 0.43, Vector2(0.624, 0.624), fine)
-		"kocsi":
-			_cart(n, fine)
 	return n
 
 ## Ilonka's cowbell on a bucket, beside where the hand goes: only on nights it was bought for.
 static func bell_on(n: Node3D) -> void:
 	var id := String(n.get_meta("id"))
-	if not Game.kit.has("kolomp") or id == "kocsi":
+	if not Game.kit.has("kolomp"):
 		return
 	var on: Node3D = n.get_meta("handle") if n.has_meta("handle") else n
 	var holder: MeshInstance3D = on if on is MeshInstance3D else n.get_child(0)
@@ -428,31 +437,34 @@ static func _handle(n: Node3D, name: String, y: float) -> void:
 
 ## Puts the container down: the handle flops over on the rim.
 static func lay_handle(n: Node3D, side := 1.0) -> void:
-	if n.has_meta("handle") and String(n.get_meta("id")) != "kocsi":
+	if n.has_meta("handle"):
 		(n.get_meta("handle") as Node3D).rotation.x = side * 1.62
 
 ## The hand wagon. The body stands on its back wheels; the front axle (meta front) turns under the
-## bed and carries the drawbar (meta handle), whose cross grip is handle_len from its bolt.
-static func _cart(n: Node3D, fine: bool) -> void:
+## bed and carries the drawbar (meta handle), whose cross grip is handle_len from its bolt. Where the
+## puller's own container hangs in front is meta hook.
+static func cart_model() -> Node3D:
+	var n := Node3D.new()
+	n.set_meta("id", "kocsi")
 	for k in ["kocsi_test", "kocsi_festes", "kocsi_tabla"]:
 		n.add_child(part(k))
 	var front := Node3D.new()
 	front.name = "Front"
-	front.position = Vector3(0, 0, -0.25)
+	front.position = Vector3(0, 0, -0.28)
 	n.add_child(front)
 	front.add_child(part("kocsi_elso"))
 	var bar := part("kocsi_rud", Vector3(0, 0.132, -0.105))
 	front.add_child(bar)
 	var wheels: Array = []
 	for sx in [-1.0, 1.0]:
-		var back := part("kocsi_kerek_h", Vector3(sx * 0.272, 0.155, 0.25))
+		var back := part("kocsi_kerek_h", Vector3(sx * 0.329, 0.155, 0.28))
 		n.add_child(back)
-		var fore := part("kocsi_kerek_e", Vector3(sx * 0.262, 0.130, 0))
+		var fore := part("kocsi_kerek_e", Vector3(sx * 0.319, 0.130, 0))
 		front.add_child(fore)
 		wheels.append([back, 0.155])
 		wheels.append([fore, 0.130])
 	# a storm lantern on its hook at the back
-	var lamp := part("kocsi_lampas", Vector3(0.205, 0.664, 0.534))
+	var lamp := part("kocsi_lampas", Vector3(0.265, 0.664, 0.584))
 	n.add_child(lamp)
 	var glow := OmniLight3D.new()
 	glow.position = Vector3(0, -0.095, 0)
@@ -468,7 +480,32 @@ static func _cart(n: Node3D, fine: bool) -> void:
 	n.set_meta("wheels", wheels)
 	n.set_meta("lamp", lamp)
 	n.set_meta("glow", glow)
-	_heap(n, "wagon", 0.319, 0.462, Vector2(0.794, 0.9325), fine)
+	var hook := Node3D.new()
+	hook.position = CART_HOOK
+	n.add_child(hook)
+	n.set_meta("hook", hook)
+	return n
+
+const CART_HOOK := Vector3(0, 0.656, -0.617)
+
+## The team's container the way it stands in the handcart (or hangs from its hook, `up`): a holder with
+## meta "box", the model itself.
+static func in_cart(tier: int, up := false) -> Node3D:
+	var h := Node3D.new()
+	var id: String = CONTAINERS[clampi(tier, 0, CONTAINERS.size() - 1)].id
+	var how: Array = IN_CART[id]
+	var c := container_model(tier)
+	var k: float = how[2] if up else how[0]
+	c.scale = Vector3.ONE * k
+	if up:
+		c.position.y = -float(c.get_meta("grip", 0.4)) * k
+	else:
+		c.rotation.y = how[1]
+		lay_handle(c)
+	set_fill(c, 0.0, 0)
+	h.add_child(c)
+	h.set_meta("box", c)
+	return h
 
 ## Shows how full a container is: k = 0..1 of what it holds, count = how many snails are in it.
 static func set_fill(n: Node3D, k: float, count: int) -> void:

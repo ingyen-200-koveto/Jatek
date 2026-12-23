@@ -80,8 +80,8 @@ ITEMS = {
     "kabat2": (ID, (0, 0, 0), [(wear, "kabat2_log", (0, 0, 0), ID)]),
     # seen from above: x right, towards the picture's bottom = +z
     "csizma": (basis(X, Z, -Y), (0, 0, 0), [(wear, "csizma1_b", (0.093, 0, 0), ID), (wear, "csizma1_j", (-0.093, 0, 0), ID)]),
-    "kocsi": (basis(X, Z, -Y), (0, 0, 0), [(gear, "kocsi_test", (0, 0, 0), ID), (gear, "kocsi_kerek_h", (-0.272, 0.155, 0.25), ID), (gear, "kocsi_kerek_h", (0.272, 0.155, 0.25), ID),
-                                            (gear, "kocsi_kerek_e", (-0.262, 0.130, -0.25), ID), (gear, "kocsi_kerek_e", (0.262, 0.130, -0.25), ID)]),
+    "kocsi": (basis(X, Z, -Y), (0, 0, 0), [(gear, "kocsi_test", (0, 0, 0), ID), (gear, "kocsi_kerek_h", (-0.329, 0.155, 0.28), ID), (gear, "kocsi_kerek_h", (0.329, 0.155, 0.28), ID),
+                                            (gear, "kocsi_kerek_e", (-0.319, 0.130, -0.28), ID), (gear, "kocsi_kerek_e", (0.319, 0.130, -0.28), ID)]),
 }
 
 

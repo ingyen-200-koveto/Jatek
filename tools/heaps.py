@@ -63,12 +63,6 @@ def sack(y):
     return m + d * (1 - 0.007 / np.linalg.norm(d, axis=1, keepdims=True))
 
 
-def wagon(y):
-    h = y - 0.318
-    w, l = 0.178 + h * 0.31 - 0.0075, 0.375 + h * 0.31 * 0.6 - 0.0075
-    return np.array([[-w, -l], [w, -l], [w, l], [-w, l]])
-
-
 class Walls:
     """How far the wall is at any point, looked up from outlines taken every 2 cm."""
 
@@ -170,7 +164,6 @@ HEAPS = {
     "oval": (basket, 0.080, 84, 0.052, 5),
     "back": (back, 0.430, 52, 0.052, 6),
     "sack": (sack, 0.205, 58, 0.050, 7),
-    "wagon": (wagon, 0.462, 128, 0.055, 8),
 }
 
 

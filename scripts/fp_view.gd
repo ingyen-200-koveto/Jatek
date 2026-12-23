@@ -87,7 +87,7 @@ var _fill_waits := false               # the last snail is still in the air
 var _wall_k := 0.0                     # 0..1: how close a wall is in front (the gear is pulled in)
 var _key := ""
 var stow := 0.0                        # 0..1: the gear put aside while we read the map (player.gd)
-var pulling := false                   # our left hand is on the handcart, the bucket hangs from its tail
+var pulling := false                   # our left hand is on the handcart, the bucket hangs in front of it
 var _stowed := false
 var garden: FpGarden                   # the right hand with lettuce or the watering can
 var carry: FpCarry                     # and with the golden snail
@@ -296,6 +296,9 @@ func _carry(dt: float, off: Vector3) -> void:
 ## The left hand on the handcart's grip, once the cart has moved: we see it when we look down or turn round.
 func hold_cart(grip: Node3D) -> void:
 	if lhand == null or not pulling:
+		return
+	if grip == null:
+		lhand.visible = false              # down in the mud: the drawbar has dropped
 		return
 	var at := grip.global_position
 	var to := cam.global_transform.affine_inverse() * at
@@ -573,7 +576,7 @@ func _pick() -> Transform3D:
 func _over_bucket() -> Transform3D:
 	var m := _rim_at()
 	var seen := cont != null and cont.visible
-	var back := String(Gear.container().kind) == "back" and not pulling
+	var back := String(Gear.container().kind) == "back"
 	if tool:
 		if seen:
 			# in from the right, at arm's length

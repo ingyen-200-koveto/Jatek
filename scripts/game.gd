@@ -26,11 +26,12 @@ const DEEP_MUD := [0.36, 0.5, 0.64]                   # speed kept in the middle
 const LAMP := [[2.8, 30.0, 15.0], [3.8, 36.0, 20.0], [5.0, 42.0, 26.0]]   # energy, angle, reach
 const COAT := [0.0, 40.0, 80.0]                        # extra seconds
 const UPGRADES := [
-	{"id": "bucket", "cost": [2500, 6500, 14000, 26000, 45000]},     # see Gear.CONTAINERS
+	{"id": "bucket", "cost": [2500, 6500, 14000, 26000]},            # see Gear.CONTAINERS
 	{"id": "tool", "cost": [3500, 9500, 24000]},                     # see Gear.TOOLS
 	{"id": "lamp", "cost": [1800, 6500]},
 	{"id": "boots", "cost": [1500, 5200]},
 	{"id": "coat", "cost": [3000, 9000]},
+	{"id": "cart", "cost": [9000]},                                  # one for the whole team (see Cart)
 ]
 ## The garden at the base: bought once each, and they show up in the yard.
 const GARDEN := [
@@ -65,7 +66,7 @@ var total_kg := 0.0
 var season_kg := 0.0
 var best_kg := 0.0
 var xp := 0
-var lv := {"bucket": 0, "tool": 0, "lamp": 0, "boots": 0, "coat": 0}
+var lv := {"bucket": 0, "tool": 0, "lamp": 0, "boots": 0, "coat": 0, "cart": 0}
 var settings := {
 	"lang": "hu", "sens": 1.0, "volume": 0.8, "music": 0.6, "fullscreen": false, "fov": 75.0,
 	"name": "", "look": {}, "last_ip": "127.0.0.1", "voice": "open", "voice_vol": 1.0,
@@ -99,8 +100,8 @@ const FPS_CAPS := [0, 30, 60, 90, 120, 144, 165, 240]
 ## on any keyboard layout). Escape stays the pause key so nobody can lock themselves out.
 const REBIND := {
 	"move_forward": KEY_W, "move_back": KEY_S, "move_left": KEY_A, "move_right": KEY_D,
-	"interact": KEY_E, "lamp": KEY_F, "crouch": KEY_CTRL, "sprint": KEY_SHIFT, "wave": KEY_G, "talk": KEY_V,
-	"map": KEY_M, "bait": KEY_Q, "water": KEY_R,
+	"interact": KEY_E, "lamp": KEY_F, "crouch": KEY_CTRL, "sprint": KEY_SHIFT, "cart": KEY_G, "talk": KEY_V,
+	"map": KEY_M, "bait": KEY_Q, "water": KEY_R, "wave": KEY_H,
 }
 const KEY_ALT := {"move_forward": KEY_UP, "move_back": KEY_DOWN, "move_left": KEY_LEFT, "move_right": KEY_RIGHT, "crouch": KEY_C}
 var safe_mode := false              # the last run didn't end cleanly: started one notch lower
@@ -620,7 +621,20 @@ const TXT := {
 	"ct_kosar": ["Fonott kosár", "Wicker basket"],
 	"ct_zsak": ["Jutazsák", "Jute sack"],
 	"ct_puttony": ["Puttony", "Back basket"],
-	"ct_kocsi": ["Kiskocsi", "Handcart"],
+	"up_cart": ["Kiskocsi", "Handcart"],
+	"up_cart_d": ["Húzod magad után, öt teli vödör fér rá", "Pull it behind you, it takes five full buckets"],
+	"mester_cart_1": ["Kiskocsi! Öt teli vödröt elbír, csak húzni kell. A csapatnak elég egy.", "A handcart! It takes five full buckets, you just have to pull it. One is enough for the team."],
+	"act_cart": ["Kiskocsi: húzom / leteszem", "Handcart: pull / let go"],
+	"prompt_cart_take": ["[{interact}] Húzom a kiskocsit", "[{interact}] Pull the handcart"],
+	"prompt_cart_put": ["[{interact}] Felteszem a vödröt, viszek egy üreset (%d/5)", "[{interact}] Load the bucket, take an empty one (%d/5)"],
+	"prompt_cart_get": ["[{interact}] Elveszek egy üres vödröt", "[{interact}] Take an empty bucket"],
+	"prompt_cart_full": ["Tele a kiskocsi! Irány a felvásárló.", "The handcart is full! Off to the buyer."],
+	"hint_full_cart": ["Tele a vödröd! Tedd fel a kiskocsira, és vigyél egy üreset.", "Your bucket is full! Load it onto the handcart and take an empty one."],
+	"n_cart_t": ["Kiskocsi", "Handcart"],
+	"n_cart_put": ["%d/5 vödör van tele rajta.", "%d of 5 buckets on it are full."],
+	"n_cart_all": ["Mind az öt vödör tele! Irány a felvásárló.", "All five buckets are full! Off to the buyer."],
+	"n_cart_by": ["Most %s húzza a kiskocsit.", "%s is pulling the handcart now."],
+	"n_cart_near": ["Valami szaglászik a kiskocsi körül…", "Something is sniffing around the handcart…"],
 	"tt_kez": ["Kézzel", "Bare hands"],
 	"tt_csipesz": ["Szedőcsipesz", "Picking tongs"],
 	"tt_kanal": ["Szedőkanál", "Snail scoop"],
@@ -644,8 +658,7 @@ const TXT := {
 	"n_grab_me": ["Elfutott vele a sötétbe. Kergesd meg, vagy figyeld, hol ejti el!", "It ran off into the dark with it. Chase it, or watch where it drops it!"],
 	"n_grab_me_n": ["%d csiga kiborult. A többivel elfutott – kergesd meg!", "%d snails tumbled out. It ran off with the rest – chase it!"],
 	"n_grab": ["%s vödrével rohan el egy szarvas!", "A deer is running off with %s's bucket!"],
-	"n_knock_me": ["Beledugta az orrát a kocsiba, és kiborított %d csigát.", "It stuck its nose in the cart and knocked out %d snails."],
-	"n_knock": ["Egy szarvas beleturkált %s kocsijába.", "A deer nosed into %s's cart."],
+	"n_knock": ["Beledugta az orrát a kiskocsiba, és kiborított %d csigát.", "It stuck its nose into the handcart and knocked out %d snails."],
 	"n_drop_t": ["Elejtette!", "It dropped it!"],
 	"n_drop_me": ["A vödröd %d méterre fekszik a fűben. Menj érte!", "Your bucket is lying in the grass %d m away. Go and get it!"],
 	"n_drop": ["A szarvas elejtette %s vödrét.", "The deer dropped %s's bucket."],
@@ -670,7 +683,7 @@ const TXT := {
 	"n_rake_t": ["Gereblye", "Rake"],
 	"n_rake": ["+%d csiga", "+%d snails"],
 	"n_rake_none": ["Elcsúszott, próbáld újra", "It slipped away, try again"],
-	"hint_cart": ["A kiskocsi húzza magát utánad. A furgonnál az egészet leadhatod.", "The handcart rolls along behind you. Hand it all in at the van."],
+	"hint_cart": ["A kiskocsi itt vár a ház mellett: [{cart}] és húzod magad után. Ha megtelik a vödröd, magától kicserélődik egy üresre, amíg van rajta.", "The handcart is waiting by the house: press [{cart}] to pull it behind you. When your bucket is full it swaps for an empty one by itself, as long as there is one."],
 	"up_lamp": ["Erősebb fejlámpa", "Brighter headlamp"],
 	"up_lamp_d": ["Szélesebb és messzebb világít", "Wider and longer beam"],
 	"up_boots": ["Gumicsizma", "Rubber boots"],
@@ -733,7 +746,7 @@ const TXT := {
 	"hk_back": ["vissza", "back"],
 	"hk_look": ["körülnézek itthon", "look around at home"],
 	"hk_buy": ["Megveszem", "Buy it"],
-	"your_cart": ["Kiskocsid", "Your cart"],
+	"your_cart": ["Kiskocsi", "Handcart"],
 	"use_tanks": ["[{interact}] A gyűjtemény", "[{interact}] The collection"],
 	"use_board": ["[{interact}] Hová menjünk ma éjjel?", "[{interact}] Where to tonight?"],
 	"use_shed": ["[{interact}] Felszerelés", "[{interact}] Gear"],
@@ -781,7 +794,6 @@ const TXT := {
 	"mester_bucket_2": ["Vesszőkosár. Két és fél kiló, és közben szellőznek is.", "A wicker basket. Two and a half kilos, and they get some air."],
 	"mester_bucket_3": ["Válltáska zsákvászonból. Ezzel kevesebbet kell a kocsihoz futkosni.", "A sackcloth shoulder bag. Less running back to the van."],
 	"mester_bucket_4": ["Puttony. A hátadon viszed, öt kiló is elfér benne.", "A back basket. You carry it on your back, and it takes five kilos."],
-	"mester_bucket_5": ["Kiskocsi! Hét kiló. Húzni kell, de legalább nem a hátad fáj.", "A handcart! Seven kilos. You have to pull it, but your back won't hurt."],
 	"mester_tool_1": ["Csipesz. Nem kell mindenért lehajolni, és gyorsabb is.", "Tongs. You need not bend down for everything, and it is quicker."],
 	"mester_tool_2": ["Szedőkanál. Egy mozdulat, és már a vödörben van.", "A scoop. One move and it is in the bucket."],
 	"mester_tool_3": ["Gereblye. Egyszerre többet is összehúz. Nagyapátok esküdött rá.", "A rake. It pulls in several at once. Your grandad swore by it."],
@@ -1601,8 +1613,7 @@ func apply_progress(d: Dictionary) -> void:
 	var l = d.get("lv", {})
 	if typeof(l) == TYPE_DICTIONARY:
 		var before := lv.duplicate()
-		for k in lv.keys():
-			lv[k] = clampi(int(l.get(k, lv[k])), 0, _max_level(k))
+		_read_lv(l, before)
 		if lv != before:
 			gear_changed.emit()
 	_read_home(d)
@@ -1693,9 +1704,16 @@ func load_game() -> void:
 	xp = maxi(0, int(d.get("xp", 0)))
 	var l = d.get("lv", {})
 	if typeof(l) == TYPE_DICTIONARY:
-		for k in lv.keys():
-			lv[k] = clampi(int(l.get(k, 0)), 0, _max_level(k))
+		_read_lv(l, {})
 	_read_home(d)
+
+## The levels out of a save or from the host; what is missing stays as in `was`.
+func _read_lv(l: Dictionary, was: Dictionary) -> void:
+	for k in lv.keys():
+		lv[k] = clampi(int(l.get(k, was.get(k, 0))), 0, _max_level(k))
+	# in older saves the handcart was the last and dearest of the containers
+	if int(l.get("bucket", 0)) > _max_level("bucket"):
+		lv.cart = 1
 
 func _max_level(id: String) -> int:
 	for u in UPGRADES:
@@ -2078,6 +2096,19 @@ func load_settings() -> void:
 	for k in settings.keys.keys():
 		if not REBIND.has(k):
 			settings.keys.erase(k)
+	# somebody has put another action on a key that a newer one wants by default: that one makes way
+	for a in ["cart", "wave"]:
+		if settings.keys.has(a):
+			continue
+		var taken := {}
+		for b in REBIND:
+			if b != a:
+				taken[key_code(b)] = true
+		if taken.has(int(REBIND[a])):
+			for k: int in [KEY_T, KEY_H, KEY_X, KEY_B, KEY_N, KEY_J]:
+				if not taken.has(k):
+					settings.keys[a] = k
+					break
 	settings.name = String(settings.name).left(16)
 
 func apply_settings() -> void:

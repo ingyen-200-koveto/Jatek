@@ -23,7 +23,9 @@ var running := false
 var rain := 0.3
 var stats := {}
 var buckets := {}               # host only: peer -> [[mm, species], ...]
-var carts := {}                 # peer -> Cart, while the team pulls handcarts
+var cart: Cart                  # the team's handcart, while it is out
+var cart_by := 0                # who pulls it (0: it stands somewhere)
+var cart_load: Array = []       # host: its five places, null (no bucket there), [] (an empty one) or the snails in it
 var hog: Hedgehog
 var voice: Voice
 var _hog_at := -1.0             # host: when tonight's hedgehog comes out (seconds into the night)
@@ -474,9 +476,10 @@ func _switch_world(id: String) -> void:
 	aid.clear()
 	_clear_hog()
 	_clear_deer()
-	for c in carts.values():
-		(c as Node).free()
-	carts.clear()
+	if cart:
+		cart.free()
+		cart = null
+		player.cart = null
 	var old := world
 	remove_child(old)
 	if old.map_id == Maps.world_id("bazis"):
@@ -505,7 +508,7 @@ func _switch_world(id: String) -> void:
 	menu_cam.attributes = world.cam_attr
 	for rp in remotes.values():
 		(rp as Node3D).position = world.spawn
-	_sync_carts()
+	_sync_cart()
 	_place_lineup()
 	_cam_t = 0.0
 	print("[world] ", id)
@@ -650,6 +653,11 @@ func _host_start_night() -> void:
 		d.t = float(_args.k) * float(d.len)
 	if not plan.is_empty():
 		d["fest"] = plan
+	# the handcart waits by the house with five empty buckets on it
+	cart_by = 0
+	cart_load = [[], [], [], [], []] if Game.gear_lv("cart") > 0 else []
+	if not cart_load.is_empty():
+		d["cart"] = _cart_state("home")
 	field.rng.seed = int(info.seed)
 	d["shrooms"] = shrooms.host_make(int(info.seed))
 	found.clear()
@@ -725,8 +733,10 @@ func _begin_night(d: Dictionary) -> void:
 	world.set_season_night(Game.night)
 	get_tree().paused = false
 	mode = Mode.PLAY
-	# the handcart only comes out at night: the lobby put it away
-	_sync_carts()
+	# the handcart only comes out at night: in the lobby it stands in the shed
+	_sync_cart()
+	if d.has("cart"):
+		_on_cart(d.cart)
 	_roam = false
 	_roam_at.clear()
 	_roamers.clear()
@@ -1034,6 +1044,7 @@ func _process(dt: float) -> void:
 	_fest_step(dt)
 	_hedgehog(dt, pos)
 	_deer_step(dt, pos)
+	_cart_step()
 	_send_t += dt
 	if _send_t > 1.0 / 15.0:
 		_send_t = 0.0
@@ -1189,7 +1200,6 @@ func _update_team() -> void:
 			fill = (remotes[id] as RemotePlayer).fill_k
 		rows.append([Net.player_name(id), clampf(fill, 0.0, 1.0), voice.is_speaking(id)])
 	ui.set_team(rows)
-	_update_carts()
 
 func _goal_progress() -> Array:
 	var g: Dictionary = night.get("goal", {})
@@ -1233,6 +1243,15 @@ func _host_end_night(how := "") -> void:
 		stats.late_cut += cut
 		Game.add_money(int(s.pay) - cut)
 		buckets[id] = []
+	var left := _cart_snails()
+	if not left.is_empty():
+		var s := _sale(left, price)
+		var cut := int(round(s.pay * 0.3))
+		stats.kg += s.kg
+		stats.pay += s.pay
+		stats.late_cut += cut
+		Game.add_money(int(s.pay) - cut)
+		cart_load = [[], [], [], [], []]
 	var gp := _goal_progress()
 	var goal_done: bool = gp[1]
 	var clean := 0
@@ -1353,8 +1372,8 @@ func _fest_end(how: String, who: int) -> void:
 	_clear_hog()
 	_clear_deer()
 	fest.still()
-	for c in carts.values():
-		(c as Node3D).visible = false      # not up on the stage
+	if cart:
+		cart.visible = false               # not up on the stage
 	player.paper.open(false)
 	player.set_lamp(false)
 	player.show_hands(false)
@@ -1430,8 +1449,8 @@ func _fest_over() -> void:
 		player.rig.set_first_person(true)
 		for rp in remotes.values():
 			(rp as RemotePlayer).rig.tag.visible = true
-		for c in carts.values():
-			(c as Node3D).visible = true
+		if cart:
+			cart.visible = true
 	crowd = null
 	_fest_how = ""
 	_fest_paid = false
@@ -1501,19 +1520,19 @@ func _sync_remotes() -> void:
 			remotes[id] = rp
 		else:
 			(remotes[id] as RemotePlayer).set_look(String(info.name), info.look)
-	_sync_carts()
+	_sync_cart()
 
 func _clear_remotes() -> void:
 	for rp in remotes.values():
 		(rp as Node).queue_free()
 	remotes.clear()
-	_sync_carts()
+	_sync_cart()
 
 func _on_gear_changed() -> void:
 	player.refresh_gear()
 	for rp in remotes.values():
 		(rp as RemotePlayer).refresh_gear()
-	_sync_carts()
+	_sync_cart()
 	field.gear_k = 1.0 + 0.12 * Gear.container_tier() + 0.15 * Gear.tool_tier()
 
 # --- the hedgehog ------------------------------------------------------------------------------
@@ -1594,6 +1613,8 @@ func _make_deer(p: Vector3, buck: bool) -> void:
 	deer.position = p
 
 func _picker_pos(id: int) -> Vector3:
+	if id == CART_ID and cart:
+		return cart.global_position
 	if id == Net.me():
 		return player.global_position
 	if remotes.has(id):
@@ -1633,6 +1654,18 @@ func _deer_view() -> Dictionary:
 		pk[id] = {"pos": rp.global_position, "eye": rp.global_position + Vector3(0, 1.6, 0), "look": rp.look_dir(),
 			"lamp": rp.lamp_on, "sprint": rp.running(), "n": (buckets.get(id, []) as Array).size(),
 			"busy": rp.inspecting, "lost": _lost.has(id), "safe": _near_van(rp.global_position) or world.lit_at(rp.global_position)}
+	# snails left alone on the handcart smell just as good
+	if cart and cart_by == 0:
+		var n := 0
+		for p in cart_load:
+			n = maxi(n, (p as Array).size() if p != null else 0)
+		var at := cart.global_position
+		for id in pk:
+			if at.distance_to(pk[id].pos) < 6.0:
+				n = 0
+		if n > 0:
+			pk[CART_ID] = {"pos": at, "eye": at, "look": -cart.global_basis.z, "lamp": false, "sprint": false, "n": n,
+				"busy": false, "lost": false, "safe": _near_van(at) or world.lit_at(at)}
 	return pk
 
 func _deer_step(dt: float, pickers: Array) -> void:
@@ -1669,7 +1702,10 @@ func _deer_step(dt: float, pickers: Array) -> void:
 				_warned_of = 0
 			elif _warned_of != deer.victim and Village.perk(Snail.Species.RAMSHORN) and _picker_pos(deer.victim).distance_to(deer.position) < 13.0:
 				_warned_of = deer.victim
-				Net.to_peer(deer.victim, "deer_near")
+				if deer.victim == CART_ID:
+					Net.to_all("cart_near")
+				else:
+					Net.to_peer(deer.victim, "deer_near")
 		_deer_send += dt
 		if _deer_send > 0.1:
 			_deer_send = 0.0
@@ -1695,19 +1731,8 @@ func _host_deer_event(ev: Dictionary) -> void:
 		var from := int(ev.grab)
 		var b: Array = buckets.get(from, [])
 		var where := _picker_pos(from)
-		if String(Gear.container().kind) == "cart":
-			# it can't run off with a handcart: it shoves its nose in and knocks a few out
-			var n := mini(b.size(), randi_range(2, 3))
-			var out := []
-			for i in n:
-				out.append(b.pop_back())
-			buckets[from] = b
-			var back := where + Vector3(sin(deer.rotation.y), 0, cos(deer.rotation.y)) * 0.6
-			if not out.is_empty():
-				Net.to_all("snail_add", field.spill(out, back))
-				Net.to_peer(from, "bucket", b)
-			deer.let_go()
-			Net.to_all("deer_knock", [from, n])
+		if from == CART_ID:
+			_deer_at_cart()
 			return
 		# a few tumble out as it snatches the bucket; the rest go with it
 		var n2 := mini(b.size(), randi_range(1, 3))
@@ -1778,12 +1803,16 @@ func _deer_dropped(who: int, p: Vector3) -> void:
 func _host_spare(from: int) -> void:
 	if mode != Mode.PLAY or not _lost.has(from):
 		return
+	_another(from)
+	_tal(from, "spare")
+	Net.to_all("spare", from)
+
+## Host: an empty bucket for somebody robbed of theirs.
+func _another(from: int) -> void:
 	_stray[from] = _lost[from]
 	_lost.erase(from)
 	buckets[from] = []
-	_tal(from, "spare")
 	Net.to_peer(from, "bucket", [])
-	Net.to_all("spare", from)
 
 func _spare_given(who: int) -> void:
 	buyer.lend()
@@ -1897,34 +1926,174 @@ func _deer_zoo_step(dt: float) -> void:
 		if _args.has("deer_nose") and _frames % 30 == 0:
 			print("[nose] %s y=%.3f above ground %.3f" % [d.get_meta("pose"), d.nose_pos().y, d.nose_pos().y - world.ground_y(d.nose_pos().x, d.nose_pos().z)])
 
-## With the handcart, every picker pulls one; otherwise there are none.
-func _sync_carts() -> void:
-	var want := {}
-	if String(Gear.container().kind) == "cart" and mode != Mode.MENU and mode != Mode.LOBBY:
-		want[Net.me()] = player
-		for id in remotes:
-			want[id] = remotes[id]
-	for id in carts.keys():
-		var c := carts[id] as Cart
-		if not want.has(id) or c.puller != want[id]:
-			c.queue_free()
-			carts.erase(id)
-	for id in want:
-		if not carts.has(id):
-			var c := Cart.new()
-			c.process_mode = Node.PROCESS_MODE_PAUSABLE
-			add_child(c)
-			c.setup(world, want[id])
-			carts[id] = c
+# --- the handcart --------------------------------------------------------------------------------
 
-func _update_carts() -> void:
-	for id in carts:
-		var c := carts[id] as Cart
-		if id == Net.me():
-			c.set_fill(player.bucket_kg / player.capacity(), player.bucket.size())
-		elif remotes.has(id):
-			var k := (remotes[id] as RemotePlayer).fill_k
-			c.set_fill(k, 0 if k < 0.01 else maxi(1, int(k * 200.0)))
+const CART_ID := -5             # the cart, among the pickers the deer has its eye on
+const CART_VAN := 8.0           # so near the scale the load is handed over with the bucket
+
+## The team has one handcart, out on the nights when it is ours (the bailiff may have it).
+func _sync_cart() -> void:
+	var want := Game.gear_lv("cart") > 0 and mode != Mode.MENU and mode != Mode.LOBBY
+	if want and cart == null:
+		cart = Cart.new()
+		cart.process_mode = Node.PROCESS_MODE_PAUSABLE
+		add_child(cart)
+		cart.setup(world)
+	elif not want and cart:
+		cart.queue_free()
+		cart = null
+	player.cart = cart
+
+## Everything about it in one message: who pulls it, where it stands and what is on it; and what has
+## just been done to it, by whom.
+func _cart_state(did := "", who := 0) -> Dictionary:
+	var l: Array = []
+	for p in cart_load:
+		if p == null:
+			l.append(null)
+		else:
+			l.append([(p as Array).size(), snappedf(_kg(p), 0.001)])
+	var home := did == "home" or cart == null
+	var at := world.cart_at if home else cart.global_position
+	return {"by": cart_by, "x": at.x, "z": at.z, "yaw": world.cart_yaw if home else cart.yaw(), "load": l, "did": did, "who": who}
+
+func _cart_puller() -> Node3D:
+	return player if cart_by == Net.me() else remotes.get(cart_by)
+
+func _on_cart(d: Dictionary) -> void:
+	if cart == null:
+		return
+	var was := cart.full()
+	cart_by = int(d.by)
+	var who := _cart_puller() if cart_by != 0 else null
+	if who == null or cart.puller == null and not cart.placed():
+		cart.stand(Vector3(float(d.x), 0, float(d.z)), float(d.yaw))
+	if who:
+		cart.take(who)
+	cart.set_load(d.load)
+	if _args.has("ap_cart"):
+		print("[cart] %s by %d, pulled by %d, at (%.1f, %.1f), load %s" % [d.did, int(d.who), cart_by, float(d.x), float(d.z), d.load])
+	var by := int(d.who)
+	var at := cart.global_position + Vector3(0, 0.4, 0)
+	match String(d.did):
+		"take":
+			Game.play_at("clink", at, self, -10.0, 0.6)
+			if by != Net.me():
+				ui.notify("cart", Game.t("n_cart_t"), Game.t("n_cart_by") % Net.player_name(by))
+		"let":
+			Game.play_at("clink", at, self, -8.0, 0.5)
+		"put":
+			Game.play_at("clink", at, self, -2.0, 0.9)
+			var n := cart.full()
+			if n >= Gear.PLACES.size() and was < n:
+				ui.notify("cart", Game.t("n_cart_t"), Game.t("n_cart_all"))
+				Game.play("chime", -8.0, 1.1)
+			elif by == Net.me():
+				ui.notify("cart", Game.t("n_cart_t"), Game.t("n_cart_put") % n)
+		"get":
+			Game.play_at("clink", at, self, -3.0, 1.1)
+			if by == Net.me():
+				player.set_lost(false)
+			elif remotes.has(by):
+				(remotes[by] as RemotePlayer).set_lost(false)
+
+## Every frame: what hangs from its hook, what the display says about it.
+func _cart_step() -> void:
+	if cart == null:
+		player.load_here = 0.0
+		ui.hud.set_cart(-1, 5, false)
+		ui.hud.set_cart_mark(Vector3.INF, Vector3.ZERO)
+		return
+	if cart_by != 0 and cart.puller == null and _cart_puller():
+		cart.take(_cart_puller())          # a friend who had only just come in
+	var mine := cart_by == Net.me()
+	if mine:
+		cart.set_hung(-1.0 if player.bucket_lost else player.bucket_kg / player.capacity(), player.bucket.size())
+	elif remotes.has(cart_by):
+		var rp := remotes[cart_by] as RemotePlayer
+		cart.set_hung(-1.0 if rp.lost else rp.fill_k, 0 if rp.fill_k < 0.01 else maxi(1, int(rp.fill_k * 60.0)))
+	else:
+		cart.set_hung(-1.0, 0)
+	player.load_here = cart.kg() if _cart_at_van() else 0.0
+	ui.hud.set_cart(cart.full(), Gear.PLACES.size(), mine)
+	ui.hud.set_cart_mark(Vector3.INF if mine else cart.global_position, player.global_position)
+	if cart_by == 0 and t > 5.0 and Game.night <= 12:
+		_show_hint("hint_cart", 10.0)
+
+func _cart_at_van() -> bool:
+	return cart != null and Vector2(cart.global_position.x - world.scale_pos.x, cart.global_position.z - world.scale_pos.z).length() < CART_VAN
+
+## Host: all the snails on it, in one heap.
+func _cart_snails() -> Array:
+	var all: Array = []
+	for p in cart_load:
+		if p != null:
+			all.append_array(p)
+	return all
+
+## Host: a bucket goes on, an empty one comes off for whoever brought it.
+func _cart_swap(from: int, b: Array) -> bool:
+	if cart == null or b.is_empty():
+		return false
+	for i in cart_load.size():
+		if cart_load[i] != null and (cart_load[i] as Array).is_empty():
+			cart_load[i] = b
+			Net.to_all("cart", _cart_state("put", from))
+			return true
+	return false
+
+## Host: somebody wants to do something with it.
+func _host_cart(what: String, from: int, data: Variant) -> void:
+	if cart == null or mode != Mode.PLAY or not running:
+		return
+	var near := cart.gap(_picker_pos(from)) < Cart.USE_R + 1.5
+	match what:
+		"cart_take":
+			if cart_by != 0 or not near:
+				return
+			cart_by = from
+			Net.to_all("cart", _cart_state("take", from))
+		"cart_let":
+			if cart_by != from:
+				return
+			cart_by = 0
+			var d := _cart_state("let", from)
+			# where they saw it when they let go of it
+			if typeof(data) == TYPE_ARRAY and data.size() == 3 and Vector2(float(data[0]) - float(d.x), float(data[1]) - float(d.z)).length() < 4.0:
+				d.x = float(data[0])
+				d.z = float(data[1])
+				d.yaw = float(data[2])
+			Net.to_all("cart", d)
+		"cart_put":
+			if near and not _lost.has(from) and _cart_swap(from, buckets.get(from, [])):
+				buckets[from] = []
+				Net.to_peer(from, "bucket", [])
+		"cart_get":
+			if not near or not _lost.has(from):
+				return
+			for i in cart_load.size():
+				if cart_load[i] != null and (cart_load[i] as Array).is_empty():
+					cart_load[i] = null
+					_another(from)
+					Net.to_all("cart", _cart_state("get", from))
+					return
+
+## Host: the deer has found it standing alone. It cannot run off with a handcart: it shoves its nose in
+## and knocks a few snails out of the fullest bucket.
+func _deer_at_cart() -> void:
+	var most: Array = []
+	for p in cart_load:
+		if p != null and (p as Array).size() > most.size():
+			most = p
+	var out: Array = []
+	for i in mini(most.size(), randi_range(2, 4)):
+		out.append(most.pop_back())
+	deer.let_go()
+	if out.is_empty():
+		return
+	Net.to_all("snail_add", field.spill(out, cart.global_position + Vector3(sin(deer.rotation.y), 0, cos(deer.rotation.y)) * 0.9))
+	Net.to_all("cart", _cart_state("knock"))
+	Net.to_all("deer_knock", out.size())
 
 ## Someone used a thing in the world. Only the host checks it is there and still unused.
 func _host_use(id: String, from: int) -> void:
@@ -2055,7 +2224,7 @@ func _on_player(kind: String, data: Variant) -> void:
 		"bait", "water":
 			Net.to_host(kind, data)
 		"note_full":
-			_show_hint("hint_full", 5.0, true)
+			_show_hint("hint_full_cart" if cart and cart.spare() else "hint_full", 5.0, true)
 		"wave":
 			Game.bump("waves")
 		"empty_van":
@@ -2065,6 +2234,13 @@ func _on_player(kind: String, data: Variant) -> void:
 			Game.bump("slips")
 		"spare":
 			Net.to_host("want_spare")
+		"cart_take", "cart_put", "cart_get":
+			Net.to_host(kind)
+		"cart_let":
+			var at := cart.global_position
+			var way := cart.yaw()
+			cart.stand(at, way)
+			Net.to_host(kind, [at.x, at.z, way])
 		"no_bucket":
 			_show_hint("hint_deer", 6.0, true)
 			Game.play("click", -8.0, 0.7)
@@ -2143,6 +2319,8 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 				n["progress"] = Game.progress_state()
 				n["shrooms"] = shrooms.snapshot()
 				n["baits"] = aid.snapshot()
+				if cart:
+					n["cart"] = _cart_state()
 				n["fest_known"] = fest.known
 				n["fest_looked"] = fest.looked.keys()
 				Net.to_peer(from, "sync", {"night": n, "snails": field.snapshot()})
@@ -2158,6 +2336,9 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 				buckets.erase(from)
 				_lost.erase(from)
 				_stray.erase(from)
+				if cart_by == from and cart:
+					cart_by = 0
+					Net.to_all("cart", _cart_state("let", from))
 				for s in field.snails.values():
 					var sn := s as Snail
 					if sn.state == Snail.State.HELD and sn.holder == from:
@@ -2201,6 +2382,16 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 		"sell":
 			if host:
 				_host_sell(from)
+		"cart":
+			if typeof(data) == TYPE_DICTIONARY:
+				_on_cart(data)
+		"cart_take", "cart_let", "cart_put", "cart_get":
+			if host:
+				_host_cart(kind, from, data)
+		"cart_near":
+			if mode == Mode.PLAY:
+				Game.play("kurt", -6.0)
+				ui.notify("danger", Game.t("n_near_t"), Game.t("n_cart_near"))
 		"bait":
 			if host and mode == Mode.PLAY and typeof(data) == TYPE_VECTOR3:
 				var bd := aid.host_bait(data, _picker_pos(from), t)
@@ -2308,12 +2499,9 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 			if typeof(data) == TYPE_ARRAY:
 				_deer_grabbed(int(data[0]), int(data[1]))
 		"deer_knock":
-			if typeof(data) == TYPE_ARRAY:
-				var who := int(data[0])
-				if who == Net.me():
-					ui.notify("deer", Game.t("n_grab_t"), Game.t("n_knock_me") % int(data[1]))
-				else:
-					ui.notify("deer", Game.t("n_grab_t"), Game.t("n_knock") % Net.player_name(who))
+			ui.notify("deer", Game.t("n_grab_t"), Game.t("n_knock") % int(data))
+			if cart:
+				Game.play_at("clink", cart.global_position + Vector3(0, 0.5, 0), self, 0.0, 0.7)
 		"deer_drop":
 			if typeof(data) == TYPE_ARRAY:
 				_deer_dropped(int(data[0]), Vector3(float(data[1]), 0, float(data[2])))
@@ -2388,7 +2576,7 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 			if player.is_full() and not was_full:
 				Game.bump("brim")
 				ui.notify("bucket", Game.t("n_full_t"), Game.t("n_full"))
-				_show_hint("hint_full", 6.0, true)
+				_show_hint("hint_full_cart" if cart and cart.spare() else "hint_full", 6.0, true)
 		"giant":
 			if int(data[0]) == Net.me():
 				Game.bump("giants")
@@ -2597,7 +2785,10 @@ func _take_in(list: Array, from: int) -> bool:
 			continue
 		var w := sn.weight() / 1000.0
 		if kg + w > Gear.capacity() + 0.001:
-			break
+			if from != cart_by or not _cart_swap(from, b):
+				break
+			b = []
+			kg = 0.0
 		kg += w
 		b.append(e)
 		in_it.append(e)
@@ -2607,6 +2798,8 @@ func _take_in(list: Array, from: int) -> bool:
 		if sn.species == Snail.Species.ROMAN and sn.mm >= Game.GIANT_MM:
 			stats.giants += 1
 			Net.to_all("giant", [from, int(sn.mm)])
+	if from == cart_by and kg >= Gear.capacity() - 0.02 and _cart_swap(from, b):
+		b = []
 	buckets[from] = b
 	Net.to_peer(from, "bucket", b)
 	if in_it.is_empty():
@@ -2628,7 +2821,10 @@ func _host_found(s: Snail, from: int) -> void:
 	_send_stats()
 
 func _host_sell(from: int) -> void:
-	var b: Array = buckets.get(from, [])
+	var b: Array = (buckets.get(from, []) as Array).duplicate()
+	var with_cart := _cart_at_van()
+	if with_cart:
+		b.append_array(_cart_snails())
 	if b.is_empty() or mode != Mode.PLAY:
 		return
 	var s := _sale(b, int(night.info.price))
@@ -2639,6 +2835,10 @@ func _host_sell(from: int) -> void:
 	Game.add_money(net)
 	buckets[from] = []
 	Net.to_peer(from, "bucket", [])
+	if with_cart:
+		# five empty ones go back on it, and Dezső makes up for one that is missing
+		cart_load = [[], [], [], [], []]
+		Net.to_all("cart", _cart_state("sold", from))
 	Net.to_all("sold", {"by": from, "kg": s.kg, "net": net, "progress": Game.progress_state()})
 	_send_stats()
 	print("[sell] by=", from, " kg=", s.kg, " net=", net)
@@ -3280,20 +3480,22 @@ func _gear_show(view: String) -> void:
 	ui.visible = false
 	var yaw := float(_args.get("gear_yaw", PI / 2 + 0.35 if view == "side" else -PI / 2 - 0.45))
 	for i in 6:
-		Game.lv.bucket = i
+		Game.lv.bucket = mini(i, Gear.CONTAINERS.size() - 1) if i < 5 else 2
 		Game.lv.tool = [0, 1, 2, 3, 3, 3][i]
 		var rp := RemotePlayer.new()
 		add_child(rp)
 		var look := CharRig.random_look(rng)
-		rp.setup(100 + i, Game.t("ct_" + String(Gear.CONTAINERS[i].id)), look)
+		rp.setup(100 + i, Game.t("up_cart") if i == 5 else Game.t("ct_" + String(Gear.CONTAINERS[i].id)), look)
 		var p := base + Vector3(i * 1.35, 0, 0.0)
 		p.y = world.ground_y(p.x, p.z)
 		rp.apply_state([p, yaw, 0.0, String(_args.get("gear_anim", "idle")), false, false, 0.75, false])
-		if String(Gear.CONTAINERS[i].kind) == "cart":
+		if i == 5:
 			var c := Cart.new()
 			add_child(c)
-			c.setup(world, rp)
-			c.set_fill(0.75, 16)
+			c.setup(world)
+			c.take(rp)
+			c.set_load([[60, 2.4], [50, 2.0], [60, 2.4], [0, 0.0], [0, 0.0]])
+			c.set_hung(0.5, 30)
 	Game.lv = keep
 	var mid := base + Vector3(3.4, 0, 0.0)
 	mid.y = world.ground_y(mid.x, mid.z)
@@ -3481,6 +3683,36 @@ func _tut_play() -> void:
 		"wait":
 			pass
 
+## --ap_cart=N: takes the cart, picks until N buckets on it are full, pulls it to the van, sells and lets go
+## of it. --ap_cart=put: leaves it to a friend, but puts its own bucket on it. True: nothing else this time.
+func _ap_cart() -> bool:
+	var how := String(_args.ap_cart)
+	if how == "put":
+		if player.bucket.size() >= 5 and cart.spare():
+			player.spawn_at(cart.global_position + Vector3(1.0, 0, 0.6), 0.0)
+			player.said.emit("cart_put", null)
+			return true
+		return false
+	if player.pulling():
+		if cart.full() >= int(how):
+			if not _cart_at_van():
+				player.spawn_at(world.stall(0.4, -1.1), world.stall_yaw + PI)
+				print("[cart] at the van")
+				return true
+			if player.load_here > 0.0:
+				print("[cart] on it %d buckets, %.2f kg; %s" % [cart.full(), cart.kg(), player.prompt])
+				player.said.emit("sell", null)
+				return true
+		elif player.load_here <= 0.0 and _cart_at_van() and cart.kg() <= 0.0 and Game.money > 0 and _args.has("ap_let"):
+			player.said.emit("cart_let", null)
+			_args.erase("ap_cart")
+		return false
+	if cart_by == 0:
+		player.spawn_at(cart.grip.global_position + Vector3(0.5, 0, 0.2), 0.0)
+		player.said.emit("cart_take", null)
+		print("[cart] taken at ", cart.global_position)
+	return true
+
 func _autoplay() -> void:
 	_ap_t -= get_process_delta_time()
 	if _ap_t > 0.0:
@@ -3512,7 +3744,9 @@ func _autoplay() -> void:
 		if player.lost_at != Vector3.INF:
 			player.spawn_at(player.lost_at + Vector3(0.6, 0, 0), 0.0)
 		return
-	if player.bucket.size() >= (40 if _args.has("ap_hold") else 5):
+	if cart and _args.has("ap_cart") and _ap_cart():
+		return
+	if player.bucket.size() >= (40 if _args.has("ap_hold") else 5) and not (cart and _args.has("ap_cart")):
 		player.said.emit("sell", null)
 		return
 	var best: Snail = null

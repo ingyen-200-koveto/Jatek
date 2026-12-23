@@ -23,6 +23,7 @@ var sheet: Node3D                      # the map itself (see CharRig.read_map)
 var can: Node3D                        # the watering can (see CharRig.pour)
 var can_t := -1.0                      # how long they have had it out (below 0: put away)
 var gone := false                      # the container is not with them: a deer has it
+var hooked := false                    # or it hangs from the handcart they pull
 var counter: Array = []                # somebody behind a counter: where the two hands lie on it (in the rig's space)
 var _cnt := [1.0, 1.0]
 var sit := false                       # on a bench: the thighs level, the feet dangling (the rig is moved up to it)
@@ -111,7 +112,7 @@ func _process_modification_with_delta(dt: float) -> void:
 	if (was > 0.4) != (_read_k > 0.4):
 		for n: Node3D in [cont, tool]:
 			if n:
-				n.visible = _read_k <= 0.4 and not (n == cont and gone)
+				n.visible = _read_k <= 0.4 and not (n == cont and (gone or hooked))
 	if counter.size() == 2:
 		_at_counter(sk, gx, rb, dt)
 		return
