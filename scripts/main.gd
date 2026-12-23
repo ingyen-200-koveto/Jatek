@@ -63,6 +63,7 @@ var _amb := {}
 var _hints_seen := {}
 var _hint := ""
 var _hint_t := 0.0
+var _dark := false                      # it has grown dark: the lamp's tip has been given
 var _warned := false
 var _score_k := 1.0
 var _warned_hint := false

@@ -36,7 +36,6 @@ var _rockets: Array = []             # [node, material, age, flash, burst alread
 var _flash: OmniLight3D
 var _claps: AudioStreamPlayer
 var _music: AudioStreamPlayer
-var _dark: Array = []                # what goes out, in turn
 
 func start(h: String, by: int) -> void:
 	how = h
