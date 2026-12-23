@@ -26,7 +26,6 @@ var _pan: Node3D
 var _pan_y := 0.0
 var _load: Node3D                # what is being weighed
 var _drawer: Node3D
-var _drawer_z := 0.0
 var _weigh := 9.0                # seconds since something was put on the scale
 var _kg := 0.0
 var _sacks: Node3D

@@ -67,6 +67,11 @@ var _vfog_ok := false             # this map uses volumetric fog (the settings m
 var moon: DirectionalLight3D
 var cam_attr: CameraAttributesPractical
 var rain_fx: GPUParticles3D
+var wind := -1.0                       # how hard it blows just now, 0..1 (-1: this place has only just been made)
+var wind_k := 1.0                      # and how much of it gets here (0 under ground)
+var _wind_to := 0.4
+var _slant := -1.0
+static var _air := Vector3.ZERO        # how far it has come and its two clocks: they run on from place to place
 var fireflies: GPUParticles3D
 var _noise: FastNoiseLite
 var _noise2: FastNoiseLite
@@ -696,12 +701,27 @@ func night_factor() -> float:
 func set_rain(r: float) -> void:
 	_rain = clampf(r, 0.0, 1.0)
 	RenderingServer.global_shader_parameter_set("rain_amount", clampf(0.35 + _rain, 0.0, 1.0))
-	RenderingServer.global_shader_parameter_set("wind_strength", 0.35 + _rain * 0.6)
+	_wind_to = (0.30 + _rain * 0.62) * wind_k
 	if rain_fx:
 		rain_fx.amount_ratio = clampf(_rain * 1.1 - 0.08, 0.0, 1.0)
 		rain_fx.emitting = rain_fx.amount_ratio > 0.01
 	_sky_set("cloud_cover", 0.35 + _rain * 0.55)
 	set_time(_time_k)
+
+## The air moves on (see shaders/wind.gdshaderinc). How hard it blows changes slowly, and how far it has
+## come is added up frame by frame: so nothing the wind moves ever jumps.
+func _blow(dt: float) -> void:
+	var lull := 0.88 + 0.12 * sin(_air.y * 0.11) * sin(_air.y * 0.047 + 1.0)
+	wind = move_toward(wind, _wind_to * lull, dt * 0.09) if wind >= 0.0 else _wind_to
+	_air.x = fposmod(_air.x + dt * (1.0 + 5.4 * wind), 448.0)
+	_air.y = fposmod(_air.y + dt * (0.75 + 0.60 * wind), TAU * 1000.0)
+	_air.z = fposmod(_air.z + dt * (0.80 + 1.00 * wind), TAU * 1000.0)
+	RenderingServer.global_shader_parameter_set("wind_strength", wind)
+	RenderingServer.global_shader_parameter_set("wind_go", Vector4(_air.x, _air.y, _air.z, 0.0))
+	# the rain comes down slanting before it
+	if rain_fx and absf(wind - _slant) > 0.03:
+		_slant = wind
+		(rain_fx.process_material as ParticleProcessMaterial).direction = Vector3(0.910 * (0.03 + 0.30 * wind), -1.0, 0.4146 * (0.03 + 0.30 * wind))
 
 func set_season_night(n: int) -> void:
 	_night_n = n
@@ -810,6 +830,7 @@ func follow(cam_pos: Vector3) -> void:
 		fireflies.global_position = cam_pos
 
 func _process(dt: float) -> void:
+	_blow(dt)
 	if tread_tex:
 		_rise(dt)
 	if _flash > 0.0:

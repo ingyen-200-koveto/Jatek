@@ -53,6 +53,10 @@ wind_strength={
 "type": "float",
 "value": 0.5
 }
+wind_go={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 pp0={
 "type": "vec4",
 "value": Vector4(0, -100, 0, 0)

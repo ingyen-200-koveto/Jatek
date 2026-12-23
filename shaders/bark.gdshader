@@ -4,7 +4,8 @@ shader_type spatial;
 // Vertex colour r = how much light gets there (a hollow, a crack), a = how much a branch sways with
 // the leaves.
 
-global uniform float wind_strength;
+#include "wind.gdshaderinc"
+
 global uniform float rain_amount;
 
 uniform sampler2D bark_col : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -16,6 +17,7 @@ uniform float moss_amount = 1.0;
 uniform float moss_height = 2.6;
 uniform float sway = 0.06;
 uniform float uv_scale = 1.0;
+uniform float stands = 1.0;       // 0: a log, a stump, a post: no wind moves it
 
 varying vec3 wn;
 varying float lh;
@@ -27,11 +29,10 @@ void vertex() {
 	wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	vsway = COLOR.a;
 	shade = COLOR.r;
-	if (COLOR.a > 0.0) {
+	if (stands > 0.0) {
+		// the trunk bends with the crown it carries (see leafcard.gdshader)
 		vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-		float t = TIME * (1.0 + wind_strength * 0.8);
-		float ph = t * 1.4 + w.x * 0.31 + w.z * 0.27 + w.y * 0.5 + COLOR.b * 6.28;
-		vec3 off = vec3(sin(ph), sin(ph * 1.7 + 1.3) * 0.4, cos(ph * 0.83)) * sway * (0.4 + wind_strength) * COLOR.a * 0.6;
+		vec3 off = wind_plant(w, MODEL_MATRIX[3].xyz, sway * COLOR.a, 0.0) * stands;
 		VERTEX += (inverse(MODEL_MATRIX) * vec4(off, 0.0)).xyz;
 	}
 }

@@ -7,7 +7,8 @@
 // In the meshes every plant part carries its root (UV2, in the patch) and a number (COLOR.a): where
 // only half of the plants have room, those with a number above 0.5 are not there.
 
-global uniform float wind_strength;
+#include "wind.gdshaderinc"
+
 global uniform float rain_amount;
 global uniform vec4 pp0;
 global uniform vec4 pp1;
@@ -94,9 +95,10 @@ vec3 lay(vec3 rel, vec2 dir, float a) {
 	return rel;
 }
 
-vec2 breeze(vec2 p) {
-	float t = TIME * (1.3 + wind_strength);
-	float gust = sin(p.x * 0.21 + t * 0.7) * 0.5 + 0.5;
-	float s = (sin(t * 1.9 + p.x * 0.8 + p.y * 0.6) * 0.6 + sin(t * 3.1 + p.y * 1.7) * 0.25) * (0.35 + gust * wind_strength);
-	return vec2(s, s * 0.45);
+// a stem bows further the higher up it, and comes down as it bows
+vec3 bow(vec3 rel, vec2 root, float k) {
+	vec2 l = wind_lean(root) * k * 0.42;
+	rel.xz += l * rel.y;
+	rel.y *= 1.0 - 0.45 * dot(l, l);
+	return rel;
 }

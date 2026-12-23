@@ -66,7 +66,6 @@ var _hint_t := 0.0
 var _warned := false
 var _score_k := 1.0
 var _warned_hint := false
-var _dark := false
 var _goal_shown := false
 var _cam_t := 0.0
 var _wave_t := 3.0
@@ -81,6 +80,7 @@ var _loop_mode := -1
 var _loop_t := 0.0
 var _view := "team"                     # which of the world's menu camera views is shown
 var _roam := false                      # lobby: walking about the base instead of the team panel
+var _roam_at: Array = []                # [where, facing, pitch] we stood when we opened the panel on foot
 var _roamers := {}                      # lobby: peer -> when we last heard where they walk
 var _cam_at := Vector3.ZERO
 var _switching := ""                    # the place being built right now
@@ -109,6 +109,13 @@ func _ready() -> void:
 		Game.nan_guard_off = true
 	if _args.has("lang"):
 		Game.settings.lang = String(_args.lang)
+	if _args.has("set"):
+		# graphics settings for a test run: --set=res_scale:0.5,shadows:1
+		for kv in String(_args.set).split(","):
+			var pair := kv.split(":")
+			if pair.size() == 2 and Game.settings.has(pair[0]):
+				Game.settings[pair[0]] = str_to_var(pair[1]) if typeof(Game.settings[pair[0]]) != TYPE_STRING else pair[1]
+		Game.apply_graphics()
 		Game.load_lang(Game.settings.lang)
 	if _args.has("gear"):
 		# test runs: --gear=container_tier,tool_tier
@@ -244,7 +251,6 @@ func _ready() -> void:
 		_view = v
 		if mode == Mode.LOBBY and folk():
 			folk().look(v))
-	ui.walk_base.connect(_start_roam)
 	ui.buy.connect(func(id): Net.to_host("buy", id))
 	ui.look_changed.connect(_on_look_changed)
 	ui.screen_changed.connect(_on_screen)
@@ -320,13 +326,12 @@ func _go_menu() -> void:
 	world.night_on = false
 	_set_place(Game.map)
 	_roam = false
+	_roam_at.clear()
 	_roamers.clear()
 	player.show_hands(true)
 	running = false
 	voice.stop()
-	player.enabled = false
-	player.end_inspect()
-	player.position = Vector3(0, -50, 0)
+	player.park()
 	_clear_remotes()
 	buyer.radio.stop()
 	_score_k = 1.0
@@ -421,6 +426,8 @@ func _go_lobby() -> void:
 	world.night_on = false
 	_set_place(Game.map)
 	_roam = false
+	_roam_at.clear()
+	ui.set_on_foot(false)
 	_roamers.clear()
 	player.show_hands(true)
 	_clear_remotes()
@@ -441,8 +448,7 @@ func _go_lobby() -> void:
 	if _args.has("tab"):
 		ui.set_base_tab.call_deferred(String(_args.tab))
 	running = false
-	player.enabled = false
-	player.position = Vector3(0, -50, 0)
+	player.park()
 	menu_cam.current = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_team_lineup()
@@ -571,6 +577,8 @@ func _unhandled_input(e: InputEvent) -> void:
 			ui.close_page()
 		elif mode == Mode.LOBBY and _roam:
 			_stop_roam("")
+		elif mode == Mode.LOBBY and ui.screen == "lobby":
+			_start_roam()
 		elif mode == Mode.PLAY and ui.screen == "play" and player.paper.wanted:
 			player.paper.open(false)
 		elif mode == Mode.PLAY and ui.screen == "play":
@@ -585,6 +593,8 @@ func _unhandled_input(e: InputEvent) -> void:
 			_resume()
 		elif ui.screen == "settings" or ui.screen == "custom" or ui.screen == "join":
 			ui.show_screen("pause" if mode == Mode.PLAY else ("lobby" if mode == Mode.LOBBY else "menu"))
+	elif e.is_action_pressed("interact") and mode == Mode.LOBBY and ui.screen == "lobby" and not _roam and not _roam_at.is_empty() and not ui.page_busy():
+		_start_roam()                      # E opened the book, E puts it away
 	elif film and ui.screen == "film" and film.can_skip() and e.is_action_pressed("interact"):
 		_film_over()
 	elif e is InputEventMouseButton and e.pressed and mode == Mode.PLAY and ui.screen == "play":
@@ -717,6 +727,7 @@ func _begin_night(d: Dictionary) -> void:
 	# the handcart only comes out at night: the lobby put it away
 	_sync_carts()
 	_roam = false
+	_roam_at.clear()
 	_roamers.clear()
 	player.show_hands(true)
 	for r in lineup:
@@ -819,8 +830,12 @@ func _start_roam() -> void:
 	player.set_bucket([])
 	player.set_lamp(false)
 	player.end_inspect()
-	player.spawn_at(r.global_position, 0.0)
-	player.pitch = -0.08
+	if _roam_at.is_empty():
+		player.spawn_at(r.global_position, 0.0)
+		player.pitch = -0.08
+	else:
+		player.spawn_at(_roam_at[0], float(_roam_at[1]))
+		player.pitch = float(_roam_at[2])
 	player.show_hands(false)
 	player.enabled = true
 	player.camera.current = true
@@ -837,16 +852,16 @@ func _use_tab(id: String) -> String:
 ## Back to the team panel, on the tab of whatever was used (or the one shown before).
 func _stop_roam(tab: String) -> void:
 	_roam = false
+	_roam_at = [player.position, player.yaw, player.pitch]
 	player.show_hands(true)
-	player.enabled = false
-	player.end_inspect()
-	player.position = Vector3(0, -50, 0)
+	player.park()
 	Net.stream("pl", player.net_state())
 	menu_cam.current = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_cam_t = 0.0
 	if folk():
 		folk().card = true
+	ui.set_on_foot(true)
 	ui.show_screen("lobby")
 	if tab != "":
 		ui.set_base_tab(tab)
@@ -1325,7 +1340,7 @@ func _fest_end(how: String, who: int) -> void:
 	print("[fest] ", how, " by ", who)
 	player.enabled = false
 	if player.carrying():
-		player.end_inspect(false)
+		player.end_inspect()
 	fest.dealing = 0
 	ui.set_fest(null, player)
 	ui.fade_to(1.0, 0.45)
@@ -2015,8 +2030,11 @@ func _on_player(kind: String, data: Variant) -> void:
 			Net.to_host("pick", data)
 		"rake":
 			Net.to_host("rake", data)
-		"keep":
-			Net.to_host("keep", data)
+		"in":
+			for e in data:
+				ui.got(int(e[1]), float(e[0]), 0 if Snail.is_rare(int(e[1])) else int(_sale([e], int(night.info.price)).pay))
+			for i in mini((data as Array).size(), 4):
+				get_tree().create_timer(0.07 * i).timeout.connect(func(): Game.play("plop", -4.0 - 0.5 * i, randf_range(0.92, 1.12)))
 		"drop":
 			Net.to_host("drop", data)
 		"squash":
@@ -2146,17 +2164,10 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 		# host decides
 		"pick":
 			if host:
-				var s := field.get_snail(int(data))
-				if s and s.state == Snail.State.CRAWL and mode == Mode.PLAY and (not _lost.has(from) or s.species == Snail.Species.GOLDEN):
-					Net.to_all("held", [s.id, from])
-				else:
-					Net.to_peer(from, "pick_fail", data)
+				_host_pick(int(data), from)
 		"rake":
 			if host:
 				_host_rake(int(data), from)
-		"keep":
-			if host:
-				_host_keep(int(data), from)
 		"drop":
 			if host and typeof(data) == TYPE_DICTIONARY:
 				var s := field.get_snail(int(data.id))
@@ -2269,7 +2280,7 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 						sd["pos"] = fest.at        # out of a friend's hand
 					player.begin_inspect(sd)
 				elif player.held_id == s.id:
-					player.end_inspect(false)
+					player.end_inspect()
 				elif player.candidate == s:
 					player.candidate = null
 		"beast_gone":
@@ -2339,11 +2350,9 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 				hog.apply_state(data)
 		"pick_fail":
 			player.pick_failed()
-		"raked":
-			player.pending_pick = 0
-			ui.notify("rake", Game.t("n_rake_t"), Game.t("n_rake") % int(data))
-			for i in mini(int(data), 4):
-				get_tree().create_timer(0.08 * i).timeout.connect(func(): Game.play("plop", -6.0, randf_range(0.9, 1.15)))
+		"got":
+			if typeof(data) == TYPE_ARRAY:
+				player.got(data)
 		"back":
 			var s := field.get_snail(int(data[0]))
 			if s:
@@ -2397,7 +2406,7 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 			buyer.say(_quip(float(data.kg), int(stats.get("squashed", 0)) if Net.is_host() else 0))
 		"combo":
 			if typeof(data) == TYPE_INT or typeof(data) == TYPE_FLOAT:
-				_on_combo(int(data))
+				Game.bump_max("combo", int(data))
 		"rush":
 			if mode == Mode.PLAY:
 				_rush(float(data))
@@ -2490,7 +2499,7 @@ func _tal(from: int, key: String, n := 1.0) -> void:
 	d[key] = float(d.get(key, 0.0)) + n
 	tally[from] = d
 
-## Host: snails kept in quick succession make a run; from three on the picker hears about it.
+## Host: snails kept in quick succession make a run, for the prizes of the night.
 func _combo_hit(from: int, n: int) -> void:
 	var c: Array = _combo.get(from, [0, -99.0])
 	var k: int = int(c[0]) + n if t - float(c[1]) < COMBO_GAP else n
@@ -2500,12 +2509,6 @@ func _combo_hit(from: int, n: int) -> void:
 	tally[from] = d
 	if k >= 3:
 		Net.to_peer(from, "combo", k)
-
-## The local picker is on a run.
-func _on_combo(k: int) -> void:
-	ui.combo(k)
-	Game.play("chime", -8.0 + minf(k, 12) * 0.3, 1.0 + minf(k - 3, 14) * 0.045)
-	Game.bump_max("combo", k)
 
 ## Everyone: the snail rush. The rain comes down hard, thunder rolls, and snails pour out of the grass.
 func _rush(secs: float) -> void:
@@ -2546,81 +2549,73 @@ func _night_titles() -> Array:
 			break
 	return out
 
-func _host_keep(id: int, from: int) -> void:
-	var s := field.get_snail(id)
-	if s == null or s.state != Snail.State.HELD or s.holder != from:
-		return
-	if Snail.is_rare(s.species):
-		_host_found(s, from)
-		return
-	var b: Array = buckets.get(from, [])
+static func _kg(b: Array) -> float:
 	var kg := 0.0
 	for e in b:
 		kg += Snail.weight_g(float(e[0]), int(e[1])) / 1000.0
-	if kg + s.weight() / 1000.0 > Gear.capacity() + 0.001:
-		Net.to_all("back", [s.id, s.position, s.yaw])
-		Net.to_peer(from, "bucket", b)
-		return
-	b.append([snappedf(s.mm, 0.1), s.species])
-	buckets[from] = b
-	var giant := s.species == Snail.Species.ROMAN and s.mm >= Game.GIANT_MM
-	var mm := int(s.mm)
-	Net.to_all("gone", [id, "keep", from])
-	Net.to_peer(from, "bucket", b)
-	stats.picked += 1
-	_tal(from, "keep")
-	_combo_hit(from, 1)
-	if giant:
-		stats.giants += 1
-		Net.to_all("giant", [from, mm])
-	_send_stats()
+	return kg
 
-## The scoop and the rake: the aimed snail and every crawling snail within the tool's sweep go
-## straight into the container, nearest first, as long as they fit.
+func _host_pick(id: int, from: int) -> void:
+	var s := field.get_snail(id)
+	if s and s.species == Snail.Species.GOLDEN and s.state == Snail.State.CRAWL and mode == Mode.PLAY:
+		Net.to_all("held", [s.id, from])
+	elif s == null or s.state != Snail.State.CRAWL or mode != Mode.PLAY or _lost.has(from) or not _take_in([s], from):
+		Net.to_peer(from, "pick_fail", id)
+
+## The scoop and the rake: the aimed snail and every crawling snail within the tool's sweep, nearest first.
 func _host_rake(id: int, from: int) -> void:
 	var s := field.get_snail(id)
 	if s == null or s.state != Snail.State.CRAWL or mode != Mode.PLAY or _lost.has(from):
 		Net.to_peer(from, "pick_fail", id)
 		return
-	var b: Array = buckets.get(from, [])
-	var kg := 0.0
-	for e in b:
-		kg += Snail.weight_g(float(e[0]), int(e[1])) / 1000.0
 	var near: Array = []
 	for x in field.snails.values():
 		var sn := x as Snail
-		if sn.state != Snail.State.CRAWL:
+		if sn.state != Snail.State.CRAWL or sn.species == Snail.Species.GOLDEN:
 			continue
 		var d := Vector2(sn.position.x - s.position.x, sn.position.z - s.position.z).length()
 		if d <= Gear.sweep_r():
 			near.append([d, sn])
 	near.sort_custom(func(a, c): return float(a[0]) < float(c[0]))
-	var got := 0
-	for f in near:
-		var sn := f[1] as Snail
+	if not _take_in(near.map(func(n): return n[1]), from):
+		Net.to_peer(from, "pick_fail", id)
+
+## Host: these go to that picker: the rare ones into a box of their own, the others into the bucket as long
+## as they fit. False if not one of them did.
+func _take_in(list: Array, from: int) -> bool:
+	var b: Array = buckets.get(from, [])
+	var kg := _kg(b)
+	var in_it: Array = []
+	var kept := 0
+	for x in list:
+		var sn := x as Snail
+		var e := [snappedf(sn.mm, 0.1), sn.species]
 		if Snail.is_rare(sn.species):
 			_host_found(sn, from)
-			got += 1
+			in_it.append(e)
 			continue
-		if kg + sn.weight() / 1000.0 > Gear.capacity() + 0.001:
+		var w := sn.weight() / 1000.0
+		if kg + w > Gear.capacity() + 0.001:
 			break
-		kg += sn.weight() / 1000.0
-		b.append([snappedf(sn.mm, 0.1), sn.species])
-		got += 1
+		kg += w
+		b.append(e)
+		in_it.append(e)
+		kept += 1
 		stats.picked += 1
 		Net.to_all("gone", [sn.id, "keep", from])
-		if sn.mm >= Game.GIANT_MM:
+		if sn.species == Snail.Species.ROMAN and sn.mm >= Game.GIANT_MM:
 			stats.giants += 1
 			Net.to_all("giant", [from, int(sn.mm)])
 	buckets[from] = b
 	Net.to_peer(from, "bucket", b)
-	if got > 0:
-		_tal(from, "keep", got)
-		_combo_hit(from, got)
-		Net.to_peer(from, "raked", got)
-	else:
-		Net.to_peer(from, "pick_fail", id)
+	if in_it.is_empty():
+		return false
+	if kept > 0:
+		_tal(from, "keep", kept)
+		_combo_hit(from, kept)
+	Net.to_peer(from, "got", in_it)
 	_send_stats()
+	return true
 
 ## A rare snail goes into a box of its own, not into the bucket: it goes home to the base.
 func _host_found(s: Snail, from: int) -> void:
@@ -2953,15 +2948,6 @@ func _test_hooks() -> void:
 			player.spawn_at(Vector3(float(rp[0]), 0, float(rp[1])), float(rp[2]))
 		if rp.size() >= 4:
 			player.pitch = float(rp[3])
-	if _args.has("inspect") and mode == Mode.PLAY and _frames == int(_args.get("inspect_at", "40")) and Net.is_host():
-		var best: Snail = null
-		for s in field.snails.values():
-			var sn := s as Snail
-			if best == null or sn.position.distance_to(player.position) < best.position.distance_to(player.position):
-				if sn.species == (Snail.Species.GROVE if _args.has("grove") else Snail.Species.ROMAN):
-					best = sn
-		if best:
-			Net.to_all("held", [best.id, Net.me()])
 	if _args.has("press_home"):
 		# test: press the main menu's Home button, then say where we ended up
 		if mode == Mode.MENU and _frames == int(_args.press_home):
@@ -2971,7 +2957,7 @@ func _test_hooks() -> void:
 	if _args.has("walk_hold") and mode == Mode.PLAY:
 		# test: keep walking forward and say what happens while a snail sits in the palm
 		Input.action_press("move_forward")
-		if player.inspecting() and _frames % 5 == 0:
+		if player.view.busy() and _frames % 5 == 0:
 			print("[hold] pos=%s anim=%s moving=%.2f" % [player.position.snapped(Vector3(0.01, 0.01, 0.01)), player.rig.current_anim(), player.moving])
 	if _args.has("dbg_roam") and mode == Mode.LOBBY and _frames % 60 == 0:
 		var seen: Array = []
@@ -3079,7 +3065,7 @@ func _test_hooks() -> void:
 	if _args.has("skip_at") and _frames == int(_args.skip_at):
 		print("[tut] skip button shown=", ui._tut_skip_btn.visible, " active=", tut.active)
 		ui._tut_skip_btn.pressed.emit()
-		print("[tut] after skip: active=", tut.active, " card=", ui.tut_card.visible, " done=", Game.settings.tutorial_done)
+		print("[tut] after skip: active=", tut.active, " card=", ui.tut_shown(), " done=", Game.settings.tutorial_done)
 	if _args.has("walk") and mode == Mode.PLAY:
 		# test runs: walk ahead, weaving a little, to see what the hands and the container do
 		Input.action_press("move_forward")
@@ -3141,6 +3127,9 @@ func _test_hooks() -> void:
 	if _args.has("shot_end") and mode == Mode.END:
 		_end_frames += 1
 	var shoot := _frames == int(_args.get("shot_at", "90")) if not _args.has("shot_end") else _end_frames == 20
+	if _args.has("blind"):
+		# test: no 3D is drawn until that frame, so a picture of a later moment comes quickly
+		get_tree().root.disable_3d = _frames < int(_args.blind)
 	if _args.has("perf") and _frames % 10 == 0 and _frames > 0:
 		# test: what the renderer draws in a frame, and how long frames take
 		print("[perf] frame %d  %.1f ms  primitives %d  draw calls %d  objects %d" % [_frames, get_process_delta_time() * 1000.0,
@@ -3477,11 +3466,7 @@ func _tut_play() -> void:
 				_tp.ph = "seek"
 				_tp.t = 0.0
 		"hold":
-			if player.inspecting() and _tp.t > 1.2:
-				tap.call("interact")
-				_tp.ph = "seek"
-				_tp.t = 0.0
-			elif _tp.t > 4.0:
+			if _tp.t > 1.0:
 				_tp.ph = "seek"
 				_tp.t = 0.0
 		"sell":
@@ -3517,7 +3502,7 @@ func _autoplay() -> void:
 			Input.parse_input_event(e)
 			get_tree().create_timer(0.2).timeout.connect(func(): Input.action_release("interact"))
 			return
-		elif player.bucket.size() >= 2 and not player.inspecting():
+		elif player.bucket.size() >= 2:
 			print("[spare] %d in the spare one, over to the old one with %d" % [player.bucket.size(), (_stray.get(Net.me(), []) as Array).size()])
 			player.spawn_at(player.lost_at + Vector3(0.6, 0, 0), 0.0)
 			return
@@ -3525,9 +3510,6 @@ func _autoplay() -> void:
 		# test: walk (well, hop) over to the dropped bucket once the deer has let go of it
 		if player.lost_at != Vector3.INF:
 			player.spawn_at(player.lost_at + Vector3(0.6, 0, 0), 0.0)
-		return
-	if player.inspecting():
-		player._keep()
 		return
 	if player.bucket.size() >= (40 if _args.has("ap_hold") else 5):
 		player.said.emit("sell", null)

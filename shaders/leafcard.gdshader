@@ -4,7 +4,8 @@ shader_type spatial;
 // a = how much it sways. INSTANCE_CUSTOM.rgb tints a whole tree when its alpha is above 0.
 render_mode cull_disabled;
 
-global uniform float wind_strength;
+#include "wind.gdshaderinc"
+
 global uniform float rain_amount;
 
 uniform sampler2D leaf_col : source_color, filter_linear_mipmap_anisotropic;
@@ -21,11 +22,8 @@ varying vec3 itint;
 void vertex() {
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float k = COLOR.a;
-	float t = TIME * (1.0 + wind_strength * 0.8);
-	float ph = t * 1.4 + w.x * 0.31 + w.z * 0.27 + w.y * 0.5;
-	vec3 off = vec3(sin(ph), sin(ph * 1.7 + 1.3) * 0.4, cos(ph * 0.83)) * sway * (0.4 + wind_strength) * k;
-	// each twig flutters on its own
-	off += vec3(sin(t * 6.1 + COLOR.b * 40.0), sin(t * 4.3 + COLOR.g * 23.0) * 0.5, cos(t * 5.3 + COLOR.b * 31.0)) * 0.015 * k * (0.4 + wind_strength);
+	// the bough it grows on, and each twig on its own
+	vec3 off = wind_plant(w, MODEL_MATRIX[3].xyz, sway * k, 0.0) + wind_flutter(w, COLOR.bg) * k;
 	VERTEX += (inverse(MODEL_MATRIX) * vec4(off, 0.0)).xyz;
 	vc = COLOR;
 	itint = INSTANCE_CUSTOM.a > 0.0 ? INSTANCE_CUSTOM.rgb : vec3(1.0);

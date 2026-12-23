@@ -553,7 +553,7 @@
 "tut_move": "Fais quelques pas : [{move}]. Regarde autour de toi avec la souris.",
 "tut_lamp": "Allume ta lampe frontale : [{lamp}]. Dans le noir, c'est comme ça qu'on repère les escargots.",
 "tut_find": "Trouve un escargot ! Le cercle jaune montre le plus proche. Va le voir et regarde-le.",
-"tut_pick": "Le voilà ! Ramasse-le : [{interact}].",
+"tut_pick": "Le voilà ! Ramasse-le : [{interact}]. Il va droit dans le seau.",
 "tut_keep": "Bien regardé ? Dans le seau : [{interact}]. Tu peux continuer à marcher pendant ce temps.",
 "tut_more": "Ramasses-en d'autres ! Là où il y a beaucoup d'escargots, marche prudemment : maintiens [{crouch}] et tu n'en écraseras aucun.",
 "tut_sell": "Apporte le seau à la camionnette de l'acheteur (le panneau balance montre le chemin) et remets-le : [{interact}].",
@@ -843,5 +843,13 @@
 "aw_fest1": "Tu vois bien",
 "aw_fest1_d": "Apportez l'Escargot d'or sur la scène.",
 "aw_sold1": "Tout a un prix",
-"aw_sold1_d": "Vendez l'Escargot d'or à Dezső."
+"aw_sold1_d": "Vendez l'Escargot d'or à Dezső.",
+"hk_walk": "marcher",
+"hk_run": "courir",
+"hk_use": "utiliser",
+"hk_team": "équipe",
+"hk_buy": "Acheter",
+"your_cart": "Ta charrette",
+"hk_back": "retour",
+"hk_look": "faire un tour à la maison"
 }

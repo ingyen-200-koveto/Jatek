@@ -553,7 +553,7 @@
 "tut_move": "Da unos pasos: [{move}]. Mira alrededor con el ratón.",
 "tut_lamp": "Enciende la linterna frontal: [{lamp}]. En la oscuridad, así ves los caracoles.",
 "tut_find": "¡Busca un caracol! El círculo amarillo señala el más cercano. Acércate y míralo.",
-"tut_pick": "¡Ahí está! Recógelo: [{interact}].",
+"tut_pick": "¡Ahí está! Recógelo: [{interact}]. Va directo al cubo.",
 "tut_keep": "¿Ya lo has mirado bien? Al cubo: [{interact}]. Mientras tanto puedes seguir andando.",
 "tut_more": "¡Recoge más! Donde hay muchos caracoles, pisa con cuidado: mantén [{crouch}] y no los aplastarás.",
 "tut_sell": "Lleva el cubo a la furgoneta del comprador (el símbolo de la báscula marca el camino) y entrégalo: [{interact}].",
@@ -843,5 +843,13 @@
 "aw_fest1": "Ya te lo dije",
 "aw_fest1_d": "Llevad el Caracol de Oro al escenario.",
 "aw_sold1": "Todo tiene un precio",
-"aw_sold1_d": "Vendedle el Caracol de Oro a Dezső."
+"aw_sold1_d": "Vendedle el Caracol de Oro a Dezső.",
+"hk_walk": "andar",
+"hk_run": "correr",
+"hk_use": "usar",
+"hk_team": "equipo",
+"hk_buy": "Comprar",
+"your_cart": "Tu carrito",
+"hk_back": "volver",
+"hk_look": "echar un vistazo"
 }

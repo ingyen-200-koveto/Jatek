@@ -1,29 +1,41 @@
 class_name FpView
 extends Node3D
 ## What you see of yourself. The bucket hangs from the left fist and swings with every step; the
-## right hand holds the tool. A snail goes the way a person would do it: reach for it, close on it,
-## lift it to the eyes, carry it over the bucket and let go. The scoop digs under the snails and is
-## tipped out over the bucket, the rake drags them to your feet in two pulls.
+## right hand holds the tool upright at our side, thumb on top. A snail goes into the bucket in one
+## move: out to it, the fingers close, over the bucket, and it drops in. The scoop digs under the
+## snails and is tipped out over the bucket, the rake drags them to your feet in two pulls.
 ## Child of the camera. Positions called "camera space" are this node's own space.
 
 const LAYER := 4                       # what we carry: lit by the headlamp's spill only
 const HELD_LAYER := 8                  # the snail held up to the face has a light of its own
 const HAND_K := 0.9                    # the hands on the gear, a little smaller like the gear itself
-const PALM_K := 1.2                    # the bare right hand, held close to the face
+const PALM_K := 1.0                    # the bare right hand
 const SNAIL_AT := Vector3(0.012, -0.016, -0.088)   # where in the palm the snail sits (hand space)
 const PINCH_AT := Vector3(-0.022, -0.052, -0.135)  # between thumb and forefinger (hand space)
 const PALM_POS := Vector3(0.03, -0.135, -0.30)     # the palm held up with the snail on it
 const HIP_POS := Vector3(0.26, -0.50, -0.22)       # where the empty right hand comes from, out of view
 const ELBOW_L := Vector3(-0.34, -0.56, 0.02)       # the elbows, from the eyes
-const ELBOW_R := Vector3(0.27, -0.52, 0.12)
-const REACH_ELBOW := Vector3(0.33, -0.50, -0.06)
-const SHOULDER_R := Vector3(0.23, -0.27, 0.06)
-const PALM_ZOOM := 2.7                 # the snail in the palm is drawn this much bigger
-const TONGS_ZOOM := 2.0
-const REACH := 0.15                    # how long the moves take (s)
-const LIFT := 0.26
-const OVER := 0.2
-const BACK := 0.26
+const ELBOW_R := Vector3(0.34, -0.52, 0.04)
+const POUR_ELBOW := Vector3(0.52, -0.34, -0.06)     # out to the side to turn the scoop over
+const SHOULDER_R := Vector3(0.23, -0.30, 0.06)
+const ELBOW_POLE := Vector3(0.30, -1.0, 0.25)
+const PALM_ZOOM := 2.7                 # the snail on the palm is drawn this much bigger
+const BUCKET_ZOOM := 1.2               # and this big when it drops in with the others
+## The tool at rest: where the fist is, and which way it points. Upright, like a walking stick, so the wrist
+## is straight and nothing hangs in front of what we look at.
+const REST := {
+	"csipesz": [Vector3(0.31, -0.255, -0.45), Vector3(0.02, 0.66, -0.75)],
+	"kanal": [Vector3(0.355, -0.265, -0.47), Vector3(0.15, 0.82, -0.55)],
+	"gereblye": [Vector3(0.365, -0.265, -0.48), Vector3(0.22, 0.90, -0.38)],
+}
+# one pick, in seconds at Gear.pace() 1: out to it, the fingers close, over the bucket, let go
+const OUT := 0.15
+const SHUT := 0.07
+const OVER := 0.27
+const OPEN := 0.05
+const FALL := 0.11                     # from the fingers into the bucket
+const BACK := 0.24
+const POUR_ROLL := -1.75               # the scoop turned over: as far as a wrist and an elbow go
 
 var player: Player
 var cam: Camera3D
@@ -42,38 +54,40 @@ var _face := 0.0                       # the way the handle points, a little beh
 var _walked := Vector3.ZERO            # where we were
 var _drift := Vector3.ZERO             # how far we have come, slowed down for the swinging
 var _dip := 0.0                        # the bucket is held out lower for the rake
-var _cart_seen := false
 
 # the right hand
 var hand: FpHand                       # the bare hand
 var tool: Node3D
 var tool_hand: FpHand
 var _tool_id := ""
-var _act := ""                         # reach, show, away, back, scoop, rake, or nothing
+var _act := ""                         # pick, scoop, rake, back, or nothing
 var _t := 0.0
-var _from := Transform3D()             # where the hand or the tool was when this act began
+var _at := Transform3D()               # where the tool or the bare hand is now (camera space)
+var _from := Transform3D()             # and where it was when this move began
+var _elbow := ELBOW_R
 var _aim := Vector3.ZERO               # the snail we reach for (world)
 var _squeeze := 0.0                    # the tongs: 0 open .. 1 shut
 var _fidget := 8.0                     # nobody can hold tongs without clicking them now and then
 
-# the snail in hand
+# the snail on its way
 var snail: Node3D
 var _snail_from := Transform3D()       # where it sat in the grass (world)
 var _snail_mm := 30.0
 var _snail_shape := "roman"
 var _snail_s0 := 1.0                   # its size at the fingertips, to look as big as it did down there
-var _snail_t := 0.0
-var _taken := false                    # the host has given it to us
-var _to_cont := false
+var _snail_x := Transform3D()          # where it was when it left the fingers (camera space)
+var _held := false                     # the fingers have closed on it
+var _fall := -1.0                      # >= 0 while it drops
 var _dropped := false
 var _swept: Array = []                 # snails on their way with the scoop or the rake
-var _swept_ids: Array = []
+var _gone_ids: Array = []              # the ones we have hidden in the grass, should the host say no
 
 var _fill := [0.0, 0]
 var _fill_waits := false               # the last snail is still in the air
 var _wall_k := 0.0                     # 0..1: how close a wall is in front (the gear is pulled in)
 var _key := ""
 var stow := 0.0                        # 0..1: the gear put aside while we read the map (player.gd)
+var pulling := false                   # our left hand is on the handcart, the bucket hangs from its tail
 var _stowed := false
 var garden: FpGarden                   # the right hand with lettuce or the watering can
 var carry: FpCarry                     # and with the golden snail
@@ -159,21 +173,19 @@ func refresh_gear() -> void:
 		_swing.reset()
 		_swing.damp = 1.5
 		_swing.limit = 0.42
-	if cont or kind == "cart":
-		# the wagon's grip is held too: we only see that hand when we turn round to it
-		if kind == "cart":
-			_bar = "wood"
-		lhand = FpHand.make(true, _look())
-		lhand.size = HAND_K
-		lhand.top_level = true
-		add_child(lhand)
-		lhand.pose(_bar, true)
-		lhand.visible = cont != null
+	# with a basket on the back the left hand is empty, until it takes the handcart
+	lhand = FpHand.make(true, _look())
+	lhand.size = HAND_K
+	lhand.top_level = true
+	add_child(lhand)
+	lhand.pose(_bar if cont else "wood", true)
+	lhand.visible = cont != null
 	if Gear.tool_tier() > 0:
 		tool = Gear.tool_model(Gear.tool_tier())
 		_tool_id = String(Gear.tool().id)
 		add_child(tool)
-		tool.transform = _tool_rest(Vector3.ZERO)
+		_at = _tool_rest(Vector3.ZERO)
+		tool.transform = _at
 		tool_hand = FpHand.make(false, _look())
 		tool_hand.size = HAND_K
 		tool_hand.top_level = true
@@ -186,10 +198,16 @@ func refresh_gear() -> void:
 ## The deer ran off with it.
 func set_lost(on: bool) -> void:
 	if cont:
-		cont.visible = not on and not _stowed
+		cont.visible = not on and not _stowed and not pulling
 		_swing.reset()
 	if lhand:
-		lhand.visible = not on and cont != null and not _stowed
+		lhand.visible = not on and cont != null and not _stowed and not pulling
+
+## The left hand takes the handcart's grip or lets go of it.
+func set_pulling(on: bool) -> void:
+	if pulling != on:
+		pulling = on
+		set_lost(player.bucket_lost)
 
 ## How full the container is. A snail that is still on its way counts once it has dropped in.
 func set_fill(k: float, count: int) -> void:
@@ -227,16 +245,17 @@ func update(dt: float) -> void:
 				(n as Node3D).visible = not away
 	if player.crouching:
 		off.y -= 0.06
-	if cont:
+	if cont and not pulling:
 		_carry(dt, off)
 	var out := maxf(garden.aside(), carry.aside())
 	if tool and not _stowed:
 		tool.visible = out < 0.97
 		tool_hand.visible = tool.visible
 	_right(dt, off + Vector3(0.10, -0.62, 0.14) * out)
+	_drop(dt)
 	garden.update(dt, off)
 	carry.update(dt, off)
-	_move_swept(dt)
+	_move_swept()
 
 # --- the left hand ---------------------------------------------------------------------------------
 
@@ -274,33 +293,35 @@ func _carry(dt: float, off: Vector3) -> void:
 	# four fingers under the handle, the thumb over it, the little finger outwards
 	lhand.hold(g, -x if x.dot(yb.x) > 0.0 else x, eye + yb * (Basis(Vector3.RIGHT, player.pitch * 0.35) * ELBOW_L + off * 0.5), _bar)
 
-## The left hand on the wagon's grip, once the wagon has moved (null: nothing to hold).
+## The left hand on the handcart's grip, once the cart has moved: we see it when we look down or turn round.
 func hold_cart(grip: Node3D) -> void:
-	if lhand == null or cont:
-		return
-	if grip == null:
-		lhand.visible = false
+	if lhand == null or not pulling:
 		return
 	var at := grip.global_position
 	var to := cam.global_transform.affine_inverse() * at
-	lhand.visible = visible and not player.bucket_lost and to.z < 0.1
+	lhand.visible = visible and to.z < 0.1 and not _stowed
 	if not lhand.visible:
 		return
+	lhand.pose("wood")
 	var yb := Basis(Vector3.UP, player.yaw)
 	var ax := grip.global_basis.x.normalized()
 	if ax.dot(yb.x) > 0.0:
 		ax = -ax
 	var sh := cam.global_position + yb * Vector3(-0.2, -0.32, 0.05)
-	lhand.hold(at, ax, sh.lerp(at, 0.45) + yb * Vector3(-0.12, -0.04, 0.1), _bar)
+	lhand.hold(at, ax, sh.lerp(at, 0.45) + yb * Vector3(-0.12, -0.04, 0.1), "wood")
 
 ## The middle of the container's opening in camera space, or where a snail goes when the container
-## is behind us: over the shoulder into the back basket, back past the hip into the wagon.
+## is behind us: over the shoulder into the back basket, back past the hip onto the handcart.
 func _mouth_at() -> Vector3:
 	if cont and cont.visible:
 		return cam.global_transform.affine_inverse() * (cont.global_transform * _mouth)
 	if String(Gear.container().kind) == "back":
 		return Vector3(0.30, 0.03, 0.02)
-	return Vector3(0.36, -0.36, 0.05)
+	return Vector3(0.36, -0.40, 0.08)
+
+## The part of the opening we can see, on our right hand's side: the left fist hangs over its middle.
+func _rim_at() -> Vector3:
+	return _mouth_at() + (Vector3(0.055, 0.0, 0.05) if cont and cont.visible else Vector3.ZERO)
 
 # --- the right hand --------------------------------------------------------------------------------
 
@@ -322,89 +343,103 @@ static func _hand_at(f: Vector3, back: Vector3, p: Vector3, own: Vector3) -> Tra
 	var b := Basis(y.cross(z), y, z).scaled(Vector3.ONE * PALM_K)
 	return Transform3D(b, p - b * own)
 
-func _palm_up() -> Transform3D:
+## The palm held up to the eyes with something on it (the golden snail, see FpCarry).
+func _palm_up(age: float) -> Transform3D:
 	var b := Basis(Vector3.UP, 0.46) * Basis(Vector3.RIGHT, 0.44) * Basis(Vector3.BACK, PI - 0.12)
 	b = b.scaled(Vector3.ONE * PALM_K)
-	return Transform3D(b, PALM_POS + Vector3(0, sin(_snail_t * 1.3) * 0.0025, 0) - b * Vector3(-0.002, -0.014, -0.072))
+	return Transform3D(b, PALM_POS + Vector3(0, sin(age * 1.3) * 0.0025, 0) - b * Vector3(-0.002, -0.014, -0.072))
 
-## The arm stretched out, the wrist nearly straight, thumb and forefinger at p.
-func _reach_hand(p: Vector3) -> Transform3D:
-	var f := (p - REACH_ELBOW).normalized() + Vector3(-0.06, -0.42, 0.0)
-	return _hand_at(f, Vector3(0.22, 1.0, 0.2), p, PINCH_AT)
+## Where the right elbow is for a wrist at w: the arm hangs from the shoulder, the elbow as low as it can,
+## so the sleeve always comes up from below, never across the view.
+static func _elbow_at(w: Vector3) -> Vector3:
+	var d := w - SHOULDER_R
+	var l := maxf(d.length(), 0.12)
+	d /= l
+	var a := maxf(0.30, l * 0.505)                    # an arm that is too short stretches a little
+	var c := l * 0.5
+	var p := ELBOW_POLE - d * ELBOW_POLE.dot(d)
+	return SHOULDER_R + d * c + p.normalized() * sqrt(maxf(0.0, a * a - c * c))
+
+## The bare hand at the end of that arm with thumb and forefinger (or `own`) at p, thumb on top, the fingers
+## bent in from the forearm by `flex`: the wrist never twists.
+static func _arm_to(p: Vector3, flex: float, back := Vector3(0.70, 0.62, 0.35), own := PINCH_AT) -> Transform3D:
+	var x := Transform3D(Basis(), p)
+	for i in 3:
+		var a := (x.origin - _elbow_at(x.origin)).normalized()
+		var up := (back - a * back.dot(a)).normalized()
+		x = _hand_at(a.rotated(a.cross(up).normalized(), -flex), up, p, own)
+	return x
 
 func _hip() -> Transform3D:
-	return _hand_at(Vector3(-0.3, 0.1, -0.95), Vector3(0.3, 1.0, 0.0), HIP_POS, SNAIL_AT)
+	return _arm_to(HIP_POS, 0.1, Vector3(0.3, 1.0, 0.1), SNAIL_AT)
 
-## How the tool rests in the right fist: low on the right, reaching in towards the middle.
+## The tool with its grip at g, pointing along u (camera space); roll turns it about its shaft.
+static func _tool_along(g: Vector3, u: Vector3, roll := 0.0) -> Transform3D:
+	u = u.normalized()
+	var x := u.cross(Vector3.UP).normalized() if absf(u.y) < 0.995 else Vector3.RIGHT
+	var b := Basis(x, x.cross(u), -u)
+	if roll != 0.0:
+		b = Basis(u, roll) * b
+	return Transform3D(b, g)
+
+## How the tool rests in the right fist, rocking a little with the steps.
 func _tool_rest(off: Vector3) -> Transform3D:
 	var s := player._bob
 	var m := player.moving * (1.5 if player.sprinting else 1.0)
-	var p := Vector3(0.2, -0.2, -0.38) + off + Vector3(-cos(s) * 0.004, -absf(sin(s)) * 0.010, -sin(s) * 0.012) * m
-	return Transform3D(Basis(Vector3.UP, 0.26) * Basis(Vector3.RIGHT, -0.16 + sin(s) * 0.012 * m), p)
+	var r: Array = REST[_tool_id]
+	var p: Vector3 = r[0]
+	var u: Vector3 = r[1]
+	u += Vector3(-cos(s) * 0.012, 0.0, sin(s) * 0.05) * m
+	return _tool_along(p + off + Vector3(-cos(s) * 0.004, -absf(sin(s)) * 0.010, -sin(s) * 0.012) * m, u)
 
 ## The tool with its working end at p (camera space), the shaft coming from around `from`.
 func _tool_to(p: Vector3, from: Vector3, roll := 0.0) -> Transform3D:
 	var tip: Vector3 = tool.get_meta("tip")
-	var u := (p - from).normalized()
-	var x := u.cross(Vector3.UP).normalized()
-	var b := Basis(x, x.cross(u), -u) * Basis(Vector3.RIGHT, -atan2(tip.y, -tip.z))
+	var x := _tool_along(Vector3.ZERO, p - from)
+	x.basis = x.basis * Basis(Vector3.RIGHT, -atan2(tip.y, -tip.z))
 	if roll != 0.0:
-		b = Basis(u, roll) * b
-	return Transform3D(b, p - b * tip)
+		x.basis = Basis((p - from).normalized(), roll) * x.basis
+	x.origin = p - x.basis * tip
+	return x
 
 ## The right hand has something to do already.
 func busy() -> bool:
-	return _act != "" or garden.busy() or carry.busy()
+	return not _act in ["", "back"] or garden.busy() or carry.busy()
 
 func _begin(act: String) -> void:
 	_act = act
 	_t = 0.0
-	_from = tool.transform if tool else (hand.transform if hand.visible else _hip())
+	if tool == null and not hand.visible:
+		_at = _hip()
+	_from = _at
 
-## Reach for the snail at `at` (world): the tongs' tips or the fingers go to where we see it.
-func reach(at: Vector3) -> void:
-	_aim = at
-	_taken = false
-	_begin("reach")
-
-## The host gave us the snail. If the hand is not there yet (or was already on its way back), it
-## first reaches for it; until then the snail sits where it was.
-func take(d: Dictionary) -> void:
-	if int(d.get("sp", 0)) == Snail.Species.GOLDEN:
-		carry.take(d)
-		return
-	_drop_snail()
-	_snail_mm = float(d.get("mm", 30.0))
-	_snail_t = 0.0
-	_snail_shape = Snail.shape_of(int(d.get("sp", 0)))
-	snail = Snail.make_model(_snail_mm, int(d.get("sp", 0)), float(d.get("seed", 0.0)), true)
+## Out for this snail and into the bucket with it, all in one go. Its double flies; the real one is hidden
+## until the host has said whether it is ours.
+func pick(sn: Snail) -> void:
+	_drop_all()
+	_aim = sn.global_position
+	_snail_mm = sn.mm
+	_snail_shape = Snail.shape_of(sn.species)
+	snail = Snail.make_model(sn.mm, sn.species, sn.seed_v, true)
 	snail.top_level = true
 	add_child(snail)
 	Gear.no_shadows(snail, 1)
-	var fwd := Vector3(-sin(player.yaw), 0, -cos(player.yaw))
-	var at: Vector3 = d.get("pos", player.global_position + fwd * 1.1)
-	var s := _snail_mm / 1000.0 * Snail.VIS_K
-	_snail_from = Transform3D(Basis(Vector3.UP, float(d.get("yaw", 0.0))).scaled(Vector3.ONE * s), at)
+	_snail_from = sn.global_transform
 	snail.global_transform = _snail_from
-	_aim = at
-	if _act != "reach" or _t > 0.4:
-		_begin("reach")
-	_taken = true
+	sn.visible = false
+	_gone_ids = [sn.id]
+	_fill_waits = true
+	_dropped = false
+	_held = false
+	_begin("pick")
 
-## Lets go of the snail: into the container, or back down.
-func let_go(to_cont: bool) -> void:
+## The host gave us the golden one: it stays in the hand.
+func take(d: Dictionary) -> void:
+	carry.take(d)
+
+func let_go() -> void:
 	if carry.busy():
 		carry.let_go()
-	if snail == null:
-		_taken = false
-		return
-	_taken = false
-	_to_cont = to_cont
-	_dropped = false
-	_fill_waits = to_cont
-	if _act == "reach":
-		_hold_it()
-	_begin("away")
 
 ## The rake or the scoop goes in; `list` are the Snails it will bring along.
 func sweep(at: Vector3, list: Array) -> void:
@@ -420,79 +455,60 @@ func sweep(at: Vector3, list: Array) -> void:
 		Gear.no_shadows(m, 1)
 		m.global_transform = sn.global_transform
 		_swept.append({"n": m, "p": sn.global_position, "b": sn.global_basis, "r": randf() * TAU, "in": 0.0})
-		_swept_ids.append(sn.id)
+		_gone_ids.append(sn.id)
 		sn.visible = false
 	_begin("rake" if _tool_id == "gereblye" else "scoop")
 
-## The host said no: whatever we swept up is still lying there.
-func sweep_failed(field: SnailField) -> void:
-	for id in _swept_ids:
+## The host said no: somebody was quicker, or it does not fit. What is still there lies in the grass again.
+func failed(field: SnailField) -> void:
+	for id in _gone_ids:
 		var s := field.get_snail(id)
 		if s and s.state == Snail.State.CRAWL:
 			s.visible = true
 	_drop_all()
 	_apply_fill()
+	if _act != "":
+		_begin("back")
 
 func _drop_snail() -> void:
+	_fall = -1.0
 	if snail:
 		snail.queue_free()
 		snail = null
 
 func _drop_all() -> void:
+	if snail and _fall >= 0.0:
+		_land()
 	_drop_snail()
 	for s in _swept:
 		(s.n as Node).queue_free()
 	_swept = []
-	_swept_ids = []
+	_gone_ids = []
 
-## It fell in: now it shows in the heap, and the bucket feels it.
-func _plop() -> void:
+## It has fallen in: now it shows in the heap, and the bucket feels it.
+func _land() -> void:
+	if _dropped:
+		return
 	_dropped = true
-	if _to_cont:
-		Game.play("plop", -4.0, randf_range(0.9, 1.1))
-		_apply_fill()
-		if cont:
-			_swing.push(Vector3(randf_range(-0.12, 0.12), 0, randf_range(-0.12, 0.12)))
+	_apply_fill()
+	if cont and cont.visible:
+		_swing.push(Vector3(randf_range(-0.12, 0.12), 0, randf_range(-0.12, 0.12)))
+	player.landed()
 
 func _right(dt: float, off: Vector3) -> void:
-	_t += dt
-	_snail_t += dt
-	var node: Node3D = tool if tool else hand
-	var x := node.transform
+	_t += dt * (Gear.pace() if _act == "pick" else 1.0)
+	var x := _at
+	var elbow := ELBOW_R
 	match _act:
-		"reach":
-			var to := _tool_to(_sight(_aim, 1.0), SHOULDER_R) if tool else _reach_hand(_sight(_aim, 0.66))
-			x = _from.interpolate_with(to, _ease(_t / REACH))
-			_squeeze = move_toward(_squeeze, _grip_k(Snail.VIS_K * 0.6) if _t > REACH * 0.7 else 0.0, dt * 14.0)
-			if _taken and _t >= REACH:
-				_hold_it()
-				_begin("show")
-				_from = x
-			elif not _taken and _t > 0.45:
-				_begin("back")
-		"show":
-			var k := _ease(_t / LIFT)
-			x = _from.interpolate_with(_tool_to(Vector3(-0.005, -0.075 + sin(_snail_t * 1.3) * 0.002, -0.37), Vector3(0.27, -0.33, -0.1)) if tool else _palm_up(), k)
-			_squeeze = _grip_k(lerpf(_snail_s0, TONGS_ZOOM, k))
-		"away":
-			# over the opening, turn the hand (or open the tongs), and it drops
-			var m := _mouth_at()
-			var to: Transform3D
+		"pick":
+			x = _pick()
 			if tool:
-				to = _tool_to(m + (Vector3(0.0, 0.075, 0.0) if _to_cont else Vector3(0.05, -0.1, 0.0)), SHOULDER_R + Vector3(0.05, 0.02, 0.0))
-			elif _to_cont and cont:
-				# in from the right, over the rim, the palm turned down
-				to = _hand_at(Vector3(-0.86, -0.18, -0.42), Vector3(-0.25, 1.0, 0.35), m + Vector3(0.075, 0.062, 0.03), SNAIL_AT)
+				elbow = SHOULDER_R + (Vector3(0.09, -0.10, -0.02) if _t < OUT + SHUT else Vector3(0.36, -0.16, -0.06))
 			else:
-				to = _hand_at(Vector3(-0.3, 0.1, -0.9), Vector3(0.2, -1.0, 0.1), m if _to_cont else HIP_POS, SNAIL_AT)
-			x = _from.interpolate_with(to, _ease(_t / OVER))
-			if _t > OVER * 0.85:
-				_squeeze = move_toward(_squeeze, 0.0, dt * 9.0)
-				if not _dropped and _t > OVER * 0.85 + (0.09 if _to_cont and cont else 0.0):
-					_plop()
-			if _t > OVER + 0.1:
+				elbow = _elbow_at(x.origin)
+			if _t >= OUT + SHUT + OVER + OPEN:
+				_at = x
 				_begin("back")
-				_from = x
 		"back":
 			var k := _ease(_t / BACK)
 			x = _from.interpolate_with(_tool_rest(off) if tool else _hip(), k)
@@ -500,47 +516,76 @@ func _right(dt: float, off: Vector3) -> void:
 			if k >= 1.0:
 				_act = ""
 		"scoop":
-			x = _scoop(off)
+			x = _scoop()
+			elbow = POUR_ELBOW if _t > 0.46 else SHOULDER_R + Vector3(0.09, -0.10, -0.02)
 		"rake":
-			x = _rake(off)
+			x = _rake()
+			elbow = SHOULDER_R + Vector3(0.09, -0.10, -0.02)
 		_:
-			if _fill_waits:
-				_apply_fill()
 			if tool:
 				var r := _tool_rest(off)
 				x = Transform3D(x.basis.orthonormalized().slerp(r.basis, minf(1.0, dt * 16.0)), x.origin.lerp(r.origin, minf(1.0, dt * 18.0)))
 				_click(dt)
-	node.transform = x
+	_at = x
+	_elbow = _elbow.lerp(elbow, 1.0 - exp(-16.0 * dt))
 	if tool:
+		tool.transform = x
 		Gear.squeeze(tool, _squeeze)
-		var gx := tool.global_transform
-		tool_hand.hold(gx.origin, -gx.basis.z, cam.global_transform * ELBOW_R, Gear.tool_bar(Gear.tool_tier()))
+		var gx := cam.global_transform * x
+		tool_hand.hold(gx.origin, -gx.basis.z, cam.global_transform * _elbow, Gear.tool_bar(Gear.tool_tier()), gx.basis.y)
 		if _tool_id == "csipesz":
 			# the tongs open the way the thumb and the fingers do
 			var ax := -gx.basis.z.normalized()
 			var side := tool_hand.palm_side("tongs")
 			tool.global_basis = Basis(side, ax.cross(side).normalized() * -1.0, -ax).orthonormalized()
-	else:
+	elif not carry.busy() and not garden.busy():
 		hand.visible = _act != ""
 		if _act != "":
-			match _act:
-				"reach":
-					hand.pose("reach" if _t < REACH * 0.6 else "pinch")
-				"show":
-					hand.pose("palm", false, "pinch", 1.0 - _ease(_t / LIFT))
-				_:
-					hand.pose("rest")
-			var elbow := ELBOW_R
-			if _act == "reach":
-				elbow = REACH_ELBOW
-			elif _act == "show":
-				elbow = REACH_ELBOW.lerp(ELBOW_R, _ease(_t / LIFT))
-			elif _act == "away" and _to_cont and cont:
-				elbow = ELBOW_R.lerp(Vector3(0.46, -0.40, -0.10), _ease(_t / OVER))
-			elif _act == "back" and _to_cont and cont:
-				elbow = Vector3(0.46, -0.40, -0.10).lerp(ELBOW_R, _ease(_t / BACK))
-			hand.aim(cam.global_transform * elbow)
+			hand.transform = x
+			if _act == "pick" and _t < OUT + SHUT + OVER:
+				hand.pose("reach" if _t < OUT * 0.75 else "pinch")
+			else:
+				hand.pose("reach" if _t < BACK * 0.5 else "rest")
+			hand.aim(cam.global_transform * _elbow_at(x.origin))
 	_place_snail()
+
+## Where the hand (or the tool) is on its way out to the snail and over to the bucket.
+func _pick() -> Transform3D:
+	var spot := _sight(_aim, 1.0 if tool else 0.66)
+	var there := _tool_to(spot, SHOULDER_R) if tool else _arm_to(spot, 0.10)
+	if tool and _t < OUT + SHUT + OVER * 0.9:
+		_squeeze = move_toward(_squeeze, _grip_k(_snail_s0 if _held else Snail.VIS_K * 0.6) if _t > OUT * 0.7 else 0.0, get_process_delta_time() * 14.0)
+	if _t < OUT + SHUT:
+		return _from.interpolate_with(there, _ease(_t / OUT))
+	if not _held:
+		_hold_it()
+		_from = there
+	var k := _ease((_t - OUT - SHUT) / OVER)
+	var x := _from.interpolate_with(_over_bucket(), k)
+	x.origin.y += 0.045 * sin(k * PI)
+	if _t > OUT + SHUT + OVER * 0.9:
+		_squeeze = move_toward(_squeeze, 0.0, get_process_delta_time() * 12.0)
+		if snail and _fall < 0.0:
+			_fall = 0.0
+	return x
+
+## Just over the opening, about to let go.
+func _over_bucket() -> Transform3D:
+	var m := _rim_at()
+	var seen := cont != null and cont.visible
+	var back := String(Gear.container().kind) == "back" and not pulling
+	if tool:
+		if seen:
+			# in from the right, at arm's length
+			return _tool_to(m + Vector3(0.0, 0.06, 0.0), Vector3(0.53, -0.16, -0.22))
+		# over the shoulder, or down past the hip
+		return _tool_along(Vector3(0.30, -0.16, -0.30), Vector3(0.05, 0.72, 0.62)) if back else _tool_along(Vector3(0.35, -0.30, -0.24), Vector3(0.12, -0.62, 0.72))
+	if seen:
+		# over the rim, the palm down
+		return _arm_to(m + Vector3(0.02, 0.05, 0.01), 0.55, Vector3(0.45, 0.85, 0.25))
+	if back:
+		return _hand_at(Vector3(0.05, 0.72, 0.66), Vector3(0.12, 0.55, -0.80), m, PINCH_AT)
+	return _hand_at(Vector3(0.10, -0.66, 0.74), Vector3(0.95, 0.10, 0.20), m, PINCH_AT)
 
 ## How far the tongs close on the snail at this size.
 func _grip_k(zoom: float) -> float:
@@ -548,52 +593,53 @@ func _grip_k(zoom: float) -> float:
 
 ## The fingers have closed on it: from here on it travels with the hand.
 func _hold_it() -> void:
+	_held = true
 	if snail == null:
 		return
-	Gear.no_shadows(snail, HELD_LAYER)
+	Gear.no_shadows(snail, LAYER)
 	Game.play("pick", -3.0, randf_range(0.95, 1.08))
 	var inv := cam.global_transform.affine_inverse()
 	var far := maxf(0.3, (inv * _snail_from.origin).length())
-	var near := _sight(_snail_from.origin, 1.0 if tool else 0.66).length()
-	_snail_s0 = near / far * Snail.VIS_K
+	_snail_s0 = _sight(_snail_from.origin, 1.0 if tool else 0.66).length() / far * Snail.VIS_K
 
 func _place_snail() -> void:
-	if snail == null:
+	if snail == null or _fall >= 0.0:
 		return
 	var body := snail.get_node("Body") as GeometryInstance3D
-	# picked-up snails pull in, then peek out after a while
-	var r := 1.0 if _snail_t < 2.2 else clampf(1.0 - (_snail_t - 2.2) * 0.35, 0.55, 1.0)
-	if _act == "reach":
+	body.set_instance_shader_parameter("crawl", 0.0)
+	if not _held:
 		snail.global_transform = _snail_from
-		body.set_instance_shader_parameter("retract", clampf(_t / REACH, 0.0, 1.0))
+		body.set_instance_shader_parameter("retract", clampf(_t / OUT, 0.0, 1.0))
 		return
-	body.set_instance_shader_parameter("retract", r)
-	body.set_instance_shader_parameter("crawl", (1.0 - r) * 0.6)
+	body.set_instance_shader_parameter("retract", 1.0)
 	var gx := cam.global_transform
-	var k := _ease(_t / LIFT) if _act == "show" else 1.0
-	# its head to the left, the spiral turned up towards your eyes, turning slowly
-	var look := Basis(Vector3.RIGHT, 0.85 + sin(_snail_t * 0.45) * 0.1) * Basis(Vector3.UP, PI * 0.5 + sin(_snail_t * 0.6) * 0.45)
+	var k := _ease((_t - OUT - SHUT) / OVER)
+	# the shell between the fingers, turning a little on the way
 	var was := (gx.affine_inverse().basis * _snail_from.basis).orthonormalized()
+	var look := Basis(Vector3.RIGHT, 0.5) * Basis(Vector3.UP, PI * 0.5)
 	var b := Basis(was.get_rotation_quaternion().slerp(look.get_rotation_quaternion(), k))
-	var zoom := lerpf(_snail_s0, minf(TONGS_ZOOM, 0.074 / (_snail_mm / 1000.0)) if tool else PALM_ZOOM, k * k)
+	var zoom := lerpf(_snail_s0, BUCKET_ZOOM * 1.35, k)
 	var at: Vector3
 	if tool:
-		var mid := MeshLib.shell_pos(_snail_shape) * 0.8 * _snail_mm / 1000.0 * zoom
-		at = tool.transform * (tool.get_meta("tip") as Vector3) - b * mid
+		at = _at * (tool.get_meta("tip") as Vector3) - b * (MeshLib.shell_pos(_snail_shape) * 0.8 * _snail_mm / 1000.0 * zoom)
 	else:
-		at = hand.transform * PINCH_AT.lerp(SNAIL_AT, k) + Vector3(0, 0.012 * k, 0)
-	if _act == "away" and _t > OVER * 0.85 and _to_cont:
-		# falling
-		var f := _t - OVER * 0.85
-		at.y -= 4.9 * f * f * 2.2 + 0.15 * f
-		if cont:
-			var m := _mouth_at()
-			var q := clampf(f / 0.09, 0.0, 1.0)
-			at.x = lerpf(at.x, m.x, q)
-			at.z = lerpf(at.z, m.z, q)
-		zoom = lerpf(zoom, 1.2, clampf(f / 0.1, 0.0, 1.0))
-	snail.global_transform = gx * Transform3D(b.scaled(Vector3.ONE * _snail_mm / 1000.0 * zoom), at)
-	if (_act == "away" and _dropped) or _act == "back" or _act == "":
+		at = _at * PINCH_AT
+	_snail_x = Transform3D(b.scaled(Vector3.ONE * _snail_mm / 1000.0 * zoom), at)
+	snail.global_transform = gx * _snail_x
+
+## Let go of, it drops into the bucket on its own, whatever the hand does next.
+func _drop(dt: float) -> void:
+	if snail == null or _fall < 0.0:
+		return
+	_fall += dt
+	var q := clampf(_fall / FALL, 0.0, 1.0)
+	var m := _rim_at() + Vector3(0, -0.06, 0)
+	var at := _snail_x.origin.lerp(m, q)
+	at.y = lerpf(_snail_x.origin.y, m.y, q * q)
+	var s := lerpf(1.0, 1.0 / 1.35, q)
+	snail.global_transform = cam.global_transform * Transform3D(_snail_x.basis.rotated(Vector3.RIGHT, q * 1.4).scaled(Vector3.ONE * s), at)
+	if q >= 1.0:
+		_land()
 		_drop_snail()
 
 ## Click-click.
@@ -618,10 +664,10 @@ func _ground_ahead(d: float) -> Vector3:
 	return p
 
 ## In under the snails, up, over the bucket, and tipped out.
-func _scoop(off: Vector3) -> Transform3D:
+func _scoop() -> Transform3D:
 	var near := _sight(_aim.move_toward(_ground_ahead(0.0), 0.16) + Vector3(0, 0.02, 0), 1.2)
 	var under := _sight(_aim + Vector3(0, 0.015, 0), 1.26)
-	var m := _mouth_at() + Vector3(0.0, 0.085, 0.0)
+	var m := _rim_at() + Vector3(0.0, 0.065, 0.0)
 	var from := SHOULDER_R + Vector3(0.05, 0.0, 0.1)
 	if _t < 0.17:
 		return _from.interpolate_with(_tool_to(near, SHOULDER_R), _ease(_t / 0.17))
@@ -632,19 +678,16 @@ func _scoop(off: Vector3) -> Transform3D:
 		var p := under.lerp(m, k) + Vector3(0, 0.12 * sin(k * PI), 0)
 		return _tool_to(p, SHOULDER_R.lerp(from, k))
 	if _t < 0.66:
-		if _t > 0.56 and not _dropped:
-			_dropped = true
-			_apply_fill()
-		return _tool_to(m, from, -2.0 * _ease((_t - 0.50) / 0.1))
+		if _t > 0.56:
+			_land()
+		return _tool_to(m, from, POUR_ROLL * _ease((_t - 0.50) / 0.1))
+	_land()
+	_at = _tool_to(m, from, POUR_ROLL)
 	_begin("back")
-	_from = _tool_to(m, from, -2.0)
-	if not _dropped:
-		_dropped = true
-		_apply_fill()
-	return _from
+	return _at
 
 ## Right out over them, then two pulls to your feet; a last flick sends them into the bucket.
-func _rake(off: Vector3) -> Transform3D:
+func _rake() -> Transform3D:
 	var h := _rake_h()
 	var p := _sight(_rake_at(h) + Vector3(0, 0.02, 0), 1.32)
 	if _t > 0.44 and _t < 0.54:
@@ -652,15 +695,11 @@ func _rake(off: Vector3) -> Transform3D:
 	var to := _tool_to(p, SHOULDER_R, 0.07 * sin(_t * 26.0) * float(_t > 0.2 and _t < 0.8))
 	if _t < 0.18:
 		return _from.interpolate_with(to, _ease(_t / 0.18))
+	if _t > 0.84:
+		_land()
 	if _t > 0.92:
+		_at = to
 		_begin("back")
-		_from = to
-		if not _dropped:
-			_dropped = true
-			_apply_fill()
-	elif _t > 0.84 and not _dropped:
-		_dropped = true
-		_apply_fill()
 	return to
 
 ## How far out the rake is: 1 = beyond the farthest snail, 0 = at your feet.
@@ -682,11 +721,11 @@ func _rake_at(h: float) -> Vector3:
 	var far := _aim + out.normalized() * 0.35
 	return feet.lerp(far, h)
 
-func _move_swept(dt: float) -> void:
+func _move_swept() -> void:
 	if _swept.is_empty():
 		return
 	var gx := cam.global_transform
-	var mouth := gx * _mouth_at()
+	var mouth := gx * _rim_at()
 	var i := 0
 	for s in _swept:
 		var n := s.n as Node3D
@@ -743,4 +782,3 @@ func _move_swept(dt: float) -> void:
 		for s in _swept:
 			(s.n as Node).queue_free()
 		_swept = []
-		_swept_ids = []

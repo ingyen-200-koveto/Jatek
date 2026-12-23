@@ -553,7 +553,7 @@
 "tut_move": "Przejdź kilka kroków: [{move}]. Rozglądasz się myszką.",
 "tut_lamp": "Włącz czołówkę: [{lamp}]. W ciemności dzięki niej wypatrzysz ślimaki.",
 "tut_find": "Znajdź ślimaka! Żółte kółko pokazuje najbliższego. Podejdź i spójrz na niego.",
-"tut_pick": "Jest! Podnieś go: [{interact}].",
+"tut_pick": "Jest! Podnieś go: [{interact}]. Trafi prosto do wiadra.",
 "tut_keep": "Dobrze się przyjrzałeś? Do wiadra: [{interact}]. W tym czasie możesz iść dalej.",
 "tut_more": "Zbieraj dalej! Gdzie jest dużo ślimaków, stąpaj ostrożnie: przytrzymaj [{crouch}], a żadnego nie rozdepczesz.",
 "tut_sell": "Zanieś wiadro do furgonetki skupującego (znak wagi wskazuje drogę) i oddaj je: [{interact}].",
@@ -843,5 +843,13 @@
 "aw_fest1": "A nie mówiłem",
 "aw_fest1_d": "Zanieście Złotego Ślimaka na scenę.",
 "aw_sold1": "Wszystko ma swoją cenę",
-"aw_sold1_d": "Sprzedajcie Złotego Ślimaka Dezső."
+"aw_sold1_d": "Sprzedajcie Złotego Ślimaka Dezső.",
+"hk_walk": "chodzenie",
+"hk_run": "bieg",
+"hk_use": "użyj",
+"hk_team": "drużyna",
+"hk_buy": "Kupuję",
+"your_cart": "Twój wózek",
+"hk_back": "wróć",
+"hk_look": "rozejrzę się w domu"
 }

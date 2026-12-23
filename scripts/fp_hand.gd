@@ -13,7 +13,10 @@ const JOINTS := ["index_1", "index_2", "index_3", "middle_1", "middle_2", "middl
 const LONG_SLEEVES := {"esokabat": "coat", "pulcsi": "knit", "kabat1": "coat", "kabat2": "coat2"}
 const DARK_CLOTH := Color(0.135, 0.165, 0.215)     # the long raincoat's sleeves (worn.py: NAVY)
 const BAND := Vector2(66.0, 92.0)      # and its tape, millimetres from the cuff
-const MAX_BEND := 1.05                 # how far a wrist bends (radians)
+# how far a wrist goes (radians): up and down, towards the little finger, towards the thumb
+const BEND_UP := 1.0
+const BEND_LITTLE := 0.72
+const BEND_THUMB := 0.40
 
 static var _mats := {}                  # kind and colour -> material
 
@@ -205,8 +208,13 @@ func aim(elbow: Vector3) -> void:
 		return
 	d = d.normalized()
 	var a := Vector3.BACK.angle_to(d)
-	if a > MAX_BEND:
-		d = Vector3.BACK.slerp(d, MAX_BEND / a)
+	if a > 0.001:
+		# no wrist bends farther than wrists do; the forearm misses the elbow a little then
+		var n := Vector2(d.x, d.y).normalized()
+		var side := BEND_LITTLE if n.x > 0.0 else BEND_THUMB
+		var most := 1.0 / sqrt(n.x * n.x / (side * side) + n.y * n.y / (BEND_UP * BEND_UP))
+		if a > most:
+			d = Vector3(n.x * sin(most), n.y * sin(most), cos(most))
 	var q := Quaternion(Vector3.BACK, d)
 	if absf(q.dot(_fore)) < 0.999999:
 		_fore = q
@@ -219,8 +227,9 @@ func settle() -> void:
 
 ## Closes the hand round a bar: `grip` is the middle of the grip, `axis` the bar's direction
 ## (towards the little finger for a handle, towards the working end for a tool), `elbow` where the
-## arm comes from. All global. `bar` names the pose.
-func hold(grip: Vector3, axis: Vector3, elbow: Vector3, bar: String) -> void:
+## arm comes from. All global. `bar` names the pose. The hand turns about the bar to face the elbow, or
+## with its thumb side towards `up` if that is given (a tool held like a person would, thumb on top).
+func hold(grip: Vector3, axis: Vector3, elbow: Vector3, bar: String, up_to := Vector3.ZERO) -> void:
 	var b: Array = FpPoses.BARS[bar]
 	var c: Vector3 = b[0]
 	var d: Vector3 = b[1]
@@ -233,7 +242,7 @@ func hold(grip: Vector3, axis: Vector3, elbow: Vector3, bar: String) -> void:
 	var org := grip
 	var bs := Basis()
 	for i in 3:
-		var u := elbow - org
+		var u := elbow - org if up_to == Vector3.ZERO else up_to
 		var up := u - ax * ax.dot(u)
 		if up.length() < 0.001:
 			up = Vector3.UP

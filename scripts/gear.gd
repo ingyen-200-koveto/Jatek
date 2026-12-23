@@ -13,11 +13,11 @@ const CONTAINERS := [
 	{"id": "kocsi", "cap": 7.0, "speed": 0.9, "kind": "cart", "icon": "cart"},
 ]
 const TOOLS := [
-	# hold: how long a picked snail sits in your palm before it drops in the bucket; better tools are quicker
-	{"id": "kez", "reach": 2.3, "sweep": 0.0, "icon": "glove", "hold": 0.95, "prompt": "prompt_pick"},
-	{"id": "csipesz", "reach": 2.9, "sweep": 0.0, "icon": "tongs", "hold": 0.7, "prompt": "prompt_pick"},
-	{"id": "kanal", "reach": 3.1, "sweep": 0.45, "icon": "scoop", "hold": 0.55, "prompt": "prompt_scoop"},     # takes the close neighbours too
-	{"id": "gereblye", "reach": 3.2, "sweep": 1.1, "icon": "rake", "hold": 0.45, "prompt": "prompt_rake"},     # sweeps in everything around
+	# pace: how quick one pick is (see FpView: 0.54 s at 1.0); better tools are quicker
+	{"id": "kez", "reach": 2.3, "sweep": 0.0, "icon": "glove", "pace": 0.72, "prompt": "prompt_pick"},
+	{"id": "csipesz", "reach": 2.9, "sweep": 0.0, "icon": "tongs", "pace": 1.1, "prompt": "prompt_pick"},
+	{"id": "kanal", "reach": 3.1, "sweep": 0.45, "icon": "scoop", "pace": 1.0, "prompt": "prompt_scoop"},     # takes the close neighbours too
+	{"id": "gereblye", "reach": 3.2, "sweep": 1.1, "icon": "rake", "pace": 1.0, "prompt": "prompt_rake"},     # sweeps in everything around
 ]
 
 static func container_tier() -> int:
@@ -32,9 +32,9 @@ static func container() -> Dictionary:
 static func tool() -> Dictionary:
 	return TOOLS[tool_tier()]
 
-## Seconds a picked snail sits in the palm before it goes in the container.
-static func hold_t() -> float:
-	return float(tool().get("hold", 0.75))
+## How quick the hand is with this tool.
+static func pace() -> float:
+	return float(tool().get("pace", 1.0))
 
 ## What the container holds; a team full of paprika potatoes carries more of it.
 static func capacity() -> float:

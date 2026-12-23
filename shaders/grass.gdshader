@@ -54,7 +54,7 @@ void vertex() {
 	rel = lay(rel, td / max(length(td), 0.2), t.g * (0.75 + 0.25 * id));
 	vec3 bt = boots(root);
 	rel = lay(rel, bt.xy, bt.z * 0.85);
-	rel.xz += breeze(root.xz) * rel.y * k * 0.22;
+	rel = bow(rel, root.xz, k);
 	vec3 side = TANGENT;
 	float hw = UV.x * min(1.0, s * 1.4);
 	across = 0.0;

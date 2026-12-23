@@ -7,13 +7,12 @@ uniform sampler2D sheet : source_color, filter_linear_mipmap_anisotropic, repeat
 uniform vec4 part = vec4(0.0, 0.0, 1.0, 1.0);      // where on the sheet: corner, size
 uniform float seed = 0.0;
 uniform float shelter = 0.0;                      // 1: no wind gets here
-global uniform float wind_strength;
+#include "wind.gdshaderinc"
 
 void vertex() {
 	float free = smoothstep(0.30, 1.0, UV.y);
-	float gust = 0.5 + 0.5 * sin(TIME * 0.9 + seed) * sin(TIME * 0.37 + seed * 2.0);
-	float blow = (0.25 + wind_strength) * (1.0 - shelter) * gust;
-	VERTEX += NORMAL * free * free * (0.010 * blow + 0.012 * blow * sin(TIME * 9.0 + UV.x * 4.0 + UV.y * 3.0 + seed));
+	float blow = (0.12 + 1.1 * wind_force(MODEL_MATRIX[3].xz)) * (1.0 - shelter);
+	VERTEX += NORMAL * free * free * (0.010 * blow + 0.012 * blow * sin(wind_go.z * 6.0 + UV.x * 4.0 + UV.y * 3.0 + seed));
 }
 
 void fragment() {

@@ -1,12 +1,12 @@
 class_name Tutorial
 extends RefCounted
 ## The first night, one step at a time, on a slip of paper under the night's job: walk, the
-## headlamp, grandad's map, the first snail (a ring points at the nearest one), the bucket, careful steps and the
+## headlamp, grandad's map, the first snail (a ring points at the nearest one), careful steps and the
 ## buyer's van. Each step ticks off by itself when it is done, in any order the player finds,
 ## and the whole thing can be skipped from the pause menu. It runs on every machine for its own
 ## player, so a new friend joining an old hand's team gets it too.
 
-const STEPS := ["move", "lamp", "map", "find", "pick", "keep", "more", "sell", "done"]
+const STEPS := ["move", "lamp", "map", "find", "pick", "more", "sell", "done"]
 const MORE := 5                 # snails in the bucket by the end of "more"
 const WALK := 4.0               # metres to walk for "move"
 const MARK_R := 35.0            # how far the ring looks for a snail
@@ -20,7 +20,6 @@ var _last := Vector3.INF
 var _lamp := false
 var _map := false
 var _saw := false
-var _held := false
 var _kept := 0
 var _prev_n := -1
 var _sold := false
@@ -38,7 +37,6 @@ func start() -> void:
 	_lamp = false
 	_map = false
 	_saw = false
-	_held = false
 	_kept = 0
 	_prev_n = -1
 	_sold = false
@@ -72,7 +70,6 @@ func update(dt: float, p: Player) -> bool:
 	_lamp = _lamp or p.lamp_on
 	_map = _map or p.paper.used or not p.world.has_paper
 	_saw = _saw or p.candidate != null
-	_held = _held or p.inspecting()
 	var n := p.bucket.size()
 	if _prev_n >= 0 and not p.bucket_lost:
 		if n > _prev_n:
@@ -104,10 +101,8 @@ func _met(s: String) -> bool:
 		"map":
 			return _map
 		"find":
-			return _saw or _held or _kept > 0
+			return _saw or _kept > 0
 		"pick":
-			return _held or _kept > 0
-		"keep":
 			return _kept > 0
 		"more":
 			return _kept >= MORE

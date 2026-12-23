@@ -4,7 +4,8 @@ shader_type spatial;
 // stems have UV.y below -1.5. Vertex colour is the leaf's, 1 - its alpha how much the wind moves it.
 render_mode cull_disabled;
 
-global uniform float wind_strength;
+#include "wind.gdshaderinc"
+
 global uniform float rain_amount;
 
 uniform float veins = 6.0;
@@ -30,8 +31,7 @@ void vertex() {
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float k = (1.0 - COLOR.a) * outdoor;
 	if (k > 0.001) {
-		float ph = TIME * (1.4 + wind_strength) + w.x * 2.1 + w.z * 1.7 + floor(UV.x * 0.25) * 1.3;
-		vec3 off = vec3(sin(ph), sin(ph * 1.7 + 1.3) * 0.4, cos(ph * 0.83)) * 0.022 * (0.4 + wind_strength) * k;
+		vec3 off = wind_plant(w, w, 0.022 * k, w.x * 1.8 + w.z * 1.4 + floor(UV.x * 0.25) * 1.3);
 		VERTEX += (inverse(MODEL_MATRIX) * vec4(off, 0.0)).xyz;
 	}
 	cam_d = distance(w, CAMERA_POSITION_WORLD);

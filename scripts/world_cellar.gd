@@ -240,7 +240,7 @@ func set_rain(r: float) -> void:
 	_rain = clampf(r, 0.0, 1.0)
 	# the walls sweat whatever the weather does outside
 	RenderingServer.global_shader_parameter_set("rain_amount", 0.7)
-	RenderingServer.global_shader_parameter_set("wind_strength", 0.0)
+	_wind_to = 0.0
 	if rain_fx:
 		rain_fx.emitting = false
 		rain_fx.visible = false

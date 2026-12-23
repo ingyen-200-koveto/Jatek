@@ -18,7 +18,6 @@ signal look_changed
 signal screen_changed(s: String)
 signal go_base
 signal base_view(v: String)
-signal walk_base
 signal skip_tutorial
 
 const PANEL := Color(0.075, 0.085, 0.08, 0.93)
@@ -64,85 +63,23 @@ var _story_queue: Array = []
 var _story_open := false
 var cards_held := false            # main holds the notebook cards while the bus is being built
 
-# hud
-var hud: Control
-var date_lbl: Label
-var money_lbl: Label
-var bucket_lbl: Label
-var bucket_icon: HudIcon
-var goal_lbl: Label
-var goal_bar: ProgressBar
-var goal_count: Label
-var goal_reward: Label
-var goal_icon: HudIcon
-var weather_lbl: Label
-var weather_sub: Label
-var lvl_badge: HudIcon
-var lvl_name: Label
-var lvl_bar: ProgressBar
-var fx_card: PanelContainer
-var fx_box: VBoxContainer
-var _fx_rows := {}                 # mushroom kind -> [row, bar, seconds label]
-var lvl_xp: Label
-var team_box: VBoxContainer
-var notes_layer: Control
-var _notes: Array = []
-var banner_box: PanelContainer
-var banner_icon: HudIcon
-var banner_title: Label
-var banner_sub: Label
-var _banner_queue: Array = []
-var _banner_busy := false
-var hint_lbl: Label
-var mic_icon: HudIcon
-var prompt_lbl: Label
-var dot: Control
-var _aim_hot := false
-var _watch: Control
-var _watch_h := 18.0               # the hour grandad's watch shows
-var _watch_left := 1.0             # how much of the night is left, 0..1
-var _dial: Control
-var _needle: Control
-var _dial_k := 0.0                 # where the scale's needle is, 0 empty .. 1 full
-var _prompt_cap: PanelContainer
-var _prompt_key: Label
-var _prompt_last := "~"
-var insp_box: PanelContainer
-var insp_species: Label
-var insp_size: Label
-var insp_keys: Label
-var insp_perk: Label                 # what a rare one is good for if it goes home with us
-var van_mark: Control
-var lost_mark: Control           # where the deer dropped our bucket
-var tut_card: PanelContainer     # the first night's lesson, a slip under the night's job
-var _tut_head: Label
-var _tut_lbl: Label
-var _tut_count: Label
-var _tut_icon: HudIcon
-var _tut_foot: Label
-var _tut_shown := ""
+# what is on the screen while we play: out picking, on foot at home, and the news over both
+var hud: NightHud
+var home: HomeHud
+var news: News
 var tut_mark: Control             # a pencil ring round the nearest snail while the first is found
 var tut_mark_at := Vector3.INF
 var _tut_skip_btn: Button
-var _lost_lbl: Label
-var _stage_mark: Control             # the night of the festival: the stage, the golden snail
-var _gold_mark: Control
-var _deal_box: Control               # and how far we have got with selling it
-var _deal_bar: ProgressBar
-var van_lbl: Label
-var intro_box: VBoxContainer
-var intro_title: Label
-var intro_sub: Label
+var _lobby_walk: HBoxContainer
+var _lobby_walk_lbl: Label
+var _on_foot := false
 var fade: ColorRect
 var _goal := {}
-var _low := false
 
 # screens
 var menu_box: Control
 var join_box: Control
 var lobby_box: Control
-var roam_box: Control
-var _roam_prompt: Label
 var custom_box: Control
 var settings_box: Control
 var pause_box: Control
@@ -187,8 +124,10 @@ func _ready() -> void:
 	layer = 10
 	_fonts()
 	_build()
-	Game.money_changed.connect(func(_v): _refresh_money())
-	Game.xp_changed.connect(_refresh_level)
+	Game.xp_changed.connect(func():
+		if hud:
+			hud.refresh_level()
+			home._purse.refresh())
 
 func _fonts() -> void:
 	var tag_w := TextServerManager.get_primary_interface().name_to_tag("wght")
@@ -589,18 +528,6 @@ func _tab_style(b: Button, on: bool) -> void:
 	b.add_theme_color_override("font_color", INK if on else MUTED)
 	b.add_theme_color_override("font_hover_color", Color.WHITE)
 
-func _card(accent: Color) -> PanelContainer:
-	var p := PanelContainer.new()
-	var sb := _sb(Color(0.06, 0.07, 0.06, 0.82), 14, 16)
-	sb.border_width_left = 5
-	sb.border_color = accent
-	sb.shadow_size = 1
-	sb.shadow_offset = Vector2(0, 3)
-	sb.shadow_color = Color(0, 0, 0, 0.45)
-	p.add_theme_stylebox_override("panel", sb)
-	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return p
-
 func _bar(fill: Color, h := 10) -> ProgressBar:
 	var b := ProgressBar.new()
 	b.show_percentage = false
@@ -694,7 +621,13 @@ func _build() -> void:
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
-	_build_hud()
+	hud = NightHud.new()
+	root.add_child(hud)
+	hud.build(self)
+	_build_tut_mark()
+	home = HomeHud.new()
+	root.add_child(home)
+	home.build(self)
 	_build_menu()
 	_build_join()
 	_build_lobby()
@@ -702,7 +635,9 @@ func _build() -> void:
 	_build_settings()
 	_build_pause()
 	_build_end()
-	_build_roam()
+	news = News.new()
+	root.add_child(news)
+	news.build(self)
 	_build_say_card()
 	_build_loading()
 	_build_film()
@@ -717,10 +652,6 @@ func rebuild() -> void:
 	var s := screen
 	for c in get_children():
 		c.queue_free()
-	_notes.clear()
-	_banner_queue.clear()
-	_banner_busy = false
-	_low = false
 	await get_tree().process_frame
 	_build()
 	show_screen(s)
@@ -772,331 +703,7 @@ func _side_panel(width := 700, seam_on := true) -> Array:
 	holder.add_child(v)
 	return [holder, v]
 
-# --- HUD -----------------------------------------------------------------------------------
-
-func _build_hud() -> void:
-	hud = Control.new()
-	hud.set_anchors_preset(Control.PRESET_FULL_RECT)
-	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(hud)
-	# a soft vignette, stronger at night
-	var vig := TextureRect.new()
-	var gt := GradientTexture2D.new()
-	gt.fill = GradientTexture2D.FILL_RADIAL
-	gt.fill_from = Vector2(0.5, 0.5)
-	gt.fill_to = Vector2(1.05, 1.05)
-	var g := Gradient.new()
-	g.set_color(0, Color(0, 0, 0, 0.0))
-	g.set_color(1, Color(0, 0, 0, 0.55))
-	g.add_point(0.55, Color(0, 0, 0, 0.0))
-	gt.gradient = g
-	vig.texture = gt
-	vig.stretch_mode = TextureRect.STRETCH_SCALE
-	vig.set_anchors_preset(Control.PRESET_FULL_RECT)
-	vig.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hud.add_child(vig)
-	# --- top left: grandad's pocket watch for the night, the date and the weather beside it
-	_watch = Control.new()
-	_watch.position = Vector2(22, 18)
-	_watch.size = Vector2(140, 144)
-	_watch.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_watch.draw.connect(_draw_watch)
-	hud.add_child(_watch)
-	var tv := VBoxContainer.new()
-	tv.position = Vector2(170, 36)
-	tv.add_theme_constant_override("separation", 0)
-	tv.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hud.add_child(tv)
-	date_lbl = _shadowed(_label("", 30, title_font))
-	tv.add_child(date_lbl)
-	var wr := HBoxContainer.new()
-	wr.add_theme_constant_override("separation", 8)
-	wr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tv.add_child(wr)
-	wr.add_child(HudIcon.make("rain", 30))
-	weather_lbl = _shadowed(_label("", 21, bold_font, Color(0.78, 0.88, 1.0)))
-	wr.add_child(weather_lbl)
-	weather_sub = _shadowed(_label("", 17, body_font, Color(0.86, 0.86, 0.8)))
-	tv.add_child(weather_sub)
-	_build_cards()
-	_build_tut_mark()
-	notes_layer = Control.new()
-	notes_layer.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	notes_layer.offset_left = -28 - 400
-	notes_layer.offset_right = -28
-	notes_layer.offset_top = 196
-	notes_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hud.add_child(notes_layer)
-	team_box = VBoxContainer.new()
-	team_box.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	team_box.offset_left = -330
-	team_box.offset_right = -28
-	team_box.offset_top = -220
-	team_box.offset_bottom = -28
-	team_box.alignment = BoxContainer.ALIGNMENT_END
-	team_box.add_theme_constant_override("separation", 6)
-	team_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hud.add_child(team_box)
-	# --- bottom left: the spring scale the bucket hangs on, needle and all
-	_dial = Control.new()
-	_dial.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	_dial.offset_left = 24
-	_dial.offset_right = 24 + 250
-	_dial.offset_top = -192
-	_dial.offset_bottom = -22
-	_dial.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_dial.draw.connect(_draw_dial)
-	hud.add_child(_dial)
-	bucket_icon = HudIcon.make("bucket", 44)
-	bucket_icon.position = Vector2(103, 42)
-	_dial.add_child(bucket_icon)
-	_needle = Control.new()
-	_needle.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_needle.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_needle.draw.connect(_draw_needle)
-	_dial.add_child(_needle)
-	bucket_lbl = _shadowed(_label("", 25, title_font))
-	bucket_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	bucket_lbl.position = Vector2(0, 132)
-	bucket_lbl.size = Vector2(250, 38)
-	_dial.add_child(bucket_lbl)
-	mic_icon = HudIcon.make("mic", 34)
-	mic_icon.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	mic_icon.offset_left = 284
-	mic_icon.offset_right = 318
-	mic_icon.offset_top = -70
-	mic_icon.offset_bottom = -36
-	mic_icon.visible = false
-	hud.add_child(mic_icon)
-	_build_pockets()
-	# tips along the bottom, in the middle
-	hint_lbl = _shadowed(_label("", 21, bold_font))
-	hint_lbl.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	hint_lbl.offset_left = 430
-	hint_lbl.offset_right = -430
-	hint_lbl.offset_top = -84
-	hint_lbl.offset_bottom = -26
-	hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint_lbl.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hud.add_child(hint_lbl)
-	# the aim: a pin-prick, or an orange ring when there's something to take
-	dot = Control.new()
-	dot.set_anchors_preset(Control.PRESET_CENTER)
-	dot.offset_left = -20
-	dot.offset_right = 20
-	dot.offset_top = -20
-	dot.offset_bottom = 20
-	dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	dot.draw.connect(func():
-		var c := Vector2(20, 20)
-		if _aim_hot:
-			dot.draw_arc(c, 9.0, 0, TAU, 24, Color(0, 0, 0, 0.45), 5.0, true)
-			dot.draw_arc(c, 9.0, 0, TAU, 24, ACCENT, 2.5, true)
-			for i in 4:
-				var d := Vector2.from_angle(TAU * i / 4.0 + PI / 4.0)
-				dot.draw_line(c + d * 12.0, c + d * 17.0, ACCENT, 2.5, true)
-		else:
-			dot.draw_circle(c, 3.6, Color(0, 0, 0, 0.45))
-			dot.draw_circle(c, 2.4, Color(1, 1, 1, 0.9)))
-	hud.add_child(dot)
-	# what E would do: the key on a little cream keycap, then the words
-	var pr := HBoxContainer.new()
-	pr.set_anchors_preset(Control.PRESET_CENTER)
-	pr.offset_left = -500
-	pr.offset_right = 500
-	pr.offset_top = 34
-	pr.offset_bottom = 80
-	pr.alignment = BoxContainer.ALIGNMENT_CENTER
-	pr.add_theme_constant_override("separation", 10)
-	pr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hud.add_child(pr)
-	var pc0 := _keycap(21)
-	_prompt_cap = pc0[0]
-	_prompt_key = pc0[1]
-	_prompt_cap.visible = false
-	pr.add_child(_prompt_cap)
-	prompt_lbl = _shadowed(_label("", 24, bold_font))
-	pr.add_child(prompt_lbl)
-	# what you're holding
-	insp_box = PanelContainer.new()
-	var isb := _sb(PAPER, 3, 26, 16)
-	isb.shadow_color = Color(0, 0, 0, 0.45)
-	isb.shadow_size = 10
-	isb.shadow_offset = Vector2(3, 5)
-	insp_box.add_theme_stylebox_override("panel", isb)
-	var igrain := _grain_tex()
-	insp_box.draw.connect(func():
-		# a museum specimen label: grain and a fine double rule round the edge
-		insp_box.draw_texture_rect(igrain, Rect2(Vector2.ZERO, insp_box.size), true)
-		insp_box.draw_rect(Rect2(Vector2(7, 7), insp_box.size - Vector2(14, 14)), Color(0.45, 0.36, 0.26, 0.6), false, 1.5)
-		insp_box.draw_rect(Rect2(Vector2(11, 11), insp_box.size - Vector2(22, 22)), Color(0.45, 0.36, 0.26, 0.35), false, 1.0))
-	# right of the held snail, so the hand and the shell stay in view
-	insp_box.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
-	insp_box.offset_left = -470
-	insp_box.offset_right = -40
-	insp_box.offset_top = -40
-	insp_box.offset_bottom = 130
-	insp_box.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	insp_box.grow_vertical = Control.GROW_DIRECTION_BOTH
-	insp_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hud.add_child(insp_box)
-	var iv := VBoxContainer.new()
-	iv.add_theme_constant_override("separation", 2)
-	iv.alignment = BoxContainer.ALIGNMENT_CENTER
-	insp_box.add_child(iv)
-	insp_species = _label("", 22, bold_font, Color(0.5, 0.3, 0.06))
-	insp_size = _label("", 30, title_font, PAPER_INK)
-	insp_perk = _label("", 18, hand_font, INK_BLUE)
-	insp_perk.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	insp_perk.custom_minimum_size.x = 360
-	insp_keys = _label(Game.t("inspect_keys"), 17, body_font, PAPER_MUTED)
-	for l in [insp_species, insp_size, insp_perk, insp_keys]:
-		(l as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		iv.add_child(l)
-	insp_box.visible = false
-	# where the buyer is
-	van_mark = Control.new()
-	van_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hud.add_child(van_mark)
-	var vm := HBoxContainer.new()
-	vm.add_theme_constant_override("separation", 6)
-	vm.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	van_mark.add_child(vm)
-	vm.add_child(HudIcon.make("scale", 26))
-	van_lbl = _shadowed(_label("", 18, bold_font, GOLD))
-	vm.add_child(van_lbl)
-	# a run of quick picks: a big count that pops under the crosshair and fades
-	_combo_lbl = _shadowed(_label("", 40, title_font, Color(1.0, 0.86, 0.42)))
-	_combo_lbl.add_theme_constant_override("outline_size", 12)
-	_combo_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_combo_lbl.set_anchors_preset(Control.PRESET_CENTER)
-	_combo_lbl.offset_left = -400
-	_combo_lbl.offset_right = 400
-	_combo_lbl.offset_top = 70
-	_combo_lbl.offset_bottom = 130
-	_combo_lbl.pivot_offset = Vector2(400, 30)
-	_combo_lbl.modulate.a = 0.0
-	_combo_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hud.add_child(_combo_lbl)
-	lost_mark = Control.new()
-	lost_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lost_mark.visible = false
-	hud.add_child(lost_mark)
-	var lm := HBoxContainer.new()
-	lm.add_theme_constant_override("separation", 6)
-	lm.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lost_mark.add_child(lm)
-	lm.add_child(HudIcon.make("bucket", 30))
-	_lost_lbl = _shadowed(_label("", 20, bold_font, NOTE_COLORS.deer))
-	lm.add_child(_lost_lbl)
-	# the night of the festival: where the stage is, where the golden snail is, and how far the deal is
-	_stage_mark = _far_mark("stage", NOTE_COLORS.stage)
-	_gold_mark = _far_mark("gold", NOTE_COLORS.gold)
-	_deal_box = VBoxContainer.new()
-	_deal_box.set_anchors_preset(Control.PRESET_CENTER)
-	_deal_box.offset_left = -190
-	_deal_box.offset_right = 190
-	_deal_box.offset_top = 150
-	_deal_box.offset_bottom = 200
-	_deal_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_deal_box.visible = false
-	hud.add_child(_deal_box)
-	_deal_bar = _bar(NOTE_COLORS.gold, 14)
-	_deal_box.add_child(_deal_bar)
-	intro_box = VBoxContainer.new()
-	intro_box.set_anchors_preset(Control.PRESET_CENTER)
-	intro_box.offset_left = -700
-	intro_box.offset_right = 700
-	intro_box.offset_top = -200
-	intro_box.alignment = BoxContainer.ALIGNMENT_CENTER
-	intro_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	intro_title = _shadowed(_label("", 96, title_font))
-	intro_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	intro_title.add_theme_constant_override("outline_size", 16)
-	intro_sub = _shadowed(_label("", 30, bold_font))
-	intro_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	intro_box.add_child(intro_title)
-	intro_box.add_child(intro_sub)
-	intro_box.modulate.a = 0.0
-	hud.add_child(intro_box)
-	_build_banner()
-
-## A key on a little cream keycap: [the cap, the label on it].
-func _keycap(px: int) -> Array:
-	var c := PanelContainer.new()
-	var cap := _sb(PAPER, 7, roundi(px * 0.52), 2)
-	cap.border_width_bottom = 4
-	cap.border_color = Color(0.62, 0.53, 0.38)
-	cap.shadow_color = Color(0, 0, 0, 0.4)
-	cap.shadow_size = 4
-	cap.shadow_offset = Vector2(0, 2)
-	c.add_theme_stylebox_override("panel", cap)
-	c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var l := _label("", px, bold_font, PAPER_INK)
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.custom_minimum_size.x = px * 0.86
-	c.add_child(l)
-	return [c, l]
-
-# --- what we brought from home: lettuce and the watering can by their keys, tonight's helpers above them
-var _pockets: VBoxContainer
-var _pocket_kit: HBoxContainer
-var _pocket_rows := {}               # "bait", "water" -> [the row, its key, how many]
-var _pocket_last := ""
-
-func _build_pockets() -> void:
-	_pockets = VBoxContainer.new()
-	_pockets.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	_pockets.offset_left = 284
-	_pockets.offset_right = 424
-	_pockets.offset_top = -210
-	_pockets.offset_bottom = -78
-	_pockets.alignment = BoxContainer.ALIGNMENT_END
-	_pockets.add_theme_constant_override("separation", 5)
-	_pockets.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hud.add_child(_pockets)
-	_pocket_kit = HBoxContainer.new()
-	_pocket_kit.add_theme_constant_override("separation", 7)
-	_pocket_kit.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_pockets.add_child(_pocket_kit)
-	for q in [["bait", "lettuce"], ["water", "can"]]:
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 7)
-		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var cap := _keycap(16)
-		row.add_child(cap[0])
-		row.add_child(HudIcon.make(q[1], 34))
-		var n := _shadowed(_label("", 23, title_font))
-		row.add_child(n)
-		_pockets.add_child(row)
-		_pocket_rows[q[0]] = [row, cap[1], n]
-	_pocket_last = ""
-
-## How many heads of lettuce and cans of water there are for tonight (-1: we have no such thing).
-func set_pockets(lettuce: int, cans: int) -> void:
-	if _pockets == null:
-		return
-	var key := "%d %d %s %s %s" % [lettuce, cans, str(Game.kit), Game.key_label("bait"), Game.key_label("water")]
-	if key == _pocket_last:
-		return
-	_pocket_last = key
-	for q in [["bait", lettuce], ["water", cans]]:
-		var r: Array = _pocket_rows[q[0]]
-		var n := int(q[1])
-		(r[0] as Control).visible = n >= 0
-		(r[0] as Control).modulate = Color(1, 1, 1, 1.0 if n > 0 else 0.45)
-		(r[1] as Label).text = Game.key_label(q[0])
-		(r[2] as Label).text = str(maxi(0, n))
-	for c in _pocket_kit.get_children():
-		c.queue_free()
-	for id: String in Village.KIT:
-		if Game.kit.has(id):
-			_pocket_kit.add_child(HudIcon.make(KIT_ICONS[id], 32))
-	_pocket_kit.visible = not Game.kit.is_empty()
-
-const KIT_ICONS := {"tea": "tea", "kolomp": "cowbell", "talp": "sole", "paprikas": "pot"}
+# --- the ring of the first night ------------------------------------------------------------
 
 ## The ring round a snail: drawn by hand, breathing a little so the eye goes to it.
 func _build_tut_mark() -> void:
@@ -1137,37 +744,6 @@ func _build_tut_mark() -> void:
 			tut_mark.draw_string(f, at, lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, col))
 	hud.add_child(tut_mark)
 
-## The lesson's slip: what to do now, which step of how many, a tick when it's done.
-func set_tutorial(d: Dictionary) -> void:
-	if tut_card == null:
-		return
-	tut_card.visible = not d.is_empty()
-	if _tut_skip_btn:
-		_tut_skip_btn.visible = not d.is_empty() and not bool(d.get("last", false))
-	if d.is_empty():
-		_tut_shown = ""
-		return
-	var last := bool(d.get("last", false))
-	_tut_head.text = Game.t("tut_title").to_upper() + ("" if last else "   ·   %d / %d" % [int(d.n), int(d.of)])
-	var text := String(d.text)
-	if text != _tut_shown:
-		_tut_shown = text
-		_tut_lbl.text = text
-		_tut_icon.set_kind("check" if last else "snail")
-		_tut_lbl.add_theme_color_override("font_color", INK_BLUE)
-		# a new step slides in from the left
-		tut_card.pivot_offset = Vector2(0, tut_card.size.y * 0.5)
-		var tw := create_tween()
-		tut_card.modulate.a = 0.0
-		tw.tween_property(tut_card, "modulate:a", 1.0, 0.35)
-	_tut_count.text = String(d.count)
-	_tut_count.visible = String(d.count) != ""
-	_tut_foot.text = "" if last else Game.keys_in(Game.t("tut_skip_hint"))
-	_tut_foot.visible = not last
-	if bool(d.ticked) and _tut_icon.kind != "check":
-		_tut_icon.set_kind("check")
-		_tut_lbl.add_theme_color_override("font_color", Color(0.18, 0.5, 0.18))
-
 func _update_tut_mark() -> void:
 	if tut_mark == null:
 		return
@@ -1191,317 +767,6 @@ func _update_tut_mark() -> void:
 	tut_mark.visible = true
 	tut_mark.position = (sp * k - tut_mark.size * 0.5).clamp(Vector2(10, 80), root.size - tut_mark.size - Vector2(10, 40))
 	tut_mark.queue_redraw()
-
-func _build_cards() -> void:
-	var col := VBoxContainer.new()
-	col.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	col.position = Vector2(30, 176)
-	col.custom_minimum_size.x = 420
-	col.add_theme_constant_override("separation", 14)
-	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hud.add_child(col)
-	# tonight's job on a slip of paper with a drawing pin
-	var note := PanelContainer.new()
-	var nsb := _sb(PAPER, 3, 20, 12)
-	nsb.content_margin_top = 24
-	nsb.shadow_color = Color(0, 0, 0, 0.45)
-	nsb.shadow_size = 10
-	nsb.shadow_offset = Vector2(3, 5)
-	note.add_theme_stylebox_override("panel", nsb)
-	note.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	note.rotation = -0.012
-	var grain := _grain_tex()
-	note.draw.connect(func():
-		note.draw_texture_rect(grain, Rect2(Vector2.ZERO, note.size), true)
-		var pc := Vector2(note.size.x * 0.5, 10)
-		note.draw_circle(pc + Vector2(2, 3), 7.5, Color(0, 0, 0, 0.3))
-		note.draw_circle(pc, 7.5, Color(0.78, 0.15, 0.12))
-		note.draw_circle(pc + Vector2(-2.2, -2.2), 2.6, Color(1, 0.72, 0.66)))
-	col.add_child(note)
-	var gv := VBoxContainer.new()
-	gv.add_theme_constant_override("separation", 4)
-	note.add_child(gv)
-	var gh := HBoxContainer.new()
-	gh.add_theme_constant_override("separation", 10)
-	goal_icon = HudIcon.make("target", 26)
-	gh.add_child(goal_icon)
-	gh.add_child(_label(Game.t("goal_title").to_upper(), 14, caps_font, PAPER_MUTED))
-	gv.add_child(gh)
-	goal_lbl = _label("", 22, hand_font, INK_BLUE)
-	goal_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	goal_lbl.custom_minimum_size.x = 380
-	gv.add_child(goal_lbl)
-	var gr := HBoxContainer.new()
-	gr.add_theme_constant_override("separation", 12)
-	goal_bar = _bar(INK_BLUE, 8)
-	goal_bar.add_theme_stylebox_override("background", _sb(Color(0.2, 0.15, 0.1, 0.14), 6, 0, 0))
-	gr.add_child(goal_bar)
-	goal_count = _label("", 18, mono_font, PAPER_INK)
-	gr.add_child(goal_count)
-	gv.add_child(gr)
-	goal_reward = _label("", 16, body_font, PAPER_MUTED)
-	gv.add_child(goal_reward)
-	# the first night's lesson: another slip, pinned in blue
-	tut_card = PanelContainer.new()
-	var tsb0 := _sb(PAPER, 3, 20, 12)
-	tsb0.content_margin_top = 24
-	tsb0.shadow_color = Color(0, 0, 0, 0.45)
-	tsb0.shadow_size = 10
-	tsb0.shadow_offset = Vector2(3, 5)
-	tut_card.add_theme_stylebox_override("panel", tsb0)
-	tut_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tut_card.rotation = 0.01
-	tut_card.draw.connect(func():
-		tut_card.draw_texture_rect(grain, Rect2(Vector2.ZERO, tut_card.size), true)
-		var pc := Vector2(tut_card.size.x * 0.5, 10)
-		tut_card.draw_circle(pc + Vector2(2, 3), 7.5, Color(0, 0, 0, 0.3))
-		tut_card.draw_circle(pc, 7.5, Color(0.16, 0.34, 0.66))
-		tut_card.draw_circle(pc + Vector2(-2.2, -2.2), 2.6, Color(0.72, 0.84, 1.0)))
-	col.add_child(tut_card)
-	var tv0 := VBoxContainer.new()
-	tv0.add_theme_constant_override("separation", 4)
-	tut_card.add_child(tv0)
-	var th0 := HBoxContainer.new()
-	th0.add_theme_constant_override("separation", 10)
-	_tut_icon = HudIcon.make("snail", 26)
-	th0.add_child(_tut_icon)
-	_tut_head = _label("", 14, caps_font, PAPER_MUTED)
-	th0.add_child(_tut_head)
-	tv0.add_child(th0)
-	_tut_lbl = _label("", 22, hand_font, INK_BLUE)
-	_tut_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_tut_lbl.custom_minimum_size.x = 380
-	tv0.add_child(_tut_lbl)
-	_tut_count = _label("", 18, mono_font, PAPER_INK)
-	tv0.add_child(_tut_count)
-	_tut_foot = _label("", 14, body_font, PAPER_MUTED)
-	_tut_foot.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_tut_foot.custom_minimum_size.x = 380
-	tv0.add_child(_tut_foot)
-	tut_card.visible = false
-	# mushrooms working on us right now
-	fx_card = _card(FX_COL)
-	col.add_child(fx_card)
-	fx_box = VBoxContainer.new()
-	fx_box.add_theme_constant_override("separation", 8)
-	fx_card.add_child(fx_box)
-	fx_card.visible = false
-	# --- top right: the team's money on a luggage tag, the level under it
-	var tag := PanelContainer.new()
-	var tsb := StyleBoxEmpty.new()
-	tsb.content_margin_left = 44
-	tsb.content_margin_right = 22
-	tsb.content_margin_top = 8
-	tsb.content_margin_bottom = 8
-	tag.add_theme_stylebox_override("panel", tsb)
-	tag.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	tag.offset_left = -40
-	tag.offset_right = -30
-	tag.offset_top = 28
-	tag.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tag.draw.connect(func():
-		var w := tag.size.x
-		var h := tag.size.y
-		var shape := PackedVector2Array([Vector2(20, 0), Vector2(w, 0), Vector2(w, h), Vector2(20, h), Vector2(0, h - 15), Vector2(0, 15)])
-		var sh := PackedVector2Array()
-		for q in shape:
-			sh.append(q + Vector2(3, 5))
-		tag.draw_colored_polygon(sh, Color(0, 0, 0, 0.35))
-		# the string it hangs by, off to the left
-		var hole := Vector2(18, h * 0.5)
-		tag.draw_polyline(PackedVector2Array([hole, hole + Vector2(-14, -10), hole + Vector2(-26, -26), hole + Vector2(-32, -44)]), Color(0.86, 0.8, 0.64), 2.5, true)
-		tag.draw_colored_polygon(shape, PAPER)
-		var edge := shape.duplicate()
-		edge.append(shape[0])
-		tag.draw_polyline(edge, Color(0.6, 0.52, 0.38), 1.5, true)
-		tag.draw_circle(hole, 7.0, Color(0.85, 0.77, 0.58))
-		tag.draw_circle(hole, 3.8, Color(0.1, 0.1, 0.09)))
-	hud.add_child(tag)
-	var th := HBoxContainer.new()
-	th.add_theme_constant_override("separation", 10)
-	th.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tag.add_child(th)
-	th.add_child(HudIcon.make("coin", 32, bold_font))
-	money_lbl = _label(Game.fmt_money(Game.money), 30, title_font, PAPER_INK)
-	th.add_child(money_lbl)
-	var lrow := HBoxContainer.new()
-	lrow.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	lrow.offset_left = -300
-	lrow.offset_right = -30
-	lrow.offset_top = 98
-	lrow.alignment = BoxContainer.ALIGNMENT_END
-	lrow.add_theme_constant_override("separation", 10)
-	lrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hud.add_child(lrow)
-	var lv := VBoxContainer.new()
-	lv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	lv.add_theme_constant_override("separation", 3)
-	lrow.add_child(lv)
-	lvl_name = _shadowed(_label("", 20, bold_font))
-	lvl_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	lv.add_child(lvl_name)
-	lvl_bar = _bar(Color(0.95, 0.75, 0.5), 7)
-	lvl_bar.add_theme_stylebox_override("background", _sb(Color(0, 0, 0, 0.45), 6, 0, 0))
-	lv.add_child(lvl_bar)
-	lvl_xp = _shadowed(_label("", 15, body_font, Color(0.86, 0.86, 0.8)))
-	lvl_xp.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	lv.add_child(lvl_xp)
-	lvl_badge = HudIcon.make("badge", 54, title_font)
-	lrow.add_child(lvl_badge)
-	_refresh_level()
-
-## Grandad's pocket watch: brass case, a paper face with the hour, a little moon dial, and the
-## night that's left running round the rim (red when it's nearly over).
-func _draw_watch() -> void:
-	var w := _watch
-	var c := Vector2(70, 78)
-	var r := 56.0
-	var brass := Color(0.8, 0.62, 0.3)
-	var brass_d := Color(0.42, 0.3, 0.13)
-	w.draw_circle(c + Vector2(3, 5), r + 2.0, Color(0, 0, 0, 0.35))
-	# the bow and the crown
-	w.draw_arc(c + Vector2(0, -r - 13), 9.0, 0, TAU, 24, brass_d, 5.0, true)
-	w.draw_arc(c + Vector2(0, -r - 13), 9.0, 0, TAU, 24, brass, 3.0, true)
-	w.draw_rect(Rect2(c.x - 7, c.y - r - 8, 14, 10), brass_d)
-	w.draw_rect(Rect2(c.x - 5, c.y - r - 7, 10, 8), brass)
-	w.draw_circle(c, r, brass_d)
-	w.draw_circle(c, r - 2.0, brass)
-	# the night left, round the rim
-	w.draw_arc(c, r - 6.0, 0, TAU, 64, Color(0.12, 0.09, 0.05, 0.85), 6.0, true)
-	if _watch_left > 0.002:
-		w.draw_arc(c, r - 6.0, -PI / 2.0, -PI / 2.0 + TAU * _watch_left, 64, BAD if _low else Color(0.45, 0.72, 1.0), 6.0, true)
-	w.draw_circle(c, r - 10.0, Color(0.95, 0.92, 0.84))
-	for i in 60:
-		var a := TAU * i / 60.0
-		var d := Vector2.from_angle(a)
-		var big := i % 5 == 0
-		w.draw_line(c + d * (r - 13.0), c + d * (r - (20.0 if big else 15.5)), PAPER_INK, 2.4 if big else 1.0, true)
-	# the moon window
-	var mp := c + Vector2(0, r * 0.38)
-	w.draw_circle(mp, 10.0, Color(0.14, 0.2, 0.38))
-	w.draw_circle(mp + Vector2(2.5, 1.0), 6.0, Color(0.98, 0.9, 0.6))
-	w.draw_circle(mp + Vector2(5.0, -1.5), 5.5, Color(0.14, 0.2, 0.38))
-	# hands
-	var hrs := fmod(_watch_h, 12.0)
-	var ha := TAU * hrs / 12.0 - PI / 2.0
-	var ma := TAU * fmod(_watch_h, 1.0) - PI / 2.0
-	w.draw_line(c, c + Vector2.from_angle(ha) * r * 0.46, PAPER_INK, 5.0, true)
-	w.draw_line(c, c + Vector2.from_angle(ma) * r * 0.7, PAPER_INK, 3.0, true)
-	w.draw_circle(c, 5.0, brass_d)
-	w.draw_circle(c, 2.5, brass)
-	# a glint on the glass
-	w.draw_arc(c, r - 15.0, PI * 1.08, PI * 1.42, 12, Color(1, 1, 1, 0.55), 3.0, true)
-
-## The spring scale: a dark plate, a cream band with ticks, a red band for "full".
-func _draw_dial() -> void:
-	var d := _dial
-	var c := Vector2(125, 122)
-	var r := 112.0
-	var arc := PackedVector2Array()
-	for i in 41:
-		arc.append(c + Vector2.from_angle(PI + PI * i / 40.0) * r)
-	var plate := arc.duplicate()
-	plate.append(c + Vector2(r, 16))
-	plate.append(c + Vector2(-r, 16))
-	var sh := PackedVector2Array()
-	for q in plate:
-		sh.append(q + Vector2(3, 5))
-	d.draw_colored_polygon(sh, Color(0, 0, 0, 0.35))
-	d.draw_colored_polygon(plate, Color(0.08, 0.09, 0.08, 0.88))
-	d.draw_polyline(arc, Color(0.8, 0.62, 0.3), 3.5, true)
-	d.draw_arc(c, r - 17.0, PI, TAU, 48, Color(0.95, 0.92, 0.84, 0.95), 20.0, true)
-	d.draw_arc(c, r - 17.0, PI + PI * 0.86, TAU, 16, Color(0.8, 0.2, 0.12, 0.9), 20.0, true)
-	for i in 21:
-		var a := PI + PI * i / 20.0
-		var v := Vector2.from_angle(a)
-		var big := i % 5 == 0
-		d.draw_line(c + v * (r - 27.0), c + v * (r - (8.0 if big else 15.0)), PAPER_INK, 2.2 if big else 1.2, true)
-
-func _draw_needle() -> void:
-	var c := Vector2(125, 122)
-	var k := _dial_k
-	if k > 0.97:
-		k += sin(Time.get_ticks_msec() * 0.025) * 0.012
-	var v := Vector2.from_angle(PI + PI * clampf(k, 0.0, 1.03))
-	_needle.draw_line(c - v * 14.0, c + v * 96.0, Color(0, 0, 0, 0.4), 6.0, true)
-	_needle.draw_line(c - v * 14.0, c + v * 96.0, Color(0.86, 0.16, 0.1), 3.5, true)
-	_needle.draw_circle(c, 9.0, Color(0.42, 0.3, 0.13))
-	_needle.draw_circle(c, 7.0, Color(0.8, 0.62, 0.3))
-	_needle.draw_circle(c, 2.5, Color(0.2, 0.15, 0.08))
-
-## The key on its cap and the words after it, from "[E] Pick it up".
-func _set_prompt(t: String) -> void:
-	if t == _prompt_last:
-		return
-	_prompt_last = t
-	var key := ""
-	var words := t
-	var close := t.find("]")
-	if t.begins_with("[") and close > 1 and close < 14:
-		key = t.substr(1, close - 1)
-		words = t.substr(close + 1).strip_edges()
-	_prompt_cap.visible = key != ""
-	_prompt_key.text = key
-	prompt_lbl.text = words
-
-func _update_fx(player: Player) -> void:
-	if fx_card == null:
-		return
-	fx_card.visible = not player.fx.is_empty()
-	for k in _fx_rows.keys():
-		if not player.fx.has(k):
-			(_fx_rows[k][0] as Node).queue_free()
-			_fx_rows.erase(k)
-	for k in player.fx:
-		if not _fx_rows.has(k):
-			var h := HBoxContainer.new()
-			h.add_theme_constant_override("separation", 12)
-			h.add_child(HudIcon.make("sh_" + k, 34))
-			var v := VBoxContainer.new()
-			v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			v.add_theme_constant_override("separation", 3)
-			h.add_child(v)
-			v.add_child(_label(Game.t("sh_" + k), 20, bold_font))
-			var b := _bar(FX_COL, 7)
-			v.add_child(b)
-			var s := _label("", 18, bold_font, MUTED)
-			h.add_child(s)
-			fx_box.add_child(h)
-			_fx_rows[k] = [h, b, s]
-		var row: Array = _fx_rows[k]
-		(row[1] as ProgressBar).value = float(player.fx[k]) / maxf(1.0, float(player.fx_len.get(k, 1.0)))
-		(row[2] as Label).text = "%d s" % int(ceil(float(player.fx[k])))
-
-func _build_banner() -> void:
-	var holder := CenterContainer.new()
-	holder.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	holder.offset_top = 150
-	holder.offset_bottom = 330
-	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hud.add_child(holder)
-	banner_box = PanelContainer.new()
-	var sb := _sb(Color(0.06, 0.07, 0.06, 0.95), 18, 30, 18)
-	sb.border_color = GOLD
-	sb.set_border_width_all(3)
-	sb.shadow_color = Color(0, 0, 0, 0.45)
-	sb.shadow_size = 22
-	banner_box.add_theme_stylebox_override("panel", sb)
-	banner_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	holder.add_child(banner_box)
-	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 22)
-	banner_box.add_child(h)
-	banner_icon = HudIcon.make("star", 70, title_font)
-	h.add_child(banner_icon)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 0)
-	h.add_child(v)
-	banner_title = _label("", 50, title_font, GOLD)
-	v.add_child(banner_title)
-	banner_sub = _label("", 24, bold_font)
-	v.add_child(banner_sub)
-	banner_box.modulate.a = 0.0
 
 # --- menu ----------------------------------------------------------------------------------
 
@@ -1763,17 +1028,30 @@ func _build_lobby() -> void:
 	c.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	c.pressed.connect(func(): open_custom("lobby"))
 	row.add_child(c)
-	var wk := _button(Game.t("walk_short"))
-	wk.custom_minimum_size = Vector2(110, 58)
-	wk.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	wk.tooltip_text = Game.t("walk_tip")
-	wk.pressed.connect(func(): walk_base.emit())
-	row.add_child(wk)
 	var l := _button(Game.t("leave_short"))
 	l.custom_minimum_size = Vector2(120, 58)
 	l.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.pressed.connect(func(): leave.emit())
 	row.add_child(l)
+	# no button for it: the same key that puts the book away in our hand
+	_lobby_walk = Flat.row(9)
+	_lobby_walk.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_lobby_walk.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_lobby_walk.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_lobby_walk.offset_left = -32
+	_lobby_walk.offset_right = -32
+	_lobby_walk.offset_top = -30
+	_lobby_walk.offset_bottom = -30
+	lobby_box.add_child(_lobby_walk)
+	_lobby_walk.add_child(Flat.KeyCap.new(self, 16, Game.key_label("pause")))
+	_lobby_walk_lbl = Flat.edged(_label("", 18, bold_font, Color(0.9, 0.9, 0.85)))
+	_lobby_walk.add_child(_lobby_walk_lbl)
+	set_on_foot(_on_foot)
+
+## The book was opened on foot, by using something (or not): the same key puts it away again.
+func set_on_foot(on: bool) -> void:
+	_on_foot = on
+	_lobby_walk_lbl.text = Game.t("hk_back" if on else "hk_look")
 
 ## What somebody at home says: a card under them, right of the panel.
 func _build_say_card() -> void:
@@ -1828,41 +1106,6 @@ func _tick_say(dt: float) -> void:
 	_say_card.modulate.a = move_toward(_say_card.modulate.a, 1.0 if _say_left > 0.0 else 0.0, dt * 6.0)
 	if _say_left <= 0.0 and _say_card.modulate.a <= 0.0:
 		_say_card.visible = false
-
-## Walking about the base: just a dot to aim with, what E would do, and how to get back.
-func _build_roam() -> void:
-	roam_box = Control.new()
-	roam_box.set_anchors_preset(Control.PRESET_FULL_RECT)
-	roam_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	roam_box.visible = false
-	root.add_child(roam_box)
-	var d := Panel.new()
-	d.add_theme_stylebox_override("panel", _sb(Color(1, 1, 1, 0.8), 4, 0, 0))
-	d.size = Vector2(6, 6)
-	d.set_anchors_preset(Control.PRESET_CENTER)
-	d.position -= Vector2(3, 3)
-	d.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	roam_box.add_child(d)
-	_roam_prompt = _shadowed(_label("", 24, bold_font))
-	_roam_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_roam_prompt.set_anchors_preset(Control.PRESET_CENTER)
-	_roam_prompt.offset_left = -500
-	_roam_prompt.offset_right = 500
-	_roam_prompt.offset_top = 40
-	_roam_prompt.offset_bottom = 80
-	roam_box.add_child(_roam_prompt)
-	var keys := _shadowed(_label(Game.t("walk_keys"), 19, body_font, MUTED))
-	keys.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	keys.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	keys.offset_left = -600
-	keys.offset_right = 600
-	keys.offset_top = -64
-	keys.offset_bottom = -30
-	roam_box.add_child(keys)
-
-func set_roam_prompt(text: String) -> void:
-	if _roam_prompt:
-		_roam_prompt.text = text
 
 func set_base_tab(id: String) -> void:
 	_base_tab = id
@@ -2161,7 +1404,7 @@ func _tab_village() -> void:
 		if id == "paprikas":
 			continue
 		var c := Village.kit_cost(id)
-		_tab_box.add_child(_info_row(KIT_ICONS[id], Game.t("k_" + id), Game.t("k_" + id + "_d"), Game.fmt_money(c) if c >= 0 else "",
+		_tab_box.add_child(_info_row(NightHud.KIT_ICONS[id], Game.t("k_" + id), Game.t("k_" + id + "_d"), Game.fmt_money(c) if c >= 0 else "",
 			c >= 0 and Game.money >= c, func(): buy.emit("kit:" + id), Game.t("kit_ready")))
 
 func _tab_garden() -> void:
@@ -3202,7 +2445,7 @@ func _build_pause() -> void:
 	_tut_skip_btn.pressed.connect(func():
 		_tut_skip_btn.visible = false
 		skip_tutorial.emit())
-	_tut_skip_btn.visible = tut_card != null and tut_card.visible
+	_tut_skip_btn.visible = tut_shown()
 	v.add_child(_tut_skip_btn)
 	var m := _button(Game.t("main_menu"))
 	m.pressed.connect(func(): leave.emit())
@@ -3666,6 +2909,8 @@ func show_screen(s: String) -> void:
 	if hud == null:
 		return
 	hud.visible = s == "play"
+	home.visible = s == "roam"
+	news.place(s)
 	menu_box.visible = s == "menu"
 	join_box.visible = s == "join"
 	lobby_box.visible = s == "lobby"
@@ -3676,8 +2921,6 @@ func show_screen(s: String) -> void:
 	film_box.visible = s == "film"
 	if s != "film":
 		_film_clear()
-	if roam_box:
-		roam_box.visible = s == "roam"
 	match s:
 		"menu":
 			_refresh_menu()
@@ -3694,380 +2937,61 @@ func show_screen(s: String) -> void:
 			(pause_box.find_children("*", "Button", true, false)[0] as Button).grab_focus.call_deferred()
 	screen_changed.emit(s)
 
-# --- HUD updates ---------------------------------------------------------------------------
+# --- while we play: NightHud, HomeHud and News draw it, these hand things on ------------------
 
-func _refresh_money() -> void:
-	if money_lbl:
-		money_lbl.text = Game.fmt_money(Game.money)
-	if end_box and end_box.visible:
-		fill_home()
-	if lobby_box and lobby_box.visible:
-		refresh_lobby()
-
-## Called every frame while playing.
 func update_hud(k: float, time_left: float, player: Player, hint: String) -> void:
 	if hud == null or not hud.visible:
 		return
-	var hours := Game.CLOCK_START + (Game.CLOCK_END - Game.CLOCK_START) * clampf(k, 0.0, 1.0)
-	var hh := int(hours) % 24
-	date_lbl.text = "%s  ·  %02d:%02d" % [Game.date_text(), hh, int(fmod(hours, 1.0) * 60.0)]
-	_watch_h = hours
-	_watch_left = 1.0 - clampf(k, 0.0, 1.0)
-	var low := time_left < 30.0
-	_low = low
-	_watch.queue_redraw()
-	date_lbl.add_theme_color_override("font_color", BAD.lightened(0.2) if low and fmod(time_left, 1.0) > 0.5 else INK)
-	bucket_lbl.text = "%s / %s" % [Game.fmt_kg(player.bucket_kg), Game.fmt_kg(player.capacity())]
-	var ck := String(Gear.container().icon)
-	if bucket_icon.kind != ck:
-		bucket_icon.set_kind(ck)
-	var fill := clampf(player.bucket_kg / maxf(0.001, player.capacity()), 0.0, 1.0)
-	_dial_k = lerpf(_dial_k, fill, minf(1.0, get_process_delta_time() * 6.0))
-	_needle.queue_redraw()
-	hint_lbl.text = "" if page_busy() else hint
-	var gold := player.carrying()
-	_set_prompt("" if player.inspecting() and not gold else player.prompt)
-	var hot := player.prompt != "" and not player.inspecting()
-	if hot != _aim_hot:
-		_aim_hot = hot
-		dot.queue_redraw()
-	dot.visible = not player.inspecting()
-	insp_box.visible = player.inspecting() and not (gold and player._insp_t > 5.0)
-	if gold:
-		insp_species.text = Snail.species_name(Snail.Species.GOLDEN)
-		insp_species.add_theme_color_override("font_color", Color(0.60, 0.38, 0.02))
-		insp_size.text = Game.t("fest_one")
-		insp_perk.text = Game.t("fest_hand")
-		insp_perk.visible = true
-		insp_keys.visible = false
-	elif player.inspecting():
-		var d := player.held
-		var sp := int(d.sp)
-		insp_species.text = Snail.species_name(sp)
-		insp_perk.text = Snail.perk_text(sp)
-		insp_perk.visible = insp_perk.text != ""
-		insp_keys.visible = insp_perk.text == ""       # (a rare one goes home, not into the bucket)
-		if Snail.is_rare(sp):
-			insp_species.add_theme_color_override("font_color", Color(0.06, 0.42, 0.5))
-			insp_size.text = Game.t("inspect_rare") % Game.fmt_money(Snail.rare_value(sp, float(d.mm)))
-		else:
-			insp_species.add_theme_color_override("font_color", Color(0.5, 0.3, 0.06))
-			insp_size.text = Game.t("inspect_weight") % int(round(Snail.weight_g(float(d.mm), sp)))
-			if float(d.mm) >= Game.GIANT_MM and sp == Snail.Species.ROMAN:
-				insp_size.text += "  ·  " + Game.t("giant")
-	_update_van_mark(player)
-	_update_lost_mark(player)
+	hud.cam = cam
+	hud.update(k, time_left, player, hint, get_process_delta_time())
 	_update_tut_mark()
-	_update_fx(player)
-
-func _update_van_mark(player: Player) -> void:
-	if cam == null:
-		van_mark.visible = false
-		return
-	var p := player.world.scale_pos + Vector3(0, 2.2, 0)
-	p.y += player.world.ground_y(p.x, p.z)
-	var dist := player.global_position.distance_to(p)
-	if dist < 9.0:
-		van_mark.visible = false
-		return
-	van_mark.visible = true
-	var vp := get_viewport().get_visible_rect().size
-	var sp: Vector2
-	if cam.is_position_behind(p):
-		# behind us: at the bottom edge, on the side it lies
-		sp = Vector2(vp.x * (0.80 if (p - cam.global_position).dot(cam.global_basis.x) > 0.0 else 0.20), vp.y)
-	else:
-		sp = cam.unproject_position(p)
-	var k := root.size.x / vp.x if vp.x > 0 else 1.0
-	van_lbl.text = "%s  %d m" % [Game.t("van"), int(dist)]
-	var c := van_mark.get_child(0) as Control
-	van_mark.position = sp * k - Vector2(c.size.x / 2, c.size.y / 2)
-	van_mark.position = van_mark.position.clamp(Vector2(20, 90), root.size - c.size - Vector2(20, 20))
-
-## A small sign on the screen for something far away: an icon and how far it is.
-func _far_mark(icon: String, col: Color) -> Control:
-	var m := Control.new()
-	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	m.visible = false
-	hud.add_child(m)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 6)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	m.add_child(row)
-	row.add_child(HudIcon.make(icon, 30))
-	row.add_child(_shadowed(_label("", 20, bold_font, col)))
-	return m
-
-## Where it stands on the screen: over the thing, or at the edge if it is out of sight or behind us.
-func _place_mark(m: Control, p: Vector3, text: String) -> void:
-	if cam == null or p == Vector3.INF:
-		m.visible = false
-		return
-	m.visible = true
-	var c := m.get_child(0) as Control
-	(c.get_child(1) as Label).text = text
-	var vp := get_viewport().get_visible_rect().size
-	var k := root.size.x / vp.x if vp.x > 0 else 1.0
-	var sp: Vector2
-	if cam.is_position_behind(p):
-		sp = Vector2(vp.x * (0.85 if (p - cam.global_position).dot(cam.global_basis.x) > 0.0 else 0.15), vp.y)
-	else:
-		sp = cam.unproject_position(p)
-	m.position = (sp * k - c.size / 2).clamp(Vector2(20, 90), root.size - c.size - Vector2(20, 60))
-
-## The night of the festival, every frame (fest null: it is over).
-func set_fest(fest: FestNight, player: Player) -> void:
-	if _stage_mark == null:
-		return
-	if fest == null or not fest.on or not fest.known or fest.at == Vector3.INF:
-		_stage_mark.visible = false
-		_gold_mark.visible = false
-		_deal_box.visible = false
-		return
-	var me := player.global_position
-	var st := fest.podium()
-	var d := me.distance_to(st) if st != Vector3.INF else 0.0
-	_place_mark(_stage_mark, st + Vector3(0, 2.4, 0) if d > 7.0 else Vector3.INF, "%s  %d m" % [Game.t("fest_stage_n"), int(d)])
-	# the snail itself, unless it is in our own hand
-	var g := me.distance_to(fest.at)
-	var who := Net.player_name(fest.by) if fest.by != 0 else Snail.species_name(Snail.Species.GOLDEN)
-	_place_mark(_gold_mark, fest.at + Vector3(0, 0.75, 0) if fest.by != Net.me() and g > 3.0 else Vector3.INF, "%s  %d m" % [who, int(g)])
-	_deal_box.visible = player.carrying() and player.deal > 0.0
-	_deal_bar.value = clampf(player.deal / maxf(0.1, player.deal_need), 0.0, 1.0)
-
-## The bucket the deer dropped: a mark on screen over it, or at the edge pointing the way.
-func _update_lost_mark(player: Player) -> void:
-	if cam == null or player.lost_at == Vector3.INF:
-		lost_mark.visible = false
-		return
-	var p := player.lost_at + Vector3(0, 0.6, 0)
-	var dist := player.global_position.distance_to(player.lost_at)
-	lost_mark.visible = true
-	_lost_lbl.text = "%s  %d m" % [Game.t("your_bucket"), int(dist)]
-	var vp := get_viewport().get_visible_rect().size
-	var k := root.size.x / vp.x if vp.x > 0 else 1.0
-	var c := lost_mark.get_child(0) as Control
-	var sp: Vector2
-	if cam.is_position_behind(p):
-		# behind us: pinned to the bottom edge, on the side it lies
-		var side := (p - cam.global_position).dot(cam.global_basis.x)
-		sp = Vector2(vp.x * (0.85 if side > 0.0 else 0.15), vp.y)
-	else:
-		sp = cam.unproject_position(p)
-	lost_mark.position = sp * k - Vector2(c.size.x / 2, c.size.y / 2)
-	lost_mark.position = lost_mark.position.clamp(Vector2(20, 90), root.size - c.size - Vector2(20, 60))
 
 func set_weather(rain: float, snails: int) -> void:
-	if weather_lbl == null:
-		return
-	var w := "w_after"
-	if rain < 0.0:
-		w = "w_damp"      # underground: no weather, just the damp
-	elif rain > 0.75:
-		w = "w_pour"
-	elif rain > 0.45:
-		w = "w_rain"
-	elif rain > 0.2:
-		w = "w_drizzle"
-	weather_lbl.text = Game.t(w)
-	var n := "snails_few"
-	if snails > 120:
-		n = "snails_many"
-	elif snails > 60:
-		n = "snails_some"
-	weather_sub.text = Game.t(n)
+	hud.set_weather(rain, snails)
 
-## The microphone mark while our voice goes out to the others.
 func set_mic(on: bool, level: float) -> void:
-	if mic_icon == null:
-		return
-	mic_icon.visible = on
-	mic_icon.modulate.a = 0.55 + 0.45 * clampf(level * 1.5, 0.0, 1.0)
+	hud.set_mic(on, level)
 
+## Who is where with their bucket: [name, how full, talking].
 func set_team(rows: Array) -> void:
-	if team_box == null:
-		return
-	for c in team_box.get_children():
-		c.queue_free()
-	if rows.size() <= 1:
-		return
-	for r in rows:
-		var tagp := PanelContainer.new()
-		var tsb := _sb(Color(0.06, 0.07, 0.06, 0.72), 999, 14, 5)
-		tsb.set_border_width_all(1)
-		tsb.border_color = Color(0.96, 0.9, 0.78, 0.14)
-		tagp.add_theme_stylebox_override("panel", tsb)
-		tagp.size_flags_horizontal = Control.SIZE_SHRINK_END
-		tagp.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var h := HBoxContainer.new()
-		h.alignment = BoxContainer.ALIGNMENT_END
-		h.add_theme_constant_override("separation", 8)
-		h.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		tagp.add_child(h)
-		if r.size() > 2 and bool(r[2]):
-			h.add_child(HudIcon.make("voice", 22))
-		var l := _shadowed(_label(String(r[0]), 19, bold_font))
-		h.add_child(l)
-		var b := _bar(Color(0.95, 0.55, 0.2), 8)
-		b.custom_minimum_size = Vector2(80, 8)
-		b.size_flags_horizontal = Control.SIZE_SHRINK_END
-		b.value = float(r[1])
-		h.add_child(b)
-		team_box.add_child(tagp)
+	hud.set_team(rows)
+
+func set_pockets(lettuce: int, cans: int) -> void:
+	hud.set_pockets(lettuce, cans)
 
 func set_goal(g: Dictionary) -> void:
 	_goal = g
-	if goal_lbl == null or g.is_empty():
-		return
-	goal_lbl.text = Game.goal_text(g)
-	goal_reward.text = Game.t("goal_reward") % Game.fmt_money(int(g.reward)) if int(g.reward) > 0 else Game.t("goal_wish")
-	goal_icon.set_kind("target")
-	goal_bar.add_theme_stylebox_override("fill", _sb(INK_BLUE, 6, 0, 0))
-	update_goal(0.0, false, false)
+	hud.set_goal(g)
 
 func update_goal(progress: float, done: bool, failed: bool) -> void:
-	if goal_bar == null or _goal.is_empty():
-		return
-	var tgt := float(_goal.target)
-	goal_bar.value = clampf(progress / tgt, 0.0, 1.0)
-	if done:
-		goal_count.text = Game.t("goal_done")
-		goal_count.add_theme_color_override("font_color", Color(0.18, 0.5, 0.18))
-		if goal_icon.kind != "check":
-			goal_icon.set_kind("check")
-			goal_bar.add_theme_stylebox_override("fill", _sb(Color(0.25, 0.6, 0.25), 6, 0, 0))
-	elif failed:
-		goal_count.text = Game.t("goal_failed")
-		goal_count.add_theme_color_override("font_color", INK_RED)
-		goal_icon.set_kind("failed")
-	else:
-		goal_count.add_theme_color_override("font_color", PAPER_INK)
-		if _goal.kind == "kg" or _goal.kind == "clean":
-			goal_count.text = "%s / %s" % [Game._num(snappedf(progress, 0.01)), Game._num(tgt)]
-		else:
-			goal_count.text = "%d / %d" % [int(progress), int(tgt)]
+	hud.update_goal(progress, done, failed)
 
-func _refresh_level() -> void:
-	if lvl_badge == null or not is_instance_valid(lvl_badge):
-		return
-	var info := Game.level_info()
-	lvl_badge.value = info[0]
-	lvl_badge.queue_redraw()
-	lvl_name.text = Game.rank_name(info[0])
-	lvl_bar.value = float(info[1]) / float(info[2])
-	var txt: String = Game.t("xp") % [info[1], info[2]]
-	if info[0] > 1:
-		txt += "  ·  " + Game.t("bonus") % int(round((Game.bonus_mult() - 1.0) * 100.0))
-	lvl_xp.text = txt
+func set_tutorial(d: Dictionary) -> void:
+	hud.set_tutorial(d)
+	if _tut_skip_btn:
+		_tut_skip_btn.visible = not d.is_empty()
 
-var _combo_lbl: Label
-var _combo_tw: Tween
-## the word that goes with a run of k quick picks
-const COMBO_WORDS := [[3, "cb_3"], [5, "cb_5"], [8, "cb_8"], [12, "cb_12"], [18, "cb_18"], [25, "cb_25"]]
+## The first night's lesson is on the screen.
+func tut_shown() -> bool:
+	return hud != null and hud._tut.visible
 
-func combo(k: int) -> void:
-	var word := ""
-	for w in COMBO_WORDS:
-		if k >= int(w[0]):
-			word = Game.t(String(w[1]))
-	_combo_lbl.text = "×%d  %s" % [k, word]
-	_combo_lbl.add_theme_font_size_override("font_size", 34 + mini(k, 20))
-	if _combo_tw:
-		_combo_tw.kill()
-	_combo_lbl.modulate.a = 1.0
-	_combo_lbl.scale = Vector2.ONE * 1.4
-	_combo_tw = create_tween()
-	_combo_tw.tween_property(_combo_lbl, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	_combo_tw.tween_interval(1.3)
-	_combo_tw.tween_property(_combo_lbl, "modulate:a", 0.0, 0.6)
+func set_fest(fest: FestNight, player: Player) -> void:
+	hud.set_fest(fest, player)
+
+func got(sp: int, mm: float, pay: int) -> void:
+	hud.got(sp, mm, pay)
 
 func notify(kind: String, title: String, text := "") -> void:
-	if notes_layer == null:
-		return
-	var col: Color = NOTE_COLORS.get(kind, INK)
-	var p := PanelContainer.new()
-	var sb := _stitched(Color(0.07, 0.08, 0.07, 0.92), 16, true)
-	sb.content_margin_left = 26
-	p.add_theme_stylebox_override("panel", sb)
-	p.draw.connect(func(): p.draw_rect(Rect2(7, 9, 5, p.size.y - 18), col))
-	p.custom_minimum_size.x = 400
-	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 12)
-	p.add_child(h)
-	h.add_child(HudIcon.make(kind, 36, bold_font))
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 0)
-	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	h.add_child(v)
-	v.add_child(_label(title, 21, bold_font, col))
-	if text != "":
-		var b := _label(text, 17, body_font, MUTED)
-		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		b.custom_minimum_size.x = 300
-		v.add_child(b)
-	notes_layer.add_child(p)
-	p.position = Vector2(90, 0)
-	p.modulate.a = 0.0
-	_notes.push_front({"p": p, "t": 0.0})
-	while _notes.size() > 4:
-		var old: Dictionary = _notes.pop_back()
-		(old.p as Control).queue_free()
-
-func _update_notes(dt: float) -> void:
-	var y := 0.0
-	for n in _notes.duplicate():
-		var p: Control = n.p
-		if not is_instance_valid(p):
-			_notes.erase(n)
-			continue
-		n.t += dt
-		var h := p.get_combined_minimum_size().y
-		if n.t <= dt:
-			p.position.y = y
-		p.position.y = lerpf(p.position.y, y, minf(1.0, dt * 12.0))
-		p.position.x = lerpf(p.position.x, 0.0, minf(1.0, dt * 14.0))
-		var fade_out := clampf((n.t - 4.5) / 0.5, 0.0, 1.0)
-		p.modulate.a = minf(1.0, n.t / 0.2) * (1.0 - fade_out)
-		if fade_out >= 1.0:
-			p.queue_free()
-			_notes.erase(n)
-			continue
-		y += h + 10.0
+	news.notify(kind, title, text)
 
 func banner(kind: String, title: String, sub: String) -> void:
-	_banner_queue.append([kind, title, sub])
-	if not _banner_busy:
-		_next_banner()
-
-func _next_banner() -> void:
-	if _banner_queue.is_empty() or banner_box == null or not is_instance_valid(banner_box):
-		_banner_busy = false
-		return
-	_banner_busy = true
-	var b: Array = _banner_queue.pop_front()
-	banner_icon.set_kind(b[0])
-	banner_title.text = b[1]
-	banner_sub.text = b[2]
-	var col: Color = NOTE_COLORS.get(b[0], GOLD)
-	banner_title.add_theme_color_override("font_color", col)
-	(banner_box.get_theme_stylebox("panel") as StyleBoxFlat).border_color = col
-	banner_box.scale = Vector2(0.7, 0.7)
-	var tw := create_tween()
-	tw.tween_property(banner_box, "modulate:a", 1.0, 0.2)
-	tw.parallel().tween_property(banner_box, "scale", Vector2.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_interval(2.3)
-	tw.tween_property(banner_box, "modulate:a", 0.0, 0.45)
-	tw.tween_callback(_next_banner)
+	news.banner(kind, title, sub)
 
 func show_intro(title: String, sub: String) -> void:
-	intro_title.text = title
-	intro_sub.text = sub
-	var tw := create_tween()
-	intro_box.modulate.a = 0.0
-	tw.tween_property(intro_box, "modulate:a", 1.0, 0.6)
-	tw.tween_interval(2.4)
-	tw.tween_property(intro_box, "modulate:a", 0.0, 0.8)
+	news.show_intro(title, sub)
+
+func set_roam_prompt(text: String) -> void:
+	home.set_prompt(text)
 
 func fade_to(a: float, d := 0.4) -> Tween:
 	var tw := create_tween()
@@ -4076,8 +3000,5 @@ func fade_to(a: float, d := 0.4) -> Tween:
 
 func _process(dt: float) -> void:
 	_page_t += dt
-	_update_notes(dt)
 	if _say_card:
 		_tick_say(dt)
-	if banner_box and banner_box.modulate.a > 0.0:
-		banner_box.pivot_offset = banner_box.size / 2

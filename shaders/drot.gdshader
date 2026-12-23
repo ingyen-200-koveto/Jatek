@@ -4,7 +4,7 @@ render_mode world_vertex_coords, cull_disabled, depth_draw_never, shadows_disabl
 // width and grows paler instead, so it never breaks up into dots.
 // VERTEX on the rope's middle, NORMAL along it, UV.x -1 / 1 which edge, UV.y metres along, UV2.x radius.
 
-global uniform float wind_strength;
+#include "wind.gdshaderinc"
 
 uniform vec3 colour : source_color = vec3(0.05, 0.05, 0.055);
 uniform vec3 thread : source_color = vec3(0.95, 0.36, 0.05);
@@ -17,7 +17,8 @@ varying float around;
 void vertex() {
 	vec3 along = normalize(NORMAL);
 	vec3 p = VERTEX;
-	p += vec3(0.6, 0.15, 0.8) * sin(TIME * 1.3 + p.x * 0.35 + p.z * 0.2) * sway * UV2.y * (0.4 + wind_strength);
+	float f = wind_force(p.xz);
+	p += vec3(WIND_DIR.x, 0.18, WIND_DIR.y) * (0.6 * f + sin(wind_go.y * 1.4 + p.x * 0.35 + p.z * 0.2) * (0.25 + 0.6 * f)) * sway * UV2.y;
 	vec3 eye = CAMERA_POSITION_WORLD - p;
 	float d = max(length(eye), 0.05);
 	vec3 side = cross(along, eye / d);

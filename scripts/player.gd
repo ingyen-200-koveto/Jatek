@@ -6,7 +6,7 @@ extends CharacterBody3D
 const EYE := 1.12
 const EYE_CROUCH := 0.74
 const INSPECT_LIGHT := 0.4             # the held snail's own light (see setup)
-const SPILL_LIGHT := 0.26              # what the headlamp spills on our hands and the bucket
+const SPILL_LIGHT := 0.55              # what the headlamp spills on our hands and the bucket
 
 var world: World
 var field: SnailField
@@ -32,10 +32,12 @@ var wade := 0.0                        # how deep in open water we stand (m)
 var bucket: Array = []
 var bucket_kg := 0.0
 
-# looking and holding
+# looking and picking
 var candidate: Snail
-var held_id := 0
-var held := {}                         # the held snail's data
+var held_id := 0                       # the golden snail, while we carry it: the only one that stays in the hand
+var held := {}                         # and its data
+var _again := 0.0                      # E pressed a moment too early: the next pick starts as soon as the hand is back
+var _got: Array = []                   # what the host says we have picked, told once it has dropped in
 var prompt := ""
 var near_van := false
 var use_target := {}                   # something in the world to use with E (a hatch…)
@@ -61,7 +63,6 @@ var _eye := EYE
 var _rise := 0.0                       # how far the eyes are still behind a step up (-) or down (+)
 var _sens := 0.0022
 var _wave_cd := 0.0
-var _hint_t := 0.0
 var slip_t := -1.0                     # >= 0 while we lie in the mud after slipping (seconds into it)
 var _slip_cd := 0.0
 var _slip_v := Vector3.ZERO
@@ -109,7 +110,8 @@ func setup(w: World, f: SnailField) -> void:
 	camera.add_child(lamp)
 	# The snail held up to your face gets a softer light of its own: the headlamp a hand's breadth
 	# away would bleach the shell white and wash out its bands.
-	lamp.light_cull_mask = 0xFFFFF & ~FpView.HELD_LAYER
+	# so near, the full beam would burn our own arms out white: they have a gentler light of their own
+	lamp.light_cull_mask = 0xFFFFF & ~(FpView.HELD_LAYER | FpView.LAYER)
 	_insp_lamp = SpotLight3D.new()
 	_insp_lamp.position = lamp.position
 	_insp_lamp.rotation.x = -0.52
@@ -126,9 +128,9 @@ func setup(w: World, f: SnailField) -> void:
 	_spill.rotation = Vector3(-0.55, 0.0, 0.0)
 	_spill.light_color = lamp.light_color
 	_spill.spot_angle = 68.0
-	_spill.spot_angle_attenuation = 0.5
+	_spill.spot_angle_attenuation = 1.1
 	_spill.spot_range = 1.6
-	_spill.spot_attenuation = 0.6
+	_spill.spot_attenuation = 0.15         # nearly as bright on the elbow as on the fingertips
 	_spill.light_cull_mask = FpView.LAYER
 	_spill.light_specular = 0.6
 	_spill.light_energy = 0.0
@@ -144,7 +146,19 @@ func setup(w: World, f: SnailField) -> void:
 	Game.graphics_changed.connect(_gfx)
 	_gfx()
 
+## Out of the world while a menu covers it: the title screen, the team's panel and the wardrobe are seen
+## from outside, and nobody may come across our hands or bump into us there. spawn_at() brings us back.
+func park() -> void:
+	enabled = false
+	end_inspect()
+	velocity = Vector3.ZERO
+	position = Vector3(0, -50, 0)
+	visible = false
+	set_process(false)
+
 func spawn_at(p: Vector3, facing: float) -> void:
+	visible = true
+	set_process(true)
 	loft = ""
 	_loft_doors()
 	position = Vector3(p.x, world.floor_y(p.x, p.z), p.z)
@@ -171,7 +185,6 @@ func climb(id: String) -> void:
 		position = at * Vector3(0.0, 0.0, (l.half as Vector2).y)
 		yaw = float(l.yaw)
 		pitch = -0.05
-	reset_physics_interpolation()
 
 ## Down there one can only go up, and up here only down.
 func _loft_doors() -> void:
@@ -213,6 +226,7 @@ func set_lamp(on: bool) -> void:
 	lamp.spot_angle = l[1]
 	lamp.spot_range = l[2]
 
+## Something sits in our hand (only the golden snail does; the others go straight into the bucket).
 func inspecting() -> bool:
 	return held_id != 0
 
@@ -249,6 +263,7 @@ func _process(dt: float) -> void:
 		pitch = clampf(pitch - look.y * dt * 2.0 * float(Game.settings.sens) * (-1.0 if Game.settings.invert_y else 1.0), -1.4, 1.3)
 		_actions()
 	rotation.y = yaw
+	_walk(dt)
 	# eye height: crouching, a soft bob while walking
 	_eye = move_toward(_eye, (EYE_CROUCH if crouching else EYE) - 0.05 * deep, dt * 2.2)
 	_bob += dt * moving * (11.0 if sprinting else 8.0) * (0.7 if crouching else 1.0)
@@ -333,10 +348,12 @@ func _actions() -> void:
 		elif Input.is_action_just_pressed("water"):
 			said.emit("tend", "water")
 	if inspecting():
-		if carrying():
-			_carry_actions()
-		elif Input.is_action_just_pressed("interact"):
-			_keep()
+		_carry_actions()
+		return
+	_again -= get_process_delta_time()
+	if _again > 0.0 and candidate and not view.busy() and pending_pick == 0:
+		_again = 0.0
+		_pick(candidate)
 		return
 	if Input.is_action_just_pressed("interact") and not view.garden.busy():
 		if _can_grab() != 0 and pending_pick == 0:
@@ -377,20 +394,46 @@ func _actions() -> void:
 		if candidate and bucket_lost:
 			said.emit("no_bucket", null)
 			return
-		if candidate and pending_pick == 0:
-			if is_full() and not Snail.is_rare(candidate.species):
-				said.emit("note_full", null)
-				return
-			pending_pick = candidate.id
-			_pending_t = 1.5
-			rig.play("pick", 0.1)
-			if Gear.sweeps():
-				view.sweep(candidate.global_position, _within_sweep(candidate))
-				Game.play("slide", -7.0, 0.7)
-				said.emit("rake", candidate.id)
+		if candidate:
+			if view.busy() or pending_pick != 0:
+				_again = 0.45
 			else:
-				view.reach(candidate.global_position)
-				said.emit("pick", candidate.id)
+				_pick(candidate)
+
+## One press and the snail is on its way into the bucket. The host only says afterwards whether somebody
+## else was quicker (pick_failed).
+func _pick(c: Snail) -> void:
+	if not Snail.is_rare(c.species) and not _fits(c):
+		said.emit("note_full", null)
+		return
+	pending_pick = c.id
+	_pending_t = 1.5
+	paper.open(false)
+	rig.play("pick", 0.1)
+	if Gear.sweeps():
+		view.sweep(c.global_position, _within_sweep(c))
+		Game.play("slide", -7.0, 0.7)
+		said.emit("rake", c.id)
+	else:
+		view.pick(c)
+		said.emit("pick", c.id)
+
+func _fits(c: Snail) -> bool:
+	return bucket_kg + c.weight() / 1000.0 <= capacity() + 0.001
+
+## The host has given us these: [[millimetres, species], ...]. They count when they have dropped in.
+func got(list: Array) -> void:
+	pending_pick = 0
+	_got.append_array(list)
+	if not view.busy():
+		landed()
+
+## Something has dropped into the bucket (fp_view.gd).
+func landed() -> void:
+	if not _got.is_empty():
+		var list := _got
+		_got = []
+		said.emit("in", list)
 
 ## With the golden snail in the hand: up onto the podium, into Dezső's suitcase (that takes holding the
 ## key, long enough to think about it, or for the others to come running), or down into the grass.
@@ -454,9 +497,9 @@ func _within_sweep(c: Snail) -> Array:
 
 # --- moving ----------------------------------------------------------------------------------
 
-func _physics_process(dt: float) -> void:
-	if world == null:
-		return
+## Every drawn frame, not every physics tick: a fast screen shows more of the first than there are of the
+## second, and walking would come out in little jerks.
+func _walk(dt: float) -> void:
 	var input := Vector2.ZERO
 	# a snail in the palm does not stop you: walk on while it goes into the bucket
 	if enabled and slip_t < 0.0:
@@ -595,8 +638,6 @@ func _update_look() -> void:
 			prompt = Game.t("fest_sell") % Game.fmt_money(Village.OFFER)
 		else:
 			prompt = Game.t("fest_down")
-	elif inspecting():
-		prompt = Game.t("inspect_keys")
 	elif _can_grab() != 0:
 		prompt = Game.t("fest_grab") % Net.player_name(fest.by)
 	elif near_van and bucket_lost:
@@ -608,7 +649,7 @@ func _update_look() -> void:
 	elif bucket_lost and (candidate or lost_at == Vector3.INF):
 		prompt = Game.t("prompt_lost")
 	elif candidate:
-		prompt = Game.t("prompt_full") if is_full() else Game.t(String(Gear.tool().get("prompt", "prompt_pick")))
+		prompt = Game.t("prompt_full") if is_full() and not Snail.is_rare(candidate.species) else Game.t(String(Gear.tool().get("prompt", "prompt_pick")))
 	elif not use_target.is_empty():
 		prompt = Game.t(String(use_target.prompt))
 		if use_target.has("arg"):
@@ -658,21 +699,17 @@ func _update_fill() -> void:
 	if view:
 		view.set_fill(clampf(bucket_kg / capacity(), 0.0, 1.0), bucket.size())
 
-## A picked snail stays in the hand for a moment, then it goes into the container.
+## The golden snail in our hand, or on its way down into the grass.
 func _hold(dt: float) -> void:
 	if not inspecting():
 		return
 	_insp_t += dt
-	if carrying():
-		if _put_t >= 0.0:
-			_put_t += dt
-			if _put_t >= FpCarry.DOWN:
-				_let_it_down()
-		return
-	if _insp_t >= Gear.hold_t():
-		_keep()
+	if _put_t >= 0.0:
+		_put_t += dt
+		if _put_t >= FpCarry.DOWN:
+			_let_it_down()
 
-## The host gave us the snail: hold it up close.
+## The host gave us the golden snail: hold it up close.
 func begin_inspect(d: Dictionary) -> void:
 	held_id = int(d.id)
 	held = d
@@ -687,36 +724,16 @@ func begin_inspect(d: Dictionary) -> void:
 ## The host said no: someone else was quicker.
 func pick_failed() -> void:
 	pending_pick = 0
-	view.sweep_failed(field)
+	view.failed(field)
+	view.carry.give_up()
 
-func end_inspect(to_cont := false) -> void:
+func end_inspect() -> void:
 	held_id = 0
 	held = {}
 	deal = 0.0
 	_put_t = -1.0
-	view.let_go(to_cont and not bucket_lost)
+	view.let_go()
 	rig.play("idle", 0.25)
-
-func _keep() -> void:
-	if not inspecting():
-		return
-	var w := Snail.weight_g(float(held.mm), int(held.sp)) / 1000.0
-	if not Snail.is_rare(int(held.sp)) and bucket_kg + w > capacity() + 0.001:
-		# it does not fit any more: back on the ground it goes
-		said.emit("note_full", null)
-		_put_back()
-		return
-	var id := held_id
-	end_inspect(true)
-	said.emit("keep", id)
-
-func _put_back() -> void:
-	var fwd := Vector3(-sin(yaw), 0, -cos(yaw))
-	var p := position + fwd * 0.55
-	p.y = world.ground_y(p.x, p.z)
-	said.emit("drop", {"id": held_id, "pos": p, "yaw": randf() * TAU})
-	Game.play("slide", -8.0, 1.2)
-	end_inspect()
 
 func _update_rig() -> void:
 	if inspecting():

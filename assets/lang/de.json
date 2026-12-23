@@ -553,7 +553,7 @@
 "tut_move": "Geh ein paar Schritte: [{move}]. Umsehen kannst du dich mit der Maus.",
 "tut_lamp": "Schalte die Stirnlampe ein: [{lamp}]. Im Dunkeln entdeckst du so die Schnecken.",
 "tut_find": "Such eine Schnecke! Der gelbe Kreis zeigt die nächste. Geh hin und schau sie an.",
-"tut_pick": "Da ist sie! Heb sie auf: [{interact}].",
+"tut_pick": "Da ist sie! Heb sie auf: [{interact}]. Sie kommt gleich in den Eimer.",
 "tut_keep": "Gut angesehen? Ab in den Eimer: [{interact}]. Du kannst dabei ruhig weitergehen.",
 "tut_more": "Sammle noch mehr! Wo viele Schnecken sind, tritt vorsichtig auf: Halte [{crouch}], dann zertrittst du keine.",
 "tut_sell": "Bring den Eimer zum Wagen des Aufkäufers (das Waagen-Zeichen zeigt den Weg) und gib ihn ab: [{interact}].",
@@ -843,5 +843,13 @@
 "aw_fest1": "Na also",
 "aw_fest1_d": "Bringt die Goldene Schnecke auf die Bühne.",
 "aw_sold1": "Alles hat seinen Preis",
-"aw_sold1_d": "Verkauft die Goldene Schnecke an Dezső."
+"aw_sold1_d": "Verkauft die Goldene Schnecke an Dezső.",
+"hk_walk": "gehen",
+"hk_run": "rennen",
+"hk_use": "benutzen",
+"hk_team": "Team",
+"hk_buy": "Kaufen",
+"your_cart": "Dein Wagen",
+"hk_back": "zurück",
+"hk_look": "zu Hause umsehen"
 }

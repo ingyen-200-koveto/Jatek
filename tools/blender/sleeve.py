@@ -1,5 +1,6 @@
 # The sleeves of the first-person arms. A tube of cloth sits round a forearm and is pushed towards
-# the wrist with a slight twist; a small position-based cloth solver finds the folds.
+# the wrist; a small position-based cloth solver finds the folds (they lean both ways: with one lean, or with
+# much of a twist, they join up into a screw).
 #
 #   python3 tools/blender/sleeve.py coat|knit|arm OUT.npz
 #
@@ -93,12 +94,12 @@ def cloth(kind):
     coat = kind == "coat"
     rows, cols = (112, 84) if coat else (100, 80)
     z0, z1 = (0.036, 0.50) if coat else (0.030, 0.50)
-    push = 0.092 if coat else 0.056
-    tw = math.radians(34 if coat else 16)
+    push = 0.066 if coat else 0.056
+    tw = math.radians(6 if coat else 9)
     k = np.linspace(0, 1, rows + 1)[:, None]
     a = (np.arange(cols) / cols * 2 * math.pi)[None, :]
     if coat:
-        rx, ry = 0.0475 + 0.016 * k, 0.0405 + 0.021 * k
+        rx, ry = 0.0465 + 0.010 * k, 0.0400 + 0.014 * k
     else:
         q = np.minimum(1.0, k * 2.2)
         rx, ry = 0.0405 + 0.020 * q, 0.0335 + 0.024 * q
@@ -130,7 +131,7 @@ def cloth(kind):
     co, si = np.cos(tw * kk), np.sin(tw * kk)
     bump = np.ones_like(w0)
     for _ in range(26):
-        m, f = rng.integers(0, 4), rng.uniform(26, 70)
+        m, f = rng.integers(-3, 4), rng.uniform(22, 60)
         bump += rng.uniform(0.012, 0.03) * np.sin(a * m + k * f + rng.uniform(0, 6.3)) * np.sin(math.pi * np.clip(k, 0, 1)) ** 0.5
     x, y, z = G[..., 0] * bump, G[..., 1] * bump, G[..., 2]
     c.x = np.stack([x * co - y * si, x * si + y * co, z - push * kk], axis=-1)

@@ -132,7 +132,7 @@ func _lay() -> void:
 	hand.visible = true
 	hand.transform = x
 	hand.pose("palm" if _t < LAY_DOWN else "reach")
-	hand.aim(v.cam.global_transform * FpView.ELBOW_R.lerp(FpView.REACH_ELBOW, FpView._ease((_t - 0.40) / 0.3)))
+	hand.aim(v.cam.global_transform * FpView._elbow_at(x.origin))
 	if _leaf:
 		_leaf.visible = _t > 0.08
 		if _t < LAY_DOWN:

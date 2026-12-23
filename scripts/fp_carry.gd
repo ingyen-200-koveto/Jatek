@@ -95,6 +95,11 @@ func put(at: Vector3) -> void:
 		_aim = at
 		_begin("down")
 
+## The hand comes back empty: it was not ours to take.
+func give_up() -> void:
+	if act == "reach" and not _got:
+		_begin("back")
+
 ## It is not ours any more.
 func let_go() -> void:
 	_drop()
@@ -121,12 +126,10 @@ func update(dt: float, off: Vector3) -> void:
 	_age += dt
 	var hand := v.hand
 	var x := hand.transform
-	var elbow := FpView.ELBOW_R
 	match act:
 		"reach":
-			var to := v._reach_hand(v._sight(_aim, 0.66))
+			var to := FpView._arm_to(v._sight(_aim, 0.66), 0.10)
 			x = _from.interpolate_with(to, FpView._ease(_t / REACH))
-			elbow = FpView.REACH_ELBOW
 			hand.pose("reach" if _t < REACH * 0.6 else "pinch")
 			if _got and _t >= REACH:
 				_close()
@@ -136,8 +139,7 @@ func update(dt: float, off: Vector3) -> void:
 				_begin("back")
 		"lift":
 			var k := FpView._ease(_t / LIFT)
-			x = _from.interpolate_with(v._palm_up(), k)
-			elbow = FpView.REACH_ELBOW.lerp(FpView.ELBOW_R, k)
+			x = _from.interpolate_with(v._palm_up(_age), k)
 			hand.pose("palm", false, "pinch", 1.0 - k)
 			if _t >= LIFT + SHOW:
 				_begin("carry")
@@ -150,7 +152,6 @@ func update(dt: float, off: Vector3) -> void:
 			var k := FpView._ease(_t / DOWN)
 			var ground := v._sight(_aim + Vector3(0, 0.05, 0), 0.66)
 			x = _from.interpolate_with(FpView._hand_at(Vector3(-0.22, -0.30, -0.93), Vector3(0.35, -0.80, 0.30), ground, FpView.SNAIL_AT), k)
-			elbow = FpView.ELBOW_R.lerp(FpView.REACH_ELBOW, k)
 			hand.pose("palm")
 		"back":
 			x = _from.interpolate_with(v._hip(), FpView._ease(_t / BACK))
@@ -160,7 +161,7 @@ func update(dt: float, off: Vector3) -> void:
 				return
 	hand.visible = true
 	hand.transform = x
-	hand.aim(v.cam.global_transform * elbow)
+	hand.aim(v.cam.global_transform * FpView._elbow_at(x.origin))
 	_place(dt)
 
 func _close() -> void:
