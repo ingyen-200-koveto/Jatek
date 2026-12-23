@@ -688,4 +688,31 @@ def felirat():
     return [build("felirat", g, 60.0, recalc=False)]
 
 
-ALL = [ajto, csapo, parkany, alvaz, teto, kakas, lepcso, felirat]
+def falilampa():
+    """The lamp over the front window, so that the name can be read at night: a rose, a swan's neck with a
+    snail's curl in it, a red enamel shade. Its bulb hangs at (-2.815, 1.988, 0)."""
+    g = Geo().mat("black")
+    blk = lambda p: mul(S(0.085, 0.085, 0.080), 0.85 + 0.4 * fbm(p, 9, 3))
+    foot, out = vb.FRONT.at(0, 2.045, 0.0), vb.FRONT.out(0, 2.045)
+    turned(g, foot - out * 0.002, foot + out * 0.022, [(0, 0.046), (0.35, 0.046), (0.55, 0.038), (0.8, 0.018), (1.0, 0.013)], 20, lambda t, k, p: blk(p))
+    up = unit(np.cross(out, (0, 0, 1)))
+    for a in (0.6, 2.7, 4.8):
+        screw(g, foot + out * 0.0068 + (math.cos(a) * up + math.sin(a) * np.array([0, 0, 1])) * 0.034, out, 0.0050, S(0.42, 0.40, 0.35))
+    c = foot + out * 0.020
+    neck = spline([c, c + out * 0.050, (-2.590, 2.128, 0), (-2.690, 2.166, 0), (-2.780, 2.142, 0), (-2.815, 2.090, 0), (-2.815, 2.052, 0)], 26)
+    tube(g, neck, 0.0088, 9, lambda i, j, p: blk(p), caps="flat")
+    curl = [(-2.640 - math.cos(u) * r, 2.093 + math.sin(u) * r, 0) for u, r in ((2.0 - i / 30 * TAU * 1.35, 0.052 * (1 - i / 38)) for i in range(31))]
+    tube(g, curl, 0.0045, 6, lambda i, j, p: blk(p), caps="flat")
+    x, red = -2.815, S(0.56, 0.105, 0.060)
+    prof = [(0.012, 2.062), (0.026, 2.058), (0.030, 2.040), (0.036, 2.026), (0.066, 2.010), (0.104, 1.984), (0.116, 1.966), (0.1175, 1.960)]
+    lathe(g.mat("glaze"), prof, 28, lambda t, k, p: worn(mul(red, 0.94 + 0.14 * fbm(p, 6, 6)), 0.60 if k == 7 else 0.08 + 0.30 * max(0.0, fbm(p, 14, 7))), (x, 0, 0), close=False)
+    s0 = len(g.f)
+    lathe(g, [(0.1168, 1.961), (0.1020, 1.980), (0.0640, 2.004), (0.0300, 2.018), (0.0, 2.019)], 28, S(0.88, 0.87, 0.81), (x, 0, 0), close=False)
+    g.turn(s0, lambda q: (-(q[0] - x), -0.10, -q[2]))
+    lathe(g.mat("black"), [(0.0, 2.020), (0.016, 2.018), (0.016, 2.002), (0.0, 2.000)], 12, S(0.07, 0.07, 0.07), (x, 0, 0), close=False)
+    b = Geo().mat("izzo")
+    lathe(b, [(0.0, 1.953), (0.014, 1.957), (0.022, 1.969), (0.023, 1.981), (0.016, 1.994), (0.010, 2.003)], 14, (1, 1, 1), (x, 0, 0), close=False)
+    return [build("falilampa", g, 40.0), build("falilampa_izzo", b, 60.0)]
+
+
+ALL = [ajto, csapo, parkany, alvaz, teto, kakas, lepcso, felirat, falilampa]

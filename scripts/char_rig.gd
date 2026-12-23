@@ -385,6 +385,7 @@ func set_look(l: Dictionary) -> void:
 							mi.position.z = 0.318 - float(BACK_AT.get(top, 0.34))
 					"sal":
 						show = look.acc == "sal" and val == scarf
+						mi.position.z = 0.009 if top == "kabat2" else 0.0        # out over the storm coat's cape
 					"hev", "csat":
 						show = pack and top == val
 		mi.visible = show

@@ -1459,8 +1459,9 @@ def sal(thick):
                 q = (k + 1) % K
                 g.face((rows[i][k], rows[j][k], rows[j][q], rows[i][q]), [(i * 0.0118, k * 0.0055), (i * 0.0118 + 0.0118, k * 0.0055), (i * 0.0118 + 0.0118, k * 0.0055 + 0.0055), (i * 0.0118, k * 0.0055 + 0.0055)])
     g.mark(skirt)
-    # the ends come out from under it; what they lie on is the top (thin) or the coat (thick)
-    lie = 0.0250 if thick else 0.0215
+    # the ends come out from under it and hang clear of what is under them: the shirt (thin), or the
+    # thickest of the coats and vests with its flap, strips and strings (thick)
+    lie = 0.0335 if thick else 0.0215
     for a0, a1, y1, o2, sd in ((0.50, 0.42, 0.592, 0.0, 0.0), (0.33, 0.20, 0.648, 0.0085, 2.0)):
         rows = []
         n = 30

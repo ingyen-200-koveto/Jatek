@@ -63,6 +63,7 @@ var _team_box: PanelContainer
 var _mic: HudIcon
 var _gold: PanelContainer
 var _marks := {}
+var _mark_off := {}               # how far each has moved out of another one's way
 
 var _deal_box: Control
 var _deal_bar: ProgressBar
@@ -764,7 +765,35 @@ func _place_mark(id: String, p: Vector3, text: String) -> void:
 		sp = Vector2(vp.x * (0.85 if (p - cam.global_position).dot(cam.global_basis.x) > 0.0 else 0.15), vp.y)
 	else:
 		sp = cam.unproject_position(p)
-	m.position = (sp * k - m.size * 0.5).clamp(Vector2(24, 128), size - m.size - Vector2(24, 26 + SLOT + 26))
+	var at := (sp * k - m.size * 0.5).clamp(Vector2(24, 128), size - m.size - Vector2(24, 26 + SLOT + 26))
+	m.set_meta("at", at)
+	m.position = at + Vector2(0, float(_mark_off.get(id, 0.0)))
+
+## Two things in the same direction: their signs stand over one another, never on top of each other.
+func _spread_marks(dt: float) -> void:
+	var taken: Array[Rect2] = []
+	for id: String in ["gold", "stage", "bucket", "cart", "van"]:
+		var m: PanelContainer = _marks[id]
+		if not m.visible or not m.has_meta("at"):
+			_mark_off[id] = 0.0
+			continue
+		var at: Vector2 = m.get_meta("at")
+		var r := Rect2(at, m.size)
+		for way: float in [-1.0, 1.0]:
+			r.position = at
+			for i in 5:
+				var hit := false
+				for t in taken:
+					if r.intersects(t.grow(3.0)):
+						r.position.y = t.position.y - r.size.y - 5.0 if way < 0.0 else t.end.y + 5.0
+						hit = true
+				if not hit:
+					break
+			if r.position.y >= 128.0:
+				break
+		taken.append(r)
+		_mark_off[id] = lerpf(float(_mark_off.get(id, 0.0)), r.position.y - at.y, 1.0 - exp(-dt * 16.0))
+		m.position = at + Vector2(0, float(_mark_off[id]))
 
 func _step_marks(p: Player) -> void:
 	var me := p.global_position
@@ -816,3 +845,4 @@ func _process(dt: float) -> void:
 	if not visible:
 		return
 	_step_ticks(dt)
+	_spread_marks(dt)

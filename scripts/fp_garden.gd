@@ -9,9 +9,11 @@ const POUR := 3.55
 const POUR_FROM := 0.86                # when the water starts, and stops
 const POUR_TO := 2.95
 const CAN_K := 0.72                    # drawn as much smaller as the bucket in the other hand
-const CAN_BASE := Vector3(0.25, -0.29, -0.47)
-const TILT := 0.82                     # how far the can is tipped
-const TURN := 0.46                     # its spout points across, to where we are looking
+const FIST := Vector3(0.285, -0.300, -0.400)    # the fist round its handle (camera space)
+const TILT := 0.80                     # how far the can is tipped
+const TURN := 0.50                     # its spout points across, to where we are looking
+const GRIP := Vector3(0.0, -0.132, 0.166)       # where the hoop is held, behind the can (can space) ...
+const GRIP_WAY := Vector3(0.0, -0.955, -0.297)  # ... and which way it runs there: down, to the little finger
 const ROSE := Vector3(0.0, 0.0194, -0.3150)      # where the water comes out, can space
 const ROSE_DIR := Vector3(0.0, 0.8, -0.6)
 
@@ -164,14 +166,16 @@ func _pour(off: Vector3) -> void:
 	var yb := Basis(Vector3.UP, p.yaw)
 	var eye := v.cam.global_position
 	var sway := Vector3(0.022 * sin(_t * 3.4), 0.006 * sin(_t * 5.1), 0.02 * cos(_t * 2.7)) * tip
-	var base := CAN_BASE + Vector3(0.04, -0.62, 0.10) * (1.0 - up) + Vector3(-0.05, 0.055, -0.04) * tip + sway
+	var base := FIST + Vector3(0.05, -0.62, 0.08) * (1.0 - up) + Vector3(-0.015, 0.085, -0.02) * tip + sway
 	var g := eye + yb * (Basis(Vector3.RIGHT, p.pitch * 0.55) * base + off)
-	g.y = maxf(g.y, p.global_position.y + 0.24 * CAN_K)
+	g.y = maxf(g.y, p.global_position.y + 0.14 * CAN_K)
 	var b := yb * Basis(Vector3.UP, TURN + 0.12 * sin(_t * 1.9) * tip) * Basis(Vector3.RIGHT, -TILT * tip + 0.03 * sin(_t * 4.0) * tip)
 	_can.visible = up > 0.01
 	_hand.visible = up > 0.01
-	_can.global_transform = Transform3D(b.scaled(Vector3.ONE * CAN_K), g)
-	_hand.hold(g, -b.z, eye + yb * (Basis(Vector3.RIGHT, p.pitch * 0.35) * FpView.ELBOW_R + off * 0.5), "wood")
+	_can.global_transform = Transform3D(b.scaled(Vector3.ONE * CAN_K), g - b * GRIP * CAN_K)
+	# the arm comes from behind the can; the elbow goes up as it is tipped
+	var elbow := FpView.ELBOW_R + Vector3(0.10, 0.26, 0.02) * tip
+	_hand.hold(g, b * GRIP_WAY, eye + yb * (Basis(Vector3.RIGHT, p.pitch * 0.35) * elbow + off * 0.5), "wood")
 	_drops.emitting = _t > POUR_FROM and _t < POUR_TO
 	if _t >= POUR_FROM and not _told:
 		_told = true

@@ -56,7 +56,7 @@ def locsolo():
     lid = [(math.cos(a) * 0.091, 0.157, math.sin(a) * 0.091) for a in np.linspace(-math.pi / 2, math.pi / 2, 17)]
     g.mat("painted_steel")
     for f in (1, -1):
-        dy = 0.0006 * f
+        dy = 0.0016 * f
         c = [g.vert((p[0], p[1] + dy, p[2]), coat(0, 0, p)) for p in lid]
         m = [g.vert((p[0] * 0.55, 0.171 + dy, p[2] * 0.90), coat(0, 0, p)) for p in lid]
         b = [g.vert((0.0, 0.173 - 0.008 * abs(p[2]) / 0.09 + dy, p[2] * 0.96), coat(0, 0, p)) for p in lid]
@@ -78,13 +78,18 @@ def locsolo():
             rod(g, face + u * r * math.cos(a) + v * r * math.sin(a) - d * 0.001, face + u * r * math.cos(a) + v * r * math.sin(a) + d * 0.0006 - d * 0.0035 * (r / 0.03) ** 2, 0.0016, 0.0016, 6, S(0.03, 0.03, 0.03), 0.0002)
     g.mat("steel")
     tube(g, [(0.098, 0.148, 0), (0.166, 0.156, 0), (0.216, 0.150, 0)], 0.0034, 7, zinc)
-    H = spline([(0.074, 0.156, 0), (0.066, 0.216, 0), (0.0, 0.250, 0), (-0.074, 0.230, 0), (-0.128, 0.168, 0), (-0.136, 0.100, 0), (-0.100, 0.046, 0)], 40)
+    # one hoop from the front of the rim over the top and well out behind, so that a fist has room there
+    H = np.array(spline([(0.074, 0.156, 0), (0.064, 0.214, 0), (0.0, 0.250, 0), (-0.080, 0.246, 0), (-0.146, 0.206, 0), (-0.170, 0.142, 0), (-0.152, 0.082, 0), (-0.091, 0.040, 0)], 56))
     tube(g, H, 0.0068, 10, lambda i, j, p: z(j, 0, p), ry=0.0052, up=(0, 0, 1))
-    g.mat("cane")                           # wound where the hand goes
-    for i in range(16):
-        t = -0.036 + 0.0046 * i
-        y = np.interp(t, sorted(q[0] for q in H[:26]), [q[1] for q in sorted(H[:26], key=lambda q: q[0])])
-        tube(g, [(t, y + 0.0092 * math.cos(a), 0.0082 * math.sin(a)) for a in np.linspace(0, TAU, 12, endpoint=False)], 0.0024, 5, mul(S(0.70, 0.52, 0.30), 0.85 + 0.03 * (i % 5)), closed=True)
+    g.mat("cane")                           # wound where the hand goes when it pours (FpGarden.GRIP)
+    way = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(H, axis=0), axis=1))])
+    mid = way[int(np.argmin(np.linalg.norm(H - np.array([-0.166, 0.118, 0]), axis=1)))]
+    for i in range(19):
+        w = mid + (i - 9) * 0.0046
+        c = np.array([np.interp(w, way, H[:, k]) for k in range(3)])
+        e = np.array([np.interp(w + 0.002, way, H[:, k]) for k in range(3)])
+        out = unit(np.cross(unit(e - c), (0, 0, 1)))
+        tube(g, [c + out * 0.0092 * math.cos(a) + np.array([0, 0, 0.0082 * math.sin(a)]) for a in np.linspace(0, TAU, 12, endpoint=False)], 0.0024, 5, mul(S(0.70, 0.52, 0.30), 0.85 + 0.03 * (i % 5)), closed=True)
     g.move(rot((0, 1, 0), math.pi / 2), (0, -0.250, 0))
     return [build("locsolo", g)]
 

@@ -16,6 +16,7 @@ var ui: UI
 var menu_cam: Camera3D
 var lineup: Array = []
 var remotes := {}
+var _gone_at := {}                 # peer -> where they stood when they left us
 var night := {}
 var t := 0.0
 var length := 300.0
@@ -1587,6 +1588,7 @@ func _show_end(d: Dictionary) -> void:
 func _sync_remotes() -> void:
 	for id in remotes.keys():
 		if not Net.players.has(id) or id == Net.me():
+			_gone_at[id] = (remotes[id] as Node3D).global_position
 			(remotes[id] as Node).queue_free()
 			remotes.erase(id)
 	for id in Net.players:
@@ -1608,6 +1610,7 @@ func _clear_remotes() -> void:
 	for rp in remotes.values():
 		(rp as Node).queue_free()
 	remotes.clear()
+	_gone_at.clear()
 	_sync_cart()
 
 func _on_gear_changed() -> void:
@@ -1701,6 +1704,8 @@ func _picker_pos(id: int) -> Vector3:
 		return player.global_position
 	if remotes.has(id):
 		return (remotes[id] as Node3D).global_position
+	if _gone_at.has(id):
+		return _gone_at[id]
 	return deer.global_position if deer else world.spawn
 
 func _near_van(p: Vector3) -> bool:
@@ -1854,6 +1859,8 @@ func _deer_grabbed(who: int, n: int) -> void:
 
 ## The deer let go: the bucket lies on its side out in the field, where its owner can pick it up.
 func _deer_dropped(who: int, p: Vector3) -> void:
+	if not Net.players.has(who):
+		return                                   # they have gone home without it
 	p.y = world.ground_y(p.x, p.z)
 	if _dropped.has(who):
 		(_dropped[who] as Node).queue_free()
@@ -2427,6 +2434,10 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 			if remotes.has(from):
 				(remotes[from] as Node).queue_free()
 				remotes.erase(from)
+			if _dropped.has(from):
+				# nobody is coming for this one any more
+				(_dropped[from] as Node).queue_free()
+				_dropped.erase(from)
 			if host:
 				buckets.erase(from)
 				_lost.erase(from)

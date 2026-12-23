@@ -286,6 +286,8 @@ MENTÉS
 A játék magától ment minden éjszaka végén (a 0.9-es és 0.10-es mentés is jó):
  %APPDATA%\Godot\app_userdata\Csigaszedő\save.json
 A díjak és a beállítások ugyanitt vannak (awards.json, settings.json).
+Az előző mentés is megmarad mellette (save.json.bak): ha áramszünet vagy
+összeomlás miatt elromlana az új, a játék magától azt tölti be.
 
 ÉG ÉS GRAFIKA
 -------------

@@ -92,7 +92,7 @@ const BARLANG := "res://assets/props/barlang.glb"  # the cave behind the cellar 
 const KIS := "res://assets/props/aprosag.glb"      # what goes along for one night, and the kettle at home (aprosag.py)
 const STORED := ["pince_krumpli", "pince_zsak1", "pince_zsak2", "pince_polc", "pince_polc_uveg", "pince_szarny_b", "pince_szarny_j"]      # dry in the damp cellar
 const OUT_THERE := ["feszer_kint", "cegtabla", "ladak", "farakas", "tonk", "talicska",     # parts of these two the rain gets to
-	"haz", "ajto", "csapo", "csipke", "alvaz", "parkany", "teto", "kakas_allo", "kakas", "lepcso", "labtorlo", "felirat",
+	"haz", "ajto", "csapo", "csipke", "alvaz", "parkany", "teto", "kakas_allo", "kakas", "lepcso", "labtorlo", "felirat", "falilampa",
 	"agyas", "salata_a", "salata_b", "salata_c", "hordo", "hordo_cso", "komposzt", "uveghaz", "uveghaz_ajto", "telek",
 	"terkep_allvany", "kapufelfa", "kapu", "karo", "postalada", "pad_dio", "lampaoszlop", "cserep", "muskatli_a", "muskatli_b", "kocsi_alvaz", "kocsi_teto", "kocsi_csapo", "kreta", "ladak_felv", "zsak", "allvany",
 	"busz", "busz_alvaz", "busz_kepek", "busz_ajto", "busz_csapo", "busz_csipke", "busz_udvar"]

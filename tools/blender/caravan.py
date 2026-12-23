@@ -12,6 +12,7 @@ one GLB.
   alvaz        what it stands on: rails, drawbar, coupling, legs; parkany the ledge under the hatch
   teto         the roof window and the flue; kakas_allo and kakas the weathervane, the part that turns
   lepcso, labtorlo   the steps and the doormat
+  falilampa    the lamp over the front window, that lights the name; falilampa_izzo its bulb
   (what is in it: tools/blender/rooms.py)
 
 Its space is described in van_body.py; materials are named as in scripts/gear.gd.
@@ -325,7 +326,7 @@ def main():
         for fn in parts:
             if not ONLY or group in ONLY or fn.__name__ in ONLY:
                 done += fn()
-    clear = ("haz_ablak", "ajto_ablak", "teto_ablak", "izzok", "parazs", "belso_uveg", "felirat", "foto87", "korte")
+    clear = ("haz_ablak", "ajto_ablak", "teto_ablak", "izzok", "parazs", "belso_uveg", "felirat", "foto87", "korte", "falilampa_izzo")
     inner = [o for o in done if o.name in rooms.INSIDE and o.name not in clear]
     if inner:
         bake_ao(inner, 0.85, 24, 0.40, 0.18)

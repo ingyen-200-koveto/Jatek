@@ -111,11 +111,11 @@ static func read_debt(v: Variant) -> Dictionary:
 		# a save from before there was a bailiff: he starts coming from now on
 		d.next = int(Game.story.nights) + EVERY
 		return d
-	d.paid = clampi(int(v.get("paid", 0)), 0, DEBT.size())
-	d.due = bool(v.get("due", false)) and int(d.paid) < DEBT.size()
-	d.extra = maxi(0, int(v.get("extra", 0)))
-	d.next = int(v.get("next", EVERY))
-	var s := String(v.get("seized", ""))
+	d.paid = clampi(int(Game._nr(v, "paid", 0)), 0, DEBT.size())
+	d.due = str(v.get("due", false)) == "true" and int(d.paid) < DEBT.size()
+	d.extra = maxi(0, int(Game._nr(v, "extra", 0)))
+	d.next = int(Game._nr(v, "next", EVERY))
+	var s := str(v.get("seized", ""))
 	d.seized = s if bool(d.due) and Game.lv.has(s) else ""
 	return d
 
@@ -186,9 +186,9 @@ static func gold_sets_off() -> bool:
 static func read_fest(v: Variant) -> Dictionary:
 	var f := {"held": 0, "sold": 0, "last": ""}
 	if typeof(v) == TYPE_DICTIONARY:
-		f.held = maxi(0, int(v.get("held", 0)))
-		f.sold = maxi(0, int(v.get("sold", 0)))
-		var l := String(v.get("last", ""))
+		f.held = maxi(0, int(Game._nr(v, "held", 0)))
+		f.sold = maxi(0, int(Game._nr(v, "sold", 0)))
+		var l := str(v.get("last", ""))
 		f.last = l if l in ["stage", "sold"] else ""
 	return f
 
@@ -196,6 +196,6 @@ static func read_kit(v: Variant) -> Array:
 	var out: Array = []
 	if typeof(v) == TYPE_ARRAY:
 		for k in v:
-			if KIT.has(String(k)) and not out.has(String(k)):
-				out.append(String(k))
+			if KIT.has(str(k)) and not out.has(str(k)):
+				out.append(str(k))
 	return out

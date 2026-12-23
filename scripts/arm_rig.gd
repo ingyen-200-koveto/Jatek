@@ -437,19 +437,20 @@ func _water(sk: Skeleton3D, gx: Transform3D, rb: Basis, s: Vector3, out: float) 
 	var h := hands[1] as FpHand
 	h.pose("wood")
 	var tip := smoothstep(0.5, 0.95, can_t) * (1.0 - smoothstep(FpGarden.POUR_TO, FpGarden.POUR_TO + 0.35, can_t))
-	var b := rb * Basis(Vector3.UP, 0.22 + 0.16 * sin(can_t * 1.9) * tip) * Basis(Vector3.RIGHT, -FpGarden.TILT * tip)
-	var g := s + rb * Vector3(-0.03 + 0.03 * sin(can_t * 2.4) * tip, -0.235 + 0.05 * tip, -0.20 - 0.03 * tip)
-	var pole := rb * Vector3(0.7, -0.5, 0.6)
+	var b := rb * Basis(Vector3.UP, 0.30 + 0.16 * sin(can_t * 1.9) * tip) * Basis(Vector3.RIGHT, -FpGarden.TILT * tip)
+	var g := s + rb * Vector3(0.02 + 0.03 * sin(can_t * 2.4) * tip, -0.20 + 0.08 * tip, -0.20 - 0.03 * tip)
+	var way := b * FpGarden.GRIP_WAY
+	var pole := rb * Vector3(0.7, -0.5 + 0.6 * tip, 0.6)
 	var e := s + rb * Vector3(0.08, -0.2, 0.05)
 	for n in 3:
-		h.hold(g, -b.z, e, "wood")
+		h.hold(g, way, e, "wood")
 		var far := h.global_position.distance_to(s) - (_l1 + _l2 - 0.004)
 		if far > 0.0:
 			g += (s - h.global_position).normalized() * far
 		e = _elbow(s, h.global_position, pole)
-	h.hold(g, -b.z, e, "wood")
+	h.hold(g, way, e, "wood")
 	_place(sk, gx, 1, h.global_transform, out, pole)
-	can.global_transform = Transform3D(b.scaled(Vector3.ONE * 0.80), h.bar("wood")[0])
+	can.global_transform = Transform3D(b.scaled(Vector3.ONE * 0.80), (h.bar("wood")[0] as Vector3) - b * FpGarden.GRIP * 0.80)
 
 ## The snail held up sits level with its side to the picker's face.
 func _set_snail(rb: Basis, at: Vector3) -> void:

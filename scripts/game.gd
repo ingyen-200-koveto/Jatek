@@ -1657,13 +1657,13 @@ func progress_state() -> Dictionary:
 		"pages": pages.duplicate(), "fest": fest.duplicate()}
 
 func apply_progress(d: Dictionary) -> void:
-	money = int(d.get("money", money))
-	season = int(d.get("season", season))
-	night = int(d.get("night", night))
-	total_kg = float(d.get("total_kg", total_kg))
-	season_kg = float(d.get("season_kg", season_kg))
+	money = int(_nr(d, "money", money))
+	season = int(_nr(d, "season", season))
+	night = int(_nr(d, "night", night))
+	total_kg = _nr(d, "total_kg", total_kg)
+	season_kg = _nr(d, "season_kg", season_kg)
 	var old := level()
-	xp = int(d.get("xp", xp))
+	xp = int(_nr(d, "xp", xp))
 	var l = d.get("lv", {})
 	if typeof(l) == TYPE_DICTIONARY:
 		var before := lv.duplicate()
@@ -1683,9 +1683,9 @@ func _read_home(d: Dictionary) -> void:
 	if typeof(m) == TYPE_ARRAY:
 		maps = ["szel"]
 		for id in m:
-			if Maps.LIST.has(String(id)) and not maps.has(String(id)):
-				maps.append(String(id))
-	map = String(d.get("map", map))
+			if Maps.LIST.has(str(id)) and not maps.has(str(id)):
+				maps.append(str(id))
+	map = str(d.get("map", map))
 	if not maps.has(map):
 		map = "szel"
 	var g = d.get("garden", null)
@@ -1694,30 +1694,31 @@ func _read_home(d: Dictionary) -> void:
 		for k in g:
 			if garden_cost(String(k)) >= 0:
 				garden[String(k)] = true
-	lettuce = maxi(0, int(d.get("lettuce", lettuce)))
+	lettuce = maxi(0, int(_nr(d, "lettuce", lettuce)))
 	var c = d.get("collection", null)
 	if typeof(c) == TYPE_ARRAY:
 		collection = []
 		for e in c:
-			if typeof(e) == TYPE_ARRAY and e.size() >= 3 and Snail.RARE.has(int(e[0])):
+			if typeof(e) == TYPE_ARRAY and e.size() >= 3 and e.slice(0, 3).all(func(v): return v is float or v is int) and Snail.RARE.has(int(e[0])):
 				collection.append([int(e[0]), float(e[1]), float(e[2])])
-	vehicle = clampi(int(d.get("vehicle", vehicle)), 0, 1)
+	vehicle = clampi(int(_nr(d, "vehicle", vehicle)), 0, 1)
 	var vl = d.get("village", null)
 	if typeof(vl) == TYPE_ARRAY:
 		village = []
 		for e in Village.REPAIRS:
 			if vl.has(e.id):
 				village.append(e.id)
-	tanks = clampi(int(d.get("tanks", tanks)), 1, max_tanks())
-	aquarium = bool(d.get("aquarium", aquarium))
+	tanks = clampi(int(_nr(d, "tanks", tanks)), 1, max_tanks())
+	var aq = d.get("aquarium", aquarium)
+	aquarium = aq if aq is bool else aquarium
 	var pg = d.get("pages", null)
 	pages = Village.PAGES.filter(func(p): return pg.has(p)) if typeof(pg) == TYPE_ARRAY else []
 	fest = Village.read_fest(d.get("fest", null))
 	var sd = d.get("story", null)
 	if typeof(sd) == TYPE_DICTIONARY:
 		var old_ch := int(story.ch)
-		story = {"ch": clampi(int(sd.get("ch", 0)), 0, CHAPTERS.size()), "nights": maxi(0, int(sd.get("nights", 0))),
-			"goals": maxi(0, int(sd.get("goals", 0))), "best": maxf(0.0, float(sd.get("best", 0.0)))}
+		story = {"ch": clampi(int(_nr(sd, "ch", 0)), 0, CHAPTERS.size()), "nights": maxi(0, int(_nr(sd, "nights", 0))),
+			"goals": maxi(0, int(_nr(sd, "goals", 0))), "best": maxf(0.0, _nr(sd, "best", 0.0))}
 		# a save from before there was a real festival to hold: the last page is still to do
 		if int(story.ch) >= CHAPTERS.size() and int(fest.held) == 0:
 			story.ch = CHAPTERS.size() - 1
@@ -1727,35 +1728,57 @@ func _read_home(d: Dictionary) -> void:
 	var held := String(debt.seized)
 	debt = Village.read_debt(d.get("debt", null))
 	kit = Village.read_kit(d.get("kit", null))
-	paprika = maxi(0, int(d.get("paprika", paprika)))
+	paprika = maxi(0, int(_nr(d, "paprika", paprika)))
 	if held != String(debt.seized):
 		gear_changed.emit()
 
 func save_game() -> void:
 	if no_save:
 		return
-	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
-	if f:
-		var d := progress_state()
-		d["best_kg"] = best_kg
-		f.store_string(JSON.stringify(d))
+	# written beside the old one, which it replaces only when it is whole: a power cut takes no progress with it
+	var f := FileAccess.open(SAVE_PATH + ".new", FileAccess.WRITE)
+	if f == null:
+		return
+	var d := progress_state()
+	d["best_kg"] = best_kg
+	var ok := f.store_string(JSON.stringify(d))
+	f.close()
+	if not ok:
+		return
+	if FileAccess.file_exists(SAVE_PATH):
+		DirAccess.rename_absolute(SAVE_PATH, SAVE_PATH + ".bak")
+	DirAccess.rename_absolute(SAVE_PATH + ".new", SAVE_PATH)
+
+## A number out of a save or from the host, whatever else may stand there.
+static func _nr(d: Dictionary, key: String, other: float) -> float:
+	var v = d.get(key, other)
+	return float(v) if v is float or v is int else other
+
+## What is in a saved file, or nothing if it is missing or broken.
+func _saved(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return {}
+	var j := JSON.new()
+	if j.parse(FileAccess.get_file_as_string(path)) != OK or typeof(j.data) != TYPE_DICTIONARY:
+		return {}
+	return j.data
 
 func load_game() -> void:
 	if no_save:
 		return
-	if not FileAccess.file_exists(SAVE_PATH):
+	var d := _saved(SAVE_PATH)
+	if d.is_empty():
+		d = _saved(SAVE_PATH + ".bak")
+	if d.is_empty():
 		return
-	var d = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
-	if typeof(d) != TYPE_DICTIONARY:
-		return
-	money = int(d.get("money", 0))
-	season = maxi(1, int(d.get("season", 1)))
-	night = maxi(1, int(d.get("night", 1)))
-	total_kg = maxf(0.0, float(d.get("total_kg", 0.0)))
-	season_kg = maxf(0.0, float(d.get("season_kg", 0.0)))
-	best_kg = maxf(0.0, float(d.get("best_kg", 0.0)))
+	money = int(_nr(d, "money", 0))
+	season = maxi(1, int(_nr(d, "season", 1)))
+	night = maxi(1, int(_nr(d, "night", 1)))
+	total_kg = maxf(0.0, _nr(d, "total_kg", 0.0))
+	season_kg = maxf(0.0, _nr(d, "season_kg", 0.0))
+	best_kg = maxf(0.0, _nr(d, "best_kg", 0.0))
 	story.best = maxf(float(story.best), best_kg)
-	xp = maxi(0, int(d.get("xp", 0)))
+	xp = maxi(0, int(_nr(d, "xp", 0)))
 	var l = d.get("lv", {})
 	if typeof(l) == TYPE_DICTIONARY:
 		_read_lv(l, {})
@@ -1764,9 +1787,9 @@ func load_game() -> void:
 ## The levels out of a save or from the host; what is missing stays as in `was`.
 func _read_lv(l: Dictionary, was: Dictionary) -> void:
 	for k in lv.keys():
-		lv[k] = clampi(int(l.get(k, was.get(k, 0))), 0, _max_level(k))
+		lv[k] = clampi(int(_nr(l, k, was.get(k, 0))), 0, _max_level(k))
 	# in older saves the handcart was the last and dearest of the containers
-	if int(l.get("bucket", 0)) > _max_level("bucket"):
+	if _nr(l, "bucket", 0) > _max_level("bucket"):
 		lv.cart = 1
 
 func _max_level(id: String) -> int:
