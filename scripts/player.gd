@@ -805,5 +805,8 @@ func net_state() -> Array:
 ## Graphics settings for the player's own light: no headlamp shadows when shadows are off, and
 ## the far end of the view a little nearer when the view distance is turned down.
 func _gfx() -> void:
-	lamp.shadow_enabled = int(Game.settings.shadows) >= 1
+	var q := clampi(int(Game.settings.shadows), 0, 4)
+	lamp.shadow_enabled = q >= 1
+	# the finer filters also reach further: keep the edge of a shadow equally soft in all of them
+	lamp.shadow_blur = [1.4, 1.4, 1.4, 0.95, 0.7][q]
 	camera.far = lerpf(350.0, 900.0, clampf((float(Game.settings.view) - 0.6) / 0.4, 0.0, 1.0))

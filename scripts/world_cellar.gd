@@ -17,8 +17,10 @@ const ROOMS := [
 	[Rect2(3.0, -9.2, 7.6, 9.4), 1.7, 0.9, true],        # spring room, east
 	[Rect2(-0.85, -25.8, 1.7, 12.0), 1.55, 0.3, false],  # the tunnel, on into the cave
 ]
-const DOORS := [Rect2(-3.15, 1.0, 0.9, 1.6), Rect2(2.25, -6.1, 0.9, 1.6)]
+const DOORS := [Rect2(-3.15, 1.0, 0.9, 1.6), Rect2(2.25, -6.1, 0.9, 1.6)]      # dressed stone round them: pince.py
 const DOOR_TOP := 1.9
+const RIBS := [3.55, -0.15, -3.45, -7.2, -10.7]      # brick ribs under the gallery's vault
+const RIB_FOOT := 1.62
 const STAIRS := Rect2(-0.95, 13.0, 1.9, 6.5)
 const STEP_D := 0.3
 const STEP_H := 0.19
@@ -26,7 +28,7 @@ const CAVE_C := Vector2(-1.0, -28.6)
 const CAVE_R := Vector2(9.0, 6.0)
 const POOL := Vector2(3.2, -30.2)
 const POOL_Y := -0.3
-const SPRING := Vector2(7.6, -4.6)
+const SPRING := Vector2(7.2, -8.75)     # the trough under it; the water comes out of the back wall
 const LAST := Vector2(-6.1, -31.2)      # the far end of the cave, where the last of the torn pages is
 
 ## What stands in the cave and cannot be walked through (from barlang_shape.py): x, z, radius, height.
@@ -43,6 +45,7 @@ const STANDING := [
 const CHIMNEY := Vector3(-5.05, 4.95, -32.42)
 
 var _brick: ShaderMaterial
+var _laid: ShaderMaterial               # bricks laid round a curve: vaults and arches
 var _rock: ShaderMaterial
 
 func _layout() -> void:
@@ -67,7 +70,7 @@ func _layout() -> void:
 	rare = [[Snail.Species.GLASS, 0.02], [Snail.Species.ALBINO, 0.003]]
 	lineup_pos = [Vector3(-2.2, 0, 9.4), Vector3(-1.2, 0, 8.9), Vector3(-0.1, 0, 9.1), Vector3(0.9, 0, 9.7)]
 	cam_views = {"team": [Vector3(-0.6, 1.3, 12.4), Vector3(-0.8, 0.9, 9.0)]}
-	mud_spots = [[Vector2(7.0, -3.2), Vector2(1.6, 1.0), 0.3], [Vector2(-2.0, -27.5), Vector2(2.2, 1.4), 0.8]]
+	mud_spots = [[Vector2(6.4, -6.5), Vector2(1.6, 1.0), 0.3], [Vector2(-2.0, -27.5), Vector2(2.2, 1.4), 0.8]]
 
 # --- the shape of the rooms ---------------------------------------------------------------------
 
@@ -84,12 +87,17 @@ func _cave_d(p: Vector2) -> float:
 
 ## Signed distance to the nearest wall: negative inside.
 func _f(x: float, z: float) -> float:
+	var d := _rooms_d(x, z)
+	for r in DOORS:
+		d = minf(d, _rect_d(Vector2(x, z), r))
+	return d
+
+## The same as if the doorways were still walled up.
+func _rooms_d(x: float, z: float) -> float:
 	var p := Vector2(x, z)
 	var d := minf(_cave_d(p), _rect_d(p, STAIRS))
 	for r in ROOMS:
 		d = minf(d, _rect_d(p, r[0]))
-	for r in DOORS:
-		d = minf(d, _rect_d(p, r))
 	return d
 
 func walkable(x: float, z: float) -> bool:
@@ -111,19 +119,14 @@ func _stair_y(z: float) -> float:
 		return 0.0
 	return (floor((z - STAIRS.position.y - 0.4) / STEP_D) + 1.0) * STEP_H
 
-## How high the roof is over a point: barrel vaults over the rooms, flat lintels in the doorways,
-## a slope over the steps and a low, lumpy dome over the cave.
+## How high the roof is over a point: barrel vaults over the rooms, low in the doorways, a slope over
+## the steps and a low, lumpy dome over the cave.
 func ceil_h(x: float, z: float) -> float:
 	var p := Vector2(x, z)
-	# in a doorway, between two rooms: the lintel
+	# in a doorway, between two rooms
 	for r in DOORS:
-		if _rect_d(p, r) <= 0.0:
-			var in_room := false
-			for rm in ROOMS:
-				if _rect_d(p, rm[0]) < 0.0:
-					in_room = true
-			if not in_room:
-				return DOOR_TOP
+		if _rect_d(p, r) <= 0.0 and _rooms_d(x, z) > 0.02:
+			return DOOR_TOP
 	var best := -1e9
 	var near_h := 2.0
 	var near_d := 1e9
@@ -137,13 +140,6 @@ func ceil_h(x: float, z: float) -> float:
 		if d < near_d:
 			near_d = d
 			near_h = h
-	for r in DOORS:
-		var d := _rect_d(p, r)
-		if d < 0.4:
-			best = maxf(best, DOOR_TOP)
-		if d < near_d:
-			near_d = d
-			near_h = DOOR_TOP
 	var sd := _rect_d(p, STAIRS)
 	var sh := maxf(0.0, z - STAIRS.position.y - 0.4) / STEP_D * STEP_H + 2.35
 	if sd < 0.4:
@@ -169,6 +165,9 @@ func _height(x: float, z: float) -> float:
 	# a shallow runnel from the spring trough to a drain
 	var sp := Vector2(x, z) - SPRING
 	h -= 0.05 * exp(-pow(sp.y / 0.25, 2.0)) * smoothstep(0.6, 1.2, sp.x) * (1.0 - smoothstep(2.4, 2.9, sp.x))
+	# under the sills of the doorways
+	for r: Rect2 in DOORS:
+		h = lerpf(h, minf(h, -0.02), smoothstep(0.14, -0.02, _rect_d(Vector2(x, z), r.grow_individual(-0.10, 0.0, -0.10, 0.0))))
 	return h
 
 func _mix(x: float, z: float) -> Array:
@@ -198,9 +197,12 @@ func _tall_grass(_x: float, _z: float) -> float:
 func _flowers_ok(_x: float, _z: float) -> bool:
 	return false
 
-## On the steps feet stand on the treads.
+## On the steps feet stand on the treads, in a doorway on its sill.
 func floor_y(x: float, z: float) -> float:
 	var g := ground_y(x, z)
+	for r: Rect2 in DOORS:
+		if absf(x - r.get_center().x) < 0.37 and absf(z - r.get_center().y) < 0.79:
+			return maxf(g, 0.013)
 	if absf(x - STAIRS.get_center().x) < STAIRS.size.x * 0.5 and z > STAIRS.position.y and z < STAIRS.end.y:
 		return maxf(g, _stair_y(z))
 	return g
@@ -273,6 +275,9 @@ func _props() -> void:
 	_brick.shader = load("res://shaders/stone.gdshader")
 	_brick.set_shader_parameter("brick", 1.0)
 	_brick.set_shader_parameter("moss_k", 1.0)
+	_laid = _brick.duplicate()
+	_laid.set_shader_parameter("laid", 1.0)
+	_laid.set_shader_parameter("bond", 0.0)
 	# the cave: the stone the cellar was dug into
 	_rock = MeshLib.own_shader_mat("res://shaders/barlang.gdshader")
 	_rock.set_shader_parameter("ko_col", load("res://assets/textures/ko_col.png"))
@@ -280,6 +285,8 @@ func _props() -> void:
 	_block(Vector2(scale_pos.x, scale_pos.z), 2.0)
 	_block(Vector2(spawn.x, spawn.z), 1.2)
 	_shell()
+	_vaults()
+	_doorways()
 	_steps()
 	_barrels()
 	_root_cellar()
@@ -290,7 +297,7 @@ func _props() -> void:
 	_last_page()
 	_lights()
 
-## Walls (traced round the rooms), the vaulted roofs and their collision.
+## Walls, traced round the rooms, and their collision.
 func _shell() -> void:
 	var g := 0.25
 	var x0 := play.position.x - 1.0
@@ -301,7 +308,7 @@ func _shell() -> void:
 	fv.resize((nx + 1) * (nz + 1))
 	for j in nz + 1:
 		for i in nx + 1:
-			fv[j * (nx + 1) + i] = _f(x0 + i * g, z0 + j * g)
+			fv[j * (nx + 1) + i] = _rooms_d(x0 + i * g, z0 + j * g)
 	# brick, and where the rock is: its own mesh is there to be looked at, this only to be bumped into
 	var walls := [SurfaceTool.new(), SurfaceTool.new()]
 	for w in walls:
@@ -313,33 +320,42 @@ func _shell() -> void:
 			var p := [Vector2(x0 + i * g, z0 + j * g), Vector2(x0 + (i + 1) * g, z0 + j * g), Vector2(x0 + (i + 1) * g, z0 + (j + 1) * g), Vector2(x0 + i * g, z0 + (j + 1) * g)]
 			var pts: Array = []
 			for e in 4:
-				var a: float = v[e]
-				var b: float = v[(e + 1) % 4]
-				if (a < 0.0) != (b < 0.0):
-					pts.append((p[e] as Vector2).lerp(p[(e + 1) % 4], a / (a - b)))
+				if (v[e] < 0.0) != (v[(e + 1) % 4] < 0.0):
+					pts.append(_wall_on(p[e], p[(e + 1) % 4]))
 			var segs: Array = []
-			if pts.size() == 2:
-				segs.append([pts[0], pts[1]])
-			elif pts.size() == 4:
-				segs.append([pts[0], pts[1]])
-				segs.append([pts[2], pts[3]])
+			for k in range(0, pts.size() - 1, 2):
+				var c = _corner(pts[k], pts[k + 1], p[0], g)
+				if c is Vector2:
+					segs.append_array([[pts[k], c], [c, pts[k + 1]]])
+				else:
+					segs.append([pts[k], pts[k + 1]])
+			var pieces: Array = []
 			for s in segs:
+				if (s[0] as Vector2).distance_to(s[1]) > 0.0005:
+					pieces.append_array(_past_doors(s[0], s[1]))
+			for s in pieces:
 				var a2: Vector2 = s[0]
 				var b2: Vector2 = s[1]
 				var m := (a2 + b2) * 0.5
 				var nrm := _wall_n(m)
 				var rock := _is_rock(m)
 				var st: SurfaceTool = walls[1 if rock else 0]
-				var col := Color(0.62, 0.4, 0.3)
+				var col := Color(0.50, 0.285, 0.195)
 				# green slime where water seeps: by the spring and in the cave
 				var wet := smoothstep(4.5, 2.0, m.distance_to(SPRING)) + (0.35 if rock else 0.0)
 				var q := [_wall_pt(a2, 0.0), _wall_pt(b2, 0.0), _wall_pt(b2, 1.0), _wall_pt(a2, 1.0)]
+				if s[2]:
+					# over a doorway: from behind the stones of its arch
+					q[0].y = _over_door(a2)
+					q[1].y = _over_door(b2)
 				for k in [0, 1, 2, 0, 2, 3]:
 					var c := col
 					c.a = wet * clampf(1.0 - ((q[k] as Vector3).y) / 1.2, 0.0, 1.0)
 					st.set_color(c)
 					st.set_normal(nrm)
 					st.add_vertex(q[k])
+				if s[2]:
+					continue
 				# snails like the foot of a damp wall
 				hab_acc += a2.distance_to(b2)
 				if hab_acc > 2.5:
@@ -361,38 +377,260 @@ func _shell() -> void:
 	cs.shape = coll
 	body.add_child(cs)
 	add_child(body)
-	# the roofs: a height field facing down over every open cell
-	var roof := SurfaceTool.new()
-	roof.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var g2 := 0.5
-	var z := play.position.y - 0.5
-	while z < play.end.y + 0.5:
-		var x := play.position.x - 0.5
-		while x < play.end.x + 0.5:
-			if _f(x + g2 * 0.5, z + g2 * 0.5) < 0.45:
-				var hatch := absf(x + g2 * 0.5) < 0.9 and z + g2 * 0.5 > STAIRS.end.y - 1.1
-				if not hatch and z + g2 * 0.5 > -14.3:
-					var c := [Vector2(x, z), Vector2(x + g2, z), Vector2(x + g2, z + g2), Vector2(x, z + g2)]
-					for k in [0, 1, 2, 0, 2, 3]:
-						var cp: Vector2 = c[k]
-						var h := ceil_h(cp.x, cp.y)
-						var hx := ceil_h(cp.x + 0.1, cp.y) - ceil_h(cp.x - 0.1, cp.y)
-						var hz := ceil_h(cp.x, cp.y + 0.1) - ceil_h(cp.x, cp.y - 0.1)
-						roof.set_color(Color(0.58, 0.38, 0.29, 0.0))
-						roof.set_normal(Vector3(hx / 0.2, -1.0, hz / 0.2).normalized())
-						roof.add_vertex(Vector3(cp.x, h, cp.y))
-			x += g2
-		z += g2
-	add_child(MeshLib.mi(MeshLib.agree_winding(roof.commit()), _brick, Vector3.ZERO, Vector3.ZERO, false))
 	# the open hatch at the top of the steps: the night sky, just
 	var top := _stair_y(STAIRS.end.y - 0.2) + 2.3
 	var sky := MeshLib.box(Vector3(1.8, 0.02, 1.1), MeshLib.std(Color(0, 0, 0), 1.0, 0.0, Color(0.1, 0.14, 0.26), 0.6), Vector3(0, top, STAIRS.end.y - 0.55))
 	sky.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(sky)
 
+## Where the wall crosses the line from a to b (one of them in a room, the other not).
+func _wall_on(a: Vector2, b: Vector2) -> Vector2:
+	var in_a := _rooms_d(a.x, a.y) < 0.0
+	for i in 14:
+		var m := (a + b) * 0.5
+		if (_rooms_d(m.x, m.y) < 0.0) == in_a:
+			a = m
+		else:
+			b = m
+	return (a + b) * 0.5
+
+## The corner of the room between two places on its walls, if there is one in this square of the grid.
+func _corner(a: Vector2, b: Vector2, at: Vector2, g: float) -> Variant:
+	var na := _wall_n(a, 0.006)
+	var nb := _wall_n(b, 0.006)
+	if na.dot(nb) > 0.85:
+		return null
+	var da := Vector2(-na.z, na.x)
+	var db := Vector2(-nb.z, nb.x)
+	var c = Geometry2D.line_intersects_line(a, da, b, db)
+	if c is Vector2 and Rect2(at, Vector2(g, g)).grow(0.02).has_point(c):
+		return c
+	return null
+
+## A stretch of wall, cut where a doorway goes through: [from, to, true for the part over the doorway].
+static func _past_doors(a: Vector2, b: Vector2) -> Array:
+	for r: Rect2 in DOORS:
+		if absf(a.x - b.x) > 0.01 or a.x < r.position.x or a.x > r.end.x or maxf(a.y, b.y) <= r.position.y or minf(a.y, b.y) >= r.end.y:
+			continue
+		var t0 := clampf((r.position.y - a.y) / (b.y - a.y), 0.0, 1.0)
+		var t1 := clampf((r.end.y - a.y) / (b.y - a.y), 0.0, 1.0)
+		var out: Array = []
+		if minf(t0, t1) > 0.001:
+			out.append([a, a.lerp(b, minf(t0, t1)), false])
+		out.append([a.lerp(b, minf(t0, t1)), a.lerp(b, maxf(t0, t1)), true])
+		if maxf(t0, t1) < 0.999:
+			out.append([a.lerp(b, maxf(t0, t1)), b, false])
+		return out
+	return [[a, b, false]]
+
+## The lower edge of the wall over a doorway: along the middle of its arch (HALF, CROWN and RAD in pince.py).
+static func _over_door(p: Vector2) -> float:
+	for r: Rect2 in DOORS:
+		if p.x > r.position.x and p.x < r.end.x and p.y > r.position.y - 0.01 and p.y < r.end.y + 0.01:
+			var u := absf(p.y - r.get_center().y)
+			return 0.959 + sqrt(maxf(0.0, 1.064 * 1.064 - u * u))
+	return DOOR_TOP
+
+## The brick over your head: a vault over every room, its courses along it; ribs under the long one; an arch
+## wherever one roof meets another.
+func _vaults() -> void:
+	var laid := SurfaceTool.new()
+	laid.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var level := SurfaceTool.new()
+	level.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 4:
+		var rr: Rect2 = ROOMS[i][0]
+		if ROOMS[i][3]:
+			_vault(laid, ROOMS[i], rr.position.x - 0.03, rr.end.x + 0.03)
+		else:
+			_vault(laid, ROOMS[i], rr.position.y - 0.03, 7.35)
+	# over the steps
+	var w := STAIRS.size.x * 0.5 + 0.05
+	var rise := STEP_H / STEP_D
+	var foot := STAIRS.position.y + 0.4
+	var end := STAIRS.end.y - 1.1
+	var high := 2.35 + (end - foot) * rise
+	var line := [Vector2(13.2, 2.35), Vector2(foot, 2.35), Vector2(end, high)]
+	var s := 0.0
+	for i in 2:
+		var a: Vector2 = line[i]
+		var b: Vector2 = line[i + 1]
+		var d := (b - a).normalized()
+		var n := Vector3(0, -d.x, d.y)
+		_quad(laid, [Vector3(-w, a.y, a.x), Vector3(w, a.y, a.x), Vector3(w, b.y, b.x), Vector3(-w, b.y, b.x)], [n, n, n, n],
+			[Vector2(-w, s), Vector2(w, s), Vector2(w, s + a.distance_to(b)), Vector2(-w, s + a.distance_to(b))], Vector3.RIGHT, Vector3(0, d.y, d.x))
+		s += a.distance_to(b)
+	var back := Vector3(0, 0, 1)
+	_quad(level, [Vector3(-w, high, end), Vector3(w, high, end), Vector3(w, high + 0.9, end), Vector3(-w, high + 0.9, end)], [back, back, back, back])
+	# arches
+	var long: Callable = _under.bind(ROOMS[1])
+	var land := func(_x: float) -> float: return _under(7.5, ROOMS[0])
+	_arch(laid, level, 7.15, 7.53, 2.36, 2.36, 1.50, 2.07, true, long, land)
+	_arch(laid, level, 13.07, 13.36, 0.91, 0.91, 1.68, 2.06, true, land, func(_x: float) -> float: return 2.35)
+	_arch(laid, level, -14.2, -13.97, 1.1, 0.845, 1.55, 1.85, true, Callable(), long)
+	for z: float in RIBS:
+		_arch(laid, level, z - 0.13, z + 0.13, 2.27, 2.27, RIB_FOOT, 2.67, false, long, long)
+		for side: float in [-1.0, 1.0]:
+			var stone := Gear.part("pince_gyam", Vector3(side * 2.4, RIB_FOOT, z), Gear.PINCE)
+			stone.rotation.y = 0.0 if side < 0.0 else PI
+			add_child(stone)
+	var m := MeshLib.agree_winding(laid.commit())
+	add_child(MeshLib.mi(m, _laid, Vector3.ZERO, Vector3.ZERO, false))
+	add_child(MeshLib.mi(MeshLib.agree_winding(level.commit()), _brick, Vector3.ZERO, Vector3.ZERO, false))
+
+## The height of a room's vault at a place across it.
+static func _under(across: float, room: Array) -> float:
+	var rr: Rect2 = room[0]
+	var mid := rr.get_center().y if room[3] else rr.get_center().x
+	var r := (rr.size.y if room[3] else rr.size.x) * 0.5 + 0.25
+	var u := (across - mid) / r
+	return float(room[1]) + float(room[2]) * sqrt(maxf(0.0, 1.0 - u * u))
+
+const BRICK_UP := Color(0.47, 0.268, 0.185, 0.0)
+
+## Four corners of brickwork: places, normals and, for courses that follow a curve, texture coordinates with
+## the directions they run in.
+static func _quad(st: SurfaceTool, p: Array, n: Array, uv := [], du := Vector3.ZERO, dv := Vector3.ZERO) -> void:
+	for k in [0, 1, 2, 0, 2, 3]:
+		st.set_color(BRICK_UP)
+		st.set_normal(n[k])
+		if not uv.is_empty():
+			st.set_uv(uv[k])
+			st.set_tangent(Plane(du.x, du.y, du.z, 1.0 if (n[k] as Vector3).cross(du).dot(dv) > 0.0 else -1.0))
+		st.add_vertex(p[k])
+
+func _vault(st: SurfaceTool, room: Array, from: float, to: float) -> void:
+	const N := 30
+	var rr: Rect2 = room[0]
+	var along_x: bool = room[3]
+	var half := (rr.size.y if along_x else rr.size.x) * 0.5
+	var mid := rr.get_center().y if along_x else rr.get_center().x
+	var r := half + 0.25
+	var up: float = room[2]
+	var last := asin((half + 0.05) / r)
+	var place := func(across: float, y: float, along: float) -> Vector3: return Vector3(along, y, across) if along_x else Vector3(across, y, along)
+	var s := 0.0
+	for i in N:
+		var t := [lerpf(-last, last, float(i) / N), lerpf(-last, last, float(i + 1) / N)]
+		var p: Array = []
+		var n: Array = []
+		for k in 2:
+			p.append(Vector2(mid + r * sin(t[k]), float(room[1]) + up * cos(t[k])))
+			var q := -Vector2(up * sin(t[k]), r * cos(t[k])).normalized()
+			n.append(place.call(q.x, q.y, 0.0))
+		var step: float = (p[0] as Vector2).distance_to(p[1])
+		var d: Vector2 = ((p[1] as Vector2) - p[0]).normalized()
+		_quad(st, [place.call(p[0].x, p[0].y, from), place.call(p[0].x, p[0].y, to), place.call(p[1].x, p[1].y, to), place.call(p[1].x, p[1].y, from)], [n[0], n[0], n[1], n[1]],
+			[Vector2(from, s), Vector2(to, s), Vector2(to, s + step), Vector2(from, s + step)], place.call(0.0, 0.0, 1.0), place.call(d.x, d.y, 0.0))
+		s += step
+
+## A brick arch across a way that runs along z, from z0 to z1: half its width (that of the whole curve and
+## that of the opening), where it springs and its top; legs: with its jambs, down to the floor. Its faces go
+## up to the roofs on either side (their heights by x): first a ring of bricks on end, then level courses.
+func _arch(laid: SurfaceTool, level: SurfaceTool, z0: float, z1: float, half: float, clear: float, foot: float, crown: float, legs: bool, roof0: Callable, roof1: Callable) -> void:
+	const N := 26
+	const RING := 0.29
+	var last := asin(minf(clear / half, 1.0))
+	var up := crown - foot
+	var line: Array = []             # place, its normal (into the opening), how far along
+	var s := 0.0
+	var spring := foot + up * cos(last)
+	if legs:
+		line.append([Vector2(-clear, -0.1), Vector2(1, 0), 0.0])
+		s = spring + 0.1
+		line.append([Vector2(-clear, spring), Vector2(1, 0), s])
+	for i in N + 1:
+		var t := lerpf(-last, last, float(i) / N)
+		var p := Vector2(half * sin(t), foot + up * cos(t))
+		if i > 0:
+			s += p.distance_to(line[-1][0])
+		line.append([p, -Vector2(up * sin(t), half * cos(t)).normalized(), s])
+	if legs:
+		line.append([Vector2(clear, spring), Vector2(-1, 0), s])
+		line.append([Vector2(clear, -0.1), Vector2(-1, 0), s + spring + 0.1])
+	for i in line.size() - 1:
+		var a: Array = line[i]
+		var b: Array = line[i + 1]
+		var pa: Vector2 = a[0]
+		var pb: Vector2 = b[0]
+		var na: Vector2 = a[1]
+		var nb: Vector2 = b[1]
+		var d := (pb - pa).normalized()
+		var along := Vector3(d.x, d.y, 0)
+		if pa.distance_to(pb) > 0.0005:
+			_quad(laid, [Vector3(pa.x, pa.y, z0), Vector3(pa.x, pa.y, z1), Vector3(pb.x, pb.y, z1), Vector3(pb.x, pb.y, z0)], [_flat(na), _flat(na), _flat(nb), _flat(nb)],
+				[Vector2(z0, a[2]), Vector2(z1, a[2]), Vector2(z1, b[2]), Vector2(z0, b[2])], Vector3.BACK, along)
+		for f in [[z0, -1.0, roof0], [z1, 1.0, roof1]]:
+			var roof: Callable = f[2]
+			if not roof.is_valid():
+				continue
+			var z: float = f[0]
+			var n := Vector3(0, 0, f[1])
+			var qa := _ring_out(pa, na, RING, roof)
+			var qb := _ring_out(pb, nb, RING, roof)
+			if pa.distance_to(pb) < 0.0005:
+				# where a flat arch leaves its jamb: level bricks fill the corner between them
+				if qa.distance_to(qb) > 0.002:
+					_quad(level, [Vector3(pa.x, pa.y, z), Vector3(qa.x, qa.y, z), Vector3(qb.x, qb.y, z), Vector3(pb.x, pb.y, z)], [n, n, n, n])
+				continue
+			_quad(laid, [Vector3(pa.x, pa.y, z), Vector3(qa.x, qa.y, z), Vector3(qb.x, qb.y, z), Vector3(pb.x, pb.y, z)], [n, n, n, n],
+				[Vector2(0, a[2]), Vector2(pa.distance_to(qa), a[2]), Vector2(pb.distance_to(qb), b[2]), Vector2(0, b[2])], _flat(-(na + nb).normalized()), along)
+			# the ring stands out from the wall a little: its outer edge
+			var o := _flat(-na)
+			var o2 := _flat(-nb)
+			_quad(laid, [Vector3(qa.x, qa.y, z), Vector3(qa.x, qa.y, z - 0.05 * f[1]), Vector3(qb.x, qb.y, z - 0.05 * f[1]), Vector3(qb.x, qb.y, z)], [o, o, o2, o2],
+				[Vector2(0, a[2]), Vector2(0.05, a[2]), Vector2(0.05, b[2]), Vector2(0, b[2])], Vector3(0, 0, -f[1]), along)
+			if absf(qa.x - qb.x) > 0.001 and pa.y > spring - 0.01 and pb.y > spring - 0.01:
+				var ta: float = roof.call(qa.x) + 0.03
+				var tb: float = roof.call(qb.x) + 0.03
+				if maxf(ta - qa.y, tb - qb.y) > 0.004:
+					var back := z - 0.03 * float(f[1])
+					_quad(level, [Vector3(qa.x, qa.y, back), Vector3(qb.x, qb.y, back), Vector3(qb.x, maxf(tb, qb.y), back), Vector3(qa.x, maxf(ta, qa.y), back)], [n, n, n, n])
+
+static func _flat(v: Vector2) -> Vector3:
+	return Vector3(v.x, v.y, 0.0)
+
+## The outer end of an arch's brick: `deep` out from p, or where it meets the roof.
+static func _ring_out(p: Vector2, n: Vector2, deep: float, roof: Callable) -> Vector2:
+	var q := p - n * deep
+	if q.y <= float(roof.call(q.x)) + 0.03:
+		return q
+	var a := 0.0
+	var b := deep
+	for i in 14:
+		var m := (a + b) * 0.5
+		q = p - n * m
+		if q.y <= float(roof.call(q.x)) + 0.03:
+			a = m
+		else:
+			b = m
+	return p - n * a
+
+## Dressed stone round the two doorways, and their leaves of open laths, long since left standing open.
+func _doorways() -> void:
+	const AJAR := [[2.62, 2.05], [2.16, 2.55]]
+	for i in DOORS.size():
+		var r: Rect2 = DOORS[i]
+		var turn := 0.0 if i == 0 else PI       # the leaves are on the side away from the gallery
+		var way := Node3D.new()
+		way.position = Vector3(r.get_center().x, 0.0, r.get_center().y)
+		way.rotation.y = turn
+		add_child(way)
+		way.add_child(Gear.part("pince_kapu", Vector3.ZERO, Gear.PINCE))
+		for k in 2:
+			var side := -1.0 if k == 0 else 1.0
+			var leaf := Gear.part("pince_szarny_b" if k == 0 else "pince_szarny_j", Vector3(-0.361, 0.0, side * 0.805), Gear.PINCE)
+			leaf.rotation.y = side * float(AJAR[i][k])
+			way.add_child(leaf)
+			var mid := way.transform * (leaf.transform * Vector3(-0.02, 0.9, -side * 0.38))
+			solid_box(Vector2(mid.x, mid.z), Vector2(0.05, 0.38), turn + leaf.rotation.y)
+			MeshLib.static_box(self, Vector3(0.08, 1.8, 0.76), mid, turn + leaf.rotation.y)
+			# the jambs
+			MeshLib.static_box(self, Vector3(0.68, 2.0, 0.26), Vector3(way.position.x, 0.95, way.position.z + side * 0.90))
+
 ## Which way a wall faces (into the room) at a point on it.
-func _wall_n(p: Vector2) -> Vector3:
-	var grad := Vector2(_f(p.x + 0.05, p.y) - _f(p.x - 0.05, p.y), _f(p.x, p.y + 0.05) - _f(p.x, p.y - 0.05))
+func _wall_n(p: Vector2, e := 0.05) -> Vector3:
+	var grad := Vector2(_rooms_d(p.x + e, p.y) - _rooms_d(p.x - e, p.y), _rooms_d(p.x, p.y + e) - _rooms_d(p.x, p.y - e))
 	return Vector3(-grad.x, 0, -grad.y).normalized()
 
 ## A point on a wall at height fraction t (0 under the floor, 1 at the roof).
@@ -405,20 +643,15 @@ static func _box_into(st: SurfaceTool, xf: Transform3D, size: Vector3, col: Colo
 
 ## Worn stone steps up to the hatch.
 func _steps() -> void:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var r := RandomNumberGenerator.new()
-	r.seed = 3
+	var at: Array = [[], [], []]
 	var z := STAIRS.position.y + 0.4
 	var k := 1
 	while z < STAIRS.end.y - 0.01:
-		var top := k * STEP_H
-		var col := Color(0.27, 0.245, 0.21) * r.randf_range(0.82, 1.08)
-		col.a = 0.08
-		_box_into(st, Transform3D(Basis(), Vector3(0, top * 0.5, z + STEP_D * 0.5 + 0.2)), Vector3(STAIRS.size.x, top, STEP_D + 0.4), col)
+		at[(k * 2 + k / 3) % 3].append(Transform3D(Basis(), Vector3(0, k * STEP_H, z)))
 		z += STEP_D
 		k += 1
-	add_child(MeshLib.mi(MeshLib.agree_winding(st.commit()), _rock))
+	for i in 3:
+		_scatter(Gear.mesh_of("pince_fok%d" % (i + 1), Gear.PINCE), null, at[i], [], 40.0, 40.0, true)
 
 ## Boards and beams, sorted by which way their grain runs: along their longest side.
 func _wood() -> Array:
@@ -481,61 +714,31 @@ static func _turned(prof: Array, seg: int, staves := 0) -> ArrayMesh:
 				st.add_vertex(q[0])
 	return MeshLib.agree_winding(st.commit())
 
-## A barrel lying on its side: bulging staves, dark iron hoops, the head let into the staves.
-func _barrel_mesh() -> ArrayMesh:
-	var wood := Color(0.132, 0.082, 0.047)
-	var head := Color(0.172, 0.113, 0.068)
-	var hoop := Color(0.017, 0.0145, 0.013)
-	var prof: Array = [[0.0, -0.512, head, 1], [0.328, -0.512, head * 0.8, 1], [0.334, -0.512, head * 0.25, 1], [0.334, -0.545, wood * 0.6, 1], [0.352, -0.550, wood * 0.9]]
-	for i in 21:
-		var u := float(i) / 20.0
-		var x := lerpf(-0.54, 0.54, u)
-		var r := 0.36 + 0.08 * sin(PI * u)
-		var on := false
-		for h: float in [0.07, 0.27, 0.73, 0.93]:
-			on = on or absf(u - h) < 0.026
-		if on:
-			prof.append([r + 0.007, x, hoop, 1])
-		else:
-			prof.append([r, x, wood])
-	prof.append_array([[0.352, 0.550, wood * 0.9], [0.334, 0.545, wood * 0.6, 1], [0.334, 0.512, head * 0.25, 1], [0.328, 0.512, head * 0.8, 1], [0.0, 0.512, head, 1]])
-	# the edges of the hoops stand up sharply: each hoop is two rows, not a hump
-	var out: Array = []
-	for i in prof.size():
-		var was_on: bool = i > 0 and (prof[i - 1] as Array).size() == 4 and i > 5 and i < 26
-		var now_on: bool = (prof[i] as Array).size() == 4 and i > 5 and i < 26
-		if now_on and not was_on:
-			out.append([float(prof[i][0]) - 0.007, float(prof[i][1]) - 0.0165, wood * 0.5])
-			out.append([prof[i][0], float(prof[i][1]) - 0.0155, hoop, 1])
-			out.append([prof[i][0], float(prof[i][1]) + 0.0155, hoop, 1])
-			out.append([float(prof[i][0]) - 0.007, float(prof[i][1]) + 0.0165, wood * 0.5])
-		elif not now_on:
-			out.append(prof[i])
-	return _turned(out, 66, 22)
-
-## Old barrels on timber cradles down both walls of the gallery, a bottle rack at the end.
+## Old casks on their beams down both walls of the gallery, a bottle rack at the end.
 func _barrels() -> void:
-	var mesh := _barrel_mesh()
-	var xf: Array = []
+	const CASK := [0.6, 0.514]               # how high its middle lies, how far from there its head is
+	var xf: Array = [[], [], []]
+	var beds: Array = []
 	var r := RandomNumberGenerator.new()
 	r.seed = 12
-	var st := _wood()
 	var timber := Color(0.110, 0.078, 0.052)
 	var font := load("res://assets/fonts/Nunito.ttf")
-	for side in [-1.0, 1.0]:
-		var x: float = side * 1.75
+	for side: float in [-1.0, 1.0]:
 		var z := 5.6
+		var k := 0
 		while z > -12.5:
 			if not (side < 0.0 and z > 0.4 and z < 3.4) and not (side > 0.0 and z > -6.8 and z < -3.6):
-				var b := Basis(Vector3.UP, r.randf_range(-0.04, 0.04)) * Basis(Vector3(1, 0, 0), r.randf() * TAU)
-				xf.append(Transform3D(b, Vector3(x + side * 0.15, 0.6, z)))
-				# a pair of chocks under it
-				for cx in [-0.3, 0.3]:
-					_board(st, Transform3D(Basis(Vector3.UP, r.randf_range(-0.05, 0.05)), Vector3(x + side * 0.15 + cx, 0.07, z)), Vector3(0.13, 0.14, 0.84), timber)
-				MeshLib.static_box(self, Vector3(1.2, 1.0, 0.9), Vector3(x + side * 0.15, 0.5, z))
-				solid_box(Vector2(x + side * 0.15, z), Vector2(0.6, 0.45))
-				_habitat.append([Vector2(x - side * 0.6, z), 0.6, 1.0])
-				# chalk marks on a few barrel heads
+				# its head to the way through; every fourth or so has a tap
+				var at := Vector3(side * 1.87, CASK[0], z)
+				var turn := Basis(Vector3.UP, (PI if side > 0.0 else 0.0) + r.randf_range(-0.03, 0.03))
+				var kind: int = 2 if (k * 7 + (3 if side > 0.0 else 0)) % 9 < 2 else r.randi() % 2
+				var roll := 0.0 if kind == 2 else r.randf_range(-0.35, 0.35)
+				xf[kind].append(Transform3D(turn * Basis(Vector3.RIGHT, roll), at))
+				beds.append(Transform3D(turn, Vector3(at.x, 0.0, z)))
+				MeshLib.static_box(self, Vector3(1.12, 1.0, 0.9), Vector3(at.x, 0.5, z))
+				solid_box(Vector2(at.x, z), Vector2(0.58, 0.45))
+				_habitat.append([Vector2(side * 1.15, z), 0.6, 1.0])
+				# chalk marks on a few of them
 				if r.randf() < 0.35:
 					var l := Label3D.new()
 					l.text = ["1971", "'83", "VÖRÖS", "III", "1968", "OLASZ"][r.randi() % 6]
@@ -544,15 +747,15 @@ func _barrels() -> void:
 					l.pixel_size = 0.0028
 					l.modulate = Color(0.85, 0.84, 0.8, 0.85)
 					l.outline_size = 0
-					l.position = Vector3(x + side * 0.15 - side * 0.56, 0.62, z)
-					l.rotation = Vector3(0, -side * PI / 2, r.randf_range(-0.15, 0.15))
+					l.position = at + turn * Vector3(CASK[1], 0.05, 0.0)
+					l.basis = turn * Basis(Vector3.UP, PI / 2) * Basis(Vector3.BACK, r.randf_range(-0.15, 0.15))
 					l.double_sided = false
 					add_child(l)
 			z -= 1.0
-	_wood_done(st)
-	var stave := _timber().duplicate() as ShaderMaterial
-	stave.set_shader_parameter("grain_fixed", 0)
-	_scatter(mesh, stave, xf, [], 12.0, 40.0, true)
+			k += 1
+	for i in 3:
+		_scatter(Gear.mesh_of("pince_hordo%d" % (i + 1), Gear.PINCE), null, xf[i], [], 12.0, 40.0, true)
+	_scatter(Gear.mesh_of("pince_bak", Gear.PINCE), null, beds, [], 12.0, 40.0, true)
 	# a rack of dusty bottles across the far end, left of the tunnel: the necks towards you
 	var rack := _wood()
 	var bottles: Array = []
@@ -579,54 +782,23 @@ func _barrels() -> void:
 
 ## Bins of old potatoes, crates, shelves of jars nobody came back for.
 func _root_cellar() -> void:
-	var st := _wood()
-	var r := RandomNumberGenerator.new()
-	r.seed = 21
-	var timber := Color(0.150, 0.110, 0.074)
-	var spuds := SurfaceTool.new()
-	spuds.begin(Mesh.PRIMITIVE_TRIANGLES)
-	# slatted bins along the north wall
 	for i in 3:
-		var cx := -10.2 + i * 1.9
-		var cz := 4.4
-		for s in 4:
-			_board(st, Transform3D(Basis(), Vector3(cx, 0.12 + s * 0.17, cz - 0.55)), Vector3(1.6, 0.1, 0.03), timber)
-			_board(st, Transform3D(Basis(), Vector3(cx, 0.12 + s * 0.17, cz + 0.55)), Vector3(1.6, 0.1, 0.03), timber)
-		for sx in [-0.78, 0.78]:
-			_board(st, Transform3D(Basis(), Vector3(cx + sx, 0.35, cz)), Vector3(0.05, 0.7, 1.12), timber)
-		# old potatoes, sprouting
-		for k in 26:
-			var pp := Vector3(cx + r.randf_range(-0.65, 0.65), 0.38 + r.randf() * 0.12, cz + r.randf_range(-0.45, 0.45))
-			MeshLib.ellipsoid_into(spuds, pp, Vector3(0.05, 0.04, 0.04) * r.randf_range(0.8, 1.3), Color(0.45, 0.35, 0.22), 6)
-			if r.randf() < 0.25:
-				MeshLib.tube_into(spuds, [pp, pp + Vector3(r.randf_range(-0.05, 0.05), 0.08, r.randf_range(-0.05, 0.05))], 0.006, 0.003, Color(0.7, 0.66, 0.6), 4)
-		MeshLib.static_box(self, Vector3(1.6, 0.75, 1.15), Vector3(cx, 0.37, cz))
-		solid_box(Vector2(cx, cz), Vector2(0.8, 0.58))
-		_habitat.append([Vector2(cx, cz - 0.9), 0.7, 1.6])
-	# shelves of preserves against the west wall
-	for s in 4:
-		_board(st, Transform3D(Basis(), Vector3(-11.1, 0.3 + s * 0.45, 1.6)), Vector3(0.38, 0.03, 2.8), timber)
-	for sz in [0.25, 2.95]:
-		_board(st, Transform3D(Basis(), Vector3(-11.1, 0.85, sz)), Vector3(0.38, 1.7, 0.04), timber)
-	_wood_done(st)
-	add_child(MeshLib.mi(MeshLib.agree_winding(spuds.commit()), MeshLib.vc(0.8)))
-	# preserving jars: what was in them has gone dark, the lids are rusty, dust on the shoulders
-	var jars := SurfaceTool.new()
-	jars.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for s in 4:
-		var z := 0.45
-		while z < 2.8:
-			if r.randf() < 0.75:
-				var fill: Color = [Color(0.20, 0.030, 0.018), Color(0.32, 0.165, 0.022), Color(0.10, 0.115, 0.028), Color(0.13, 0.022, 0.055)][r.randi() % 4]
-				var c := Vector3(-11.1 + r.randf_range(-0.05, 0.05), 0.316 + s * 0.45, z)
-				var k := r.randf_range(0.85, 1.15)
-				var rows: Array = [[0.0, 0.0, fill], [0.046, 0.001, fill * 0.5], [0.050, 0.008, fill], [0.050, 0.112 * k, fill], [0.0495, 0.114 * k, Color(0.16, 0.16, 0.13)],
-					[0.049, 0.128 * k, Color(0.15, 0.145, 0.12)], [0.040, 0.142 * k, Color(0.13, 0.125, 0.10)], [0.040, 0.144 * k, Color(0.17, 0.10, 0.055)], [0.0425, 0.145 * k, Color(0.19, 0.115, 0.065)],
-					[0.0425, 0.158 * k, Color(0.15, 0.085, 0.045)], [0.039, 0.161 * k, Color(0.22, 0.15, 0.095)], [0.0, 0.161 * k, Color(0.24, 0.17, 0.11)]]
-				jars.append_from(_turned(rows, 16), 0, Transform3D(Basis(Vector3.BACK, PI / 2) * Basis(Vector3.RIGHT, r.randf()), c))
-			z += 0.14
-	add_child(MeshLib.mi(jars.commit(), MeshLib.vc(0.28)))
-	MeshLib.static_box(self, Vector3(0.45, 1.8, 2.9), Vector3(-11.1, 0.9, 1.6))
+		var at := Vector2(-10.2 + i * 1.9, 4.5)
+		var bin := _on_floor("pince_krumpli", at, PI + [0.02, -0.015, 0.03][i])
+		MeshLib.static_box(self, Vector3(1.66, 0.8, 1.15), bin.position + Vector3(0, 0.38, 0))
+		solid_box(at, Vector2(0.83, 0.57))
+		_habitat.append([at - Vector2(0, 0.9), 0.7, 1.6])
+	# preserves against the west wall
+	_on_floor("pince_polc", Vector2(-11.27, 1.6), PI / 2)
+	_on_floor("pince_polc_uveg", Vector2(-11.27, 1.6), PI / 2).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	MeshLib.static_box(self, Vector3(0.45, 1.8, 2.9), Vector3(-11.27, 0.9, 1.6))
+	solid_box(Vector2(-11.27, 1.6), Vector2(0.24, 1.45))
+	for c in [[Vector2(-10.9, 3.42), 0.4], [Vector2(-10.95, -0.28), 1.9]]:
+		var jug := Gear.part("demizson", Vector3(c[0].x, ground_y(c[0].x, c[0].y), c[0].y), Gear.HEGY)
+		jug.rotation.y = c[1]
+		add_child(jug)
+		MeshLib.static_cyl(self, 0.18, 0.5, jug.position + Vector3(0, 0.25, 0))
+		solid_circle(c[0], 0.19)
 	# a couple of loose crates, and two sacks nobody carried up again
 	for c in [[Vector2(-5.2, -0.6), 0.3], [Vector2(-4.6, -0.9), 1.1], [Vector2(-8.0, 0.0), 0.7]]:
 		var p: Vector2 = c[0]
@@ -635,41 +807,82 @@ func _root_cellar() -> void:
 		add_child(crate)
 		MeshLib.static_box(self, Vector3(0.62, 0.36, 0.42), Vector3(p.x, 0.18, p.y), c[1])
 		solid_box(p, Vector2(0.32, 0.22), c[1])
-	for c in [[Vector2(-9.6, -0.8), 0.4, 1.75], [Vector2(-9.05, -0.95), 2.1, 1.55]]:
-		var p: Vector2 = c[0]
-		var sack := Gear.part("zsak", Vector3(p.x, ground_y(p.x, p.y), p.y), Gear.FELV)
-		sack.basis = Basis(Vector3.UP, c[1]).scaled(Vector3.ONE * float(c[2]))
-		add_child(sack)
+	for c in [["pince_zsak1", Vector2(-9.6, -1.10), 0.4], ["pince_zsak2", Vector2(-9.0, -1.02), 2.1], ["pince_zsak1", Vector2(-10.12, -0.98), 3.6]]:
+		var p: Vector2 = c[1]
+		_on_floor(c[0], p, c[2])
 		MeshLib.static_cyl(self, 0.24, 0.6, Vector3(p.x, 0.3, p.y))
 		solid_circle(p, 0.26)
 
-## A stone trough fed by a spring through an iron pipe; it overflows along a runnel to a drain.
+## One of the cellar's own things, on the floor.
+func _on_floor(part: String, at: Vector2, yaw := 0.0) -> MeshInstance3D:
+	var m := Gear.part(part, Vector3(at.x, ground_y(at.x, at.y), at.y), Gear.PINCE)
+	m.rotation.y = yaw
+	add_child(m)
+	return m
+
+## The spring: out of the mouth of a stone snail on the back wall into a trough; what the trough cannot hold
+## runs along a groove in the floor to a drain.
 func _spring() -> void:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var stone := Color(0.285, 0.26, 0.22, 0.30)
-	var c := Vector3(SPRING.x, 0.0, SPRING.y)
-	_box_into(st, Transform3D(Basis(), c + Vector3(0, 0.03, 0)), Vector3(1.5, 0.06, 0.7), stone)
-	for sx in [-1.0, 1.0]:
-		_box_into(st, Transform3D(Basis(), c + Vector3(sx * 0.7, 0.3, 0)), Vector3(0.1, 0.6, 0.7), stone)
-	for sz in [-1.0, 1.0]:
-		_box_into(st, Transform3D(Basis(), c + Vector3(0, 0.3, sz * 0.3)), Vector3(1.5, 0.6, 0.1), stone)
-	add_child(MeshLib.mi(MeshLib.agree_winding(st.commit()), _rock))
+	const LIP := Vector3(0.214, 0.905, 0.150)        # as in pince_butor.py: x from the middle, z from the wall
+	const WATER := 0.532
+	var wall := Vector3(SPRING.x, 0.0, -9.2)
+	var stone := Gear.part("pince_forras", wall, Gear.PINCE)
+	add_child(stone)
+	_on_floor("pince_racs", SPRING + Vector2(2.62, 0.0)).position.y -= 0.004
 	var wm := ShaderMaterial.new()
 	wm.shader = load("res://shaders/water.gdshader")
 	wm.set_shader_parameter("flow", 0.0)
 	water_mats.append(wm)
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(1.3, 0.5)
-	add_child(MeshLib.mi(plane, wm, c + Vector3(0, 0.55, 0), Vector3.ZERO, false))
-	# the pipe out of the back wall, and the drip from it
-	var iron := MeshLib.std(Color(0.25, 0.16, 0.1), 0.6, 0.6)
-	add_child(MeshLib.cyl(0.025, 0.025, 0.6, iron, c + Vector3(0, 0.85, -0.6), Vector3(PI / 2, 0, 0), 8))
-	add_child(MeshLib.cyl(0.03, 0.03, 0.06, iron, c + Vector3(0, 0.83, -0.3), Vector3.ZERO, 8))
-	MeshLib.static_box(self, Vector3(1.5, 0.6, 0.7), c + Vector3(0, 0.3, 0))
-	solid_box(SPRING, Vector2(0.78, 0.38))
-	_habitat.append([SPRING + Vector2(0, 0.7), 1.2, 2.2])
-	_habitat.append([SPRING + Vector2(1.8, 0.0), 1.0, 1.8])
+	plane.size = Vector2(1.27, 0.46)
+	add_child(MeshLib.mi(plane, wm, Vector3(SPRING.x, WATER, SPRING.y), Vector3.ZERO, false))
+	# the stream, and where it runs over the edge
+	var fall := SurfaceTool.new()
+	fall.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_pour(fall, wall + LIP + Vector3(0, 0.055, -0.045), Vector3(-0.02, 0, 0.42), WATER - 0.01, 0.017, 0.0095)
+	_pour(fall, wall + Vector3(0.52, WATER + 0.004, 0.775), Vector3(0, 0, 0.16), 0.02, 0.011, 0.006)
+	var wet := ShaderMaterial.new()
+	wet.shader = load("res://shaders/csorgo.gdshader")
+	add_child(MeshLib.mi(fall.commit(), wet, Vector3.ZERO, Vector3.ZERO, false))
+	var snd := AudioStreamPlayer3D.new()
+	snd.stream = load("res://assets/sounds/csorgo_loop.wav")
+	snd.unit_size = 2.2
+	snd.max_distance = 16.0
+	snd.volume_db = -6.0
+	snd.autoplay = true
+	snd.position = wall + Vector3(0.2, 0.6, 0.4)
+	add_child(snd)
+	MeshLib.static_box(self, Vector3(1.55, 0.6, 0.85), Vector3(SPRING.x, 0.3, -9.2 + 0.42))
+	MeshLib.static_box(self, Vector3(1.06, 1.5, 0.16), Vector3(SPRING.x, 0.75, -9.2 + 0.07))
+	solid_box(Vector2(SPRING.x, -8.80), Vector2(0.79, 0.42))
+	_habitat.append([SPRING + Vector2(0, 0.95), 1.2, 2.2])
+	_habitat.append([SPRING + Vector2(1.8, 0.2), 1.0, 1.8])
+
+## Water falling from `from` with the speed `v` down to the height `to`, r0 thick at first, r1 at last.
+static func _pour(st: SurfaceTool, from: Vector3, v: Vector3, to: float, r0: float, r1: float) -> void:
+	const N := 14
+	const SEG := 8
+	var long := sqrt(maxf(0.0, 2.0 * (from.y - to) / 9.81))
+	var rows: Array = []
+	var down := 0.0
+	var last := from
+	for i in N + 1:
+		var t := long * float(i) / N
+		var c := from + v * t + Vector3(0, -4.905 * t * t, 0)
+		down += c.distance_to(last)
+		last = c
+		var row: Array = []
+		for k in SEG + 1:
+			var a := TAU * k / SEG
+			var n := Vector3(cos(a), 0, sin(a))
+			row.append([c + n * lerpf(r0, r1, sqrt(float(i) / N)), n, Vector2(float(k) / SEG, down)])
+		rows.append(row)
+	for i in N:
+		for k in SEG:
+			for q in [rows[i][k], rows[i + 1][k], rows[i + 1][k + 1], rows[i][k], rows[i + 1][k + 1], rows[i][k + 1]]:
+				st.set_normal(q[1])
+				st.set_uv(q[2])
+				st.add_vertex(q[0])
 
 ## Timber props holding the tunnel up, and the fall of rubble that half blocks it.
 func _tunnel() -> void:

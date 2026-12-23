@@ -2133,7 +2133,8 @@ func apply_graphics() -> void:
 	var soft: RenderingServer.ShadowQuality = [RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, RenderingServer.SHADOW_QUALITY_SOFT_LOW,
 		RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_HIGH][q]
 	RenderingServer.directional_soft_shadow_filter_set_quality(soft)
-	RenderingServer.positional_soft_shadow_filter_set_quality(soft)
+	# lamps show the grain of a coarse filter far more than the sun does: one step finer for them
+	RenderingServer.positional_soft_shadow_filter_set_quality(mini(soft + 1, RenderingServer.SHADOW_QUALITY_SOFT_ULTRA) if q > 0 else soft)
 	var vf := 64 if q < 3 else (96 if q == 3 else 128)
 	RenderingServer.environment_set_volumetric_fog_volume_size(vf, vf)
 	_apply_lod()

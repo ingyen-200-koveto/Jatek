@@ -270,31 +270,37 @@ def room():
 
 
 def sack_of(g, at, seed, k=1.0):
-    """An onion net with snails in it, standing (or hanging) by its knotted neck."""
+    """An onion net crammed with snails, standing (or hanging) by its knotted neck."""
     rnd = random.Random(seed)
     at = np.asarray(at, float)
     H, R = 0.40 * k, 0.150 * k
-    prof = lambda t: R * (math.sin(min(1.0, t * 1.25 + 0.16) * math.pi) ** 0.55 if t < 0.66 else np.interp(t, [0.66, 0.80, 0.90, 1.0], [0.75, 0.30, 0.13, 0.17]))
-    g.mat("fold")
-    lathe(g, [(0.0, 0.004)] + [(max(0.003, prof(t) - 0.030 * k), t * H + 0.004) for t in np.linspace(0.06, 0.78, 8)] + [(0.0, 0.79 * H)], 12, S(0.26, 0.18, 0.11), at, close=False)
-    for i in range(18):
-        t = 0.08 + 0.60 * (i + 0.5) / 18
+    line = spline([(0.0, 0.60, 0), (0.05, 0.84, 0), (0.14, 0.98, 0), (0.28, 1.03, 0), (0.42, 0.95, 0), (0.55, 0.74, 0), (0.66, 0.45, 0), (0.75, 0.22, 0), (0.83, 0.12, 0), (0.90, 0.15, 0), (1.0, 0.27, 0)], 60)
+    prof = lambda t: R * float(np.interp(t, line[:, 0], line[:, 1]))
+    # deep in the heap one sees nothing but shade
+    lathe(g.mat("filc"), [(0.0, 0.012)] + [(max(0.003, prof(t) - 0.040 * k), t * H + 0.006) for t in np.linspace(0.05, 0.66, 8)] + [(0.0, 0.69 * H)], 12, S(0.105, 0.070, 0.045), at, close=False)
+    # one against the other all the way round, tighter towards the neck
+    n = 74
+    ts = np.linspace(0.03, 0.70, 200)
+    area = np.cumsum([prof(t) for t in ts])
+    for i in range(n):
+        t = float(np.interp((i + 0.5) / n * area[-1], area, ts))
         a = i * 2.39996 + seed
-        r = prof(t) - 0.028 * k
-        M = rot((0, 1, 0), -a + math.pi / 2) @ rot((1, 0, 0), rnd.uniform(0.7, 1.7)) @ rot((0, 1, 0), rnd.uniform(0, TAU))
-        nut(g, 0.046 * k * rnd.uniform(0.9, 1.1), at + (math.cos(a) * r, t * H, math.sin(a) * r), M, rnd.randrange(50), 1.5, 7, 7)
+        r = max(0.0, prof(t) - 0.027 * k)
+        M = rot((0, 1, 0), -a + math.pi / 2) @ rot((1, 0, 0), rnd.uniform(0.5, 1.9)) @ rot((0, 1, 0), rnd.uniform(0, TAU))
+        nut(g, 0.0415 * k * rnd.uniform(0.88, 1.12), at + (math.cos(a) * r, max(0.030 * k, t * H), math.sin(a) * r), M, rnd.randrange(50), 1.25, 7, 7)
     g.mat("canvas")
-    red = S(0.80, 0.24, 0.08)
-    N = 11
+    red = S(0.62, 0.17, 0.07)
+    N = 15
     for s in (-1, 1):
         for i in range(N):
             P = []
-            for t in np.linspace(0.02, 1.0, 13):
-                a = TAU * i / N + s * t * 2.1
-                r = prof(t) + 0.004 * k
-                P.append(at + (math.cos(a) * r, t * H + 0.002, math.sin(a) * r))
-            tube(g, P, 0.0019, 3, red, caps=None)
-    tube(g, [at + (math.cos(a) * prof(0.90) * 1.1, 0.90 * H, math.sin(a) * prof(0.90) * 1.1) for a in np.linspace(0, TAU, 10, endpoint=False)], 0.0045, 5, S(0.85, 0.80, 0.62), closed=True)
+            for t in np.linspace(0.0, 1.0, 17):
+                a = TAU * i / N + s * t * 1.9
+                r = prof(t) + 0.0065 * k + 0.0015 * math.sin(i * 2.1 + t * 40)
+                P.append(at + (math.cos(a) * r, max(0.0015, t * H + 0.002), math.sin(a) * r))
+            tube(g, P, 0.0014, 3, lambda i_, k_, p: mul(red, 0.85 + 0.3 * rnd.random()), caps=None)
+    for y in (0.822, 0.842):
+        tube(g, [at + (math.cos(a) * (prof(y) + 0.008 * k), y * H, math.sin(a) * (prof(y) + 0.008 * k)) for a in np.linspace(0, TAU, 12, endpoint=False)], 0.0036, 5, S(0.80, 0.74, 0.56), closed=True)
 
 
 def zsak():

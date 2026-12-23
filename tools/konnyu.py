@@ -22,7 +22,7 @@ ABSOLUTE, PRUNE = 4, 8
 ERRORS = (0.0022, 0.0035, 0.0055, 0.008, 0.012, 0.018, 0.027, 0.040, 0.060, 0.090, 0.140, 0.220, 0.350)      # metres
 # What the nearest version may differ by: nobody sees a millimetre on a house. (Things held in the hand stay as they are.)
 BASE = {"falu": 0.0020, "templom": 0.0024, "hid": 0.0024, "hegy": 0.0016, "mezo": 0.0016, "szinpad": 0.0016, "barlang": 0.0030,
-        "caravan": 0.0009, "caravan_in": 0.0008, "shed": 0.0008, "felvasarlo": 0.0009, "garden": 0.0009, "yard": 0.0008, "tanks": 0.0006, "busz": 0.0008}
+        "caravan": 0.0009, "caravan_in": 0.0008, "shed": 0.0008, "felvasarlo": 0.0009, "garden": 0.0009, "yard": 0.0008, "tanks": 0.0006, "busz": 0.0008, "pince": 0.0010}
 SHADE = (0.007, 0.012, 0.020, 0.032, 0.050, 0.080, 0.130, 0.220)
 BIG = ("falu", "templom", "hid", "hegy", "mezo", "szinpad", "barlang")      # buildings: their shadows start coarser
 U, F, Z = C.POINTER(C.c_uint), C.POINTER(C.c_float), C.c_size_t

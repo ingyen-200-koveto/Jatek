@@ -84,11 +84,13 @@ const HID := "res://assets/props/hid.glb"          # the stone bridge and the ru
 const TEMPLOM := "res://assets/props/templom.glb"  # the church (templom.py)
 const MEZO := "res://assets/props/mezo.glb"        # out in the fields, the marsh and the wood (mezo.py)
 const HEGY := "res://assets/props/hegy.glb"        # the press house on the vineyard hill (hegy.py)
+const PINCE := "res://assets/props/pince.glb"      # the stone doorways of the old cellar (pince.py)
 const FELV := "res://assets/props/felvasarlo.glb"   # the snail buyer's van and stall (felvasarlo.py)
 const BUSZ := "res://assets/props/busz.glb"        # the old coach the caravan is traded up for (busz.py)
 const SZINPAD := "res://assets/props/szinpad.glb"  # the festival's stage, mended and in ruins (szinpad.py)
 const BARLANG := "res://assets/props/barlang.glb"  # the cave behind the cellar (barlang_shape.py)
 const KIS := "res://assets/props/aprosag.glb"      # what goes along for one night, and the kettle at home (aprosag.py)
+const STORED := ["pince_krumpli", "pince_zsak1", "pince_zsak2", "pince_polc", "pince_polc_uveg", "pince_szarny_b", "pince_szarny_j"]      # dry in the damp cellar
 const OUT_THERE := ["feszer_kint", "cegtabla", "ladak", "farakas", "tonk", "talicska",     # parts of these two the rain gets to
 	"haz", "ajto", "csapo", "csipke", "alvaz", "parkany", "teto", "kakas_allo", "kakas", "lepcso", "labtorlo", "felirat",
 	"agyas", "salata_a", "salata_b", "salata_c", "hordo", "hordo_cso", "komposzt", "uveghaz", "uveghaz_ajto", "telek",
@@ -133,7 +135,7 @@ static func _open(glb: String) -> void:
 		root.free()
 	for n: String in all:
 		var me: ArrayMesh = all[n]
-		var dry: bool = glb in [SHED, VAN, ROOM, TANKS, GARDEN, YARD, FELV, BUSZ] and not (n in OUT_THERE or (glb == FELV and n == "kocsi"))
+		var dry: bool = (glb in [SHED, VAN, ROOM, TANKS, GARDEN, YARD, FELV, BUSZ] and not (n in OUT_THERE or (glb == FELV and n == "kocsi"))) or n in STORED
 		for i in me.get_surface_count():
 			var m := me.surface_get_material(i)
 			var of := me.surface_get_name(i) if light else (String(m.resource_name) if m else "")
