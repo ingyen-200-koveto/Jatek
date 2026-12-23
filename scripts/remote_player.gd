@@ -15,6 +15,7 @@ var _have := false
 var _last := 0.0
 var lamp_on := false
 var inspecting := false
+var golden := false             # what they hold up is the golden snail
 var crouching := false
 var reading := false             # has grandad's map open
 var lost := false
@@ -40,7 +41,7 @@ func refresh_gear() -> void:
 	rig.wear({} if home else Game.gear_all())
 	set_lost(lost)
 
-## [position, yaw, pitch, anim, lamp, inspecting, container fill, crouching, reading the map]
+## [position, yaw, pitch, anim, lamp, holding up a snail (2: the golden one), container fill, crouching, reading the map]
 func apply_state(s: Array) -> void:
 	if s.size() < 8:
 		return
@@ -50,7 +51,8 @@ func apply_state(s: Array) -> void:
 	_anim = String(s[3])
 	var lamp_was := lamp_on
 	lamp_on = bool(s[4])
-	inspecting = bool(s[5])
+	inspecting = int(s[5]) > 0
+	golden = int(s[5]) == 2
 	crouching = bool(s[7])
 	reading = s.size() > 8 and bool(s[8])
 	var fill := clampf(float(s[6]), 0.0, 1.0)
@@ -90,8 +92,8 @@ func _process(dt: float) -> void:
 		rig.play(_anim, 0.2)
 	# the beam follows where they look
 	rig.lamp.rotation.x = -PI / 2 + 0.25 + clampf(_pitch, -1.2, 0.8) * 0.9
-	if inspecting != rig.arms.showing:
-		rig.show_snail(inspecting)
+	if inspecting != rig.arms.showing or (inspecting and golden != rig.shows_gold):
+		rig.show_snail(inspecting, golden)
 	rig.read_map(reading)
 
 ## The deer took their container (or they got it back).
@@ -107,6 +109,11 @@ func look_dir() -> Vector3:
 
 func running() -> bool:
 	return _anim == "run"
+
+## Where the snail is that they hold up (world).
+func snail_at() -> Vector3:
+	var s := rig.arms.snail as Node3D
+	return s.global_position if s and s.visible and rig.arms.showing else global_position + Vector3(0, 0.95, 0) + look_dir() * 0.3
 
 func fall() -> void:
 	_fall_t = 0.0

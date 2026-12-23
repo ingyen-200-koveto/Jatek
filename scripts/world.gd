@@ -60,6 +60,8 @@ var rng := RandomNumberGenerator.new()
 var env: Environment
 var sky_mat: ShaderMaterial
 var sun: DirectionalLight3D
+var far_view := false             # up on a lookout: the eye looks far, nothing out there is blurred
+var _blur := 32.0
 var _vfog_ok := false             # this map uses volumetric fog (the settings may still switch it off)
 var moon: DirectionalLight3D
 var cam_attr: CameraAttributesPractical
@@ -669,7 +671,8 @@ func set_time(k: float) -> void:
 	var amb := env.ambient_light_color.srgb_to_linear() * env.ambient_light_energy + sun.light_color.srgb_to_linear() * sun.light_energy * 0.08
 	var hz := fog.srgb_to_linear() * 0.045
 	_sky_set("bank", Vector3(amb.r * 0.055 + hz.r, amb.g * 0.085 + hz.g, amb.b * 0.035 + hz.b), true)
-	cam_attr.dof_blur_far_distance = lerpf(32.0, 18.0, night)
+	_blur = lerpf(32.0, 18.0, night)
+	cam_attr.dof_blur_far_distance = 420.0 if far_view else _blur
 
 ## A value of the sky, for the sky itself and for the open water that mirrors it.
 func _sky_set(what: String, v: Variant, water_only := false) -> void:
@@ -678,6 +681,10 @@ func _sky_set(what: String, v: Variant, water_only := false) -> void:
 	for m: ShaderMaterial in water_mats:
 		if m.get_meta("sky", false):
 			m.set_shader_parameter(what, v)
+
+func look_far(on: bool) -> void:
+	far_view = on
+	cam_attr.dof_blur_far_distance = 420.0 if on else _blur
 
 func night_factor() -> float:
 	return clampf((_time_k - 0.2) / 0.25, 0.0, 1.0)

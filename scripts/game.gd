@@ -402,6 +402,44 @@ const TXT := {
 	"task_fest": ["Tartsátok meg a Csigafesztivált", "Hold the Snail Festival"],
 	"pages_head": ["Kitépett lapok", "Torn pages"],
 	"pages_all": ["Mind az öt lap megvan. Most már tudjátok, miért maradt abba a fesztivál.", "You have all five pages. Now you know why the festival ended."],
+	"fest_night": ["A Csigafesztivál éjszakája", "The night of the Snail Festival"],
+	"start_fest": ["Indulás: a Csigafesztivál éjszakája", "Head out: the night of the Snail Festival"],
+	"hint_fest": ["Ott jár, ahol nagyapa a lapokat hagyta. A nyoma csillog a fűben. Keressétek meg, és vigyétek a színpadra!", "It's somewhere grandad left his pages. Its track glitters in the grass. Find it and take it to the stage!"],
+	"hint_fest_near": ["Halljátok? Mintha egy zenedoboz szólna a fűben.", "Hear that? Like a music box playing in the grass."],
+	"hint_fest_carry": ["Vigyétek a faluba, a színpadra! Futni is lehet vele, csak elcsúszni ne.", "Take it to the village, to the stage! You can run with it, just don't slip."],
+	"hint_fest_guard": ["Kísérd a színpadig! Ha túl sokáig nézegeti Dezső bőröndjét, vedd ki a kezéből.", "Walk with them to the stage! If they stare at Dezső's suitcase for too long, take the snail off them."],
+	"fest_pick": ["[{interact}] Felveszem az Aranycsigát", "[{interact}] Pick up the Golden Snail"],
+	"fest_down": ["[{interact}] Leteszem a fűbe", "[{interact}] Put it down in the grass"],
+	"fest_put": ["[{interact}] A párnára teszem", "[{interact}] Put it on the cushion"],
+	"fest_sell": ["[{interact}] Tartsd nyomva: eladom Dezsőnek, %s", "[{interact}] Hold: sell it to Dezső, %s"],
+	"fest_grab": ["[{interact}] Kiveszem a kezéből: %s", "[{interact}] Take it from %s"],
+	"fest_one": ["Egy van belőle", "There is only one"],
+	"fest_hand": ["Vödörbe nem való: kézben kell vinni.", "Not one for the bucket: carry it in your hand."],
+	"fest_stage_n": ["Színpad", "Stage"],
+	"fest_found_t": ["Megvan az Aranycsiga!", "The Golden Snail is found!"],
+	"fest_found": ["%s találta meg. Vigyétek a színpadra!", "%s found it. Take it to the stage!"],
+	"fest_found_me": ["Itt van a kezedben. A faluban már várják.", "It's right there in your hand. The village is waiting."],
+	"fest_took_t": ["Gazdát cserélt", "It has changed hands"],
+	"fest_took_me": ["%s kivette a kezedből az Aranycsigát.", "%s took the Golden Snail out of your hand."],
+	"fest_took": ["Mostantól %s viszi, nem %s.", "%s has it now, not %s."],
+	"fest_deal_t": ["%s el akarja adni!", "%s wants to sell it!"],
+	"fest_deal": ["Dezsőnél áll. Vedd ki a kezéből, amíg nem késő!", "They're standing at Dezső's. Take it off them before it's too late!"],
+	"fest_waits_t": ["Az éjfél vár egy kicsit", "Midnight can wait a little"],
+	"fest_waits": ["Látták a toronyból, hogy hozzátok. Siessetek!", "They saw you coming from the tower. Hurry!"],
+	"fest_empty_t": ["Itt nincs", "Not here"],
+	"fest_empty_kut": ["A gémeskútnál csak a víz csillog.", "At the sweep well only the water glitters."],
+	"fest_empty_rom": ["A romnál csak a hold süt be az ajtón.", "At the ruin only the moon comes in at the door."],
+	"fest_empty_les": ["A madárlesnél csak a békák ülnek.", "At the hide there are only frogs."],
+	"fest_empty_kilato": ["A kilátónál csak a szél jár.", "At the lookout there is only the wind."],
+	"q_fest_1": ["Fél millió, készpénz. Még a bőröndöt is hozzáadom!", "Half a million, cash. I'll even throw in the suitcase!"],
+	"q_fest_2": ["Nézd ezt a bőröndöt! És nézd azt a színpadot. Melyik ér többet?", "Look at this suitcase! Now look at that stage. Which one is worth more?"],
+	"q_fest_3": ["Nagyapád egyszer már majdnem igent mondott, tudtad?", "Your grandad very nearly said yes once, did you know?"],
+	"q_fest_4": ["Senkinek nem kell megtudnia. Na jó, a barátaidnak talán.", "Nobody has to know. Well, maybe your friends do."],
+	"q_fest_5": ["Egy csiga! Ennyi pénzért! Gondold végig még egyszer.", "One snail! For this much money! Think it over again."],
+	"q_deal": ["Okos döntés. Csak tartsd ide, lassan, ne remegjen a kezed.", "Clever choice. Just hold it out here, slowly, no shaky hands."],
+	"t_fest_stage": ["Az Aranycsiga a színpadon volt, és ott volt az egész falu.", "The Golden Snail was on the stage, and the whole village was there."],
+	"t_fest_sold": ["Dezső fizetett az Aranycsigáért", "Dezső paid for the Golden Snail"],
+	"t_fest_out": ["Az Aranycsiga még odakint van. Holnap este újra várja a falu.", "The Golden Snail is still out there. The village will wait again tomorrow night."],
 	"page_new": ["ÚJ", "NEW"],
 	"page_found_t": ["Megvan a napló egy lapja!", "A page of the notebook!"],
 	"page_found": ["%s találta meg  ·  %d / 5", "Found by %s  ·  %d / 5"],
@@ -927,10 +965,12 @@ func _ready() -> void:
 			w.loop_begin = 0
 			w.loop_end = int(w.get_length() * w.mix_rate)
 		_sounds[n] = s
-	for n in ["levelup", "goal", "sold"]:
+	for n in ["levelup", "goal", "sold", "arany_loop"]:
 		var p2 := "res://assets/sounds/%s.ogg" % n
 		if ResourceLoader.exists(p2):
 			_sounds[n] = load(p2)
+			if n.ends_with("_loop"):
+				(_sounds[n] as AudioStreamOggVorbis).loop = true
 	for i in 14:
 		var p := AudioStreamPlayer.new()
 		add_child(p)

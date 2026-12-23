@@ -128,7 +128,7 @@ func setup(d: Dictionary) -> void:
 	scale = Vector3.ONE * mm * VIS_K / 1000.0
 	rotation.y = yaw
 	for mi in [body, shell]:
-		(mi as GeometryInstance3D).visibility_range_end = 24.0
+		(mi as GeometryInstance3D).visibility_range_end = 24.0 if species != Species.GOLDEN else 60.0
 		(mi as GeometryInstance3D).visibility_range_end_margin = 3.0
 		(mi as GeometryInstance3D).visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	shell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON

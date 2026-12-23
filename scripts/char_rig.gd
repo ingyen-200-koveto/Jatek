@@ -490,17 +490,25 @@ func set_fill(k: float) -> void:
 	if container:
 		Gear.set_fill(container, fill_k, 0 if fill_k < 0.01 else maxi(1, int(fill_k * 60.0)))
 
+var shows_gold := false                # the snail in the hand is the golden one
+
 ## Holds a picked snail up to look at it, or stops doing so.
-func show_snail(on: bool) -> void:
+func show_snail(on: bool, gold := false) -> void:
 	arms.showing = on
+	if on:
+		arms.gold = gold
+	if on and arms.snail and gold != shows_gold:
+		arms.snail.queue_free()
+		arms.snail = null
 	if on and arms.snail == null:
-		var s := Snail.make_model(34.0, Snail.Species.ROMAN, randf() * 40.0)
+		shows_gold = gold
+		var s := Snail.make_model(45.0 if gold else 34.0, Snail.Species.GOLDEN if gold else Snail.Species.ROMAN, randf() * 40.0)
 		s.top_level = true
 		add_child(s)
 		Gear.no_shadows(s)
 		var b := s.get_node("Body") as GeometryInstance3D
-		b.set_instance_shader_parameter("retract", 0.72)
-		b.set_instance_shader_parameter("crawl", 0.0)
+		b.set_instance_shader_parameter("retract", 0.0 if gold else 0.72)
+		b.set_instance_shader_parameter("crawl", 0.6 if gold else 0.0)
 		arms.snail = s
 
 ## A basket on the back: its straps go on over the coat, the backpack accessory comes off.

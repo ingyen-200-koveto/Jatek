@@ -43,6 +43,12 @@ var _look_t := 0.0
 var _blink := [9.0, 9.0]
 var _blink_t := 3.0
 var _wide := 0.0
+var _things: Node3D              # his book and his mug, on the counter
+var _case: Node3D                # and, on the night of the festival, half a million
+var _case_at := Vector3.ZERO
+var _call_t := 0.0
+var _calls := 0
+var _sold_to := false
 var _gizi: Node3D
 var _gizi_at := Vector3.ZERO
 var _rng := RandomNumberGenerator.new()
@@ -210,7 +216,8 @@ func _counter(top: Vector3, scale_at: Vector3, gizi_at: Vector3, till_at: Vector
 	_drawer = Gear.part("kassza_fiok", Vector3.ZERO, Gear.FELV)
 	_drawer.visibility_range_end = 25.0
 	till.add_child(_drawer)
-	_p("holmik", top + things_at, 30.0)
+	_things = _p("holmik", top + things_at, 30.0)
+	_case_at = top + Vector3((scale_at.x + gizi_at.x) * 0.5, 0.001, -0.08)
 	radio.position = top + things_at + Vector3(-1.0, 0.1, 0.0)
 
 ## What stands round it on the ground: crates and sacks, the chalkboard, the buckets he lends.
@@ -349,6 +356,36 @@ func say(text: String) -> void:
 func set_price(price: int) -> void:
 	if _price_lbl:
 		_price_lbl.text = Game.fmt_money(price) + " / kg"
+
+## The night of the festival: the suitcase stands open on the counter, for everybody to see.
+func fest(on: bool) -> void:
+	if _things == null:
+		return
+	_things.visible = not on
+	if on and _case == null:
+		_case = Gear.part("borond", _case_at, Gear.KIS)
+		_case.rotation.y = PI + 0.05
+		_van.add_child(_case)
+		_calls = _rng.randi() % 5
+	if _case:
+		_case.visible = on
+
+## Somebody has the golden snail in their hand, at `at` (INF: nobody has). He has something to say to them.
+func tempt(dt: float, at: Vector3, selling: bool) -> void:
+	_call_t -= dt
+	if npc == null or at == Vector3.INF:
+		_sold_to = false
+		return
+	if selling != _sold_to:
+		_sold_to = selling
+		if selling:
+			say(Game.t("q_deal"))
+			_call_t = 7.0
+	elif not selling and _call_t <= 0.0 and at.distance_to(npc.global_position) < 15.0:
+		_calls += 1
+		say(Game.t("q_fest_%d" % (_calls % 5 + 1)))
+		npc.play("wave", 0.2)
+		_call_t = 9.0
 
 ## One of them goes with somebody. (There is always another one in the van.)
 func lend() -> void:

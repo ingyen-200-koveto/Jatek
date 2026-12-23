@@ -37,6 +37,7 @@ var tool_bar := "tool"
 var tool_len := 0.5
 var tool_sweeps := false
 var snail: Node3D                      # what is held up when `showing`
+var gold := false                      # it is the golden one: on the bare palm, whatever tool there is
 
 var _b := [[-1, -1, -1], [-1, -1, -1]]
 var _spine := -1
@@ -303,7 +304,13 @@ func _tool(sk: Skeleton3D, gx: Transform3D, rb: Basis, dt: float) -> void:
 		if can.visible:
 			_water(sk, gx, rb, s, out)
 			return
-	if tool == null:
+	var bare := tool == null
+	if gold and tool:
+		bare = _show_k > 0.0
+		tool.visible = not bare and _read_k <= 0.4 and not (can and can.visible)
+		if not bare and not showing:
+			gold = false
+	if bare:
 		if _show_k <= 0.0:
 			var picking := action == "pick"
 			h.pose("reach" if picking and action_t < 0.35 else ("pinch" if picking else "rest"))

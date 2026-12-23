@@ -76,6 +76,7 @@ var _key := ""
 var stow := 0.0                        # 0..1: the gear put aside while we read the map (player.gd)
 var _stowed := false
 var garden: FpGarden                   # the right hand with lettuce or the watering can
+var carry: FpCarry                     # and with the golden snail
 
 func setup(p: Player, c: Camera3D) -> void:
 	player = p
@@ -84,6 +85,9 @@ func setup(p: Player, c: Camera3D) -> void:
 	garden = FpGarden.new()
 	garden.v = self
 	add_child(garden)
+	carry = FpCarry.new()
+	carry.v = self
+	add_child(carry)
 	_make_hand()
 	refresh_gear()
 
@@ -225,12 +229,13 @@ func update(dt: float) -> void:
 		off.y -= 0.06
 	if cont:
 		_carry(dt, off)
-	var out := garden.aside()
+	var out := maxf(garden.aside(), carry.aside())
 	if tool and not _stowed:
 		tool.visible = out < 0.97
 		tool_hand.visible = tool.visible
 	_right(dt, off + Vector3(0.10, -0.62, 0.14) * out)
 	garden.update(dt, off)
+	carry.update(dt, off)
 	_move_swept(dt)
 
 # --- the left hand ---------------------------------------------------------------------------------
@@ -349,7 +354,7 @@ func _tool_to(p: Vector3, from: Vector3, roll := 0.0) -> Transform3D:
 
 ## The right hand has something to do already.
 func busy() -> bool:
-	return _act != "" or garden.busy()
+	return _act != "" or garden.busy() or carry.busy()
 
 func _begin(act: String) -> void:
 	_act = act
@@ -365,6 +370,9 @@ func reach(at: Vector3) -> void:
 ## The host gave us the snail. If the hand is not there yet (or was already on its way back), it
 ## first reaches for it; until then the snail sits where it was.
 func take(d: Dictionary) -> void:
+	if int(d.get("sp", 0)) == Snail.Species.GOLDEN:
+		carry.take(d)
+		return
 	_drop_snail()
 	_snail_mm = float(d.get("mm", 30.0))
 	_snail_t = 0.0
@@ -385,6 +393,8 @@ func take(d: Dictionary) -> void:
 
 ## Lets go of the snail: into the container, or back down.
 func let_go(to_cont: bool) -> void:
+	if carry.busy():
+		carry.let_go()
 	if snail == null:
 		_taken = false
 		return

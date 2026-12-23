@@ -44,6 +44,11 @@ var fx_len := {}                       # kind -> how long it lasts in all (for t
 var pending_pick := 0
 var bucket_lost := false               # a deer ran off with our container
 var lost_at := Vector3.INF             # where it dropped it (INF while the deer still has it)
+var fest: FestNight                    # the night of the festival (main.gd): the golden snail and who has it
+var deal := 0.0                        # how long we have been holding the key to sell it to Dezső
+var deal_need := FestNight.DEAL
+var _put_t := -1.0                     # >= 0 while our hand is on its way down with it
+var _put_at := Vector3.ZERO
 var _pending_t := 0.0
 
 var paper: PaperMap                    # grandad's map, when we take it out (M)
@@ -170,6 +175,7 @@ func climb(id: String) -> void:
 
 ## Down there one can only go up, and up here only down.
 func _loft_doors() -> void:
+	world.look_far(loft != "")
 	for it: Dictionary in world.interactables:
 		var id := String(it.id)
 		if id.begins_with("up:"):
@@ -209,6 +215,16 @@ func set_lamp(on: bool) -> void:
 
 func inspecting() -> bool:
 	return held_id != 0
+
+## The golden snail stays in the hand: no bucket is good enough for it.
+func carrying() -> bool:
+	return held_id != 0 and int(held.get("sp", 0)) == Snail.Species.GOLDEN
+
+## A friend near enough has it: who (0: nobody).
+func _can_grab() -> int:
+	if fest == null or not fest.on or fest.by == 0 or fest.by == Net.me() or inspecting() or fest.at == Vector3.INF:
+		return 0
+	return fest.by if Vector2(fest.at.x - position.x, fest.at.z - position.z).length() < FestNight.GRAB else 0
 
 # --- input -----------------------------------------------------------------------------------
 
@@ -273,6 +289,10 @@ func slip() -> void:
 	_slip_cd = 6.0
 	_slip_v = Vector3(velocity.x, 0, velocity.z) * 1.1
 	sprinting = false
+	if carrying():
+		# out of our hand and into the grass
+		_put_at = position + Vector3(-sin(yaw), 0, -cos(yaw)) * 0.8
+		_let_it_down()
 	Game.play("plop", -1.0, 0.45)
 	Game.play("step_mud%d" % (randi() % 3 + 1), 0.0, 0.8)
 	said.emit("slip", position)
@@ -313,10 +333,17 @@ func _actions() -> void:
 		elif Input.is_action_just_pressed("water"):
 			said.emit("tend", "water")
 	if inspecting():
-		if Input.is_action_just_pressed("interact"):
+		if carrying():
+			_carry_actions()
+		elif Input.is_action_just_pressed("interact"):
 			_keep()
 		return
 	if Input.is_action_just_pressed("interact") and not view.garden.busy():
+		if _can_grab() != 0 and pending_pick == 0:
+			pending_pick = -1
+			_pending_t = 0.6
+			said.emit("fest_grab", null)
+			return
 		if paper.wanted and use_target.is_empty() and not near_van:
 			paper.open(false)              # both hands are full: the map goes away first
 			return
@@ -338,6 +365,15 @@ func _actions() -> void:
 			elif not bool(use_target.get("off", false)):
 				said.emit("use", use_target.id)
 			return
+		if candidate and candidate.species == Snail.Species.GOLDEN:
+			if pending_pick == 0:
+				pending_pick = candidate.id
+				_pending_t = 1.5
+				rig.play("pick", 0.1)
+				paper.open(false)
+				view.carry.reach(candidate.global_position)
+				said.emit("pick", candidate.id)
+			return
 		if candidate and bucket_lost:
 			said.emit("no_bucket", null)
 			return
@@ -356,13 +392,48 @@ func _actions() -> void:
 				view.reach(candidate.global_position)
 				said.emit("pick", candidate.id)
 
+## With the golden snail in the hand: up onto the podium, into Dezső's suitcase (that takes holding the
+## key, long enough to think about it, or for the others to come running), or down into the grass.
+func _carry_actions() -> void:
+	if fest == null or _put_t >= 0.0:
+		return
+	var pressed := Input.is_action_just_pressed("interact")
+	var selling := false
+	if fest.at_podium(position):
+		if pressed:
+			said.emit("fest_stage", null)
+	elif fest.at_van(position):
+		if Input.is_action_pressed("interact") and (deal > 0.0 or pressed):
+			selling = true
+			if deal <= 0.0:
+				said.emit("fest_deal", true)
+			var was := deal
+			deal += get_process_delta_time()
+			if deal >= deal_need and was < deal_need:
+				said.emit("fest_sold", null)
+	elif pressed:
+		_put_at = position + Vector3(-sin(yaw), 0, -cos(yaw)) * 0.62
+		_put_at.y = world.floor_y(_put_at.x, _put_at.z)
+		_put_t = 0.0
+		view.carry.put(_put_at)
+		rig.play("pick", 0.1)
+	if deal > 0.0 and not selling:
+		deal = 0.0
+		said.emit("fest_deal", false)
+
+func _let_it_down() -> void:
+	_put_t = -1.0
+	said.emit("drop", {"id": held_id, "pos": _put_at, "yaw": randf() * TAU})
+	Game.play("slide", -8.0, 1.2)
+	end_inspect()
+
 ## The snails the scoop or the rake will bring along: the nearest ones that still fit (the host
 ## counts them the same way). Only what is shown; rare ones go into a box of their own.
 func _within_sweep(c: Snail) -> Array:
 	var near: Array = []
 	for x in field.snails.values():
 		var s := x as Snail
-		if s.state != Snail.State.CRAWL:
+		if s.state != Snail.State.CRAWL or s.species == Snail.Species.GOLDEN:
 			continue
 		var d := Vector2(s.position.x - c.position.x, s.position.z - c.position.z).length()
 		if d <= Gear.sweep_r():
@@ -515,12 +586,25 @@ func _update_look() -> void:
 	if candidate:
 		candidate.set_highlight(0.6 + 0.4 * sin(Time.get_ticks_msec() * 0.008))
 	use_target = world.interactable(from, dir) if enabled and not inspecting() else {}
-	if inspecting():
+	if carrying():
+		if fest == null:
+			prompt = ""
+		elif fest.at_podium(position):
+			prompt = Game.t("fest_put")
+		elif fest.at_van(position):
+			prompt = Game.t("fest_sell") % Game.fmt_money(Village.OFFER)
+		else:
+			prompt = Game.t("fest_down")
+	elif inspecting():
 		prompt = Game.t("inspect_keys")
+	elif _can_grab() != 0:
+		prompt = Game.t("fest_grab") % Net.player_name(fest.by)
 	elif near_van and bucket_lost:
 		prompt = Game.t("prompt_spare")
 	elif near_van:
 		prompt = Game.t("prompt_sell") % Game.fmt_kg(bucket_kg) if bucket.size() > 0 else Game.t("prompt_sell_empty")
+	elif candidate and candidate.species == Snail.Species.GOLDEN:
+		prompt = Game.t("fest_pick")
 	elif bucket_lost and (candidate or lost_at == Vector3.INF):
 		prompt = Game.t("prompt_lost")
 	elif candidate:
@@ -579,6 +663,12 @@ func _hold(dt: float) -> void:
 	if not inspecting():
 		return
 	_insp_t += dt
+	if carrying():
+		if _put_t >= 0.0:
+			_put_t += dt
+			if _put_t >= FpCarry.DOWN:
+				_let_it_down()
+		return
 	if _insp_t >= Gear.hold_t():
 		_keep()
 
@@ -587,6 +677,8 @@ func begin_inspect(d: Dictionary) -> void:
 	held_id = int(d.id)
 	held = d
 	_insp_t = 0.0
+	deal = 0.0
+	_put_t = -1.0
 	pending_pick = 0
 	candidate = null
 	view.take(d)
@@ -600,6 +692,8 @@ func pick_failed() -> void:
 func end_inspect(to_cont := false) -> void:
 	held_id = 0
 	held = {}
+	deal = 0.0
+	_put_t = -1.0
 	view.let_go(to_cont and not bucket_lost)
 	rig.play("idle", 0.25)
 
@@ -640,7 +734,7 @@ func _update_rig() -> void:
 
 ## What other players need to draw us.
 func net_state() -> Array:
-	return [position, yaw, pitch, rig.current_anim(), lamp_on, inspecting(), clampf(bucket_kg / capacity(), 0.0, 1.0), crouching, paper.wanted]
+	return [position, yaw, pitch, rig.current_anim(), lamp_on, 2 if carrying() else int(inspecting()), clampf(bucket_kg / capacity(), 0.0, 1.0), crouching, paper.wanted]
 
 ## Graphics settings for the player's own light: no headlamp shadows when shadows are off, and
 ## the far end of the view a little nearer when the view distance is turned down.

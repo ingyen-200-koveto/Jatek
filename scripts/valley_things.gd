@@ -29,6 +29,8 @@ const ROOF := 5.46                       # what a house measures (falu.py)
 const PORCH := 1.35
 const LAMP := Color(1.0, 0.76, 0.46)     # an old bulb
 const ROOM := Color(1.0, 0.70, 0.38)
+const PODIUM := Vector3(0, 0.62, 0.55)  # where the podium stands on it (from the ground in its middle)
+const CUSHION := 0.80                   # and how high its cushion is
 const STAGE := Vector2(2.6, -21.5)       # the middle of the festival's stage (tools/volgy.py keeps its ground clear)
 
 var w: WorldValley
@@ -616,7 +618,7 @@ func _festival() -> void:
 	var bulbs := put("szinpad_egok", SZINPAD, xf, 90.0, false)
 	bulbs.set_instance_shader_parameter("lit", 1.0)
 	bulbs.set_instance_shader_parameter("run", 0.0)
-	put("emelveny", SZINPAD, xf * Transform3D(Basis(), Vector3(0, 0.62, 0.55)), 40.0)
+	put("emelveny", SZINPAD, xf * Transform3D(Basis(), PODIUM), 40.0)
 	put("mikrofon", SZINPAD, xf * Transform3D(Basis(), Vector3(-0.98, 0.62, 1.02)), 30.0, false)
 	for s: float in [-1.0, 1.0]:
 		put("hangfal", SZINPAD, xf * Transform3D(Basis(Vector3.UP, -s * 0.35), Vector3(s * 2.34, 0.62, -0.72)), 40.0)
@@ -1083,7 +1085,8 @@ func _pages() -> void:
 	# and up on the lookout
 	var t: Array = w.J.houses.kilato
 	xf = spot(t[0], t[2], t[3])
-	lp.add("kilato", xf * Transform3D(Basis(Vector3.UP, PI / 4), Vector3(-1.051, 6.27, -1.051)), 0.097)
+	var log := Basis(Quaternion(Vector3.UP, Vector3(0.058, 0.95, 0.062).normalized()))       # (the corner post leans in)
+	lp.add("kilato", xf * Transform3D(log * Basis(Vector3.UP, PI / 4), Vector3(-1.042, 6.27, -1.049)), 0.100)
 	lp.track("kilato", _way(xf, [[0.9, 0.85], [0.2, 0.35], [0.45, -0.35], [-0.3, -0.45], [-0.9, -0.95]]), (xf * Vector3(0, 5.204, 0)).y)
 
 ## A line of places given in a building's own frame, on the map.

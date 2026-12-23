@@ -155,8 +155,8 @@ func host_left_behind() -> Array:
 	var far := pow(world.snail_reach + 16.0, 2.0)
 	for s in snails.values():
 		var sn := s as Snail
-		if sn.state != Snail.State.CRAWL:
-			continue
+		if sn.state != Snail.State.CRAWL or sn.species == Snail.Species.GOLDEN:
+			continue                   # (that one is waited for wherever it is)
 		var lone := true
 		for p in near:
 			if sn.position.distance_squared_to(p) < far:
@@ -336,8 +336,8 @@ func under_foot(p: Vector3, radius: float) -> Array:
 	var out: Array = []
 	for s in snails.values():
 		var sn := s as Snail
-		if sn.state != Snail.State.CRAWL:
-			continue
+		if sn.state != Snail.State.CRAWL or sn.species == Snail.Species.GOLDEN:
+			continue                   # (nobody could: it shines)
 		var d := Vector2(sn.position.x - p.x, sn.position.z - p.z).length()
 		if d < radius + sn.mm * Snail.VIS_K * 0.0005 and absf(sn.position.y - p.y) < 0.4:
 			out.append(sn)

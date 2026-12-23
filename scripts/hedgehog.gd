@@ -429,7 +429,7 @@ func _find_snail(r: float) -> Snail:
 	var bd := r
 	for x in field.snails.values():
 		var sn := x as Snail
-		if sn.state != Snail.State.CRAWL:
+		if sn.state != Snail.State.CRAWL or sn.species == Snail.Species.GOLDEN:
 			continue
 		var d := _flat(sn.position)
 		if d < bd:

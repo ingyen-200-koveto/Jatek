@@ -2,6 +2,7 @@
 the others (numpy only, no samples).
 python3 tools/sounds_night.py assets/sounds"""
 import os
+import subprocess
 import sys
 import wave
 
@@ -104,4 +105,58 @@ for i, (at, L) in enumerate([(0.0, 0.10), (0.16, 0.09), (0.31, 0.22), (0.62, 0.1
     y = band(m, 500, 3800) * np.sin(np.pi * tm / L) ** 0.7 * (0.55 + 0.45 * np.sin(2 * np.pi * (38 + 9 * i) * tm))
     put(x, y, at, [0.7, 0.8, 1.0, 0.6][i])
 save("szuszog.wav", x, 0.6)
+
+# --- the golden snail: a small music box playing the game's own theme, a little unsure of its time.
+# Goes round and round, so what rings on at the end is laid over the beginning.
+NOTE = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
+
+
+def hz(name, up=0):
+    pc = NOTE[name[0]] + name.count("#") - name[1:].count("b")
+    return 440.0 * 2 ** ((pc + 12 * (int(name[-1]) + 1) + up - 69) / 12)
+
+
+TUNE = [("E5", 1.5), ("D5", .5), ("C5", 1), ("B4", 1), ("A4", 2), ("C5", 1), ("E5", 1),
+        ("F5", 1.5), ("E5", .5), ("D5", 1), ("F5", 1), ("E5", 3), ("C5", 1),
+        ("E5", 1), ("G5", 1), ("E5", 1), ("C5", 1), ("D5", 1.5), ("B4", .5), ("G4", 2),
+        ("A4", 1), ("C5", 1), ("B4", 1), ("A4", 1), ("G#4", 2), ("B4", 1), ("E5", 1)]
+UNDER = [["A4", "E5"], ["A4", "C5"], ["D5", "A4"], ["A4", "E5"], ["C5", "G4"], ["G4", "D5"], ["A4", "E4"], ["E4", "B4"]]
+BEAT = 60 / 88
+n = int(SR * 32 * BEAT)
+x = np.zeros(n)
+
+
+def tine(f, g):
+    """one tooth of the comb: a clear note, two glassy overtones that die at once, the pin's tick"""
+    m = int(SR * 2.4)
+    y = ring(f, 0.62 * (880 / f) ** 0.5, m) + 0.30 * ring(f * 2.003, 0.30, m, 0.4) + 0.16 * ring(f * 5.42, 0.075, m, 1.0) + 0.07 * ring(f * 8.9, 0.03, m, 2.0)
+    y += band(m, 3000, 9000) * np.exp(-np.arange(m) / SR / 0.0022) * 0.16
+    return y * g * (1 - np.exp(-np.arange(m) / SR / 0.0009))
+
+
+def on(y, at):
+    i = np.arange(int(at * SR), int(at * SR) + len(y)) % n
+    np.add.at(x, i, y)
+
+
+b = 0.0
+for name, d in TUNE:
+    late = rng.normal(0.012, 0.009)
+    on(tine(hz(name, 12), rng.uniform(0.85, 1.0)), b * BEAT + late)
+    b += d
+for bar, two in enumerate(UNDER):
+    for k, name in enumerate(two):
+        on(tine(hz(name), 0.40), (bar * 4 + k * 2) * BEAT + rng.normal(0.01, 0.006))
+# the box's own small, wooden room
+f = np.fft.rfftfreq(n, 1 / SR)
+x = np.fft.irfft(np.fft.rfft(x) * (1 / (1 + (250 / np.maximum(f, 1)) ** 4)) / (1 + (f / 9000) ** 4), n)
+x = x / np.max(np.abs(x)) * 0.8
+tmp = os.path.join(out, "arany_loop.wav")
+with wave.open(tmp, "wb") as w:
+    w.setnchannels(1)
+    w.setsampwidth(2)
+    w.setframerate(SR)
+    w.writeframes((x * 32767).astype("<i2").tobytes())
+subprocess.run(["oggenc", "-Q", "-q", "4", "-o", os.path.join(out, "arany_loop.ogg"), tmp], check=True)
+os.remove(tmp)
 print("ok")

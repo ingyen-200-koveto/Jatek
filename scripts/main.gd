@@ -92,6 +92,7 @@ var _rain_boost := Vector2(-1.0, 0.0)   # Esőhívás: night time it began, how 
 var _lures := {}                        # Csalogató: peer -> night time it wears off
 var _sense_t := 0.0
 var tut := Tutorial.new()               # the first night's lesson, for this machine's player
+var fest: FestNight                     # the night of the festival, with the golden snail out there
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -183,6 +184,11 @@ func _ready() -> void:
 	aid.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(aid)
 	aid.setup(world, field)
+	fest = FestNight.new()
+	fest.process_mode = Node.PROCESS_MODE_PAUSABLE
+	add_child(fest)
+	fest.setup(world, field, _snail_in_hand)
+	fest.said.connect(_on_fest)
 	buyer = Buyer.new()
 	buyer.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(buyer)
@@ -191,6 +197,7 @@ func _ready() -> void:
 	player.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(player)
 	player.setup(world, field)
+	player.fest = fest
 	player.enabled = false
 	player.said.connect(_on_player)
 	menu_cam = Camera3D.new()
@@ -416,6 +423,7 @@ func _go_lobby() -> void:
 	field.clear()
 	shrooms.clear()
 	aid.clear()
+	_fest_over()
 	_clear_hog()
 	_clear_deer()
 	world.clear_marks()
@@ -478,6 +486,8 @@ func _switch_world(id: String) -> void:
 	field.setup(world)
 	shrooms.setup(world)
 	aid.setup(world, field)
+	fest.stop()
+	fest.setup(world, field, _snail_in_hand)
 	_new_buyer()
 	player.world = world
 	player.camera.attributes = world.cam_attr
@@ -583,9 +593,12 @@ func _host_start_night() -> void:
 	_starting = true
 	if not Game.maps.has(Game.map):
 		Game.map = "szel"
-	if world.map_id != Maps.world_id(Game.map):
-		Net.to_all("goto", Maps.world_id(Game.map))
-		await _go_world(Maps.world_id(Game.map))
+	# the night of the festival is up here in the valley, whatever the pin says
+	var feast := Village.fest_ready() and not Maps.apart
+	var where := Game.map if not feast or Maps.world_id(Game.map) == Maps.VALLEY else "szel"
+	if world.map_id != Maps.world_id(where):
+		Net.to_all("goto", Maps.world_id(where))
+		await _go_world(Maps.world_id(where))
 	_starting = false
 	if Game.season_over():
 		Game.season += 1
@@ -597,7 +610,13 @@ func _host_start_night() -> void:
 		Game.gear_changed.emit()
 	Game.save_game()
 	var info := Game.night_info()
-	info["map"] = Game.map
+	info["map"] = where
+	var plan := FestNight.make_plan(world, int(info.seed), String(_args.get("fest", ""))) if feast else {}
+	if not plan.is_empty():
+		# the sky is clearing: everybody wants to see it
+		info.rain = minf(float(info.rain), 0.26)
+		info.shower = false
+		print("[fest] it is at ", plan.where, " (", plan.x, ", ", plan.z, "), track of ", (plan.way as PackedVector2Array).size())
 	if _args.has("rain"):
 		info.rain = float(_args.rain)
 	var goal := Game.goal_for_night(Game.night, Net.players.size())
@@ -607,6 +626,8 @@ func _host_start_night() -> void:
 	var d := {"info": info, "goal": goal, "len": Game.round_length(world.snail_reach > 0.0), "progress": Game.progress_state(), "t": 0.0, "took": took}
 	if _args.has("k"):
 		d.t = float(_args.k) * float(d.len)
+	if not plan.is_empty():
+		d["fest"] = plan
 	field.rng.seed = int(info.seed)
 	d["shrooms"] = shrooms.host_make(int(info.seed))
 	found.clear()
@@ -623,10 +644,12 @@ func _host_start_night() -> void:
 	tally.clear()
 	_combo.clear()
 	# most nights a downpour drives a crowd of snails out, once, somewhere past the middle
-	_rush_at = float(d.len) * randf_range(0.42, 0.72) if randf() < 0.75 else -1.0
+	_rush_at = float(d.len) * randf_range(0.42, 0.72) if randf() < 0.75 and plan.is_empty() else -1.0
 	if _args.has("rush"):
 		_rush_at = float(_args.rush)
 	var add := field.host_spawn(0.0, true)
+	if not plan.is_empty():
+		add.push_front(FestNight.make_snail(field, plan, world))
 	Net.to_all("snail_add", add)
 
 func _begin_night(d: Dictionary) -> void:
@@ -637,9 +660,15 @@ func _begin_night(d: Dictionary) -> void:
 		_switch_world(Maps.world_id(where))
 		ui.hide_loading()
 	_place = where
-	_set_place(where)
+	var feast := d.has("fest")
+	_set_place(FestNight.VAN_AT if feast else where)
 	world.night_on = true
 	night = d
+	fest.start(d.get("fest", {}))
+	fest.known = bool(d.get("fest_known", false))
+	for h in d.get("fest_looked", []):
+		fest.looked[String(h)] = true
+	buyer.fest(feast)
 	buyer.set_price(int(d.info.get("price", 0)))
 	if not Net.is_host():
 		Game.apply_progress(d.progress)
@@ -695,7 +724,7 @@ func _begin_night(d: Dictionary) -> void:
 	_sync_remotes()
 	ui.set_goal(d.goal)
 	ui.show_screen("play")
-	ui.show_intro(Game.date_text(), Game.t("season_n") % Game.season + "  ·  " + Game.t("night_of") % [Game.night, Game.nights_in_season()] + "  ·  " + Maps.title(where))
+	ui.show_intro(Game.date_text(), Game.t("season_n") % Game.season + "  ·  " + Game.t("night_of") % [Game.night, Game.nights_in_season()] + "  ·  " + (Game.t("fest_night") if feast else Maps.title(where)))
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	Game.play_music("night")
 	buyer.start_radio()
@@ -717,7 +746,9 @@ func _begin_night(d: Dictionary) -> void:
 	var hk := "hint_start_" + where
 	if not Game.TXT.has(hk):
 		hk = "hint_start"
-	if Game.night <= 2 or not _hints_seen.has(hk):
+	if feast:
+		_show_hint("hint_fest", 16.0, true)
+	elif Game.night <= 2 or not _hints_seen.has(hk):
 		_show_hint(hk, 9.0)
 
 ## Weather is worked out the same way on every machine from the night's settings.
@@ -959,8 +990,9 @@ func _process(dt: float) -> void:
 		if rain > 0.7 and world.outdoors and _flash_cd <= 0.0 and randf() < dt * 0.08:
 			_flash_cd = 14.0
 			Net.to_all("flash", randf_range(1.2, 3.8))
-		if t >= length:
+		if t >= length and not fest.holds_midnight(dt):
 			_host_end_night()
+	_fest_step(dt)
 	_hedgehog(dt, pos)
 	_deer_step(dt, pos)
 	_send_t += dt
@@ -1003,6 +1035,14 @@ func _scribble() -> void:
 		var rp := remotes[id] as RemotePlayer
 		if rp.visible and Net.players.has(id):
 			out.append([rp.position.x, rp.position.z, 0.0, PaperMap.FRIEND, Color.html(String(Net.players[id].look.get("top_color", "f2c230"))), Net.player_name(id)])
+	for h: String in fest.open_haunts():
+		out.append([FestNight.HAUNTS[h].x, FestNight.HAUNTS[h].y, 0.0, PaperMap.ASK, Color(0.70, 0.06, 0.05), ""])
+	if fest.known:
+		var st := fest.podium()
+		if st != Vector3.INF:
+			out.append([st.x, st.z, 0.0, PaperMap.GOAL, Color(0.10, 0.42, 0.16), Game.t("v_szinpad")])
+		if fest.by == 0 and fest.at != Vector3.INF:
+			out.append([fest.at.x, fest.at.z, 0.0, PaperMap.ASK, Color(0.80, 0.50, 0.02), ""])
 	for id: String in Village.PAGES:
 		if Game.pages_wanted() and world.pages and world.pages.waiting(id) != Vector3.INF:
 			var p := world.pages.waiting(id)
@@ -1137,7 +1177,7 @@ func _sale(b: Array, price: int) -> Dictionary:
 		kg += Snail.weight_g(float(e[0]), int(e[1])) / 1000.0
 	return {"kg": kg, "pay": int(round(kg * price * Game.bonus_mult() * (Village.GOLD_K if Village.perk(Snail.Species.GOLDEN) else 1.0)))}
 
-func _host_end_night() -> void:
+func _host_end_night(how := "") -> void:
 	running = false
 	var price := int(night.info.price)
 	for id in buckets:
@@ -1180,6 +1220,8 @@ func _host_end_night() -> void:
 		"season_kg": Game.season_kg, "map": _place, "found": found_list, "home": home,
 		"titles": _night_titles(),
 	}
+	if fest.on:
+		d["fest"] = how if how != "" else "out"          # brought to the stage, sold, or still out there
 	if season_end:
 		Game.season += 1
 		Game.night = 1
@@ -1187,6 +1229,122 @@ func _host_end_night() -> void:
 	d["progress"] = Game.progress_state()
 	Game.save_game()
 	Net.to_all("end", d)
+
+# --- the night of the festival --------------------------------------------------------------------------
+
+## Where the golden snail is that somebody carries (world).
+func _snail_in_hand(id: int) -> Vector3:
+	if id == Net.me():
+		return player.view.carry.where()
+	if remotes.has(id):
+		return (remotes[id] as RemotePlayer).snail_at()
+	return fest.at if fest.at != Vector3.INF else world.spawn
+
+func _fest_step(dt: float) -> void:
+	if not fest.on:
+		return
+	var who := {Net.me(): player.global_position}
+	for id in remotes:
+		if (remotes[id] as RemotePlayer).visible:
+			who[id] = (remotes[id] as Node3D).global_position
+	player.deal_need = FestNight.DEAL if Net.players.size() < 2 else FestNight.DEAL_TEAM
+	if running:
+		fest.step(dt, who, Net.me())
+	buyer.tempt(dt, _picker_pos(fest.by) if fest.by != 0 and running else Vector3.INF, fest.dealing != 0)
+	ui.set_fest(fest, player)
+
+func _on_fest(what: String, data: Variant) -> void:
+	match what:
+		"empty":
+			ui.notify("map", Game.t("fest_empty_t"), Game.t("fest_empty_" + String(data[0])))
+		"near":
+			_show_hint("hint_fest_near", 9.0, true)
+		"waits":
+			Net.to_all("fest_waits", null)
+
+## The host: somebody wants to do something with it.
+func _host_fest(what: String, from: int, data: Variant) -> void:
+	if not fest.on or not running or mode != Mode.PLAY:
+		return
+	var s := fest.snail()
+	if s == null:
+		return
+	match what:
+		"fest_grab":
+			if fest.may_grab(from, _picker_pos(from)) and s.state == Snail.State.HELD:
+				Net.to_all("held", [s.id, from])
+				_tal(from, "grab")
+			else:
+				Net.to_peer(from, "pick_fail", s.id)
+		"fest_deal":
+			if s.state == Snail.State.HELD and s.holder == from and fest.at_van(_picker_pos(from)):
+				Net.to_all("fest_deal", [from, bool(data)])
+		"fest_sold":
+			if s.state == Snail.State.HELD and s.holder == from and _near_van(_picker_pos(from)):
+				Net.to_all("fest_end", ["sold", from])
+		"fest_stage":
+			var p := _picker_pos(from)
+			var q := fest.podium()
+			if s.state == Snail.State.HELD and s.holder == from and q != Vector3.INF and Vector2(p.x - q.x, p.z - q.z).length() < FestNight.PODIUM_R + 0.8:
+				Net.to_all("fest_end", ["stage", from])
+
+## Everyone: this is how it ends. The show, then (the host) the end of the night.
+func _fest_end(how: String, who: int) -> void:
+	if not fest.on or not running:
+		return
+	running = false
+	print("[fest] ", how, " by ", who)
+	if player.carrying():
+		player.end_inspect(false)
+	fest.dealing = 0
+	if Net.is_host():
+		await get_tree().create_timer(3.0).timeout
+		if mode == Mode.PLAY:
+			_host_fest_done(how, who)
+
+## The host: what comes of it.
+func _host_fest_done(how: String, who: int) -> void:
+	var s := fest.snail()
+	if how == "stage":
+		Game.fest.held = int(Game.fest.held) + 1
+		Game.fest.last = "stage"
+		if not Village.perk(Snail.Species.GOLDEN):
+			Game.collection.append([Snail.Species.GOLDEN, snappedf(s.mm if s else 45.0, 0.1), s.seed_v if s else 1.0])
+	else:
+		Game.fest.sold = int(Game.fest.sold) + 1
+		Game.fest.last = "sold"
+		Game.add_money(Village.OFFER)
+		Game.village = []
+	_host_end_night(how)
+
+## Somebody has picked it up, or taken it out of somebody else's hand.
+func _gold_taken(who: int, had: int) -> void:
+	var mine := who == Net.me()
+	if not fest.known:
+		ui.banner("gold", Game.t("fest_found_t"), Game.t("fest_found_me") if mine else Game.t("fest_found") % Net.player_name(who))
+		Game.play("chime", -2.0, 1.3)
+	elif had != 0:
+		Game.play("pick", -2.0, 1.2)
+		if had == Net.me():
+			ui.notify("gold", Game.t("fest_took_t"), Game.t("fest_took_me") % Net.player_name(who))
+		else:
+			ui.notify("gold", Game.t("fest_took_t"), Game.t("fest_took") % [Net.player_name(who), Net.player_name(had)])
+	if mine:
+		_show_hint("hint_fest_carry", 12.0, had == 0)
+	else:
+		_show_hint("hint_fest_guard", 9.0)
+
+## Somebody has begun to sell it (or thought better of it).
+func _dealing(who: int, on: bool) -> void:
+	fest.dealing = who if on else 0
+	if on and who != Net.me():
+		ui.banner("danger", Game.t("fest_deal_t") % Net.player_name(who), Game.t("fest_deal"))
+		Game.play("horn", -4.0, 1.1)
+
+func _fest_over() -> void:
+	fest.stop()
+	buyer.fest(false)
+	ui.set_fest(null, player)
 
 func _show_end(d: Dictionary) -> void:
 	if mode != Mode.END:
@@ -1201,6 +1359,7 @@ func _show_end(d: Dictionary) -> void:
 	mode = Mode.END
 	player.enabled = false
 	player.end_inspect()
+	_fest_over()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	ui.show_end(d)
 	buyer.radio.stop()
@@ -1794,6 +1953,8 @@ func _on_player(kind: String, data: Variant) -> void:
 		"no_bucket":
 			_show_hint("hint_deer", 6.0, true)
 			Game.play("click", -8.0, 0.7)
+		"fest_grab", "fest_deal", "fest_sold", "fest_stage":
+			Net.to_host(kind, data)
 		"step":
 			pass
 
@@ -1867,11 +2028,14 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 				n["progress"] = Game.progress_state()
 				n["shrooms"] = shrooms.snapshot()
 				n["baits"] = aid.snapshot()
+				n["fest_known"] = fest.known
+				n["fest_looked"] = fest.looked.keys()
 				Net.to_peer(from, "sync", {"night": n, "snails": field.snapshot()})
 			elif host and mode == Mode.END:
 				Net.to_peer(from, "end", last_end)
 		"left":
 			ui.notify("people", Game.t("left_n") % String(data))
+			var left_at := _picker_pos(from)
 			if remotes.has(from):
 				(remotes[from] as Node).queue_free()
 				remotes.erase(from)
@@ -1882,12 +2046,12 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 				for s in field.snails.values():
 					var sn := s as Snail
 					if sn.state == Snail.State.HELD and sn.holder == from:
-						Net.to_all("back", [sn.id, sn.position, sn.yaw])
+						Net.to_all("back", [sn.id, fest.put(left_at) if fest.on and sn.species == Snail.Species.GOLDEN else sn.position, sn.yaw])
 		# host decides
 		"pick":
 			if host:
 				var s := field.get_snail(int(data))
-				if s and s.state == Snail.State.CRAWL and mode == Mode.PLAY and not _lost.has(from):
+				if s and s.state == Snail.State.CRAWL and mode == Mode.PLAY and (not _lost.has(from) or s.species == Snail.Species.GOLDEN):
 					Net.to_all("held", [s.id, from])
 				else:
 					Net.to_peer(from, "pick_fail", data)
@@ -1904,7 +2068,9 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 					var p: Vector3 = data.pos
 					p.x = clampf(p.x, world.play.position.x + 1, world.play.end.x - 1)
 					p.z = clampf(p.z, world.play.position.y + 1, minf(world.play.end.y - 1, world.field_back + 2.0))
-					if not world.snail_ok(p.x, p.z):
+					if fest.on and s.species == Snail.Species.GOLDEN:
+						p = fest.put(p)
+					elif not world.snail_ok(p.x, p.z):
 						p = s.position
 					p.y = world.ground_y(p.x, p.z)
 					Net.to_all("back", [s.id, p, float(data.yaw)])
@@ -1965,6 +2131,17 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 			if typeof(data) == TYPE_ARRAY and data.size() >= 3 and mode == Mode.PLAY:
 				ui.notify("hog", Game.t("n_found_t"), Game.t("n_found"))
 				_show_hint("hint_friend", 9.0)
+		"fest_grab", "fest_deal", "fest_sold", "fest_stage":
+			if kind == "fest_deal" and typeof(data) == TYPE_ARRAY:
+				_dealing(int(data[0]), bool(data[1]))
+			elif host:
+				_host_fest(kind, from, data)
+		"fest_end":
+			if typeof(data) == TYPE_ARRAY:
+				_fest_end(String(data[0]), int(data[1]))
+		"fest_waits":
+			ui.notify("moon", Game.t("fest_waits_t"), Game.t("fest_waits"))
+			Game.play("bell", -8.0)
 		"deer_near":
 			if mode == Mode.PLAY:
 				Game.play("kurt", -3.0)
@@ -1984,11 +2161,19 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 		"held":
 			var s := field.get_snail(int(data[0]))
 			if s:
+				var had := s.holder if s.state == Snail.State.HELD else 0
 				s.state = Snail.State.HELD
 				s.holder = int(data[1])
 				s.visible = false
+				if s.species == Snail.Species.GOLDEN:
+					_gold_taken(s.holder, had)
 				if s.holder == Net.me():
-					player.begin_inspect(s.data())
+					var sd := s.data()
+					if had != 0:
+						sd["pos"] = fest.at        # out of a friend's hand
+					player.begin_inspect(sd)
+				elif player.held_id == s.id:
+					player.end_inspect(false)
 				elif player.candidate == s:
 					player.candidate = null
 		"beast_gone":
@@ -2514,11 +2699,67 @@ func _test_belongings() -> void:
 		Game.pages = list.call("pages", Village.PAGES)
 	if _args.has("paid"):
 		Game.debt.paid = int(_args.paid)
+	if _args.has("fest"):
+		# everything is ready for the festival (--fest=kut|rom|les|kilato: and that is where the snail is)
+		Game.story.ch = Game.CHAPTERS.size() - 1
+		Game.village = ["lampak", "ora", "bolt", "szinpad"]
+		Game.pages = Village.PAGES.duplicate()
+		Game.maps = ["szel", "erdo", "mocsar", "pince"]
+		Game.debt.paid = Village.DEBT.size()
 	if _args.has("due") or _args.has("seized"):
 		Game.debt.due = true
 	if _args.has("seized"):
 		Game.debt.seized = String(_args.seized)
 		Game.debt.extra = Village.FEE
+
+## Test runs: --fest_do=go,e,stage,... one after the other, --fest_every seconds apart from --fest_at on:
+## go (up to the snail), friend (up to whoever has it), van, stage, e (tap the key), hold (keep it down until
+## the next one), slip, wait. Says how things stand after each.
+func _test_fest() -> void:
+	if not _args.has("fest_do") or mode != Mode.PLAY or not fest.on:
+		return
+	var acts := String(_args.fest_do).split(",")
+	var gap := float(_args.get("fest_every", "3"))
+	if not _args.has("_fest0"):
+		_args["_fest0"] = t
+	var from := float(_args._fest0) + float(_args.get("fest_at", "4"))
+	var i := int((t - from) / gap)
+	if t < from or i == int(_args.get("_fested", -1)) or i > acts.size():
+		return
+	_args["_fested"] = i
+	Input.action_release("interact")
+	var s := fest.snail()
+	print("[fest] t=%.1f after %s: by=%d me=%d holding=%d known=%s at=%s me at %s deal=%.1f \"%s\"%s" % [t, acts[i - 1] if i > 0 else "-", fest.by, Net.me(), player.held_id, fest.known,
+		str(fest.at.snapped(Vector3.ONE * 0.1)), str(player.position.snapped(Vector3.ONE * 0.1)), player.deal, player.prompt, "" if s == null else " snail %d state %d" % [s.id, s.state]])
+	if i >= acts.size():
+		return
+	var up_to := func(p: Vector3, far: float) -> void:
+		var q := p
+		for k in 24:
+			q = p + Vector3(sin(k * 0.8), 0, cos(k * 0.8)) * far
+			if world.open_at(q.x, q.z):
+				break
+		player.spawn_at(Vector3(q.x, world.floor_y(q.x, q.z), q.z), atan2(q.x - p.x, q.z - p.z))
+		player.pitch = -atan2(world.floor_y(q.x, q.z) + 1.12 - p.y, far)
+	match String(acts[i]):
+		"go":
+			up_to.call(fest.at + Vector3(0, 0.05, 0), 0.85)
+		"friend":
+			up_to.call(_picker_pos(fest.by) + Vector3(0, 0.9, 0), 1.2)
+		"van":
+			var v := world.scale_pos + (Basis(Vector3.UP, world.stall_yaw) * Vector3(0, 0, -1.6))
+			player.spawn_at(Vector3(v.x, world.floor_y(v.x, v.z), v.z), world.stall_yaw + PI)
+		"stage":
+			var st := fest.podium() + Vector3(0, 0, 0.75)
+			player.spawn_at(st, 0.0)
+		"e":
+			Input.action_press("interact")
+			await get_tree().create_timer(0.15).timeout
+			Input.action_release("interact")
+		"hold":
+			Input.action_press("interact")
+		"slip":
+			player.slip()
 
 ## Test runs: --tend=bait,water,... does these one after the other, --tend_every seconds apart from
 ## --tend_at on; --aid_dbg says what came of it.
@@ -2546,6 +2787,7 @@ func _test_hooks() -> void:
 	if _args.is_empty():
 		return
 	_test_tend()
+	_test_fest()
 	if _args.has("slip") and mode == Mode.PLAY and _frames == int(_args.slip) and Net.is_host():
 		# test: a few snails in the bucket, then down in the mud
 		buckets[Net.me()] = [[30.0, 0], [31.5, 0], [22.0, 1]]

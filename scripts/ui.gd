@@ -40,6 +40,7 @@ const NOTE_COLORS := {
 	"snail": Color(0.95, 0.75, 0.5), "rain": Color(0.55, 0.75, 1.0), "people": Color(0.8, 0.85, 0.95),
 	"coin": Color(1.0, 0.82, 0.4), "bucket": Color(1.0, 0.6, 0.3), "moon": Color(0.75, 0.8, 1.0),
 	"hog": Color(0.85, 0.68, 0.48), "rake": Color(0.6, 0.85, 0.55), "deer": Color(0.95, 0.62, 0.38),
+	"gold": Color(1.0, 0.80, 0.30), "map": Color(0.93, 0.83, 0.60), "stage": Color(1.0, 0.62, 0.36),
 	"sh_eye": FX_COL, "sh_lure": FX_COL, "sh_feather": FX_COL, "sh_rain": FX_COL,
 }
 const FX_COL := Color(0.45, 0.9, 0.75)
@@ -124,6 +125,10 @@ var tut_mark: Control             # a pencil ring round the nearest snail while 
 var tut_mark_at := Vector3.INF
 var _tut_skip_btn: Button
 var _lost_lbl: Label
+var _stage_mark: Control             # the night of the festival: the stage, the golden snail
+var _gold_mark: Control
+var _deal_box: Control               # and how far we have got with selling it
+var _deal_bar: ProgressBar
 var van_lbl: Label
 var intro_box: VBoxContainer
 var intro_title: Label
@@ -984,6 +989,20 @@ func _build_hud() -> void:
 	lm.add_child(HudIcon.make("bucket", 30))
 	_lost_lbl = _shadowed(_label("", 20, bold_font, NOTE_COLORS.deer))
 	lm.add_child(_lost_lbl)
+	# the night of the festival: where the stage is, where the golden snail is, and how far the deal is
+	_stage_mark = _far_mark("stage", NOTE_COLORS.stage)
+	_gold_mark = _far_mark("gold", NOTE_COLORS.gold)
+	_deal_box = VBoxContainer.new()
+	_deal_box.set_anchors_preset(Control.PRESET_CENTER)
+	_deal_box.offset_left = -190
+	_deal_box.offset_right = 190
+	_deal_box.offset_top = 150
+	_deal_box.offset_bottom = 200
+	_deal_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_deal_box.visible = false
+	hud.add_child(_deal_box)
+	_deal_bar = _bar(NOTE_COLORS.gold, 14)
+	_deal_box.add_child(_deal_bar)
 	intro_box = VBoxContainer.new()
 	intro_box.set_anchors_preset(Control.PRESET_CENTER)
 	intro_box.offset_left = -700
@@ -1924,7 +1943,7 @@ func refresh_lobby() -> void:
 	_lobby_cash.text = Game.fmt_money(Game.money) + "   ·   " + Game.t("lettuce_n") % Game.lettuce
 	_fill_debt()
 	_lobby_start.visible = host
-	_lobby_start.text = Game.t("start_at") % [Maps.title(Game.map), Game.date_text()]
+	_lobby_start.text = Game.t("start_fest") if Village.fest_ready() else Game.t("start_at") % [Maps.title(Game.map), Game.date_text()]
 	for id in _tab_btns:
 		_tab_style(_tab_btns[id], id == _base_tab)
 	for ch in _tab_box.get_children():
@@ -3193,6 +3212,15 @@ func show_end(d: Dictionary) -> void:
 			row.add_child(_label("★ " + Game.t("tt_" + id), 18, bold_font, Color(0.45, 0.22, 0.05)))
 			row.add_child(_label(Game.t("td_" + id) % [String(tt[1]), val], 17, body_font, Color(PAPER_INK, 0.8)))
 			_ticket.add_child(row)
+	# the night of the festival: how it went with the golden snail
+	match String(d.get("fest", "")):
+		"stage", "out":
+			var fl := _label(Game.t("t_fest_" + String(d.fest)), 18, bold_font, Color(0.50, 0.30, 0.02))
+			fl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			fl.custom_minimum_size.x = 480
+			_ticket.add_child(fl)
+		"sold":
+			_ticket_line(Game.t("t_fest_sold"), "+" + Game.fmt_money(Village.OFFER), false, Color(0.50, 0.30, 0.02))
 	# rare finds go home to the base; the garden grows; the kept snails may have young
 	var found: Array = d.get("found", [])
 	var home: Dictionary = d.get("home", {})
@@ -3554,14 +3582,22 @@ func update_hud(k: float, time_left: float, player: Player, hint: String) -> voi
 	_dial_k = lerpf(_dial_k, fill, minf(1.0, get_process_delta_time() * 6.0))
 	_needle.queue_redraw()
 	hint_lbl.text = "" if page_busy() else hint
-	_set_prompt("" if player.inspecting() else player.prompt)
+	var gold := player.carrying()
+	_set_prompt("" if player.inspecting() and not gold else player.prompt)
 	var hot := player.prompt != "" and not player.inspecting()
 	if hot != _aim_hot:
 		_aim_hot = hot
 		dot.queue_redraw()
 	dot.visible = not player.inspecting()
-	insp_box.visible = player.inspecting()
-	if player.inspecting():
+	insp_box.visible = player.inspecting() and not (gold and player._insp_t > 5.0)
+	if gold:
+		insp_species.text = Snail.species_name(Snail.Species.GOLDEN)
+		insp_species.add_theme_color_override("font_color", Color(0.60, 0.38, 0.02))
+		insp_size.text = Game.t("fest_one")
+		insp_perk.text = Game.t("fest_hand")
+		insp_perk.visible = true
+		insp_keys.visible = false
+	elif player.inspecting():
 		var d := player.held
 		var sp := int(d.sp)
 		insp_species.text = Snail.species_name(sp)
@@ -3604,6 +3640,57 @@ func _update_van_mark(player: Player) -> void:
 	var c := van_mark.get_child(0) as Control
 	van_mark.position = sp * k - Vector2(c.size.x / 2, c.size.y / 2)
 	van_mark.position = van_mark.position.clamp(Vector2(20, 90), root.size - c.size - Vector2(20, 20))
+
+## A small sign on the screen for something far away: an icon and how far it is.
+func _far_mark(icon: String, col: Color) -> Control:
+	var m := Control.new()
+	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	m.visible = false
+	hud.add_child(m)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	m.add_child(row)
+	row.add_child(HudIcon.make(icon, 30))
+	row.add_child(_shadowed(_label("", 20, bold_font, col)))
+	return m
+
+## Where it stands on the screen: over the thing, or at the edge if it is out of sight or behind us.
+func _place_mark(m: Control, p: Vector3, text: String) -> void:
+	if cam == null or p == Vector3.INF:
+		m.visible = false
+		return
+	m.visible = true
+	var c := m.get_child(0) as Control
+	(c.get_child(1) as Label).text = text
+	var vp := get_viewport().get_visible_rect().size
+	var k := root.size.x / vp.x if vp.x > 0 else 1.0
+	var sp: Vector2
+	if cam.is_position_behind(p):
+		sp = Vector2(vp.x * (0.85 if (p - cam.global_position).dot(cam.global_basis.x) > 0.0 else 0.15), vp.y)
+	else:
+		sp = cam.unproject_position(p)
+	m.position = (sp * k - c.size / 2).clamp(Vector2(20, 90), root.size - c.size - Vector2(20, 60))
+
+## The night of the festival, every frame (fest null: it is over).
+func set_fest(fest: FestNight, player: Player) -> void:
+	if _stage_mark == null:
+		return
+	if fest == null or not fest.on or not fest.known or fest.at == Vector3.INF:
+		_stage_mark.visible = false
+		_gold_mark.visible = false
+		_deal_box.visible = false
+		return
+	var me := player.global_position
+	var st := fest.podium()
+	var d := me.distance_to(st) if st != Vector3.INF else 0.0
+	_place_mark(_stage_mark, st + Vector3(0, 2.4, 0) if d > 7.0 else Vector3.INF, "%s  %d m" % [Game.t("fest_stage_n"), int(d)])
+	# the snail itself, unless it is in our own hand
+	var g := me.distance_to(fest.at)
+	var who := Net.player_name(fest.by) if fest.by != 0 else Snail.species_name(Snail.Species.GOLDEN)
+	_place_mark(_gold_mark, fest.at + Vector3(0, 0.75, 0) if fest.by != Net.me() and g > 3.0 else Vector3.INF, "%s  %d m" % [who, int(g)])
+	_deal_box.visible = player.carrying() and player.deal > 0.0
+	_deal_bar.value = clampf(player.deal / maxf(0.1, player.deal_need), 0.0, 1.0)
 
 ## The bucket the deer dropped: a mark on screen over it, or at the edge pointing the way.
 func _update_lost_mark(player: Player) -> void:

@@ -55,6 +55,7 @@ func place(what: String) -> Vector2:
 func _layout() -> void:
 	super()
 	J = JSON.parse_string(FileAccess.get_file_as_string(INDEX))
+	J.vans[FestNight.VAN_AT] = [-10.8, -12.35, 0.05]       # on the night of the festival he comes to the village
 	_raw = FileAccess.get_file_as_bytes(BIN).decompress(int(J.size), FileAccess.COMPRESSION_DEFLATE)
 	var q: Array = J.play
 	play = Rect2(q[0], q[1], q[2], q[3])
@@ -683,6 +684,8 @@ func snail_k_at(p: Vector3) -> float:
 	var z := zone_at(p.x, p.z)
 	# (once the street lamps burn, they come to the gardens there after all)
 	var k := (1.0 + 0.10 * z.x + 0.18 * z.y) * lerpf(1.0, 0.62 if Village.has("lampak") else 0.16, z.z)
+	if place_id == FestNight.VAN_AT:
+		return k * 0.9                 # the night of the festival: it is good everywhere
 	return k * (1.0 if PLACE_OF[part_at(p.x, p.z)] == place_id else 0.6)
 
 func lit_at(p: Vector3) -> bool:
