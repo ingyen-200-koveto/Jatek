@@ -583,6 +583,7 @@ def ground_mix(L):
         mud = mud * (1 - k) + k * bare
         grass = grass * (1 - k) + k * {"buza": 0.18, "ugar": 0.55}.get(name, 0.02)
         leaves *= 1 - k
+    L["plough"] = smooth(0.1, 1.2, crop["szantas"])          # the furrows are drawn by the ground's shader
     crop["szolo"] = area(W(VINES))
     k = smooth(-0.4, 0.8, crop["szolo"]) * 0.6
     mud += k * 0.4
@@ -1190,7 +1191,7 @@ def write(L, preview):
     add("h", H)
     add("h1", H[::2, ::2])
     add("mix", u8(L["mix"]))
-    add("wet", u8(np.stack([L["puddle"], L["deep"], L["puddle_eye"], np.zeros(X.shape)], -1)))
+    add("wet", u8(np.stack([L["puddle"], L["deep"], L["puddle_eye"], L["plough"]], -1)))
     add("trk", L["trk"].astype(np.float16))
     add("field", u8(L["field"]))
     add("zones", u8(L["zones"]))

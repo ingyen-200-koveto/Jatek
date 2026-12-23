@@ -6,7 +6,6 @@ extends Node3D
 ## looks and sounds the same on every machine.
 
 const BAIT_SECS := 45.0            # how long a head of lettuce lasts
-const BAIT_R := 8.0                # snails smell it from this far
 const MAX_BAITS := 12
 const CANS := 2                    # full cans of rainwater for each picker, each night
 const REACH := 2.6                 # nobody lays anything down farther from themselves

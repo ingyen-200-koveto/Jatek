@@ -66,6 +66,9 @@ var _eye := EYE
 var _rise := 0.0                       # how far the eyes are still behind a step up (-) or down (+)
 var _sens := 0.0022
 var _wave_cd := 0.0
+var zap_t := -1.0                      # >= 0 while the electric fence has us jumping (seconds into it)
+var _zap_v := Vector3.ZERO
+var _zap_cd := 0.0
 var slip_t := -1.0                     # >= 0 while we lie in the mud after slipping (seconds into it)
 var _slip_cd := 0.0
 var _slip_v := Vector3.ZERO
@@ -294,6 +297,8 @@ func _process(dt: float) -> void:
 		camera.rotation.z = 0.28 * k * sin(slip_t * 2.0 + 0.5)
 		if slip_t >= SLIP_LEN:
 			slip_t = -1.0
+	if zap_t >= 0.0:
+		_jump(dt)
 	_update_look()
 	_hold(dt)
 	if paper.wanted and (sprinting or inspecting() or slip_t >= 0.0 or not enabled):
@@ -308,6 +313,24 @@ func _process(dt: float) -> void:
 			fx.erase(k)
 			fx_len.erase(k)
 			Game.play("plop", -12.0, 0.7)
+
+## The electric fence round the marsh: a snap, a jump back, and the headlamp needs a moment too.
+func zap(away: Vector3) -> void:
+	zap_t = 0.0
+	_zap_cd = 2.5
+	_zap_v = away * 3.6
+	said.emit("zap", position - away * 0.28 + Vector3(0, 0.80, 0))
+
+func _jump(dt: float) -> void:
+	zap_t += dt
+	var k := exp(-zap_t * 6.5)
+	camera.rotation.x += 0.13 * k * sin(minf(zap_t * 20.0, PI)) + 0.022 * k * sin(zap_t * 83.0)
+	camera.rotation.z += 0.040 * k * sin(zap_t * 71.0)
+	camera.position.y += 0.05 * k * sin(minf(zap_t * 11.0, PI))
+	lamp.visible = zap_t > 0.75 or fmod(zap_t * 11.3, 1.0) > 0.42
+	if zap_t > 0.9:
+		zap_t = -1.0
+		lamp.visible = true
 
 ## Down in the mud: a few snails fly out of the container (main sends them to the host).
 func slip() -> void:
@@ -561,6 +584,12 @@ func _walk(dt: float) -> void:
 	velocity.x = move_toward(velocity.x, want.x, acc * dt)
 	velocity.z = move_toward(velocity.z, want.z, acc * dt)
 	_slip_cd -= dt
+	_zap_cd -= dt
+	if zap_t >= 0.0 and zap_t < 0.3:
+		# thrown back from the wire
+		_zap_v = _zap_v.move_toward(Vector3.ZERO, dt * 11.0)
+		velocity.x = _zap_v.x
+		velocity.z = _zap_v.z
 	if slip_t >= 0.0:
 		# still sliding on along the mud for a moment
 		_slip_v = _slip_v.move_toward(Vector3.ZERO, dt * 3.5)
@@ -591,6 +620,10 @@ func _walk(dt: float) -> void:
 	if absf(up) > 0.05:
 		_rise = clampf(_rise - up, -1.2, 1.2)
 	_rise = move_toward(_rise, 0.0, dt * (0.5 + 5.0 * absf(_rise)))
+	if _zap_cd <= 0.0 and loft == "" and enabled:
+		var away := world.live_wire(position)
+		if away != Vector3.ZERO:
+			zap(away)
 	var moved := Vector2(position.x - before.x, position.z - before.z).length()
 	moving = clampf(moved / dt / 3.5, 0.0, 1.4)
 	_steps(moved)

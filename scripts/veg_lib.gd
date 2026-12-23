@@ -50,27 +50,6 @@ static func _blade(st: SurfaceTool, base: Vector3, out: Vector3, h: float, w: fl
 		prev_l = l
 		prev_r = r
 
-static func tall_weed() -> ArrayMesh:
-	if _cache.has("weed"):
-		return _cache.weed
-	var st := _st()
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 8
-	for i in 5:
-		var a := rng.randf() * TAU
-		var out := Vector3(cos(a), 0, sin(a))
-		_blade(st, out * 0.03, out, rng.randf_range(0.3, 0.55), 0.012, rng.randf_range(0.08, 0.18),
-			Color(0.1, 0.17, 0.04), Color(0.55, 0.6, 0.2), 4)
-	# seed stalks with soft heads
-	for i in 2:
-		var a2 := rng.randf() * TAU
-		var top := Vector3(cos(a2) * 0.06, rng.randf_range(0.5, 0.7), sin(a2) * 0.06)
-		_tube(st, [Vector3.ZERO, top * 0.5 + Vector3(0, 0, 0), top], 0.004, 0.003, Color(0.35, 0.38, 0.15), 4, true)
-		_ellipsoid(st, top + Vector3(0, 0.05, 0), Vector3(0.012, 0.055, 0.012), Color(0.62, 0.58, 0.32, 1.0), 6)
-	var m := _done(st)
-	_cache.weed = m
-	return m
-
 ## A leaf: grid along dir, width profile, droop and cupping. Edge teeth if teeth > 0.
 static func _leaf(st: SurfaceTool, base: Vector3, dir: Vector3, length: float, width: float, droop: float,
 		c0: Color, c1: Color, steps := 6, heart := 0.0, teeth := 0.0, sway := true) -> void:

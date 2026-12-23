@@ -26,7 +26,6 @@ const HOUSES := {
 	"haz6": ["c", Color(0.72, 0.60, 0.36), "lampak"],
 }
 const ROOF := 5.46                       # what a house measures (falu.py)
-const PORCH := 1.35
 const LAMP := Color(1.0, 0.76, 0.46)     # an old bulb
 const ROOM := Color(1.0, 0.70, 0.38)
 const PODIUM := Vector3(0, 0.62, 0.55)  # where the podium stands on it (from the ground in its middle)
@@ -1233,7 +1232,7 @@ static func _far_mat() -> ShaderMaterial:
 		_far_m.shader = preload("res://shaders/tavfeny.gdshader")
 	return _far_m
 
-## Is there a live wire within reach of p?
+## Is there a live wire within reach of p? Then which way is away from it.
 func shock_at(p: Vector3) -> Vector3:
 	var q := Vector2(p.x, p.z)
 	for e: Array in _live:

@@ -544,10 +544,6 @@ func set_carry_back(on: bool) -> void:
 	carry_back = on
 	set_look(look)
 
-func set_wet(w: float) -> void:
-	for n in meshes:
-		(meshes[n] as MeshInstance3D).set_instance_shader_parameter("wet", w)
-
 func set_lamp(on: bool, energy := 2.2, angle := 26.0, reach := 16.0, shadows := false) -> void:
 	lamp_on = on
 	lamp.light_energy = energy if on else 0.0

@@ -32,6 +32,10 @@ var _upnp: UPNP = null
 var _upnp_thread: Thread = null
 var _join_t := -1.0              # client: seconds spent waiting for the host to answer
 const JOIN_TIMEOUT := 12.0
+const CARD_TIMEOUT := 6.0
+var _met := {}                   # host: those at the door who have told us which game they have
+var _knock_t := 0                # client: when we got to the door
+var _let_in := false
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -40,6 +44,12 @@ func _ready() -> void:
 	multiplayer.connected_to_server.connect(_on_connected)
 	multiplayer.connection_failed.connect(func(): _fail(Game.t("conn_failed")))
 	multiplayer.server_disconnected.connect(func(): _end(Game.t("host_left")))
+	if _arg("no_card") == "":
+		var api := multiplayer as SceneMultiplayer
+		api.auth_callback = _on_card
+		api.auth_timeout = CARD_TIMEOUT
+		api.peer_authenticating.connect(_on_knock)
+		api.peer_authentication_failed.connect(_on_turned_away)
 	_init_steam()
 
 func _process(dt: float) -> void:
@@ -156,7 +166,8 @@ func host() -> void:
 		steam.call("createLobby", 1, MAX_PLAYERS)       # 1 = friends only
 		return
 	var peer := ENetMultiplayerPeer.new()
-	var err := peer.create_server(PORT, MAX_PLAYERS - 1)
+	# (with room for one more at the door: they are told that the team is full)
+	var err := peer.create_server(PORT, MAX_PLAYERS + 1)
 	if err != OK:
 		_fail("Port %d: %s" % [PORT, error_string(err)])
 		return
@@ -258,6 +269,8 @@ static func parse_address(text: String) -> Array:
 
 func leave() -> void:
 	_join_t = -1.0
+	_let_in = false
+	_met.clear()
 	_close_port()
 	if steam and steam_lobby != 0:
 		steam.call("leaveLobby", steam_lobby)
@@ -269,10 +282,12 @@ func leave() -> void:
 	players.clear()
 
 func _fail(reason: String) -> void:
+	print("[net] did not work: ", reason)
 	leave()
 	join_failed.emit(reason)
 
 func _end(reason: String) -> void:
+	print("[net] over: ", reason)
 	leave()
 	session_ended.emit(reason)
 
@@ -284,10 +299,6 @@ func is_online() -> bool:
 
 func me() -> int:
 	return multiplayer.get_unique_id()
-
-func host_address() -> String:
-	var all := lan_addresses()
-	return String(all[0]) if not all.is_empty() else "127.0.0.1"
 
 ## This machine's addresses on the home network, the likeliest first: 192.168.x (home routers),
 ## then 10.x, then 172.16-31 (often a virtual adapter: WSL, Hyper-V, Docker). VPN-ish 26.x / 25.x
@@ -399,6 +410,63 @@ static func is_private(ip: String) -> bool:
 func player_name(id: int) -> String:
 	return String(players.get(id, {}).get("name", "?"))
 
+# --- at the door ---------------------------------------------------------------------------
+# Before anything else both sides say which game they have: with two different ones nothing would work,
+# and nobody would know why.
+
+static func version() -> String:
+	var fake := _arg("fake_version")
+	return fake if fake != "" else String(ProjectSettings.get_setting("application/config/version", "?"))
+
+## A test switch of the command line ("" if it is not there, "1" if it has no value).
+static func _arg(k: String) -> String:
+	for a in OS.get_cmdline_user_args():
+		if a == "--" + k:
+			return "1"
+		if a.begins_with("--%s=" % k):
+			return a.substr(k.length() + 3)
+	return ""
+
+func _on_knock(id: int) -> void:
+	_knock_t = Time.get_ticks_msec()
+	var card := {"v": version(), "full": is_host() and players.size() >= MAX_PLAYERS}
+	(multiplayer as SceneMultiplayer).send_auth(id, JSON.stringify(card).to_utf8_buffer())
+
+func _on_card(id: int, data: PackedByteArray) -> void:
+	var card = JSON.parse_string(data.get_string_from_utf8())
+	if typeof(card) != TYPE_DICTIONARY:
+		return
+	var api := multiplayer as SceneMultiplayer
+	var theirs := String(card.get("v", "?")).left(16)
+	if mode == Mode.CLIENT and id == 1:
+		if theirs != version():
+			print("[net] version %s, the team's is %s" % [version(), theirs])
+			_fail.call_deferred(Game.t("conn_version") % [version(), theirs])
+		elif bool(card.get("full", false)):
+			print("[net] the team is full")
+			_fail.call_deferred(Game.t("full_lobby"))
+		else:
+			api.complete_auth(1)
+	elif mode == Mode.HOST:
+		_met[id] = true
+		if theirs != version():
+			print("[net] turned away %d with version %s" % [id, theirs])
+			message.emit("other_version", id, theirs)
+		elif players.size() < MAX_PLAYERS:
+			api.complete_auth(id)
+
+## Nobody got in. Whoever says nothing at the door has a game from before this was asked (0.10 and older).
+func _on_turned_away(id: int) -> void:
+	if mode == Mode.CLIENT and not _let_in:
+		var silent := Time.get_ticks_msec() - _knock_t > (CARD_TIMEOUT - 1.0) * 1000.0
+		print("[net] not let in", ": an older game over there" if silent else "")
+		_fail.call_deferred(Game.t("conn_old_host") % version() if silent else Game.t("conn_failed"))
+	elif mode == Mode.HOST:
+		if not _met.has(id):
+			print("[net] turned away %d with an older version" % id)
+			message.emit("other_version", id, "")
+		_met.erase(id)
+
 # --- roster --------------------------------------------------------------------------------
 
 func _on_peer_connected(id: int) -> void:
@@ -411,6 +479,7 @@ func _on_peer_disconnected(id: int) -> void:
 	if players.has(id):
 		var n := player_name(id)
 		players.erase(id)
+		print("[net] %d left, %d in the team" % [id, players.size()])
 		if is_host():
 			_roster.rpc(players)
 		roster_changed.emit()
@@ -418,6 +487,8 @@ func _on_peer_disconnected(id: int) -> void:
 
 func _on_connected() -> void:
 	_join_t = -1.0
+	_let_in = true
+	print("[net] let in after %.1f s" % ((Time.get_ticks_msec() - _knock_t) / 1000.0))
 	_hello.rpc_id(1, my_name(), Game.settings.look)
 	session_started.emit(false)
 
@@ -429,6 +500,8 @@ func _hello(pname: String, look: Dictionary) -> void:
 	var n := pname.strip_edges().left(16)
 	if n == "":
 		n = "Csigász"
+	if not players.has(id):
+		print("[net] %d came in, %d in the team" % [id, players.size() + 1])
 	players[id] = {"name": n, "look": CharRig.sanitize(look)}
 	_roster.rpc(players)
 	roster_changed.emit()

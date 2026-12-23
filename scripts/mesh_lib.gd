@@ -482,7 +482,6 @@ static func rock_mesh(variant := 0) -> ArrayMesh:
 # --- the snail ----------------------------------------------------------------------------------
 # Units: shell diameter = 1. A snail node is scaled by its real shell diameter in metres.
 
-const SHELL_POS := Vector3(0.0, 0.46, 0.18)
 
 ## Shell shapes. turns; how much the whorl grows each turn; tube size against the coil; how fast the
 ## whorls step down the axis; whorl height against width; the coil axis as the snail carries it;

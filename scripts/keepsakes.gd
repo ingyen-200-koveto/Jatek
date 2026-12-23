@@ -3,7 +3,6 @@ class_name Keepsakes
 ## golden snail in, standing open, the golden snail beside it for as long as it stays, and next to the old
 ## photograph the one that was taken on the stage this time.
 
-const OLD_W := 0.186                 # the old frame's outer size
 const PRINT := Vector2(0.205, 0.155)
 
 ## root: the vehicle's own space. jar: where the jar stands; old, new: where the pictures hang (the middle

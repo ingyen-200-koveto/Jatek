@@ -18,7 +18,6 @@ const CV_BOTTOM := 0.42              # underside of the body above the ground
 const CV_FLOOR := 0.5
 const COUNTER_Y := 1.32
 const HATCH_X := Vector2(-2.35, 1.2) # the opening along its length (local x)
-const HATCH_Y := Vector2(1.3, 2.15)  # and its height above the ground
 const DOOR_X := Vector2(1.42, 2.22)
 const DOOR_OPEN := 1.75             # the door swings out this far (radians)
 const TANK_AT := [-1.93, -1.07, -0.21]   # terrariums on the counter (local x); the aquarium after them
@@ -255,14 +254,6 @@ func _props() -> void:
 
 func _plank_mat(c: Color) -> Material:
 	return MeshLib.tex("wood_fine", c)
-
-## The caravan's aluminium skin: the two-tone paint comes from the shell's vertex colours, the
-## paint map adds orange peel, scratches and chips, and the shader draws the riveted sheet seams.
-func _shell_mat() -> ShaderMaterial:
-	var m: ShaderMaterial = MeshLib.tex("paint", Color.WHITE, 0.8, 1.0, 0.15, 1.0, true).duplicate()
-	m.shader = load("res://shaders/surface_2s.gdshader")
-	m.set_shader_parameter("panel", 0.62)
-	return m
 
 ## The board shed: the workbench and the hand tools, and the team's gear on its hooks (scripts/shed.gd).
 func _shed() -> void:
@@ -567,28 +558,6 @@ func _garden() -> void:
 		MeshLib.static_box(glass, Vector3(0.80, 1.8, 0.07), HomeModel.DOOR + Basis(Vector3.UP, HomeModel.DOOR_OPEN) * Vector3(0.40, 0.9, 0), HomeModel.DOOR_OPEN)
 	else:
 		HomeModel.plot(glass)
-
-func _lettuce_mesh() -> ArrayMesh:
-	var key := "lettuce"
-	if MeshLib._cache.has(key):
-		return MeshLib._cache[key]
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var r := RandomNumberGenerator.new()
-	r.seed = 12
-	for i in 14:
-		var a := TAU * i / 7.0 + r.randf() * 0.4
-		var ring := 0 if i < 7 else 1
-		var tilt := 0.9 - 0.45 * ring
-		var d := Vector3(cos(a) * sin(tilt), cos(tilt), sin(a) * sin(tilt))
-		var c := (0.05 - ring * 0.025) * Vector3(cos(a), 0, sin(a)) + Vector3(0, 0.05 + ring * 0.03, 0)
-		var col := Color(0.35, 0.62, 0.16).lerp(Color(0.62, 0.82, 0.3), ring * 0.7 + r.randf() * 0.2)
-		MeshLib.ellipsoid_into(st, c + d * 0.05, Vector3(0.07, 0.012, 0.055), col, 8, Basis(Vector3.UP, -a) * Basis(Vector3.FORWARD, tilt))
-	MeshLib.ellipsoid_into(st, Vector3(0, 0.07, 0), Vector3(0.045, 0.04, 0.045), Color(0.7, 0.86, 0.4), 8)
-	st.generate_normals()
-	var m := st.commit()
-	MeshLib._cache[key] = m
-	return m
 
 ## The tanks on the caravan's counter, and every kept snail in its own tank.
 func _tanks() -> void:

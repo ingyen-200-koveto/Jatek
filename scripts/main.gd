@@ -73,6 +73,8 @@ var _goal_shown := false
 var _cam_t := 0.0
 var _wave_t := 3.0
 var _custom_cam := false
+var _turned := 0.0                # how far the picker has been turned round on the Karakter screen ...
+var _turn_now := 0.0              # ... and how far they have come round by now
 var _args := {}
 var _cam_override: Array = []          # test renders: [from, at] for the menu camera
 var _zoo_model: Node3D                  # --zoo=orbit: the turning snail
@@ -386,7 +388,7 @@ func _team_lineup() -> void:
 	ids.sort()
 	for i in 4:
 		var r: CharRig = lineup[i]
-		r.visible = i < ids.size()
+		r.visible = i < ids.size() and (not _custom_cam or ids[i] == Net.me())
 		if i < ids.size():
 			var id: int = ids[i]
 			r.set_look(Net.players[id].look)
@@ -417,9 +419,20 @@ func _on_look_changed() -> void:
 		Net.update_look()
 
 func _on_screen(s: String) -> void:
+	var was := _custom_cam
 	_custom_cam = s == "custom"
-	if mode == Mode.MENU and not lineup.is_empty():
+	_turned = 0.0
+	_turn_now = 0.0
+	if _custom_cam == was or lineup.is_empty():
+		return
+	# alone before the mirror: the others would only stand behind the panel
+	if mode == Mode.MENU:
 		_menu_gear(not _custom_cam)      # nothing in hand while the clothes are being picked
+		for i in range(1, 4):
+			(lineup[i] as CharRig).visible = not _custom_cam
+		_place_lineup()
+	elif mode == Mode.LOBBY:
+		_team_lineup()
 
 func _go_lobby() -> void:
 	if world.map_id != Maps.world_id("bazis"):
@@ -594,12 +607,16 @@ func _unhandled_input(e: InputEvent) -> void:
 			pass
 		elif ui.screen == "pause":
 			_resume()
-		elif ui.screen == "settings" or ui.screen == "custom" or ui.screen == "join":
+		elif ui.screen == "custom":
+			ui.close_custom()
+		elif ui.screen == "settings" or ui.screen == "join":
 			ui.show_screen("pause" if mode == Mode.PLAY else ("lobby" if mode == Mode.LOBBY else "menu"))
 	elif e.is_action_pressed("interact") and mode == Mode.LOBBY and ui.screen == "lobby" and not _roam and not _roam_at.is_empty() and not ui.page_busy():
 		_start_roam()                      # E opened the book, E puts it away
 	elif film and ui.screen == "film" and film.can_skip() and e.is_action_pressed("interact"):
 		_film_over()
+	elif e is InputEventMouseMotion and _custom_cam and e.button_mask & MOUSE_BUTTON_MASK_LEFT:
+		_turned += e.relative.x * 0.011
 	elif e is InputEventMouseButton and e.pressed and mode == Mode.PLAY and ui.screen == "play":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -1237,6 +1254,9 @@ func _menu_camera(dt: float) -> void:
 			ids.sort()
 			r = lineup[maxi(0, ids.find(Net.me()))]
 		var rp := r.global_position
+		_turned += Input.get_axis("look_left", "look_right") * dt * 2.6
+		_turn_now = lerpf(_turn_now, _turned, minf(1.0, dt * 12.0))
+		r.rotation.y = PI + 0.25 + _turn_now
 		from = rp + Vector3(0.95, 1.0, 2.1)
 		at = rp + Vector3(0.55, 0.78, 0)
 	menu_cam.global_position = menu_cam.global_position.lerp(from, minf(1.0, dt * 3.0)) if _cam_t > 0.1 else from
@@ -2296,6 +2316,8 @@ func _on_player(kind: String, data: Variant) -> void:
 		"slip":
 			Net.to_host("slip", data)
 			Game.bump("slips")
+		"zap":
+			Net.to_host("zap", data)
 		"spare":
 			Net.to_host("want_spare")
 		"cart_take", "cart_put", "cart_get":
@@ -2395,6 +2417,10 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 				var d := Game.progress_state()
 				d["hush"] = true
 				Net.to_peer(from, "progress", d)
+		"other_version":
+			if host and typeof(data) == TYPE_STRING:
+				var theirs := (data as String).left(16)
+				ui.notify("info", Game.t("n_ver_t"), Game.t("n_ver") % [theirs if theirs != "" else Game.t("n_ver_old"), Net.version()])
 		"left":
 			ui.notify("people", Game.t("left_n") % String(data))
 			var left_at := _picker_pos(from)
@@ -2448,6 +2474,12 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 		"slipped":
 			if typeof(data) == TYPE_ARRAY:
 				_slipped(int(data[0]), data[1], int(data[2]))
+		"zap":
+			if host and typeof(data) == TYPE_VECTOR3:
+				Net.to_all("zapped", [from, data])
+		"zapped":
+			if typeof(data) == TYPE_ARRAY:
+				_zapped(int(data[0]), data[1])
 		"sell":
 			if host:
 				_host_sell(from)
@@ -2738,6 +2770,64 @@ func _host_slip(from: int, pos: Vector3) -> void:
 		Net.to_all("snail_add", field.spill(out, pos))
 		Net.to_peer(from, "bucket", b)
 	Net.to_all("slipped", [from, pos, n])
+
+## Somebody has walked into the electric fence.
+func _zapped(who: int, pos: Vector3) -> void:
+	Game.play_at("zap", pos, self, 4.0)
+	_sparks(pos)
+	if _args.has("goto"):
+		print("[zap] %d at %.2f %.2f" % [who, pos.x, pos.z])
+	if who == Net.me():
+		ui.notify("danger", Game.t("n_zap_t"), Game.t("n_zap_me"))
+		return
+	var rp = remotes.get(who)
+	if rp:
+		rp.jolt()
+	ui.notify("danger", Game.t("n_zap_t"), Game.t("n_zap") % Net.player_name(who))
+
+## Blue sparks and a flash or two, gone in half a second.
+func _sparks(pos: Vector3) -> void:
+	var g := Node3D.new()
+	add_child(g)
+	g.global_position = pos
+	var l := OmniLight3D.new()
+	l.light_color = Color(0.62, 0.80, 1.0)
+	l.omni_range = 5.0
+	l.light_energy = 0.0
+	g.add_child(l)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.vertex_color_use_as_albedo = true
+	m.albedo_color = Color(2.2, 2.8, 4.0)
+	var b := BoxMesh.new()
+	b.size = Vector3(0.006, 0.045, 0.006)
+	b.material = m
+	var p := CPUParticles3D.new()
+	p.mesh = b
+	p.amount = 26
+	p.lifetime = 0.42
+	p.one_shot = true
+	p.explosiveness = 1.0
+	p.lifetime_randomness = 0.6
+	p.direction = Vector3.UP
+	p.spread = 85.0
+	p.initial_velocity_min = 1.0
+	p.initial_velocity_max = 3.8
+	p.gravity = Vector3(0, -7.0, 0)
+	p.particle_flag_align_y = true
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var fade := Gradient.new()
+	fade.set_color(0, Color.WHITE)
+	fade.set_color(1, Color(0.25, 0.4, 1.0, 0.0))
+	p.color_ramp = fade
+	g.add_child(p)
+	p.emitting = true
+	var tw := g.create_tween()
+	for e: float in [5.0, 0.6, 3.6, 0.2, 1.8, 0.0]:
+		tw.tween_property(l, "light_energy", e, 0.045)
+	tw.tween_interval(0.5)
+	tw.tween_callback(g.queue_free)
 
 func _slipped(who: int, pos: Vector3, n: int) -> void:
 	if who == Net.me():

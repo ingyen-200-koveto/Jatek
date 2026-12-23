@@ -115,10 +115,6 @@ static func mesh_of(n: String, glb := GLB) -> Mesh:
 	_open(glb)
 	return _meshes[glb].get(n)
 
-static func shade_of(n: String, glb := GLB) -> Mesh:
-	_open(glb)
-	return _shades[glb].get(n)
-
 static func _open(glb: String) -> void:
 	if _meshes.has(glb):
 		return

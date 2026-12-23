@@ -112,7 +112,7 @@ func set_prompt(text: String) -> void:
 	_aim.hot = text != "" or not _card_want.is_empty()
 
 ## What we are looking at on the shed's wall ({}: nothing): {icon, name, have, of, rows: [[words, now, then]],
-## price, state: buy|poor|own|later|held, note}.
+## price, state: buy|poor|own|later|held, note}. A row may end in true: that number gets worse.
 func set_item(d: Dictionary) -> void:
 	_card_want = d
 	if d.is_empty():
@@ -128,7 +128,7 @@ func set_item(d: Dictionary) -> void:
 		_rows.remove_child(c)
 		c.queue_free()
 	for r in d.rows:
-		_rows.add_child(_stat(String(r[0]), String(r[1]), String(r[2])))
+		_rows.add_child(_stat(String(r[0]), String(r[1]), String(r[2]), r[3]))
 	var st := String(d.state)
 	_price.visible = st == "buy" or st == "poor"
 	_price.text = Game.fmt_money(int(d.price)) if int(d.price) >= 0 else ""
@@ -147,7 +147,7 @@ func _fit() -> void:
 	_card.offset_bottom = 0
 
 ## "Fits in it   1,0 kg  ›  1,6 kg", or just words when there is nothing to compare.
-func _stat(words: String, a: String, b: String) -> Control:
+func _stat(words: String, a: String, b: String, worse := false) -> Control:
 	var h := Flat.row(10)
 	var l := ui._label(words, 18, ui.body_font, Color(0.86, 0.85, 0.79))
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -159,7 +159,7 @@ func _stat(words: String, a: String, b: String) -> Control:
 	if a != "" and a != b:
 		h.add_child(ui._label(a, 18, ui.bold_font, UI.MUTED))
 		h.add_child(Flat.To.new())
-	h.add_child(ui._label(b, 20, ui.bold_font, UI.INK if a == b else UI.OK.lightened(0.25)))
+	h.add_child(ui._label(b, 20, ui.bold_font, UI.INK if a == b else (UI.WORSE if worse else UI.OK.lightened(0.25))))
 	return h
 
 ## Not enough money, or somebody else was quicker: the card shakes its head.

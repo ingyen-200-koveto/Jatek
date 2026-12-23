@@ -5,6 +5,7 @@ shader_type spatial;
 render_mode cull_disabled;
 
 #include "wind.gdshaderinc"
+#include "kozel.gdshaderinc"
 
 global uniform float rain_amount;
 
@@ -18,6 +19,7 @@ uniform float shade_min = 0.45;
 
 varying vec4 vc;
 varying vec3 itint;
+varying float cam_d;
 
 void vertex() {
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -25,11 +27,15 @@ void vertex() {
 	// the bough it grows on, and each twig on its own
 	vec3 off = wind_plant(w, MODEL_MATRIX[3].xyz, sway * k, 0.0) + wind_flutter(w, COLOR.bg) * k;
 	VERTEX += (inverse(MODEL_MATRIX) * vec4(off, 0.0)).xyz;
+	cam_d = distance(w + off, CAMERA_POSITION_WORLD);
 	vc = COLOR;
 	itint = INSTANCE_CUSTOM.a > 0.0 ? INSTANCE_CUSTOM.rgb : vec3(1.0);
 }
 
 void fragment() {
+	if (too_near(cam_d, FRAGCOORD.xy, 0.38, 0.75)) {
+		discard;
+	}
 	vec4 c = texture(leaf_col, UV);
 	ALPHA = c.a;
 	ALPHA_SCISSOR_THRESHOLD = 0.5;

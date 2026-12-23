@@ -1,9 +1,25 @@
-CSIGASZEDŐ – teszt verzió 0.10.0
+CSIGASZEDŐ – teszt verzió 0.11.0
 ================================
 
 Indítás: Csigaszedo.exe (Windows 10/11, 64 bit). Nem kell telepíteni.
 Ha a Windows SmartScreen szól: "További információ" -> "Futtatás mindenképp".
 (Aláíratlan teszt exe, ezért szól. Steamről indítva ilyen nem lesz.)
+
+MI VÁLTOZOTT A 0.10.0 ÓTA
+-------------------------
+ * Egy E elég: a csiga egyből a vödörbe megy, és jobb oldalt egy kis sor írja
+   ki, mi volt az, és mennyit ér. A kép közepén nincs többé számláló.
+ * Új kijelző éjszakára: fent az este útja hajnalig, balra a feladat, jobbra a
+   pénz, lent egy sorban az, ami nálad van.
+ * Vásárlás a fészerben: menj oda gyalog, nézz rá arra, amit szeretnél, és a
+   kártyán látod, mit tud, és mennyibe kerül. E a vétel.
+ * Kiskocsi: magad után húzod, és legfeljebb 5 vödör fér bele (G).
+ * A kezek rendesen fogják a dolgokat, a szél egyenletesen fúj.
+ * Lakókocsi, ajtók, kapuk átnézve és megjavítva, a papucs is a helyén van, a
+   tábla arrébb került. A "Séta" gomb megszűnt: a "Ház" gombbal vagy otthon.
+ * Új Csigabusz, újraépített pince forrással, új ruhák.
+ * Karakter képernyő: csak a tiéd látszik, és az egérrel körbeforgathatod.
+ * Gyorsabb: ha a gép nem bírja, a játék magától kisebb felbontásra vált.
 
 MIRŐL SZÓL
 ----------
@@ -22,8 +38,8 @@ AZ ELSŐ ÉJSZAKA (BEMUTATÓ)
 --------------------------
 Az első éjszakán bal oldalt, a feladat alatt egy kék tűs cetli mutatja
 lépésenként, mit kell csinálni: séta, fejlámpa, az első csiga (egy sárga
-karika mutatja a legközelebbit), vödörbe vele, még néhány csiga óvatos
-lépésekkel, végül leadás a felvásárlónál. Minden lépés magától kipipálódik.
+karika mutatja a legközelebbit), még néhány csiga óvatos lépésekkel, végül
+leadás a felvásárlónál. Minden lépés magától kipipálódik.
 Amíg tart, a sün és a szarvas nem jön elő. Kihagyható: Esc -> "Bemutató
 kihagyása". Újra megnézhető: Beállítások -> Általános -> "Bemutató az első
 éjszakán". Ha egy új barát csatlakozik hozzátok, ő is megkapja a saját gépén.
@@ -71,7 +87,8 @@ IRÁNYÍTÁS
  R ......................... locsolás: a csiga azt hiszi, esik
  Ctrl / C / bal kar nyomás . óvatos lépés (így nem lépsz rá csigára)
  Shift / LB ................ futás (a csigák behúzódnak, többet tapossz el)
- G / RB .................... integetés
+ G / D-pad balra ........... kiskocsi: húzom / leteszem
+ H / RB .................... integetés
  V / D-pad le .............. beszéd (ha "Lenyomva beszél" a beállítás)
  Esc / Start ............... szünet
 A billentyűk átállíthatók: Beállítások -> Irányítás fül (kattints egy gombra,
@@ -158,23 +175,30 @@ CSIGABÁZIS
  * Lakókocsi: a ritka csigák a terráriumokba és az akváriumba kerülnek. Amíg
    nálatok laknak, mindegyik ad valamit: messzebb világít a lámpa, több a
    ritka, jobban mentek a sárban, jelez, ha mögöttetek a szarvas...
- * Műhely: a felszerelést Csavar Béla bácsinál veszitek meg, a fészernél.
-   A fészerben felakasztva ott van minden, amit már megvettetek.
+ * Fészer: itt van Csavar Béla bácsi boltja. Minden kiakasztva lóg a falon,
+   árcédulával. Állj elé, nézz rá, és E-vel megveszed. Ami már a tiétek,
+   az is itt a helyén van. (A csapat-képernyőn a "Felszerelés" fülön
+   listában is megvan.)
  * Csigabusz: később a lakókocsit lecserélhetitek egy nagy, kifestett buszra
    (45 000 Ft).
  * Ház: a főmenüben a "Ház" gombbal egyből otthon vagy, és sétálhatsz.
-   E-vel a dolgokon (tábla, műhely, kert, gyűjtemény) a panel megfelelő füle
-   nyílik meg. Esc: vissza a csapathoz.
+   E-vel a dolgokon (tábla, kert, gyűjtemény) a panel megfelelő füle nyílik
+   meg. Esc: vissza a csapathoz.
 
 FEJLESZTÉSEK
 ------------
-Csavar Béla bácsinál, a műhelyben a pénzből a csapat közösen vásárol:
+Csavar Béla bácsinál, a fészerben a pénzből a csapat közösen vásárol:
  * Tároló: Kisvödör (1 kg) -> Zománcos vödör (1,6) -> Fonott kosár (2,4)
-   -> Jutazsák (3,5) -> Puttony a hátadon (5) -> Kiskocsi, amit húzol (7 kg).
+   -> Jutazsák (3,5) -> Puttony a hátadon (5).
+ * Kiskocsi: egy van az egész csapatnak. A furgonnál vár; G-vel megfogod a
+   rúdját, és jön utánad. Ha megtelt a vödröd, tedd bele, és vidd az üreset
+   tovább: legfeljebb 5 vödör fér rá. A felvásárlónál egyszerre leadhatjátok
+   mindet. Tele kicsit lassabban megy.
  * Szedőeszköz: Kézzel -> Szedőcsipesz (messzebbről eléred) -> Szedőkanál
    (a mellette mászókat is felveszi) -> Csigagereblye (egy húzással beszedi a
    környék összes csigáját).
  * Fejlámpa, gumicsizma, esőkabát.
+A kártyákon zöld, ami jobb lesz, és narancs, amiért cserébe adsz valamit.
 Minél jobb a felszerelés, annál gyorsabbak vagytok, és annál több a csiga.
 
 A SZARVAS
@@ -195,9 +219,8 @@ CSIGAROHAM ÉS SOROZAT
  * Csigaroham: a legtöbb éjszakán egyszer, valamikor éjfél felé, leszakad az
    ég, villámlik, és egy jó percig sokkal több csiga mászik elő mindenki
    körül. Ilyenkor ne a furgonnál ácsorogj!
- * Sorozat: ha gyorsan, egymás után szedsz (5 másodpercen belül), a kép
-   közepén felugrik a számláló: ×3 Szép!, ×5 Csigazápor!, ×8 Ez már művészet!…
-   Ki bírja a leghosszabbat?
+ * Sorozat: ha gyorsan, egymás után szedsz (5 másodpercen belül), az
+   sorozatnak számít. Az éjszaka végén kiderül, kié volt a leghosszabb.
 
 AZ ÉJSZAKA DÍJAI
 ----------------
@@ -212,33 +235,41 @@ A SÜNI
 Éjjel egy sün is kijön a rétre, és ő is csigát eszik. Ha túl közel mész
 hozzá (vagy rohansz), összegömbölyödik, aztán elkocog. Ne lépj rá: szúr!
 
+A VILLANYPÁSZTOR
+----------------
+Amíg a mocsár nincs megnyitva, áram van a kerítésében. Ha nekimész, megráz,
+hátralök, és a barátaid is látják.
+
 BEÁLLÍTÁSOK
 -----------
  * Általános: nyelv (magyar, angol, német, spanyol, francia, lengyel),
-   egér-érzékenység, látószög, függőleges nézés megfordítása, fejbillegés.
+   látószög, fényerő, fejbillegés, bemutató.
  * Grafika: minőség-előbeállítás (Alacsony / Közepes / Magas / Ultra), és
    külön is: ablakmód, ablakméret, VSync, képkocka-korlát, renderfelbontás,
    élsimítás, árnyékok, SSAO, ragyogás, térfogati köd, látótávolság,
-   fűsűrűség, fényerő. Az első indításkor a játék a videokártyád alapján
-   választ.
- * Irányítás: minden gomb átállítható.
+   fűsűrűség. Az első indításkor a játék a videokártyád alapján választ.
+   "Kisebb felbontás, ha akadna": ha a gép nem bírja, a játék magától
+   csökkenti a renderfelbontást, és ha könnyebb lesz, visszaveszi.
+ * Irányítás: egér-érzékenység, függőleges nézés megfordítása, és minden gomb
+   átállítható.
  * Hang: hangerő, zene, hangchat.
  * Biztonságos indítás: ha a játék legutóbb nem rendesen zárult be (pl.
    lefagyott), a következő indításkor egy fokkal alacsonyabb grafikával indul,
    és ezt kiírja. A Beállításokban visszaállíthatod.
 
-BÁZIS: MŰHELY ÉS ÁRUSHELY
--------------------------
- * A felvásárló, Csigás Dezső furgonja és a többi hely is új, kidolgozott
-   modell; bent is be van rendezve. Minden leadásnál beszól valamit.
- * A falu lakói (Béla bácsi, Végh úr, Rózsika, Ilonka) is ott vannak, és
-   beszélnek hozzátok.
+A FALU LAKÓI
+------------
+ * Csigás Dezső, a felvásárló a furgonjából árul, és minden leadásnál beszól
+   valamit.
+ * Béla bácsi, Végh úr, Rózsika és Ilonka is ott vannak, és beszélnek
+   hozzátok.
 
-DÍJAK
------
-A csapat-képernyő "Díjak" fülén 26 személyes díj gyűjthető (első csiga,
+KITÜNTETÉSEK
+------------
+A csapat-képernyő "Kitüntetések" fülén 26 személyes díj gyűjthető (első csiga,
 100 / 1000 csiga, 50 / 250 kg, éjszakák, csigakirály, ritka csiga, hanyatt
-esés a sárban, integetés, szarvas, 10-es sorozat, csigaroham…). A díjak a te gépeden maradnak, bárkivel játszol.
+esés a sárban, integetés, szarvas, 10-es sorozat, csigaroham…). A díjak a te
+gépeden maradnak, bárkivel játszol.
 A betöltőképernyőn vicces tippek váltakoznak.
 
 KARAKTER
@@ -246,12 +277,13 @@ KARAKTER
 Főmenü -> "Karakter": név, bőrszín, haj és hajszín, szem, orr, száj,
 szemöldök, arcszőrzet, kalap, felső, nadrág, lábbeli (mind külön színnel) és
 kiegészítő. A "Véletlen" gomb dob egy újat. A többiek így látnak téged.
+Húzd oldalra az egérrel (vagy a jobb karral), és körbefordul.
 A karakterek pislognak, néha oldalra néznek, és ha valaki beszél a hangchaten,
 a karaktere szája mozog (fogak, nyelv is látszik), a hangerő szerint.
 
 MENTÉS
 ------
-A játék magától ment minden éjszaka végén (a 0.9-es mentések is jók):
+A játék magától ment minden éjszaka végén (a 0.9-es és 0.10-es mentés is jó):
  %APPDATA%\Godot\app_userdata\Csigaszedő\save.json
 A díjak és a beállítások ugyanitt vannak (awards.json, settings.json).
 

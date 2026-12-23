@@ -4,7 +4,6 @@ extends Node3D
 ## the farm tracks, a roof rack with snail crates strapped on, and a sticker in the back window.
 ## It is our own design, not any real make. Front towards +x, origin on the ground in the middle.
 
-const LEN := 4.2
 const WHEEL_X := [1.33, -1.27]
 const WHEEL_R := 0.295
 const ARCH_R := 0.36

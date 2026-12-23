@@ -21,6 +21,7 @@ var reading := false             # has grandad's map open
 var lost := false
 var home := false                # walking about the base, where the gear hangs in the shed
 var _fall_t := -1.0              # >= 0 while they lie in the mud after slipping
+var _jolt_t := -1.0
 
 func setup(id: int, pname: String, look: Dictionary) -> void:
 	peer = id
@@ -88,6 +89,15 @@ func _process(dt: float) -> void:
 			_fall_t = -1.0
 			rig.rotation.x = 0.0
 			rig.position.y = 0.0
+	elif _jolt_t >= 0.0:
+		_jolt_t += dt
+		var k := exp(-_jolt_t * 5.0)
+		rig.position.y = 0.17 * sin(minf(_jolt_t * 9.0, PI))
+		rig.rotation = Vector3(-0.16 * k, 0, 0.10 * k * sin(_jolt_t * 64.0))
+		if _jolt_t >= 0.8:
+			_jolt_t = -1.0
+			rig.position.y = 0.0
+			rig.rotation = Vector3.ZERO
 	if _anim != "" and _anim != rig.current_anim():
 		rig.play(_anim, 0.2)
 	# the beam follows where they look
@@ -121,6 +131,10 @@ func snail_at() -> Vector3:
 
 func fall() -> void:
 	_fall_t = 0.0
+
+## They touched the electric fence: a hop and a good shake.
+func jolt() -> void:
+	_jolt_t = 0.0
 
 ## Waters the grass from the little green can.
 func pour() -> void:

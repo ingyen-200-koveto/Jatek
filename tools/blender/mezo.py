@@ -182,6 +182,27 @@ def boglya():
         out = unit(np.cross(side, down))
         out = out if out @ np.array([math.cos(t), 0.2, math.sin(t)]) > 0 else -out
         return p, down + side * r.normal(0, 0.45) + out * r.uniform(-0.02, 0.30), out
+    # wisps combed down over one another: these make its shaggy outline, also from a long way off
+    s0 = len(g.f)
+    for i in range(430):
+        t, k = rnd.uniform(0, TAU), 24.3 * (1 - rnd.random() ** 1.25)
+        p = at(t, k, 0.006)
+        side = np.array([-math.sin(t), 0, math.cos(t)])
+        down = unit(at(t, max(0, k - 1.0), 0.006) - p) if k > 1 else np.array([0, -1.0, 0])
+        out = unit(np.cross(side, down))
+        out = out if out @ np.array([math.cos(t), 0.2, math.sin(t)]) > 0 else -out
+        way = unit(down + side * rnd.normal(0, 0.28))
+        L, w = rnd.uniform(0.20, 0.44), rnd.uniform(0.035, 0.075)
+        c = mul(tone(p), rnd.uniform(0.74, 1.22))
+        lift = rnd.uniform(0.020, 0.075)
+        v = [g.vert(p - side * w * 0.5 - out * 0.012, mul(c, 0.7)), g.vert(p + out * 0.020 - way * 0.03, c), g.vert(p + side * w * 0.5 - out * 0.012, mul(c, 0.7)),
+             g.vert(p + way * L * 0.6 - side * w * 0.42 + out * lift * 0.35, mul(c, 0.85)), g.vert(p + way * L * 0.6 + out * (0.022 + lift * 0.6), mul(c, 1.08)), g.vert(p + way * L * 0.6 + side * w * 0.42 + out * lift * 0.35, mul(c, 0.85)),
+             g.vert(p + way * L + out * lift, mul(c, 1.15))]
+        q = rnd.random()
+        for f, uv in (((0, 1, 4, 3), ((q, 0), (q + 0.05, 0), (q + 0.05, 0.6), (q, 0.6))), ((1, 2, 5, 4), ((q + 0.05, 0), (q + 0.1, 0), (q + 0.1, 0.6), (q + 0.05, 0.6))),
+                      ((3, 4, 6), ((q, 0.6), (q + 0.05, 0.6), (q + 0.05, 1))), ((4, 5, 6), ((q + 0.05, 0.6), (q + 0.1, 0.6), (q + 0.05, 1)))):
+            g.face([v[j] for j in f], uv)
+    g.turn(s0, lambda m: m - np.array([0, m[1] * 0.7, 0]))
     straws(g, rnd, 1500, lie, (0.14, 0.34), 0.0050)
     # what has slid to its foot
     straws(g, rnd, 260, lambda r: ((lambda t, q: ((math.cos(t) * q, 0.012 + 0.03 * r.random(), math.sin(t) * q), (r.normal(), 0.02, r.normal()), (0, 1, 0)))(r.uniform(0, TAU), 1.12 + 0.45 * r.random() ** 2)), (0.12, 0.30), 0.0050, mul(HAY, 0.85))

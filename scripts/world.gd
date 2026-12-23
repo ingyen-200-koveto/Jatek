@@ -160,6 +160,10 @@ func _layout() -> void:
 		[Vector2(27.0, 18.5), Vector2(3.2, 2.0), -0.3],
 	]
 
+## The way back from an electric fence somebody at p is touching (zero: from none).
+func live_wire(_p: Vector3) -> Vector3:
+	return Vector3.ZERO
+
 ## How deep the mud is here: 0 = none, 1 = the middle of a deep patch that holds your boots.
 func deep_mud(x: float, z: float) -> float:
 	if mud_spots.is_empty():
@@ -1348,9 +1352,6 @@ func _leaf_mat(sway: float, back := Color(0.2, 0.28, 0.06)) -> ShaderMaterial:
 	m.set_shader_parameter("sway", sway)
 	m.set_shader_parameter("back", back)
 	return m
-
-func _bark_mat() -> ShaderMaterial:
-	return VegLib.bark_mat("tree0")
 
 ## Puts instances of a mesh into MultiMeshes split by chunk, each with its own visibility range.
 ## With a far mesh (lod), the full mesh shows up to lod_from metres and the far one beyond it; the

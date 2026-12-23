@@ -157,6 +157,9 @@ func surface(x: float, z: float) -> String:
 			return "dirt"
 	return s
 
+func live_wire(p: Vector3) -> Vector3:
+	return things.shock_at(p) if things else Vector3.ZERO
+
 func deep_mud(x: float, z: float) -> float:
 	var k := _at(x, z)
 	return _wet[k * 4 + 1] / 255.0 if k >= 0 else 0.0

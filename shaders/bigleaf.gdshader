@@ -5,6 +5,7 @@ shader_type spatial;
 render_mode cull_disabled;
 
 #include "wind.gdshaderinc"
+#include "kozel.gdshaderinc"
 
 global uniform float rain_amount;
 
@@ -59,6 +60,9 @@ vec2 skin(vec2 q) {
 }
 
 void fragment() {
+	if (too_near(cam_d, FRAGCOORD.xy, 0.22, 0.42)) {
+		discard;
+	}
 	vec3 up = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
 	vec3 n = unit(NORMAL, up);
 	vec3 t = unit(TANGENT, vec3(1.0, 0.0, 0.0));

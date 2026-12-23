@@ -27,6 +27,7 @@ const ACCENT := Color(0.9, 0.44, 0.12)
 const GOLD := Color(1.0, 0.82, 0.4)
 const OK := Color(0.45, 0.85, 0.45)
 const BAD := Color(1.0, 0.42, 0.38)
+const WORSE := Color(1.0, 0.72, 0.42)
 const PAPER := Color(0.95, 0.92, 0.84)
 const PAPER_INK := Color(0.16, 0.13, 0.11)
 const PAPER_MUTED := Color(0.42, 0.37, 0.3)
@@ -662,21 +663,24 @@ func rebuild() -> void:
 	if not _last_ticket.is_empty() and s == "end":
 		show_end(_last_ticket)
 
-func _side_panel(width := 700, seam_on := true) -> Array:
+func _side_panel(width := 700, seam_on := true, reach := 380) -> Array:
 	var holder := Control.new()
 	holder.set_anchors_preset(Control.PRESET_FULL_RECT)
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(holder)
 	var gt := GradientTexture2D.new()
 	var g := Gradient.new()
-	g.set_color(0, Color(0.03, 0.035, 0.03, 0.9))
-	g.set_color(1, Color(0.03, 0.035, 0.03, 0.0))
+	# dark enough under the whole width of the words, then quickly gone
+	var words := float(96 + width) / (width + reach)
+	g.offsets = PackedFloat32Array([0.0, words * 0.62, words, 1.0])
+	g.colors = PackedColorArray([Color(0.03, 0.035, 0.03, 0.92), Color(0.03, 0.035, 0.03, 0.74), Color(0.03, 0.035, 0.03, 0.40), Color(0.03, 0.035, 0.03, 0.0)])
+	g.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_CUBIC
 	gt.gradient = g
 	var tr := TextureRect.new()
 	tr.texture = gt
 	tr.stretch_mode = TextureRect.STRETCH_SCALE
 	tr.set_anchors_preset(Control.PRESET_LEFT_WIDE)
-	tr.offset_right = width + 260
+	tr.offset_right = width + reach
 	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	holder.add_child(tr)
 	# the notebook's spine: a stitched seam down the left
@@ -1361,7 +1365,7 @@ func _tab_team() -> void:
 		var cost: int = Maps.COST[id]
 		if not open and cost < 0:
 			# a secret: only a hint where to look
-			_tab_box.add_child(_info_row("star", Game.t("map_secret"), Game.t("map_secret_d"), "", false, func(): pass))
+			_tab_box.add_child(_info_row("hatch", Game.t("map_secret"), Game.t("map_secret_d"), "", false, func(): pass))
 			continue
 		var btn := ""
 		var en := false
@@ -1452,12 +1456,12 @@ func _tab_tanks() -> void:
 		if sp == Snail.Species.GOLDEN:
 			_tab_box.add_child(_info_row("gold", Snail.species_name(sp), Snail.perk_text(sp), Game.t("not_for_sale"), false, Callable()))
 			continue
-		_tab_box.add_child(_info_row("snail", Snail.species_name(sp), sub, Game.t("sell_for") % Game.fmt_money(v), true, func(): buy.emit("sell:%d" % idx)))
+		_tab_box.add_child(_info_row(String(Snail.RARE[sp][0]) if Snail.RARE.has(sp) else "snail", Snail.species_name(sp), sub, Game.t("sell_for") % Game.fmt_money(v), true, func(): buy.emit("sell:%d" % idx)))
 	var tc := Game.tank_cost()
 	if tc >= 0:
-		_tab_box.add_child(_info_row("bucket", Game.t("new_tank"), Game.t("new_tank_d"), Game.fmt_money(tc), Game.money >= tc, func(): buy.emit("tank")))
+		_tab_box.add_child(_info_row("tank", Game.t("new_tank"), Game.t("new_tank_d"), Game.fmt_money(tc), Game.money >= tc, func(): buy.emit("tank")))
 	if not Game.aquarium:
-		_tab_box.add_child(_info_row("rain", Game.t("new_aqua"), Game.t("new_aqua_d"), Game.fmt_money(Game.AQUARIUM_COST), Game.money >= Game.AQUARIUM_COST, func(): buy.emit("aquarium")))
+		_tab_box.add_child(_info_row("aqua", Game.t("new_aqua"), Game.t("new_aqua_d"), Game.fmt_money(Game.AQUARIUM_COST), Game.money >= Game.AQUARIUM_COST, func(): buy.emit("aquarium")))
 	_bus_row()
 
 ## One line in grandad's hand: what all this is for.
@@ -1472,9 +1476,9 @@ func _bus_row() -> void:
 	if Game.vehicle >= 1:
 		return
 	if Game.bus_for_sale():
-		_tab_box.add_child(_info_row("star", Game.t("tab_bus"), Game.t("bus_d"), Game.fmt_money(Game.BUS_COST), Game.money >= Game.BUS_COST, func(): buy.emit("bus")))
+		_tab_box.add_child(_info_row("bus", Game.t("tab_bus"), Game.t("bus_d"), Game.fmt_money(Game.BUS_COST), Game.money >= Game.BUS_COST, func(): buy.emit("bus")))
 	else:
-		var row := _info_row("star", Game.t("tab_bus"), Game.t("bus_d"), "", false, Callable(), Game.t("bus_locked"), MUTED)
+		var row := _info_row("bus", Game.t("tab_bus"), Game.t("bus_d"), "", false, Callable(), Game.t("bus_locked"), MUTED)
 		row.modulate = Color(1, 1, 1, 0.6)
 		_tab_box.add_child(row)
 
@@ -1886,12 +1890,25 @@ func _build_custom() -> void:
 	var done := _button(Game.t("done"), true)
 	done.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	done.size_flags_horizontal = Control.SIZE_FILL
-	done.pressed.connect(func():
-		Game.settings.look = CharRig.sanitize(Game.settings.look)
-		Game.save_settings()
-		look_changed.emit()
-		show_screen(_prev_screen))
+	done.pressed.connect(close_custom)
 	v.add_child(done)
+	# under the picker: how to see oneself from behind
+	var turn := Flat.edged(_label(Game.t("c_turn"), 20, bold_font, Color(0.9, 0.9, 0.85)))
+	turn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	turn.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	turn.offset_left = 340
+	turn.offset_right = 1010
+	turn.offset_top = -72
+	turn.offset_bottom = -36
+	turn.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	custom_box.add_child(turn)
+
+## Kész, or Esc: what was chosen stays.
+func close_custom() -> void:
+	Game.settings.look = CharRig.sanitize(Game.settings.look)
+	Game.save_settings()
+	look_changed.emit()
+	show_screen(_prev_screen)
 
 func open_custom(from: String) -> void:
 	_prev_screen = from
@@ -2906,7 +2923,7 @@ func _fill_upgrades(list: VBoxContainer) -> void:
 		stats.add_theme_constant_override("h_separation", 20)
 		stats.add_theme_constant_override("v_separation", 0)
 		for r in Game.step_rows(id, step):
-			stats.add_child(_stat_chip(String(r[0]), String(r[1]), String(r[2])))
+			stats.add_child(_stat_chip(String(r[0]), String(r[1]), String(r[2]), r[3]))
 		info.add_child(stats)
 		if cost < 0:
 			var done := Flat.row(8)
@@ -2928,8 +2945,8 @@ func _fill_upgrades(list: VBoxContainer) -> void:
 		list.add_child(bg)
 		_looks_at(bg, "shed_" + id)
 
-## "Fits in it 1,0 kg › 1,6 kg" in small print; with nothing to compare just the words.
-func _stat_chip(words: String, a: String, b: String) -> Control:
+## "Fits in it 1,0 kg › 1,6 kg" in small print; with nothing to compare just the words. worse: the price of it.
+func _stat_chip(words: String, a: String, b: String, worse := false) -> Control:
 	var h := Flat.row(7)
 	if a == "" and b == "":
 		h.add_child(_label(words, 17, body_font, MUTED))
@@ -2938,7 +2955,7 @@ func _stat_chip(words: String, a: String, b: String) -> Control:
 	if a != b:
 		h.add_child(_label(a, 17, bold_font, MUTED))
 		h.add_child(Flat.To.new())
-	h.add_child(_label(b, 18, bold_font, INK if a == b else OK.lightened(0.2)))
+	h.add_child(_label(b, 18, bold_font, INK if a == b else (WORSE if worse else OK.lightened(0.2))))
 	return h
 
 # --- screens -----------------------------------------------------------------------------------

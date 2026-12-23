@@ -135,7 +135,6 @@ var _music_on := 0
 var _music_id := ""
 var _music_bus := -1
 var _score_bus := -1
-var _duck_tw: Tween
 
 const MONTHS := [
 	["április", "April"], ["május", "May"], ["június", "June"],
@@ -152,7 +151,6 @@ const TXT := {
 	"quit": ["Kilépés", "Quit"],
 	"resume": ["Vissza a játékba", "Resume"],
 	"main_menu": ["Főmenü", "Main menu"],
-	"leave": ["Kilépés a csapatból", "Leave the team"],
 	"paused": ["Szünet", "Paused"],
 	"back": ["Vissza", "Back"],
 	"done": ["Kész", "Done"],
@@ -277,6 +275,9 @@ const TXT := {
 	"n_slip_me": ["Hanyatt estél a sárban, és kiborult %d csiga. Szedd össze őket!", "You went flat on your back in the mud and %d snails flew out. Pick them up!"],
 	"n_slip_me0": ["Hanyatt estél a sárban. Legalább a vödör üres volt.", "Flat on your back in the mud. At least the bucket was empty."],
 	"n_slip": ["%s hanyatt esett a sárban. Ezt mindenki látta.", "%s went flat on their back in the mud. Everyone saw."],
+	"n_zap_t": ["Bzzzt!", "Bzzzt!"],
+	"n_zap_me": ["Villanypásztor! A teheneknek szól, de rád is hat.", "An electric fence! It's meant for the cows, but it works on you too."],
+	"n_zap": ["%s nekiment a villanypásztornak. Most égnek áll a haja.", "%s walked into the electric fence. Their hair is standing on end."],
 	"board_title": ["CSIGA-\nFELVÁSÁRLÁS", "SNAILS\nBOUGHT HERE"],
 	"board_price": ["Mai ár:", "Today:"],
 	"tip_1": ["A csiga nem siet. A felvásárló viszont egykor elmegy.", "The snail is in no hurry. The buyer, however, leaves at 1 am."],
@@ -295,12 +296,6 @@ const TXT := {
 	"tip_14": ["Reccsent valami mögötted? Fordulj meg. Most.", "Did a twig snap behind you? Turn round. Now."],
 	"rush_t": ["Csigaroham!", "Snail rush!"],
 	"rush_d": ["Leszakadt az ég – most mind előjönnek. Szedd, amíg tart!", "The sky has opened – they're all coming out now. Pick while it lasts!"],
-	"cb_3": ["Szép!", "Nice!"],
-	"cb_5": ["Csigazápor!", "Snail shower!"],
-	"cb_8": ["Ez már művészet!", "That's art!"],
-	"cb_12": ["Megállíthatatlan!", "Unstoppable!"],
-	"cb_18": ["Csigaszörny!", "Snail monster!"],
-	"cb_25": ["A csigák rettegnek tőled!", "The snails fear you!"],
 	"t_titles": ["Az éjszaka díjai", "Tonight's titles"],
 	"tt_magnet": ["Csigamágnes", "Snail Magnet"],
 	"td_magnet": ["%s · %d csiga", "%s · %d snails"],
@@ -331,11 +326,10 @@ const TXT := {
 		"The game didn't close properly last time, so it started with lower graphics. You can change this in Settings."],
 	"your_name": ["Neved", "Your name"],
 	"randomize": ["Véletlen", "Randomize"],
+	"c_turn": ["Húzd oldalra az egérrel, és körbefordul", "Drag sideways with the mouse to turn around"],
 	"lobby": ["Csapat", "Team"],
 	"lobby_host_info": ["Barátaid Steam-meghívással vagy ezzel a címmel tudnak csatlakozni. Nyomd meg a Másolás gombot, és küldd el nekik:", "Friends join through a Steam invite or with this address. Press Copy and send it to them:"],
-	"lobby_wait": ["Várakozás a csapatra… Indulhattok, amikor mindenki itt van.", "Waiting for the team… Start when everyone is here."],
 	"lobby_client": ["Bent vagy! A csapat vezetője indítja az éjszakát.", "You're in! The team leader starts the night."],
-	"start_night": ["Indulás: %s", "Head out: %s"],
 	"invite": ["Barát meghívása (Steam)", "Invite a friend (Steam)"],
 	"join_ip": ["Cím (IP)", "Address (IP)"],
 	"connect": ["Csatlakozás", "Connect"],
@@ -354,6 +348,11 @@ const TXT := {
 	"addr_vpn_ok": ["Távoli barátoknak a VPN-es címet küldd: aki ugyanabban a VPN-hálózatban van, bárhonnan csatlakozhat.", "Send far-away friends the VPN address: anyone in the same VPN network can join from anywhere."],
 	"conn_timeout": ["A csapat nem válaszol. Nézd meg: jól írtad-e be a címet, és hogy a vezetőnél a tűzfal engedi-e a játékot. Ugyanazon a wifin az „Otthoni hálózat” cím kell, más házból az „Interneten át” vagy a VPN-es cím.", "The team isn't answering. Check the address is typed right and the leader's firewall allows the game. On the same wifi use the \"Home network\" address; from another house, the \"Over the internet\" or VPN address."],
 	"conn_bad_addr": ["Ez nem úgy néz ki, mint egy cím. Kérd el a vezetőtől a Másolás gombbal.", "That doesn't look like an address. Ask the leader to send it with the Copy button."],
+	"conn_version": ["Nem ugyanaz a játékotok verziója: nálad %s van, a csapatnál %s. Mindenkinél ugyanaz kell.", "Your versions of the game differ: you have %s, the team has %s. Everyone needs the same one."],
+	"conn_old_host": ["A csapat vezetőjének régebbi a játéka. Küldjétek el neki ezt a verziót (%s), és menni fog.", "The team leader has an older version of the game. Send them this one (%s) and it will work."],
+	"n_ver_t": ["Más verzió", "Different version"],
+	"n_ver": ["Egy barátod be akart lépni, de nála %s van, nálad %s. Küldd el neki a tiédet.", "A friend tried to join, but they have %s and you have %s. Send them yours."],
+	"n_ver_old": ["egy régebbi verzió", "an older version"],
 	"tab_story": ["Napló", "Notebook"],
 	"tab_bus": ["Csigabusz", "Snail Bus"],
 	"story_title": ["Nagyapa naplója", "Grandad's notebook"],
@@ -363,7 +362,6 @@ const TXT := {
 	"story_done_t": ["Egy oldallal beljebb!", "Page done!"],
 	"story_next": ["Következő oldal: %s", "Next page: %s"],
 	"story_cont": ["Lapozok", "Turn the page"],
-	"story_read": ["Elolvasom", "Read it"],
 	"story_menu": ["Napló, %d. oldal: %s", "Notebook, page %d: %s"],
 	"story_end_t": ["A napló végére értetek", "You've reached the end of the notebook"],
 	"story_end": ["Az Aranycsiga nálatok lakik, és a 87-es fénykép mellett ott lóg a mostani. Csigaházán este fény van az ablakokban, és valaki már a jövő évi fesztivált szervezi. Nagyapa most csak annyit mondana: na, ugye.", "The Golden Snail lives with you now, and next to the photo from '87 hangs a new one. At night there's light in the windows of Csigaháza, and somebody is already planning next year's festival. Grandad would only say: told you so."],
@@ -489,7 +487,6 @@ const TXT := {
 	"page_new": ["ÚJ", "NEW"],
 	"page_found_t": ["Megvan a napló egy lapja!", "A page of the notebook!"],
 	"page_found": ["%s találta meg  ·  %d / 5", "Found by %s  ·  %d / 5"],
-	"page_found_sub": ["Otthon, a naplóban ti is elolvashatjátok.", "You can read it at home, in the notebook."],
 	"use_page": ["[{interact}] A napló kitépett lapja", "[{interact}] A torn page of the notebook"],
 	"use_up": ["[{interact}] Felmászom", "[{interact}] Climb up"],
 	"use_down": ["[{interact}] Lemászom", "[{interact}] Climb down"],
@@ -520,15 +517,11 @@ const TXT := {
 	"date_fmt": ["%s %d.", "%s %d"],
 	"season_n": ["%d. szezon", "Season %d"],
 	"night_of": ["%d/%d. éjszaka", "night %d of %d"],
-	"place": ["Bükkös-dűlő, erdőszél", "Bükkös field, forest edge"],
-	"intro_rain": ["Eső után. A csigák már mászkálnak.", "After the rain. The snails are on the move."],
 	# hints and prompts
 	"prompt_pick": ["[{interact}] Felveszem", "[{interact}] Pick up"],
 	"prompt_full": ["Tele a vödör – vidd a felvásárlóhoz", "Bucket full – take it to the buyer"],
 	"prompt_sell": ["[{interact}] Leadom a vödröt (%s)", "[{interact}] Hand in the bucket (%s)"],
 	"prompt_sell_empty": ["Üres a vödröd", "Your bucket is empty"],
-	"inspect_keys": ["[{interact}] Vödörbe", "[{interact}] Into the bucket"],
-	"inspect_weight": ["%d gramm", "%d grams"],
 	"species_grove": ["Ligeti csiga (Cepaea)", "Grove snail (Cepaea)"],
 	"species_ok": ["Éti csiga (Helix pomatia)", "Roman snail (Helix pomatia)"],
 	"giant": ["Óriás!", "A giant!"],
@@ -564,7 +557,6 @@ const TXT := {
 	"tut_lamp": ["Kapcsold fel a fejlámpát: [{lamp}]. Sötétben ezzel veszed észre a csigákat.", "Switch on your headlamp: [{lamp}]. In the dark it's how you spot the snails."],
 	"tut_find": ["Keress egy csigát! A sárga karika mutatja a legközelebbit. Menj oda, és nézz rá.", "Find a snail! The yellow ring shows the nearest one. Walk over and look at it."],
 	"tut_pick": ["Megvan! Vedd fel: [{interact}]. Rögtön a vödörbe is teszed.", "There it is! Pick it up: [{interact}]. It goes straight into your bucket."],
-	"tut_keep": ["Jól megnézted? Mehet a vödörbe: [{interact}]. Közben nyugodtan sétálhatsz tovább.", "Had a good look? Into the bucket with it: [{interact}]. You can keep walking meanwhile."],
 	"tut_more": ["Szedj még! Ahol sok a csiga, lépj óvatosan: [{crouch}] lenyomva nem taposod el őket.", "Pick some more! Where there are lots of snails, step carefully: hold [{crouch}] and you won't tread on them."],
 	"tut_sell": ["Vidd a vödröt a felvásárló furgonjához (a mérleg jel mutatja az utat), és add le: [{interact}].", "Take the bucket to the buyer's van (the scale sign shows the way) and hand it in: [{interact}]."],
 	"tut_done": ["Ügyes vagy, ennyi az egész! Vigyázz: a sün megeszi a csigákat, a szarvas pedig elcseni a vödröt. A felvásárló hajnali egykor indul.", "Well done, that's all there is to it! Watch out: the hedgehog eats snails and the deer runs off with buckets. The buyer leaves at 1 am."],
@@ -584,8 +576,6 @@ const TXT := {
 	"n_full": ["Irány a felvásárló!", "Off to the buyer!"],
 	"n_time_t": ["Fogy az idő!", "Time is running out!"],
 	"n_time": ["A felvásárló 30 másodperc múlva indul.", "The buyer leaves in 30 seconds."],
-	"n_rain_t": ["Rákezdett az eső", "It's raining again"],
-	"n_rain": ["Most jönnek elő igazán a csigák.", "Now the snails really come out."],
 	"n_giant_t": ["Óriáscsiga!", "Giant snail!"],
 	"n_giant": ["%s óriáscsigát talált!", "%s found a giant snail!"],
 	"n_sold_t": ["Leadva", "Handed in"],
@@ -597,7 +587,6 @@ const TXT := {
 	"ticket": ["FELVÁSÁRLÁSI JEGY", "PURCHASE TICKET"],
 	"t_price": ["Napi ár: %s/kg", "Today's price: %s/kg"],
 	"t_legal": ["Csiga", "Snails"],
-	"t_fine": ["Levonás", "Deduction"],
 	"t_clean": ["Óvatos munka (egy se taposva el)", "Careful work (none stepped on)"],
 	"t_goal": ["Éjszakai feladat", "Night job"],
 	"t_total": ["Összesen", "Total"],
@@ -610,14 +599,11 @@ const TXT := {
 	"next_season": ["Jöhet a következő szezon (%d.)", "On to season %d"],
 	# upgrades
 	"upgrades": ["Felszerelés", "Gear"],
-	"maxed": ["Maximumon", "Maxed"],
 	"level": ["%d. szint", "Level %d"],
-	"not_yet": ["még nincs", "not yet"],
 	"owned": ["Megvan", "Owned"],
 	"up_bucket": ["Tároló", "Container"],
 	"up_bucket_d": ["%s kg fér bele (most %s kg)", "Holds %s kg (now %s kg)"],
 	"up_tool": ["Szedőeszköz", "Picking tool"],
-	"now_using": ["most: %s", "now: %s"],
 	"ct_vodor": ["Kisvödör", "Small bucket"],
 	"ct_zomanc": ["Zománcos vödör", "Enamel bucket"],
 	"ct_kosar": ["Fonott kosár", "Wicker basket"],
@@ -682,9 +668,6 @@ const TXT := {
 	"sign_spare": ["KÖLCSÖNVÖDÖR\nszarvas esetére", "LOAN BUCKETS\nin case of deer"],
 	"your_bucket": ["Vödröd", "Your bucket"],
 	"prompt_rake": ["[{interact}] Gereblyézés", "[{interact}] Rake them in"],
-	"n_rake_t": ["Gereblye", "Rake"],
-	"n_rake": ["+%d csiga", "+%d snails"],
-	"n_rake_none": ["Elcsúszott, próbáld újra", "It slipped away, try again"],
 	"hint_cart": ["A kiskocsi itt vár a ház mellett: [{cart}] és húzod magad után. Ha megtelik a vödröd, magától kicserélődik egy üresre, amíg van rajta.", "The handcart is waiting by the house: press [{cart}] to pull it behind you. When your bucket is full it swaps for an empty one by itself, as long as there is one."],
 	"up_lamp": ["Erősebb fejlámpa", "Brighter headlamp"],
 	"up_lamp_d": ["Szélesebb és messzebb világít", "Wider and longer beam"],
@@ -705,9 +688,7 @@ const TXT := {
 	"level_up": ["Szintlépés!", "Level up!"],
 	"level_up_sub": ["%d. szint · %s · +%d%% minden bevételre", "Level %d · %s · +%d%% on all earnings"],
 	"xp": ["%d / %d TP", "%d / %d XP"],
-	"bonus": ["+%d%% bevétel", "+%d%% earnings"],
 	# weather
-	"weather": ["IDŐJÁRÁS", "WEATHER"],
 	"w_drizzle": ["Szemerkél", "Drizzle"],
 	"w_rain": ["Esik", "Rain"],
 	"w_pour": ["Zuhog", "Pouring"],
@@ -726,7 +707,6 @@ const TXT := {
 	"goal_line_done": ["Feladat teljesítve: %s", "Job done: %s"],
 	"goal_line_missed": ["A feladat most nem jött össze: %s", "Missed the job this time: %s"],
 	"hint_time": ["A felvásárló hajnali egykor indul. Ami addig a vödrödben marad, azért kevesebbet fizet.", "The buyer leaves at 1 am. Whatever is still in your bucket then pays less."],
-	"van_phone": ["Napi áron · készpénzzel", "Daily prices · cash paid"],
 	"t_late": ["Késve leadva (−30%)", "Handed in late (−30%)"],
 	"players": ["%d játékos", "%d players"],
 	# the base, places and the collection
@@ -738,9 +718,6 @@ const TXT := {
 	"tab_shop": ["Felszerelés", "Gear"],
 	"customize_short": ["Karakter", "Character"],
 	"leave_short": ["Kilépés", "Leave"],
-	"walk_short": ["Séta", "Walk"],
-	"walk_tip": ["Sétálj körbe a bázison, nézz be a lakókocsiba", "Walk around the base and step into the caravan"],
-	"walk_keys": ["{move}: séta   ·   {sprint}: futás   ·   {interact}: használat   ·   {pause}: vissza a csapathoz", "{move}: walk   ·   {sprint}: run   ·   {interact}: use   ·   {pause}: back to the team"],
 	"hk_walk": ["séta", "walk"],
 	"hk_run": ["futás", "run"],
 	"hk_use": ["használat", "use"],
@@ -844,7 +821,6 @@ const TXT := {
 	"debt_seized_sub": ["Kiváltás: %s. Minden éjszakával drágább.", "To redeem it: %s. It costs more every night."],
 	"debt_pay": ["Kifizetem", "Pay him"],
 	"debt_redeem": ["Kiváltom", "Redeem it"],
-	"debt_left": ["Nagyapa tartozásából hátra van: %s", "Left of grandad's debt: %s"],
 	"seized_note": ["LEFOGLALVA", "SEIZED"],
 	"ban_paid_t": ["Részlet kifizetve", "Instalment paid"],
 	"ban_paid": ["%d / 7  ·  Végh úr három éjszaka múlva jön újra", "%d / 7  ·  Mr Végh will be back in three nights"],
@@ -967,7 +943,6 @@ const TXT := {
 	"t_hungry": ["Éhes csiga: %d", "Hungry snails: %d"],
 	"rare_t": ["Ritka csiga: %s!", "Rare snail: %s!"],
 	"rare_sub": ["%s találta · kb. %s · hazavisszük a bázisra", "%s found it · about %s · it goes home to the base"],
-	"inspect_rare": ["RITKA · kb. %s · {interact}: hazaviszed", "RARE · about %s · {interact}: take it home"],
 	"sp_albino": ["Albínó éti csiga", "Albino Roman snail"],
 	"sp_lefty": ["Csigakirály (balra csavarodó)", "Snail king (left-coiled)"],
 	"sp_pond": ["Nagy mocsárcsiga", "Great pond snail"],
@@ -1377,8 +1352,8 @@ func step_cost(id: String, step: int) -> int:
 			return int(u.cost[step - 1])
 	return -1
 
-## What it is good for: [words, how it is now, how it would be]. What is ours already is not compared with
-## anything, and where there is nothing to compare there are only the words.
+## What it is good for: [words, how it is now, how it would be, it would be worse]. What is ours already is not
+## compared with anything, and where there is nothing to compare there are only the words.
 func step_rows(id: String, step: int) -> Array:
 	var now := mini(int(lv[id]), step)
 	var out: Array = []
@@ -1388,13 +1363,13 @@ func step_rows(id: String, step: int) -> Array:
 			var b: Dictionary = Gear.CONTAINERS[step]
 			out.append([t("r_holds"), _decimal("%.1f" % float(a.cap)) + " kg", _decimal("%.1f" % float(b.cap)) + " kg"])
 			if float(b.speed) < 1.0:
-				out.append([t("r_walk"), "%d%%" % roundi(float(a.speed) * 100.0), "%d%%" % roundi(float(b.speed) * 100.0)])
+				out.append([t("r_walk"), "%d%%" % roundi(float(a.speed) * 100.0), "%d%%" % roundi(float(b.speed) * 100.0), float(b.speed) < float(a.speed)])
 		"tool":
 			var a: Dictionary = Gear.TOOLS[now]
 			var b: Dictionary = Gear.TOOLS[step]
 			var many := func(q: Dictionary) -> String: return t("r_one") if float(q.sweep) <= 0.0 else t("r_round") % _num(float(q.sweep))
 			out.append([t("r_reach"), _decimal("%.1f" % float(a.reach)) + " m", _decimal("%.1f" % float(b.reach)) + " m"])
-			out.append([t("r_pick"), t("r_secs") % _decimal("%.2f" % (0.54 / float(a.pace))), t("r_secs") % _decimal("%.2f" % (0.54 / float(b.pace)))])
+			out.append([t("r_pick"), t("r_secs") % _decimal("%.2f" % (0.54 / float(a.pace))), t("r_secs") % _decimal("%.2f" % (0.54 / float(b.pace))), float(b.pace) < float(a.pace)])
 			out.append([t("r_sweep"), many.call(a), many.call(b)])
 		"lamp":
 			out.append([t("r_beam"), "%d m" % LAMP[now][2], "%d m" % LAMP[step][2]])
@@ -1410,6 +1385,9 @@ func step_rows(id: String, step: int) -> Array:
 	if step > now:
 		# what would stay as it is is not worth a line
 		out = out.filter(func(r: Array) -> bool: return r[1] != r[2] or r[1] == "")
+	for r: Array in out:
+		if r.size() < 4:
+			r.append(false)
 	return out
 
 func upgrade_cost(id: String) -> int:
@@ -1418,10 +1396,6 @@ func upgrade_cost(id: String) -> int:
 			var l: int = lv[id]
 			return u.cost[l] if l < u.cost.size() else -1
 	return -1
-
-func can_buy(id: String) -> bool:
-	var c := upgrade_cost(id)
-	return c >= 0 and money >= c
 
 ## Spends the team's money (or changes the base) for a request. The host runs this.
 func apply_buy(id: String, by_host := true) -> bool:
@@ -2130,11 +2104,11 @@ func apply_graphics() -> void:
 		_shadow_q = q
 		RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 2048, 4096, 4096][q], true)
 		vp.positional_shadow_atlas_size = [1024, 2048, 2048, 4096, 4096][q]
-	var soft: RenderingServer.ShadowQuality = [RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, RenderingServer.SHADOW_QUALITY_SOFT_LOW,
-		RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_HIGH][q]
-	RenderingServer.directional_soft_shadow_filter_set_quality(soft)
-	# lamps show the grain of a coarse filter far more than the sun does: one step finer for them
-	RenderingServer.positional_soft_shadow_filter_set_quality(mini(soft + 1, RenderingServer.SHADOW_QUALITY_SOFT_ULTRA) if q > 0 else soft)
+	# fewer than eight samples leave a grain of dots along every edge; lamps show it more than the sun does
+	RenderingServer.directional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_LOW,
+		RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_HIGH][q])
+	RenderingServer.positional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_LOW,
+		RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_HIGH, RenderingServer.SHADOW_QUALITY_SOFT_ULTRA][q])
 	var vf := 64 if q < 3 else (96 if q == 3 else 128)
 	RenderingServer.environment_set_volumetric_fog_volume_size(vf, vf)
 	_apply_lod()
@@ -2326,15 +2300,6 @@ func score_fade(k: float) -> void:
 	if _score_bus >= 0:
 		AudioServer.set_bus_volume_db(_score_bus, linear_to_db(maxf(0.0001, k)))
 
-func music_duck(on: bool) -> void:
-	if _music_bus < 0:
-		return
-	if _duck_tw:
-		_duck_tw.kill()
-	_duck_tw = create_tween()
-	_duck_tw.tween_method(func(db: float): AudioServer.set_bus_volume_db(_music_bus, db),
-		AudioServer.get_bus_volume_db(_music_bus), _music_db() - (9.0 if on else 0.0), 0.4)
-
 func _music_db() -> float:
 	return linear_to_db(maxf(0.0001, float(settings.music))) + MUSIC_BASE_DB
 
@@ -2343,7 +2308,7 @@ func _setup_input() -> void:
 		"move_forward": [KEY_W, KEY_UP], "move_back": [KEY_S, KEY_DOWN],
 		"move_left": [KEY_A, KEY_LEFT], "move_right": [KEY_D, KEY_RIGHT],
 		"interact": [KEY_E], "lamp": [KEY_F],
-		"crouch": [KEY_CTRL, KEY_C], "sprint": [KEY_SHIFT], "wave": [KEY_G], "pause": [KEY_ESCAPE],
+		"crouch": [KEY_CTRL, KEY_C], "sprint": [KEY_SHIFT], "wave": [KEY_H], "pause": [KEY_ESCAPE], "cart": [KEY_G],
 		"talk": [KEY_V], "map": [KEY_M], "bait": [KEY_Q], "water": [KEY_R],
 	}
 	for a in map:
@@ -2359,7 +2324,7 @@ func _setup_input() -> void:
 	# gamepad: Steam Deck and controllers
 	var pads := {"interact": JOY_BUTTON_A, "lamp": JOY_BUTTON_Y,
 		"crouch": JOY_BUTTON_LEFT_STICK, "sprint": JOY_BUTTON_LEFT_SHOULDER, "wave": JOY_BUTTON_RIGHT_SHOULDER, "pause": JOY_BUTTON_START,
-		"talk": JOY_BUTTON_DPAD_DOWN, "map": JOY_BUTTON_DPAD_UP, "bait": JOY_BUTTON_X, "water": JOY_BUTTON_B}
+		"talk": JOY_BUTTON_DPAD_DOWN, "map": JOY_BUTTON_DPAD_UP, "cart": JOY_BUTTON_DPAD_LEFT, "bait": JOY_BUTTON_X, "water": JOY_BUTTON_B}
 	for a in pads:
 		var jb := InputEventJoypadButton.new()
 		jb.button_index = pads[a]

@@ -31,7 +31,8 @@ varying vec3 wnorm;
 // half metre (tools/volgy.py)
 uniform sampler2D heights : filter_nearest, repeat_disable;
 uniform sampler2D made : filter_linear_mipmap, repeat_disable;       // mud, grass, leaves, road
-uniform sampler2D wetness : filter_linear_mipmap, repeat_disable;    // puddle, deep mud, puddle with the ruts' water
+uniform sampler2D wetness : filter_linear_mipmap, repeat_disable;    // puddle, deep mud, puddle with the ruts' water, ploughed
+uniform vec2 plough_dir = vec2(0.7792, 0.6268);     // along the furrows
 uniform sampler2D tracks : filter_linear, repeat_disable;     // as UV and TANGENT of the small maps
 #ifdef HOLE
 uniform vec4 hole = vec4(0.0);   // its middle and half its size
@@ -115,6 +116,19 @@ float ruts(float lat, float al) {
 	float e = (r - 0.235) / 0.07;
 	return soft * (0.034 * exp(-e * e) - 0.07 * exp(-q * q * q * q));
 }
+
+#ifdef BAKED
+// a ploughed field: slice after slice turned over, in metres, broken into clods along the way
+// q: across the furrows, along them
+float furrow(vec2 q) {
+	float s = q.x / 0.52 + 0.30 * (vnoise2(vec2(q.y * 0.22, 1.7)) - 0.5);
+	float id = floor(s);
+	float f = s - id;
+	float slice = smoothstep(0.0, 0.66, f) * smoothstep(1.0, 0.74, f);
+	float clod = vnoise2(vec2(q.y * 2.7 + id * 5.3, id * 3.1 + f * 1.6)) * 0.62 + vnoise2(vec2(q.y * 8.1 - id * 2.7, id * 1.9 + f * 4.4)) * 0.38;
+	return slice * (0.052 + 0.085 * clod);
+}
+#endif
 
 // slow, soft swells in deep mud, in metres
 float sludge(vec2 p) {
@@ -208,6 +222,25 @@ void fragment() {
 	vec2 tn = nxy(mud_nrm, p, tile.y, k) * 1.25 * w.r + nxy(grass_nrm, p, tile.x, k) * w.g * mix(0.5, 1.0, away) + nxy(litter_nrm, p, tile.z, k) * w.b + nxy(road_nrm, p, tile.w, k) * w.a;
 	col *= mix(1.0, 0.75, wet * (w.r + w.a));
 	m = w;
+	float till = 0.0;
+	vec2 till_s = vec2(0.0);
+#ifdef BAKED
+	if (wt.a > 0.01) {
+		vec2 cr = vec2(-plough_dir.y, plough_dir.x);
+		vec2 q = vec2(dot(p, cr), dot(p, plough_dir));
+		// (seen from afar the furrows run together)
+		float fine = wt.a * smoothstep(0.30, 0.07, max(fwidth(q.x), 0.35 * fwidth(q.y)));
+		till = furrow(q);
+		till_s = cr * (furrow(q + vec2(0.03, 0.0)) - till) + plough_dir * (furrow(q + vec2(0.0, 0.03)) - till);
+		till_s *= fine / 0.03;
+		// what was below lies on top now, damp and dark in the furrow, dry on the crests
+		float up = smoothstep(0.012, 0.105, till);
+		col *= mix(1.0, mix(0.44, 1.16, up) * mix(0.90, 1.10, n4), fine);
+		col = mix(col, col * vec3(1.10, 0.98, 0.86), fine * up);
+		rough = mix(rough, mix(rough * 0.80, 0.95, up), fine * 0.8);
+		till = (till - 0.05) * fine;
+	}
+#endif
 	// deep mud: dark, glossy sludge
 	float dk = smoothstep(0.05, 0.6, deep);
 	vec3 slime = mix(vec3(0.07, 0.042, 0.022), vec3(0.13, 0.075, 0.036), n3) * (0.85 + 0.3 * n4);
@@ -220,7 +253,7 @@ void fragment() {
 	col *= 1.0 - 0.28 * bars * smoothstep(0.2, -0.6, sin(phase));
 	// how far the water stands above the ground here, in metres
 	// (far off the clods are smaller than a pixel: there the water keeps to its larger shape)
-	float lump = (md.a - 0.47) * 0.045 * (1.0 - 0.6 * dk) * (1.0 - 0.85 * smoothstep(6.0, 22.0, eye)) + rut;
+	float lump = (md.a - 0.47) * 0.045 * (1.0 - 0.6 * dk) * (1.0 - 0.85 * smoothstep(6.0, 22.0, eye)) + rut + till;
 	float level = mix(-0.05, 0.014, puddle) + (vnoise2(p * 0.6 + 9.0) - 0.5) * 0.02;
 	float depth = level - lump;
 	float some = smoothstep(0.03, 0.14, puddle);
@@ -242,6 +275,7 @@ void fragment() {
 	// texture relief (image up the tile = -z in the world); flattened under water and in the sludge
 	vec3 bump = vec3(tn.x, 0.0, -tn.y) * 0.9 * (1.0 - pd) * (1.0 - dk * 0.7);
 	bump -= vec3(lat.x, 0.0, lat.y) * rut_s * (1.0 - pd);
+	bump -= vec3(till_s.x, 0.0, till_s.y) * (1.0 - pd);
 	bump -= vec3(tdir.x, 0.0, tdir.z) * 0.42 * cos(phase) * bars * (1.0 - pd);
 	if (dk > 0.001) {
 		float s0 = sludge(p);
