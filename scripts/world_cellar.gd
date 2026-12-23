@@ -3,8 +3,9 @@ extends World
 ## Titkos pince: what lies under the hatch in the forester's house. Worn steps come down into a
 ## vaulted landing where the buyer has set up his table and work light. From there a long wine
 ## gallery of old barrels runs south, with a root cellar off one side and a spring room off the
-## other; at its far end a narrow, half-fallen tunnel leads on into a natural cave. No rain and no
-## moon down here: only the headlamps, the buyer's lamp, two lanterns he hung up so nobody gets
+## other; at its far end a narrow, half-fallen tunnel leads on into a natural cave full of dripstone
+## (assets/props/barlang.glb, made by tools/blender/barlang_shape.py). No rain and hardly any moon down
+## here: only the headlamps, the buyer's lamp, two lanterns he hung up so nobody gets
 ## lost, and a little moonlight down the stairs. It is always damp, and the glass snails that live
 ## in cellars come out.
 
@@ -28,8 +29,20 @@ const POOL_Y := -0.3
 const SPRING := Vector2(7.6, -4.6)
 const LAST := Vector2(-6.1, -31.2)      # the far end of the cave, where the last of the torn pages is
 
+## What stands in the cave and cannot be walked through (from barlang_shape.py): x, z, radius, height.
+const STANDING := [
+	[6.35, -31.55, 0.32, 4.0], [5.45, -32.35, 0.26, 1.3], [4.75, -32.75, 0.20, 0.8], [6.85, -30.75, 0.18, 0.7], [5.95, -32.75, 0.16, 0.6],
+	[6.95, -29.75, 0.14, 0.3], [-4.30, -25.75, 0.28, 4.0], [-3.72, -25.10, 0.18, 0.6], [-5.05, -25.45, 0.21, 0.9], [-4.75, -26.45, 0.15, 0.4],
+	[3.35, -25.85, 0.23, 1.1], [4.05, -26.35, 0.18, 0.6], [2.75, -25.30, 0.15, 0.4], [4.20, -25.45, 0.13, 0.3], [-8.35, -27.65, 0.24, 1.1],
+	[-8.75, -28.55, 0.19, 0.7], [-7.95, -26.95, 0.16, 0.5], [-7.45, -32.05, 0.22, 1.0], [-6.95, -32.65, 0.18, 0.6], [-4.75, -32.70, 0.17, 0.5],
+	[2.05, -31.55, 0.16, 0.6], [4.25, -29.05, 0.14, 0.5], [3.75, -31.75, 0.17, 0.7], [0.95, -33.15, 0.21, 0.8], [0.25, -33.55, 0.18, 0.5],
+	[0.28, -34.61, 0.26, 0.4], [6.77, -26.75, 0.44, 0.6], [6.45, -27.78, 0.44, 0.6], [-9.31, -30.49, 0.32, 0.5], [-8.29, -30.04, 0.28, 0.4],
+	[7.92, -28.65, 0.32, 0.5], [5.65, -31.28, 0.29, 0.4], [-3.55, -34.47, 0.24, 0.3], [-5.79, -32.75, 0.24, 0.3], [-2.21, -23.46, 0.19, 0.3],
+	[2.51, -23.55, 0.25, 0.4], [-10.04, -29.13, 0.21, 0.3], [4.44, -24.42, 0.25, 0.4], [-5.92, -33.17, 0.18, 0.2],
+]
+const CHIMNEY := Vector3(-5.05, 4.95, -32.42)
+
 var _brick: ShaderMaterial
-var _rubble: ShaderMaterial
 var _rock: ShaderMaterial
 
 func _layout() -> void:
@@ -86,6 +99,10 @@ func snail_ok(x: float, z: float) -> bool:
 
 func _in_cave(z: float) -> bool:
 	return z < -22.6
+
+## Bare rock rather than something that was built: the cave, and the tunnel hewn through to it.
+func _is_rock(p: Vector2) -> bool:
+	return p.y < -14.02
 
 func _stair_y(z: float) -> float:
 	if z < STAIRS.position.y + 0.4:
@@ -204,7 +221,7 @@ func set_time(k: float) -> void:
 	sun.visible = false
 	moon.visible = false
 	env.ambient_light_color = Color(0.3, 0.32, 0.38)
-	env.ambient_light_energy = 0.055
+	env.ambient_light_energy = 0.10
 	env.fog_light_color = Color(0.02, 0.02, 0.025)
 	env.fog_density = 0.02
 	# dust and damp hang in the air: the lamps draw beams through it
@@ -254,17 +271,10 @@ func _props() -> void:
 	_brick.shader = load("res://shaders/stone.gdshader")
 	_brick.set_shader_parameter("brick", 1.0)
 	_brick.set_shader_parameter("moss_k", 1.0)
-	_rubble = ShaderMaterial.new()
-	_rubble.shader = load("res://shaders/stone.gdshader")
-	_rubble.set_shader_parameter("brick", 0.0)
-	_rubble.set_shader_parameter("scale", 0.8)
-	# the cave: the stone the cellar was dug into, big lumps rather than laid courses
-	_rock = ShaderMaterial.new()
-	_rock.shader = load("res://shaders/stone.gdshader")
-	_rock.set_shader_parameter("brick", 0.0)
-	_rock.set_shader_parameter("scale", 0.3)
-	_rock.set_shader_parameter("moss_k", 0.7)
-	_rock.set_shader_parameter("joints", 0.15)
+	# the cave: the stone the cellar was dug into
+	_rock = MeshLib.own_shader_mat("res://shaders/barlang.gdshader")
+	_rock.set_shader_parameter("ko_col", load("res://assets/textures/ko_col.png"))
+	_rock.set_shader_parameter("ko_nrm", load("res://assets/textures/ko_nrm.png"))
 	_block(Vector2(scale_pos.x, scale_pos.z), 2.0)
 	_block(Vector2(spawn.x, spawn.z), 1.2)
 	_shell()
@@ -290,7 +300,8 @@ func _shell() -> void:
 	for j in nz + 1:
 		for i in nx + 1:
 			fv[j * (nx + 1) + i] = _f(x0 + i * g, z0 + j * g)
-	var walls := [SurfaceTool.new(), SurfaceTool.new(), SurfaceTool.new()]   # brick, tunnel stone, cave rock
+	# brick, and where the rock is: its own mesh is there to be looked at, this only to be bumped into
+	var walls := [SurfaceTool.new(), SurfaceTool.new()]
 	for w in walls:
 		(w as SurfaceTool).begin(Mesh.PRIMITIVE_TRIANGLES)
 	var hab_acc := 0.0
@@ -315,31 +326,18 @@ func _shell() -> void:
 				var b2: Vector2 = s[1]
 				var m := (a2 + b2) * 0.5
 				var nrm := _wall_n(m)
-				var kind := 0
-				if _in_cave(m.y):
-					kind = 2
-				elif m.y < -14.1 and absf(m.x) < 1.0:
-					kind = 1
-				var st: SurfaceTool = walls[kind]
-				var col := [Color(0.62, 0.4, 0.3), Color(0.6, 0.57, 0.5), Color(0.52, 0.5, 0.47)][kind] as Color
+				var rock := _is_rock(m)
+				var st: SurfaceTool = walls[1 if rock else 0]
+				var col := Color(0.62, 0.4, 0.3)
 				# green slime where water seeps: by the spring and in the cave
-				var wet := smoothstep(4.5, 2.0, m.distance_to(SPRING)) + (0.35 if kind > 0 else 0.0)
-				var rows := 6 if kind == 2 else 1
-				for rr in rows:
-					var q := [_wall_pt(a2, float(rr) / rows, kind), _wall_pt(b2, float(rr) / rows, kind),
-						_wall_pt(b2, float(rr + 1) / rows, kind), _wall_pt(a2, float(rr + 1) / rows, kind)]
-					var fn := nrm
-					if kind == 2:
-						# the rock bulges: light each facet by its own slope
-						fn = ((q[1] as Vector3) - (q[0] as Vector3)).cross((q[3] as Vector3) - (q[0] as Vector3)).normalized()
-						if fn.dot(nrm) < 0.0:
-							fn = -fn
-					for k in [0, 1, 2, 0, 2, 3]:
-						var c := col
-						c.a = wet * clampf(1.0 - ((q[k] as Vector3).y) / 1.2, 0.0, 1.0)
-						st.set_color(c)
-						st.set_normal(fn)
-						st.add_vertex(q[k])
+				var wet := smoothstep(4.5, 2.0, m.distance_to(SPRING)) + (0.35 if rock else 0.0)
+				var q := [_wall_pt(a2, 0.0), _wall_pt(b2, 0.0), _wall_pt(b2, 1.0), _wall_pt(a2, 1.0)]
+				for k in [0, 1, 2, 0, 2, 3]:
+					var c := col
+					c.a = wet * clampf(1.0 - ((q[k] as Vector3).y) / 1.2, 0.0, 1.0)
+					st.set_color(c)
+					st.set_normal(nrm)
+					st.add_vertex(q[k])
 				# snails like the foot of a damp wall
 				hab_acc += a2.distance_to(b2)
 				if hab_acc > 2.5:
@@ -349,10 +347,10 @@ func _shell() -> void:
 						_habitat.append([hp, 0.9, 1.2 + wet])
 	var coll := ConcavePolygonShape3D.new()
 	var faces := PackedVector3Array()
-	var mats := [_brick, _rubble, _rock]
-	for idx in 3:
+	for idx in 2:
 		var mesh := MeshLib.agree_winding((walls[idx] as SurfaceTool).commit())
-		add_child(MeshLib.mi(mesh, mats[idx], Vector3.ZERO, Vector3.ZERO, true))
+		if idx == 0:
+			add_child(MeshLib.mi(mesh, _brick, Vector3.ZERO, Vector3.ZERO, true))
 		faces.append_array(mesh.get_faces())
 	coll.set_faces(faces)
 	coll.backface_collision = true
@@ -362,9 +360,8 @@ func _shell() -> void:
 	body.add_child(cs)
 	add_child(body)
 	# the roofs: a height field facing down over every open cell
-	var roofs := [SurfaceTool.new(), SurfaceTool.new(), SurfaceTool.new()]
-	for r in roofs:
-		(r as SurfaceTool).begin(Mesh.PRIMITIVE_TRIANGLES)
+	var roof := SurfaceTool.new()
+	roof.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var g2 := 0.5
 	var z := play.position.y - 0.5
 	while z < play.end.y + 0.5:
@@ -372,26 +369,19 @@ func _shell() -> void:
 		while x < play.end.x + 0.5:
 			if _f(x + g2 * 0.5, z + g2 * 0.5) < 0.45:
 				var hatch := absf(x + g2 * 0.5) < 0.9 and z + g2 * 0.5 > STAIRS.end.y - 1.1
-				if not hatch:
-					var kind := 0
-					if _in_cave(z + g2 * 0.5):
-						kind = 2
-					elif z + g2 * 0.5 < -14.1 and absf(x + g2 * 0.5) < 1.1:
-						kind = 1
-					var st: SurfaceTool = roofs[kind]
+				if not hatch and z + g2 * 0.5 > -14.3:
 					var c := [Vector2(x, z), Vector2(x + g2, z), Vector2(x + g2, z + g2), Vector2(x, z + g2)]
 					for k in [0, 1, 2, 0, 2, 3]:
 						var cp: Vector2 = c[k]
 						var h := ceil_h(cp.x, cp.y)
 						var hx := ceil_h(cp.x + 0.1, cp.y) - ceil_h(cp.x - 0.1, cp.y)
 						var hz := ceil_h(cp.x, cp.y + 0.1) - ceil_h(cp.x, cp.y - 0.1)
-						st.set_color([Color(0.58, 0.38, 0.29, 0.0), Color(0.55, 0.52, 0.46, 0.0), Color(0.48, 0.46, 0.43, 0.0)][kind])
-						st.set_normal(Vector3(hx / 0.2, -1.0, hz / 0.2).normalized())
-						st.add_vertex(Vector3(cp.x, h, cp.y))
+						roof.set_color(Color(0.58, 0.38, 0.29, 0.0))
+						roof.set_normal(Vector3(hx / 0.2, -1.0, hz / 0.2).normalized())
+						roof.add_vertex(Vector3(cp.x, h, cp.y))
 			x += g2
 		z += g2
-	for idx in 3:
-		add_child(MeshLib.mi(MeshLib.agree_winding((roofs[idx] as SurfaceTool).commit()), mats[idx], Vector3.ZERO, Vector3.ZERO, false))
+	add_child(MeshLib.mi(MeshLib.agree_winding(roof.commit()), _brick, Vector3.ZERO, Vector3.ZERO, false))
 	# the open hatch at the top of the steps: the night sky, just
 	var top := _stair_y(STAIRS.end.y - 0.2) + 2.3
 	var sky := MeshLib.box(Vector3(1.8, 0.02, 1.1), MeshLib.std(Color(0, 0, 0), 1.0, 0.0, Color(0.1, 0.14, 0.26), 0.6), Vector3(0, top, STAIRS.end.y - 0.55))
@@ -403,19 +393,9 @@ func _wall_n(p: Vector2) -> Vector3:
 	var grad := Vector2(_f(p.x + 0.05, p.y) - _f(p.x - 0.05, p.y), _f(p.x, p.y + 0.05) - _f(p.x, p.y - 0.05))
 	return Vector3(-grad.x, 0, -grad.y).normalized()
 
-## A point on a wall at height fraction t (0 under the floor, 1 at the roof). Cave rock bulges in
-## and out; how far depends only on the point, so neighbouring pieces of wall meet.
-func _wall_pt(p: Vector2, t: float, kind: int) -> Vector3:
-	var y0 := -0.3
-	var y1 := ceil_h(p.x, p.y) + 0.08
-	var y := lerpf(y0, y1, t)
-	if kind != 2 or t <= 0.0 or t >= 1.0:
-		return Vector3(p.x, y, p.y)
-	var n := _wall_n(p)
-	var k := smoothstep(-23.0, -26.5, p.y)
-	var bulge := 0.25 * _noise2.get_noise_3d(p.x * 2.5, y * 2.5, p.y * 2.5)
-	bulge += 0.3 * _noise2.get_noise_3d(p.x * 6.0 + 17.0, y * 6.0, p.y * 6.0) + 0.1 * _noise2.get_noise_3d(p.x * 16.0, y * 16.0, p.y * 16.0)
-	return Vector3(p.x, y, p.y) + n * bulge * (0.35 + 0.65 * k)
+## A point on a wall at height fraction t (0 under the floor, 1 at the roof).
+func _wall_pt(p: Vector2, t: float) -> Vector3:
+	return Vector3(p.x, lerpf(-0.3, ceil_h(p.x, p.y) + 0.08, t), p.y)
 
 ## Adds a box (centre and axes in xf) to a merged mesh.
 static func _box_into(st: SurfaceTool, xf: Transform3D, size: Vector3, col: Color) -> void:
@@ -431,50 +411,105 @@ func _steps() -> void:
 	var k := 1
 	while z < STAIRS.end.y - 0.01:
 		var top := k * STEP_H
-		var col := Color(0.46, 0.45, 0.43).darkened(r.randf() * 0.18)
-		col.a = 0.0
+		var col := Color(0.27, 0.245, 0.21) * r.randf_range(0.82, 1.08)
+		col.a = 0.08
 		_box_into(st, Transform3D(Basis(), Vector3(0, top * 0.5, z + STEP_D * 0.5 + 0.2)), Vector3(STAIRS.size.x, top, STEP_D + 0.4), col)
 		z += STEP_D
 		k += 1
-	add_child(MeshLib.mi(MeshLib.agree_winding(st.commit()), _rubble))
+	add_child(MeshLib.mi(MeshLib.agree_winding(st.commit()), _rock))
 
-## A barrel lying on its side: bulging staves, dark iron hoops.
-func _barrel_mesh() -> ArrayMesh:
+## Boards and beams, sorted by which way their grain runs: along their longest side.
+func _wood() -> Array:
+	var out: Array = []
+	for i in 3:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		out.append(st)
+	return out
+
+func _board(w: Array, xf: Transform3D, size: Vector3, col: Color) -> void:
+	var k := 0.82 + 0.30 * fposmod(sin(xf.origin.dot(Vector3(12.9, 78.2, 37.7))) * 4375.5, 1.0)
+	_box_into(w[size.max_axis_index()], xf, size, Color(col.r * k, col.g * k, col.b * k))
+
+func _wood_done(w: Array) -> void:
+	for i in 3:
+		var mesh: ArrayMesh = (w[i] as SurfaceTool).commit()
+		if mesh.get_surface_count() == 0:
+			continue
+		var m := MeshLib.mi(MeshLib.agree_winding(mesh), _timber(), Vector3.ZERO, Vector3.ZERO, true)
+		m.set_instance_shader_parameter("grain_axis", i)
+		add_child(m)
+
+## Wood whose vertex colour is its colour.
+static func _timber() -> ShaderMaterial:
+	return MeshLib.tex("wood_fine", Color(1.85, 1.85, 1.85).linear_to_srgb(), 1.6, 1.1, 0.0, 0.0, true)
+
+## A turned thing round the x axis: rows of [radius, x, colour]; `staves` cuts it into that many boards.
+static func _turned(prof: Array, seg: int, staves := 0) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var wood := Color(0.33, 0.22, 0.14)
-	var head := Color(0.4, 0.29, 0.19)
-	var hoop := Color(0.12, 0.11, 0.1)
-	var prof: Array = [[0.0, 0.035, head], [0.33, 0.035, head], [0.355, 0.0, wood]]
-	for i in 13:
-		var u := float(i) / 12.0
-		var y := lerpf(0.02, 1.08, u)
-		var r := 0.36 + 0.08 * sin(PI * u)
-		var hp := absf(u - 0.1) < 0.045 or absf(u - 0.3) < 0.045 or absf(u - 0.7) < 0.045 or absf(u - 0.9) < 0.045
-		prof.append([r + (0.008 if hp else 0.0), y, hoop if hp else wood])
-	prof.append_array([[0.355, 1.1, wood], [0.33, 1.065, head], [0.0, 1.065, head]])
 	var n := prof.size()
 	var rings: Array = []
 	for i in n:
 		var p: Array = prof[i]
 		var a: Array = prof[maxi(i - 1, 0)]
 		var b: Array = prof[mini(i + 1, n - 1)]
-		var n2 := Vector2(float(b[1]) - float(a[1]), -(float(b[0]) - float(a[0]))).normalized()
+		var n2 := Vector2(float(b[1]) - float(a[1]), -(float(b[0]) - float(a[0])))
+		n2 = n2.normalized() if n2.length() > 1e-6 else Vector2(1, 0)
 		var ring: Array = []
-		for s in 19:
-			var th := TAU * float(s) / 18.0
-			# lying down: the barrel's axis is local x
-			var pos := Vector3(float(p[1]) - 0.55, cos(th) * float(p[0]), sin(th) * float(p[0]))
-			var nrm := Vector3(n2.y, cos(th) * n2.x, sin(th) * n2.x)
-			ring.append([pos, nrm, p[2]])
+		for s in seg + 1:
+			var th := TAU * float(s % seg) / seg
+			var r: float = p[0]
+			var c: Color = p[2]
+			if staves > 0 and p.size() < 4:
+				# a groove where two staves meet, each stave a shade of its own
+				var k := s % seg * staves / float(seg)
+				var own := fposmod(sin(floorf(k + 0.001) * 91.7) * 437.5, 1.0)
+				c = c * (0.80 + 0.36 * own)
+				if absf(k - roundf(k)) < 0.01:
+					r -= 0.004
+					c = c * 0.35
+			ring.append([Vector3(p[1], cos(th) * r, sin(th) * r), Vector3(n2.y, cos(th) * n2.x, sin(th) * n2.x), c])
 		rings.append(ring)
 	for i in n - 1:
-		for s in 18:
+		for s in seg:
 			for q in [rings[i][s], rings[i + 1][s], rings[i + 1][s + 1], rings[i][s], rings[i + 1][s + 1], rings[i][s + 1]]:
 				st.set_color(q[2])
 				st.set_normal(q[1])
 				st.add_vertex(q[0])
 	return MeshLib.agree_winding(st.commit())
+
+## A barrel lying on its side: bulging staves, dark iron hoops, the head let into the staves.
+func _barrel_mesh() -> ArrayMesh:
+	var wood := Color(0.132, 0.082, 0.047)
+	var head := Color(0.172, 0.113, 0.068)
+	var hoop := Color(0.017, 0.0145, 0.013)
+	var prof: Array = [[0.0, -0.512, head, 1], [0.328, -0.512, head * 0.8, 1], [0.334, -0.512, head * 0.25, 1], [0.334, -0.545, wood * 0.6, 1], [0.352, -0.550, wood * 0.9]]
+	for i in 21:
+		var u := float(i) / 20.0
+		var x := lerpf(-0.54, 0.54, u)
+		var r := 0.36 + 0.08 * sin(PI * u)
+		var on := false
+		for h: float in [0.07, 0.27, 0.73, 0.93]:
+			on = on or absf(u - h) < 0.026
+		if on:
+			prof.append([r + 0.007, x, hoop, 1])
+		else:
+			prof.append([r, x, wood])
+	prof.append_array([[0.352, 0.550, wood * 0.9], [0.334, 0.545, wood * 0.6, 1], [0.334, 0.512, head * 0.25, 1], [0.328, 0.512, head * 0.8, 1], [0.0, 0.512, head, 1]])
+	# the edges of the hoops stand up sharply: each hoop is two rows, not a hump
+	var out: Array = []
+	for i in prof.size():
+		var was_on: bool = i > 0 and (prof[i - 1] as Array).size() == 4 and i > 5 and i < 26
+		var now_on: bool = (prof[i] as Array).size() == 4 and i > 5 and i < 26
+		if now_on and not was_on:
+			out.append([float(prof[i][0]) - 0.007, float(prof[i][1]) - 0.0165, wood * 0.5])
+			out.append([prof[i][0], float(prof[i][1]) - 0.0155, hoop, 1])
+			out.append([prof[i][0], float(prof[i][1]) + 0.0155, hoop, 1])
+			out.append([float(prof[i][0]) - 0.007, float(prof[i][1]) + 0.0165, wood * 0.5])
+		elif not now_on:
+			out.append(prof[i])
+	return _turned(out, 66, 22)
 
 ## Old barrels on timber cradles down both walls of the gallery, a bottle rack at the end.
 func _barrels() -> void:
@@ -482,9 +517,8 @@ func _barrels() -> void:
 	var xf: Array = []
 	var r := RandomNumberGenerator.new()
 	r.seed = 12
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var timber := Color(0.27, 0.2, 0.14)
+	var st := _wood()
+	var timber := Color(0.110, 0.078, 0.052)
 	var font := load("res://assets/fonts/Nunito.ttf")
 	for side in [-1.0, 1.0]:
 		var x: float = side * 1.75
@@ -495,7 +529,7 @@ func _barrels() -> void:
 				xf.append(Transform3D(b, Vector3(x + side * 0.15, 0.6, z)))
 				# a pair of chocks under it
 				for cx in [-0.3, 0.3]:
-					_box_into(st, Transform3D(Basis(Vector3.UP, r.randf_range(-0.05, 0.05)), Vector3(x + side * 0.15 + cx, 0.07, z)), Vector3(0.13, 0.14, 0.84), timber)
+					_board(st, Transform3D(Basis(Vector3.UP, r.randf_range(-0.05, 0.05)), Vector3(x + side * 0.15 + cx, 0.07, z)), Vector3(0.13, 0.14, 0.84), timber)
 				MeshLib.static_box(self, Vector3(1.2, 1.0, 0.9), Vector3(x + side * 0.15, 0.5, z))
 				solid_box(Vector2(x + side * 0.15, z), Vector2(0.6, 0.45))
 				_habitat.append([Vector2(x - side * 0.6, z), 0.6, 1.0])
@@ -513,37 +547,40 @@ func _barrels() -> void:
 					l.double_sided = false
 					add_child(l)
 			z -= 1.0
-	add_child(MeshLib.mi(MeshLib.agree_winding(st.commit()), MeshLib.vc(0.9)))
-	_scatter(mesh, MeshLib.vc(0.75), xf, [], 12.0, 40.0, true)
-	# a rack of dusty bottles across the far end, left of the tunnel
-	var rack := SurfaceTool.new()
-	rack.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_wood_done(st)
+	var stave := _timber().duplicate() as ShaderMaterial
+	stave.set_shader_parameter("grain_fixed", 0)
+	_scatter(mesh, stave, xf, [], 12.0, 40.0, true)
+	# a rack of dusty bottles across the far end, left of the tunnel: the necks towards you
+	var rack := _wood()
 	var bottles: Array = []
 	for i in 5:
-		_box_into(rack, Transform3D(Basis(), Vector3(-1.62, 0.15 + i * 0.32, -13.75)), Vector3(1.4, 0.03, 0.4), timber)
+		for front: float in [-0.12, 0.13]:
+			_board(rack, Transform3D(Basis(), Vector3(-1.62, 0.15 + i * 0.32, -13.75 + front)), Vector3(1.34, 0.05, 0.035), timber)
 		for b2 in 9:
 			if r.randf() < 0.8:
-				var bb := Basis(Vector3(1, 0, 0), PI / 2)
-				bottles.append(Transform3D(bb, Vector3(-2.2 + b2 * 0.15, 0.25 + i * 0.32, -13.75)))
+				var turn := Basis(Vector3.UP, -PI / 2 + r.randf_range(-0.05, 0.05)) * Basis(Vector3.RIGHT, r.randf() * TAU)
+				bottles.append(Transform3D(turn, Vector3(-2.2 + b2 * 0.15 + r.randf_range(-0.012, 0.012), 0.212 + i * 0.32, -13.74 + r.randf_range(-0.02, 0.02))))
 	for px in [-2.29, -0.95]:
-		_box_into(rack, Transform3D(Basis(), Vector3(px, 0.8, -13.75)), Vector3(0.05, 1.6, 0.4), timber)
-	add_child(MeshLib.mi(MeshLib.agree_winding(rack.commit()), MeshLib.vc(0.9)))
-	var bottle := CylinderMesh.new()
-	bottle.top_radius = 0.035
-	bottle.bottom_radius = 0.037
-	bottle.height = 0.3
-	bottle.radial_segments = 8
-	_scatter(bottle, MeshLib.std(Color(0.08, 0.13, 0.08), 0.35, 0.1), bottles, [], 12.0, 30.0, false)
+		for pz: float in [-13.89, -13.60]:
+			_board(rack, Transform3D(Basis(), Vector3(px, 0.82, pz)), Vector3(0.05, 1.64, 0.05), timber)
+		_board(rack, Transform3D(Basis(), Vector3(px, 1.62, -13.75)), Vector3(0.045, 0.045, 0.34), timber)
+	_wood_done(rack)
+	var glass := Color(0.030, 0.050, 0.026)
+	var dust := Color(0.115, 0.105, 0.085)
+	var wax := Color(0.23, 0.030, 0.022)
+	var bottle := _turned([[0.0, -0.140, glass], [0.034, -0.150, glass], [0.037, -0.140, dust], [0.037, 0.030, glass], [0.034, 0.052, dust], [0.020, 0.082, glass], [0.0145, 0.100, glass],
+		[0.0140, 0.112, glass], [0.0155, 0.113, wax], [0.0155, 0.158, wax], [0.0, 0.160, wax]], 14)
+	_scatter(bottle, MeshLib.vc(0.32), bottles, [], 12.0, 30.0, false)
 	MeshLib.static_box(self, Vector3(1.45, 1.6, 0.45), Vector3(-1.62, 0.8, -13.75))
 	solid_box(Vector2(-1.62, -13.75), Vector2(0.72, 0.25))
 
 ## Bins of old potatoes, crates, shelves of jars nobody came back for.
 func _root_cellar() -> void:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var st := _wood()
 	var r := RandomNumberGenerator.new()
 	r.seed = 21
-	var timber := Color(0.36, 0.28, 0.19)
+	var timber := Color(0.150, 0.110, 0.074)
 	var spuds := SurfaceTool.new()
 	spuds.begin(Mesh.PRIMITIVE_TRIANGLES)
 	# slatted bins along the north wall
@@ -551,10 +588,10 @@ func _root_cellar() -> void:
 		var cx := -10.2 + i * 1.9
 		var cz := 4.4
 		for s in 4:
-			_box_into(st, Transform3D(Basis(), Vector3(cx, 0.12 + s * 0.17, cz - 0.55)), Vector3(1.6, 0.1, 0.03), timber)
-			_box_into(st, Transform3D(Basis(), Vector3(cx, 0.12 + s * 0.17, cz + 0.55)), Vector3(1.6, 0.1, 0.03), timber)
+			_board(st, Transform3D(Basis(), Vector3(cx, 0.12 + s * 0.17, cz - 0.55)), Vector3(1.6, 0.1, 0.03), timber)
+			_board(st, Transform3D(Basis(), Vector3(cx, 0.12 + s * 0.17, cz + 0.55)), Vector3(1.6, 0.1, 0.03), timber)
 		for sx in [-0.78, 0.78]:
-			_box_into(st, Transform3D(Basis(), Vector3(cx + sx, 0.35, cz)), Vector3(0.05, 0.7, 1.12), timber)
+			_board(st, Transform3D(Basis(), Vector3(cx + sx, 0.35, cz)), Vector3(0.05, 0.7, 1.12), timber)
 		# old potatoes, sprouting
 		for k in 26:
 			var pp := Vector3(cx + r.randf_range(-0.65, 0.65), 0.38 + r.randf() * 0.12, cz + r.randf_range(-0.45, 0.45))
@@ -566,47 +603,56 @@ func _root_cellar() -> void:
 		_habitat.append([Vector2(cx, cz - 0.9), 0.7, 1.6])
 	# shelves of preserves against the west wall
 	for s in 4:
-		_box_into(st, Transform3D(Basis(), Vector3(-11.1, 0.3 + s * 0.45, 1.6)), Vector3(0.38, 0.03, 2.8), timber)
+		_board(st, Transform3D(Basis(), Vector3(-11.1, 0.3 + s * 0.45, 1.6)), Vector3(0.38, 0.03, 2.8), timber)
 	for sz in [0.25, 2.95]:
-		_box_into(st, Transform3D(Basis(), Vector3(-11.1, 0.85, sz)), Vector3(0.38, 1.7, 0.04), timber)
-	add_child(MeshLib.mi(MeshLib.agree_winding(st.commit()), MeshLib.vc(0.85)))
+		_board(st, Transform3D(Basis(), Vector3(-11.1, 0.85, sz)), Vector3(0.38, 1.7, 0.04), timber)
+	_wood_done(st)
 	add_child(MeshLib.mi(MeshLib.agree_winding(spuds.commit()), MeshLib.vc(0.8)))
+	# preserving jars: what was in them has gone dark, the lids are rusty, dust on the shoulders
 	var jars := SurfaceTool.new()
 	jars.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for s in 4:
 		var z := 0.45
 		while z < 2.8:
 			if r.randf() < 0.75:
-				var fill: Color = [Color(0.5, 0.12, 0.08), Color(0.62, 0.42, 0.08), Color(0.3, 0.35, 0.1), Color(0.4, 0.1, 0.25)][r.randi() % 4]
-				var c := Vector3(-11.1 + r.randf_range(-0.05, 0.05), 0.32 + s * 0.45, z)
-				MeshLib.tube_into(jars, [c, c + Vector3(0, 0.15, 0)], 0.05, 0.05, fill.darkened(0.3), 10)
-				MeshLib.tube_into(jars, [c + Vector3(0, 0.15, 0), c + Vector3(0, 0.18, 0)], 0.04, 0.04, Color(0.55, 0.5, 0.42), 10)
+				var fill: Color = [Color(0.20, 0.030, 0.018), Color(0.32, 0.165, 0.022), Color(0.10, 0.115, 0.028), Color(0.13, 0.022, 0.055)][r.randi() % 4]
+				var c := Vector3(-11.1 + r.randf_range(-0.05, 0.05), 0.316 + s * 0.45, z)
+				var k := r.randf_range(0.85, 1.15)
+				var rows: Array = [[0.0, 0.0, fill], [0.046, 0.001, fill * 0.5], [0.050, 0.008, fill], [0.050, 0.112 * k, fill], [0.0495, 0.114 * k, Color(0.16, 0.16, 0.13)],
+					[0.049, 0.128 * k, Color(0.15, 0.145, 0.12)], [0.040, 0.142 * k, Color(0.13, 0.125, 0.10)], [0.040, 0.144 * k, Color(0.17, 0.10, 0.055)], [0.0425, 0.145 * k, Color(0.19, 0.115, 0.065)],
+					[0.0425, 0.158 * k, Color(0.15, 0.085, 0.045)], [0.039, 0.161 * k, Color(0.22, 0.15, 0.095)], [0.0, 0.161 * k, Color(0.24, 0.17, 0.11)]]
+				jars.append_from(_turned(rows, 16), 0, Transform3D(Basis(Vector3.BACK, PI / 2) * Basis(Vector3.RIGHT, r.randf()), c))
 			z += 0.14
-	add_child(MeshLib.mi(MeshLib.agree_winding(jars.commit()), MeshLib.vc(0.25, 0.1)))
+	add_child(MeshLib.mi(jars.commit(), MeshLib.vc(0.28)))
 	MeshLib.static_box(self, Vector3(0.45, 1.8, 2.9), Vector3(-11.1, 0.9, 1.6))
-	# a couple of loose crates and a sack
+	# a couple of loose crates, and two sacks nobody carried up again
 	for c in [[Vector2(-5.2, -0.6), 0.3], [Vector2(-4.6, -0.9), 1.1], [Vector2(-8.0, 0.0), 0.7]]:
 		var p: Vector2 = c[0]
-		var crate := MeshLib.box(Vector3(0.55, 0.38, 0.4), MeshLib.std(Color(0.42, 0.33, 0.22), 0.9), Vector3(p.x, 0.19, p.y), Vector3(0, c[1], 0))
+		var crate := Gear.part("lada", Vector3(p.x, ground_y(p.x, p.y), p.y), Gear.KIS)
+		crate.rotation.y = c[1]
 		add_child(crate)
-		MeshLib.static_box(self, Vector3(0.55, 0.4, 0.4), Vector3(p.x, 0.2, p.y), c[1])
-		solid_box(p, Vector2(0.3, 0.22), c[1])
-	var sack := MeshLib.sphere(0.3, MeshLib.std(Color(0.5, 0.42, 0.3), 0.95), Vector3(-9.6, 0.2, -0.8), 10)
-	sack.scale = Vector3(1.0, 0.7, 0.8)
-	add_child(sack)
+		MeshLib.static_box(self, Vector3(0.62, 0.36, 0.42), Vector3(p.x, 0.18, p.y), c[1])
+		solid_box(p, Vector2(0.32, 0.22), c[1])
+	for c in [[Vector2(-9.6, -0.8), 0.4, 1.75], [Vector2(-9.05, -0.95), 2.1, 1.55]]:
+		var p: Vector2 = c[0]
+		var sack := Gear.part("zsak", Vector3(p.x, ground_y(p.x, p.y), p.y), Gear.FELV)
+		sack.basis = Basis(Vector3.UP, c[1]).scaled(Vector3.ONE * float(c[2]))
+		add_child(sack)
+		MeshLib.static_cyl(self, 0.24, 0.6, Vector3(p.x, 0.3, p.y))
+		solid_circle(p, 0.26)
 
 ## A stone trough fed by a spring through an iron pipe; it overflows along a runnel to a drain.
 func _spring() -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var stone := Color(0.55, 0.53, 0.48, 0.4)
+	var stone := Color(0.285, 0.26, 0.22, 0.30)
 	var c := Vector3(SPRING.x, 0.0, SPRING.y)
 	_box_into(st, Transform3D(Basis(), c + Vector3(0, 0.03, 0)), Vector3(1.5, 0.06, 0.7), stone)
 	for sx in [-1.0, 1.0]:
 		_box_into(st, Transform3D(Basis(), c + Vector3(sx * 0.7, 0.3, 0)), Vector3(0.1, 0.6, 0.7), stone)
 	for sz in [-1.0, 1.0]:
 		_box_into(st, Transform3D(Basis(), c + Vector3(0, 0.3, sz * 0.3)), Vector3(1.5, 0.6, 0.1), stone)
-	add_child(MeshLib.mi(MeshLib.agree_winding(st.commit()), _rubble))
+	add_child(MeshLib.mi(MeshLib.agree_winding(st.commit()), _rock))
 	var wm := ShaderMaterial.new()
 	wm.shader = load("res://shaders/water.gdshader")
 	wm.set_shader_parameter("flow", 0.0)
@@ -625,70 +671,87 @@ func _spring() -> void:
 
 ## Timber props holding the tunnel up, and the fall of rubble that half blocks it.
 func _tunnel() -> void:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var timber := Color(0.2, 0.15, 0.1)
-	var z := -15.0
-	while z > -24.8:
-		var top := ceil_h(0.0, z) - 0.05
-		for sx in [-0.72, 0.72]:
-			_box_into(st, Transform3D(Basis(Vector3(0, 0, 1), sx * 0.06), Vector3(sx, top * 0.5, z)), Vector3(0.12, top, 0.12), timber)
-		_box_into(st, Transform3D(Basis(), Vector3(0, top - 0.06, z)), Vector3(1.7, 0.12, 0.14), timber)
-		z -= 1.9
-	add_child(MeshLib.mi(MeshLib.agree_winding(st.commit()), MeshLib.vc(0.92)))
+	# frames of round timber, the bark still on: two props and a cap over them
 	var r := RandomNumberGenerator.new()
 	r.seed = 5
+	var up := SurfaceTool.new()
+	up.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var across := SurfaceTool.new()
+	across.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for z: float in [-14.12, -15.9, -17.6, -20.4, -22.3]:
+		var top := 1.52 + r.randf_range(-0.03, 0.03)
+		for sx: float in [-0.735, 0.735]:
+			var foot := Vector3(sx, ground_y(sx, z) - 0.1, z + r.randf_range(-0.04, 0.04))
+			var head := Vector3(sx * 0.93, top, z)
+			var bow := Vector3(r.randf_range(-0.02, 0.02), 0, r.randf_range(-0.02, 0.02))
+			MeshLib.tube_into(up, [foot, foot.lerp(head, 0.33) + bow, foot.lerp(head, 0.7) + bow, head], 0.068, 0.058, Color.WHITE, 10)
+		var tilt := r.randf_range(-0.02, 0.02)
+		MeshLib.tube_into(across, [Vector3(-0.86, top + 0.055 - tilt, z), Vector3(-0.3, top + 0.045, z + 0.012), Vector3(0.3, top + 0.045, z + 0.012), Vector3(0.86, top + 0.055 + tilt, z)],
+			0.066, 0.060, Color.WHITE, 10)
+	var bark := MeshLib.tex_in("bark_furrowed", Color(0.62, 0.52, 0.42), 1.6, 1.0)
+	var posts := MeshLib.mi(MeshLib.agree_winding(up.commit()), bark, Vector3.ZERO, Vector3.ZERO, true)
+	posts.set_instance_shader_parameter("grain_axis", 1)
+	add_child(posts)
+	add_child(MeshLib.mi(MeshLib.agree_winding(across.commit()), bark, Vector3.ZERO, Vector3.ZERO, true))
+	# the fall of stone along one side
+	MeshLib.static_box(self, Vector3(0.55, 0.5, 1.4), Vector3(0.62, 0.25, -19.0))
+	solid_box(Vector2(0.62, -19.0), Vector2(0.28, 0.7))
 	var rocks: Array = []
-	for i in 14:
-		var p := Vector3(r.randf_range(0.0, 0.7) * (1.0 if i % 2 == 0 else -1.0), 0.0, r.randf_range(-19.8, -18.2))
-		var s := r.randf_range(0.12, 0.3)
-		rocks.append(Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3.ONE * s), Vector3(p.x, ground_y(p.x, p.z) + s * 0.25, p.z)))
-	_scatter(_bare(MeshLib.rock_mesh(1)), _rubble, rocks, [], 12.0, 30.0, true)
-	MeshLib.static_box(self, Vector3(0.6, 0.5, 1.4), Vector3(0.55, 0.25, -19.0))
-	solid_box(Vector2(0.55, -19.0), Vector2(0.3, 0.7))
+	for i in 22:
+		var p := Vector3(r.randf_range(-0.55, 0.45), 0.0, r.randf_range(-20.3, -17.9))
+		var k := r.randf_range(0.03, 0.09)
+		rocks.append(Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3.ONE * k), Vector3(p.x, ground_y(p.x, p.z) + k * 0.25, p.z)))
+	_scatter(_bare(MeshLib.rock_mesh(1)), _rock, rocks, [], 12.0, 30.0, true)
 
-## The cave: boulders, roots that found their way down through the roof, a black pool.
+## The cave: rock and dripstone, a black pool, and a chimney with roots in it that lets a little of the
+## moon down onto grandad's crate.
 func _cave() -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = 8
-	var rocks: Array = []
-	for i in 900:
-		var x := r.randf_range(CAVE_C.x - CAVE_R.x - 1.0, CAVE_C.x + CAVE_R.x + 1.0)
-		var z := r.randf_range(CAVE_C.y - CAVE_R.y - 1.0, CAVE_C.y + CAVE_R.y + 1.0)
-		var f := _f(x, z)
-		if f > 0.2 or f < -1.6 or water_depth(x, z) > 0.05 or not _free_spot(Vector2(x, z), 0.8):
-			continue
-		var s := r.randf_range(0.3, 0.8)
-		_block(Vector2(x, z), s * 0.7)
-		rocks.append(Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(s, s * 1.1, s)), Vector3(x, ground_y(x, z) - s * 0.06, z)))
-		if f < -0.25:
-			MeshLib.static_cyl(self, s * 0.5, 1.0, Vector3(x, ground_y(x, z) + 0.3, z))
-			solid_circle(Vector2(x, z), s * 0.5)
-			_habitat.append([Vector2(x, z), s + 0.6, 1.3])
-		if rocks.size() >= 44:
-			break
-	# and a few big ones fallen out of the roof long ago, out in the open
-	var big := 0
-	for i in 400:
-		var x := r.randf_range(CAVE_C.x - CAVE_R.x, CAVE_C.x + CAVE_R.x)
-		var z := r.randf_range(CAVE_C.y - CAVE_R.y, -26.5)
-		if _f(x, z) > -2.0 or water_depth(x, z) > 0.0 or not _free_spot(Vector2(x, z), 1.7):
-			continue
-		var s := r.randf_range(0.9, 1.4)
-		_block(Vector2(x, z), s * 0.6)
-		rocks.append(Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(s, s * 1.5, s * 0.9)), Vector3(x, ground_y(x, z) + s * 0.05, z)))
-		MeshLib.static_cyl(self, s * 0.42, 1.4, Vector3(x, ground_y(x, z) + 0.5, z))
-		solid_circle(Vector2(x, z), s * 0.45)
-		_habitat.append([Vector2(x, z), s + 0.5, 1.5])
-		big += 1
-		if big >= 5:
-			break
-	for v in 3:
-		var part: Array = []
-		for i in rocks.size():
-			if i % 3 == v:
-				part.append(rocks[i])
-		_scatter(_bare(MeshLib.rock_mesh(v)), _rock, part, [], 12.0, 40.0, true)
+	var hall := (load("res://assets/props/barlang.glb") as PackedScene).instantiate() as Node3D
+	for m: MeshInstance3D in hall.find_children("*", "MeshInstance3D", true, false):
+		m.material_override = _rock
+		m.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	add_child(hall)
+	for e: Array in STANDING:
+		var at := Vector2(e[0], e[1])
+		var g := ground_y(at.x, at.y)
+		_block(at, float(e[2]) + 0.12)
+		solid_circle(at, e[2])
+		MeshLib.static_cyl(self, float(e[2]) * 0.85, float(e[3]) + 0.4, Vector3(at.x, g + float(e[3]) * 0.5 - 0.2, at.y))
+		_habitat.append([at, float(e[2]) + 0.6, 1.3])
+	# the way up to the open, where the roots come down
+	var night := MeshLib.cyl(0.5, 0.5, 0.02, MeshLib.std(Color(0, 0, 0), 1.0, 0.0, Color(0.12, 0.17, 0.32), 0.7), CHIMNEY + Vector3(0, 0.03, 0))
+	night.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(night)
+	var moonlight := SpotLight3D.new()
+	moonlight.light_color = Color(0.55, 0.66, 1.0)
+	moonlight.light_energy = 2.4
+	moonlight.spot_range = 8.0
+	moonlight.spot_angle = 13.0
+	moonlight.spot_attenuation = 0.6
+	moonlight.shadow_enabled = true
+	moonlight.light_volumetric_fog_energy = 3.0
+	moonlight.transform = Transform3D(Basis.looking_at(Vector3(LAST.x + 0.1, 0.0, LAST.y) - CHIMNEY, Vector3.UP), CHIMNEY - Vector3(0, 0.1, 0))
+	add_child(moonlight)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 9:
+		var a := TAU * i / 9.0 + r.randf_range(-0.3, 0.3)
+		var pts: Array = []
+		var out := r.randf_range(0.20, 0.30)
+		var length := r.randf_range(1.3, 2.9)
+		for k in 9:
+			var u := float(k) / 8.0
+			var c := CHIMNEY.lerp(Vector3(-5.50, CHIMNEY.y - length, -31.80), u) + Vector3(cos(a + u * 0.9), 0, sin(a + u * 0.9)) * out * (1.0 - 0.35 * u)
+			pts.append(c + Vector3(r.randfn(0, 0.025), 0, r.randfn(0, 0.025)))
+		var brown := Color(0.115, 0.075, 0.048).lightened(r.randf() * 0.08)
+		MeshLib.tube_into(st, pts, r.randf_range(0.010, 0.022), 0.002, brown, 6)
+		for b in 5:
+			var bp: Vector3 = pts[2 + b]
+			var d := Vector3(r.randf_range(-0.10, 0.10), -r.randf_range(0.12, 0.34), r.randf_range(-0.10, 0.10))
+			MeshLib.tube_into(st, [bp, bp + d * 0.5 + Vector3(r.randfn(0, 0.02), 0, r.randfn(0, 0.02)), bp + d], 0.0045, 0.001, brown.lightened(0.05), 4)
+	add_child(MeshLib.mi(MeshLib.agree_winding(st.commit()), MeshLib.vc(0.9), Vector3.ZERO, Vector3.ZERO, true))
 	# loose stones fallen from the roof over the floor
 	var pebbles: Array = []
 	for i in 600:
@@ -701,36 +764,22 @@ func _cave() -> void:
 		if pebbles.size() >= 150:
 			break
 	_scatter(_bare(MeshLib.rock_mesh(2)), _rock, pebbles, [], 12.0, 25.0, false)
-	# roots hanging from the roof
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in 40:
-		var x := r.randf_range(CAVE_C.x - CAVE_R.x * 0.8, CAVE_C.x + CAVE_R.x * 0.8)
-		var z := r.randf_range(CAVE_C.y - CAVE_R.y * 0.8, CAVE_C.y + CAVE_R.y * 0.8)
-		if _f(x, z) > -0.4:
-			continue
-		var top := ceil_h(x, z) + 0.1
-		var length := r.randf_range(0.4, 1.2)
-		var pts: Array = []
-		for k in 5:
-			var u := float(k) / 4.0
-			pts.append(Vector3(x + sin(u * 3.0 + i) * 0.08, top - length * u, z + cos(u * 2.0 + i) * 0.08))
-		MeshLib.tube_into(st, pts, 0.03, 0.004, Color(0.32, 0.24, 0.16), 5)
-		for b in 2:
-			var bp: Vector3 = pts[1 + b]
-			MeshLib.tube_into(st, [bp, bp + Vector3(r.randf_range(-0.25, 0.25), -r.randf_range(0.2, 0.5), r.randf_range(-0.25, 0.25))], 0.012, 0.003, Color(0.36, 0.28, 0.18), 4)
-	add_child(MeshLib.mi(MeshLib.agree_winding(st.commit()), MeshLib.vc(0.9), Vector3.ZERO, Vector3.ZERO, false))
-	# the pool
-	var wm := ShaderMaterial.new()
-	wm.shader = load("res://shaders/water.gdshader")
-	wm.set_shader_parameter("flow", 0.0)
-	water_mats.append(wm)
-	var disc := CylinderMesh.new()
-	disc.top_radius = 2.7
-	disc.bottom_radius = 2.7
-	disc.height = 0.002
-	disc.radial_segments = 32
-	add_child(MeshLib.mi(disc, wm, Vector3(POOL.x, POOL_Y, POOL.y), Vector3.ZERO, false))
+	# the pool: shallow and clear along its edge, black further out, the roof upside down in it
+	var wm := MeshLib.own_shader_mat("res://shaders/barlang_to.gdshader")
+	wm.set_shader_parameter("ko_col", load("res://assets/textures/ko_col.png"))
+	var sheet := SurfaceTool.new()
+	sheet.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for ring in 10:
+		for k in 40:
+			var q: Array = []
+			for c: Vector2 in [Vector2(ring, k), Vector2(ring + 1, k), Vector2(ring + 1, k + 1), Vector2(ring, k + 1)]:
+				q.append(POOL + Vector2.from_angle(TAU * c.y / 40.0) * 3.0 * c.x / 10.0)
+			for i: int in [0, 1, 2, 0, 2, 3]:
+				var at: Vector2 = q[i]
+				sheet.set_color(Color(clampf((POOL_Y - ground_y(at.x, at.y)) / 0.8, 0.0, 1.0), 0, 0))
+				sheet.set_normal(Vector3.UP)
+				sheet.add_vertex(Vector3(at.x, POOL_Y, at.y))
+	add_child(MeshLib.mi(sheet.commit(), wm, Vector3.ZERO, Vector3.ZERO, false))
 
 ## At the far end of the cave: a crate, the preserving jar that stood empty on the stage in '87, and the
 ## last of the torn pages.
@@ -761,7 +810,7 @@ static func _bare(m: ArrayMesh) -> ArrayMesh:
 	var cols: PackedColorArray = arr[Mesh.ARRAY_COLOR]
 	for i in cols.size():
 		var v := clampf((cols[i].r - 0.2) / 0.36, 0.0, 1.0)
-		var c := Color(0.3, 0.29, 0.27).lerp(Color(0.44, 0.42, 0.39), v)
+		var c := Color(0.13, 0.115, 0.095).lerp(Color(0.23, 0.205, 0.17), v)
 		c.a = 0.05
 		cols[i] = c
 	arr[Mesh.ARRAY_COLOR] = cols
@@ -771,13 +820,17 @@ static func _bare(m: ArrayMesh) -> ArrayMesh:
 
 ## The buyer's two storm lanterns down the gallery, and the moon down the steps.
 func _lights() -> void:
-	for p in [Vector3(-0.3, 1.55, 2.0), Vector3(0.0, 1.45, -13.0)]:
+	for p in [Vector3(-0.3, 2.12, 2.0), Vector3(0.0, 2.08, -13.0)]:
 		var lamp := Node3D.new()
 		lamp.position = p
 		add_child(lamp)
-		lamp.add_child(MeshLib.cyl(0.07, 0.08, 0.2, MeshLib.std(Color(0.95, 0.8, 0.5), 0.3, 0.0, Color(1.0, 0.7, 0.35), 3.0), Vector3.ZERO, Vector3.ZERO, 10))
-		lamp.add_child(MeshLib.cyl(0.09, 0.09, 0.03, MeshLib.std(Color(0.6, 0.12, 0.1), 0.5, 0.4), Vector3(0, 0.12, 0), Vector3.ZERO, 10))
-		lamp.add_child(MeshLib.cyl(0.005, 0.005, 0.3, MeshLib.std(Color(0.2, 0.2, 0.2), 0.5, 0.6), Vector3(0, 0.27, 0)))
+		var storm := Gear.part("kocsi_lampas", Vector3(0, 0.02, 0))
+		storm.scale = Vector3.ONE * 2.2
+		storm.rotation.y = p.z
+		storm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		lamp.add_child(storm)
+		var up: float = ceil_h(p.x, p.z) - p.y
+		lamp.add_child(MeshLib.cyl(0.004, 0.004, up, MeshLib.std(Color(0.10, 0.09, 0.08), 0.6, 0.6), Vector3(0, up * 0.5, 0), Vector3.ZERO, 5))
 		var l := OmniLight3D.new()
 		l.light_color = Color(1.0, 0.72, 0.42)
 		l.light_energy = 0.9
@@ -785,6 +838,7 @@ func _lights() -> void:
 		l.omni_attenuation = 1.6
 		l.shadow_enabled = false
 		l.light_volumetric_fog_energy = 0.6
+		l.position.y = -0.2
 		lamp.add_child(l)
 	var moonlight := SpotLight3D.new()
 	moonlight.light_color = Color(0.55, 0.65, 1.0)

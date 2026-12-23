@@ -107,13 +107,7 @@ func _sub_step(k: float) -> void:
 
 func build(seed_v := 2026) -> void:
 	rng.seed = seed_v
-	_noise = FastNoiseLite.new()
-	_noise.seed = 11
-	_noise.frequency = 0.025
-	_noise.fractal_octaves = 3
-	_noise2 = FastNoiseLite.new()
-	_noise2.seed = 23
-	_noise2.frequency = 0.11
+	_make_noise()
 	var t0 := Time.get_ticks_msec()
 	var times := []
 	var steps := [_layout, _solid_init, _environment, _terrain, _far_terrain, _props, _trees, _plants, _grass, _bounds, _effects]
@@ -131,6 +125,15 @@ func build(seed_v := 2026) -> void:
 	if not Game.graphics_changed.is_connected(apply_quality):
 		Game.graphics_changed.connect(apply_quality)
 	print("[build] %s %d ms (%s)" % [map_id, Time.get_ticks_msec() - t0, ", ".join(times)])
+
+func _make_noise() -> void:
+	_noise = FastNoiseLite.new()
+	_noise.seed = 11
+	_noise.frequency = 0.025
+	_noise.fractal_octaves = 3
+	_noise2 = FastNoiseLite.new()
+	_noise2.seed = 23
+	_noise2.frequency = 0.11
 
 ## Sets this map's places (play area, spawn, the buyer, deep mud). Maps override it.
 func _layout() -> void:
