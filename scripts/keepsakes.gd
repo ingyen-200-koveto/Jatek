@@ -63,7 +63,7 @@ static func _gold(root: Node3D, at: Vector3, mm: float, seed_v: float) -> Node3D
 	var l := OmniLight3D.new()
 	l.position = at + Vector3(0.05, 0.16, 0.14)
 	l.light_color = Color(1.0, 0.80, 0.45)
-	l.light_energy = 0.28
+	l.light_energy = 0.10
 	l.omni_range = 0.7
 	root.add_child(l)
 	var sp := FestNight.sparks(9, 0.05, 0.17, 2.2, 0.35)

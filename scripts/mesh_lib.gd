@@ -137,11 +137,17 @@ static func vc(rough := 0.7, metal := 0.0, double_sided := false) -> StandardMat
 	return m
 
 static func shader_mat(path: String) -> ShaderMaterial:
+	# (one for everybody: whoever sets parameters of its own on it wants own_shader_mat)
 	if _cache.has(path):
 		return _cache[path]
 	var m := ShaderMaterial.new()
 	m.shader = load(path)
 	_cache[path] = m
+	return m
+
+static func own_shader_mat(path: String) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load(path)
 	return m
 
 # --- node helpers -----------------------------------------------------------------------------

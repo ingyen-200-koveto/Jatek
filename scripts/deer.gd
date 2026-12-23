@@ -36,7 +36,9 @@ var _head: Node3D
 var _ears: Array = []
 var _tail: Node3D
 var _legs: Array = []           # [hip, knee, front]
-var _shine_mat: StandardMaterial3D
+var _eyes: ShaderMaterial
+var _shine := 0.0
+var _wink := 1.5
 var _carried: Node3D
 var _carried_tier := -1
 var _carried_grip := 0.4
@@ -76,21 +78,21 @@ func setup(w: World, f: SnailField, seed_v: int, is_buck: bool) -> void:
 	_build()
 
 # --- the model -----------------------------------------------------------------------------------
-# A roe deer at life size, modelled in Blender (tools/blender/deer_shape.py and deer.py): about
-# 0.75 m at the shoulder, the haunches a little higher than the withers, one skinned coat over a
-# small skeleton, cupped ears, split hooves, and on a buck short pearled antlers. Invisible pivots
-# here sit on the joints in the same tree as the bones: the gait, the grazing and the ears turn
-# the pivots, and _pose_bones() hands those turns on to the skeleton.
+# A roe deer at life size, modelled in tools/blender/deer_shape.py and deer.py: about 0.78 m at the
+# shoulder, the haunches a little higher than the withers, a coat of real hair (Fur) over one skin on a
+# small skeleton, big ears, eyes between lashes, split hooves, and on a buck short pearled antlers.
+# Plain nodes sit on the joints (AnimalRig): the gait, the grazing and the ears turn those.
 
 const GLB := "res://assets/animals/deer.glb"
 const HEAD_PITCH := 0.55                  # the head at rest: the nose this far below level
-const EYE := Vector3(0.033, 0.016, 0.085)  # an eye from the head joint: across, up, along the nose
-const MOUTH := Vector2(-0.034, 0.165)      # the lips, up and along the nose: the bucket handle
+const EYE := Vector3(0.0355, 0.0190, 0.0966)  # an eye from the head joint: across, up, along the nose
+const HAUNCH := Vector3(0, 0.610, 0.290)   # the hind legs' joints: what it leans forward on
+const SHIN := Vector3(0, -0.274, -0.018)   # from a fore knee down to the hoof
+const MOUTH := Vector2(-0.0375, 0.180)     # the lips, up and along the nose: the bucket handle
 static var _scene: PackedScene
 
-var _skel: Skeleton3D
-var _rig: Array = []           # [pivot, bone, the bone's rest basis in the model, its rest rotation]
-var _rest := {}                # pivot -> where its joint is in the model at rest
+var rig: AnimalRig
+var _fur: Fur
 var _neck2: Node3D
 var _hf := Vector3(0, -sin(HEAD_PITCH), -cos(HEAD_PITCH))   # the head's forward and up at rest
 var _hu := Vector3(0, cos(HEAD_PITCH), -sin(HEAD_PITCH))
@@ -100,90 +102,43 @@ func _build() -> void:
 		_scene = load(GLB)
 	_body = Node3D.new()
 	add_child(_body)
-	_rest[_body] = Vector3.ZERO
-	var inst := _scene.instantiate() as Node3D
-	_body.add_child(inst)
-	_skel = inst.find_children("*", "Skeleton3D", true, false)[0]
-	# where the skeleton sits in the model (the import wraps it in a node or two)
-	var to_model := Transform3D.IDENTITY
-	var n: Node = _skel
-	while n != _body:
-		to_model = (n as Node3D).transform * to_model
-		n = n.get_parent()
-	for m in inst.find_children("*", "MeshInstance3D", true, false):
-		var mi := m as MeshInstance3D
-		var nm := String(mi.name)
+	rig = AnimalRig.new(_body, _scene)
+	for nm: String in rig.parts:
+		var mi := rig.parts[nm] as MeshInstance3D
 		if nm.contains("antler"):
 			mi.visible = buck
 			mi.material_override = MeshLib.vc(0.7)
 		elif nm.contains("eye"):
-			mi.material_override = _eye_mat()
+			_eyes = MeshLib.own_shader_mat("res://shaders/szem.gdshader")
+			_eyes.set_shader_parameter("iris", Color(0.24, 0.12, 0.055))
+			_eyes.set_shader_parameter("pupil", 0.60)
+			_eyes.set_shader_parameter("level", 1.0)
+			_eyes.set_shader_parameter("lid", Color(0.30, 0.20, 0.14))
+			mi.material_override = _eyes
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		else:
-			mi.material_override = MeshLib.shader_mat("res://shaders/deer.gdshader")
-	_neck = _pivot("neck1", _body, to_model)
-	_neck2 = _pivot("neck2", _neck, to_model)
-	_head = _pivot("head", _neck2, to_model)
-	_tail = _pivot("tail", _body, to_model)
+		elif nm.contains("lash"):
+			mi.material_override = MeshLib.vc(0.6)
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_fur = Fur.new(rig.parts["deer_body"], {"hair_len": 0.021, "cell": 0.0015, "lay": 0.86})
+	_neck = rig.pivot("neck1", _body)
+	_neck2 = rig.pivot("neck2", _neck)
+	_head = rig.pivot("head", _neck2)
+	_tail = rig.pivot("tail", _body)
 	for s in ["L", "R"]:
-		_ears.append(_pivot("ear." + s, _head, to_model))
+		_ears.append(rig.pivot("ear." + s, _head))
 	# legs: LF, RF, LH, RH
 	for pre in ["fl", "hl"]:
 		for s in ["L", "R"]:
-			var hip := _pivot(pre + "_up." + s, _body, to_model)
-			var knee := _pivot(pre + "_lo." + s, hip, to_model)
-			_legs.append([hip, knee, pre == "fl"])
-	_build_shine()
-
-## A pivot on a bone's joint, under the pivot of the bone's parent.
-func _pivot(bone: String, parent: Node3D, to_model: Transform3D) -> Node3D:
-	var i := _skel.find_bone(bone)
-	var g := to_model * _skel.get_bone_global_rest(i)
-	var p := Node3D.new()
-	parent.add_child(p)
-	p.position = g.origin - (_rest[parent] as Vector3)
-	_rest[p] = g.origin
-	_rig.append([p, i, g.basis.orthonormalized(), _skel.get_bone_rest(i).basis.get_rotation_quaternion()])
-	return p
-
-## Each pivot's turn, made in the model's frame at the joint, becomes the bone's own turn.
-func _pose_bones() -> void:
-	for r in _rig:
-		var g: Basis = r[2]
-		var x := (g.inverse() * (r[0] as Node3D).basis * g).get_rotation_quaternion()
-		_skel.set_bone_pose_rotation(r[1], (r[3] as Quaternion) * x)
+			var hip := rig.pivot(pre + "_up." + s, _body)
+			_legs.append([hip, rig.pivot(pre + "_lo." + s, hip), pre == "fl"])
 
 ## The tip of the nose, in the world.
 func nose_pos() -> Vector3:
-	return _head.global_position + _head.global_basis * _head_off(0, -0.014, 0.185)
+	return _head.global_position + _head.global_basis * _head_off(0, -0.016, 0.194)
 
 ## From the head joint to a point given across, up and along the nose (at rest).
 func _head_off(x: float, up: float, along: float) -> Vector3:
 	return Vector3(x, 0, 0) + _hu * up + _hf * along
-
-func _eye_mat() -> StandardMaterial3D:
-	var eye := StandardMaterial3D.new()
-	eye.albedo_color = Color(0.035, 0.022, 0.016)
-	eye.roughness = 0.08
-	eye.metallic_specular = 0.9
-	eye.clearcoat_enabled = true
-	eye.clearcoat = 1.0
-	eye.clearcoat_roughness = 0.1
-	return eye
-
-## The glow the headlamp brings out of its eyes: a small additive bead on each eye.
-func _build_shine() -> void:
-	_shine_mat = StandardMaterial3D.new()
-	_shine_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_shine_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_shine_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	_shine_mat.albedo_color = Color(0.85, 1.0, 0.72, 0.0)
-	for sx in [-1.0, 1.0]:
-		# on the front of the eye, where the pupil looks out sideways and forward
-		var g := MeshLib.sphere(0.0075, _shine_mat, _head_off(sx * (EYE.x + 0.0085), EYE.y, EYE.z + 0.006), 10)
-		g.scale = Vector3(0.45, 0.8, 1.0)
-		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_head.add_child(g)
 
 # --- host: what it does --------------------------------------------------------------------------
 
@@ -436,7 +391,7 @@ func follow(dt: float) -> void:
 
 ## The eyes light up green-white when the viewer's own lamp is on them.
 func eyeshine(eye: Vector3, look: Vector3, lamp: bool) -> void:
-	if _shine_mat == null:
+	if _eyes == null:
 		return
 	var k := 0.0
 	if lamp:
@@ -447,7 +402,8 @@ func eyeshine(eye: Vector3, look: Vector3, lamp: bool) -> void:
 			var beam := clampf((look.dot(to / d) - 0.9) / 0.08, 0.0, 1.0)
 			var facing := clampf((-(_head.global_basis.z).dot(-to / d) + 0.2) / 0.8, 0.0, 1.0)
 			k = beam * facing * clampf(1.4 - d / 25.0, 0.0, 1.0)
-	_shine_mat.albedo_color.a = lerpf(_shine_mat.albedo_color.a, k, 0.3)
+	_shine = lerpf(_shine, k, 0.3)
+	_eyes.set_shader_parameter("shine", _shine)
 
 func animate(dt: float) -> void:
 	# its trail stays in the grass: follow it to the bucket
@@ -482,7 +438,7 @@ func animate(dt: float) -> void:
 	# the body: a little bob at a walk, long leaps when it bounds
 	var leap := maxf(0.0, sin(TAU * _gait)) * 0.24 * run
 	var bob := absf(sin(TAU * _gait * 2.0)) * 0.012 * mv * (1.0 - run)
-	_body.position.y = leap + bob
+	_body.position = Vector3(0, leap + bob, 0)
 	_body.rotation.x = sin(TAU * _gait + 0.9) * 0.16 * run
 	# neck and head: down to graze, low when sneaking, up and still when it stares
 	var nx := 0.0
@@ -493,9 +449,9 @@ func animate(dt: float) -> void:
 	match state:
 		S.ROAM:
 			if _speed < 0.05 and _graze_on():
-				# neck right down, nose to the grass
-				nx = -2.2
-				hx = 0.95
+				# neck right down, nose to the grass ahead of its feet, a bite now and then
+				nx = -2.10
+				hx = 1.40 + 0.06 * sin(Time.get_ticks_msec() * 0.009) * maxf(0.0, sin(Time.get_ticks_msec() * 0.0011))
 				graze_k = 1.0
 			else:
 				hy = sin(Time.get_ticks_msec() * 0.0007 + 1.3) * 0.35
@@ -518,12 +474,13 @@ func animate(dt: float) -> void:
 	_head_x = lerpf(_head_x, hx, minf(1.0, dt * 3.0))
 	_head_y = lerpf(_head_y, hy, minf(1.0, dt * 4.0))
 	# the neck bends along its length, most of it low down; a look round is shared along it too
-	_neck.rotation = Vector3(_neck_x * NECK_LOW, _head_y * 0.3, 0.0)
-	_neck2.rotation = Vector3(_neck_x * (1.0 - NECK_LOW), _head_y * 0.3, 0.0)
-	_head.basis = Basis(Vector3.UP, _head_y * 0.4) * Basis(Vector3.RIGHT, _head_x)
-	# grazing, it leans a little onto the forelegs
 	_dip = lerpf(_dip, graze_k, minf(1.0, dt * 3.0))
-	_body.rotation.x -= 0.13 * _dip
+	var low := lerpf(NECK_LOW, 0.76, _dip)
+	_neck.rotation = Vector3(_neck_x * low, _head_y * 0.3, 0.0)
+	_neck2.rotation = Vector3(_neck_x * (1.0 - low), _head_y * 0.3, 0.0)
+	_head.basis = Basis(Vector3.UP, _head_y * 0.4) * Basis(Vector3.RIGHT, _head_x)
+	if _dip > 0.01:
+		_lean(0.16 * _dip)
 	# ears: a flick now and then
 	_flick_t -= dt
 	if _flick_t <= 0.0:
@@ -550,7 +507,39 @@ func animate(dt: float) -> void:
 			_twig_t = rng.randf_range(3.5, 7.0)
 			Game.play_at("deer_twig", global_position + Vector3(0, 0.05, 0), get_parent(), -1.0, rng.randf_range(0.85, 1.2))
 	_update_carried(dt, run)
-	_pose_bones()
+	# it blinks, but not while it stares at somebody
+	_wink -= dt
+	if _wink < -0.16:
+		_wink = rng.randf_range(1.8, 5.5)
+	_eyes.set_shader_parameter("blink", sin(clampf(-_wink / 0.16, 0.0, 1.0) * PI) if state != S.FREEZE else 0.0)
+	rig.pose()
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if cam:
+		_fur.seen_from(cam.global_position.distance_to(global_position + Vector3(0, 0.6, 0)))
+
+## Grazing, its neck would be too short: it lets its shoulders down between forelegs set apart, one ahead
+## of the other. The hooves stay on the ground, so the knees have to give.
+func _lean(by: float) -> void:
+	var r := Basis(Vector3.RIGHT, -by)
+	_body.rotation.x -= by
+	_body.position += HAUNCH - r * HAUNCH
+	var k := smoothstep(0.0, 0.35, _dip)
+	for i in _legs.size():
+		var hip := _legs[i][0] as Node3D
+		var knee := _legs[i][1] as Node3D
+		if not bool(_legs[i][2]):
+			hip.rotation.x += by
+			continue
+		var foot := hip.position + knee.position + SHIN + Vector3(0, 0, (-0.085 if i == 0 else 0.025) * _dip)
+		var to := r.inverse() * (foot - _body.position) - hip.position
+		var u := Vector2(knee.position.y, knee.position.z)
+		var v := Vector2(SHIN.y, SHIN.z)
+		var d := clampf(Vector2(to.y, to.z).length(), 0.1, u.length() + v.length() - 0.0005)
+		var bend := acos(clampf((u.length_squared() + d * d - v.length_squared()) / (2.0 * u.length() * d), -1.0, 1.0))
+		var a := wrapf(atan2(to.z, to.y) + bend - u.angle(), -PI, PI)
+		var w := Vector2(to.y, to.z) - u.rotated(a)
+		hip.rotation.x = lerpf(hip.rotation.x, a, k)
+		knee.rotation.x = lerpf(knee.rotation.x, wrapf(w.angle() - v.angle() - a, -PI, PI), k)
 
 func _graze_on() -> bool:
 	return _graze > 0.0 or not Net.is_host()

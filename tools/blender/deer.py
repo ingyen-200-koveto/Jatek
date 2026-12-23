@@ -1,332 +1,183 @@
-# The roe deer: the body from deer_shape.py, plus cupped ears, eyes, split hooves and a buck's
-# antlers, painted per vertex, rigged and exported as one GLB.
+# The roe deer: the body from deer_shape.py thinned out and painted, plus cupped ears, eyes, split hooves,
+# lashes and whiskers and a buck's antlers, rigged and exported as one GLB.
 #
 #   python3 tools/blender/deer_shape.py /tmp/deer_shape.npz
 #   blender -b --factory-startup --python tools/blender/deer.py -- /tmp/deer_shape.npz assets/animals/deer.glb
 #
-# Everything is worked out in the game's coordinates (metres, x to the deer's right, y up, the
-# nose towards -z) and turned into Blender's (x, -z, y) as it goes in; the glTF exporter turns
-# it back. Bones: body, neck1, neck2, head, ear.L/R, tail, fl_up/fl_lo.L/R, hl_up/hl_lo.L/R.
-#
-# The coat mesh carries its rest position for the fur shader: UV = (x, y), UV2 = (z, hair flow:
-# 0 lies back along the body, 1 runs down the legs, 2 is an ear). Colours are linear, alpha 0
-# marks the wet nose and the shiny hooves. Ambient occlusion is baked into the colours.
+# Bones: body, neck1, neck2, head, ear.L/R, tail, fl_up/fl_lo.L/R, hl_up/hl_lo.L/R. Meshes: deer_body (skin
+# and fur, see shaders/szor.gdshaderinc for what its points carry), deer_eyes (shaders/szem.gdshader),
+# deer_lashes, deer_antlers.
 
-import bpy
-import bmesh
 import math
+import os
 import sys
 
+import bpy
 import numpy as np
 
-args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-SRC = args[0] if args else "/tmp/deer_shape.npz"
-OUT = args[1] if len(args) > 1 else "assets/animals/deer.glb"
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import allat_kit as kit  # noqa: E402
+from allat_kit import fbm, grid_faces, mix, rng, select_only  # noqa: E402
+from deer_def import (EAR_LEN, EAR_W, EYE_R, FX, HEAD_J, HEAD_K, HF, HOOF_F, HOOF_H, HU, HX, X, ear_base, ear_basis,  # noqa: E402
+                      head_basis, head_coords, hp, lie, ss, unit)
 
-rng = np.random.default_rng(7)
+args = sys.argv[sys.argv.index("--") + 1:]
+SRC, OUT = args[0], args[1]
 D = np.load(SRC)
-HEAD_J = np.array(D["head_j"], float)
-PITCH = float(D["head_pitch"])
-EYE = np.array(D["eye"], float)
-HF = np.array([0.0, -math.sin(PITCH), -math.cos(PITCH)])
-HU = np.array([0.0, math.cos(PITCH), -math.sin(PITCH)])
-X = np.array([1.0, 0, 0])
+EYE = np.array(D["eye"], float)          # the eyeball in the head's frame: across, up, along the nose
+
+# --- colours (picked by eye in sRGB) -------------------------------------------------------------------
+COAT = np.array([0.462, 0.330, 0.232])    # the flanks in May: warm red-brown
+BACK = np.array([0.352, 0.250, 0.182])
+LOW = np.array([0.575, 0.440, 0.325])     # where the flank turns to the belly
+BELLY = np.array([0.810, 0.735, 0.620])
+RUMP = np.array([0.930, 0.905, 0.850])
+FACE = np.array([0.450, 0.345, 0.260])
+BROW = np.array([0.300, 0.205, 0.145])
+LEG = np.array([0.470, 0.350, 0.255])
+SHIN = np.array([0.325, 0.240, 0.180])
+DARK = np.array([0.070, 0.056, 0.050])
+WHITE = np.array([0.925, 0.905, 0.865])
+TUFT = np.array([0.235, 0.170, 0.120])
 
 
-def hp(x, v, u):
-    return HEAD_J + x * X + v * HU + u * HF
+def eye_at(sx):
+    return hp(sx * EYE[0], EYE[1], EYE[2])
 
 
-def to_bl(p):
-    p = np.asarray(p, float)
-    return np.stack([p[..., 0], -p[..., 2], p[..., 1]], axis=-1)
-
-
-def from_bl(p):
-    p = np.asarray(p, float)
-    return np.stack([p[..., 0], p[..., 2], -p[..., 1]], axis=-1)
-
-
-def srgb(c):
-    c = np.asarray(c, float)
-    return np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
-
-
-def ss(e0, e1, x):
-    t = np.clip((x - e0) / (e1 - e0), 0.0, 1.0)
-    return t * t * (3.0 - 2.0 * t)
-
-
-def mix(a, b, t):
-    t = np.asarray(t, float)[..., None]
-    return a * (1.0 - t) + b * t
-
-
-def vnoise(p):
-    """Value noise for an (n, 3) array."""
-    i = np.floor(p)
-    f = p - i
-    f = f * f * (3.0 - 2.0 * f)
-
-    def h(o):
-        q = i + o
-        return np.modf(np.sin(q @ np.array([12.9898, 78.233, 37.719])) * 43758.5453)[0] % 1.0
-
-    n000, n100, n010, n110 = h([0, 0, 0]), h([1, 0, 0]), h([0, 1, 0]), h([1, 1, 0])
-    n001, n101, n011, n111 = h([0, 0, 1]), h([1, 0, 1]), h([0, 1, 1]), h([1, 1, 1])
-    x0 = n000 + (n100 - n000) * f[:, 0]
-    x1 = n010 + (n110 - n010) * f[:, 0]
-    x2 = n001 + (n101 - n001) * f[:, 0]
-    x3 = n011 + (n111 - n011) * f[:, 0]
-    y0 = x0 + (x1 - x0) * f[:, 1]
-    y1 = x2 + (x3 - x2) * f[:, 1]
-    return y0 + (y1 - y0) * f[:, 2]
-
-
-def fbm(p):
-    return vnoise(p) * 0.55 + vnoise(p * 2.03 + 7.1) * 0.3 + vnoise(p * 4.1 + 3.3) * 0.15
-
-
-# --- colours (picked by eye in sRGB) -----------------------------------------------------------
-COAT = np.array([0.5, 0.34, 0.225])       # the red-brown summer coat coming through
-GREY = np.array([0.43, 0.37, 0.31])        # patches of the grey winter coat still on (April)
-BELLY = np.array([0.76, 0.68, 0.57])
-RUMP = np.array([0.94, 0.91, 0.85])
-FACE = np.array([0.43, 0.345, 0.275])
-BROW = np.array([0.33, 0.25, 0.19])
-LEG = np.array([0.46, 0.35, 0.26])
-DARK = np.array([0.075, 0.062, 0.055])
-WHITE = np.array([0.92, 0.9, 0.86])
-TUFT = np.array([0.24, 0.18, 0.13])
-
-
-def head_coords(p):
-    q = p - HEAD_J
-    return q[:, 0], q @ HU, q @ HF
-
-
-def coat_colour(p, nrm):
-    """Colour (sRGB), alpha and hair flow for each point of the body."""
+def coat_paint(p, nrm):
+    """Colour (sRGB), alpha (0 = bare and wet) and the length of the hair for each point of the body."""
     n = len(p)
     x, y, z = p[:, 0], p[:, 1], p[:, 2]
     ax = np.abs(x)
+    soft = fbm(p * 34.0)
+    up = nrm[:, 1]
     col = np.tile(COAT, (n, 1))
-    # spring moult: blotches of the grey winter coat over the neck, shoulders and back
-    moult = fbm(p * np.array([9.0, 11.0, 7.0]) + 3.0)
-    on_body = ss(0.42, 0.55, y)
-    col = mix(col, GREY, ss(0.52, 0.66, moult) * on_body * 0.5 * ss(0.3, -0.1, z))
-    # fine mottling everywhere
-    col = col * (0.93 + 0.14 * fbm(p * 38.0))[:, None]
-    # the darker line along the back
-    col = mix(col, col * 0.72, ss(0.7, 0.79, y) * ss(0.05, 0.0, ax) * ss(-0.45, -0.3, -z))
-    # belly and the insides of the legs: buff
-    down = ss(-0.25, -0.75, nrm[:, 1])
-    col = mix(col, BELLY, ss(0.56, 0.47, y) * ss(-0.3, -0.18, z) * ss(0.42, 0.28, z) * down)
-    # and up the inner thighs and the backs of the forearms, where the legs face each other
+    # darker along the back, paler down the side
+    col = mix(col, BACK, ss(0.05, 0.75, up) * ss(0.60, 0.74, y) * 0.85)
+    col = mix(col, BACK * 0.86, ss(0.055, 0.0, ax) * ss(0.72, 0.77, y) * ss(-0.40, -0.25, z) * 0.7)
+    col = mix(col, LOW, ss(0.62, 0.52, y) * ss(-0.28, -0.18, z) * ss(0.24, 0.12, z) * 0.8)
+    down = ss(-0.20, -0.70, up)
+    col = mix(col, BELLY, down * ss(0.60, 0.52, y) * ss(-0.30, -0.18, z) * ss(0.36, 0.24, z))
+    # the inside of the thighs and forearms, where the legs face each other
     inner = ss(0.35, 0.85, -np.sign(x) * nrm[:, 0])
-    col = mix(col, BELLY * 0.92, inner * ss(0.5, 0.44, y) * ss(0.3, 0.38, y) * 0.5)
-    # legs: greyer brown below the elbow and the stifle
-    col = mix(col, LEG, ss(0.44, 0.36, y))
-    # the scent tufts on the outside of the hind cannons
-    tuft = np.exp(-(((ax - 0.1) / 0.012) ** 2 + ((y - 0.205) / 0.028) ** 2 + ((z - 0.44) / 0.02) ** 2))
+    col = mix(col, LOW * 1.08, inner * ss(0.54, 0.46, y) * ss(0.30, 0.40, y) * 0.7)
+    # the legs: a darker edge down the front, dark pasterns
+    leg = ss(0.50, 0.40, y)
+    col = mix(col, LEG, leg * (1 - inner * 0.6))
+    ahead = ss(0.2, 0.8, -nrm[:, 2])
+    col = mix(col, SHIN, leg * ahead * ss(0.40, 0.30, y) * 0.55)
+    col = mix(col, SHIN * 0.8, ss(0.085, 0.045, y))
+    tuft = np.exp(-(((ax - 0.103) / 0.012) ** 2 + ((y - 0.236) / 0.026) ** 2 + ((z - 0.392) / 0.018) ** 2))
     col = mix(col, TUFT, np.clip(tuft * 1.3, 0, 1))
-    # the pale rump patch round the tail, wider at the bottom like a kidney
-    rx = 0.06 + 0.025 * ss(0.72, 0.55, y)
-    rump = ss(0.43, 0.5, z) * ss(rx + 0.012, rx - 0.012, ax) * ss(0.5, 0.56, y) * ss(0.79, 0.73, y)
-    col = mix(col, RUMP, rump)
-    # neck: a pale patch high on the throat and a faint one lower down
+    # the white mirror on the rump, like a kidney round the tail
+    rx = 0.062 + 0.022 * ss(0.72, 0.58, y)
+    mirror = ss(0.375, 0.425, z) * ss(rx + 0.012, rx - 0.012, ax) * ss(0.535, 0.585, y) * ss(0.785, 0.735, y)
+    col = mix(col, RUMP, mirror)
+    # the neck: a pale bib under the jaw, a faint one lower down
     hx, hv, hu = head_coords(p)
-    neck = ss(-0.34, -0.4, z) * ss(0.6, 0.66, y)
-    throat_hi = np.exp(-((hx / 0.04) ** 2 + ((hv + 0.075) / 0.03) ** 2 + ((hu + 0.01) / 0.05) ** 2))
-    col = mix(col, BELLY * 1.05, np.clip(throat_hi * 1.2, 0, 1) * 0.85)
-    col = mix(col, BELLY, ss(0.03, 0.0, ax) * ss(-0.43, -0.5, z) * ss(0.7, 0.62, y) * neck * 0.55)
+    neck = ss(-0.34, -0.40, z) * ss(0.62, 0.68, y)
+    bib = np.exp(-((hx / 0.034) ** 2 + ((hv + 0.075) / 0.030) ** 2 + ((hu + 0.004) / 0.050) ** 2))
+    col = mix(col, BELLY * 1.03, np.clip(bib * 1.3, 0, 1) * 0.9 * neck)
+    col = mix(col, BELLY * 0.95, ss(0.032, 0.0, ax) * ss(-0.45, -0.51, z) * ss(0.80, 0.72, y) * neck * 0.45)
 
-    # the head (every marking below is kept to the head: the legs are in the same frame too)
-    in_head = ss(-0.035, 0.0, hu) * ss(0.12, 0.08, np.linalg.norm(p - hp(0, 0, 0.08), axis=1))
-    face = mix(FACE[None, :] * (0.94 + 0.12 * fbm(p * 55.0))[:, None], BROW, ss(0.02, 0.05, hv) * ss(0.13, 0.05, hu))
-    col = mix(col, face, in_head)
-    # the darker bridge of the nose
-    col = mix(col, BROW * 1.1, ss(-0.012, 0.004, hv) * ss(0.075, 0.1, hu) * ss(0.172, 0.16, hu) * ss(0.026, 0.012, np.abs(hx)) * 0.6 * in_head)
-    alpha = np.ones(n)
-    # a thin dark rim round each eye
-    ed = np.sqrt(((np.abs(hx) - EYE[0] - 0.009) / 0.016) ** 2 + ((hv - EYE[1]) / 0.0135) ** 2 + ((hu - EYE[2]) / 0.02) ** 2)
-    col = mix(col, DARK * 1.6, ss(1.05, 0.88, ed) * in_head)
-    # the black nose and the black band down to the lip; white spots on the upper lip behind
-    # it; a white chin
-    # (only where the muzzle faces forward: a pad on the front, not a ball)
-    nose = ss(0.162, 0.169, hu) * ss(0.2, 0.5, nrm @ HF) * ss(-0.036, -0.03, hv) * ss(0.021, 0.016, np.abs(hx)) * in_head
-    col = mix(col, DARK, nose)
-    alpha = np.where(nose > 0.5, 0.0, alpha)
-    # (a strip under the nostrils, round the upper lip: the muzzle above it stays brown)
-    band = ss(0.146, 0.156, hu) * ss(-0.043, -0.037, hv) * ss(-0.024, -0.031, hv) * in_head
-    col = mix(col, DARK * 1.4, band * (1 - nose))
-    lip = np.exp(-(((np.abs(hx) - 0.016) / 0.006) ** 2 + ((hv + 0.022) / 0.006) ** 2 + ((hu - 0.145) / 0.008) ** 2))
-    col = mix(col, WHITE * 0.94, np.clip(lip * 1.4, 0, 1) * 0.8 * in_head)
-    chin = ss(-0.036, -0.044, hv) * ss(0.1, 0.125, hu) * in_head
+    # the head (what follows is kept to it: the legs lie in the same frame, further off)
+    near = np.linalg.norm(p - hp(0, 0, 0.07), axis=1)
+    head = ss(-0.040, 0.004, hu) * ss(0.155, 0.125, near)
+    ahx = np.abs(hx)
+    face = np.tile(FACE, (n, 1))
+    face = mix(face, BROW, ss(0.018, 0.045, hv) * ss(0.105, 0.045, hu) * ss(0.036, 0.022, ahx))              # the dark crown
+    face = mix(face, BROW * 1.15, ss(-0.006, 0.006, hv) * ss(0.070, 0.095, hu) * ss(0.024, 0.010, ahx) * 0.75)  # down the nose
+    face = mix(face, LOW * 1.12, ss(-0.010, -0.026, hv) * ss(0.115, 0.085, hu) * 0.8)                       # pale cheeks and jaw
+    col = mix(col, face, head)
+    # round the eye: pale fur above and below, a dark rim
+    ed = np.sqrt(((ahx - EYE[0] - 0.003) / 0.022) ** 2 + ((hv - EYE[1]) / 0.0205) ** 2 + ((hu - EYE[2]) / 0.0262) ** 2)
+    col = mix(col, np.array([0.665, 0.520, 0.385]), ss(1.45, 1.12, ed) * head * 0.75)
+    lids = ss(0.97, 0.82, ed) * head
+    col = mix(col, DARK * 1.5, lids)
+    gland = np.exp(-(((ahx - EYE[0] - 0.001) / 0.008) ** 2 + ((hv + 0.003) / 0.0045) ** 2 + ((hu - EYE[2] - 0.030) / 0.010) ** 2))
+    col = mix(col, DARK * 2.2, np.clip(gland * 1.2, 0, 1) * head * 0.8)
+    # the black nose and the band from it down to the lip, a white spot on each side behind it, a white chin
+    nose = ss(0.1570, 0.1615, hu) * ss(-0.0290, -0.0245, hv) * ss(0.0200, 0.0160, ahx) * head
+    band = ss(0.1420, 0.1500, hu) * ss(-0.0370, -0.0330, hv) * ss(-0.0060, -0.0130, hv + (0.158 - hu) * 0.5) * head * 0.9
+    col = mix(col, DARK * 1.5, band)
+    spot = np.exp(-(((ahx - 0.018) / 0.0085) ** 2 + ((hv + 0.0215) / 0.0095) ** 2 + ((hu - 0.1350) / 0.0095) ** 2))
+    col = mix(col, WHITE * 0.96, np.clip(spot * 1.7, 0, 1) * 0.92 * head)
+    chin = ss(-0.0345, -0.0400, hv) * ss(0.095, 0.118, hu) * head
     col = mix(col, WHITE, chin)
-    # hair flow: back along the body, down the legs
-    flow = ss(0.46, 0.4, y)
-    return col, alpha, flow
+    col = mix(col, DARK, nose)
+    lipz = np.interp(hu, [0.112, 0.168], [-0.0330, -0.0322])
+    col = mix(col, DARK * 1.4, ss(0.0022, 0.0008, np.abs(hv - lipz)) * ss(0.108, 0.116, hu) * ss(0.172, 0.160, hu) * head)
+    col = col * (0.90 + 0.20 * soft)[:, None]
+
+    # the hair: thick on the neck and round the mirror, short on the face, shorter still down the legs
+    hair = np.full(n, 0.74)
+    hair = hair + 0.20 * neck + 0.24 * mirror + 0.20 * np.clip(bib, 0, 1)
+    hair = hair * (1 - leg * 0.52)
+    hair = hair * (1 - ss(0.32, 0.24, y) * 0.45) * (1 - ss(0.060, 0.030, y) * 0.5)
+    fh = 0.34 - 0.20 * ss(0.03, 0.14, hu) + 0.26 * ss(-0.010, -0.030, hv) * ss(0.09, 0.03, hu)
+    hair = hair * (1 - head) + fh * head
+    hair = hair * (1 - lids) * (1 - nose) * (1 - band * 0.6)
+    d = np.stack([ax, y, z], 1) - eye_at(1.0)
+    inside = ss(EYE_R * HEAD_K * 1.10, EYE_R * HEAD_K * 0.99, np.linalg.norm(d, axis=1))
+    alpha = 1.0 - np.maximum(inside * 0.7, nose)
+    return col, alpha, hair
 
 
-# --- mesh helpers -------------------------------------------------------------------------------
-
-def make_obj(name, verts_game, faces):
-    me = bpy.data.meshes.new(name)
-    me.from_pydata([tuple(v) for v in to_bl(verts_game)], [], [tuple(f) for f in faces])
-    me.update()
-    ob = bpy.data.objects.new(name, me)
-    bpy.context.scene.collection.objects.link(ob)
-    return ob
-
-
-def clean(ob):
-    """The poles of the spheres repeat a point: weld them, drop the empty faces, face out.
-    (Colours, UVs and vertex groups are on the mesh already and come along.)"""
-    bm = bmesh.new()
-    bm.from_mesh(ob.data)
-    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6)
-    bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=1e-7)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    bm.to_mesh(ob.data)
-    bm.free()
-    ob.data.polygons.foreach_set("use_smooth", np.ones(len(ob.data.polygons), bool))
-
-
-def set_attrs(ob, col_srgb, alpha, flow):
-    """Linear vertex colours, rest-position UVs and the hair-flow flag (per vertex)."""
-    me = ob.data
-    pg = from_bl(np.array([v.co for v in me.vertices]))
-    lin = srgb(np.clip(col_srgb, 0.0, 1.0))
-    rgba = np.concatenate([lin, np.asarray(alpha, float)[:, None]], axis=1)
-    ca = me.color_attributes.get("Col") or me.color_attributes.new("Col", "FLOAT_COLOR", "POINT")
-    ca.data.foreach_set("color", rgba.astype(np.float32).ravel())
-    me.color_attributes.active_color = ca
-    me.color_attributes.render_color_index = me.color_attributes.active_color_index
-    li = np.zeros(len(me.loops), np.int32)
-    me.loops.foreach_get("vertex_index", li)
-    for name, uv in (("UVMap", np.stack([pg[:, 0], 1.0 - pg[:, 1]], 1)), ("UV2", np.stack([pg[:, 2], 1.0 - np.asarray(flow, float)], 1))):
-        layer = me.uv_layers.get(name) or me.uv_layers.new(name=name)
-        layer.data.foreach_set("uv", uv[li].astype(np.float32).ravel())
-
-
-def grid_faces(nu, nv, offset=0, flip=False, wrap=False):
-    f = []
-    cols = nv if wrap else nv - 1
-    for i in range(nu - 1):
-        for j in range(cols):
-            a = offset + i * nv + j
-            b = offset + i * nv + (j + 1) % nv
-            c = offset + (i + 1) * nv + (j + 1) % nv
-            d = offset + (i + 1) * nv + j
-            f.append((a, d, c, b) if flip else (a, b, c, d))
-    return f
-
-
-# --- the body -----------------------------------------------------------------------------------
-
-DEC_RATIO = float(args[2]) if len(args) > 2 else 0.23
-DEC_FACTOR = float(args[3]) if len(args) > 3 else 0.2
-
+# --- the body ---------------------------------------------------------------------------------------------
 
 def build_body():
-    v = D["verts"].astype(np.float64)
-    fc = D["faces"].astype(np.int64)
-    # wind the triangles so the normals face out (a positive signed volume)
-    a, b, c = v[fc[:, 0]], v[fc[:, 1]], v[fc[:, 2]]
-    if np.sum(np.einsum("ij,ij->i", a, np.cross(b, c))) < 0:
-        fc = fc[:, ::-1]
-    ob = make_obj("deer_body", v, fc)
-    print("body mesh fixed:", ob.data.validate(verbose=False))
-    bpy.context.view_layer.objects.active = ob
-    for o in bpy.context.selected_objects:
-        o.select_set(False)
-    ob.select_set(True)
-    # thin the mesh out: everywhere first, then the body much more than the head
-    m = ob.modifiers.new("dec0", "DECIMATE")
-    m.ratio = 0.33
-    m.use_symmetry = True
-    m.symmetry_axis = "X"
-    bpy.ops.object.modifier_apply(modifier="dec0")
-    hv = ob.vertex_groups.new(name="keep")
-    pg = from_bl(np.array([x.co for x in ob.data.vertices]))
-    near = np.linalg.norm(pg - hp(0, 0, 0.08), axis=1) < 0.14
-    hv.add([int(i) for i in np.nonzero(~near)[0]], 1.0, "REPLACE")
-    m = ob.modifiers.new("dec", "DECIMATE")
-    m.ratio = DEC_RATIO
-    m.vertex_group = "keep"
-    m.vertex_group_factor = DEC_FACTOR
-    m.use_symmetry = True
-    m.symmetry_axis = "X"
-    bpy.ops.object.modifier_apply(modifier="dec")
-    if ob.vertex_groups.get("keep"):
-        ob.vertex_groups.remove(ob.vertex_groups["keep"])
-    me = ob.data
-    pg = from_bl(np.array([x.co for x in me.vertices]))
-    print("body tris", sum(len(p.vertices) - 2 for p in me.polygons), "verts", len(me.vertices),
-          "head verts", int(np.sum(np.linalg.norm(pg - hp(0, 0, 0.08), axis=1) < 0.14)))
-    nrm = from_bl(np.array([x.normal for x in me.vertices]))
-    col, alpha, flow = coat_colour(pg, nrm)
-    set_attrs(ob, col, alpha, flow)
-    me.polygons.foreach_set("use_smooth", np.ones(len(me.polygons), bool))
+    ob = kit.make_obj("deer_body", D["verts"].astype(np.float64), D["faces"].astype(np.int64))
+    ob.data.validate()
+
+    def coarse(p):
+        q = np.stack([np.abs(p[:, 0]), p[:, 1], p[:, 2]], 1)
+        near = np.linalg.norm(p - hp(0, 0, 0.075), axis=1)
+        k = np.where(near < 0.150, 0.22, 1.0)
+        k = np.where((np.linalg.norm(q - eye_at(1.0), axis=1) < 0.031) | (np.linalg.norm(p - hp(0, -0.020, 0.155), axis=1) < 0.036), 0.06, k)
+        return np.where(p[:, 1] < 0.45, np.minimum(k, 0.50), k)
+    kit.thin(ob, 0.26, coarse, 0.9, first=0.12)
+    kit.mend(ob)
+    p, n = kit.points(ob)
+    kit.set_attrs(ob, *coat_paint(p, n))
     return ob
 
 
-# --- ears ---------------------------------------------------------------------------------------
-
-EAR_LEN = 0.118
-EAR_W = 0.032
-
-
-def ear_basis(sx):
-    axis = np.array([sx * 0.7, 0.72, 0.24])
-    axis /= np.linalg.norm(axis)
-    opening = np.array([sx * 0.5, 0.08, -0.86])
-    opening -= axis * (opening @ axis)
-    opening /= np.linalg.norm(opening)
-    zz = -opening
-    xx = np.cross(axis, zz)
-    return np.stack([xx, axis, zz], axis=1), axis
-
-
-def ear_base(sx):
-    return hp(sx * 0.03, 0.04, 0.0)
-
+# --- ears -------------------------------------------------------------------------------------------------
 
 def build_ear(sx):
-    nu, nv = 16, 13
+    nu, nv = 20, 15
     R, axis = ear_basis(sx)
-    base = ear_base(sx) - axis * 0.008
-    pts = []
-    cols = []
-    flows = []
-    for side in (0, 1):                 # 0: the hollow (inside), 1: the back
+    base = ear_base(sx) - axis * 0.012
+    pts, cols, hair = [], [], []
+    for side in (0, 1):                 # 0: the hollow, 1: the back
         for i in range(nu):
             u = i / (nu - 1)
-            w = EAR_W * math.sin(math.pi * min(1.0, u * 0.86 + 0.1)) ** 0.62
-            w *= 1.0 - 0.25 * u ** 5
+            w = EAR_W * math.sin(math.pi * min(1.0, u * 0.83 + 0.115)) ** 0.66
+            w *= 1.0 - 0.30 * u ** 5
             for j in range(nv):
                 vv = j / (nv - 1) * 2.0 - 1.0
-                cup = (1.0 - vv * vv) * w * 0.62 * (0.35 + 0.65 * math.sin(math.pi * min(1.0, u * 1.15)))
-                th = (0.0032 + 0.0025 * (1.0 - u)) * (1.0 - 0.5 * vv * vv)
-                lp = np.array([vv * w, u * EAR_LEN, cup + (th if side else 0.0)])
+                cup = (1.0 - vv * vv) * w * 0.64 * (0.35 + 0.65 * math.sin(math.pi * min(1.0, u * 1.12)))
+                th = (0.0034 + 0.0030 * (1.0 - u)) * (1.0 - 0.5 * vv * vv)
+                # the edges roll in a little low down, the tip leans back
+                lp = np.array([vv * w * (1 - 0.12 * (1 - u) * vv * vv), u * EAR_LEN, cup + (th if side else 0.0) + 0.010 * u * u])
                 pts.append(base + R @ lp)
-                rim = ss(0.72, 0.96, abs(vv)) * ss(0.4, 0.75, u) + ss(0.86, 0.98, u)
+                rim = float(ss(0.74, 0.97, abs(vv)) * ss(0.35, 0.7, u) + ss(0.86, 0.985, u))
                 if side == 0:
-                    # a dusky hollow, pinker low down, with pale hair along the edges
-                    c = np.array([0.42, 0.36, 0.32])
-                    c = mix(c[None], np.array([[0.52, 0.4, 0.37]]), ss(0.45, 0.1, u) * ss(0.6, 0.1, abs(vv)) * 0.6)[0]
-                    c = mix(c[None], np.array([[0.74, 0.7, 0.64]]), ss(0.62, 0.92, abs(vv)) * ss(0.05, 0.25, u) * 0.8)[0]
-                    c = mix(c[None], DARK[None], min(1.0, rim) * 0.85)[0]
+                    c = np.array([0.46, 0.385, 0.335])
+                    c = mix(c[None], np.array([[0.56, 0.44, 0.40]]), ss(0.45, 0.1, u) * ss(0.6, 0.1, abs(vv)) * 0.6)[0]
+                    pale = float(ss(0.40, 0.80, abs(vv)) * ss(0.02, 0.18, u))
+                    c = mix(c[None], np.array([[0.83, 0.79, 0.72]]), pale * 0.9)[0]
+                    c = mix(c[None], DARK[None] * 1.3, min(1.0, rim) * 0.8)[0]
+                    hair.append(-(0.16 + 0.62 * pale * (1 - 0.5 * u)) * (1 - 0.7 * min(1.0, rim)))
                 else:
-                    c = np.array([0.47, 0.37, 0.285]) * (0.95 + 0.1 * math.sin(u * 23 + vv * 5))
-                    c = mix(c[None], DARK[None], min(1.0, rim))[0]
+                    c = FACE * (0.95 + 0.1 * math.sin(u * 23 + vv * 5))
+                    c = mix(c[None], DARK[None] * 1.4, min(1.0, rim) * 0.9)[0]
+                    hair.append(-0.24)
                 cols.append(c)
-                flows.append(2.0)
     pts = np.array(pts)
     n = nu * nv
     faces = grid_faces(nu, nv, 0, flip=False) + grid_faces(nu, nv, n, flip=True)
-    # close the edges: the two long sides and the tip
     for i in range(nu - 1):
         for j in (0, nv - 1):
             a, b = i * nv + j, (i + 1) * nv + j
@@ -334,167 +185,117 @@ def build_ear(sx):
     for j in range(nv - 1):
         a, b = (nu - 1) * nv + j, (nu - 1) * nv + j + 1
         faces.append((a, b, b + n, a + n))
-    ob = make_obj("ear", pts, faces)
-    set_attrs(ob, np.array(cols), np.ones(len(pts)), np.array(flows))
-    vg = ob.vertex_groups.new(name="ear." + ("R" if sx > 0 else "L"))
-    vg.add(list(range(len(pts))), 1.0, "REPLACE")
-    clean(ob)
+    ob = kit.make_obj("ear", pts, faces)
+    kit.set_attrs(ob, np.array(cols), np.ones(len(pts)), np.array(hair))
+    kit.follow(ob, "ear." + ("R" if sx > 0 else "L"))
+    kit.clean(ob)
     return ob
 
 
-# --- hooves -------------------------------------------------------------------------------------
+# --- hooves -----------------------------------------------------------------------------------------------
 
 def build_hoof(cx, cz, bone):
-    """Two pointed black toes side by side, the sole flat on the ground."""
-    pts = []
-    faces = []
-    nlat, nlon = 10, 16
-    for dx in (-0.0088, 0.0088):
+    """Two pointed toes side by side: steep in front, low at the heel, flat underneath."""
+    pts, faces, cols = [], [], []
+    seg = 20
+    levels = [(0.0, 0.96), (0.003, 1.0), (0.014, 0.93), (0.026, 0.84), (0.036, 0.76), (0.042, 0.60), (0.044, 0.20)]
+    for sx in (-1.0, 1.0):
         off = len(pts)
-        a, b, c = 0.0084, 0.021, 0.0255
-        for i in range(nlat + 1):
-            ph = math.pi * i / nlat
-            for j in range(nlon):
-                th = 2 * math.pi * j / nlon
-                x = math.sin(ph) * math.cos(th) * a
-                y = math.cos(ph) * b
-                z = math.sin(ph) * math.sin(th) * c
-                fwd = max(0.0, -z / c)
-                x *= 1.0 - 0.55 * fwd ** 1.6
-                # the inner face of each toe is flat against the other one
-                if x * dx < 0:
-                    x *= 0.55
-                y = max(y, -b * 0.15)
-                y *= 1.0 - 0.45 * fwd
-                y += b * 0.15
-                pts.append([cx + dx + x, y, cz + z - 0.004 * fwd])
-        for i in range(nlat):
-            for j in range(nlon):
-                p0 = off + i * nlon + j
-                p1 = off + i * nlon + (j + 1) % nlon
-                p2 = off + (i + 1) * nlon + (j + 1) % nlon
-                p3 = off + (i + 1) * nlon + j
-                faces.append((p0, p1, p2, p3))
+        for h, k in levels:
+            for j in range(seg):
+                a = 2 * math.pi * j / seg
+                fwd, side = math.cos(a), math.sin(a)
+                # the outline from below: a drop, pointed in front, flat towards the other toe
+                z = -fwd * (0.0275 if fwd > 0 else 0.0215) * k
+                w = 0.0098 * k * (1 - 0.62 * max(0.0, fwd) ** 2.2)
+                x = side * w
+                if x * sx < 0:
+                    x *= 0.42
+                # the front wall leans back as it goes up, the top slopes down to the heel
+                y = h * (1.0 - 0.22 * max(0.0, -fwd))
+                pts.append([cx + sx * 0.0092 + x + sx * 0.0016 * max(0.0, fwd), y, cz + z + h * 0.42])
+                ring = 0.85 + 0.25 * math.sin(h * 900.0)
+                cols.append(np.array([0.110, 0.092, 0.080]) * ring * (0.8 + 0.5 * h / 0.044))
+        n = len(levels)
+        for i in range(n - 1):
+            for j in range(seg):
+                a, b = off + i * seg + j, off + i * seg + (j + 1) % seg
+                faces.append((a, b, b + seg, a + seg))
+        faces.append(tuple(off + j for j in range(seg))[::-1])
+        faces.append(tuple(off + (n - 1) * seg + j for j in range(seg)))
     pts = np.array(pts)
-    ob = make_obj("hoof", pts, faces)
-    col = np.tile(np.array([0.085, 0.072, 0.064]), (len(pts), 1))
-    col *= (0.85 + 0.3 * ss(0.0, 0.03, pts[:, 1]))[:, None]
-    set_attrs(ob, col, np.full(len(pts), 0.45), np.ones(len(pts)))
-    vg = ob.vertex_groups.new(name=bone)
-    vg.add(list(range(len(pts))), 1.0, "REPLACE")
-    clean(ob)
+    ob = kit.make_obj("hoof", pts, faces)
+    kit.set_attrs(ob, np.array(cols), np.full(len(pts), 0.55), np.zeros(len(pts)))
+    kit.follow(ob, bone)
+    kit.clean(ob)
     return ob
 
 
-# --- eyes ---------------------------------------------------------------------------------------
-
-EYE_R = 0.015
-
+# --- eyes, lashes, whiskers ----------------------------------------------------------------------------------
 
 def build_eyes():
-    pts = []
-    faces = []
-    nlat, nlon = 12, 20
+    B = head_basis()
+    P, F, C = [], [], []
+    nlat, nlon = 16, 26
+    r = EYE_R * HEAD_K
     for sx in (-1.0, 1.0):
-        c = hp(sx * EYE[0], EYE[1], EYE[2])
-        off = len(pts)
+        gaze = B @ unit((sx * 0.90, 0.06, 0.42))
+        up = unit(np.array([0, 1.0, 0]) - gaze * gaze[1])
+        side = np.cross(gaze, up)
+        d = []
         for i in range(nlat + 1):
             ph = math.pi * i / nlat
             for j in range(nlon):
                 th = 2 * math.pi * j / nlon
-                d = np.array([math.sin(ph) * math.cos(th) * 0.86, math.cos(ph) * 0.92, math.sin(ph) * math.sin(th)])
-                pts.append(c + d * EYE_R)
-        for i in range(nlat):
-            for j in range(nlon):
-                p0 = off + i * nlon + j
-                p1 = off + i * nlon + (j + 1) % nlon
-                p2 = off + (i + 1) * nlon + (j + 1) % nlon
-                p3 = off + (i + 1) * nlon + j
-                faces.append((p0, p1, p2, p3))
-    ob = make_obj("deer_eyes", np.array(pts), faces)
-    vg = ob.vertex_groups.new(name="head")
-    vg.add(list(range(len(pts))), 1.0, "REPLACE")
-    clean(ob)
+                d.append([sx * math.cos(ph), math.sin(ph) * math.cos(th), math.sin(ph) * math.sin(th)])
+        d = np.array(d) @ B.T
+        off = sum(len(q) for q in P)
+        P.append(eye_at(sx) + d * r)
+        F += [tuple(int(i) + off for i in q) for q in grid_faces(nlat + 1, nlon, 0, wrap=True)]
+        C.append(np.stack([d @ gaze, d @ up, d @ side], 1) * 0.5 + 0.5)
+    ob = kit.make_obj("deer_eyes", np.concatenate(P), F)
+    me = ob.data
+    ca = me.color_attributes.new("Col", "FLOAT_COLOR", "POINT")
+    ca.data.foreach_set("color", np.concatenate([np.concatenate(C), np.ones((len(me.vertices), 1))], 1).astype(np.float32).ravel())
+    me.color_attributes.active_color = ca
+    me.color_attributes.render_color_index = me.color_attributes.active_color_index
+    kit.follow(ob, "head")
+    kit.clean(ob)
     return ob
 
 
-# --- antlers ------------------------------------------------------------------------------------
-
-def smooth_path(P, R, steps=5):
-    P = np.asarray(P, float)
-    R = np.asarray(R, float)
-    out_p, out_r = [], []
-    n = len(P)
-    for i in range(n - 1):
-        p0 = P[max(i - 1, 0)]
-        p1, p2 = P[i], P[i + 1]
-        p3 = P[min(i + 2, n - 1)]
-        for s in range(steps):
-            t = s / steps
-            t2, t3 = t * t, t * t * t
-            p = 0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3)
-            out_p.append(p)
-            out_r.append(R[i] + (R[i + 1] - R[i]) * t)
-    out_p.append(P[-1])
-    out_r.append(R[-1])
-    return np.array(out_p), np.array(out_r)
-
-
-def tube(P, R, seg, pts, faces, cols, colf, rough=0.0):
-    P, R = smooth_path(P, R)
-    n = len(P)
-    off = len(pts)
-    up = np.array([0.31, 0.2, 0.93])
-    prev_side = None
-    for i in range(n):
-        t = P[min(i + 1, n - 1)] - P[max(i - 1, 0)]
-        t /= np.linalg.norm(t)
-        side = np.cross(t, up) if prev_side is None else prev_side - t * (prev_side @ t)
-        side /= np.linalg.norm(side)
-        prev_side = side
-        bi = np.cross(t, side)
-        for k in range(seg):
-            a = 2 * math.pi * k / seg
-            r = R[i] * (1.0 + rough * (rng.random() - 0.5))
-            pts.append(P[i] + (side * math.cos(a) + bi * math.sin(a)) * r)
-            cols.append(colf(i / (n - 1)))
-    for i in range(n - 1):
-        for k in range(seg):
-            a = off + i * seg + k
-            b = off + i * seg + (k + 1) % seg
-            faces.append((a, b, b + seg, a + seg))
-    # a point on the tip
-    tip = len(pts)
-    pts.append(P[-1] + (P[-1] - P[-2]) / max(1e-6, np.linalg.norm(P[-1] - P[-2])) * R[-1])
-    cols.append(colf(1.0))
-    last = off + (n - 1) * seg
-    for k in range(seg):
-        faces.append((last + k, last + (k + 1) % seg, tip))
-    # close the base
-    c0 = len(pts)
-    pts.append(P[0])
-    cols.append(colf(0.0))
-    for k in range(seg):
-        faces.append((off + (k + 1) % seg, off + k, c0))
+def build_lashes():
+    """Long lashes on the upper lid, and whiskers on the lip and chin."""
+    B = head_basis()
+    r = EYE_R * HEAD_K
+    pts, faces, cols = [], [], []
+    dark = lambda t: np.array([0.085, 0.065, 0.055]) * (1 + 0.5 * t)  # noqa: E731
+    for sx in (-1.0, 1.0):
+        c = eye_at(sx)
+        m = 30
+        for i in range(m):
+            t = (i + 0.5) / m * 2 - 1
+            a = 1.10 * t
+            # along the edge of the upper lid: the eyeball's own surface, some way above its middle
+            v, u = math.cos(a) * 0.70, math.sin(a) * 0.98
+            s = math.sqrt(max(0.05, 1.0 - v * v - u * u * 0.8))
+            root = c + B @ np.array([sx * s * 1.01, v, u]) * r
+            out = B @ unit((sx * 1.0, 0.10 + 0.12 * rng.random(), 0.22 + 0.55 * t + 0.16 * (rng.random() - 0.5)))
+            ln = 0.0118 * (1 - 0.40 * t * t) * (0.85 + 0.3 * rng.random())
+            kit.tube([root, root + out * ln * 0.55 - HU * 0.0004, root + out * ln + HU * 0.0030], [0.00075, 0.00056, 0.00016], 3, pts, faces, cols, dark)
+        for i in range(9):
+            root = hp(sx * (0.0155 + 0.002 * (i % 2)), -0.0245 - 0.0060 * (i % 3), 0.146 - 0.0062 * (i // 3))
+            out = B @ unit((sx * 0.8, -0.30 - 0.2 * rng.random(), 0.15 - 0.25 * (i // 3) + 0.2 * rng.random()))
+            ln = 0.020 + 0.014 * rng.random()
+            kit.tube([root, root + out * ln * 0.5, root + out * ln - [0, 0.003, 0]], [0.00040, 0.00030, 0.00008], 3, pts, faces, cols, dark)
+    ob = kit.make_obj("deer_lashes", np.array(pts), faces)
+    kit.set_attrs(ob, np.array(cols), np.full(len(pts), 0.9), np.zeros(len(pts)))
+    kit.follow(ob, "head")
+    kit.clean(ob)
+    return ob
 
 
-def knob(c, r, pts, faces, cols, col):
-    off = len(pts)
-    nlat, nlon = 4, 6
-    for i in range(nlat + 1):
-        ph = math.pi * i / nlat
-        for j in range(nlon):
-            th = 2 * math.pi * j / nlon
-            pts.append(c + np.array([math.sin(ph) * math.cos(th), math.cos(ph), math.sin(ph) * math.sin(th)]) * r)
-            cols.append(col)
-    for i in range(nlat):
-        for j in range(nlon):
-            p0 = off + i * nlon + j
-            p1 = off + i * nlon + (j + 1) % nlon
-            p2 = off + (i + 1) * nlon + (j + 1) % nlon
-            p3 = off + (i + 1) * nlon + j
-            faces.append((p0, p1, p2, p3))
-
+# --- antlers ------------------------------------------------------------------------------------------------
 
 def build_antlers():
     pts, faces, cols = [], [], []
@@ -519,218 +320,59 @@ def build_antlers():
             return cf
 
         beam = [at(0, 0, 0), at(0.008, 0.06, -0.004), at(0.014, 0.12, -0.01), at(0.012, 0.17, -0.006), at(0.006, 0.205, 0.006), at(0.002, 0.224, 0.014)]
-        tube(beam, [0.0125, 0.0102, 0.0084, 0.0062, 0.004, 0.0018], 10, pts, faces, cols, grad(1), rough=0.18)
+        kit.tube(beam, [0.0125, 0.0102, 0.0084, 0.0062, 0.004, 0.0018], 20, pts, faces, cols, grad(1), rough=0.07, ribs=7)
         front = [at(0.013, 0.106, -0.009), at(0.017, 0.126, 0.022), at(0.015, 0.142, 0.046)]
-        tube(front, [0.0058, 0.004, 0.0016], 8, pts, faces, cols, lambda t: mix(mid_c[None], tip_c[None], ss(0.35, 1.0, t))[0], rough=0.12)
+        kit.tube(front, [0.0058, 0.004, 0.0016], 8, pts, faces, cols, lambda t: mix(mid_c[None], tip_c[None], ss(0.35, 1.0, t))[0], rough=0.12)
         rear = [at(0.012, 0.163, -0.006), at(0.015, 0.178, -0.03), at(0.013, 0.188, -0.047)]
-        tube(rear, [0.0052, 0.0036, 0.0015], 8, pts, faces, cols, lambda t: mix(mid_c[None], tip_c[None], ss(0.35, 1.0, t))[0], rough=0.12)
-        # the coronet: a ring of knobs round the base; pearling up the lower beam
-        for k in range(11):
-            a = 2 * math.pi * k / 11
-            c = at(0.0, 0.008, 0.0) + (X * math.cos(a) + fwd * math.sin(a)) * 0.0125
-            knob(c, 0.0032 + 0.0008 * rng.random(), pts, faces, cols, base_c * 0.8)
-        for k in range(22):
-            h = rng.uniform(0.02, 0.11)
+        kit.tube(rear, [0.0052, 0.0036, 0.0015], 8, pts, faces, cols, lambda t: mix(mid_c[None], tip_c[None], ss(0.35, 1.0, t))[0], rough=0.12)
+        # the coronet: a ring of knobs round the base; small pearls up the lower beam
+        for k in range(17):
+            a = 2 * math.pi * k / 17
+            c = at(0.0, 0.007 + 0.003 * rng.random(), 0.0) + (X * math.cos(a) + fwd * math.sin(a)) * 0.0128
+            kit.knob(c, 0.0026 + 0.0018 * rng.random(), pts, faces, cols, base_c * (0.8 + 0.3 * rng.random()))
+        for k in range(75):
+            h = 0.012 + 0.125 * rng.random() ** 1.3
             a = rng.uniform(0, 2 * math.pi)
             s = 0.008 * h / 0.06
             r = 0.0125 - (0.0125 - 0.0084) * h / 0.12
-            c = at(s, h, -0.004 * h / 0.06) + (X * math.cos(a) + fwd * math.sin(a)) * r * 0.92
-            knob(c, rng.uniform(0.0018, 0.003), pts, faces, cols, base_c * 0.85)
+            c = at(s, h, -0.004 * h / 0.06) + (X * math.cos(a) + fwd * math.sin(a)) * r * 0.97
+            t = h / 0.24
+            kit.knob(c, rng.uniform(0.0010, 0.0024), pts, faces, cols, (base_c * (1 - t) + mid_c * t) * (0.95 + 0.35 * rng.random()))
     pts = np.array(pts)
-    ob = make_obj("deer_antlers", pts, faces)
-    set_attrs(ob, np.array(cols), np.ones(len(pts)), np.zeros(len(pts)))
-    vg = ob.vertex_groups.new(name="head")
-    vg.add(list(range(len(pts))), 1.0, "REPLACE")
-    clean(ob)
+    ob = kit.make_obj("deer_antlers", pts, faces)
+    kit.set_attrs(ob, np.array(cols), np.ones(len(pts)), np.zeros(len(pts)))
+    kit.follow(ob, "head")
+    kit.clean(ob)
     return ob
 
 
-# --- the rig ------------------------------------------------------------------------------------
-
-FX, HX = 0.078, 0.088
-
+# --- the rig ------------------------------------------------------------------------------------------------
 
 def bones():
     b = [
-        ("body", [0, 0.64, 0.3], [0, 0.64, -0.2], None),
-        ("neck1", [0, 0.63, -0.37], [0, 0.78, -0.495], "body"),
-        ("neck2", [0, 0.78, -0.495], list(HEAD_J), "neck1"),
-        ("head", list(HEAD_J), list(hp(0, -0.012, 0.19)), "neck2"),
-        ("tail", [0, 0.732, 0.52], [0, 0.69, 0.565], "body"),
+        ("body", [0, 0.66, 0.26], [0, 0.66, -0.18], None),
+        ("neck1", [0, 0.655, -0.330], [0, 0.805, -0.450], "body"),
+        ("neck2", [0, 0.805, -0.450], list(HEAD_J), "neck1"),
+        ("head", list(HEAD_J), list(hp(0, -0.012, 0.18)), "neck2"),
+        ("tail", [0, 0.730, 0.436], [0, 0.690, 0.478], "body"),
     ]
     for sx, s in ((1.0, "R"), (-1.0, "L")):
         _, axis = ear_basis(sx)
         b.append(("ear." + s, list(ear_base(sx)), list(ear_base(sx) + axis * EAR_LEN), "head"))
-        b.append(("fl_up." + s, [sx * FX, 0.54, -0.27], [sx * FX, 0.272, -0.259], "body"))
-        b.append(("fl_lo." + s, [sx * FX, 0.272, -0.259], [sx * FX, 0.012, -0.28], "fl_up." + s))
-        b.append(("hl_up." + s, [sx * HX, 0.6, 0.37], [sx * HX, 0.33, 0.455], "body"))
-        b.append(("hl_lo." + s, [sx * HX, 0.33, 0.455], [sx * HX, 0.012, 0.4], "hl_up." + s))
+        b.append(("fl_up." + s, [sx * FX, 0.555, -0.268], [sx * FX, 0.286, -0.262], "body"))
+        b.append(("fl_lo." + s, [sx * FX, 0.286, -0.262], [sx * FX, 0.012, -0.280], "fl_up." + s))
+        b.append(("hl_up." + s, [sx * HX, 0.610, 0.290], [sx * HX, 0.348, 0.402], "body"))
+        b.append(("hl_lo." + s, [sx * HX, 0.348, 0.402], [sx * HX, 0.012, 0.358], "hl_up." + s))
     return b
-
-
-def build_rig():
-    arm = bpy.data.armatures.new("deer_rig")
-    ob = bpy.data.objects.new("deer_rig", arm)
-    bpy.context.scene.collection.objects.link(ob)
-    bpy.context.view_layer.objects.active = ob
-    bpy.ops.object.mode_set(mode="EDIT")
-    made = {}
-    for name, h, t, parent in bones():
-        eb = arm.edit_bones.new(name)
-        eb.head = tuple(to_bl(np.array(h, float)))
-        eb.tail = tuple(to_bl(np.array(t, float)))
-        if parent:
-            eb.parent = made[parent]
-        made[name] = eb
-    bpy.ops.object.mode_set(mode="OBJECT")
-    return ob
-
-
-def select_only(*obs, active=None):
-    for o in bpy.context.view_layer.objects:
-        o.select_set(False)
-    for o in obs:
-        o.select_set(True)
-    bpy.context.view_layer.objects.active = active or obs[0]
-
-
-def bind(ob, rig):
-    ob.parent = rig
-    m = ob.modifiers.new("Armature", "ARMATURE")
-    m.object = rig
-
-
-def bake_ao(body, hide):
-    sc = bpy.context.scene
-    sc.render.engine = "CYCLES"
-    sc.cycles.samples = 96
-    sc.cycles.use_denoising = False
-    sc.render.bake.target = "VERTEX_COLORS"
-    me = body.data
-    mat = bpy.data.materials.new("bake")
-    mat.use_nodes = True
-    me.materials.append(mat)
-    ao = me.color_attributes.new("ao", "FLOAT_COLOR", "POINT")
-    me.color_attributes.active_color = ao
-    for o in hide:
-        o.hide_render = True
-    select_only(body)
-    bpy.ops.object.bake(type="AO")
-    for o in hide:
-        o.hide_render = False
-    a = np.zeros(len(me.vertices) * 4, np.float32)
-    ao.data.foreach_get("color", a)
-    a = a.reshape(-1, 4)[:, 0]
-    col = me.color_attributes["Col"]
-    c = np.zeros(len(me.vertices) * 4, np.float32)
-    col.data.foreach_get("color", c)
-    c = c.reshape(-1, 4)
-    k = 0.3 + 0.7 * np.clip(a, 0, 1) ** 1.15
-    c[:, :3] *= k[:, None]
-    col.data.foreach_set("color", c.ravel())
-    me.color_attributes.remove(ao)
-    me.color_attributes.active_color = me.color_attributes["Col"]
-    me.color_attributes.render_color_index = me.color_attributes.active_color_index
-    me.materials.clear()
-    print("ao: mean %.2f min %.2f" % (float(a.mean()), float(a.min())))
-
-
-def heat_weights(body, rig):
-    """Skin weights by bone heat. Blender's solver gives up on a model this small, so it runs on a
-    copy ten times the size, and the weights come back by vertex index."""
-    bb = body.copy()
-    bb.data = body.data.copy()
-    br = rig.copy()
-    br.data = rig.data.copy()
-    for o in (bb, br):
-        bpy.context.scene.collection.objects.link(o)
-        o.scale = (10.0, 10.0, 10.0)
-    select_only(bb, br, active=br)
-    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
-    select_only(bb, br, active=br)
-    bpy.ops.object.parent_set(type="ARMATURE_AUTO")
-    names = {g.index: g.name for g in bb.vertex_groups}
-    for g in bb.vertex_groups:
-        if body.vertex_groups.get(g.name) is None:
-            body.vertex_groups.new(name=g.name)
-    for v in bb.data.vertices:
-        for g in v.groups:
-            if g.weight > 0.0:
-                body.vertex_groups[names[g.group]].add([v.index], g.weight, "REPLACE")
-    for o in (bb, br):
-        d = o.data
-        bpy.data.objects.remove(o)
-        if isinstance(d, bpy.types.Mesh):
-            bpy.data.meshes.remove(d)
-        else:
-            bpy.data.armatures.remove(d)
-    bind(body, rig)
-
-
-def fill_weights(body):
-    """Heat weighting gives up on some points (it says so in the log): those would stay put while
-    the bones move. Each one follows the nearest bone instead."""
-    me = body.data
-    n = len(me.vertices)
-    co = np.zeros(n * 3)
-    me.vertices.foreach_get("co", co)
-    p = from_bl(co.reshape(-1, 3))
-    segs = [(name, np.array(h, float), np.array(t, float)) for name, h, t, _ in bones() if not name.startswith("ear")]
-    total = np.zeros(n)
-    for v in me.vertices:
-        total[v.index] = sum(g.weight for g in v.groups)
-    lost = np.nonzero(total < 0.05)[0]
-    for i in lost:
-        q = p[i]
-        best, bd = None, 1e9
-        for name, h, t in segs:
-            d = t - h
-            k = np.clip((q - h) @ d / (d @ d), 0.0, 1.0)
-            dist = np.linalg.norm(q - (h + d * k))
-            if dist < bd:
-                best, bd = name, dist
-        body.vertex_groups[best].add([int(i)], 1.0, "REPLACE")
-    print("weights filled in for", len(lost), "of", n, "verts")
-
-
-def smooth_weights(body, f, repeat):
-    """Each point's weights drift towards its neighbours' a few times, then add up to one."""
-    me = body.data
-    n = len(me.vertices)
-    ng = len(body.vertex_groups)
-    W = np.zeros((n, ng))
-    for v in me.vertices:
-        for g in v.groups:
-            W[v.index, g.group] = g.weight
-    e = np.zeros(len(me.edges) * 2, np.int64)
-    me.edges.foreach_get("vertices", e)
-    e = e.reshape(-1, 2)
-    deg = np.bincount(e.ravel(), minlength=n).astype(float)
-    deg[deg == 0] = 1.0
-    for _ in range(repeat):
-        acc = np.zeros_like(W)
-        np.add.at(acc, e[:, 0], W[e[:, 1]])
-        np.add.at(acc, e[:, 1], W[e[:, 0]])
-        W = (1.0 - f) * W + f * acc / deg[:, None]
-    W[W < 0.002] = 0.0
-    W /= np.maximum(W.sum(axis=1, keepdims=True), 1e-9)
-    for gi, g in enumerate(body.vertex_groups):
-        nz = np.nonzero(W[:, gi])[0]
-        g.remove([int(i) for i in range(n)])
-        for i in nz:
-            g.add([int(i)], float(W[i, gi]), "REPLACE")
 
 
 def stiffen_head(body):
     """The skull does not bend: from just behind the ears every point follows the head bone
     alone, as the eyes, the antlers and the bucket do; the neck blends into it."""
     me = body.data
-    n = len(me.vertices)
-    co = np.zeros(n * 3)
-    me.vertices.foreach_get("co", co)
-    p = from_bl(co.reshape(-1, 3))
+    p, _ = kit.points(body)
     _, _, hu = head_coords(p)
-    near = ss(0.17, 0.13, np.linalg.norm(p - hp(0, 0, 0.06), axis=1))
+    near = ss(0.195, 0.155, np.linalg.norm(p - hp(0, 0, 0.06), axis=1))
     t = ss(-0.08, -0.008, hu) * near
     head = body.vertex_groups["head"]
     hi = head.index
@@ -755,32 +397,38 @@ def stiffen_head(body):
 def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     body = build_body()
-    rig = build_rig()
-    # the skin follows the bones by heat (bone distance through the body)
-    heat_weights(body, rig)
-    fill_weights(body)
+    b = bones()
+    rig = kit.build_rig("deer_rig", b)
+    # the skin follows the bones by heat (bone distance through the body); the seams between bones are
+    # softened, so that the neck folds instead of creasing
+    kit.heat_weights(body, rig)
+    kit.fill_weights(body, b)
     stiffen_head(body)
-    # soften the seams between bones, so the neck folds instead of creasing
-    smooth_weights(body, 0.5, 4)
+    kit.smooth_weights(body, 0.5, 4)
     stiffen_head(body)
     parts = [build_ear(1.0), build_ear(-1.0)]
     for sx, s in ((1.0, "R"), (-1.0, "L")):
-        parts.append(build_hoof(sx * FX, -0.288, "fl_lo." + s))
-        parts.append(build_hoof(sx * (HX + 0.0), 0.392, "hl_lo." + s))
+        parts.append(build_hoof(sx * FX, HOOF_F, "fl_lo." + s))
+        parts.append(build_hoof(sx * HX, HOOF_H, "hl_lo." + s))
     select_only(body, *parts, active=body)
     bpy.ops.object.join()
-    print("joined mesh fixed:", body.data.validate(verbose=True))
-    eyes = build_eyes()
-    antlers = build_antlers()
-    bake_ao(body, [antlers])
-    for o in (eyes, antlers):
-        bind(o, rig)
-    select_only(rig, body, eyes, antlers, active=rig)
-    bpy.ops.export_scene.gltf(filepath=OUT, export_format="GLB", use_selection=True, export_colors=True,
-                              export_normals=True, export_texcoords=True, export_materials="PLACEHOLDER",
-                              export_animations=False, export_skins=True, export_yup=True, export_apply=False,
-                              export_def_bones=False)
-    print("exported", OUT, "body verts", len(body.data.vertices))
+    body.data.validate()
+    eyes, lashes, antlers = build_eyes(), build_lashes(), build_antlers()
+    kit.bake_ao(body, [antlers, lashes], 0.38)
+    for o in (eyes, lashes, antlers):
+        kit.bind(o, rig)
+    kit.export(OUT, rig, body, eyes, lashes, antlers)
+    ears = [(ear_base(s), ear_basis(s)[1]) for s in (1.0, -1.0)]
+
+    def comb(p, n):
+        d = lie(p)
+        for c, a in ears:            # along the ears, from the root to the tip
+            q = p - c
+            t = q @ a
+            k = (t > 0.006) & (np.linalg.norm(q - np.outer(t, a), axis=1) < 0.052) & (p[:, 1] > c[1])
+            d[k] = a
+        return d
+    kit.lay_hair(OUT, "deer_body", comb)
 
 
 main()

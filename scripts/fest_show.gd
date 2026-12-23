@@ -106,7 +106,7 @@ func _on_stage() -> void:
 	_music.stream = crowd.music.stream
 	_music.volume_db = -7.0
 	_music.play()
-	_golden(_at * (ValleyThings.PODIUM + Vector3(0, ValleyThings.CUSHION - 0.003, 0)), 0.35)
+	_golden(_at * (ValleyThings.PODIUM + Vector3(0, ValleyThings.CUSHION - 0.003, 0)), 0.35, -1.95)
 	world.things.stage_lights(true, 1.0)
 	_confetti()
 	# down the aisle towards the stage
@@ -114,11 +114,11 @@ func _on_stage() -> void:
 	# the snail on its cushion
 	_shot(6.6, Vector3(0.52, 1.70, 1.32), Vector3(0.30, 1.60, 1.08), Vector3(0.02, 1.47, 0.55), Vector3(0.0, 1.475, 0.55), 30, 26, 1.1)
 	# the bailiff in the front row
-	_shot(12.2, Vector3(0.22, 1.42, 2.55), Vector3(0.36, 1.38, 2.95), Vector3(0.95, 1.10, 4.35), Vector3(0.90, 1.12, 4.35), 38, 34, 9.0)
+	_shot(12.2, Vector3(0.16, 1.40, 2.40), Vector3(0.30, 1.36, 2.78), Vector3(0.95, 1.00, 4.35), Vector3(0.90, 1.00, 4.35), 40, 37, 9.0)
 	# the photograph
-	_shot(17.6, Vector3(0.10, 1.46, 4.35), Vector3(0.08, 1.45, 4.10), Vector3(0.10, 1.34, 0.3), Vector3(0.10, 1.34, 0.3), 44, 42)
+	_shot(17.6, Vector3(0.12, 2.06, 4.35), Vector3(0.10, 2.02, 4.10), Vector3(0.10, 1.22, 0.3), Vector3(0.10, 1.22, 0.3), 43, 41)
 	# rockets over the church
-	_shot(23.2, Vector3(5.6, 1.9, 13.5), Vector3(6.6, 3.4, 15.5), Vector3(-1.2, 5.2, -4.0), Vector3(-1.8, 7.0, -4.0), 62, 64)
+	_shot(23.2, Vector3(5.4, 4.3, 13.2), Vector3(6.4, 5.4, 15.2), Vector3(-1.0, 5.6, -4.0), Vector3(-1.6, 7.6, -4.0), 62, 64)
 	_do(0.0, func() -> void:
 		crowd.applaud(8.0)
 		crowd.cheer("nep_eljen", 3)
@@ -148,10 +148,11 @@ func _wave() -> void:
 		polgi.rig.play("wave", 0.2)
 
 ## The golden snail itself, out in the open for everybody to see.
-func _golden(at: Vector3, glow: float) -> void:
+## `yaw`: which way it crawls; the coil of its shell is on its right side.
+func _golden(at: Vector3, glow: float, yaw: float) -> void:
 	_snail = Snail.make_model(45.0, Snail.Species.GOLDEN, 5.2, true)
 	add_child(_snail)
-	_snail.global_transform = Transform3D(Basis(Vector3.UP, 1.95).scaled(Vector3.ONE * 0.045 * Snail.VIS_K), at)
+	_snail.global_transform = Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * 0.045 * Snail.VIS_K), at)
 	var body := _snail.get_node("Body") as GeometryInstance3D
 	body.set_instance_shader_parameter("retract", 0.0)
 	body.set_instance_shader_parameter("crawl", 0.7)
@@ -215,7 +216,7 @@ func _rocket(at: Vector3, kind: int) -> void:
 	m.set_shader_parameter("willow", 1.0 if kind == 3 else 0.0)
 	m.set_shader_parameter("wide", 7.5 if kind == 3 else r.randf_range(5.5, 7.0))
 	m.set_shader_parameter("from", Vector3(r.randf_range(-2.0, 2.0), -at.y, r.randf_range(-1.0, 1.0)))
-	m.set_shader_parameter("power", 1.7)
+	m.set_shader_parameter("power", 2.3)
 	n.material_override = m
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	n.custom_aabb = AABB(Vector3(-20, -40, -20), Vector3(40, 60, 40))
@@ -270,10 +271,10 @@ func _at_dezso() -> void:
 			(crowd.people[id] as Villager).visible = false
 	crowd.music.stop()
 	var c := _at * (Buyer.COUNTER + Vector3(0.28, 0.0, -0.10))
-	_golden(c, 0.18)
+	_golden(c, 0.18, 1.95)
 	_shot(0.0, Vector3(0.62, 1.42, -2.75), Vector3(0.40, 1.36, -2.35), Vector3(-0.30, 1.12, -0.7), Vector3(-0.28, 1.10, -0.7), 46, 40, 5.0)
 	# the village from above the road
-	_shot(6.6, _from_world(Vector3(-13.6, 5.4, -8.6)), _from_world(Vector3(-13.9, 6.0, -8.0)), _from_world(Vector3(-4.4, 3.4, -26.0)), _from_world(Vector3(-4.6, 3.6, -26.0)), 66, 64, 300.0)
+	_shot(6.6, _from_world(Vector3(-8.0, 5.0, -11.4)), _from_world(Vector3(-8.0, 6.0, -10.2)), _from_world(Vector3(-5.4, 3.2, -26.0)), _from_world(Vector3(-5.4, 3.6, -26.0)), 68, 66, 300.0)
 	# the mayor, alone
 	_shot(16.6, st * Vector3(-0.42, 1.62, 3.1), st * Vector3(-0.60, 1.60, 2.7), st * Vector3(-0.98, 1.52, 0.7), st * Vector3(-0.98, 1.54, 0.7), 40, 38)
 	_do(0.9, func() -> void:
@@ -296,6 +297,14 @@ func _at_dezso() -> void:
 		world.things.stage_lights(false)
 		Game.play("switch", -2.0, 0.7))
 	_do(14.6, func() -> void: Game.play("dog1", -13.0, 0.95))
+	_do(16.5, func() -> void:
+		# just enough of the moon on her to see her face
+		var l := OmniLight3D.new()
+		l.light_color = Color(0.55, 0.68, 1.0)
+		l.light_energy = 0.42
+		l.omni_range = 3.4
+		add_child(l)
+		l.global_position = world.things.stage * Vector3(-1.75, 2.35, 2.35))
 	_say(17.4, "polgi", "fest_sold_2")
 	_do(21.4, func() -> void: ui.film_dark(1.4))
 	_do(22.6, func() -> void:
