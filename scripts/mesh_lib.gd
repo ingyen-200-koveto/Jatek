@@ -60,6 +60,10 @@ static var _props := {}
 ## A mesh from tools/blender/props.py: tyre, rim, gas_bottle, gas_valve, pot, pot_soil, geranium.
 static func prop(part: String) -> Mesh:
 	if _props.is_empty():
+		var light := Konnyu.of(PROPS)
+		if light:
+			_props = light.meshes
+			return _props.get(part)
 		var scene: PackedScene = load(PROPS)
 		var root := scene.instantiate()
 		for n in root.find_children("*", "MeshInstance3D", true, false):

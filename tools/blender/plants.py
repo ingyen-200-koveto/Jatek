@@ -196,6 +196,100 @@ def seedling(g, at, kind=0, k=1.0, seed=1, sway=0.0):
 
 # ------------------------------------------------------------------ woodland
 
+def geranium(g, at, R=0.15, H=0.19, n=34, heads=6, seed=1, red=S(0.78, 0.06, 0.05), sway=0.2, sx=1.0, up=0.09):
+    """A geranium in flower: round scalloped leaves with their dark ring, each on its own stalk, heads of
+    five-petalled flowers above them, some still in bud. R how far it spreads (sx times that along x), H how high
+    the leaves stand, up how far the flowers stand over them."""
+    rnd = random.Random(seed)
+    at = np.asarray(at, float)
+
+    def moves(c, y):
+        return (*c[:3], 1.0 - sway * min(1.0, max(0.0, y / H)) ** 1.5)
+    woody, green = S(0.40, 0.33, 0.20), S(0.36, 0.47, 0.20)
+    tips = []
+    for i in range(5):
+        a = TAU * i / 5 + rnd.uniform(-0.4, 0.4)
+        q = at + (math.cos(a) * R * 0.34 * sx, H * rnd.uniform(0.42, 0.62), math.sin(a) * R * 0.34)
+        b = at + (math.cos(a) * R * 0.12 * sx, -0.01, math.sin(a) * R * 0.12)
+        stem(g, [b, (b + q) / 2 + (0, H * 0.07, 0), q], [0.0050, 0.0036], lambda k, j, p: moves(mix(woody, green, smooth(0.0, H * 0.5, p[1] - at[1])), p[1] - at[1]), 6, 6)
+        tips.append(q)
+    for i in range(n):
+        # from the middle of the plant outwards: on top they lie nearly flat, the lowest hang over the rim of the pot
+        k = (i + 0.5) / n
+        a = i * 2.39996 + rnd.uniform(-0.3, 0.3)
+        r = R * math.sqrt(k) * rnd.uniform(0.86, 1.06)
+        c = at + (math.cos(a) * r * sx, H * (1.0 - 0.86 * k ** 1.7) * rnd.uniform(0.86, 1.08), math.sin(a) * r)
+        out = np.array([math.cos(a), 0.0, math.sin(a)])
+        nrm = unit(out * (0.12 + 0.85 * k) + (rnd.uniform(-0.22, 0.22), 1.0 - 0.35 * k, rnd.uniform(-0.22, 0.22)))
+        s = rnd.uniform(0.026, 0.039) * (1.0 if k > 0.12 else 0.72)
+        root = min(tips, key=lambda t: np.linalg.norm(t - c))
+        u = unit(out - nrm * (out @ nrm))                  # points away from the stalk
+        v = np.cross(nrm, u)
+        stem(g, [root, (root + c) / 2 + (0, 0.012, 0), c - nrm * 0.002], 0.0015, moves(green, c[1] - at[1]), 4, 5)
+        col = mix(S(0.20, 0.37, 0.10), S(0.38, 0.52, 0.17), rnd.random() ** 1.4)
+        if k > 0.8 and rnd.random() < 0.16:
+            col = mix(col, S(0.66, 0.54, 0.16), 0.75)      # an old one going yellow
+        dark = mix(mul(col, 0.50), S(0.20, 0.15, 0.08), 0.30)
+        g.mat("level")
+        number(g)
+        m, lobes, ph = 16, 8, rnd.uniform(0, 6)
+        mid = g.vert(c - nrm * s * 0.10, moves(mul(col, 1.18), c[1] - at[1]))
+        rows = []
+        for q, h, cc in ((0.40, -0.03, mul(col, 1.06)), (0.60, 0.01, dark), (0.76, 0.05, mul(col, 0.94)), (1.0, 0.07, mul(col, 1.10))):
+            row = []
+            for j in range(m):
+                t = TAU * j / m
+                f = q * (1.0 - 0.62 * math.exp(-((t - math.pi) / 0.30) ** 2)) * (1.0 + (0.065 * q * q) * math.cos(t * lobes))
+                w = h + 0.10 * q * q * math.sin(2 * t + ph) + 0.035 * q * math.cos(t * lobes)
+                row.append(g.vert(c + (u * math.cos(t) + v * math.sin(t)) * s * f + nrm * s * w, moves(cc, c[1] - at[1])))
+            rows.append(row)
+        f0 = len(g.f)
+        plain = [(0.0, -2.0)] * 4
+        for j in range(m):
+            j2 = (j + 1) % m
+            g.face((mid, rows[0][j], rows[0][j2]), plain[:3])
+            for a_, b_ in zip(rows, rows[1:]):
+                g.face((a_[j], b_[j], b_[j2], a_[j2]), plain)
+        g.turn(f0, nrm)
+    for i in range(heads):
+        a = TAU * i / heads * 1.0 + rnd.uniform(-0.5, 0.5)
+        r = R * (0.25 + 0.5 * rnd.random())
+        top = at + (math.cos(a) * r * sx, H + up * rnd.uniform(0.55, 1.25), math.sin(a) * r)
+        root = min(tips, key=lambda t: np.linalg.norm((t - top) * (1, 0, 1)))
+        hh = top[1] - at[1]
+        stem(g, [root, (root + top) / 2 + (0, 0.02, 0), top], [0.0024, 0.0018], moves(green, hh), 5, 7)
+        young = i % 4 == 3
+        blob(g.mat("level"), top + (0, 0.004, 0), 0.0075, moves(green, hh), None, 6, 4, 0.0)
+        for i2 in range(len(g.f) - 24, len(g.f)):
+            g.uv[i2] = [(0.0, -2.0)] * len(g.f[i2])
+        for j in range(5 if young else 15):
+            y = 1.0 - (j + 0.5) / 15 * 1.25
+            t = j * 2.39996 + i
+            d = unit(np.array([math.cos(t) * math.sqrt(max(0.0, 1 - y * y)), y, math.sin(t) * math.sqrt(max(0.0, 1 - y * y))]))
+            c = top + d * (0.021 if not young else 0.014) + (0, 0.003, 0)
+            e1 = unit(np.cross(d, (0.31, 0.2, 0.93)))
+            e2 = np.cross(d, e1)
+            shade = mul(mix(red, S(0.98, 0.92, 0.90), 0.10 * rnd.random()), rnd.uniform(0.82, 1.12))
+            eye = mix(shade, S(0.99, 0.95, 0.90), 0.55)
+            f0 = len(g.f)
+            for p in range(5):
+                t2 = TAU * p / 5 + j
+                w = e1 * math.cos(t2) + e2 * math.sin(t2)
+                x = np.cross(d, w)
+                L = rnd.uniform(0.0098, 0.0118)
+                pts = [(c, eye), (c + w * L * 0.62 - x * L * 0.36 + d * L * 0.14, shade), (c + w * L + d * L * 0.05, mul(shade, 1.08)), (c + w * L * 0.62 + x * L * 0.36 + d * L * 0.14, shade)]
+                g.mat("level").face([g.vert(q, moves(cc, hh)) for q, cc in pts], [(0.0, -2.0)] * 4)
+            g.turn(f0, d)
+        for j in range(4 if young else 2):                 # buds, hanging till their turn comes
+            t = j * 2.1 + i * 1.3
+            q = top + (math.cos(t) * 0.014, -0.012 - 0.003 * j, math.sin(t) * 0.014)
+            stem(g, [top, (top + q) / 2 + (0, 0.006, 0), q], 0.0008, moves(green, hh), 3, 3)
+            f1 = len(g.f)
+            blob(g.mat("level"), q - (0, 0.004, 0), (0.0030, 0.0062, 0.0030), lambda p, q=q: moves(mix(green, red, smooth(q[1] - 0.003, q[1] - 0.008, p[1])), hh), None, 5, 4, 0.0)
+            for i2 in range(f1, len(g.f)):
+                g.uv[i2] = [(0.0, -2.0)] * len(g.f[i2])
+
+
 def fern(g, at, R=0.20, seed=1, n=9, col=S(0.26, 0.46, 0.13), rise=0.9, arc=TAU, a0=0.0, sway=0.0):
     rnd = random.Random(seed)
     at = np.asarray(at, float)

@@ -892,5 +892,6 @@
 "mester_poor_1": "Dafür darfst du nur gucken. Gucken ist aber umsonst.",
 "mester_poor_2": "Bringt noch ein paar Kilo Schnecken, ich lege es so lange zurück.",
 "mester_poor_3": "Der Letzte, der auf Pump gekauft hat, war euer Großvater. Ihr habt ja gesehen, was daraus wurde.",
-"shop_tip": "Alles hängt an der Schuppenwand. Geh hin, sieh es dir genau an und kaufe mit [{interact}]."
+"shop_tip": "Alles hängt an der Schuppenwand. Geh hin, sieh es dir genau an und kaufe mit [{interact}].",
+"auto_res": "Bei Rucklern verringern"
 }

@@ -25,11 +25,12 @@ static func build(root: Node3D, door: float) -> void:
 	leaf.rotation.y = door
 	root.add_child(leaf)
 	_add(leaf, "ajto", Gear.VAN)
-	_add(leaf, "ajto_ablak", Gear.VAN).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	Konnyu.no_shadow(_add(leaf, "ajto_ablak", Gear.VAN))
 	for s: float in [-1.0, 1.0]:
 		MeshLib.wheel(root, Vector3(0.2, 0.285, s * 0.95), s, 0.95)
 	# the vane swings to and fro in the wind
 	var vane := Gear.part("kakas", VANE, Gear.VAN)
+	Konnyu.no_shadow(vane)              # (its swinging would have the lamps under it draw theirs anew all the time)
 	vane.rotation.y = 0.7
 	vane.tree_entered.connect(func() -> void:
 		var t := vane.create_tween().set_loops()
@@ -40,7 +41,7 @@ static func build(root: Node3D, door: float) -> void:
 	var fern := MeshLib.mi(VegLib.fern(), VegLib.veined_mat("fern"), Vector3(0.655, 2.205, -0.905), Vector3.ZERO, false)
 	fern.scale = Vector3.ONE * 0.26
 	root.add_child(fern)
-	var flower := MeshLib.mi(MeshLib.prop("geranium"), MeshLib.vc(0.65), Vector3(0.985, 2.195, -0.905), Vector3(0, 1.0, 0), false)
+	var flower := MeshLib.mi(Gear.mesh_of("muskatli_a", Gear.YARD), Gear.mat("level", true), Vector3(0.985, 2.210, -0.905), Vector3(0, 1.0, 0), false)
 	flower.scale = Vector3.ONE * 0.5
 	root.add_child(flower)
 	for q in [fern, flower]:
@@ -64,9 +65,9 @@ static func build(root: Node3D, door: float) -> void:
 static func _add(parent: Node3D, n: String, glb: String) -> MeshInstance3D:
 	var m := Gear.part(n, Vector3.ZERO, glb)
 	if n in THIN:
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		Konnyu.no_shadow(m)
 	if n in SMALL:
-		m.visibility_range_end = 16.0
+		Konnyu.end_at(m, 16.0)
 	parent.add_child(m)
 	return m
 

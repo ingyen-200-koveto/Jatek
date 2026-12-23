@@ -100,14 +100,13 @@ func put(part: String, glb: String, xf: Transform3D, end := 0.0, shadow := true)
 	if end > 0.0:
 		far(m, end)
 	if not shadow:
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		Konnyu.no_shadow(m)
 	add_child(m)
 	return m
 
 func far(m: GeometryInstance3D, end: float) -> void:
 	end *= Game.view_k()
-	m.visibility_range_end = end
-	m.visibility_range_end_margin = end * 0.1
+	Konnyu.end_at(m, end, end * 0.1)
 	m.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 
 ## The same mesh many times over, cut up into squares of 24 m so that what is behind you costs nothing.
@@ -140,10 +139,7 @@ func many(mesh: Mesh, xfs: Array, end: float, shadow := false, mat: Material = n
 		add_child(mi)
 
 func shape_of(part: String, glb: String) -> Mesh:
-	var m := Gear.part(part, Vector3.ZERO, glb)
-	var mesh := m.mesh
-	m.free()
-	return mesh
+	return Gear.mesh_of(part, glb)
 
 ## Something to bump into; `grid`: snails and deer go round it too, and no grass grows inside it.
 func solid(xf: Transform3D, middle: Vector3, size: Vector3, turn := 0.0, grid := true) -> StaticBody3D:
@@ -496,8 +492,8 @@ func _street_lamps() -> void:
 		l.shadow_blur = 1.5
 		l.distance_fade_enabled = true
 		l.distance_fade_begin = 55.0
-		l.distance_fade_shadow = 20.0
-		l.distance_fade_length = 14.0
+		l.distance_fade_shadow = 12.0      # (and they fade from there on)
+		l.distance_fade_length = 10.0
 		add_child(l)
 		_lamps.append([bulb, l])
 	var st := _strips()

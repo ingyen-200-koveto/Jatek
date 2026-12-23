@@ -21,9 +21,9 @@ const WATER := 0.385
 static func _add(parent: Node3D, n: String, glb: String, at := Vector3.ZERO, yaw := 0.0, shadow := true, reach := 0.0) -> MeshInstance3D:
 	var m := Gear.part(n, at, glb)
 	m.rotation.y = yaw
-	m.visibility_range_end = reach
+	Konnyu.end_at(m, reach)
 	if not shadow:
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		Konnyu.no_shadow(m)
 	parent.add_child(m)
 	return m
 

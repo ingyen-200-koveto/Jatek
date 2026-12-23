@@ -72,6 +72,7 @@ var settings := {
 	"name": "", "look": {}, "last_ip": "127.0.0.1", "voice": "open", "voice_vol": 1.0,
 	# graphics ("quality" is a preset name, or "custom" once something is changed by hand)
 	"quality": "", "window": "windowed", "resolution": "", "vsync": true, "max_fps": 0, "bright": 1.0,
+	"auto_res": true, "by_hand": false,
 	"res_scale": 1.0, "aa": "msaa2", "shadows": 3, "ssao": true, "glow": true, "vfog": true, "grass": 1.0, "view": 1.0,
 	# controls
 	"keys": {}, "invert_y": false, "bob": true,
@@ -90,7 +91,7 @@ const QUALITY := ["low", "medium", "high", "ultra"]
 const PRESETS := {
 	"low": {"res_scale": 0.77, "aa": "fxaa", "shadows": 1, "ssao": false, "glow": true, "vfog": false, "grass": 0.5, "view": 0.6},
 	"medium": {"res_scale": 0.9, "aa": "fxaa", "shadows": 2, "ssao": true, "glow": true, "vfog": true, "grass": 0.75, "view": 0.8},
-	"high": {"res_scale": 1.0, "aa": "msaa2", "shadows": 3, "ssao": true, "glow": true, "vfog": true, "grass": 1.0, "view": 1.0},
+	"high": {"res_scale": 1.0, "aa": "msaa2", "shadows": 3, "ssao": true, "glow": true, "vfog": true, "grass": 0.85, "view": 1.0},
 	"ultra": {"res_scale": 1.0, "aa": "msaa4", "shadows": 4, "ssao": true, "glow": true, "vfog": true, "grass": 1.0, "view": 1.0},
 }
 const RESOLUTIONS := ["1280x720", "1366x768", "1600x900", "1920x1080", "2560x1440", "3840x2160"]
@@ -181,6 +182,7 @@ const TXT := {
 	"max_fps": ["Képkocka-korlát", "Frame rate limit"],
 	"fps_none": ["Nincs korlát", "Unlimited"],
 	"res_scale": ["Renderelési felbontás", "Render resolution"],
+	"auto_res": ["Kisebb felbontás, ha akadna", "Lower it when frames drop"],
 	"aa": ["Élsimítás", "Anti-aliasing"],
 	"off": ["Ki", "Off"],
 	"shadows": ["Árnyékok", "Shadows"],
@@ -1077,6 +1079,8 @@ func _ready() -> void:
 		var nrng := RandomNumberGenerator.new()
 		nrng.randomize()
 		settings.name = CharRig.fitting_name(settings.look, nrng)
+	pace = Pace.new()
+	add_child(pace)
 	apply_settings()
 
 func t(key: String) -> String:
@@ -2057,6 +2061,7 @@ func preset_or_custom(changed_key: String) -> void:
 ## Applies the graphics settings to the window and the renderer; the world and the players pick
 ## up the rest from graphics_changed (fog, SSAO, shadows of their own lights).
 var _shadow_q := -1
+var pace: Pace
 
 ## Set while a full-screen card (the studio card or the loading card) is up. Map builds call
 ## build_step() between their parts: the card moves on, and the window keeps answering the
@@ -2081,9 +2086,7 @@ func build_step(frac: float) -> void:
 func apply_graphics() -> void:
 	var headless := DisplayServer.get_name() == "headless"
 	var vp := get_tree().root
-	var rs := clampf(float(settings.res_scale), 0.5, 1.0)
-	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if rs < 0.99 else Viewport.SCALING_3D_MODE_BILINEAR
-	vp.scaling_3d_scale = rs
+	apply_scale()
 	vp.msaa_3d = Viewport.MSAA_DISABLED
 	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
 	vp.use_taa = false
@@ -2108,11 +2111,25 @@ func apply_graphics() -> void:
 	RenderingServer.positional_soft_shadow_filter_set_quality(soft)
 	var vf := 64 if q < 3 else (96 if q == 3 else 128)
 	RenderingServer.environment_set_volumetric_fog_volume_size(vf, vf)
-	vp.mesh_lod_threshold = lerpf(3.0, 1.0, clampf((float(settings.view) - 0.6) / 0.4, 0.0, 1.0))
+	_apply_lod()
+	if not vp.size_changed.is_connected(_apply_lod):
+		vp.size_changed.connect(_apply_lod)
 	Engine.max_fps = int(settings.max_fps)
 	if not headless:
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if settings.vsync else DisplayServer.VSYNC_DISABLED)
 	graphics_changed.emit()
+
+## When a model gives way to its simpler version (see Konnyu): at the same distance on every screen.
+func _apply_lod() -> void:
+	var vp := get_tree().root
+	vp.mesh_lod_threshold = lerpf(1.4, 0.7, clampf((float(settings.view) - 0.6) / 0.4, 0.0, 1.0)) * maxf(vp.size.x, 640.0) / 1600.0
+
+## How big the land is drawn before it is enlarged to the window: as chosen, or smaller if the card needs it.
+func apply_scale() -> void:
+	var rs := clampf(float(settings.res_scale) * (pace.k if pace else 1.0), 0.5, 1.0)
+	var vp := get_tree().root
+	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if rs < 0.99 else Viewport.SCALING_3D_MODE_BILINEAR
+	vp.scaling_3d_scale = rs
 
 ## How far the scattered plants and trees are drawn, and how thick the grass is, for map builds.
 func view_k() -> float:
@@ -2161,6 +2178,8 @@ func load_settings() -> void:
 		for k in settings.keys():
 			if d.has(k):
 				settings[k] = d[k]
+	if PRESETS.has(settings.quality):
+		set_preset(settings.quality)          # (what a preset means may have changed since)
 	if typeof(settings.look) != TYPE_DICTIONARY:
 		settings.look = {}
 	if typeof(settings.keys) != TYPE_DICTIONARY:

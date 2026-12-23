@@ -11,7 +11,7 @@ const PRINT := Vector2(0.205, 0.155)
 static func put(root: Node3D, jar: Vector3, old: Transform3D, new: Transform3D) -> Node3D:
 	root.add_child(Gear.part("befottes", jar, Gear.KIS))
 	var glass := Gear.part("befottes_uveg", jar, Gear.KIS)
-	glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	Konnyu.no_shadow(glass)
 	root.add_child(glass)
 	var pic := Gear.part("foto87", Vector3.ZERO, Gear.ROOM)
 	root.add_child(pic)

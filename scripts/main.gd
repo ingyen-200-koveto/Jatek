@@ -81,6 +81,7 @@ var _frames := 0
 var _real_t := 0.0
 var _loop_mode := -1
 var _loop_t := 0.0
+var _perf := PackedFloat32Array()          # test switch --perf
 var _view := "team"                     # which of the world's menu camera views is shown
 var _roam := false                      # lobby: walking about the base instead of the team panel
 var _roam_at: Array = []                # [where, facing, pitch] we stood when we opened the panel on foot
@@ -2391,6 +2392,11 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 				Net.to_peer(from, "sync", {"night": n, "snails": field.snapshot()})
 			elif host and mode == Mode.END:
 				Net.to_peer(from, "end", last_end)
+			elif host:
+				# at home they see what the team has: its money, its gear, its village
+				var d := Game.progress_state()
+				d["hush"] = true
+				Net.to_peer(from, "progress", d)
 		"left":
 			ui.notify("people", Game.t("left_n") % String(data))
 			var left_at := _picker_pos(from)
@@ -2674,7 +2680,8 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 				Game.apply_progress(data)
 			ui.fill_home()
 			ui.refresh_lobby()
-			Game.play("coin", -4.0)
+			if not data.has("hush"):
+				Game.play("coin", -4.0)
 		"did":
 			if typeof(data) == TYPE_ARRAY and data.size() > 2:
 				_did(String(data[0]), String(data[2]))
@@ -3427,7 +3434,14 @@ func _test_hooks() -> void:
 	if _args.has("blind"):
 		# test: no 3D is drawn until that frame, so a picture of a later moment comes quickly
 		get_tree().root.disable_3d = _frames < int(_args.blind)
-	if _args.has("perf") and _frames % 10 == 0 and _frames > 0:
+	if _args.has("perf"):
+		_perf.append(Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0)
+	if _args.has("perf") and _perf.size() == 120:
+		_perf.sort()
+		print("[perf] script and scene per frame: half of them %.2f ms, 9 of 10 %.2f, worst %.2f, %.2f | nodes %d" % [_perf[60], _perf[108], _perf[118], _perf[119],
+			int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))])
+		_perf.clear()
+	if _args.has("perf") and _frames % 10 == 0 and _frames > 0 and DisplayServer.get_name() != "headless":
 		# test: what the renderer draws in a frame, and how long frames take
 		print("[perf] frame %d  %.1f ms  primitives %d  draw calls %d  objects %d" % [_frames, get_process_delta_time() * 1000.0,
 			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),

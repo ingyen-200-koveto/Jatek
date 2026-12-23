@@ -105,7 +105,7 @@ func build() -> void:
 		had.layers = 1 | WALLS
 	for p in ["uvegek", "feszer_ablak"]:
 		var g := Gear.part(p, Vector3.ZERO, Gear.SHED)
-		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		Konnyu.no_shadow(g)
 		add_child(g)
 	_roof()
 	_boards()
@@ -159,6 +159,13 @@ func _boards() -> void:
 	l2.position.z = 0.0245
 	side.add_child(l2)
 
+## From the far end of the yard nobody can tell what throws which shadow in here.
+static func _from_afar(l: Light3D) -> void:
+	l.distance_fade_enabled = true
+	l.distance_fade_begin = 80.0
+	l.distance_fade_shadow = 11.0
+	l.distance_fade_length = 6.0
+
 func _lights() -> void:
 	# the enamelled lamp in the middle, with the only light that throws shadows
 	var at := Vector3(0.05, 2.165, 0.12)
@@ -176,6 +183,7 @@ func _lights() -> void:
 	bulb.omni_attenuation = 1.1
 	bulb.shadow_enabled = true
 	bulb.shadow_blur = 1.3
+	_from_afar(bulb)
 	bulb.light_volumetric_fog_energy = 0.6
 	add_child(bulb)
 	# what the boards throw back up under the roof
@@ -206,6 +214,7 @@ func _lights() -> void:
 	spot.spot_angle_attenuation = 0.7
 	spot.shadow_enabled = true
 	spot.shadow_blur = 1.4
+	_from_afar(spot)
 	# a string of little lights along the front beam
 	var bead := MeshLib.std(Color(1, 0.85, 0.6), 0.3, 0.0, Color(1.0, 0.72, 0.38), 5.0)
 	var black := MeshLib.std(Color(0.05, 0.05, 0.05), 0.6)

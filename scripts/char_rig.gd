@@ -556,8 +556,13 @@ func set_first_person(on: bool) -> void:
 		var mi: MeshInstance3D = meshes[n]
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if on else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	for h in arms.hands + [headlamp]:
-		for m in (h as Node).find_children("*", "GeometryInstance3D", true, false):
-			(m as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if on else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		for m: GeometryInstance3D in (h as Node).find_children("*", "GeometryInstance3D", true, false):
+			if Konnyu.is_shade(m):
+				m.visible = not on
+			elif on:
+				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			else:
+				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if m.has_node("arnyek") else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	tag.visible = tag.text != "" and not on
 
 func play(n: String, blend := 0.2, speed := 1.0) -> void:

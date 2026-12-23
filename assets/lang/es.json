@@ -892,5 +892,6 @@
 "mester_poor_1": "Con eso solo se puede mirar. Pero mirar es gratis.",
 "mester_poor_2": "Traed unos kilos más de caracoles, os lo guardo.",
 "mester_poor_3": "El último que compró fiado fue vuestro abuelo. Ya visteis cómo acabó.",
-"shop_tip": "Todo cuelga en la pared del cobertizo. Acércate, míralo de cerca y pulsa [{interact}] para comprar."
+"shop_tip": "Todo cuelga en la pared del cobertizo. Acércate, míralo de cerca y pulsa [{interact}] para comprar.",
+"auto_res": "Bajarla si va a tirones"
 }

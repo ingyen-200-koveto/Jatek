@@ -624,6 +624,9 @@ func apply_quality() -> void:
 	if sun:
 		sun.shadow_enabled = q > 0
 		sun.directional_shadow_max_distance = [40.0, 40.0, 50.0, 60.0, 80.0][q]
+		# the low sun shines through whole rows of trees, and every split draws them all again
+		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if q == 4 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+		sun.directional_shadow_split_1 = 0.1 if q == 4 else 0.22
 	for l in find_children("*", "Light3D", true, false):
 		if l is DirectionalLight3D:
 			continue

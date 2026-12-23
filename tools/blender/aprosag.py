@@ -380,7 +380,7 @@ def befottes():
                 g.turn(k0, (0, f, 0))
     g.mat("canvas")
     tube(g, spline([(0.030, 0.004, 0.066), (0.055, 0.005, 0.098), (0.088, 0.013, 0.080), (0.074, 0.013, 0.050), (0.100, 0.012, 0.036), (0.128, 0.004, 0.064), (0.142, 0.003, 0.050)], 40), 0.0013, 5, S(0.66, 0.52, 0.32))
-    return [build("befottes", g, recalc=False), build("befottes_uveg", glass)]
+    return [build("befottes", g), build("befottes_uveg", glass)]
 
 
 NOTES = [(S(0.42, 0.56, 0.38), S(0.16, 0.30, 0.17)), (S(0.45, 0.46, 0.62), S(0.18, 0.19, 0.38)), (S(0.70, 0.46, 0.34), S(0.42, 0.18, 0.12))]
@@ -510,7 +510,7 @@ def borond():
     bundle(g, (-0.105, 0.0755, 0.052), 1, rot((0, 1, 0), 0.55), 71)
     bundle(g, (0.083, 0.0755, -0.036), 0, rot((0, 1, 0), -0.95), 72)
     bundle(g, (0.105, 0.0970, -0.010), 2, rot((0, 1, 0), 0.30) @ rot((1, 0, 0), 0.05), 73)
-    return [build("borond", g, recalc=False)]
+    return [build("borond", g)]
 
 
 ALL = [locsolo, kolomp, termosz, talp, lada, bogracs, befottes, borond]

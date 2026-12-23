@@ -342,7 +342,7 @@ func _lamp_post() -> void:
 	_on_ground(root, gate_at.x + 2.2, gate_at.y - 0.6 * signf(gate_at.y), 0.0)
 	root.add_child(Gear.part("lampaoszlop", Vector3.ZERO, Gear.YARD))
 	var bulb := Gear.part("lampa_izzo", Vector3.ZERO, Gear.YARD)
-	bulb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	Konnyu.no_shadow(bulb)
 	root.add_child(bulb)
 	var l := OmniLight3D.new()
 	l.position = Vector3(-0.42, 2.34, 0)
@@ -350,6 +350,10 @@ func _lamp_post() -> void:
 	l.light_energy = 1.3
 	l.omni_range = 9.0
 	l.shadow_enabled = true
+	l.distance_fade_enabled = true
+	l.distance_fade_begin = 60.0
+	l.distance_fade_shadow = 14.0
+	l.distance_fade_length = 10.0
 	root.add_child(l)
 
 ## What stands about by the shed: the wheelbarrow, the wood pile with the chopping block, some crates
@@ -390,8 +394,8 @@ func _caravan() -> void:
 	VanModel.build(root, DOOR_OPEN)
 	var hw := CV_W * 0.5
 	var ex := CV_L * 0.5
-	_potted(root, Vector3(DOOR_X.x - 0.45, 0, hw + 0.35), 1.0, 0.0, true)
-	_potted(root, Vector3(ex + 0.12, 0, hw + 0.42), 1.0, 2.1, true)
+	_potted(root, Vector3(DOOR_X.x - 0.45, 0, hw + 0.35), 0.4)
+	_potted(root, Vector3(ex + 0.12, 0, hw + 0.42), 2.1, 1)
 	# where everybody steps: under the stairs and the doormat
 	var dcx := (DOOR_X.x + DOOR_X.y) * 0.5
 	_bare(_cv_world(Vector3(dcx, 0, hw + 0.62)), Vector2(0.46, 0.62), CV_YAW)
@@ -453,16 +457,12 @@ func in_vehicle(p: Vector3) -> bool:
 func _panel_mat(c: Color) -> Material:
 	return MeshLib.tex_in("wood_planks", c, 1.0)
 
-## A terracotta pot of red geraniums standing at pos (its foot), outdoors or in.
-func _potted(parent: Node3D, pos: Vector3, s: float, yaw: float, outdoor: bool) -> void:
-	var o := 1.0 if outdoor else 0.0
-	for part in [["pot", MeshLib.tex("terracotta", Color.WHITE, 3.0, 1.0, 0.0, o, true)], ["pot_soil", MeshLib.tex("mud", Color(0.7, 0.62, 0.55), 5.0, 1.0, 0.0, o, true)]]:
-		var m := MeshLib.mi(MeshLib.prop(part[0]), part[1], pos, Vector3(0, yaw, 0))
-		m.scale = Vector3.ONE * s
+## A clay pot of geraniums standing at pos (its foot): 0 red ones, 1 pink.
+func _potted(parent: Node3D, pos: Vector3, yaw: float, kind := 0) -> void:
+	for n: String in ["cserep", "muskatli_" + "ab"[kind]]:
+		var m := Gear.part(n, pos + Vector3(0, 0.0 if n == "cserep" else 0.190, 0), Gear.YARD)
+		m.rotation.y = yaw
 		parent.add_child(m)
-	var plant := MeshLib.mi(MeshLib.prop("geranium"), MeshLib.vc(0.65, 0.0, true), pos + Vector3(0, 0.17 * s, 0), Vector3(0, yaw, 0), false)
-	plant.scale = Vector3.ONE * s * 1.25
-	parent.add_child(plant)
 
 ## A box to bump into, given in the caravan's own frame.
 func _cv_solid(size: Vector3, local: Vector3, yaw := 0.0) -> void:
@@ -879,7 +879,7 @@ func _bus() -> void:
 	porch.omni_attenuation = 1.6
 	root.add_child(porch)
 	for k in 2:
-		_potted(root, Vector3(BUS_DOOR.x - 0.35 - k * 0.5, 0.0, hw + 0.32), 1.0, k * 2.1, true)
+		_potted(root, Vector3(BUS_DOOR.x - 0.35 - k * 0.5, 0.0, hw + 0.32), k * 2.1, k % 2)
 	# --- the serving hatch: a trim round it, the flap propped up as an awning with lights on its edge
 	var hx0 := BUS_HATCH.x
 	var hx1 := BUS_HATCH.y

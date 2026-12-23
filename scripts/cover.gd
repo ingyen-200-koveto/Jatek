@@ -19,6 +19,7 @@ static var _cache := {}
 # --- building patches ------------------------------------------------------------------------
 
 class Patch:
+	const ARC := 12         # steps an arc is worked out in
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
 	var t := PackedFloat32Array()
@@ -26,7 +27,7 @@ class Patch:
 	var uv := PackedVector2Array()
 	var uv2 := PackedVector2Array()
 	var idx := PackedInt32Array()
-	var low := false        # for seeing from further off: the simplest shapes that still read
+	var low := 0            # for seeing from further off: 1 plain shapes, 2 the simplest that still read
 	var most := 1.0         # leave out the plants numbered above this for distance: they are gone by then
 	# the plant being built
 	var root := Vector2.ZERO
@@ -61,6 +62,8 @@ class Patch:
 
 	## A blade: an arc of a given length that starts leaning `lean` radians from upright towards yaw and
 	## bends `droop` radians more on the way to the tip. `from` lets it start up on another stem.
+	## However few bends it is drawn with, its tip is where the arc ends: a plain one stands in for a fine
+	## one without a jump.
 	func blade(yaw: float, length: float, half: float, lean: float, droop: float, c0: Color, c1: Color, segs := 3,
 			twist := 0.0, from := Vector3.INF, even := false) -> Vector3:
 		var out := Vector3(cos(yaw), 0, sin(yaw))
@@ -68,18 +71,20 @@ class Patch:
 		var p := Vector3(root.x, 0.0, root.y) if from == Vector3.INF else from
 		if off:
 			return p
-		if low:
-			segs = mini(segs, 1 if even else 2)
+		if low > 0:
+			segs = mini(segs, 1 if even or (low == 2 and length < 0.2) else 2)
 		var prev := -1
-		var seg := length / segs
+		var done := 0
 		for i in segs + 1:
 			var k := float(i) / segs
-			var th := minf(lean + droop * k * k, 2.3)
-			var dir := Vector3.UP * cos(th) + out * sin(th)
-			if i > 0:
-				var km := k - 0.5 / segs
+			while done < ARC * i / segs:
+				var km := (done + 0.5) / ARC
 				var tm := minf(lean + droop * km * km, 2.3)
-				p += (Vector3.UP * cos(tm) + out * sin(tm)) * seg
+				p += (Vector3.UP * cos(tm) + out * sin(tm)) * (length / ARC)
+				done += 1
+			var kd := k if segs > 1 else 0.5
+			var th := minf(lean + droop * kd * kd, 2.3)
+			var dir := Vector3.UP * cos(th) + out * sin(th)
 			var side := flat.rotated(dir, twist * k) if twist != 0.0 else flat
 			var nr := dir.cross(side)
 			var w := half if even else half * (1.0 - pow(k, 2.4)) * (0.72 + 0.28 * minf(1.0, k * 4.0))
@@ -103,7 +108,7 @@ class Patch:
 			return
 		var flat := dir.cross(Vector3.UP)
 		flat = flat.normalized() if flat.length() > 0.001 else Vector3.RIGHT
-		if low:
+		if low > 0:
 			# a kite: base, widest place, tip
 			var dn := dir.normalized()
 			var up2 := flat.cross(dn)
@@ -112,6 +117,11 @@ class Patch:
 			var wide := 0.0
 			for q in prof:
 				wide = maxf(wide, q)
+			if low == 2 and prof.size() < 5:
+				# a leaflet or a petal: broad at the end
+				var m3 := from + dn * length * 0.85 - Vector3(0, droop * length * 0.3, 0)
+				tri(point(from, up2, flat, c0, 0.0, k0), point(m3 - flat * wide, up2, flat, c1, 0.0, 0.9), point(m3 + flat * wide, up2, flat, c1, 0.0, 0.9))
+				return
 			var m2 := from + dn * length * 0.55 - Vector3(0, droop * length * 0.12, 0)
 			var e2 := from + dn * length * 0.97 - Vector3(0, droop * length * 0.4, 0)
 			var i0 := point(from, up2, flat, c0, 0.0, k0)
@@ -153,7 +163,20 @@ class Patch:
 	func dome(at: Vector3, r: Vector3, col_top: Color, col_low: Color, seg := 7, rings := 4, lowest := -1.0, axis := Vector3.UP, bumps := 0.0) -> void:
 		if off:
 			return
-		if low:
+		if low == 2 and r.y > r.x * 0.7 and r.x < 0.02:
+			# too small to be more than a dot: a scrap that turns to whoever looks
+			var up3 := axis.normalized()
+			var fl := up3.cross(Vector3.FORWARD if absf(up3.z) < 0.9 else Vector3.RIGHT).normalized()
+			var lo := at - up3 * r.y * 0.9
+			var hi := at + up3 * r.y * 0.9
+			var nn := fl.cross(up3)
+			var q0 := point(lo, nn, fl, col_low, -r.x * 0.8, 1.0)
+			point(lo, nn, fl, col_low, r.x * 0.8, 1.0)
+			point(hi, nn, fl, col_top, r.x * 0.8, 1.0)
+			point(hi, nn, fl, col_top, -r.x * 0.8, 1.0)
+			idx.append_array(PackedInt32Array([q0, q0 + 1, q0 + 2, q0, q0 + 2, q0 + 3]))
+			return
+		if low > 0:
 			seg = 4
 			rings = 2 if lowest < -0.3 else 1
 		var q := Quaternion(Vector3.UP, axis.normalized()) if absf(axis.normalized().y) < 0.9999 else Quaternion.IDENTITY
@@ -233,9 +256,9 @@ static func sward(kind: int, level: int, k: float) -> ArrayMesh:
 					continue
 				p.plant(at + off, crowd / k, dist)
 				if straw:
-					p.blade(yaw, length * 1.35, half * 0.8, lean * 0.6 + 0.95, 0.35, STRAW * 0.45, STRAW, 2)
+					p.blade(yaw, length * 1.35, half * 0.8, lean * 0.6 + 0.95, 0.35, STRAW * 0.45, STRAW, 1)
 				else:
-					p.blade(yaw, length, half, lean, droop, ROOT_G, tip, 2 if far else 3, twist)
+					p.blade(yaw, length, half, lean, droop, ROOT_G, tip, 1 if far else (3 if length > 0.1 else 2), twist)
 	# short young blades that fill the gaps, only close to the eye
 	for i in 400:
 		var at := Vector2(r.randf_range(-0.5, 0.5), r.randf_range(-0.5, 0.5))
@@ -249,7 +272,7 @@ static func sward(kind: int, level: int, k: float) -> ArrayMesh:
 		if far or crowd > k:
 			continue
 		p.plant(at, crowd / k, r.randf_range(0.52, 0.99))
-		p.blade(yaw, length, half, lean, droop, ROOT_G, tone, 2)
+		p.blade(yaw, length, half, lean, droop, ROOT_G, tone, 1)
 	var m := p.mesh()
 	_cache[key] = m
 	return m
@@ -301,7 +324,7 @@ static func tussocks(kind: int, level: int, k: float) -> ArrayMesh:
 				elif dry < 0.22:
 					tip = tip.lerp(STRAW, 0.45)
 				p.plant(at + Vector2(cos(yaw), sin(yaw)) * rad * out, crowd * 0.95 + 0.05 * dist, dist / k)
-				p.blade(yaw, length, half * r.randf_range(0.8, 1.15), lean, droop, ROOT_G, tip, [4, 2, 1][level], twist)
+				p.blade(yaw, length, half * r.randf_range(0.8, 1.15), lean, droop, ROOT_G, tip, [4 if length > 0.21 else 3, 2, 1][level], twist)
 	# single long blades in between
 	for i in 110:
 		var at2 := Vector2(r.randf_range(-1, 1), r.randf_range(-1, 1))
@@ -327,8 +350,8 @@ static func stems(kind: int, level: int, k: float) -> ArrayMesh:
 		return _cache[key]
 	var r := _rng(300 + kind)
 	var p := Patch.new()
-	p.low = level > 0
-	p.most = 0.5 if level > 0 else 1.0
+	p.low = level
+	p.most = 0.5 if level > 1 else 1.0
 	for i in 22:
 		var at := Vector2(r.randf_range(-1, 1), r.randf_range(-1, 1))
 		var crowd := r.randf()
@@ -339,7 +362,7 @@ static func stems(kind: int, level: int, k: float) -> ArrayMesh:
 		var green: Color = FRESH[r.randi() % FRESH.size()] * 0.9
 		for b in 4:
 			p.blade(r.randf() * TAU, r.randf_range(0.26, 0.5), r.randf_range(0.0032, 0.0048), r.randf_range(0.1, 0.4),
-				r.randf_range(0.6, 1.7), ROOT_G, green.lerp(STRAW, r.randf() * 0.3), 5, r.randf_range(-1.0, 1.0))
+				r.randf_range(0.6, 1.7), ROOT_G, green.lerp(STRAW, r.randf() * 0.3), 4, r.randf_range(-1.0, 1.0))
 		for s in r.randi_range(1, 3):
 			var yaw := r.randf() * TAU
 			var lean := r.randf_range(0.03, 0.2)
@@ -351,19 +374,19 @@ static func stems(kind: int, level: int, k: float) -> ArrayMesh:
 			var ax := Vector3.UP * cos(th) + out * sin(th)
 			if sort == 0:
 				# meadow foxtail: one soft, thick spike with a purple bloom
-				p.dome(top + ax * 0.03, Vector3(0.0052, 0.036, 0.0052), Color(0.42, 0.4, 0.24), Color(0.26, 0.3, 0.15), 6, 6, -1.0, ax)
+				p.dome(top + ax * 0.03, Vector3(0.0052, 0.036, 0.0052), Color(0.42, 0.4, 0.24), Color(0.26, 0.3, 0.15), 6, 4, -1.0, ax)
 			elif sort == 1:
 				# cocksfoot: tight clusters on short side stems
 				for q in 6:
 					var side := Vector3(cos(q * 2.4), 0.5, sin(q * 2.4)).normalized() * (0.024 - q * 0.003)
 					var at3 := top - ax * (0.055 - q * 0.013) + side
-					p.dome(at3, Vector3(0.0052, 0.0095, 0.0052), Color(0.45, 0.42, 0.25), Color(0.28, 0.33, 0.16), 5, 3, -1.0, (ax + side * 12.0).normalized())
+					p.dome(at3, Vector3(0.0052, 0.0095, 0.0052), Color(0.45, 0.42, 0.25), Color(0.28, 0.33, 0.16), 4, 3, -1.0, (ax + side * 12.0).normalized())
 			else:
 				# brome: spikelets hanging on threads
 				for q in 5:
 					var a := q * 1.26 + yaw
-					var tip := p.blade(a, 0.055 + 0.008 * q, 0.0006, 0.7, 1.4, green.lerp(STRAW, 0.5), green.lerp(STRAW, 0.6), 3, 0.0, top - ax * (0.07 - 0.015 * q), true)
-					p.dome(tip - Vector3(0, 0.01, 0), Vector3(0.0032, 0.0115, 0.0032), Color(0.45, 0.4, 0.22), Color(0.4, 0.38, 0.22), 5, 3)
+					var tip := p.blade(a, 0.055 + 0.008 * q, 0.0006, 0.7, 1.4, green.lerp(STRAW, 0.5), green.lerp(STRAW, 0.6), 2, 0.0, top - ax * (0.07 - 0.015 * q), true)
+					p.dome(tip - Vector3(0, 0.01, 0), Vector3(0.0032, 0.0115, 0.0032), Color(0.45, 0.4, 0.22), Color(0.4, 0.38, 0.22), 4, 3)
 	var m := p.mesh()
 	_cache[key] = m
 	return m
@@ -413,9 +436,9 @@ static func _daisy(p: Patch, r: RandomNumberGenerator, at: Vector2, crowd: float
 static func _ray_flower(p: Patch, at: Vector3, ax: Vector3, petals: int, length: float, half: float, col: Color, tip: Color, heart: Color, heart_r: float, up: float) -> void:
 	if p.off:
 		return
-	if p.low:
-		petals = 6
-		half = length * 0.5
+	if p.low > 0:
+		petals = 6 if p.low == 1 else 3
+		half = length * (0.5 if p.low == 1 else 0.8)
 	var u := ax.cross(Vector3.FORWARD if absf(ax.z) < 0.9 else Vector3.RIGHT).normalized()
 	var w := ax.cross(u)
 	for i in petals:
@@ -435,7 +458,8 @@ static func _ray_flower(p: Patch, at: Vector3, ax: Vector3, petals: int, length:
 		var i3 := p.point(e, nr, side, tip, 0.0, 1.0)
 		p.tri(i0, i1, i2)
 		p.tri(i1, i3, i2)
-	p.dome(at, Vector3(heart_r, heart_r * 0.7, heart_r), heart, heart * 0.7, 7, 3, 0.0, ax)
+	if p.low < 2:
+		p.dome(at, Vector3(heart_r, heart_r * 0.7, heart_r), heart, heart * 0.7, 7, 3, 0.0, ax)
 
 static func _plantain(p: Patch, r: RandomNumberGenerator, at: Vector2, crowd: float) -> void:
 	p.plant(at, crowd, r.randf() * 0.4)
@@ -514,8 +538,8 @@ static func herbs(kind: int, level: int, k: float) -> ArrayMesh:
 		return _cache[key]
 	var r := _rng(400 + kind)
 	var p := Patch.new()
-	p.low = level > 0
-	p.most = 0.5 if level > 0 else 1.0
+	p.low = level
+	p.most = 0.5 if level > 1 else 1.0
 	_clover(p, r, Vector2(r.randf_range(-0.6, 0.6), r.randf_range(-0.6, 0.6)), r.randf_range(0.26, 0.4), int(42 * k), 0.12)
 	_clover(p, r, Vector2(r.randf_range(-0.9, 0.9), r.randf_range(-0.9, 0.9)), r.randf_range(0.14, 0.24), int(20 * k), 0.5)
 	for i in 3:
@@ -593,8 +617,8 @@ static func woodland(kind: int, level: int, k: float) -> ArrayMesh:
 		return _cache[key]
 	var r := _rng(500 + kind)
 	var p := Patch.new()
-	p.low = level > 0
-	p.most = 0.5 if level > 0 else 1.0
+	p.low = level
+	p.most = 0.5 if level > 1 else 1.0
 	for g in 2:
 		var c := Vector2(r.randf_range(-0.8, 0.8), r.randf_range(-0.8, 0.8))
 		for i in int(r.randi_range(9, 14) * k):
@@ -715,7 +739,7 @@ static func _rod(p: Patch, a: Vector3, b: Vector3, ra: float, rb: float, col: Co
 
 ## Dead leaves, twigs, acorns and beech husks, 1 m square.
 static func litter(kind: int, level: int) -> ArrayMesh:
-	var far := level > 0
+	var far := level > 0                   # plain leaves without stalks, no twigs
 	var key := "litter%d%d" % [kind, level]
 	if _cache.has(key):
 		return _cache[key]
@@ -728,11 +752,12 @@ static func litter(kind: int, level: int) -> ArrayMesh:
 		var crowd := (i + r.randf()) / 30.0
 		var dist := r.randf()
 		var rr := _rng(r.randi())
-		if far and dist > 0.5:
+		if level > 1 and dist > 0.5:
 			continue
 		p.plant(at, crowd, dist)
 		_dead_leaf(p, rr, at, sort, size, far)
-	if not far:
+	p.low = level
+	if level < 2:
 		for i in 3:
 			var at := Vector2(r.randf_range(-0.5, 0.5), r.randf_range(-0.5, 0.5))
 			p.plant(at, 0.15 + 0.3 * i, r.randf() * 0.5)
@@ -893,18 +918,24 @@ static func _layers() -> Array:
 	return [
 		[1.0, _kinds(3, 2, func(v, l): return sward(v, l, k)), 0, 6],
 		[2.0, _kinds(3, 3, func(v, l): return tussocks(v, l, k)), 0, 40],
-		[2.0, _kinds(2, 2, func(v, l): return stems(v, l, k)), 1, 12],
-		[2.0, _kinds(3, 2, func(v, l): return herbs(v, l, k)), 3, 20],
-		[2.0, _kinds(3, 2, func(v, l): return woodland(v, l, k)), 2, 40],
-		[1.0, _kinds(3, 2, func(v, l): return litter(v, l)), 2, 5],
+		[2.0, _kinds(2, 3, func(v, l): return stems(v, l, k)), 1, 12],
+		[2.0, _kinds(3, 3, func(v, l): return herbs(v, l, k)), 3, 20],
+		[2.0, _kinds(3, 3, func(v, l): return woodland(v, l, k)), 2, 40],
+		[1.0, _kinds(3, 3, func(v, l): return litter(v, l)), 2, 5],
 	]
 
-## From where to where each level of a layer is drawn, measured to the middle of its chunk.
-static func _ends(levels: int, reach: Vector4) -> Array:
+## From where to where each level of a layer is drawn, measured to the middle of its chunk. The sward's
+## two change where the extra blades have gone, and so do the tussocks' first two; the others change to
+## plain shapes as soon as nobody could tell, and to fewer and plainer ones where the extra ones have gone.
+const PLAIN_FROM := [0.0, 0.0, 5.2, 4.2, 4.2, 3.8]
+static func _ends(li: int, reach: Vector4) -> Array:
 	var corner := CHUNK * 0.7072
-	if levels == 3:
-		return [reach.y + corner, lerpf(reach.x, reach.y, 0.29 / reach.w) + corner, reach.x + corner]
-	return [reach.y + corner, reach.x + corner]
+	match li:
+		0:
+			return [reach.y + corner, reach.x + corner]
+		1:
+			return [reach.y + corner, lerpf(reach.x, reach.y, 0.29 / reach.w) + corner, reach.x + corner]
+	return [PLAIN_FROM[li] + corner, reach.y + corner, reach.x + corner]
 
 ## The same for a land too big to be covered at once: every layer and level has just enough chunks for
 ## a window round the camera, and they move along with it. Nothing is worked out on the way: a chunk
@@ -934,7 +965,7 @@ class Stream:
 		for li in layers.size():
 			var size: float = layers[li][0]
 			var levels: Array = layers[li][1]
-			var ends := Cover._ends(levels.size(), reach[li])
+			var ends := Cover._ends(li, reach[li])
 			var per := int(round(Cover.CHUNK / size))
 			# four ways of turning the patches
 			var turns: Array = []
@@ -969,6 +1000,7 @@ class Stream:
 					inst.visibility_range_begin = from
 					inst.visibility_range_end = ends[e]
 					inst.visible = false
+					inst.set_meta("kind", "cover%d.%d" % [li, e])
 					add_child(inst)
 					nodes.append(inst)
 					where.append(Vector2i(1 << 20, 0))
@@ -1031,7 +1063,7 @@ static func _spread(w: World, data: PackedByteArray, id: int, l: Array, reach: V
 	var least: int = l[3]
 	var per := int(round(CHUNK / size))
 	var half := int(round(size / World.STEP))
-	var ends := _ends(levels.size(), reach)
+	var ends := _ends(id, reach)
 	for cz in range(int(floor(area.position.y / CHUNK)), int(ceil(area.end.y / CHUNK))):
 		for cx in range(int(floor(area.position.x / CHUNK)), int(ceil(area.end.x / CHUNK))):
 			var buf := PackedFloat32Array()

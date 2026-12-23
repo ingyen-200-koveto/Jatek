@@ -78,10 +78,9 @@ func build(world: World) -> void:
 func _p(n: String, pos := Vector3.ZERO, far := 0.0, shadows := true) -> MeshInstance3D:
 	var m := Gear.part(n, pos, Gear.FELV)
 	if far > 0.0:
-		m.visibility_range_end = far
-		m.visibility_range_end_margin = far * 0.08
+		Konnyu.end_at(m, far, far * 0.08)
 	if not shadows:
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		Konnyu.no_shadow(m)
 	_van.add_child(m)
 	return m
 

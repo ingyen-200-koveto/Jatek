@@ -710,11 +710,11 @@ func _tunnel() -> void:
 func _cave() -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = 8
-	var hall := (load("res://assets/props/barlang.glb") as PackedScene).instantiate() as Node3D
-	for m: MeshInstance3D in hall.find_children("*", "MeshInstance3D", true, false):
+	for part in ["barlang_szikla", "barlang_cseppko"]:
+		var m := Gear.part(part, Vector3.ZERO, Gear.BARLANG)
 		m.material_override = _rock
 		m.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-	add_child(hall)
+		add_child(m)
 	for e: Array in STANDING:
 		var at := Vector2(e[0], e[1])
 		var g := ground_y(at.x, at.y)

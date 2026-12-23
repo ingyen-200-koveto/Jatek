@@ -86,33 +86,58 @@ const MEZO := "res://assets/props/mezo.glb"        # out in the fields, the mars
 const HEGY := "res://assets/props/hegy.glb"        # the press house on the vineyard hill (hegy.py)
 const FELV := "res://assets/props/felvasarlo.glb"   # the snail buyer's van and stall (felvasarlo.py)
 const SZINPAD := "res://assets/props/szinpad.glb"  # the festival's stage, mended and in ruins (szinpad.py)
+const BARLANG := "res://assets/props/barlang.glb"  # the cave behind the cellar (barlang_shape.py)
 const KIS := "res://assets/props/aprosag.glb"      # what goes along for one night, and the kettle at home (aprosag.py)
 const OUT_THERE := ["feszer_kint", "cegtabla", "ladak", "farakas", "tonk", "talicska",     # parts of these two the rain gets to
 	"haz", "ajto", "csapo", "csipke", "alvaz", "parkany", "teto", "kakas_allo", "kakas", "lepcso", "labtorlo", "felirat",
 	"agyas", "salata_a", "salata_b", "salata_c", "hordo", "hordo_cso", "komposzt", "uveghaz", "uveghaz_ajto", "telek",
-	"terkep_allvany", "kapufelfa", "kapu", "karo", "postalada", "pad_dio", "lampaoszlop", "kocsi_alvaz", "kocsi_teto", "kocsi_csapo", "kreta", "ladak_felv", "zsak", "allvany"]
+	"terkep_allvany", "kapufelfa", "kapu", "karo", "postalada", "pad_dio", "lampaoszlop", "cserep", "muskatli_a", "muskatli_b", "kocsi_alvaz", "kocsi_teto", "kocsi_csapo", "kreta", "ladak_felv", "zsak", "allvany"]
 static var _meshes := {}                           # file -> {name: Mesh}
+static var _shades := {}                           # file -> {name: Mesh that throws its shadow}
 static var _mats := {}
 
 ## A mesh from one of the model files with the game's materials on it.
 static func part(n: String, pos := Vector3.ZERO, glb := GLB) -> MeshInstance3D:
-	if not _meshes.has(glb):
-		var all := {}
-		var scene: PackedScene = load(glb)
-		var root := scene.instantiate()
-		for c in root.find_children("*", "MeshInstance3D", true, false):
-			var me := (c as MeshInstance3D).mesh
-			for i in me.get_surface_count():
-				var m := me.surface_get_material(i)
-				me.surface_set_material(i, mat(String(m.resource_name) if m else "plastic", glb in [SHED, VAN, ROOM, TANKS, GARDEN, YARD, FELV] and not (String(c.name) in OUT_THERE or (glb == FELV and c.name == &"kocsi"))))
-			all[String(c.name)] = me
-		root.free()
-		_meshes[glb] = all
+	_open(glb)
 	var mi := MeshInstance3D.new()
 	mi.name = n
 	mi.mesh = _meshes[glb].get(n)
 	mi.position = pos
+	Konnyu.shadow_by(mi, _shades[glb].get(n))
 	return mi
+
+## The mesh alone, and what throws its shadow (null: it does so itself).
+static func mesh_of(n: String, glb := GLB) -> Mesh:
+	_open(glb)
+	return _meshes[glb].get(n)
+
+static func shade_of(n: String, glb := GLB) -> Mesh:
+	_open(glb)
+	return _shades[glb].get(n)
+
+static func _open(glb: String) -> void:
+	if _meshes.has(glb):
+		return
+	var all := {}
+	var shades := {}
+	var light := Konnyu.of(glb)
+	if light:
+		all = light.meshes
+		shades = light.shades
+	else:
+		var root := (load(glb) as PackedScene).instantiate()
+		for c: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+			all[String(c.name)] = c.mesh
+		root.free()
+	for n: String in all:
+		var me: ArrayMesh = all[n]
+		var dry: bool = glb in [SHED, VAN, ROOM, TANKS, GARDEN, YARD, FELV] and not (n in OUT_THERE or (glb == FELV and n == "kocsi"))
+		for i in me.get_surface_count():
+			var m := me.surface_get_material(i)
+			var of := me.surface_get_name(i) if light else (String(m.resource_name) if m else "")
+			me.surface_set_material(i, mat(of if of != "" else "plastic", dry))
+	_meshes[glb] = all
+	_shades[glb] = shades
 
 ## What the gear is made of: colour map, normal map, their mean brightness, tiles a metre, roughness,
 ## metal, relief, what is under the paint (colour, metal, roughness), and how often its flakes repeat.
@@ -583,6 +608,10 @@ static func squeeze(n: Node3D, k: float) -> void:
 
 static func no_shadows(n: Node3D, layer := 0) -> void:
 	for c in n.find_children("*", "GeometryInstance3D", true, false):
+		if Konnyu.is_shade(c):
+			c.get_parent().remove_child(c)
+			c.free()
+			continue
 		(c as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if layer > 0:
 			(c as GeometryInstance3D).layers = layer

@@ -9,6 +9,7 @@
                the origin, the wing towards +x), postalada the letter box, karo one picket of the fence
   pad_dio      the bench under the walnut tree
   lampaoszlop  the lamp by the gate; its bulb is lampa_izzo
+  cserepek     cserep a clay pot on its saucer, muskatli_a and _b what grows in it (from the soil up)
 
 Every part stands on the ground at y = 0. Materials are named as in scripts/gear.gd.
 """
@@ -22,7 +23,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy  # noqa: E402
 import numpy as np  # noqa: E402
 from pics import region, sticker  # noqa: E402
-from plants import blob, moss  # noqa: E402
+from plants import blob, geranium, moss  # noqa: E402
 from shapes import S, TAU, Geo, bake_ao, board, box, build, export, fbm, lathe, loft, mix, mul, rod, rot, screw, smooth, spline, tris, tube, turned, unit, worn  # noqa: E402
 from shed import beam, iron, slab, tin, wood_tone  # noqa: E402
 from soft import drape, sheet  # noqa: E402
@@ -329,8 +330,8 @@ def picket(g, x, h, w=0.092, t=0.022, seed=0.0, y0=0.0, z=0.0, lean=0.0):
     s0 = len(g.f)
     v0 = len(g.v)
     inner = [(a * (1 - 0.0032 / (w / 2)), min(b, h - 0.007)) for a, b in out]
-    loft(g.mat("fal"), [[(a, b, z) for a, b in out], [(a, b, z + t - 0.0032) for a, b in out], [(a, b, z + t) for a, b in inner]], lambda p, i, k: c(0, 0, p), caps=(False, True))
-    g.turn(s0, lambda q: (q[0], q[1] - (y0 + h) / 2 if abs(q[1] - h) < 0.06 else 0.0, 0.3 if q[2] > z + t * 0.9 else 0.0))
+    loft(g.mat("fal"), [[(a, b, z) for a, b in out], [(a, b, z + t - 0.0032) for a, b in out], [(a, b, z + t) for a, b in inner]], lambda p, i, k: c(0, 0, p), caps=(True, True))
+    g.turn(s0, lambda q: (q[0], q[1] - (y0 + h) / 2 if abs(q[1] - h) < 0.06 else 0.0, 0.3 if q[2] > z + t * 0.9 else -0.3 if q[2] < z + 1e-5 else 0.0))
     g.move(rot((0, 0, 1), lean), (x, 0, 0), v0)
 
 
@@ -487,7 +488,32 @@ def lampaoszlop():
     return [build("lampaoszlop", g, 40.0), build("lampa_izzo", b, 60.0)]
 
 
-ALL = [terkep, kapu, pad_dio, lampaoszlop]
+def cserepek():
+    """A clay pot that has stood out for years: lime has come through its wall, moss grows on its shady side."""
+    g = Geo()
+    clay = lambda p: mix(mix(mul(S(0.62, 0.30, 0.17), 0.90 + 0.22 * fbm(p, 7, 3)), S(0.80, 0.68, 0.56), 0.62 * smooth(0.02, 0.34, fbm((p[0], p[1] * 2.2, p[2]), 9, 5)) * smooth(0.215, 0.10, p[1])),
+                         S(0.27, 0.31, 0.13), 0.75 * smooth(0.02, 0.30, fbm(p, 13, 8) + 0.25 * -p[2] / 0.12) * smooth(0.12, 0.02, p[1]))
+    lathe(g.mat("clay"), [(0.0, 0.020), (0.082, 0.020), (0.086, 0.024), (0.113, 0.160), (0.114, 0.163), (0.1255, 0.164), (0.128, 0.168), (0.1335, 0.212), (0.1310, 0.217), (0.1235, 0.217), (0.1200, 0.213), (0.1130, 0.165), (0.110, 0.160)], 32,
+          lambda t, k, p: clay(p) if k < 8 else mul(clay(p), 0.72), close=False, rmod=lambda t, k: 0.0009 * math.sin(3 * t + k * 0.4))
+    lathe(g, [(0.0, 0.004), (0.118, 0.004), (0.122, 0.006), (0.136, 0.028), (0.1355, 0.031), (0.1315, 0.031), (0.1175, 0.011), (0.0, 0.011)], 32, lambda t, k, p: mul(clay(p), 0.92), close=False)
+    # earth, a little lower on one side, with crumbs and pebbles on it
+    rnd = np.random.default_rng(6)
+    s0 = len(g.f)
+    lathe(g.mat("fold"), [(0.0, 0.196), (0.050, 0.197), (0.090, 0.194), (0.1175, 0.189), (0.1175, 0.176)], 24, lambda t, k, p: mul(S(0.20, 0.145, 0.10), 0.8 + 0.4 * fbm(p, 24, 2)), close=False, rmod=lambda t, k: 0.0)
+    g.turn(s0, (0, 1, 0))
+    for i in range(16):
+        a, d = rnd.uniform(0, TAU), rnd.uniform(0.02, 0.105)
+        q = rnd.uniform(0.003, 0.0075)
+        blob(g.mat("fold" if i % 4 else "ko"), (math.cos(a) * d, 0.195 + q * 0.2, math.sin(a) * d), (q, q * 0.65, q * 0.85), S(0.20, 0.145, 0.10) if i % 4 else S(0.55, 0.53, 0.49), None, 7, 4, 0.25, seed=i)
+    out = [build("cserep", g, 40.0)]
+    for name, seed, red, heads in (("muskatli_a", 4, S(0.78, 0.055, 0.045), 7), ("muskatli_b", 9, S(0.86, 0.28, 0.36), 6)):
+        g = Geo()
+        geranium(g, (0, 0, 0), 0.165, 0.175, 40, heads, seed, red, 0.25)
+        out.append(build(name, g, 60.0))
+    return out
+
+
+ALL = [terkep, kapu, pad_dio, lampaoszlop, cserepek]
 
 
 def main():

@@ -2123,6 +2123,8 @@ func _pct(x: float) -> String:
 ## Sets one graphics value; a preset becomes "custom" when something in it changes by hand.
 func _gfx_set(key: String, val) -> void:
 	Game.settings[key] = val
+	if key not in ["vsync", "max_fps", "auto_res"]:
+		Game.settings.by_hand = true
 	Game.preset_or_custom(key)
 	Game.save_settings()
 	Game.apply_graphics()
@@ -2167,6 +2169,7 @@ func _settings_graphics(g: GridContainer) -> void:
 		if i >= Game.QUALITY.size():
 			return
 		Game.set_preset(Game.QUALITY[i])
+		Game.settings.by_hand = true
 		Game.save_settings()
 		Game.apply_graphics()
 		rebuild())
@@ -2195,6 +2198,7 @@ func _settings_graphics(g: GridContainer) -> void:
 	_set_row(g, "max_fps", _set_opt(Game.FPS_CAPS.map(func(f): return Game.t("fps_none") if f == 0 else str(f)),
 		maxi(0, Game.FPS_CAPS.find(int(Game.settings.max_fps))), func(i): _gfx_set("max_fps", Game.FPS_CAPS[i])))
 	_set_row(g, "res_scale", _set_slider(0.5, 1.0, 0.05, float(Game.settings.res_scale), _pct, func(x): _gfx_set("res_scale", x)))
+	_set_row(g, "auto_res", _set_check(bool(Game.settings.auto_res), func(on): _gfx_set("auto_res", on)))
 	var aas := ["off", "fxaa", "taa", "msaa2", "msaa4"]
 	var aan := [Game.t("off"), "FXAA", "TAA", "MSAA 2×", "MSAA 4×"]
 	_set_row(g, "aa", _set_opt(aan, maxi(0, aas.find(String(Game.settings.aa))), func(i): _gfx_set("aa", aas[i])))

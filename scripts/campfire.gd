@@ -14,7 +14,7 @@ func _init() -> void:
 		var m := Gear.part(p, Vector3.ZERO, Gear.KIS)
 		add_child(m)
 		if p in ["bogracs_leves", "bogracs_parazs"]:
-			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			Konnyu.no_shadow(m)
 			_hot.append(m)
 	_light = OmniLight3D.new()
 	_light.position = Vector3(0.05, 0.20, 0.08)

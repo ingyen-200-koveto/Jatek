@@ -356,10 +356,12 @@ def board(g, a, b, w, t, side, col=(1, 1, 1), bev=0.0025, n=1, warp=0.0, seed=0.
         e = bev * 0.8 if end else 0.0
         off = u * warp * math.sin(q * math.pi + seed) + s * warp * 0.6 * math.sin(q * 2.1 * math.pi + seed * 2)
         c = a + d * L * q + off
-        X, Y = hw - e, ht - e
-        ring = [(X, Y - bev, 1), (X - bev, Y, 1), (X - bev - ins, Y, 0), (-X + bev + ins, Y, 0), (-X + bev, Y, 1), (-X, Y - bev, 1),
-                (-X, Y - bev - inst, 0), (-X, -Y + bev + inst, 0), (-X, -Y + bev, 1), (-X + bev, -Y, 1), (-X + bev + ins, -Y, 0),
-                (X - bev - ins, -Y, 0), (X - bev, -Y, 1), (X, -Y + bev, 1), (X, -Y + bev + inst, 0), (X, Y - bev - inst, 0)]
+        X, Y = max(hw - e, hw * 0.55), max(ht - e, ht * 0.55)
+        r = min(bev, X * 0.45, Y * 0.45)             # (of a slat 8 mm thick a bevel of 6 would turn the edge inside out)
+        i, j = min(ins, (X - r) * 0.5), min(inst, (Y - r) * 0.5)
+        ring = [(X, Y - r, 1), (X - r, Y, 1), (X - r - i, Y, 0), (-X + r + i, Y, 0), (-X + r, Y, 1), (-X, Y - r, 1),
+                (-X, Y - r - j, 0), (-X, -Y + r + j, 0), (-X, -Y + r, 1), (-X + r, -Y, 1), (-X + r + i, -Y, 0),
+                (X - r - i, -Y, 0), (X - r, -Y, 1), (X, -Y + r, 1), (X, -Y + r + j, 0), (X, Y - r - j, 0)]
         row = []
         for (x, y, ed) in ring:
             p = c + s * x + u * y
@@ -528,6 +530,61 @@ def screw(g, p, n, r=0.005, col=(1, 1, 1)):
     turned(g, p - n * r * 0.3, p + n * r * 0.55, [(0.0, r), (0.45, r), (0.8, r * 0.72), (1.0, r * 0.3)], 10, col)
 
 
+def outward(bm, leave=()):
+    """Blender turns each connected piece by its outermost face, which goes wrong for thin planks and for ends that
+    have points of their own (a board's sawn ends). Here faces also hang together where their points are at the
+    same place; a closed piece is turned by its volume, an open one only if it plainly looks inwards."""
+    faces = [f for i, f in enumerate(bm.faces) if i not in leave]
+    if not faces:
+        return
+    at = {}
+    ids = [[at.setdefault((round(v.co.x * 2e4), round(v.co.y * 2e4), round(v.co.z * 2e4)), len(at)) for v in f.verts] for f in faces]
+    edges = {}
+    for i, l in enumerate(ids):
+        for a, b in zip(l, l[1:] + l[:1]):
+            if a != b:
+                edges.setdefault((min(a, b), max(a, b)), []).append((i, a < b))
+    near = [[] for _ in faces]
+    rim = [0] * len(faces)
+    for l in edges.values():
+        if len(l) == 2 and l[0][0] != l[1][0]:
+            same = l[0][1] == l[1][1]                 # both run the same way along it: one looks the wrong way
+            near[l[0][0]].append((l[1][0], same))
+            near[l[1][0]].append((l[0][0], same))
+        elif len(l) == 1:
+            rim[l[0][0]] += 1
+    turn = [None] * len(faces)
+    for i0 in range(len(faces)):
+        if turn[i0] is not None:
+            continue
+        turn[i0] = False
+        piece, todo = [i0], [i0]
+        while todo:
+            i = todo.pop()
+            for j, same in near[i]:
+                if turn[j] is None:
+                    turn[j] = turn[i] != same
+                    piece.append(j)
+                    todo.append(j)
+        mids = np.array([f.calc_center_median() for f in (faces[i] for i in piece)])
+        size = np.array([faces[i].calc_area() for i in piece])
+        nrm = np.array([faces[i].normal for i in piece]) * np.where([turn[i] for i in piece], -1.0, 1.0)[:, None]
+        c = (mids * size[:, None]).sum(0) / max(size.sum(), 1e-12)
+        out = float((((mids - c) * nrm).sum(1) * size).sum())
+        far = float((np.linalg.norm(mids - c, axis=1) * size).sum())
+        closed = not any(rim[i] for i in piece)
+        if (closed and out < 0) or (not closed and out < -0.12 * far):
+            for i in piece:
+                turn[i] = not turn[i]
+        elif not closed and sum(size[k] for k, i in enumerate(piece) if turn[i]) > size.sum() * 0.5:
+            # a sheet: which side is the right one cannot be told from here, most of it stays as it is
+            for i in piece:
+                turn[i] = not turn[i]
+    for f, t in zip(faces, turn):
+        if t:
+            f.normal_flip()
+
+
 def build(name, g, smooth_angle=50.0, weighted=True, origin=(0, 0, 0), recalc=True, merge=0.0):
     me = bpy.data.meshes.new(name)
     o = origin
@@ -551,6 +608,7 @@ def build(name, g, smooth_angle=50.0, weighted=True, origin=(0, 0, 0), recalc=Tr
         bm.from_mesh(me)
         if recalc:
             bmesh.ops.recalc_face_normals(bm, faces=[f for i, f in enumerate(bm.faces) if i not in g.set] if g.set else bm.faces)
+            outward(bm, g.set)
         if merge > 0:
             bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=merge)
         bm.to_mesh(me)

@@ -24,7 +24,7 @@ import bpy  # noqa: E402
 import numpy as np  # noqa: E402
 from epulet import (CLAY, EARTH, GREEN_DAMP, LARCH, LIME, MOSS, TIN, Plane, Slope, arch, band, chimney, circle, corner, downpipe, frame_band, grow, gutter,  # noqa: E402
                     lime, mortar, paint_on, panel_door, plank_door, rect, ridge, shutter, stone, tiles, under, wall, window)
-from plants import blade, blob, stem  # noqa: E402
+from plants import blade, blob, geranium, stem  # noqa: E402
 from shapes import S, TAU, Geo, bake_ao, board, box, build, export, fbm, lathe, loft, mix, mul, rod, rot, screw, smooth, spline, tris, tube, turned, unit, worn  # noqa: E402
 import shed  # noqa: E402
 from shed import wood_tone  # noqa: E402
@@ -796,6 +796,8 @@ def oszlop():
     c = np.array([0.0, H - 1.16, 1.18])
     prof = [(0.020, 0.030), (0.045, 0.026), (0.052, -0.030), (0.075, -0.050), (0.215, -0.105), (0.222, -0.112), (0.218, -0.114), (0.072, -0.060), (0.045, -0.040)]
     lathe(b.mat("painted_steel"), prof, 32, lambda t, k, p: worn(S(0.16, 0.27, 0.22), 0.25) if k < 6 else worn(S(0.90, 0.89, 0.83), 0.12), c, close=False)
+    b.f = [f[::-1] for f in b.f]
+    b.uv = [u[::-1] if u is not None else None for u in b.uv]
     e = Geo()
     blob(e.mat("izzo"), c - (0, 0.115, 0), (0.038, 0.050, 0.038), S(1.0, 0.86, 0.60), None, 14, 10, 0.0)
     lathe(e, [(0.0, -0.045), (0.018, -0.046), (0.018, -0.080), (0.0, -0.081)], 12, S(1.0, 0.86, 0.60), c, close=False)
@@ -912,37 +914,11 @@ def muskatli():
     s0 = len(g.f)
     g.mat("fold").face([g.vert((x, 0.112, z), S(0.26, 0.20, 0.15)) for x, z in rect(-L / 2, -0.065, L / 2, 0.065)], [(x, z) for x, z in rect(-L / 2, -0.065, L / 2, 0.065)])
     g.turn(s0, (0, 1, 0))
-    rnd = np.random.default_rng(12)
-    for i in range(46):
-        # round, scalloped leaves with a darker ring
-        a, t = rnd.uniform(0, TAU), rnd.uniform(0.2, 1.0)
-        root = np.array([rnd.uniform(-L / 2 + 0.04, L / 2 - 0.04), 0.115, rnd.uniform(-0.05, 0.05)])
-        lean = np.array([rnd.normal(0, 0.05), rnd.uniform(0.05, 0.20), rnd.normal(0.035, 0.055)])
-        top = root + lean
-        tube(g.mat("filc"), spline([root, root + lean * (0.5, 0.7, 0.4), top], 5), 0.0022, 4, S(0.34, 0.44, 0.20), caps="flat")
-        r_ = rnd.uniform(0.024, 0.042)
-        n = unit(np.array([lean[0] * 2.5, 0.16, lean[2] * 2.5 + 0.03]))
-        u = unit(np.cross(n, (0.3, 0.1, 1)))
-        v = np.cross(n, u)
-        gc = mix(S(0.26, 0.42, 0.16), S(0.42, 0.52, 0.22), rnd.random())
-        s0 = len(g.f)
-        m = 14
-        cen = g.vert(top + n * -0.006, mul(gc, 1.1))
-        r1 = [g.vert(top + (u * math.cos(TAU * k / m) + v * math.sin(TAU * k / m)) * r_ * 0.55, mul(gc, 0.62)) for k in range(m)]
-        r2 = [g.vert(top + (u * math.cos(TAU * k / m) + v * math.sin(TAU * k / m)) * r_ * (1.0 if k % 2 else 0.88) + n * 0.005, gc) for k in range(m)]
-        for k in range(m):
-            q = (k + 1) % m
-            g.face((cen, r1[k], r1[q]))
-            g.face((r1[k], r2[k], r2[q], r1[q]))
-        g.turn(s0, n)
-    for i in range(13):
-        root = np.array([rnd.uniform(-L / 2 + 0.05, L / 2 - 0.05), 0.12, rnd.uniform(-0.03, 0.05)])
-        top = root + (rnd.normal(0, 0.04), rnd.uniform(0.17, 0.27), rnd.uniform(0.0, 0.09))
-        tube(g.mat("filc"), spline([root, (root + top) / 2 + (0, 0.02, 0), top], 6), 0.0020, 4, S(0.40, 0.50, 0.24), caps="flat")
-        red = [S(0.80, 0.07, 0.06), S(0.86, 0.20, 0.26), S(0.92, 0.88, 0.84)][min(2, int(rnd.random() * 2.3))]
-        for k in range(11):
-            d = unit(rnd.normal(0, 1, 3) + (0, 0.7, 0.2))
-            blob(g.mat("filc"), top + d * 0.022, (0.0115, 0.0115, 0.0085), mul(red, rnd.uniform(0.75, 1.1)), None, 6, 4, 0.35, seed=k + i * 20)
+    s0 = len(g.f)
+    g.mat("fal").face([g.vert((x, 0.004, z), mul(S(0.36, 0.46, 0.33), 0.7)) for x, z in rect(-L / 2, -0.070, L / 2, 0.070)], [(x, z) for x, z in rect(-L / 2, -0.070, L / 2, 0.070)])
+    g.turn(s0, (0, -1, 0))
+    for i, (x, red) in enumerate(((-0.195, S(0.78, 0.06, 0.05)), (0.0, S(0.86, 0.30, 0.38)), (0.195, S(0.80, 0.08, 0.06)))):
+        geranium(g, (x, 0.112, 0.004), 0.118, 0.150, 20, 4, 21 + i, red, 0.15, 1.05, 0.075)
     return build("muskatli", g, 60.0)
 
 

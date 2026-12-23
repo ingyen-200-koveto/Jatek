@@ -892,5 +892,6 @@
 "mester_poor_1": "À ce prix-là, on regarde seulement. Mais regarder, c'est gratuit.",
 "mester_poor_2": "Rapportez encore quelques kilos d'escargots, je vous le garde.",
 "mester_poor_3": "Le dernier à acheter à crédit, c'était votre grand-père. Vous avez vu le résultat.",
-"shop_tip": "Tout est accroché au mur de la remise. Approche, regarde de près et achète avec [{interact}]."
+"shop_tip": "Tout est accroché au mur de la remise. Approche, regarde de près et achète avec [{interact}].",
+"auto_res": "La baisser si ça saccade"
 }
