@@ -36,8 +36,10 @@ var _homes := {}                         # house -> [its panes, its lights, its 
 var _lamps: Array = []                   # [bulb, light] of every street lamp
 var _hands: Array = []                   # [hour hand, minute hand] on each side of the tower
 var _bell: Node3D
+var _goods: Array = []                   # the crate before the shop with one night's help on it
+var _goods_body: StaticBody3D
 var _swing := 0.0                        # how hard the bell still swings
-var _struck := -1
+var _beat := 2.6                         # and how fast
 var _gates := {}                         # name -> {map, leaves [[node, shut, open]], shut [nodes], body, k}
 var stage := Transform3D()               # the stage's own frame: its floor is at y 0.62, the audience at +z
 var _stage := {"new": [], "old": [], "walls": [], "rubble": [], "floors": []}      # what there is of it once mended, and until then
@@ -400,6 +402,12 @@ func _shop() -> void:
 	solid(xf, Vector3(1.09, 0.3, 3.65), Vector3(0.5, 0.6, 0.36))
 	var lights: Array = [glow(xf * Vector3(-2.6, 1.6, 3.9), 0.7, 5.0), glow(xf * Vector3(2.6, 1.6, 3.9), 0.7, 5.0)]
 	_homes["bolt"] = [pane, lights, null]
+	# what Ilonka has for one night, on a crate by the door
+	var c := xf * Transform3D(Basis(Vector3.UP, -0.16), Vector3(-1.55, 0, 3.58))
+	c = _level(c, Vector3.ZERO, 0.0)
+	for q: Array in [["lada", Vector3.ZERO, 0.0], ["abrosz", Vector3.ZERO, 0.0], ["termosz", Vector3(-0.17, 0.302, -0.03), 0.6], ["kolomp", Vector3(0.0, 0.414, 0.03), 0.3], ["talp", Vector3(0.19, 0.303, 0.03), 0.25]]:
+		_goods.append(put(q[0], Gear.KIS, c * Transform3D(Basis(Vector3.UP, q[2]), q[1]), 28.0, q[0] == "lada"))
+	_goods_body = solid(c, Vector3(0, 0.22, 0), Vector3(0.7, 0.44, 0.46))
 
 func _church() -> void:
 	var xf := home("templom")
@@ -1104,6 +1112,10 @@ func refresh() -> void:
 		if h[2] != null:
 			(h[2] as GPUParticles3D).visible = on
 			(h[2] as GPUParticles3D).emitting = on
+	var open_shop := _has("bolt")
+	for m: Node3D in _goods:
+		m.visible = open_shop
+	_goods_body.process_mode = Node.PROCESS_MODE_INHERIT if open_shop else Node.PROCESS_MODE_DISABLED
 	var lit := _has("lampak")
 	for q: Array in _lamps:
 		(q[0] as MeshInstance3D).material_override = null if lit else Gear.mat("glass")
@@ -1146,10 +1158,16 @@ func _set_clock() -> void:
 	for h: Array in _hands:
 		(h[0] as Node3D).basis = (h[2] as Transform3D).basis * Basis(Vector3.BACK, -TAU * fmod(m / 720.0, 1.0))
 		(h[1] as Node3D).basis = (h[2] as Transform3D).basis * Basis(Vector3.BACK, -TAU * fmod(m / 60.0, 1.0))
-	var hour := int(m / 60.0)
-	if _has("ora") and _struck >= 0 and hour != _struck:
-		_swing = 1.0
-	_struck = hour
+
+## The bell in the tower: n strokes, one every `gap` seconds, heard all over the valley.
+func ring(n: int, gap := 2.6) -> void:
+	for i in n:
+		get_tree().create_timer(0.02 + gap * i).timeout.connect(_stroke.bind(gap))
+
+func _stroke(gap: float) -> void:
+	_swing = 1.0
+	_beat = TAU / clampf(gap, 1.4, 2.6)
+	NightAid.far_sound("bell", _bell.global_position, self, 7.0, 42.0, 520.0, 1.0 if gap > 1.0 else 1.06)
 
 func _process(dt: float) -> void:
 	_t += dt
@@ -1157,7 +1175,7 @@ func _process(dt: float) -> void:
 		_set_clock()
 	if _swing > 0.0:
 		_swing = maxf(0.0, _swing - dt * 0.09)
-		_bell.rotation.z = 0.62 * sin(_t * 2.6) * smoothstep(0.0, 0.4, _swing)
+		_bell.rotation.z = 0.62 * sin(_t * _beat) * smoothstep(0.0, 0.4, _swing)
 	for id: String in _gates:
 		var g: Dictionary = _gates[id]
 		var to := 1.0 if Maps.unlocked(g.map) else 0.0

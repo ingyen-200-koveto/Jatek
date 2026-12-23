@@ -263,6 +263,10 @@ func snail_k_at(_p: Vector3) -> float:
 	return snail_k
 
 ## The rare ones that live round here.
+## In the light of the village's street lamps, where the deer does not dare to go.
+func lit_at(_p: Vector3) -> bool:
+	return false
+
 func rare_at(_p: Vector3) -> Array:
 	return rare
 

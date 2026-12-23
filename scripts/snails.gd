@@ -73,8 +73,9 @@ func make_snail(at := Vector3.INF) -> Dictionary:
 	else:
 		mm = clampf(rng.randfn(31.0, 5.0), 18.0, 47.0)
 	# now and then one that a collector would pay for
+	var luck := Village.LUCK_K if Village.perk(Snail.Species.LEFTY) else 1.0
 	for r in world.rare_at(at):
-		if rng.randf() < float(r[1]):
+		if rng.randf() < float(r[1]) * luck:
 			if Snail.lives_in_water(int(r[0])):
 				var wet := world.water_spot(rng, at)
 				if wet == Vector3.INF:
@@ -91,6 +92,31 @@ func make_snail(at := Vector3.INF) -> Dictionary:
 		"pos": at,
 	}
 	_next_id += 1
+	return d
+
+## Host: one that a collector would pay for, of the kinds that live around `at`. {} if only the pond
+## kinds do and there is no water about.
+func make_rare(at: Vector3) -> Dictionary:
+	var kinds: Array = []
+	var all := 0.0
+	for r in world.rare_at(at):
+		if not Snail.lives_in_water(int(r[0])) and int(r[0]) != Snail.Species.GOLDEN:
+			kinds.append(r)
+			all += float(r[1])
+	if kinds.is_empty():
+		kinds = [[Snail.Species.ALBINO, 1.0]]
+		all = 1.0
+	var u := rng.randf() * all
+	var sp := int(kinds[0][0])
+	for r in kinds:
+		sp = int(r[0])
+		u -= float(r[1])
+		if u <= 0.0:
+			break
+	var d := make_snail(at)
+	var rr: Array = Snail.RARE[sp]
+	d["sp"] = sp
+	d["mm"] = snappedf(rng.randf_range(float(rr[3]), float(rr[4])), 0.1)
 	return d
 
 ## Snails that tumbled out of someone's container round c: they land in the grass and crawl off.

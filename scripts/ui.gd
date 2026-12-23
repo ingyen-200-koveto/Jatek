@@ -109,6 +109,8 @@ var _prompt_last := "~"
 var insp_box: PanelContainer
 var insp_species: Label
 var insp_size: Label
+var insp_keys: Label
+var insp_perk: Label                 # what a rare one is good for if it goes home with us
 var van_mark: Control
 var lost_mark: Control           # where the deer dropped our bucket
 var tut_card: PanelContainer     # the first night's lesson, a slip under the night's job
@@ -860,6 +862,7 @@ func _build_hud() -> void:
 	mic_icon.offset_bottom = -36
 	mic_icon.visible = false
 	hud.add_child(mic_icon)
+	_build_pockets()
 	# tips along the bottom, in the middle
 	hint_lbl = _shadowed(_label("", 21, bold_font))
 	hint_lbl.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
@@ -902,22 +905,11 @@ func _build_hud() -> void:
 	pr.add_theme_constant_override("separation", 10)
 	pr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.add_child(pr)
-	_prompt_cap = PanelContainer.new()
-	var cap := _sb(PAPER, 7, 11, 2)
-	cap.border_width_bottom = 4
-	cap.border_color = Color(0.62, 0.53, 0.38)
-	cap.shadow_color = Color(0, 0, 0, 0.4)
-	cap.shadow_size = 4
-	cap.shadow_offset = Vector2(0, 2)
-	_prompt_cap.add_theme_stylebox_override("panel", cap)
-	_prompt_cap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_prompt_cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var pc0 := _keycap(21)
+	_prompt_cap = pc0[0]
+	_prompt_key = pc0[1]
 	_prompt_cap.visible = false
 	pr.add_child(_prompt_cap)
-	_prompt_key = _label("", 21, bold_font, PAPER_INK)
-	_prompt_key.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_prompt_key.custom_minimum_size.x = 18
-	_prompt_cap.add_child(_prompt_key)
 	prompt_lbl = _shadowed(_label("", 24, bold_font))
 	pr.add_child(prompt_lbl)
 	# what you're holding
@@ -949,8 +941,11 @@ func _build_hud() -> void:
 	insp_box.add_child(iv)
 	insp_species = _label("", 22, bold_font, Color(0.5, 0.3, 0.06))
 	insp_size = _label("", 30, title_font, PAPER_INK)
-	var keys := _label(Game.t("inspect_keys"), 17, body_font, PAPER_MUTED)
-	for l in [insp_species, insp_size, keys]:
+	insp_perk = _label("", 18, hand_font, INK_BLUE)
+	insp_perk.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	insp_perk.custom_minimum_size.x = 360
+	insp_keys = _label(Game.t("inspect_keys"), 17, body_font, PAPER_MUTED)
+	for l in [insp_species, insp_size, insp_perk, insp_keys]:
 		(l as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		iv.add_child(l)
 	insp_box.visible = false
@@ -1006,6 +1001,82 @@ func _build_hud() -> void:
 	intro_box.modulate.a = 0.0
 	hud.add_child(intro_box)
 	_build_banner()
+
+## A key on a little cream keycap: [the cap, the label on it].
+func _keycap(px: int) -> Array:
+	var c := PanelContainer.new()
+	var cap := _sb(PAPER, 7, roundi(px * 0.52), 2)
+	cap.border_width_bottom = 4
+	cap.border_color = Color(0.62, 0.53, 0.38)
+	cap.shadow_color = Color(0, 0, 0, 0.4)
+	cap.shadow_size = 4
+	cap.shadow_offset = Vector2(0, 2)
+	c.add_theme_stylebox_override("panel", cap)
+	c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var l := _label("", px, bold_font, PAPER_INK)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.custom_minimum_size.x = px * 0.86
+	c.add_child(l)
+	return [c, l]
+
+# --- what we brought from home: lettuce and the watering can by their keys, tonight's helpers above them
+var _pockets: VBoxContainer
+var _pocket_kit: HBoxContainer
+var _pocket_rows := {}               # "bait", "water" -> [the row, its key, how many]
+var _pocket_last := ""
+
+func _build_pockets() -> void:
+	_pockets = VBoxContainer.new()
+	_pockets.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_pockets.offset_left = 284
+	_pockets.offset_right = 424
+	_pockets.offset_top = -210
+	_pockets.offset_bottom = -78
+	_pockets.alignment = BoxContainer.ALIGNMENT_END
+	_pockets.add_theme_constant_override("separation", 5)
+	_pockets.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(_pockets)
+	_pocket_kit = HBoxContainer.new()
+	_pocket_kit.add_theme_constant_override("separation", 7)
+	_pocket_kit.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pockets.add_child(_pocket_kit)
+	for q in [["bait", "lettuce"], ["water", "can"]]:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 7)
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var cap := _keycap(16)
+		row.add_child(cap[0])
+		row.add_child(HudIcon.make(q[1], 34))
+		var n := _shadowed(_label("", 23, title_font))
+		row.add_child(n)
+		_pockets.add_child(row)
+		_pocket_rows[q[0]] = [row, cap[1], n]
+	_pocket_last = ""
+
+## How many heads of lettuce and cans of water there are for tonight (-1: we have no such thing).
+func set_pockets(lettuce: int, cans: int) -> void:
+	if _pockets == null:
+		return
+	var key := "%d %d %s %s %s" % [lettuce, cans, str(Game.kit), Game.key_label("bait"), Game.key_label("water")]
+	if key == _pocket_last:
+		return
+	_pocket_last = key
+	for q in [["bait", lettuce], ["water", cans]]:
+		var r: Array = _pocket_rows[q[0]]
+		var n := int(q[1])
+		(r[0] as Control).visible = n >= 0
+		(r[0] as Control).modulate = Color(1, 1, 1, 1.0 if n > 0 else 0.45)
+		(r[1] as Label).text = Game.key_label(q[0])
+		(r[2] as Label).text = str(maxi(0, n))
+	for c in _pocket_kit.get_children():
+		c.queue_free()
+	for id: String in Village.KIT:
+		if Game.kit.has(id):
+			_pocket_kit.add_child(HudIcon.make(KIT_ICONS[id], 32))
+	_pocket_kit.visible = not Game.kit.is_empty()
+
+const KIT_ICONS := {"tea": "tea", "kolomp": "cowbell", "talp": "sole", "paprikas": "pot"}
 
 ## The ring round a snail: drawn by hand, breathing a little so the eye goes to it.
 func _build_tut_mark() -> void:
@@ -1692,8 +1763,8 @@ func _build_say_card() -> void:
 	sb.shadow_size = 12
 	sb.shadow_offset = Vector2(0, 4)
 	_say_card.add_theme_stylebox_override("panel", sb)
-	_say_card.anchor_left = 0.69
-	_say_card.anchor_right = 0.69
+	_say_card.anchor_left = 0.725
+	_say_card.anchor_right = 0.725
 	_say_card.anchor_top = 1.0
 	_say_card.anchor_bottom = 1.0
 	_say_card.offset_left = -360
@@ -1706,7 +1777,7 @@ func _build_say_card() -> void:
 	var grain := _grain_tex()
 	_say_card.draw.connect(func():
 		# the tail points up at whoever is talking
-		var x := _say_card.size.x * 0.5
+		var x := _say_card.size.x * 0.5 - 76.0
 		_say_card.draw_colored_polygon(PackedVector2Array([Vector2(x - 20, 2), Vector2(x + 14, 2), Vector2(x + 6, -22)]), PAPER)
 		_say_card.draw_texture_rect(grain, Rect2(Vector2(8, 8), _say_card.size - Vector2(16, 16)), true))
 	root.add_child(_say_card)
@@ -1918,7 +1989,7 @@ func _fill_debt() -> void:
 			var a := TAU * i / 26.0
 			p.draw_line(c + Vector2.from_angle(a) * 28, c + Vector2.from_angle(a) * 33, ink, 2.0, true)
 		p.draw_set_transform(c, -0.3, Vector2.ONE)
-		p.draw_string(caps_font, Vector2(-19, 6), "Végh", HORIZONTAL_ALIGNMENT_CENTER, 38, 15, ink)
+		p.draw_string(caps_font, Vector2(-30, 6), "Végh", HORIZONTAL_ALIGNMENT_CENTER, 60, 14, ink)
 		p.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE))
 	var row2 := HBoxContainer.new()
 	row2.add_theme_constant_override("separation", 14)
@@ -1966,7 +2037,7 @@ func _info_row(icon: String, title: String, sub: String, btn_text: String, enabl
 	var rp := _row_panel()
 	var row: HBoxContainer = rp[1]
 	if icon != "":
-		row.add_child(HudIcon.make(icon, 40, bold_font))
+		row.add_child(HudIcon.make(icon, 46, bold_font))
 	var info := VBoxContainer.new()
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	info.add_theme_constant_override("separation", 0)
@@ -2070,7 +2141,7 @@ func _tab_village() -> void:
 		if id == "paprikas":
 			continue
 		var c := Village.kit_cost(id)
-		_tab_box.add_child(_info_row({"tea": "moon", "kolomp": "deer", "talp": "boot"}[id], Game.t("k_" + id), Game.t("k_" + id + "_d"), Game.fmt_money(c) if c >= 0 else "",
+		_tab_box.add_child(_info_row(KIT_ICONS[id], Game.t("k_" + id), Game.t("k_" + id + "_d"), Game.fmt_money(c) if c >= 0 else "",
 			c >= 0 and Game.money >= c, func(): buy.emit("kit:" + id), Game.t("kit_ready")))
 
 func _tab_garden() -> void:
@@ -2078,12 +2149,20 @@ func _tab_garden() -> void:
 	head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	head.custom_minimum_size.x = 620
 	_tab_box.add_child(head)
+	_tab_box.add_child(_why("garden_why"))
 	for g in Game.GARDEN:
 		var id: String = g.id
 		var owned := Game.garden.has(id)
 		var cost := int(g.cost)
-		_tab_box.add_child(_info_row(["tree", "rain", "rake", "star"][Game.GARDEN.find(g)], Game.t("g_" + id), Game.t("g_" + id + "_d"),
+		_tab_box.add_child(_info_row(["lettuce", "barrel", "compost", "glasshouse"][Game.GARDEN.find(g)], Game.t("g_" + id), Game.t("g_" + id + "_d"),
 			"" if owned else Game.fmt_money(cost), not owned and Game.money >= cost, func(): buy.emit("garden:" + id), Game.t("owned")))
+	if Game.garden.has("glass"):
+		# a kettle over the fire before setting out
+		var ready := Game.kit.has("paprikas")
+		var row := _info_row("pot", Game.t("k_paprikas"), Game.t("k_paprikas_d") % Game.paprika, "" if ready else Game.t("k_cook"), Village.kit_cost("paprikas") == 0,
+			func(): buy.emit("kit:paprikas"), Game.t("k_cooked"))
+		_tab_box.add_child(row)
+		_looks_at(row, "kettle")
 
 func _tab_tanks() -> void:
 	var head := _label(Game.t("tanks_info") % [Game.kept_in(false), Game.slots(false), Game.kept_in(true), Game.slots(true)], 18, body_font, MUTED)
@@ -2095,19 +2174,33 @@ func _tab_tanks() -> void:
 		e.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		e.custom_minimum_size.x = 620
 		_tab_box.add_child(e)
+	_tab_box.add_child(_why("tanks_why"))
+	var told := {}
 	for i in Game.collection.size():
 		var e: Array = Game.collection[i]
 		var sp := int(e[0])
 		var v := Game.kept_value(sp, float(e[1]))
 		var where := Game.t("in_water") if Snail.lives_in_water(sp) else Game.t("on_land")
 		var idx := i
-		_tab_box.add_child(_info_row("snail", Snail.species_name(sp), "%d mm  ·  %s" % [int(round(float(e[1]))), where], Game.t("sell_for") % Game.fmt_money(v), true, func(): buy.emit("sell:%d" % idx)))
+		# the first of each kind says what it is good for
+		var sub := "%d mm  ·  %s" % [int(round(float(e[1]))), where]
+		if not told.has(sp):
+			told[sp] = true
+			sub += "\n" + Snail.perk_text(sp)
+		_tab_box.add_child(_info_row("snail", Snail.species_name(sp), sub, Game.t("sell_for") % Game.fmt_money(v), true, func(): buy.emit("sell:%d" % idx)))
 	var tc := Game.tank_cost()
 	if tc >= 0:
 		_tab_box.add_child(_info_row("bucket", Game.t("new_tank"), Game.t("new_tank_d"), Game.fmt_money(tc), Game.money >= tc, func(): buy.emit("tank")))
 	if not Game.aquarium:
 		_tab_box.add_child(_info_row("rain", Game.t("new_aqua"), Game.t("new_aqua_d"), Game.fmt_money(Game.AQUARIUM_COST), Game.money >= Game.AQUARIUM_COST, func(): buy.emit("aquarium")))
 	_bus_row()
+
+## One line in grandad's hand: what all this is for.
+func _why(key: String) -> Label:
+	var l := _label(Game.t(key), 21, hand_font, GOLD)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size.x = 620
+	return l
 
 ## The Csigabusz in the shop: for sale from the notebook's sixth page, greyed out before.
 func _bus_row() -> void:
@@ -2946,6 +3039,8 @@ func show_end(d: Dictionary) -> void:
 	var hl: Array = []
 	if int(home.get("harvest", 0)) > 0:
 		hl.append(Game.t("t_harvest") % int(home.harvest))
+	if int(home.get("paprika", 0)) > 0:
+		hl.append(Game.t("t_paprika"))
 	if (home.get("born", []) as Array).size() > 0:
 		hl.append(Game.t("t_born") % (home.born as Array).size())
 	if int(home.get("hungry", 0)) > 0:
@@ -3304,6 +3399,9 @@ func update_hud(k: float, time_left: float, player: Player, hint: String) -> voi
 		var d := player.held
 		var sp := int(d.sp)
 		insp_species.text = Snail.species_name(sp)
+		insp_perk.text = Snail.perk_text(sp)
+		insp_perk.visible = insp_perk.text != ""
+		insp_keys.visible = insp_perk.text == ""       # (a rare one goes home, not into the bucket)
 		if Snail.is_rare(sp):
 			insp_species.add_theme_color_override("font_color", Color(0.06, 0.42, 0.5))
 			insp_size.text = Game.t("inspect_rare") % Game.fmt_money(Snail.rare_value(sp, float(d.mm)))

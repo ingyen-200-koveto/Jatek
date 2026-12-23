@@ -20,6 +20,8 @@ var showing := false                   # holding up a picked snail to look at it
 var pull: Node3D                       # the grip of a handcart to pull behind (or null)
 var reading := false                   # both hands on grandad's map, the gear put aside
 var sheet: Node3D                      # the map itself (see CharRig.read_map)
+var can: Node3D                        # the watering can (see CharRig.pour)
+var can_t := -1.0                      # how long they have had it out (below 0: put away)
 var gone := false                      # the container is not with them: a deer has it
 var counter: Array = []                # somebody behind a counter: where the two hands lie on it (in the rig's space)
 var _cnt := [1.0, 1.0]
@@ -79,6 +81,10 @@ func _process_modification_with_delta(dt: float) -> void:
 	if rig == null or not rig.is_visible_in_tree():
 		return
 	action_t += dt
+	if can_t >= 0.0:
+		can_t += dt
+		if can_t > FpGarden.POUR:
+			can_t = -1.0
 	var sk := get_skeleton()
 	var gx := sk.global_transform.orthonormalized()
 	var rb := rig.global_basis.orthonormalized()
@@ -288,6 +294,15 @@ func _tool(sk: Skeleton3D, gx: Transform3D, rb: Basis, dt: float) -> void:
 	var show := smoothstep(0.0, 1.0, _show_k)
 	if snail:
 		snail.visible = _show_k > 0.02
+	if can:
+		var out := smoothstep(0.0, 0.35, can_t) * (1.0 - smoothstep(FpGarden.POUR - 0.4, FpGarden.POUR, can_t)) if can_t >= 0.0 else 0.0
+		can.visible = out > 0.35
+		if tool:
+			tool.visible = not can.visible and _read_k <= 0.4
+		(can.get_meta("drops") as CPUParticles3D).emitting = can_t > FpGarden.POUR_FROM and can_t < FpGarden.POUR_TO
+		if can.visible:
+			_water(sk, gx, rb, s, out)
+			return
 	if tool == null:
 		if _show_k <= 0.0:
 			var picking := action == "pick"
@@ -362,6 +377,25 @@ func _tool(sk: Skeleton3D, gx: Transform3D, rb: Basis, dt: float) -> void:
 	tool.global_transform = Transform3D(Basis(ax.cross(up).normalized(), up, -ax).scaled(Vector3.ONE * sc), bar[0])
 	if snail:
 		_set_snail(rb, tool.global_transform * (tool.get_meta("tip", Vector3(0, 0, -0.4)) as Vector3) + Vector3(0, -0.012, 0))
+
+## The can held out in front at the hip, tipped until the water runs, swung a little from side to side.
+func _water(sk: Skeleton3D, gx: Transform3D, rb: Basis, s: Vector3, out: float) -> void:
+	var h := hands[1] as FpHand
+	h.pose("wood")
+	var tip := smoothstep(0.5, 0.95, can_t) * (1.0 - smoothstep(FpGarden.POUR_TO, FpGarden.POUR_TO + 0.35, can_t))
+	var b := rb * Basis(Vector3.UP, 0.22 + 0.16 * sin(can_t * 1.9) * tip) * Basis(Vector3.RIGHT, -FpGarden.TILT * tip)
+	var g := s + rb * Vector3(-0.03 + 0.03 * sin(can_t * 2.4) * tip, -0.235 + 0.05 * tip, -0.20 - 0.03 * tip)
+	var pole := rb * Vector3(0.7, -0.5, 0.6)
+	var e := s + rb * Vector3(0.08, -0.2, 0.05)
+	for n in 3:
+		h.hold(g, -b.z, e, "wood")
+		var far := h.global_position.distance_to(s) - (_l1 + _l2 - 0.004)
+		if far > 0.0:
+			g += (s - h.global_position).normalized() * far
+		e = _elbow(s, h.global_position, pole)
+	h.hold(g, -b.z, e, "wood")
+	_place(sk, gx, 1, h.global_transform, out, pole)
+	can.global_transform = Transform3D(b.scaled(Vector3.ONE * 0.80), h.bar("wood")[0])
 
 ## The snail held up sits level with its side to the picker's face.
 func _set_snail(rb: Basis, at: Vector3) -> void:

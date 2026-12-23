@@ -9,6 +9,7 @@ var mode := Mode.MENU
 var world: World
 var field: SnailField
 var shrooms: ShroomField
+var aid: NightAid                # lettuce, the watering can, the bell: what home is good for out here
 var buyer: Buyer
 var player: Player
 var ui: UI
@@ -29,6 +30,7 @@ var _hog_at := -1.0             # host: when tonight's hedgehog comes out (secon
 var _hog_send := 0.0
 var _hog_ouch := 0.0
 var _hog_ate_seen := false
+var _warned_of := 0             # host: who has been warned of the deer behind them
 var deer: Deer
 var _deer_at := -1.0            # host: when tonight's deer comes out of the wood
 var _deer_send := 0.0
@@ -127,6 +129,7 @@ func _ready() -> void:
 		for sp in [2, 3, 6, 7, 2, 4, 5, 4]:
 			var r: Array = Snail.RARE[sp]
 			Game.collection.append([sp, (float(r[3]) + float(r[4])) * 0.5, float(sp) * 3.1])
+	_test_belongings()
 	# the studio card first, so there's something to look at while the base is built
 	var splash: Splash = null
 	if DisplayServer.get_name() != "headless" and (_args.is_empty() or _args.has("splash")):
@@ -175,6 +178,10 @@ func _ready() -> void:
 	shrooms.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(shrooms)
 	shrooms.setup(world)
+	aid = NightAid.new()
+	aid.process_mode = Node.PROCESS_MODE_PAUSABLE
+	add_child(aid)
+	aid.setup(world, field)
 	buyer = Buyer.new()
 	buyer.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(buyer)
@@ -315,6 +322,7 @@ func _go_menu() -> void:
 	RenderingServer.global_shader_parameter_set("lamp_pos", Vector4(0, -100, 0, 0))
 	field.clear()
 	shrooms.clear()
+	aid.clear()
 	_clear_hog()
 	_clear_deer()
 	world.clear_marks()
@@ -406,6 +414,7 @@ func _go_lobby() -> void:
 	_clear_remotes()
 	field.clear()
 	shrooms.clear()
+	aid.clear()
 	_clear_hog()
 	_clear_deer()
 	world.clear_marks()
@@ -442,6 +451,7 @@ func _switch_world(id: String) -> void:
 		return
 	field.clear()
 	shrooms.clear()
+	aid.clear()
 	_clear_hog()
 	_clear_deer()
 	for c in carts.values():
@@ -466,6 +476,7 @@ func _switch_world(id: String) -> void:
 	_hook_world()
 	field.setup(world)
 	shrooms.setup(world)
+	aid.setup(world, field)
 	_new_buyer()
 	player.world = world
 	player.camera.attributes = world.cam_attr
@@ -600,7 +611,7 @@ func _host_start_night() -> void:
 	field.set_conditions(maxf(float(info.rain), world.damp_min), Net.players.size(), 0.0)
 	field.near = [world.spawn]
 	field.gear_k = 1.0 + 0.12 * Gear.container_tier() + 0.15 * Gear.tool_tier()
-	_hog_at = float(d.len) * randf_range(0.12, 0.28)
+	_hog_at = float(d.len) * (randf_range(0.03, 0.06) if Game.garden.has("compost") else randf_range(0.12, 0.28))
 	if _args.has("hog"):
 		_hog_at = float(_args.hog)
 	_deer_at = float(d.len) * randf_range(0.2, 0.36)
@@ -636,10 +647,14 @@ func _begin_night(d: Dictionary) -> void:
 	stats = d.get("stats", _fresh_stats())
 	field.clear()
 	shrooms.clear()
+	aid.clear()
 	_clear_hog()
 	_clear_deer()
 	field.time = t
 	shrooms.load_list(d.get("shrooms", []))
+	aid.load_list(d.get("baits", []))
+	_warned_of = 0
+	player.refresh_gear()                # (tonight's cowbells)
 	_rain_boost = Vector2(-1.0, 0.0)
 	_lures.clear()
 	field.lure_pts = []
@@ -900,6 +915,7 @@ func _process(dt: float) -> void:
 	Game.score_fade(_score_k)
 	field.time = t
 	_mushrooms(dt)
+	_from_home(dt, k)
 	if Net.is_host() and running:
 		field.set_conditions(maxf(rain, world.damp_min), Net.players.size(), k)
 		field.near = pos
@@ -963,6 +979,10 @@ func _process(dt: float) -> void:
 		ui.banner("trophy", Game.t("goal_banner"), Game.goal_text(night.goal))
 		Game.play("goal", -2.0)
 	ui.cam = player.camera
+	if world.outdoors:
+		ui.set_pockets(Game.lettuce if Game.lettuce + Game.lettuce_per_night() > 0 else -1, aid.cans if Game.garden.has("barrel") else -1)
+	else:
+		ui.set_pockets(-1, -1)
 	ui.update_hud(k, length - t, player, _hint)
 	ui.set_mic(voice.talking, voice.level)
 
@@ -993,11 +1013,43 @@ func _mushrooms(dt: float) -> void:
 			pts.append(player.global_position)
 		elif remotes.has(id):
 			pts.append((remotes[id] as Node3D).global_position)
+	pts.append_array(aid.points())
 	field.lure_pts = pts
 	_sense_t -= dt
 	if _sense_t <= 0.0:
 		_sense_t = 0.2
 		field.sense(player.global_position, 18.0, 1.0 if player.fx.has("eye") else 0.0)
+
+## What the garden, the shop and the church clock are good for at night (see NightAid).
+func _from_home(dt: float, k: float) -> void:
+	var up := aid.step(dt, t, Net.is_host() and running)
+	if Net.is_host() and running:
+		up.append_array(aid.host_find(t, hog))
+	if not up.is_empty():
+		Net.to_all("snail_add", up)
+	if running and aid.bell(k, length - t, (world as WorldValley).things if world is WorldValley else null):
+		_show_hint("hint_bell", 10.0)
+	aid.clank(dt, deer)
+
+## Q or R: is there a lettuce left, or water in the can?
+func _tend(what: String) -> void:
+	if not world.outdoors:
+		return
+	if what == "bait":
+		if Game.lettuce > 0:
+			player.tend("lay")
+		else:
+			_show_hint("hint_no_lettuce", 5.0, true)
+			Game.play("click", -8.0, 0.7)
+	elif not Game.garden.has("barrel"):
+		_show_hint("hint_no_barrel", 5.0, true)
+		Game.play("click", -8.0, 0.7)
+	elif aid.cans > 0:
+		aid.cans -= 1
+		player.tend("pour")
+	else:
+		_show_hint("hint_no_water", 5.0, true)
+		Game.play("click", -8.0, 0.7)
 
 ## Esőhívás: how much harder it rains right now.
 func _rain_boost_k() -> float:
@@ -1075,7 +1127,7 @@ func _sale(b: Array, price: int) -> Dictionary:
 	var kg := 0.0
 	for e in b:
 		kg += Snail.weight_g(float(e[0]), int(e[1])) / 1000.0
-	return {"kg": kg, "pay": int(round(kg * price * Game.bonus_mult()))}
+	return {"kg": kg, "pay": int(round(kg * price * Game.bonus_mult() * (Village.GOLD_K if Village.perk(Snail.Species.GOLDEN) else 1.0)))}
 
 func _host_end_night() -> void:
 	running = false
@@ -1199,6 +1251,7 @@ func _make_hog(p: Vector3) -> void:
 	hog.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(hog)
 	hog.setup(world, field, int(night.get("info", {}).get("seed", 7)) + 3)
+	hog.friend = Game.garden.has("compost")
 	p.y = world.ground_y(p.x, p.z)
 	hog.position = p
 
@@ -1207,7 +1260,7 @@ func _hedgehog(dt: float, pickers: Array) -> void:
 		# out of the hedge somewhere nobody is standing
 		var rng := RandomNumberGenerator.new()
 		rng.seed = int(t * 1000.0)
-		var best := world.beast_spot(rng, pickers, 11.0)
+		var best := world.beast_spot(rng, pickers, 8.0 if Game.garden.has("compost") else 11.0)
 		if best == Vector3.INF:
 			_hog_at = t + 5.0
 		else:
@@ -1217,7 +1270,9 @@ func _hedgehog(dt: float, pickers: Array) -> void:
 		return
 	if Net.is_host():
 		if running:
-			hog.host_step(dt, pickers)
+			var said := hog.host_step(dt, pickers)
+			if said.has("found"):
+				Net.to_all("hog_found", said.found)
 		_hog_send += dt
 		if _hog_send > 0.1:
 			_hog_send = 0.0
@@ -1292,14 +1347,14 @@ func _deer_view() -> Dictionary:
 	var pk := {}
 	pk[me] = {"pos": player.global_position, "eye": player.camera.global_position, "look": -player.camera.global_basis.z,
 		"lamp": player.lamp_on, "sprint": player.sprinting, "n": (buckets.get(me, []) as Array).size(),
-		"busy": player.inspecting() or player.slip_t >= 0.0, "lost": _lost.has(me), "safe": _near_van(player.global_position)}
+		"busy": player.inspecting() or player.slip_t >= 0.0, "lost": _lost.has(me), "safe": _near_van(player.global_position) or world.lit_at(player.global_position)}
 	for id in remotes:
 		var rp := remotes[id] as RemotePlayer
 		if not rp.visible:
 			continue
 		pk[id] = {"pos": rp.global_position, "eye": rp.global_position + Vector3(0, 1.6, 0), "look": rp.look_dir(),
 			"lamp": rp.lamp_on, "sprint": rp.running(), "n": (buckets.get(id, []) as Array).size(),
-			"busy": rp.inspecting, "lost": _lost.has(id), "safe": _near_van(rp.global_position)}
+			"busy": rp.inspecting, "lost": _lost.has(id), "safe": _near_van(rp.global_position) or world.lit_at(rp.global_position)}
 	return pk
 
 func _deer_step(dt: float, pickers: Array) -> void:
@@ -1326,9 +1381,17 @@ func _deer_step(dt: float, pickers: Array) -> void:
 		return
 	if Net.is_host():
 		if running:
+			deer.baits = aid.baits
+			deer.jumpy = Game.kit.has("kolomp")
 			var ev := deer.host_step(dt, _deer_view())
 			if not ev.is_empty():
 				_host_deer_event(ev)
+			# the ramshorn at home has taught its kind out here to blow when somebody is being followed
+			if deer.state != Deer.S.STALK:
+				_warned_of = 0
+			elif _warned_of != deer.victim and Village.perk(Snail.Species.RAMSHORN) and _picker_pos(deer.victim).distance_to(deer.position) < 13.0:
+				_warned_of = deer.victim
+				Net.to_peer(deer.victim, "deer_near")
 		_deer_send += dt
 		if _deer_send > 0.1:
 			_deer_send = 0.0
@@ -1388,6 +1451,8 @@ func _host_deer_event(ev: Dictionary) -> void:
 		Net.to_all("deer_drop", [int(a[0]), p.x, p.z])
 	elif ev.has("spot"):
 		Net.to_all("deer_spot", int(ev.spot))
+	elif ev.has("ate"):
+		Net.to_all("ate", int(ev.ate))
 
 func _deer_grabbed(who: int, n: int) -> void:
 	if deer:
@@ -1414,6 +1479,7 @@ func _deer_dropped(who: int, p: Vector3) -> void:
 	var b := Gear.container_model(Gear.container_tier())
 	Gear.set_fill(b, 0.35, 6)
 	Gear.lay_handle(b)
+	Gear.bell_on(b)
 	var r := 0.13
 	for c in b.find_children("*", "MeshInstance3D", true, false):
 		var ab := (c as MeshInstance3D).get_aabb()
@@ -1653,6 +1719,10 @@ func _on_player(kind: String, data: Variant) -> void:
 				_stop_roam(_use_tab(String(data)))
 			else:
 				Net.to_host("use", data)
+		"tend":
+			_tend(String(data))
+		"bait", "water":
+			Net.to_host(kind, data)
 		"note_full":
 			_show_hint("hint_full", 5.0, true)
 		"wave":
@@ -1739,6 +1809,7 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 				n["stats"] = stats
 				n["progress"] = Game.progress_state()
 				n["shrooms"] = shrooms.snapshot()
+				n["baits"] = aid.snapshot()
 				Net.to_peer(from, "sync", {"night": n, "snails": field.snapshot()})
 			elif host and mode == Mode.END:
 				Net.to_peer(from, "end", last_end)
@@ -1799,6 +1870,48 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 		"sell":
 			if host:
 				_host_sell(from)
+		"bait":
+			if host and mode == Mode.PLAY and typeof(data) == TYPE_VECTOR3:
+				var bd := aid.host_bait(data, _picker_pos(from), t)
+				if bd.is_empty():
+					Net.to_peer(from, "tend_no", "lettuce")
+				else:
+					Net.to_all("baited", bd)
+					_tal(from, "bait")
+		"baited":
+			if typeof(data) == TYPE_DICTIONARY and data.has("id") and mode == Mode.PLAY:
+				Game.lettuce = maxi(0, int(data.get("left", Game.lettuce)))
+				aid.lay(data)
+				_show_hint("hint_bait", 9.0)
+		"ate":
+			for b in aid.baits:
+				if int(b.id) == int(data) and (b.p as Vector3).distance_to(player.position) < 35.0:
+					ui.notify("deer", Game.t("n_ate_t"), Game.t("n_ate"))
+			aid.eaten(int(data))
+		"water":
+			if host and mode == Mode.PLAY and typeof(data) == TYPE_VECTOR3:
+				if aid.host_water(from, data, _picker_pos(from), t):
+					Net.to_all("watered", [from, data])
+				else:
+					Net.to_peer(from, "tend_no", "water")
+		"watered":
+			if typeof(data) == TYPE_ARRAY and mode == Mode.PLAY:
+				aid.wet(data[1])
+				if int(data[0]) == Net.me():
+					_show_hint("hint_water", 9.0)
+				elif remotes.has(int(data[0])):
+					(remotes[int(data[0])] as RemotePlayer).pour()
+					Game.play_at("watering", data[1], self, -2.0)
+		"tend_no":
+			_show_hint("hint_no_" + String(data), 5.0, true)
+		"hog_found":
+			if typeof(data) == TYPE_ARRAY and data.size() >= 3 and mode == Mode.PLAY:
+				ui.notify("hog", Game.t("n_found_t"), Game.t("n_found"))
+				_show_hint("hint_friend", 9.0)
+		"deer_near":
+			if mode == Mode.PLAY:
+				Game.play("kurt", -3.0)
+				ui.notify("danger", Game.t("n_near_t"), Game.t("n_near"))
 		"use":
 			if host and mode == Mode.PLAY and typeof(data) == TYPE_STRING:
 				_host_use(String(data), from)
@@ -1831,7 +1944,7 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 		"hog_in":
 			if not host and hog == null and typeof(data) == TYPE_ARRAY:
 				_make_hog(Vector3(float(data[0]), 0, float(data[1])))
-			ui.notify("hog", Game.t("n_hog_t"), Game.t("n_hog"))
+			ui.notify("hog", Game.t("n_hog_t"), Game.t("n_hog_friend" if Game.garden.has("compost") else "n_hog"))
 		"deer_in":
 			if not host and deer == null and typeof(data) == TYPE_ARRAY:
 				_make_deer(Vector3(float(data[0]), 0, float(data[1])), bool(data[2]))
@@ -2313,9 +2426,67 @@ func _test_screen(s: String) -> void:
 			ui.show_screen("settings")
 			ui._show_set_tab(s.trim_prefix("settings_"))
 
+## Test runs: what the team has when it starts. --garden=bed,barrel,compost,glass (or all), --lettuce=N,
+## --paprika=N, --kit=tea,kolomp,talp,paprikas (or all), --village=lampak,ora,bolt,szinpad (or all),
+## --keep=2,3,6 (kinds of rare snails), --lv=bucket,tool,lamp,boots,coat, --due (the bailiff is here),
+## --seized=lamp (and he has taken it), --paid=N (instalments).
+func _test_belongings() -> void:
+	var list := func(key: String, everything: Array) -> Array:
+		var v := String(_args.get(key, ""))
+		return everything if v == "all" else Array(v.split(",", false))
+	if _args.has("garden"):
+		for id in list.call("garden", ["bed", "barrel", "compost", "glass"]):
+			Game.garden[id] = true
+	if _args.has("lettuce"):
+		Game.lettuce = int(_args.lettuce)
+	if _args.has("paprika"):
+		Game.paprika = int(_args.paprika)
+	if _args.has("kit"):
+		Game.kit = list.call("kit", Village.KIT.keys())
+	if _args.has("village"):
+		Game.village = list.call("village", ["lampak", "ora", "bolt", "szinpad"])
+	if _args.has("keep"):
+		for sp in list.call("keep", ["2", "3", "4", "5", "6", "7"]):
+			var r: Array = Snail.RARE[int(sp)]
+			Game.collection.append([int(sp), (float(r[3]) + float(r[4])) * 0.5, float(int(sp)) * 3.1])
+	if _args.has("lv"):
+		var l := String(_args.lv).split(",")
+		for i in mini(l.size(), Game.UPGRADES.size()):
+			Game.lv[Game.UPGRADES[i].id] = int(l[i])
+	if _args.has("paid"):
+		Game.debt.paid = int(_args.paid)
+	if _args.has("due") or _args.has("seized"):
+		Game.debt.due = true
+	if _args.has("seized"):
+		Game.debt.seized = String(_args.seized)
+		Game.debt.extra = Village.FEE
+
+## Test runs: --tend=bait,water,... does these one after the other, --tend_every seconds apart from
+## --tend_at on; --aid_dbg says what came of it.
+func _test_tend() -> void:
+	if mode != Mode.PLAY:
+		return
+	if _args.has("tend"):
+		var acts := String(_args.tend).split(",")
+		var gap := float(_args.get("tend_every", "6"))
+		var i := int((t - float(_args.get("tend_at", "4"))) / gap)
+		if t >= float(_args.get("tend_at", "4")) and i < acts.size() and i != int(_args.get("_tended", -1)):
+			_args["_tended"] = i
+			print("[tend] t=%.1f %s: lettuce %d, cans %d, busy %s" % [t, acts[i], Game.lettuce, aid.cans, player.view.busy()])
+			_tend(acts[i])
+	if _args.has("aid_dbg") and _frames % 120 == 0:
+		var near := field.count_near(player.position, 3.0)
+		var b: Array = []
+		for x in aid.baits:
+			b.append([x.id, (x.p as Vector3).snapped(Vector3(0.1, 0.1, 0.1)), field.count_near(x.p, 1.5)])
+		print("[aid] t=%.1f me=%s near=%d baits=%s%s%s" % [t, player.position.snapped(Vector3(0.1, 0.1, 0.1)), near, str(b),
+			"" if deer == null else " deer=%d %.1f m" % [deer.state, deer.position.distance_to(player.position)],
+			"" if hog == null else " hog=%d %.1f m" % [hog.state, hog.position.distance_to(player.position)]])
+
 func _test_hooks() -> void:
 	if _args.is_empty():
 		return
+	_test_tend()
 	if _args.has("slip") and mode == Mode.PLAY and _frames == int(_args.slip) and Net.is_host():
 		# test: a few snails in the bucket, then down in the mud
 		buckets[Net.me()] = [[30.0, 0], [31.5, 0], [22.0, 1]]

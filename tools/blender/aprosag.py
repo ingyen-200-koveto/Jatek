@@ -188,6 +188,8 @@ def lada():
     """The fruit crate by the shop's door, a checked cloth over it: tonight's goods."""
     g = Geo()
     shed.crate(g, (0, 0, 0), (0.62, 0.285, 0.40), 5)
+    crate = build("lada", g)
+    g = Geo()
     g.mat("vaszon")
     n, m = 34, 24
     P = {}
@@ -205,9 +207,32 @@ def lada():
             c = [S(0.90, 0.87, 0.78), S(0.74, 0.40, 0.36), S(0.60, 0.09, 0.08)][i % 2 + j % 2]
             w = [(i * 0.026, j * 0.026), (i * 0.026, (j + 1) * 0.026), ((i + 1) * 0.026, (j + 1) * 0.026), ((i + 1) * 0.026, j * 0.026)]
             for f in (1, -1):
-                idx = [g.vert(v + np.array((0, 0.0009 * f, 0.0005 * f)), (*mul(c, 0.94 + 0.1 * fbm(v, 9, 3))[:3], 0.0)) for v in q]
+                idx = [g.vert(v + np.array((0, 0.0009 * f, 0.0005 * f)), (*mul(c, 0.94 + 0.1 * fbm(v, 9, 3))[:3], 0.94)) for v in q]
                 g.face(idx if f > 0 else idx[::-1], w if f > 0 else w[::-1])
-    return [build("lada", g)]
+    cloth = build("abrosz", g, 180.0, weighted=False, recalc=False)
+    # the checks do not share their corners, so the folds get their soft light from the whole cloth
+    N = {}
+    for i in range(n + 1):
+        for j in range(m + 1):
+            a = P[min(n, i + 1), j] - P[max(0, i - 1), j]
+            b = P[i, min(m, j + 1)] - P[i, max(0, j - 1)]
+            v = np.cross(b, a)
+            N[i, j] = v / max(1e-9, np.linalg.norm(v))
+    keys = list(P)
+    where = np.array([P[k] for k in keys])
+    me = cloth.data
+    me.use_auto_smooth = True
+    split = []
+    for poly in me.polygons:
+        # Blender's own axes: x right, y away, z up
+        up = np.array((poly.normal.x, poly.normal.z, -poly.normal.y))
+        for li in poly.loop_indices:
+            c = me.vertices[me.loops[li].vertex_index].co
+            k = keys[int(np.argmin(((where - np.array((c.x, c.z, -c.y))) ** 2).sum(1)))]
+            v = N[k] * (1.0 if np.dot(N[k], up) >= 0.0 else -1.0)
+            split.append((v[0], -v[2], v[1]))
+    me.normals_split_custom_set(split)
+    return [crate, cloth]
 
 
 def bogracs():

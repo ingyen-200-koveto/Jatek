@@ -474,7 +474,7 @@ func _props() -> void:
 			["village_lampak", Vector3(-9.0, 1.6, -13.0), Vector3(-13.6, 2.7, -21.6)],
 			["village_ora", Vector3(-14.2, 1.6, -15.4), Vector3(-7.9, 9.2, -26.6)],
 			["village_bolt", Vector3(-10.4, 1.6, -21.8), Vector3(-17.6, 1.55, -27.2)],
-			["village_szinpad", Vector3(-4.4, 1.7, -11.9), Vector3(2.1, 1.9, -21.4)]]:
+			["village_szinpad", Vector3(-2.3, 1.65, -13.0), Vector3(2.4, 2.0, -21.4)]]:
 		cam_views[v[0]] = Shed.aim(v[1], v[2])
 
 func _mirrors_sky(m: ShaderMaterial) -> void:
@@ -681,8 +681,12 @@ func snail_ok(x: float, z: float) -> bool:
 ## They are out where the pin is tonight; elsewhere there are fewer, and in the village hardly any.
 func snail_k_at(p: Vector3) -> float:
 	var z := zone_at(p.x, p.z)
-	var k := (1.0 + 0.10 * z.x + 0.18 * z.y) * lerpf(1.0, 0.16, z.z)
+	# (once the street lamps burn, they come to the gardens there after all)
+	var k := (1.0 + 0.10 * z.x + 0.18 * z.y) * lerpf(1.0, 0.62 if Village.has("lampak") else 0.16, z.z)
 	return k * (1.0 if PLACE_OF[part_at(p.x, p.z)] == place_id else 0.6)
+
+func lit_at(p: Vector3) -> bool:
+	return Village.has("lampak") and zone_at(p.x, p.z).z > 0.3
 
 const RARE_WOOD := [[Snail.Species.ALBINO, 0.0025], [Snail.Species.LEFTY, 0.0018]]
 const RARE_MARSH := [[Snail.Species.POND, 0.006], [Snail.Species.RAMSHORN, 0.004], [Snail.Species.ALBINO, 0.0015]]

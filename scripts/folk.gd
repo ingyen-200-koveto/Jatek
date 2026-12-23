@@ -15,11 +15,12 @@ const BENCH := {
 	"shed_boots": [Vector3(2.45, 0.0, 0.45), 0.55],
 	"shed_coat": [Vector3(2.50, 0.0, 1.35), 0.70],
 }
+const FIRE := [Vector3(-7.85, 0.0, 5.75), -PI / 2 - 0.42]        # and by the kettle in the yard
 ## The mayor goes along to what is being looked at in the village (elsewhere she stands on the square).
 const SQUARE := {
 	"village_ora": [Vector3(-11.0, 0.0, -19.6), PI + 0.35],
-	"village_bolt": [Vector3(-13.6, 0.0, -24.4), PI + 0.75],
-	"village_szinpad": [Vector3(0.4, 0.0, -16.6), PI + 0.55],
+	"village_bolt": [Vector3(-13.05, 0.0, -25.1), PI + 0.75],
+	"village_szinpad": [Vector3(-1.4, 0.0, -16.3), PI - 0.25],
 }
 signal spoke(who: String, words: String, secs: float)      # for the menu's card
 
@@ -124,8 +125,8 @@ func look(view: String, at_once := false) -> void:
 	var was := _view
 	_view = view
 	var in_shed := view.begins_with("shed")
-	var at := _in_shed(view if in_shed else "shed")
-	if at_once:
+	var at := [_on(FIRE[0]), FIRE[1]] if view == "kettle" else _in_shed(view if in_shed else "shed")
+	if at_once or mester.position.distance_to(at[0]) > 6.0:
 		mester.stand(at[0], at[1])
 	else:
 		mester.go(at[0], at[1])
@@ -140,6 +141,11 @@ func look(view: String, at_once := false) -> void:
 			# not a word while the mouse only runs along the list
 			_tell(mester, line("mester_max", 2) if Game.upgrade_cost(id) < 0 else Game.t("mester_%s_%d" % [id, int(Game.lv[id]) + 1]), 0.45)
 	elif was.begins_with("shed"):
+		_soon = _soon.filter(func(s): return s[0] != mester)
+		mester.speech.hush()
+	if view == "kettle":
+		_tell(mester, Game.t("mester_ust_%d" % (3 if Game.kit.has("paprikas") else (2 if Game.paprika > 0 else 1))), 0.45)
+	elif was == "kettle":
 		_soon = _soon.filter(func(s): return s[0] != mester)
 		mester.speech.hush()
 	if view == "team" and vegh.visible and was != "team":

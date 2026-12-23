@@ -72,6 +72,7 @@ var _first := false
 var container: Node3D          # what they carry (none in hand when pulling a handcart)
 var tool: Node3D
 var fill_k := 0.0
+var _rung := false                 # a cowbell on the bucket
 var _gear := Vector2i(-1, 0)
 var head_slot: Node3D
 var back_slot: Node3D          # on the spine, turned so +Z is the picker's back; origin at the spine bone
@@ -432,11 +433,14 @@ func _fit_lamp() -> void:
 ## Puts a container (index in Gear.CONTAINERS, -1 = none) and a picking tool (0 = bare hands) in
 ## this character's hands. The handcart is not one of them: it rolls behind and sets `arms.pull`.
 func equip(ct: int, tt: int) -> void:
-	if _gear == Vector2i(ct, tt):
+	var rung := Game.kit.has("kolomp")
+	if _gear == Vector2i(ct, tt) and rung == _rung:
 		return
 	var was := _gear
 	_gear = Vector2i(ct, tt)
-	if ct != was.x:
+	var other := ct != was.x or rung != _rung
+	_rung = rung
+	if other:
 		if container:
 			container.queue_free()
 		container = null
@@ -445,6 +449,7 @@ func equip(ct: int, tt: int) -> void:
 		var kind := String(Gear.CONTAINERS[ct].kind) if ct >= 0 else ""
 		if kind == "hand" or kind == "sack":
 			container = Gear.container_model(ct)
+			Gear.bell_on(container)
 			var id := String(Gear.CONTAINERS[ct].id)
 			arms.cont_scale = {"kosar": 0.62, "zsak": 0.6}.get(id, 0.67)
 			arms.cont_out = {"kosar": 0.135, "zsak": 0.14}.get(id, 0.115)
@@ -455,6 +460,7 @@ func equip(ct: int, tt: int) -> void:
 		elif kind == "back":
 			# on the spine, its near side upright against the back, held by two straps
 			container = Gear.container_model(ct)
+			Gear.bell_on(container)
 			container.scale = Vector3.ONE * 0.95
 			back_slot.add_child(container)
 		set_carry_back(kind == "back")
@@ -508,6 +514,15 @@ func read_map(on: bool) -> void:
 		arms.sheet.top_level = true
 		arms.sheet.visible = false
 		add_child(arms.sheet)
+
+## Waters the grass in front of them from the little green can.
+func pour() -> void:
+	if arms.can == null:
+		arms.can = FpGarden.can_model()
+		arms.can.top_level = true
+		add_child(arms.can)
+		Gear.no_shadows(arms.can)
+	arms.can_t = 0.0
 
 func set_carry_back(on: bool) -> void:
 	carry_back = on

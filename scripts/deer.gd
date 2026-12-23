@@ -15,6 +15,8 @@ const GRAB_R := 0.95
 const BODY_R := 0.34            # pickers cannot walk through it
 const MIN_SNAILS := 3           # it only bothers with a bucket worth taking
 const FIRST_REST := Vector2(10.0, 25.0)
+const LETTUCE_R := 30.0         # a head of lettuce it can smell is better than any bucket
+const MEAL := 6.5               # how long it takes over one (s)
 const NECK_LOW := 0.72          # how much of a bend of the neck happens at its base
 
 var world: World
@@ -23,7 +25,10 @@ var state := S.ROAM
 var buck := false               # a buck has antlers; a doe has none
 var carry := 0                  # whose bucket it has in its mouth (0: none)
 var victim := 0                 # host: whose bucket it is after
+var baits: Array = []           # host: the heads of lettuce lying about: [{"id", "p"}]
+var jumpy := false              # host: a cowbell on the bucket frightens it into dropping that sooner
 var rng := RandomNumberGenerator.new()
+var _meal := 0.0
 
 var _body: Node3D
 var _neck: Node3D
@@ -198,6 +203,9 @@ func host_step(dt: float, pk: Dictionary) -> Dictionary:
 					_lit_cd = 9.0
 					_freeze(pk[who].pos, S.ROAM if rng.randf() < 0.5 else S.BOLT, 1.4)
 					return {}
+			var l := _lettuce(dt)
+			if not l.is_empty():
+				return {} if l.has("busy") else l
 			if _graze > 0.0:
 				_graze -= dt
 				_speed = 0.0
@@ -224,7 +232,7 @@ func host_step(dt: float, pk: Dictionary) -> Dictionary:
 					_cd = 4.0
 		S.STALK:
 			var v: Dictionary = pk.get(victim, {})
-			if v.is_empty() or bool(v.lost) or int(v.n) < 2 or bool(v.safe) or _t <= 0.0:
+			if v.is_empty() or bool(v.lost) or int(v.n) < 2 or bool(v.safe) or _t <= 0.0 or not _nearest_bait().is_empty():
 				_set_state(S.ROAM, 0.0)
 				_cd = 12.0
 				return {}
@@ -246,8 +254,8 @@ func host_step(dt: float, pk: Dictionary) -> Dictionary:
 				_go(vp - vf * 0.3, 0.95, dt)
 			if d < GRAB_R and not bool(v.busy):
 				carry = victim
-				_target = _away_point(vp, (position - vp), 20.0, 28.0)
-				_set_state(S.FLEE, 9.0)
+				_target = _away_point(vp, (position - vp), 8.0 if jumpy else 20.0, 12.0 if jumpy else 28.0)
+				_set_state(S.FLEE, 4.0 if jumpy else 9.0)
 				return {"grab": victim}
 		S.FREEZE:
 			_speed = 0.0
@@ -277,6 +285,40 @@ func host_step(dt: float, pk: Dictionary) -> Dictionary:
 			if _t <= 0.0 or _flat(_target) < 0.7:
 				_set_state(S.ROAM, 0.0)
 	return {}
+
+func _nearest_bait() -> Dictionary:
+	var b := {}
+	var bd := LETTUCE_R
+	for x in baits:
+		var d := _flat(x.p)
+		if d < bd:
+			bd = d
+			b = x
+	return b
+
+## Off to the lettuce, head down, munch; after that it is content for a while.
+func _lettuce(dt: float) -> Dictionary:
+	var b := _nearest_bait()
+	if b.is_empty():
+		_meal = 0.0
+		return {}
+	var d := _flat(b.p)
+	if d > 0.78:
+		_meal = 0.0
+		_graze = 0.0
+		_go(b.p, 1.7 if d > 4.0 else 0.8, dt)
+		return {"busy": true}
+	_speed = 0.0
+	_face(b.p, dt)
+	_graze = 0.6
+	_meal += dt
+	if _meal < MEAL:
+		return {"busy": true}
+	_meal = 0.0
+	_graze = 2.0
+	_target = position
+	_cd = maxf(_cd, rng.randf_range(28.0, 42.0))
+	return {"ate": int(b.id)}
 
 ## Host: it had to give up the grab (a handcart is too much for it): off it goes.
 func let_go() -> void:
@@ -525,6 +567,7 @@ func _update_carried(dt: float, run: float) -> void:
 			_carried.queue_free()
 		_carried_tier = Gear.container_tier()
 		_carried = Gear.container_model(_carried_tier)
+		Gear.bell_on(_carried)
 		_carried.scale = Vector3.ONE * 0.78
 		_carried_grip = float(_carried.get_meta("grip", 0.4)) * 0.78
 		Gear.set_fill(_carried, 0.5, 20)

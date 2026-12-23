@@ -28,11 +28,13 @@ const BOARD := Vector3(-4.7, 0.0, -2.6)
 const WALNUT := Vector2(-8.2, 2.2)
 const GARDEN_AT := {"bed": Vector3(6.4, 0, -1.0), "barrel": Vector3(3.75, 0, -5.55), "compost": Vector3(10.0, 0, -4.6), "glass": Vector3(9.2, 0, 2.6)}
 const GLASS_YAW := -0.15
+const KETTLE := Vector3(-6.6, 0.0, 6.3)      # the fire in front of the bench under the walnut
 
 signal vehicle_show(phase: String)   # trading the caravan up: "start", "swap" (the bus is there), "done"
 
 var shed: Shed
 var board: MapBoard
+var fire: Campfire
 var folk: Folk                       # the master, the bailiff and the people of the village
 var _home: Node3D                    # rebuilt whenever the base changes
 var _veh: Node3D                     # the caravan or the bus with everything of theirs, solids too
@@ -236,6 +238,7 @@ func _props() -> void:
 	_bench()
 	_lamp_post()
 	_yard_things()
+	_kettle()
 	_home = Node3D.new()
 	add_child(_home)
 	folk = Folk.new()
@@ -374,6 +377,14 @@ func _yard_things() -> void:
 		var m := Gear.part(q[0], Vector3.ZERO, Gear.SHED)
 		_on_ground(m, q[1], q[2], q[3])
 		MeshLib.static_box(self, q[4], m.position + m.basis * (q[5] as Vector3), q[3])
+
+func _kettle() -> void:
+	_block(Vector2(KETTLE.x, KETTLE.z), 0.85)
+	fire = Campfire.new()
+	_on_ground(fire, KETTLE.x, KETTLE.z, 0.4)
+	MeshLib.static_cyl(self, 0.56, 1.2, fire.position + Vector3(0, 0.6, 0))
+	interactables.append({"id": "kettle", "pos": fire.position + Vector3(0, 0.6, 0), "r": 0.8, "prompt": "use_kettle", "tab": "garden"})
+	cam_views["kettle"] = Shed.aim(Vector3(-5.0, 1.42, 8.3), Vector3(-6.75, 0.66, 6.2))
 
 # --- the caravan -------------------------------------------------------------------------------
 
@@ -514,6 +525,7 @@ func refresh_home() -> void:
 	board.refresh()
 	shed.refresh()
 	folk.refresh()
+	fire.set_cooking(Game.kit.has("paprikas"))
 
 func refresh_folk() -> void:
 	if folk:

@@ -58,7 +58,7 @@ func apply_state(s: Array) -> void:
 		fill_k = fill
 		rig.set_fill(fill)
 	if lamp_on != lamp_was or not _have:
-		var l: Array = Game.LAMP[Game.gear_lv("lamp")]
+		var l := Game.beam()
 		rig.set_lamp(lamp_on, l[0] * 0.8, l[1], l[2] * 0.85, false)
 	if not _have:
 		position = _target
@@ -110,6 +110,10 @@ func running() -> bool:
 
 func fall() -> void:
 	_fall_t = 0.0
+
+## Waters the grass from the little green can.
+func pour() -> void:
+	rig.pour()
 
 func is_down() -> bool:
 	return _fall_t >= 0.0

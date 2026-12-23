@@ -168,7 +168,7 @@ func set_lost(on: bool) -> void:
 
 func set_lamp(on: bool) -> void:
 	lamp_on = on
-	var l: Array = Game.LAMP[Game.gear_lv("lamp")]
+	var l := Game.beam()
 	lamp.light_energy = l[0] if on else 0.0
 	_insp_lamp.light_energy = INSPECT_LIGHT if on else 0.0
 	_spill.light_energy = SPILL_LIGHT if on else 0.0
@@ -251,6 +251,14 @@ func add_fx(k: String, secs: float) -> void:
 	fx[k] = left
 	fx_len[k] = maxf(left, float(fx_len.get(k, 0.0)))
 
+## Puts down a head of lettuce ("lay") or waters the grass ("pour") in front of us.
+func tend(what: String) -> void:
+	if what == "lay":
+		rig.play("pick", 0.1)
+	else:
+		rig.pour()
+	view.garden.start(what)
+
 ## The map can come out while nothing else keeps our hands busy.
 func can_read() -> bool:
 	return world.has_paper and not inspecting() and slip_t < 0.0 and pending_pick == 0
@@ -265,13 +273,18 @@ func _actions() -> void:
 		_wave_cd = 1.6
 		rig.play("wave", 0.15)
 		said.emit("wave", null)
-	if Input.is_action_just_pressed("map") and (paper.wanted or can_read()):
+	if Input.is_action_just_pressed("map") and (paper.wanted or can_read()) and not view.garden.busy():
 		paper.open(not paper.wanted)
+	if not inspecting() and pending_pick == 0 and not paper.wanted and not view.busy():
+		if Input.is_action_just_pressed("bait"):
+			said.emit("tend", "bait")
+		elif Input.is_action_just_pressed("water"):
+			said.emit("tend", "water")
 	if inspecting():
 		if Input.is_action_just_pressed("interact"):
 			_keep()
 		return
-	if Input.is_action_just_pressed("interact"):
+	if Input.is_action_just_pressed("interact") and not view.garden.busy():
 		if paper.wanted and use_target.is_empty() and not near_van:
 			paper.open(false)              # both hands are full: the map goes away first
 			return
@@ -347,6 +360,8 @@ func _physics_process(dt: float) -> void:
 	# nobody runs through deep mud: every step sucks at the boots
 	sprinting = enabled and Input.is_action_pressed("sprint") and not crouching and input.y < -0.3 and deep < 0.4
 	var speed: float = Game.SPEED[Game.gear_lv("boots")] * float(Gear.container().speed)
+	if Game.kit.has("tea"):
+		speed *= Village.TEA_K             # warm to the toes
 	if sprinting:
 		speed *= 1.55
 	if crouching:
@@ -355,14 +370,14 @@ func _physics_process(dt: float) -> void:
 		speed *= 0.8                       # with your nose in the map
 	surface = world.surface(position.x, position.z)
 	if deep > 0.02:
-		var hold: float = Game.DEEP_MUD[Game.gear_lv("boots")]
+		var hold := Game.mud_slow(true)
 		# the pull comes and goes with each step
 		hold *= 0.85 + 0.3 * absf(sin(_bob * 0.5))
-		speed *= lerpf(Game.MUD_SLOW[Game.gear_lv("boots")], hold, deep)
+		speed *= lerpf(Game.mud_slow(), hold, deep)
 	elif surface == "mud":
-		speed *= Game.MUD_SLOW[Game.gear_lv("boots")]
+		speed *= Game.mud_slow()
 	elif surface == "dirt":
-		speed *= lerpf(1.0, Game.MUD_SLOW[Game.gear_lv("boots")], 0.2)
+		speed *= lerpf(1.0, Game.mud_slow(), 0.2)
 	wade = world.water_depth(position.x, position.z) if world.floor_y(position.x, position.z) <= world.ground_y(position.x, position.z) + 0.01 else 0.0
 	if wade > 0.03:
 		speed *= lerpf(0.85, 0.5, clampf(wade / 0.4, 0.0, 1.0))
@@ -377,7 +392,7 @@ func _physics_process(dt: float) -> void:
 		_slip_v = _slip_v.move_toward(Vector3.ZERO, dt * 3.5)
 		velocity.x = _slip_v.x
 		velocity.z = _slip_v.z
-	elif sprinting and moving > 0.8 and (surface == "mud" or deep > 0.08) and _slip_cd <= 0.0 and not fx.has("feather"):
+	elif sprinting and moving > 0.8 and (surface == "mud" or deep > 0.08) and _slip_cd <= 0.0 and not fx.has("feather") and not Game.kit.has("talp"):
 		# running on mud: now and then the boots go out from under you (better boots grip better)
 		var rate: float = [0.55, 0.3, 0.14][clampi(Game.gear_lv("boots"), 0, 2)]
 		if randf() < rate * dt:
@@ -430,7 +445,7 @@ func _steps(moved: float) -> void:
 	said.emit("step", [foot, surface, crouching])
 	if crouching or fx.has("feather"):
 		return
-	field.scare_near(position, 1.8 if sprinting else 0.7, 1.0)
+	field.scare_near(position, (1.8 if sprinting else 0.7) * (Village.QUIET_K if Village.perk(Snail.Species.GLASS) else 1.0), 1.0)
 	for s in field.under_foot(foot, 0.2 if sprinting else 0.13):
 		var sn := s as Snail
 		sn.state = Snail.State.GONE

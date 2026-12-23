@@ -12,10 +12,10 @@ const LATE := 300                  # and for every night it is late
 
 ## What can be mended in the village.
 const REPAIRS := [
-	{"id": "lampak", "cost": 4000, "icon": "lamp"},          # street lamps: the deer keeps out of the light, snails come to it
-	{"id": "ora", "cost": 9000, "icon": "moon"},             # the church clock: the bell tells the time, and gives half a minute
-	{"id": "bolt", "cost": 16000, "icon": "bucket"},         # the shop: help for one night
-	{"id": "szinpad", "cost": 30000, "icon": "trophy"},      # the stage: without it there is no festival
+	{"id": "lampak", "cost": 4000, "icon": "streetlamp"},    # street lamps: the deer keeps out of the light, snails come to it
+	{"id": "ora", "cost": 9000, "icon": "churchbell"},       # the church clock: the bell tells the time, and gives half a minute
+	{"id": "bolt", "cost": 16000, "icon": "shop"},           # the shop: help for one night
+	{"id": "szinpad", "cost": 30000, "icon": "stage"},       # the stage: without it there is no festival
 ]
 const BELL_SECS := 30.0            # how much later the bell-ringer rings midnight, for our sake
 
@@ -133,9 +133,31 @@ static func thing(id: String) -> String:
 # --- one night's help -------------------------------------------------------------------------------
 
 static func kit_cost(id: String) -> int:
-	if not KIT.has(id) or id == "paprikas" or Game.kit.has(id) or not has("bolt"):
+	if not KIT.has(id) or Game.kit.has(id):
 		return -1
-	return int(KIT[id])
+	if id == "paprikas":
+		return 0 if Game.paprika > 0 else -1       # cooked at home from what the greenhouse gave
+	return int(KIT[id]) if has("bolt") else -1
+
+const TEA_K := 1.1                 # how much faster everybody walks on hot tea
+const STEW_K := 1.25               # and how much more they can carry on a kettle of paprika potatoes
+
+# --- the snails at home -------------------------------------------------------------------------------
+## Every kind that lives in our tanks is good for something out there, for as long as one of them does:
+## the white one makes the lamp reach farther, the left-handed one brings luck with rare ones, the pond
+## snail teaches us to walk in mud, the ramshorn blows when the deer is behind us, the glass snail makes
+## us quieter, the golden one drives up the price.
+static func perk(sp: int) -> bool:
+	for e in Game.collection:
+		if int(e[0]) == sp:
+			return true
+	return false
+
+const LAMP_K := 1.25               # albino: how much farther the lamp reaches
+const LUCK_K := 2.0                # left-handed: how much likelier a rare one is
+const MUD_K := 0.45                # pond snail: how much of what the mud takes away we keep after all
+const QUIET_K := 0.35              # glass snail: from how much nearer the others hear us
+const GOLD_K := 1.10               # golden: what the buyer pays
 
 static func read_kit(v: Variant) -> Array:
 	var out: Array = []

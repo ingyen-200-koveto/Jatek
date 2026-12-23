@@ -36,6 +36,10 @@ static func is_rare(sp: int) -> bool:
 static func lives_in_water(sp: int) -> bool:
 	return RARE.has(sp) and bool(RARE[sp][2])
 
+## What keeping one at home is good for (see Village.perk), "" for the everyday kinds.
+static func perk_text(sp: int) -> String:
+	return Game.t("pk_" + String(RARE[sp][0]).trim_prefix("sp_")) if RARE.has(sp) else ""
+
 static func species_name(sp: int) -> String:
 	if RARE.has(sp):
 		return Game.t(String(RARE[sp][0]))
@@ -113,6 +117,8 @@ func setup(d: Dictionary) -> void:
 	born = float(d.born)
 	yaw = float(d.yaw)
 	position = d.pos
+	if bool(d.get("up", false)):
+		_up = 0.0                      # it is only just coming out of the ground
 	var shape := shape_of(species)
 	body = MeshLib.mi(MeshLib.body_mesh(shape), MeshLib.body_material())
 	shell = MeshLib.mi(MeshLib.shell_mesh(90, 20, shape), MeshLib.shell_material(), MeshLib.shell_pos(shape))
@@ -157,9 +163,27 @@ func correct(p: Vector3, y: float) -> void:
 	_fix = p
 	_fix_yaw = y
 
+var _up := 1.0                         # below 1 it is still pushing up out of the wet soil
+
+## The shell heaves up through the soil, tilted, and settles; only then does the snail look out.
+func _come_up(dt: float, world: World) -> void:
+	_up = minf(1.0, _up + dt / 1.5)
+	_retract = 1.0
+	body.set_instance_shader_parameter("retract", 1.0)
+	body.set_instance_shader_parameter("crawl", 0.0)
+	var k := smoothstep(0.0, 1.0, _up)
+	var s := mm * VIS_K / 1000.0
+	var g := world.ground_y(position.x, position.z)
+	position.y = g - (1.0 - k) * s * 0.95
+	var rock := sin(_up * 19.0) * 0.22 * (1.0 - k)
+	basis = (Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, (1.0 - k) * 0.7 + rock) * Basis(Vector3.BACK, rock * 0.8)).scaled(Vector3.ONE * s)
+
 ## Crawling: a slow wander that steers away from the road and the edges of the field.
 func step(dt: float, t: float, world: World, lures: Array = []) -> void:
 	if state != State.CRAWL:
+		return
+	if _up < 1.0:
+		_come_up(dt, world)
 		return
 	_scared = maxf(0.0, _scared - dt * 0.6)
 	var want_retract := 1.0 if _scared > 0.5 else 0.0

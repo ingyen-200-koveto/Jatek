@@ -75,11 +75,15 @@ var _wall_k := 0.0                     # 0..1: how close a wall is in front (the
 var _key := ""
 var stow := 0.0                        # 0..1: the gear put aside while we read the map (player.gd)
 var _stowed := false
+var garden: FpGarden                   # the right hand with lettuce or the watering can
 
 func setup(p: Player, c: Camera3D) -> void:
 	player = p
 	cam = c
 	c.add_child(self)
+	garden = FpGarden.new()
+	garden.v = self
+	add_child(garden)
 	_make_hand()
 	refresh_gear()
 
@@ -100,16 +104,19 @@ func _make_hand() -> void:
 ## New clothes: the sleeves are part of the hands.
 func refresh_look() -> void:
 	_make_hand()
+	garden.refresh_look()
 	_key = ""
 	refresh_gear()
 
 ## Builds the container and tool we hold, from what the team has bought.
 func refresh_gear() -> void:
-	var key := "%d/%d/%d" % [Gear.container_tier(), Gear.tool_tier(), Game.gear_lv("coat")]
+	var key := "%d/%d/%d/%d" % [Gear.container_tier(), Gear.tool_tier(), Game.gear_lv("coat"), int(Game.kit.has("kolomp"))]
 	if key == _key:
 		return
 	if _key != "" and _key.get_slice("/", 2) != key.get_slice("/", 2):
 		_make_hand()
+		garden.refresh_look()
+	garden.stop()
 	_key = key
 	for n in [cont, lhand, tool, tool_hand]:
 		if n:
@@ -125,6 +132,7 @@ func refresh_gear() -> void:
 	var kind := String(c.kind)
 	if kind == "hand" or kind == "sack":
 		cont = Gear.container_model(Gear.container_tier(), true)
+		Gear.bell_on(cont)
 		_bar = String(cont.get_meta("bar"))
 		_yaw = 0.12
 		match String(c.id):
@@ -217,7 +225,12 @@ func update(dt: float) -> void:
 		off.y -= 0.06
 	if cont:
 		_carry(dt, off)
-	_right(dt, off)
+	var out := garden.aside()
+	if tool and not _stowed:
+		tool.visible = out < 0.97
+		tool_hand.visible = tool.visible
+	_right(dt, off + Vector3(0.10, -0.62, 0.14) * out)
+	garden.update(dt, off)
 	_move_swept(dt)
 
 # --- the left hand ---------------------------------------------------------------------------------
@@ -333,6 +346,10 @@ func _tool_to(p: Vector3, from: Vector3, roll := 0.0) -> Transform3D:
 	if roll != 0.0:
 		b = Basis(u, roll) * b
 	return Transform3D(b, p - b * tip)
+
+## The right hand has something to do already.
+func busy() -> bool:
+	return _act != "" or garden.busy()
 
 func _begin(act: String) -> void:
 	_act = act
@@ -495,7 +512,7 @@ func _right(dt: float, off: Vector3) -> void:
 			tool.global_basis = Basis(side, ax.cross(side).normalized() * -1.0, -ax).orthonormalized()
 	else:
 		hand.visible = _act != ""
-		if hand.visible:
+		if _act != "":
 			match _act:
 				"reach":
 					hand.pose("reach" if _t < REACH * 0.6 else "pinch")

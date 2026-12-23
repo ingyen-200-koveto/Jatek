@@ -100,7 +100,7 @@ const FPS_CAPS := [0, 30, 60, 90, 120, 144, 165, 240]
 const REBIND := {
 	"move_forward": KEY_W, "move_back": KEY_S, "move_left": KEY_A, "move_right": KEY_D,
 	"interact": KEY_E, "lamp": KEY_F, "crouch": KEY_CTRL, "sprint": KEY_SHIFT, "wave": KEY_G, "talk": KEY_V,
-	"map": KEY_M,
+	"map": KEY_M, "bait": KEY_Q, "water": KEY_R,
 }
 const KEY_ALT := {"move_forward": KEY_UP, "move_back": KEY_DOWN, "move_left": KEY_LEFT, "move_right": KEY_RIGHT, "crouch": KEY_C}
 var safe_mode := false              # the last run didn't end cleanly: started one notch lower
@@ -119,6 +119,7 @@ var vehicle := 0                   # 0 the old caravan, 1 the Csigabusz
 var village: Array = []            # what the team has had mended in the village (see Village.REPAIRS)
 var debt := {"paid": 0, "due": false, "seized": "", "extra": 0, "next": 3}    # grandad's debt and the bailiff (see Village)
 var kit: Array = []                # help bought or cooked for the next night (see Village.KIT)
+var paprika := 0                   # from the greenhouse: one makes a kettle of paprika potatoes
 ## Grandad's notebook: the page the team is on and the team's own counts for its tasks.
 var story := {"ch": 0, "nights": 0, "goals": 0, "best": 0.0}
 var _sounds := {}
@@ -421,6 +422,22 @@ const TXT := {
 	"hint_full": ["Tele a vödör! Vidd a felvásárló kocsijához.", "Bucket full! Take it to the buyer's van."],
 	"hint_some": ["%s a vödörben. Szedj még, vagy add le a felvásárlónál.", "%s in the bucket. Pick more or hand it in at the van."],
 	"hint_map": ["[{map}] Nagyapa térképe: megmutatja, hol jársz, és merre van a felvásárló.", "[{map}] Grandad's map: it shows where you are and where the buyer is."],
+	"act_bait": ["Saláta letétele", "Put down lettuce"],
+	"act_water": ["Locsolókanna", "Watering can"],
+	"hint_bait": ["Előmásznak a saláta szagára. És a szarvasnak is jobban tetszik, mint a vödröd!", "They crawl out after the smell of lettuce. And the deer likes it better than your bucket!"],
+	"hint_water": ["A csiga azt hiszi, esik. Ne szólj neki.", "The snails think it's raining. Don't tell them."],
+	"hint_friend": ["A süni mellett ül valami ritka. Kövesd a szuszogást!", "There's something rare beside the hedgehog. Follow the snuffling!"],
+	"hint_bell": ["A harang annyit üt, ahány negyed még hátravan az éjszakából.", "The bell strikes once for every quarter of the night still left."],
+	"hint_no_lettuce": ["Nincs nálad saláta. Otthon, a kertben terem.", "You have no lettuce. It grows in the garden at home."],
+	"hint_no_barrel": ["Ehhez esővíz kell: otthon, a kertben lehet hordót venni.", "That takes rainwater: you can buy a barrel for the garden at home."],
+	"hint_no_water": ["Üres a kanna. Holnapra megtelik a hordó.", "The can is empty. The barrel will be full again tomorrow."],
+	"n_ate_t": ["Csemege!", "Yum!"],
+	"n_ate": ["A szarvas megette a salátát. Most egy darabig nem kell neki vödör.", "The deer ate the lettuce. It won't want a bucket for a while."],
+	"n_found_t": ["A süni talált valamit!", "The hedgehog found something!"],
+	"n_found": ["Ott ül mellette, és szuszog, amíg oda nem értek.", "It sits beside it and snuffles until you get there."],
+	"n_hog_friend": ["Ez a ti sünitek! Otthon a komposztból lakmározik: a csigát békén hagyja, a ritkákat megkeresi nektek.", "It's your hedgehog! It feasts on the compost at home: it leaves the snails alone and finds you the rare ones."],
+	"n_near_t": ["Kürtszó!", "A little horn!"],
+	"n_near": ["Valaki a vödrödre pályázik. Nézz hátra!", "Somebody has an eye on your bucket. Look behind you!"],
 	"tut_map": ["Vedd elő nagyapa térképét: [{map}]. A lila nyíl te vagy, a pirossal bekarikázott furgon a felvásárló.", "Take out grandad's map: [{map}]. The purple arrow is you, the van ringed in red is the buyer."],
 	# the first night's lesson
 	"tut_title": ["Első éjszaka", "First night"],
@@ -597,6 +614,10 @@ const TXT := {
 	"use_board": ["[{interact}] Hová menjünk ma éjjel?", "[{interact}] Where to tonight?"],
 	"use_shed": ["[{interact}] Felszerelés", "[{interact}] Gear"],
 	"use_garden": ["[{interact}] A kert", "[{interact}] The garden"],
+	"use_kettle": ["[{interact}] A bogrács", "[{interact}] The kettle"],
+	"mester_ust_1": ["Paprika nélkül ez csak főtt krumpli. Várd meg, míg terem egy adag az üvegházban.", "Without paprika it's just boiled potatoes. Wait until the greenhouse has grown some."],
+	"mester_ust_2": ["Van paprika? Akkor hozom a krumplit. Tele hassal a vödör is könnyebb.", "Got paprika? Then I'll fetch the potatoes. A bucket weighs less on a full belly."],
+	"mester_ust_3": ["Rotyog már. Aki nem kever, az nem eszik.", "It's simmering. If you don't stir, you don't eat."],
 	"use_mester": ["[{interact}] Csavar Béla bácsi, a mester", "[{interact}] Uncle Béla, the tinkerer"],
 	"use_vegh": ["[{interact}] Végh úr, a végrehajtó", "[{interact}] Mr Végh, the bailiff"],
 	"use_polgi": ["[{interact}] Rózsika, a polgármester", "[{interact}] Rózsika, the mayor"],
@@ -699,7 +720,7 @@ const TXT := {
 	"k_tea": ["Egy termosz tea", "A flask of tea"],
 	"k_tea_d": ["Melegen tart: egész éjjel gyorsabban mozogtok.", "Keeps you warm: everybody moves faster all night."],
 	"k_kolomp": ["Kolomp a vödrökre", "Cowbells for the buckets"],
-	"k_kolomp_d": ["Ha a szarvas elvisz egyet, hallani fogjátok, merre jár vele.", "If the deer runs off with one, you will hear where it has gone."],
+	"k_kolomp_d": ["Ha a szarvas elvisz egyet, hallani fogjátok, merre jár. Meg is ijed tőle, és hamarabb elejti.", "If the deer runs off with one, you'll hear where it is. The noise scares it, so it drops it sooner."],
 	"k_talp": ["Szöges talpak", "Studded soles"],
 	"k_talp_d": ["Egész éjjel senki nem csúszik el a sárban.", "Nobody slips in the mud all night."],
 	"kit_ready": ["Megvan", "Got it"],
@@ -747,13 +768,19 @@ const TXT := {
 	"map_secret_d": ["Az öreg bükkösben, a romos erdészháznál mintha üregesen kongana a föld…", "In the old beech wood, by the ruined forester's house, the ground sounds hollow…"],
 	"garden_info": ["Saláta a fészerben: %d fej (+%d éjszakánként). Minden tartott csiga (most %d) egy fejet eszik meg egy éjszaka alatt, a jóllakott párokból kicsinyek kelnek.", "Lettuce in the shed: %d (+%d a night). Each kept snail (now %d) eats one a night, and fed pairs have young."],
 	"g_bed": ["Veteményes ágyás", "Lettuce bed"],
-	"g_bed_d": ["+4 fej saláta minden éjszaka.", "+4 lettuce every night."],
+	"g_bed_d": ["+4 fej saláta éjszakánként. Etetni és csalinak: éjszaka [{bait}] leteszed, és előmásznak rá.", "+4 lettuce a night. Food for the tanks, and bait: put one down at night with [{bait}] and they come crawling."],
 	"g_barrel": ["Esővízgyűjtő hordó", "Rain barrel"],
-	"g_barrel_d": ["Locsolóvíz a kertnek: +3 fej saláta éjszakánként.", "Water for the garden: +3 lettuce a night."],
+	"g_barrel_d": ["+3 fej saláta, és esővíz a locsolókannába: [{water}] megöntözöd a füvet, és a csiga azt hiszi, esik.", "+3 lettuce, and rainwater for the can: water the grass with [{water}] and the snails think it's raining."],
 	"g_compost": ["Komposztáló", "Compost heap"],
-	"g_compost_d": ["Jobb föld a terráriumokba: a tartott csigák negyedével többet érnek.", "Better soil for the tanks: kept snails are worth a quarter more."],
+	"g_compost_d": ["Giliszta a süninek: nem eszi többé a csigát, hanem kiszagolja nektek a ritkákat. A tartott csigák is többet érnek.", "Worms for the hedgehog: it stops eating snails and sniffs out the rare ones for you. Kept snails are worth more, too."],
 	"g_glass": ["Üvegház", "Greenhouse"],
-	"g_glass_d": ["+6 fej saláta, és kétszer annyi kicsinye lesz a csigáknak.", "+6 lettuce, and twice as many young."],
+	"g_glass_d": ["+6 fej saláta, kétszer annyi kicsinye lesz a csigáknak, és minden éjszakára egy adag paprika a bográcsba.", "+6 lettuce, twice as many young, and enough paprika for the kettle every night."],
+	"garden_why": ["Ami itt terem, az éjszaka dolgozik nektek.", "What grows here works for you at night."],
+	"k_paprikas": ["Paprikás krumpli bográcsban", "Paprika potatoes in the kettle"],
+	"k_paprikas_d": ["Tele hassal többet bírtok: egy éjszakán át negyedével több fér a vödrötökbe. Van hozzá paprika: %d adag.", "A full belly carries more: for one night you can all carry a quarter more. Paprika in store: %d."],
+	"k_cook": ["Megfőzöm", "Cook it"],
+	"k_cooked": ["Rotyog", "Simmering"],
+	"t_paprika": ["Üvegház: +1 adag paprika", "Greenhouse: +1 paprika"],
 	"tanks_info": ["Terráriumok: %d / %d hely  ·  Akvárium: %d / %d hely", "Terrariums: %d / %d places  ·  Aquarium: %d / %d places"],
 	"tanks_empty": ["Még nincs ritka csigátok. Éjszaka figyeljetek a különös példányokra: albínó, balra csavarodó, vízi fajok… A ritkát nem a vödörbe teszed: hazakerül a lakókocsiba, egy terráriumba.", "No rare snails yet. Watch for odd ones at night: albino, left-coiled, water snails… A rare one does not go in the bucket: it comes home to a tank in the caravan."],
 	"in_water": ["vízi csiga", "water snail"],
@@ -779,6 +806,13 @@ const TXT := {
 	"sp_ram": ["Vörös tányércsiga", "Red ramshorn"],
 	"sp_glass": ["Pincei üvegcsiga", "Cellar glass snail"],
 	"sp_golden": ["Aranycsiga", "Golden snail"],
+	"pk_albino": ["Amíg nálatok lakik: a fejlámpák negyedével messzebb világítanak.", "While it lives with you: your headlamps reach a quarter farther."],
+	"pk_lefty": ["Amíg nálatok lakik: kétszer olyan gyakran bukkantok ritka csigára.", "While it lives with you: you come across rare snails twice as often."],
+	"pk_pond": ["Amíg nálatok lakik: a sár feleannyira sem fog vissza.", "While it lives with you: mud slows you down only half as much."],
+	"pk_ram": ["Amíg nálatok lakik: kürtszó figyelmeztet, ha a szarvas mögötted ólálkodik.", "While it lives with you: a little horn warns you when the deer sneaks up behind you."],
+	"pk_glass": ["Amíg nálatok lakik: olyan halkan jártok, hogy a csigák nem húzódnak be tőletek.", "While it lives with you: you walk so softly that the snails don't pull in."],
+	"pk_golden": ["Amíg nálatok lakik: Dezső tíz százalékkal többet fizet.", "While it lives with you: Dezső pays ten percent more."],
+	"tanks_why": ["Minden ritka fajta tud valamit. Ha eladjátok az utolsót, elfelejtitek ti is.", "Every rare kind knows a trick. Sell the last one and you forget it too."],
 	# customiser
 	"c_skin": ["Bőrszín", "Skin"],
 	"c_hair": ["Haj", "Hair"],
@@ -1095,7 +1129,7 @@ func goal_for_night(n: int, players: int) -> Dictionary:
 	var kinds := ["kg", "careful", "big"]
 	var kind: String = kinds[(n - 1 + season) % kinds.size()]
 	var p := clampi(players, 1, 4)
-	var cap: float = Gear.capacity()
+	var cap: float = Gear.plain_capacity()
 	var g := {"kind": kind, "target": 0.0, "reward": 0}
 	match kind:
 		"kg":
@@ -1128,7 +1162,7 @@ func upgrade_desc(id: String) -> String:
 	var l: int = lv[id]
 	if id == "bucket":
 		var nxt: Dictionary = Gear.CONTAINERS[mini(l + 1, Gear.CONTAINERS.size() - 1)]
-		return t("up_bucket_d") % [_num(float(nxt.cap)), _num(Gear.capacity())]
+		return t("up_bucket_d") % [_num(float(nxt.cap)), _num(Gear.plain_capacity())]
 	if id == "tool":
 		return t("td_" + String(Gear.TOOLS[mini(l + 1, Gear.TOOLS.size() - 1)].id))
 	return t("up_" + id + "_d")
@@ -1191,6 +1225,8 @@ func apply_buy(id: String, by_host := true) -> bool:
 				return false
 			money -= kc
 			kit.append(parts[1])
+			if parts[1] == "paprikas":
+				paprika -= 1
 			return _spent()
 		"go":
 			# only the one who leads the team picks the place
@@ -1331,6 +1367,9 @@ func home_night(found: Array, seed_v: int) -> Dictionary:
 			out.sold.append(sp)
 			out.sold_pay += v
 	lettuce += int(out.harvest)
+	if garden.has("glass"):
+		paprika += 1
+		out["paprika"] = 1
 	var fed := {}
 	for e in collection:
 		if lettuce > 0:
@@ -1352,6 +1391,17 @@ func home_night(found: Array, seed_v: int) -> Dictionary:
 
 func round_length(on_foot := false) -> float:
 	return ROUND_LEN + COAT[gear_lv("coat")] + (WALK_LEN if on_foot else 0.0) + (Village.BELL_SECS if village.has("ora") else 0.0)
+
+## The headlamp's beam: [energy, angle, reach].
+func beam() -> Array:
+	var l: Array = LAMP[gear_lv("lamp")]
+	var k := Village.LAMP_K if Village.perk(Snail.Species.ALBINO) else 1.0
+	return [float(l[0]) * lerpf(1.0, k, 0.6), l[1], float(l[2]) * k]
+
+## How much of our speed the mud leaves us (deep: in the middle of a big patch).
+func mud_slow(deep := false) -> float:
+	var v: float = (DEEP_MUD if deep else MUD_SLOW)[gear_lv("boots")]
+	return lerpf(v, 1.0, Village.MUD_K) if Village.perk(Snail.Species.POND) else v
 
 ## The step of an upgrade that can be used: what the bailiff has taken is not there.
 func gear_lv(id: String) -> int:
@@ -1387,6 +1437,7 @@ func reset_game() -> void:
 	village = []
 	debt = Village.fresh_debt()
 	kit = []
+	paprika = 0
 	story = {"ch": 0, "nights": 0, "goals": 0, "best": 0.0}
 	save_game()
 	money_changed.emit(money)
@@ -1395,7 +1446,7 @@ func reset_game() -> void:
 func progress_state() -> Dictionary:
 	return {"money": money, "season": season, "night": night, "total_kg": total_kg, "season_kg": season_kg, "xp": xp, "lv": lv.duplicate(),
 		"maps": maps.duplicate(), "map": map, "garden": garden.duplicate(), "lettuce": lettuce,
-		"collection": collection.duplicate(true), "tanks": tanks, "aquarium": aquarium, "vehicle": vehicle, "village": village.duplicate(), "debt": debt.duplicate(), "kit": kit.duplicate(), "story": story.duplicate()}
+		"collection": collection.duplicate(true), "tanks": tanks, "aquarium": aquarium, "vehicle": vehicle, "village": village.duplicate(), "debt": debt.duplicate(), "kit": kit.duplicate(), "paprika": paprika, "story": story.duplicate()}
 
 func apply_progress(d: Dictionary) -> void:
 	money = int(d.get("money", money))
@@ -1463,6 +1514,7 @@ func _read_home(d: Dictionary) -> void:
 	var held := String(debt.seized)
 	debt = Village.read_debt(d.get("debt", null))
 	kit = Village.read_kit(d.get("kit", null))
+	paprika = maxi(0, int(d.get("paprika", paprika)))
 	if held != String(debt.seized):
 		gear_changed.emit()
 
@@ -1971,7 +2023,7 @@ func _setup_input() -> void:
 		"move_left": [KEY_A, KEY_LEFT], "move_right": [KEY_D, KEY_RIGHT],
 		"interact": [KEY_E], "lamp": [KEY_F],
 		"crouch": [KEY_CTRL, KEY_C], "sprint": [KEY_SHIFT], "wave": [KEY_G], "pause": [KEY_ESCAPE],
-		"talk": [KEY_V], "map": [KEY_M],
+		"talk": [KEY_V], "map": [KEY_M], "bait": [KEY_Q], "water": [KEY_R],
 	}
 	for a in map:
 		if not InputMap.has_action(a):
@@ -1986,7 +2038,7 @@ func _setup_input() -> void:
 	# gamepad: Steam Deck and controllers
 	var pads := {"interact": JOY_BUTTON_A, "lamp": JOY_BUTTON_Y,
 		"crouch": JOY_BUTTON_LEFT_STICK, "sprint": JOY_BUTTON_LEFT_SHOULDER, "wave": JOY_BUTTON_RIGHT_SHOULDER, "pause": JOY_BUTTON_START,
-		"talk": JOY_BUTTON_DPAD_DOWN, "map": JOY_BUTTON_DPAD_UP}
+		"talk": JOY_BUTTON_DPAD_DOWN, "map": JOY_BUTTON_DPAD_UP, "bait": JOY_BUTTON_X, "water": JOY_BUTTON_B}
 	for a in pads:
 		var jb := InputEventJoypadButton.new()
 		jb.button_index = pads[a]

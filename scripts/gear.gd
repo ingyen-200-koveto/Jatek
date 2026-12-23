@@ -36,7 +36,11 @@ static func tool() -> Dictionary:
 static func hold_t() -> float:
 	return float(tool().get("hold", 0.75))
 
+## What the container holds; a team full of paprika potatoes carries more of it.
 static func capacity() -> float:
+	return plain_capacity() * (Village.STEW_K if Game.kit.has("paprikas") else 1.0)
+
+static func plain_capacity() -> float:
 	return float(container().cap)
 
 static func reach() -> float:
@@ -389,6 +393,32 @@ static func container_model(tier: int, fine := false) -> Node3D:
 		"kocsi":
 			_cart(n, fine)
 	return n
+
+## Ilonka's cowbell on a bucket, beside where the hand goes: only on nights it was bought for.
+static func bell_on(n: Node3D) -> void:
+	var id := String(n.get_meta("id"))
+	if not Game.kit.has("kolomp") or id == "kocsi":
+		return
+	var on: Node3D = n.get_meta("handle") if n.has_meta("handle") else n
+	var holder: MeshInstance3D = on if on is MeshInstance3D else n.get_child(0)
+	var x := 0.078
+	var top := -INF
+	for s in holder.mesh.get_surface_count():
+		for v: Vector3 in holder.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]:
+			if absf(v.x - x) < 0.012 and v.y > top:
+				top = v.y
+	if top == -INF:
+		return
+	var z := 0.0
+	var near := INF
+	for s in holder.mesh.get_surface_count():
+		for v: Vector3 in holder.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]:
+			if absf(v.x - x) < 0.012 and top - v.y < near:
+				near = top - v.y
+				z = v.z
+	var b := part("kolomp", Vector3(x, top - 0.007, z), KIS)
+	b.rotation.y = PI * 0.5 if id == "puttony" else 0.25
+	holder.add_child(b)
 
 ## The handle on its hinges; it stands up in the hand and falls down when the bucket is put down.
 static func _handle(n: Node3D, name: String, y: float) -> void:

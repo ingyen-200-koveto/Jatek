@@ -4,7 +4,7 @@ extends Node3D
 ## it, and rolls into a ball when someone comes too close (or runs at it), then hurries off.
 ## The host runs it and sends [x, z, yaw, state] about ten times a second; everyone else follows.
 
-enum S { WANDER, SEEK, EAT, CURL, LEAVE }
+enum S { WANDER, SEEK, EAT, CURL, LEAVE, POINT }
 
 const EAT_TIME := 3.2
 const SCARE_R := 2.0            # walking up to it this close makes it curl up
@@ -15,6 +15,8 @@ var world: World
 var field: SnailField
 var state := S.WANDER
 var curl := 0.0                 # 0 walking about, 1 a tight ball
+var friend := false             # it lives on the worms of our compost heap (see _friend_step)
+var _sniff := 0.0
 var rng := RandomNumberGenerator.new()
 
 var _body: Node3D
@@ -283,7 +285,7 @@ func _lv(st: SurfaceTool, col: Color, q: Vector3) -> void:
 
 # --- host: what it does --------------------------------------------------------------------------
 
-func host_step(dt: float, pickers: Array) -> void:
+func host_step(dt: float, pickers: Array) -> Dictionary:
 	_t -= dt
 	_look_t -= dt
 	_hungry_t -= dt
@@ -302,6 +304,8 @@ func host_step(dt: float, pickers: Array) -> void:
 			near_d = d
 			near_p = p
 	_last_pick = pickers.duplicate()
+	if friend:
+		return _friend_step(dt, near_d, near_p, running and near_d < 0.75)
 	var scared := near_d < SCARE_R or running
 	if state == S.CURL:
 		if scared:
@@ -313,11 +317,11 @@ func host_step(dt: float, pickers: Array) -> void:
 				away = Vector3(1, 0, 0)
 			_target = _clamp_in(position + away * 4.5)
 		_speed = 0.0
-		return
+		return {}
 	if scared:
 		_set_state(S.CURL, rng.randf_range(6.0, 10.0))
 		_speed = 0.0
-		return
+		return {}
 	match state:
 		S.WANDER:
 			if _t <= 0.0 or _flat(_target) < 0.15:
@@ -334,18 +338,18 @@ func host_step(dt: float, pickers: Array) -> void:
 			var s := field.get_snail(_snail_id)
 			if s == null or s.state != Snail.State.CRAWL or _t <= 0.0:
 				_set_state(S.WANDER, 0.0)
-				return
+				return {}
 			if _flat(s.position) < 0.15:
 				_set_state(S.EAT, EAT_TIME)
 				_speed = 0.0
-				return
+				return {}
 			_go(s.position, 0.4, dt)
 		S.EAT:
 			_speed = 0.0
 			var s := field.get_snail(_snail_id)
 			if s == null or s.state != Snail.State.CRAWL:
 				_set_state(S.WANDER, 0.0)     # someone took it from under its nose
-				return
+				return {}
 			if _t <= 0.0:
 				Net.to_all("gone", [_snail_id, "hog", 0])
 				_hungry_t = rng.randf_range(5.0, 9.0)
@@ -354,6 +358,64 @@ func host_step(dt: float, pickers: Array) -> void:
 			_go(_target, 0.55, dt)
 			if _t <= 0.0 or _flat(_target) < 0.2:
 				_set_state(S.WANDER, 0.0)
+	return {}
+
+## Fed at home it leaves the snails alone. It keeps the pickers company, sniffs out the rare ones
+## and waits beside them until somebody comes. Only being run over makes it roll up.
+func _friend_step(dt: float, near_d: float, near_p: Vector3, bumped: bool) -> Dictionary:
+	if state == S.CURL or bumped:
+		if bumped and state != S.CURL:
+			_set_state(S.CURL, 2.2)
+		elif bumped:
+			_t = maxf(_t, 1.0)
+		_speed = 0.0
+		if _t <= 0.0:
+			_set_state(S.WANDER, 0.0)
+		return {}
+	if state != S.SEEK and state != S.POINT and _look_t <= 0.0:
+		_look_t = 0.9
+		var r := _find_rare(34.0)
+		if r:
+			_snail_id = r.id
+			_set_state(S.SEEK, 90.0)
+	if state == S.SEEK or state == S.POINT:
+		var s := field.get_snail(_snail_id)
+		if s == null or s.state != Snail.State.CRAWL:
+			_set_state(S.WANDER, 0.0)
+			return {}
+		var d := _flat(s.position)
+		if d > (0.62 if state == S.POINT else 0.36):
+			_go(s.position, (1.5 if near_d < 9.0 else 0.8) if d > 1.2 else 0.5, dt)
+			return {}
+		_speed = 0.0
+		var to := s.position - position
+		if d > 0.05:
+			rotation.y = lerp_angle(rotation.y, atan2(-to.x, -to.z), minf(1.0, dt * 4.0))
+		if state != S.POINT:
+			_set_state(S.POINT, 1.0)
+			return {"found": [_snail_id, s.position.x, s.position.z]}
+		return {}
+	if near_d > 3.6 and near_d < 80.0:
+		_go(near_p, clampf(near_d * 0.32, 0.5, 3.2), dt)
+	elif _t <= 0.0 or _flat(_target) < 0.15:
+		_target = world.snail_spot_near(rng, near_p if near_d < 80.0 else position, 1.0, 3.0)
+		_t = rng.randf_range(3.0, 7.0)
+	else:
+		_go(_target, 0.3, dt)
+	return {}
+
+func _find_rare(r: float) -> Snail:
+	var best: Snail = null
+	var bd := r
+	for x in field.snails.values():
+		var sn := x as Snail
+		if sn.state != Snail.State.CRAWL or not Snail.is_rare(sn.species) or Snail.lives_in_water(sn.species):
+			continue
+		var d := _flat(sn.position)
+		if d < bd:
+			bd = d
+			best = sn
+	return best
 
 func _set_state(s: int, t: float) -> void:
 	state = s
@@ -436,7 +498,13 @@ func animate(dt: float) -> void:
 	var want_curl := 1.0 if state == S.CURL else 0.0
 	curl = move_toward(curl, want_curl, dt * (5.0 if want_curl > curl else 0.9))
 	var c := curl * curl * (3.0 - 2.0 * curl)
-	_walk += dt * _speed * 38.0
+	_walk += dt * minf(_speed, 1.1) * 38.0
+	if state == S.POINT:
+		# "here! here!"
+		_sniff -= dt
+		if _sniff <= 0.0:
+			_sniff = rng.randf_range(2.0, 3.2)
+			NightAid.far_sound("szuszog", global_position + Vector3(0, 0.1, 0), get_parent(), 2.0, 6.0, 60.0, rng.randf_range(0.94, 1.1))
 	var bob := absf(sin(_walk)) * 0.006 * minf(1.0, _speed * 4.0)
 	# rolling up: the spiny back is pulled forward and down over the face and the belly
 	_body.position = Vector3(0, lerpf(0.085, 0.108, c) + bob, lerpf(0.0, -0.012, c))
