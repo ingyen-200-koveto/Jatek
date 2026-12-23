@@ -601,6 +601,9 @@ def seat(sx):
     def rule(p):
         x, y = p[0], p[2]
         leg = max(0.40 * smooth(0.45, 0.27, y), smooth(0.365, 0.255, y))
+        # between the legs the cloth stays with the body: lifted by the thighs it would leave the belly bare
+        # whenever they crouch
+        leg += (smooth(0.300, 0.215, y) - leg) * smooth(0.112, 0.038, abs(x))
         knee = smooth(0.250, 0.150, y)
         left = smooth(-0.11, 0.11, x)
         if sx:

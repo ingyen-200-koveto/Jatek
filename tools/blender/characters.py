@@ -463,7 +463,11 @@ def build_body():
         t = j / n
         z = Z0 + (Z1 - Z0) * (0.5 - 0.5 * math.cos(math.pi * t))
         row = [surf(z, TAU * i / 48) for i in range(49)]
-        rows.append(row)
+        # what the trousers always cover is a little slimmer, so that it never comes through them where they
+        # fold (every waistband lies above this)
+        k = max(0.0, min(1.0, (0.448 - z) / 0.043))
+        k = k * k * (3 - 2 * k) * 0.020 / max(0.05, body_r(z))
+        rows.append([Vector((q.x * (1 - k), q.y * (1 - k), q.z)) for q in row])
     base = len(p.v)
     p.add_grid(rows, WHITE, "body")
     nc = 49
