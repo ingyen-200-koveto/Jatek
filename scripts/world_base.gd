@@ -276,8 +276,6 @@ func _shed() -> void:
 	Game.gear_changed.connect(shed.refresh)
 
 func _fence() -> void:
-	var wood: ShaderMaterial = _plank_mat(Color(0.78, 0.76, 0.7)).duplicate()
-	wood.set_shader_parameter("grain_fixed", 1)
 	var pickets: Array = []
 	var rails: Array = []
 	var corners := [Vector2(-12, -10), Vector2(12, -10), Vector2(12, 9), Vector2(-12, 9), Vector2(-12, -10)]
@@ -290,9 +288,10 @@ func _fence() -> void:
 			var p := a.lerp(b, (k + 0.5) / n)
 			if absf(p.y - gate_at.y) < 0.01 and absf(p.x - gate_at.x) < 1.3:
 				continue    # the gate
-			var h := 0.92 + 0.04 * sin(k * 1.7)
-			var xf := Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3(0.09, h, 0.022)), Vector3(p.x, ground_y(p.x, p.y) + h * 0.5 - 0.05, p.y))
-			pickets.append(xf)
+			# their faces to the outside, no two quite as high or as straight
+			var h := 0.95 + 0.035 * sin(k * 1.7)
+			var b3 := Basis(Vector3.UP, yaw + PI) * Basis(Vector3.BACK, 0.016 * sin(k * 2.9 + i)) * Basis.from_scale(Vector3(1.0, h, 1.0))
+			pickets.append(Transform3D(b3, Vector3(p.x, ground_y(p.x, p.y) - 0.05, p.y)))
 		var runs := [[a, b]]
 		if absf(a.y - gate_at.y) < 0.01 and absf(b.y - gate_at.y) < 0.01:
 			var way := (b - a).normalized()
@@ -300,7 +299,7 @@ func _fence() -> void:
 		for run: Array in runs:
 			for y: float in [0.28, 0.72]:
 				var mid: Vector2 = (run[0] + run[1]) * 0.5
-				rails.append(Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3((run[0] as Vector2).distance_to(run[1]), 0.07, 0.03)), Vector3(mid.x, ground_y(mid.x, mid.y) + y, mid.y) + Vector3(sin(yaw), 0, cos(yaw)) * 0.03))
+				rails.append(Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3((run[0] as Vector2).distance_to(run[1]), 0.07, 0.03)), Vector3(mid.x, ground_y(mid.x, mid.y) + y, mid.y) + Vector3(sin(yaw), 0, cos(yaw)) * 0.0165))
 	# the fence keeps walkers in the yard; the gate stays open
 	var gy := ground_y(0, 0)
 	for z: float in [-10.0, 9.0]:
@@ -312,25 +311,22 @@ func _fence() -> void:
 			MeshLib.static_box(self, Vector3(absf(s * 12.0 - x0), 1.4, 0.15), Vector3((s * 12.0 + x0) * 0.5, gy + 0.7, z))
 	MeshLib.static_box(self, Vector3(0.15, 1.4, 19.0), Vector3(12.0, gy + 0.7, -0.5))
 	MeshLib.static_box(self, Vector3(0.15, 1.4, 19.0), Vector3(-12.0, gy + 0.7, -0.5))
-	var bm := BoxMesh.new()
-	_scatter(bm, wood, pickets, [], 12.0, 80.0, true)
-	_scatter(bm, _plank_mat(Color(0.6, 0.58, 0.52)), rails, [], 30.0, 80.0, false)
-	# the gate, standing open; out is where the way goes on
-	var out := 1.0 if gate_at.y > 0.0 else -1.0
+	_scatter(Gear.part("karo", Vector3.ZERO, Gear.YARD).mesh, null, pickets, [], 12.0, 80.0, true)
+	_scatter(BoxMesh.new(), _plank_mat(Color(0.6, 0.58, 0.52)), rails, [], 30.0, 80.0, false)
+	# the gate: a post with a snail's shell on each side, both wings standing open into the yard, the letter
+	# box beside it. In here the road is towards -z.
 	var gate := Node3D.new()
-	_on_ground(gate, gate_at.x + 1.25, gate_at.y, -1.9 * out)
-	for k in 7:
-		gate.add_child(MeshLib.box(Vector3(0.09, 0.95, 0.022), wood, Vector3(-0.15 - k * 0.16, 0.47, 0)))
-	gate.add_child(MeshLib.box(Vector3(1.15, 0.07, 0.03), wood, Vector3(-0.62, 0.3, 0.03)))
-	gate.add_child(MeshLib.box(Vector3(1.15, 0.07, 0.03), wood, Vector3(-0.62, 0.75, 0.03)))
+	_on_ground(gate, gate_at.x, gate_at.y, 0.0 if gate_at.y < 0.0 else PI)
 	for s: float in [-1.0, 1.0]:
-		var px := gate_at.x + s * 1.3
-		add_child(MeshLib.box(Vector3(0.12, 1.2, 0.12), _plank_mat(Color(0.4, 0.32, 0.24)), Vector3(px, ground_y(px, gate_at.y) + 0.55, gate_at.y)))
-	# a letter box on the gate post
-	var mb := Node3D.new()
-	_on_ground(mb, gate_at.x - 1.75, gate_at.y + 0.25 * out, 0.0 if out > 0.0 else PI)
-	mb.add_child(MeshLib.box(Vector3(0.08, 1.1, 0.08), _plank_mat(Color(0.4, 0.32, 0.24)), Vector3(0, 0.55, 0)))
-	mb.add_child(MeshLib.rbox(Vector3(0.3, 0.24, 0.36), 0.03, MeshLib.tex("paint", Color(0.2, 0.36, 0.24), 3.0, 1.0, 0.3), Vector3(0, 1.2, 0)))
+		gate.add_child(Gear.part("kapufelfa", Vector3(s * 1.3, 0, 0), Gear.YARD))
+		var wing := Gear.part("kapu", Vector3(s * 1.198, 0.02, 0.0), Gear.YARD)
+		var t := PI * 0.5 + 0.16
+		wing.basis = Basis(Vector3.UP, s * t + PI) * Basis.from_scale(Vector3(s, 1.0, 1.0))
+		gate.add_child(wing)
+		var way := Vector3(-s * cos(t), 0, sin(t))
+		MeshLib.static_box(self, Vector3(1.14, 1.2, 0.06), gate.transform * (Vector3(s * 1.198, 0.6, 0.0) + way * 0.58), gate.rotation.y + atan2(-way.z, way.x))
+	gate.add_child(Gear.part("postalada", Vector3(-1.78, 0, -0.26), Gear.YARD))
+	(gate.get_child(-1) as Node3D).rotation.y = PI
 
 func _board_stand() -> void:
 	board = MapBoard.new()
@@ -338,28 +334,18 @@ func _board_stand() -> void:
 	MeshLib.static_box(self, Vector3(2.2, 2.4, 0.3), Vector3(BOARD.x, ground_y(BOARD.x, BOARD.z) + 1.2, BOARD.z), BOARD_YAW)
 
 func _bench() -> void:
-	var root := Node3D.new()
-	_on_ground(root, WALNUT.x + 0.6, WALNUT.y + 1.5, 0.35)
-	var wood := _plank_mat(Color(0.45, 0.33, 0.22))
-	for i in 3:
-		root.add_child(MeshLib.box(Vector3(1.7, 0.035, 0.12), wood, Vector3(0, 0.45, -0.14 + i * 0.14)))
-	for i in 2:
-		root.add_child(MeshLib.box(Vector3(1.7, 0.12, 0.035), wood, Vector3(0, 0.68 + i * 0.16, -0.24), Vector3(-0.15, 0, 0)))
-	for s in [-1.0, 1.0]:
-		root.add_child(MeshLib.box(Vector3(0.06, 0.45, 0.42), _plank_mat(Color(0.2, 0.18, 0.16)), Vector3(s * 0.75, 0.225, 0)))
+	_on_ground(Gear.part("pad_dio", Vector3.ZERO, Gear.YARD), WALNUT.x + 0.6, WALNUT.y + 1.5, 0.35)
 	MeshLib.static_box(self, Vector3(1.7, 0.6, 0.5), Vector3(WALNUT.x + 0.6, ground_y(WALNUT.x, WALNUT.y) + 0.3, WALNUT.y + 1.5), 0.35)
 
 func _lamp_post() -> void:
 	var root := Node3D.new()
 	_on_ground(root, gate_at.x + 2.2, gate_at.y - 0.6 * signf(gate_at.y), 0.0)
-	var metal := MeshLib.tex("paint", Color(0.12, 0.13, 0.12), 3.0, 1.0, 0.6)
-	root.add_child(MeshLib.cyl(0.05, 0.07, 2.6, metal, Vector3(0, 1.3, 0)))
-	root.add_child(MeshLib.box(Vector3(0.5, 0.04, 0.04), metal, Vector3(-0.2, 2.55, 0)))
-	var glass := MeshLib.std(Color(1, 0.9, 0.7), 0.2, 0.0, Color(1.0, 0.75, 0.42), 6.0)
-	root.add_child(MeshLib.cyl(0.09, 0.12, 0.2, glass, Vector3(-0.42, 2.38, 0), Vector3.ZERO, 8))
-	root.add_child(MeshLib.cyl(0.0, 0.17, 0.12, metal, Vector3(-0.42, 2.53, 0), Vector3.ZERO, 8))
+	root.add_child(Gear.part("lampaoszlop", Vector3.ZERO, Gear.YARD))
+	var bulb := Gear.part("lampa_izzo", Vector3.ZERO, Gear.YARD)
+	bulb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(bulb)
 	var l := OmniLight3D.new()
-	l.position = Vector3(-0.42, 2.3, 0)
+	l.position = Vector3(-0.42, 2.34, 0)
 	l.light_color = Color(1.0, 0.76, 0.45)
 	l.light_energy = 1.3
 	l.omni_range = 9.0
@@ -406,6 +392,9 @@ func _caravan() -> void:
 	var ex := CV_L * 0.5
 	_potted(root, Vector3(DOOR_X.x - 0.45, 0, hw + 0.35), 1.0, 0.0, true)
 	_potted(root, Vector3(ex + 0.12, 0, hw + 0.42), 1.0, 2.1, true)
+	# where everybody steps: under the stairs and the doormat
+	var dcx := (DOOR_X.x + DOOR_X.y) * 0.5
+	_bare(_cv_world(Vector3(dcx, 0, hw + 0.62)), Vector2(0.46, 0.62), CV_YAW)
 	# the walls, with the doorway open
 	_cv_solid(Vector3(CV_L, 2.6, 0.12), Vector3(0, 1.3, -hw))
 	for e in [-1.0, 1.0]:
@@ -447,6 +436,10 @@ func vehicle_exit() -> Vector3:
 	if _veh_kind >= 1:
 		return _bus_world(Vector3(-0.6, 0, BUS_HW + 2.2))
 	return _cv_world(Vector3(-0.5, 0, CV_W * 0.5 + 2.0))
+
+## Trodden bare: a rectangle where no grass grows (the valley does it, see there).
+func _bare(_middle: Vector3, _half: Vector2, _yaw: float) -> void:
+	pass
 
 ## Whether a point is inside the vehicle's body (its walls, not its doorway step).
 func in_vehicle(p: Vector3) -> bool:
@@ -531,6 +524,18 @@ func refresh_home() -> void:
 func refresh_folk() -> void:
 	if folk:
 		folk.refresh()
+
+func _night_changed() -> void:
+	if shed:
+		shed.set_out(night_on)
+
+## In the shed what one looks at on the wall comes first: {"id": "shed:7", "shed": 7}, 7 out of Shed.PLACES.
+func interactable(from: Vector3, dir: Vector3) -> Dictionary:
+	var it := super(from, dir)
+	var i := -1 if night_on or shed == null else shed.aimed(from, dir)
+	if i < 0 or (not it.is_empty() and String(it.id) == "mester" and ((it.pos as Vector3) - from).normalized().dot(dir) > 0.965):
+		return it
+	return {"id": "shed:%d" % i, "pos": shed.global_position, "prompt": "", "shed": i}
 
 ## Where the mayor and the shopkeeper stand: {"polgi": [place, which way], "boltos": ...} where there is a village.
 func village_spots() -> Dictionary:

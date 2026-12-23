@@ -746,6 +746,36 @@ const TXT := {
 	"hk_back": ["vissza", "back"],
 	"hk_look": ["körülnézek itthon", "look around at home"],
 	"hk_buy": ["Megveszem", "Buy it"],
+	"nm_lamp_0": ["Régi fejlámpa", "Old headlamp"],
+	"nm_lamp_1": ["Erősebb fejlámpa", "Brighter headlamp"],
+	"nm_lamp_2": ["Nagy keresőlámpa", "Big searchlight"],
+	"nm_boots_0": ["Bakancs", "Work boots"],
+	"nm_boots_1": ["Gumicsizma", "Rubber boots"],
+	"nm_boots_2": ["Szegecselt csizma", "Studded boots"],
+	"nm_coat_1": ["Esőkabát", "Raincoat"],
+	"nm_coat_2": ["Hosszú viharkabát", "Long storm coat"],
+	"r_holds": ["Belefér", "Holds"],
+	"r_walk": ["Járás vele", "Walking with it"],
+	"r_reach": ["Eddig ér el", "Reach"],
+	"r_pick": ["Egy szedés", "One pick"],
+	"r_secs": ["%s mp", "%s s"],
+	"r_sweep": ["Egy mozdulattal", "In one go"],
+	"r_one": ["1 csiga", "1 snail"],
+	"r_round": ["mind %s m-en belül", "all within %s m"],
+	"r_beam": ["Ellátsz vele", "Lights up"],
+	"r_wide": ["Fénykör", "Beam"],
+	"r_speed": ["Tempó", "Pace"],
+	"r_mud": ["Tempó a sárban", "Pace in mud"],
+	"r_time": ["Ennyivel több idő kint", "Extra time outside"],
+	"r_cart_kit": ["Öt üres vödör jár hozzá", "Comes with five empty buckets"],
+	"shop_ours": ["A miénk", "Ours"],
+	"shop_in_use": ["A miénk, ezzel járunk szedni", "Ours, we pick with it"],
+	"shop_first": ["Előbb ez kell: %s", "You need this first: %s"],
+	"shop_short": ["Hiányzik %s", "%s short"],
+	"shop_tip": ["Minden ott lóg a fészer falán. Menj oda gyalog, nézd meg közelről, és [{interact}] a vétel.", "Everything hangs on the shed's wall. Walk up, have a close look, and press [{interact}] to buy."],
+	"mester_poor_1": ["Ennyiből csak nézelődni lehet. Az viszont ingyen van.", "For that much you can only look. But looking is free."],
+	"mester_poor_2": ["Hozzatok még pár kiló csigát, addig félreteszem.", "Bring a few more kilos of snails, I'll put it aside for you."],
+	"mester_poor_3": ["Hitelbe utoljára nagyapátok vitt. Láttátok, mi lett belőle.", "The last one to buy on credit was your grandad. You saw how that went."],
 	"your_cart": ["Kiskocsi", "Handcart"],
 	"use_tanks": ["[{interact}] A gyűjtemény", "[{interact}] The collection"],
 	"use_board": ["[{interact}] Hová menjünk ma éjjel?", "[{interact}] Where to tonight?"],
@@ -1086,6 +1116,8 @@ func key_code(action: String) -> int:
 
 ## How the key bound to an action is written on this keyboard.
 func key_label(action: String) -> String:
+	if action == "pause":
+		return "Esc"                    # this one can't be changed
 	var k := key_code(action)
 	if k == KEY_NONE:
 		return "-"
@@ -1298,15 +1330,6 @@ func _num(v: float) -> String:
 
 # --- upgrades ------------------------------------------------------------------------------
 
-func upgrade_desc(id: String) -> String:
-	var l: int = lv[id]
-	if id == "bucket":
-		var nxt: Dictionary = Gear.CONTAINERS[mini(l + 1, Gear.CONTAINERS.size() - 1)]
-		return t("up_bucket_d") % [_num(float(nxt.cap)), _num(Gear.plain_capacity())]
-	if id == "tool":
-		return t("td_" + String(Gear.TOOLS[mini(l + 1, Gear.TOOLS.size() - 1)].id))
-	return t("up_" + id + "_d")
-
 ## The shop's title for an upgrade: containers and tools are named by what you get next.
 func upgrade_title(id: String) -> String:
 	var l: int = lv[id]
@@ -1316,21 +1339,73 @@ func upgrade_title(id: String) -> String:
 		return t("tt_" + String(Gear.TOOLS[mini(l + 1, Gear.TOOLS.size() - 1)].id))
 	return t("up_" + id)
 
-func upgrade_icon(id: String) -> String:
-	var l: int = lv[id]
-	if id == "bucket":
-		return String(Gear.CONTAINERS[mini(l + 1, Gear.CONTAINERS.size() - 1)].icon)
-	if id == "tool":
-		return String(Gear.TOOLS[mini(l + 1, Gear.TOOLS.size() - 1)].icon)
-	return ""
+## One step of an upgrade by itself, 0 being what everybody starts with: its name, its picture, its price.
+func step_name(id: String, step: int) -> String:
+	match id:
+		"bucket":
+			return t("ct_" + String(Gear.CONTAINERS[step].id))
+		"tool":
+			return t("tt_" + String(Gear.TOOLS[step].id))
+		"cart":
+			return t("up_cart")
+	return t("nm_%s_%d" % [id, step])
 
-## What the team uses now, for the shop's small print.
-func upgrade_now(id: String) -> String:
-	if id == "bucket":
-		return t("now_using") % t("ct_" + String(Gear.container().id))
-	if id == "tool":
-		return t("now_using") % t("tt_" + String(Gear.tool().id))
-	return ""
+func step_icon(id: String, step: int) -> String:
+	match id:
+		"bucket":
+			return String(Gear.CONTAINERS[step].icon)
+		"tool":
+			return String(Gear.TOOLS[step].icon)
+		"boots":
+			return "boot"
+	return id
+
+func steps_of(id: String) -> int:
+	for u in UPGRADES:
+		if u.id == id:
+			return (u.cost as Array).size()
+	return 0
+
+func step_cost(id: String, step: int) -> int:
+	for u in UPGRADES:
+		if u.id == id and step > 0 and step <= (u.cost as Array).size():
+			return int(u.cost[step - 1])
+	return -1
+
+## What it is good for: [words, how it is now, how it would be]. What is ours already is not compared with
+## anything, and where there is nothing to compare there are only the words.
+func step_rows(id: String, step: int) -> Array:
+	var now := mini(int(lv[id]), step)
+	var out: Array = []
+	match id:
+		"bucket":
+			var a: Dictionary = Gear.CONTAINERS[now]
+			var b: Dictionary = Gear.CONTAINERS[step]
+			out.append([t("r_holds"), _decimal("%.1f" % float(a.cap)) + " kg", _decimal("%.1f" % float(b.cap)) + " kg"])
+			if float(b.speed) < 1.0:
+				out.append([t("r_walk"), "%d%%" % roundi(float(a.speed) * 100.0), "%d%%" % roundi(float(b.speed) * 100.0)])
+		"tool":
+			var a: Dictionary = Gear.TOOLS[now]
+			var b: Dictionary = Gear.TOOLS[step]
+			var many := func(q: Dictionary) -> String: return t("r_one") if float(q.sweep) <= 0.0 else t("r_round") % _num(float(q.sweep))
+			out.append([t("r_reach"), _decimal("%.1f" % float(a.reach)) + " m", _decimal("%.1f" % float(b.reach)) + " m"])
+			out.append([t("r_pick"), t("r_secs") % _decimal("%.2f" % (0.54 / float(a.pace))), t("r_secs") % _decimal("%.2f" % (0.54 / float(b.pace)))])
+			out.append([t("r_sweep"), many.call(a), many.call(b)])
+		"lamp":
+			out.append([t("r_beam"), "%d m" % LAMP[now][2], "%d m" % LAMP[step][2]])
+			out.append([t("r_wide"), "%d°" % (LAMP[now][1] * 2.0), "%d°" % (LAMP[step][1] * 2.0)])
+		"boots":
+			out.append([t("r_speed"), _decimal("%.1f" % SPEED[now]) + " m/s", _decimal("%.1f" % SPEED[step]) + " m/s"])
+			out.append([t("r_mud"), "%d%%" % roundi(MUD_SLOW[now] * 100.0), "%d%%" % roundi(MUD_SLOW[step] * 100.0)])
+		"coat":
+			out.append([t("r_time"), t("r_secs") % ("+%d" % COAT[now]), t("r_secs") % ("+%d" % COAT[step])])
+		"cart":
+			out.append([t("up_cart_d"), "", ""])
+			out.append([t("r_cart_kit"), "", ""])
+	if step > now:
+		# what would stay as it is is not worth a line
+		out = out.filter(func(r: Array) -> bool: return r[1] != r[2] or r[1] == "")
+	return out
 
 func upgrade_cost(id: String) -> int:
 	for u in UPGRADES:

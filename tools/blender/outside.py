@@ -15,7 +15,7 @@ from soft import curtain, rail, sheet
 from things import BRASS, FACE_Z, placed
 from van_body import ALU, AXLE, B, CREAM, DOOR, HATCH, HW, L, MUDDY, RUST, STRIPE, TEAL, TOP, VENT, WHEEL_Y, skin, strip
 
-HINGE = np.array([DOOR[1], 0.0, 1.080])
+HINGE = np.array([DOOR[1] + 0.022, 0.0, HW + 0.031])       # the pins of the door's hinges
 FLAP = np.array([(HATCH[0] + HATCH[1]) / 2, 2.170, 1.070])
 FLAP_A, FLAP_H, FLAP_W = -1.22, 0.91, (HATCH[1] - HATCH[0]) + 0.05
 RED = S(0.62, 0.17, 0.11)

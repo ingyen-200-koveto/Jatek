@@ -863,6 +863,8 @@ func _use_tab(id: String) -> String:
 ## Back to the team panel, on the tab of whatever was used (or the one shown before).
 func _stop_roam(tab: String) -> void:
 	_roam = false
+	_shop(0.0)
+	_shop_told.clear()
 	_roam_at = [player.position, player.yaw, player.pitch]
 	player.show_hands(true)
 	player.park()
@@ -899,10 +901,71 @@ func _lobby_walk(dt: float) -> void:
 		return
 	world.follow(player.camera.global_position)
 	ui.set_roam_prompt(player.prompt)
+	_shop(dt)
 	_send_t += dt
 	if _send_t > 1.0 / 15.0:
 		_send_t = 0.0
 		Net.stream("pl", player.net_state())
+
+# --- the shop in the shed, on foot ------------------------------------------------------------------
+
+var _shop_at := -1                      # which of Shed.PLACES we look at
+var _shop_t := 0.0                      # and for how long
+var _shop_wait := 0.0                   # one press, one purchase
+var _shop_told := {}                    # what the master has told us about on this walk
+
+## What we look at on the shed's wall comes forward, its card opens, and the master says what it is good for.
+func _shop(dt: float) -> void:
+	var w := world as WorldBase
+	if w == null or w.shed == null:
+		return
+	var i := int(player.use_target.get("shed", -1)) if _roam else -1
+	if i != _shop_at:
+		_shop_at = i
+		_shop_t = 0.0
+		w.shed.show_place(i)
+	ui.home.set_item(_shop_card(i) if i >= 0 else {})
+	_shop_wait = maxf(0.0, _shop_wait - dt)
+	if i < 0:
+		return
+	_shop_t += dt
+	var p: Dictionary = Shed.PLACES[i]
+	if _shop_t > 0.6 and not _shop_told.has(i) and int(p.step) > int(Game.lv[p.lv]) and folk().tell_of(String(p.lv), int(p.step)):
+		_shop_told[i] = true
+
+func _shop_card(i: int) -> Dictionary:
+	var p: Dictionary = Shed.PLACES[i]
+	var id := String(p.lv)
+	var step := int(p.step)
+	var own := int(Game.lv[id])
+	var price := Game.step_cost(id, step)
+	var d := {"icon": Game.step_icon(id, step), "name": Game.step_name(id, step), "have": own, "of": Game.steps_of(id),
+		"rows": Game.step_rows(id, step), "price": price, "state": "buy", "note": ""}
+	if String(Game.debt.seized) == id and step >= own:
+		d.state = "held"
+		d.note = Game.t("seized_note")
+	elif step <= own:
+		d.state = "own"
+		d.note = Game.t("shop_in_use" if step == own else "shop_ours")
+	elif step > own + 1:
+		d.state = "later"
+		d.note = Game.t("shop_first") % Game.step_name(id, step - 1)
+	elif Game.money < price:
+		d.state = "poor"
+		d.note = Game.t("shop_short") % Game.fmt_money(price - Game.money)
+	return d
+
+func _shop_buy(i: int) -> void:
+	var st := String(_shop_card(i).state)
+	if st == "buy":
+		if _shop_wait <= 0.0:
+			_shop_wait = 1.0
+			Net.to_host("buy", String(Shed.PLACES[i].lv))
+	elif st != "own":
+		ui.home.refuse()
+		Game.play("locked", -9.0, 1.15)
+		if st == "poor":
+			folk().too_dear()
 
 ## Everyone's character moves its mouth while that player talks on voice chat.
 func _mouths() -> void:
@@ -2215,7 +2278,9 @@ func _on_player(kind: String, data: Variant) -> void:
 		"climb":
 			_climb(String(data))
 		"use":
-			if mode == Mode.LOBBY and _roam and not _by_day(String(data)):
+			if String(data).begins_with("shed:"):
+				_shop_buy(int(String(data).get_slice(":", 1)))
+			elif mode == Mode.LOBBY and _roam and not _by_day(String(data)):
 				_stop_roam(_use_tab(String(data)))
 			else:
 				Net.to_host("use", data)
@@ -3149,6 +3214,37 @@ func _test_hooks() -> void:
 			player.spawn_at(Vector3(float(rp[0]), 0, float(rp[1])), float(rp[2]))
 		if rp.size() >= 4:
 			player.pitch = float(rp[3])
+	if _args.has("shop") and mode == Mode.LOBBY and _roam and world is WorldBase:
+		# test: --shop=1,6,1: stands before these of Shed.PLACES one after the other, looks at them, presses E
+		var sh := (world as WorldBase).shed
+		var list := String(_args.shop).split(",")
+		var sf := int(_args.get("_sf", 0))
+		_args["_sf"] = sf + 1
+		var every := int(_args.get("shop_every", "120"))
+		var si := sf / every
+		if si < list.size():
+			var k := int(list[si])
+			match sf % every:
+				0:
+					var c := sh.to_global(sh._room(Shed.PLACES[k]).get_center())
+					var out := Shed._away(Shed.PLACES[k])
+					var at := c + out * (1.55 if String(Shed.PLACES[k].wall) == "floor" else 1.15)
+					player.spawn_at(Vector3(at.x, 0, at.z), atan2(out.x, out.z))
+					var eye := player.camera.global_position
+					player.pitch = atan2(c.y - eye.y, Vector2(c.x - eye.x, c.z - eye.z).length())
+				12:
+					# (something may have been in the way: aim from where we really stand)
+					var c2 := sh.to_global(sh._room(Shed.PLACES[k]).get_center()) - player.camera.global_position
+					player.yaw = atan2(-c2.x, -c2.z)
+					player.rotation.y = player.yaw
+					player.pitch = atan2(c2.y, Vector2(c2.x, c2.z).length())
+				50:
+					print("[shop] %d looks at %d: %s  \"%s\" | money %d" % [k, _shop_at, str(_shop_card(k)), player.prompt, Game.money])
+					Input.action_press("interact")
+				52:
+					Input.action_release("interact")
+				110:
+					print("[shop]    then %s, money %d, levels %s, says %s" % [_shop_card(k).state, Game.money, str(Game.lv), str(folk().mester.speech.talking())])
 	if _args.has("press_home"):
 		# test: press the main menu's Home button, then say where we ended up
 		if mode == Mode.MENU and _frames == int(_args.press_home):
@@ -3694,6 +3790,18 @@ func _ap_cart() -> bool:
 			return true
 		return false
 	if player.pulling():
+		if cart.full() >= int(how) and _args.has("ap_leave"):
+			# --ap_leave=x,z: leaves the loaded cart there and goes 25 m away, so the deer can have a look at it
+			var to := String(_args.ap_leave).split_floats(",")
+			var there := Vector3(to[0], 0, to[1])
+			if Vector2(player.position.x - there.x, player.position.z - there.z).length() > 2.0:
+				player.spawn_at(there, 0.0)
+				return true
+			player.said.emit("cart_let", null)
+			player.spawn_at(there + Vector3(0, 0, 25), 0.0)
+			_args.erase("ap_cart")
+			_args.erase("autoplay")
+			return true
 		if cart.full() >= int(how):
 			if not _cart_at_van():
 				player.spawn_at(world.stall(0.4, -1.1), world.stall_yaw + PI)

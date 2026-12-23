@@ -232,6 +232,16 @@ def haz():
         trimmed(g, loop, YARD, 0.003, r, 0.0055, lambda i, j, p: alu(p), "alu", 8, 0.7)
         reveal(g, [(a, b) for a, b in (vb.hatch_loop() if r < 0.02 else vb.door_loop())], YARD, 0.002, -0.050, lambda p, i, k: mix(INNER, S(0.40, 0.36, 0.28), 0.25 * smooth(0.0, 0.5, fbm(p, 6, 3))), "painted")
     trimmed(g, vb.door_loop(-0.004), YARD, -0.006, 0.0070, 0.0080, rub, "rubber", 6)
+    # the body's half of the door's three hinges: a plate on the wall, a knuckle above and one below the door's
+    g.mat("alu")
+    pin = DOOR[1] + 0.022
+    for y in (0.86, 1.36, 1.94):
+        box(g, (pin + 0.038, y, HW + 0.0245), (0.078, 0.158, 0.0055), 0.0012, None, lambda l, p: alu(p, 0.95))
+        box(g, (pin + 0.006, y, HW + 0.026), (0.018, 0.158, 0.010), 0.002, None, lambda l, p: alu(p, 0.90))
+        for s in (-1, 1):
+            rod(g, (pin, y + s * 0.0565, HW + 0.031), (pin, y + s * 0.080, HW + 0.031), 0.0100, None, 12, lambda t, i, p: alu(p, 0.85), 0.0015)
+            for x in (0.030, 0.060):
+                screw(g, (pin + x, y + s * 0.052, HW + 0.0270), (0, 0, 1), 0.0040, mul(ALU, 0.6))
     # the wheel wells
     g.mat("black")
     for sz in (-1, 1):

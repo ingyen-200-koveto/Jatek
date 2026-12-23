@@ -14,6 +14,7 @@ const BENCH := {
 	"shed_lamp": [Vector3(2.45, 0.0, 0.45), 0.65],
 	"shed_boots": [Vector3(2.45, 0.0, 0.45), 0.55],
 	"shed_coat": [Vector3(2.50, 0.0, 1.35), 0.70],
+	"shed_cart": [Vector3(0.72, 0.0, -0.62), 2.0],
 }
 const FIRE := [Vector3(-7.85, 0.0, 5.75), -PI / 2 - 0.42]        # and by the kettle in the yard
 ## The mayor goes along to what is being looked at in the village (elsewhere she stands on the square).
@@ -169,6 +170,18 @@ func look(view: String, at_once := false) -> void:
 		_soon = _soon.filter(func(s): return s[0] != polgi and s[0] != boltos)
 		polgi.speech.hush()
 		boltos.speech.hush()
+
+## Somebody on foot has stopped in front of this in the shed: what it is good for. False while he is talking.
+func tell_of(id: String, step: int) -> bool:
+	if mester == null or not mester.visible or mester.speech.talking() or not _soon.is_empty():
+		return false
+	_tell(mester, Game.t("mester_%s_%d" % [id, step]))
+	return true
+
+## They have not got the money for it.
+func too_dear() -> void:
+	if mester and not mester.speech.talking():
+		_tell(mester, line("mester_poor", 3))
 
 ## The team has just come home.
 func welcome() -> void:

@@ -210,6 +210,18 @@ func _solid_set(x: float, z: float) -> void:
 	if tread_tex == null:
 		tread_img.set_pixel(i, j, Color(0, 0, 0.502, 0.502))      # nothing grows inside it either
 
+func _bare(middle: Vector3, half: Vector2, yaw: float) -> void:
+	if tread_tex != null:
+		return
+	var turn := Basis(Vector3.UP, -yaw)
+	var r := half.length()
+	var c := (Vector2(middle.x, middle.z) - inner.position) / SOLID_CELL
+	for j in range(maxi(0, int(c.y - r / SOLID_CELL)), mini(tread_img.get_height(), int(c.y + r / SOLID_CELL) + 1)):
+		for i in range(maxi(0, int(c.x - r / SOLID_CELL)), mini(_solid_w, int(c.x + r / SOLID_CELL) + 1)):
+			var q := turn * Vector3((i + 0.5 - c.x) * SOLID_CELL, 0, (j + 0.5 - c.y) * SOLID_CELL)
+			if absf(q.x) <= half.x and absf(q.z) <= half.y:
+				tread_img.set_pixel(i, j, Color(0, 0, 0.502, 0.502))
+
 ## Things keep the long grass off themselves (what grows has done so already in the survey).
 func _block(p: Vector2, r: float) -> void:
 	if tread_tex != null or r > 6.0:

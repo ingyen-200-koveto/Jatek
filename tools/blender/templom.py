@@ -146,15 +146,17 @@ def tower(g, glass):
     # the great door: two leaves under a fan of glass, three steps up to it
     W = sides["w"]
     for k in (0, 1):
-        panel_door(g, None, W.at(-0.80 + 0.80 * k, 0.34), 0.80, 1.90, -0.22, S(0.285, 0.340, 0.260), 61.0 + k, False, 0.30)
+        panel_door(g, None, W.at(-0.80 + 0.80 * k, 0.34), 0.80, 1.90, -0.22, S(0.285, 0.340, 0.260), 61.0 + k, False, 0.10, hand=-k, posts=(k == 0, k == 1))
     box(g.mat("painted"), W(0, 2.27, -0.20), (1.62, 0.085, 0.10), 0.010, W.M, worn(mul(S(0.285, 0.340, 0.260), 0.9), 0.3))
     fan = [(0.76 * math.cos(t), 2.30 + 0.68 * math.sin(t)) for t in np.linspace(0, math.pi, 17)]
     s0 = len(glass.f)
-    glass.mat("ablak").face([glass.vert(W(x, y, -0.21), (1.0, 0.41, 1.0, 1.0)) for x, y in fan], [((x + 0.76) / 1.52, (y - 2.3) / 0.68 * 0.45) for x, y in fan])
+    glass.mat("ablak").face([glass.vert(W(x, y, -0.21), (0.9, 0.41, 0.0, 1.0)) for x, y in fan], [((x + 0.76) / 1.52, (y - 2.3) / 0.68 * 0.45) for x, y in fan])
     glass.turn(s0, W.n)
     for i in range(1, 6):
         t = math.pi * i / 6
         tube(g.mat("painted"), [W(0.10 * math.cos(t), 2.30 + 0.10 * math.sin(t), -0.195), W(0.79 * math.cos(t), 2.30 + 0.71 * math.sin(t), -0.195)], 0.015, 6, mul(S(0.285, 0.340, 0.260), 0.9), caps="flat")
+    hub = [W(0.115 * math.cos(t), 2.31 + 0.115 * math.sin(t), -0.188) for t in np.linspace(0, math.pi, 13)]
+    tube(g, hub, 0.017, 6, mul(S(0.285, 0.340, 0.260), 0.9), caps="flat")
     for i in range(3):
         w, d, y = 3.0 - 0.52 * i, 1.02 - 0.32 * i, 0.10 + 0.105 * i
         for f in ((1, 1), (0, -1), (2, 1), (2, -1)):
@@ -167,11 +169,18 @@ def tower(g, glass):
     plank_door(g, P.at(-0.56, 0.20), 1.12, 1.66, -0.16, S(0.36, 0.27, 0.19), 7.0, 7, False)
     s0 = len(g.f)
     lun = [(0.56 * math.cos(t), 1.86 + 0.56 * math.sin(t)) for t in np.linspace(0, math.pi, 15)]
-    g.mat("vakolat").face([g.vert(P(x, y, -0.15), trim(P(x, y))) for x, y in lun], lun)
+    oak = S(0.36, 0.27, 0.19)             # boards fill the round over it, above a moulded crosspiece
+    g.mat("beam").face([g.vert(P(x, y, -0.16), mul(oak, 0.55)) for x, y in lun], lun)
     g.turn(s0, P.n)
+    for i in range(7):
+        x = -0.48 + 0.16 * i
+        top = 1.86 + math.sqrt(max(0.0, 0.555 ** 2 - max(abs(x) - 0.0, 0.0) ** 2)) - 0.012
+        if top > 1.95:
+            board(g.mat("beam"), P(x, 1.87, -0.152), P(x, top, -0.152), 0.150, 0.020, P.x, lambda q, a, p, i=i: mul(oak, 0.80 + 0.06 * (i % 3) + 0.16 * fbm(p, 3, i)), 0.003, 1, 0.001, i)
+    beam(g, P(-0.57, 1.875, -0.135), P(0.57, 1.875, -0.135), 0.085, 0.070, P.y, 3, mul(oak, 0.9))
     for i in range(2):
-        stone(g, P(0, 0.02 + 0.09 * i, 0.30 - 0.12 * i), (1.7 - 0.3 * i, 0.20, 0.66 - 0.24 * i), P.M, STONE, 14.0 + i, 0.012, 0.10, face=(1, 1), moss=0.3)
-        stone(g, P(0, 0.02 + 0.09 * i, 0.30 - 0.12 * i), (1.7 - 0.3 * i, 0.20, 0.66 - 0.24 * i), P.M, STONE, 14.0 + i, 0.012, 0.10, face=(2, 1), moss=0.3)
+        for q in ((1, 1), (2, 1), (0, 1), (0, -1)):
+            stone(g, P(0, 0.02 + 0.09 * i, 0.30 - 0.12 * i), (1.7 - 0.3 * i, 0.20, 0.66 - 0.24 * i), P.M, STONE, 14.0 + i, 0.012, 0.10, face=q, moss=0.3)
     # the lightning's way down
     P = sides["n"]
     tube(g.mat("wire"), [P(1.5, TH + 0.6, 0.31), P(1.5, TH + 0.30, 0.31), P(1.5, TH, 0.09), P(1.5, 6.62, 0.09), P(1.5, 6.5, 0.15), P(1.5, 6.35, 0.09), P(1.5, 4.2, 0.09), P(1.5, 4.1, 0.15), P(1.5, 3.9, 0.09), P(1.5, -0.3, 0.09)], 0.007, 5, S(0.40, 0.42, 0.40), caps="flat")

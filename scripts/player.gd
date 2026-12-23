@@ -689,7 +689,7 @@ func _update_look() -> void:
 	elif candidate:
 		prompt = Game.t("prompt_full") if no_room() and not Snail.is_rare(candidate.species) else Game.t(String(Gear.tool().get("prompt", "prompt_pick")))
 	elif not use_target.is_empty():
-		prompt = Game.t(String(use_target.prompt))
+		prompt = Game.t(String(use_target.prompt)) if String(use_target.prompt) != "" else ""
 		if use_target.has("arg"):
 			prompt = prompt % Game.t(String(use_target.arg))
 	else:

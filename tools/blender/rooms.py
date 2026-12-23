@@ -258,6 +258,8 @@ def butor():
         beam(g, (x, FLOOR + 0.07, cz + 0.026), (x, 1.272, cz + 0.026), 0.046, 0.022, (1, 0, 0), i + 0.3, OAK, 3)
     for y in (FLOOR + 0.092, 1.250):
         beam(g, (SOFA[1], y, cz + 0.027), (cx1, y, cz + 0.027), 0.044, 0.020, (0, 1, 0), y, OAK, 10)
+    # its end by the door is panelled like the doors in its front
+    cab_door(g, 0.452, 1.272 - FLOOR - 0.072, SAGE, (cx1 + 0.0065, (FLOOR + 0.07 + 1.272) / 2, cz + 0.035 + 0.222), rot((0, 1, 0), math.pi / 2), None, 31, 0.013, 0.058)
     M = rot((0, 1, 0), math.pi)
     dh = 1.250 - (FLOOR + 0.092) - 0.052
     for i in range(n):
@@ -406,17 +408,12 @@ def butor():
         planks(g, a, b, -0.992, -0.992 + d, y, 0.024, 1, tone(OAK), "wood", 0.005, "x", 8, a + 40)
         for x in (a + 0.16, b - 0.16):
             bracket(g, x, y - 0.024, -0.992, d * 0.86, 0.105, S(0.085, 0.08, 0.075))
-    # --- the coat rail by the door, a boot tray under it, a little shelf under the back window
+    # --- the coat rail by the door
     X = L - IN_END
     g.mat("wood")
     beam(g, (X - 0.012, 1.835, 0.500), (X - 0.012, 1.835, 0.965), 0.085, 0.022, (0, 1, 0), 81, WALNUT, 4)
     for z in (0.560, 0.735, 0.905):
         turned(g, (X - 0.02, 1.835, z), (X - 0.100, 1.856, z), [(0, 0.013), (0.12, 0.013), (0.18, 0.0085), (0.70, 0.0095), (0.80, 0.0155), (0.95, 0.0150), (1, 0.009)], 14, mul(OAK, 1.1))
-    g.mat("steel")
-    s0 = len(g.v)
-    rr = rrect(0, 0, 0.42, 0.30, 0.03, 4)
-    loft(g, [[(x, 0.0, z) for x, z in rr], [(x * 1.03, 0.022, z * 1.04) for x, z in rr], [(x * 1.015, 0.022, z * 1.02) for x, z in rr], [(x * 0.985, 0.003, z * 0.98) for x, z in rr]], lambda p, i, k: steel(p, 6), caps=(True, True))
-    g.move(rot((0, 1, 0), math.pi / 2), (X - 0.185, FLOOR + 0.001, 0.72), s0)
     return [build("butor", g, 40.0)]
 
 
@@ -444,6 +441,8 @@ def textil():
           [(a, a + 0.028, LINEN) for a in (0.70, 0.78, 0.86)] + [(a, a + 0.020, RED) for a in (0.745, 0.825)] + [(0.06, 0.10, LINEN)], 2.0, ends=(False, True))
     # --- the rug
     rag_rug(g, 2.15, 0.70, (RED, S(0.83, 0.74, 0.52), NAVY, S(0.42, 0.50, 0.36), MUSTARD, S(0.55, 0.36, 0.30)), (-0.42, FLOOR + 0.001, 0.045), 0.015, 4)
+    # and a little one by the door, where the slippers wait
+    rag_rug(g, 0.46, 0.31, (S(0.83, 0.74, 0.52), NAVY, RUST, S(0.42, 0.50, 0.36)), (L - IN_END - 0.190, FLOOR + 0.001, 0.715), math.pi / 2 + 0.03, 9, tail=0.030)
     # --- curtains on brass rails
     trim = [(0.80, 0.815, RUST), (0.835, 0.885, RUST), (0.905, 0.92, RUST), (0.0, 0.035, LINEN)]
     for wx, ww in ((-1.20, 1.08), (1.00, 0.80)):
@@ -801,8 +800,8 @@ def apro():
     placed(g, straw_hat, (X - 0.060, 2.020, 0.700), rot((0, 1, 0), -math.pi / 2) @ rot((1, 0, 0), 0.24), 0.90)
     placed(g, clock, ((HATCH[1] + DOOR[0]) / 2, 1.985, IN_Z - 0.001), rot((0, 1, 0), math.pi))
     placed(g, broom, (1.312, FLOOR + 0.300, 0.930), rot((1, 0, 0), -0.05) @ rot((0, 0, 1), math.pi) @ rot((0, 1, 0), 0.4), 0.80)
-    for i, (dx, dz, a) in enumerate(((-0.150, 0.660, -math.pi / 2 + 0.10), (-0.165, 0.785, -math.pi / 2 - 0.12))):
-        placed(g, lambda q, sx=(-1 if i else 1): slipper(q, sx), (X + dx, FLOOR + 0.005, dz), rot((0, 1, 0), a))
+    for i, (dx, dz, a) in enumerate(((-0.185, 0.655, -math.pi / 2 + 0.06), (-0.200, 0.770, -math.pi / 2 - 0.13))):
+        placed(g, lambda q, sx=(1 if i else -1): slipper(q, sx), (X + dx, FLOOR + 0.0105, dz), rot((0, 1, 0), a))
     placed(g, plush, (SOFA[0] + 0.20, FLOOR + 0.830, 0.250), rot((0, 1, 0), 0.5) @ rot((0, 0, 1), -0.02), 0.92)
     # --- on the walls: the chart between the windows, the photograph, the calendar and a postcard
     wall = -IN_Z + 0.004
@@ -821,33 +820,63 @@ def apro():
     return [build("apro", g, 40.0), build("belso_uveg", gl, 60.0)]
 
 
-def slipper(g, sx=1, L_=0.225):
-    """A felt slipper with a checked collar, its toe towards +z."""
-    n = 26
-    sole = []
-    for i in range(n):
-        t = TAU * i / n
-        z = -math.cos(t) * L_ / 2
-        w = (0.040 + 0.010 * smooth(-0.02, 0.07, z) - 0.006 * smooth(0.0, -0.10, z)) * abs(math.sin(t)) ** 0.62 * (1 if math.sin(t) > 0 else -1)
-        sole.append((w + 0.006 * sx * smooth(-0.05, 0.09, z), z))
+def slipper(g, sx=1, L_=0.235):
+    """Grandad's felt slipper: a rubber sole, a closed toe with a snail stitched on it, the seam in thick
+    mustard thread, a rolled fleece collar round the opening. Its toe towards +z."""
+    n, m = 34, 9
+    red, wool, thread = S(0.56, 0.150, 0.105), S(0.86, 0.81, 0.69), S(0.84, 0.62, 0.22)
+    # the sole seen from above, heel first, the ball of the foot bent a little inwards
+    half = spline([(-0.500, 0.000), (-0.470, 0.019), (-0.400, 0.031), (-0.250, 0.0325), (-0.080, 0.0335), (0.100, 0.0410), (0.260, 0.0455), (0.390, 0.0395), (0.470, 0.0225), (0.500, 0.000)], n // 2 + 1)
+    way = lambda z: 0.0070 * sx * smooth(-0.10, 0.32, z / L_)
+    sole = [(w + way(z * L_), z * L_) for z, w in half] + [(-w + way(z * L_), z * L_) for z, w in half[-2:0:-1]]
     g.mat("rubber")
-    slab_y(g, sole, 0.0, 0.009, S(0.16, 0.12, 0.09))
+    slab_y(g, [(x * 1.06, z * 1.025) for x, z in sole], 0.0, 0.011, S(0.13, 0.10, 0.085))
+    # every point of the sole's edge has its way up the side, or over the toes, to the edge of the opening
+    paths = []
+    for k, (x, z) in enumerate(sole):
+        a = TAU * k / n                                       # 0 at the heel, pi at the toe
+        front = max(0.0, -math.cos(a))
+        rim = np.array([0.0265 * math.sin(a) * (1.0 - 0.10 * front) + way(z) * 0.5, 0.0560 + 0.0080 * front ** 2 + 0.0050 * max(0.0, math.cos(a)) ** 2 - 0.0060 * math.sin(a) ** 2, -0.0460 - 0.0560 * math.cos(a)])
+        out = unit((x - way(z), 0, z * 0.55))
+        p0 = np.array([x, 0.0095, z])
+        p1 = p0 + out * 0.0050 + np.array([0, 0.026 + 0.010 * front, 0.004 * front])
+        p2 = rim + (1 - front) * (out * 0.0080 + np.array([0, -0.016, 0])) + front * np.array([math.sin(a) * 0.026, 0.0050 - 0.008 * abs(math.sin(a)), 0.062])
+        paths.append((p0, p1, p2, rim))
+
+    def skin(k, t, push=0.0):
+        p0, p1, p2, p3 = paths[k % n]
+        q = (1 - t) ** 3 * p0 + 3 * (1 - t) ** 2 * t * p1 + 3 * (1 - t) * t * t * p2 + t ** 3 * p3
+        return q if not push else q + unit(q - np.array([0, 0.026, -0.02 + 0.6 * max(0.0, q[2])])) * push
     g.mat("filc")
-    cols = (S(0.45, 0.13, 0.10), S(0.17, 0.20, 0.15), S(0.70, 0.60, 0.42))
-    loops = []
-    for y, k, dz in ((0.008, 0.99, 0.0), (0.024, 1.03, 0.0), (0.042, 0.98, -0.002), (0.056, 0.80, -0.012)):
-        loops.append([(x * k, y * (1.0 + 0.25 * smooth(-0.02, 0.05, z)) * (0.62 + 0.38 * smooth(L_ / 2, L_ / 2 - 0.06, z)), z * (k * 0.5 + 0.5) + dz) for x, z in sole])
+    felt = lambda p, i, k: mul(red, 0.80 + 0.035 * i + 0.10 * fbm(p, 30, 3) + (0.10 if i > 5 else 0.0))
     f0 = len(g.f)
-    check = lambda p, i, k: cols[2] if (int((p[2] + 1) * 70) % 6 == 0 or int((p[0] + 1) * 70) % 6 == 0) else cols[(int((p[2] + 1) * 70) // 3 + int((p[0] + 1) * 70) // 3) % 2]
-    loft(g, loops, check)
-    # over the toes it closes, behind them it is open: the foot goes in there
-    top = loops[-1]
-    zc = 0.012
-    mouth = [(x * 0.80, y - 0.001, min(z, zc) if z > zc else z * 0.96) for x, y, z in top]
-    loft(g, [top, mouth], check)
-    loft(g, [mouth, [(x * 0.92, 0.012, z * 0.97 if z < zc else zc + 0.03) for x, y, z in mouth]], S(0.74, 0.66, 0.50), caps=(False, True))
-    g.turn(f0, lambda q: (q[0], q[1] - 0.02, q[2]) if abs(q[0]) > 0.018 or q[1] > 0.045 else (0, 1, 0))
-    tube(g, mouth, 0.0058, 7, S(0.80, 0.74, 0.60), closed=True)
+    loft(g, [[skin(k, i / m) for k in range(n)] for i in range(m + 1)], felt)
+    g.turn(f0, lambda q: q - np.array([0, 0.026, min(0.05, max(-0.06, q[2]))]))
+    # inside: down to the insole, under the toes too
+    f0 = len(g.f)
+    dark = lambda p, i, k: mul(wool, (0.92, 0.62, 0.50)[min(i, 2)] * (1 - 0.55 * smooth(-0.01, 0.06, p[2])))
+    loft(g, [[skin(k, t, -0.0035) for k in range(n)] for t in (1.0, 0.72, 0.34)] + [[(x * 0.90, 0.0135, z * 0.94) for x, z in sole]], dark, caps=(False, True))
+    g.turn(f0, lambda q: np.array([0, 0.030, min(0.05, max(-0.06, q[2]))]) - q if q[1] > 0.016 else (0, 1, 0))
+    # the collar
+    g.mat("gyapju")
+    tube(g, [paths[k][3] + np.array([0, 0.0015, 0]) for k in range(n)], 0.0068, 7, lambda i, j, p: mul(wool, 0.92 + 0.16 * (((i * 7 + j * 5) % 5) / 4.0)), closed=True)
+    # the seam: a stitch every other step, up from the sole
+    for k in range(n):
+        a, b = skin(k, 0.035, 0.0008), skin(k, 0.20, 0.0008)
+        tube(g, [a, (a + b) / 2 + unit(b - np.array([0, 0.02, b[2] * 0.7])) * 0.0008, b], 0.0013, 4, thread, caps="flat")
+    # the snail on the toe: its shell's coil and its foot, laid on the felt
+    top = [(skin(k, t)) for k in range(n) for t in np.linspace(0.40, 1.0, 13) if math.cos(TAU * k / n) < 0.1]
+    P = np.array(top)
+
+    def lay_on(x, z):
+        d = (P[:, 0] - x) ** 2 + (P[:, 2] - z) ** 2
+        i = np.argsort(d)[:5]
+        w = 1.0 / (d[i] + 1e-7)
+        return (x, float((P[i, 1] * w).sum() / w.sum()) + 0.0010, z)
+    c = np.array([way(0.05), 0.044])
+    coil = [(c[0] + math.cos(a) * r, c[1] + math.sin(a) * r) for a, r in ((TAU * 2.1 * i / 27 + 0.6, 0.0150 * (1 - i / 30.0) ** 0.9) for i in range(28))]
+    tube(g, [lay_on(x, z) for x, z in coil], 0.0014, 4, wool)
+    tube(g, [lay_on(c[0] + x, c[1] + z) for x, z in spline([(-0.019, 0.017), (-0.004, 0.0205), (0.013, 0.018), (0.0195, 0.009)], 9)], 0.0017, 4, thread)
 
 
 def slab_y(g, loop, y0, y1, col):

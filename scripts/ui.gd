@@ -43,7 +43,6 @@ const NOTE_COLORS := {
 	"sh_eye": FX_COL, "sh_lure": FX_COL, "sh_feather": FX_COL, "sh_rain": FX_COL,
 }
 const FX_COL := Color(0.45, 0.9, 0.75)
-const UPGRADE_ICONS := {"bucket": "bucket", "lamp": "lamp", "boots": "boot", "coat": "coat", "cart": "cart"}
 
 var main_ref: Node
 var cam: Camera3D
@@ -2861,45 +2860,82 @@ func _looks_at(row: Control, view: String) -> void:
 		b.mouse_entered.connect(look)
 		b.focus_entered.connect(look)
 
-## What the master in the shed has for sale. While the mouse is on something the camera goes to where it
-## hangs, and he says what it is good for.
+## What the master in the shed has for sale: of each kind the next one. While the mouse is on something the
+## camera goes to where it hangs, and he says what it is good for.
 func _fill_upgrades(list: VBoxContainer) -> void:
+	var tip := _label(Game.keys_in(Game.t("shop_tip")), 18, body_font, MUTED)
+	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tip.custom_minimum_size.x = 620
+	list.add_child(tip)
 	for u in Game.UPGRADES:
 		var id: String = u.id
 		var l: int = Game.lv[id]
+		var top := Game.steps_of(id)
+		var step := mini(l + 1, top)
 		var cost := Game.upgrade_cost(id)
-		var bg := PanelContainer.new()
-		bg.add_theme_stylebox_override("panel", _sb(Color(1, 1, 1, 0.05), 12, 16))
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 16)
-		bg.add_child(row)
-		var ic := Game.upgrade_icon(id)
-		row.add_child(HudIcon.make(ic if ic != "" else UPGRADE_ICONS.get(id, "star"), 44, bold_font))
-		var info := VBoxContainer.new()
-		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		info.add_theme_constant_override("separation", 0)
-		var nr := HBoxContainer.new()
-		nr.add_child(_label(Game.upgrade_title(id), 24, bold_font))
-		var lvl_txt := Game.t("maxed") if cost < 0 else (Game.t("level") % l if l > 0 else Game.t("not_yet"))
-		var now := Game.upgrade_now(id)
-		if now != "" and cost >= 0:
-			lvl_txt = now
-		nr.add_child(_label("   " + lvl_txt, 18, body_font, MUTED))
-		info.add_child(nr)
-		info.add_child(_label(Game.t("maxed") if cost < 0 else Game.upgrade_desc(id), 18, body_font, MUTED))
-		row.add_child(info)
 		var held := String(Game.debt.seized) == id
-		var b := _button(Game.t("owned") if cost < 0 else Game.fmt_money(cost), cost >= 0 and Game.money >= cost and not held)
-		b.custom_minimum_size = Vector2(180, 52)
-		b.alignment = HORIZONTAL_ALIGNMENT_CENTER
-		b.disabled = cost < 0 or Game.money < cost or held
-		if held:
-			b.text = Game.t("seized_note")
-			b.add_theme_color_override("font_disabled_color", Color(1.0, 0.42, 0.34))
-		b.pressed.connect(func(): buy.emit(id))
-		row.add_child(b)
+		var can := cost >= 0 and Game.money >= cost and not held
+		var bg := PanelContainer.new()
+		var sb := _sb(Color(1, 1, 1, 0.075 if can else 0.045), 14, 14, 10)
+		if can:
+			sb.border_width_left = 4
+			sb.border_color = GOLD
+		bg.add_theme_stylebox_override("panel", sb)
+		var row := Flat.row(16)
+		bg.add_child(row)
+		var plate := PanelContainer.new()
+		plate.add_theme_stylebox_override("panel", _sb(Color(0, 0, 0, 0.30), 12, 9, 8))
+		plate.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		plate.add_child(HudIcon.make(Game.step_icon(id, step), 50, bold_font))
+		row.add_child(plate)
+		var info := Flat.col(4)
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(info)
+		var head := Flat.row(12)
+		head.add_child(_label(Game.step_name(id, step), 24, bold_font))
+		head.add_child(Flat.Dots.new(l, top))
+		info.add_child(head)
+		var stats := HFlowContainer.new()
+		stats.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		stats.add_theme_constant_override("h_separation", 20)
+		stats.add_theme_constant_override("v_separation", 0)
+		for r in Game.step_rows(id, step):
+			stats.add_child(_stat_chip(String(r[0]), String(r[1]), String(r[2])))
+		info.add_child(stats)
+		if cost < 0:
+			var done := Flat.row(8)
+			done.custom_minimum_size.x = 168
+			done.alignment = BoxContainer.ALIGNMENT_CENTER
+			done.add_child(HudIcon.make("check", 24, bold_font))
+			done.add_child(_label(Game.t("shop_ours"), 20, bold_font, OK))
+			row.add_child(done)
+		else:
+			var b := _button(Game.t("seized_note") if held else Game.fmt_money(cost), can)
+			b.custom_minimum_size = Vector2(168, 52)
+			b.alignment = HORIZONTAL_ALIGNMENT_CENTER
+			b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			b.disabled = not can
+			if held:
+				b.add_theme_color_override("font_disabled_color", BAD)
+			b.pressed.connect(func(): buy.emit(id))
+			row.add_child(b)
 		list.add_child(bg)
 		_looks_at(bg, "shed_" + id)
+
+## "Fits in it 1,0 kg › 1,6 kg" in small print; with nothing to compare just the words.
+func _stat_chip(words: String, a: String, b: String) -> Control:
+	var h := Flat.row(7)
+	if a == "" and b == "":
+		h.add_child(_label(words, 17, body_font, MUTED))
+		return h
+	h.add_child(_label(words, 17, body_font, MUTED))
+	if a != b:
+		h.add_child(_label(a, 17, bold_font, MUTED))
+		h.add_child(Flat.To.new())
+	h.add_child(_label(b, 18, bold_font, INK if a == b else OK.lightened(0.2)))
+	return h
 
 # --- screens -----------------------------------------------------------------------------------
 

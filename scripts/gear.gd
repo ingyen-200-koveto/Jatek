@@ -90,7 +90,7 @@ const KIS := "res://assets/props/aprosag.glb"      # what goes along for one nig
 const OUT_THERE := ["feszer_kint", "cegtabla", "ladak", "farakas", "tonk", "talicska",     # parts of these two the rain gets to
 	"haz", "ajto", "csapo", "csipke", "alvaz", "parkany", "teto", "kakas_allo", "kakas", "lepcso", "labtorlo", "felirat",
 	"agyas", "salata_a", "salata_b", "salata_c", "hordo", "hordo_cso", "komposzt", "uveghaz", "uveghaz_ajto", "telek",
-	"terkep_allvany", "kocsi_alvaz", "kocsi_teto", "kocsi_csapo", "kreta", "ladak_felv", "zsak", "allvany"]
+	"terkep_allvany", "kapufelfa", "kapu", "karo", "postalada", "pad_dio", "lampaoszlop", "kocsi_alvaz", "kocsi_teto", "kocsi_csapo", "kreta", "ladak_felv", "zsak", "allvany"]
 static var _meshes := {}                           # file -> {name: Mesh}
 static var _mats := {}
 
@@ -134,7 +134,7 @@ const MATS := {
 	"beam": ["wood_fine", "wood_fine", 0.5, 1.5, 1.05, 0.0, 1.4],
 	"fal": ["paint", "wood_fine", 0.78, 1.4, 0.98, 0.0, 0.9, Color(0.50, 0.43, 0.35), 0.0, 0.92, 1.13],
 	"deszka": ["paint", "wood_fine", 0.78, 1.4, 0.86, 0.0, 0.42, Color(0.50, 0.43, 0.35), 0.0, 0.92, 1.13],     # the caravan's painted boards
-	"card": ["fabric", "fabric", 0.55, 2.0, 1.05, 0.0, 0.25],
+	"card": ["felt", "felt", 0.42, 3.0, 1.05, 0.0, 0.18],
 	"bark": ["bark_furrowed", "bark_furrowed", 0.13, 3.0, 1.4, 0.0, 1.2],
 	"kereg": ["bark_furrowed", "bark_furrowed", 0.13, 11.0, 1.4, 0.0, 1.0],           # the same on sticks as thin as a finger
 	"parna": ["moss", "moss", 0.09, 17.0, 1.0, 0.0, 1.0],                             # and cushions of moss

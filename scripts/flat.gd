@@ -129,6 +129,40 @@ class Aim extends Control:
 			draw_circle(c, 2.0, Color(1, 1, 1, 0.9))
 
 ## The money, running up or down to the new sum, and our level in a ring that fills as we learn.
+## A dot for every step there is, the ones we have are filled.
+class Dots extends Control:
+	var have := 0
+	var of := 0
+
+	func _init(h := 0, o := 0) -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		put(h, o)
+
+	func put(h: int, o: int) -> void:
+		have = h
+		of = o
+		custom_minimum_size = Vector2(17.0 * o, 10)
+		queue_redraw()
+
+	func _draw() -> void:
+		for i in of:
+			var x := 5.0 + i * 17.0
+			if i < have:
+				draw_circle(Vector2(x, 5), 5.0, UI.GOLD, true, -1.0, true)
+			else:
+				draw_arc(Vector2(x, 5), 4.2, 0, TAU, 20, Color(1, 1, 1, 0.42), 1.6, true)
+
+## The little arrow between how it is and how it would be.
+class To extends Control:
+	func _init() -> void:
+		custom_minimum_size = Vector2(14, 14)
+		size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		draw_polyline(PackedVector2Array([Vector2(3, 2), Vector2(10, 7), Vector2(3, 12)]), UI.MUTED, 2.2, true)
+
 class Purse extends PanelContainer:
 	var ring: Control
 	var lbl: Label
@@ -162,6 +196,11 @@ class Purse extends PanelContainer:
 		lbl = ui._label(Game.fmt_money(now), 28, ui.title_font, UI.GOLD)
 		h.add_child(lbl)
 		refresh()
+		# out of sight it doesn't count: it comes back with what there is
+		visibility_changed.connect(func() -> void:
+			if is_visible_in_tree():
+				now = float(Game.money)
+				lbl.text = Game.fmt_money(now))
 
 	func refresh() -> void:
 		lv = Game.level_info()

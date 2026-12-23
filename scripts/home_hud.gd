@@ -4,6 +4,7 @@ extends Control
 ## looking at on the wall: what it is, what it is good for and what it costs.
 
 const CARD_W := 430.0
+const AT_X := 190.0                     # how far right of the middle the card stands
 
 var ui: UI
 var _aim: Flat.Aim
@@ -16,8 +17,7 @@ var _card_want := {}
 var _card_shown := ""
 var _icon: HudIcon
 var _name: Label
-var _dots: Control
-var _dots_n := [0, 0]
+var _dots: Flat.Dots
 var _rows: VBoxContainer
 var _foot: HBoxContainer
 var _price: Label
@@ -59,8 +59,8 @@ func refresh_keys() -> void:
 func _build_card() -> void:
 	_card = Flat.pane(18, 24, 20, Color(0.035, 0.042, 0.046, 0.86))
 	_card.set_anchors_preset(Control.PRESET_CENTER)
-	_card.offset_left = 110
-	_card.offset_right = 110 + CARD_W
+	_card.offset_left = AT_X
+	_card.offset_right = AT_X + CARD_W
 	_card.grow_vertical = Control.GROW_DIRECTION_BOTH
 	_card.modulate.a = 0.0
 	_card.visible = false
@@ -82,16 +82,8 @@ func _build_card() -> void:
 	_name.add_theme_constant_override("line_spacing", -4)
 	hv.add_child(_name)
 	# where this one stands among its kind: a dot for each step, the ones we have filled
-	_dots = Control.new()
-	_dots.custom_minimum_size = Vector2(160, 10)
-	_dots.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_dots.draw.connect(func():
-		for i in int(_dots_n[1]):
-			var x := 5.0 + i * 17.0
-			if i < int(_dots_n[0]):
-				_dots.draw_circle(Vector2(x, 5), 5.0, UI.GOLD)
-			else:
-				_dots.draw_arc(Vector2(x, 5), 4.2, 0, TAU, 20, Color(1, 1, 1, 0.42), 1.6, true))
+	_dots = Flat.Dots.new()
+	_dots.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	hv.add_child(_dots)
 	_rows = Flat.col(4)
 	v.add_child(_rows)
@@ -131,8 +123,7 @@ func set_item(d: Dictionary) -> void:
 	_card_shown = now
 	_icon.set_kind(String(d.icon))
 	_name.text = String(d.name)
-	_dots_n = [int(d.have), int(d.of)]
-	_dots.queue_redraw()
+	_dots.put(int(d.have), int(d.of))
 	for c in _rows.get_children():
 		_rows.remove_child(c)
 		c.queue_free()
@@ -147,7 +138,13 @@ func set_item(d: Dictionary) -> void:
 	_key.visible = st == "buy"
 	_key.lbl.text = Game.key_label("interact")
 	_verb.visible = st == "buy"
-	_card.reset_size()
+	# (its labels only know how high they are after the layout has run)
+	_fit.call_deferred()
+	get_tree().process_frame.connect(_fit, CONNECT_ONE_SHOT)
+
+func _fit() -> void:
+	_card.offset_top = 0
+	_card.offset_bottom = 0
 
 ## "Fits in it   1,0 kg  ›  1,6 kg", or just words when there is nothing to compare.
 func _stat(words: String, a: String, b: String) -> Control:
@@ -161,12 +158,7 @@ func _stat(words: String, a: String, b: String) -> Control:
 		return h
 	if a != "" and a != b:
 		h.add_child(ui._label(a, 18, ui.bold_font, UI.MUTED))
-		var ar := Control.new()
-		ar.custom_minimum_size = Vector2(14, 14)
-		ar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		ar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		ar.draw.connect(func(): ar.draw_polyline(PackedVector2Array([Vector2(3, 2), Vector2(10, 7), Vector2(3, 12)]), UI.MUTED, 2.2, true))
-		h.add_child(ar)
+		h.add_child(Flat.To.new())
 	h.add_child(ui._label(b, 20, ui.bold_font, UI.INK if a == b else UI.OK.lightened(0.25)))
 	return h
 
@@ -181,5 +173,5 @@ func _process(dt: float) -> void:
 	_card.visible = _card_a > 0.0
 	_card.modulate.a = _card_a
 	_shake = maxf(0.0, _shake - dt)
-	_card.offset_left = 110 + 18.0 * (1.0 - _card_a) + 9.0 * sin(_shake * 46.0) * (_shake / 0.45)
+	_card.offset_left = AT_X + 18.0 * (1.0 - _card_a) + 9.0 * sin(_shake * 46.0) * (_shake / 0.45)
 	_card.offset_right = _card.offset_left + CARD_W

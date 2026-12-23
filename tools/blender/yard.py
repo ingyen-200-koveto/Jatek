@@ -5,11 +5,8 @@
   terkep       terkep_allvany the stand under its shingle roof, terkep_lap the map (drawn by tools/terkep.py),
                terkep_cetlik the papers and pins on it, cetli_pince the page that turns up later;
                gombostu_piros and gombostu_kek, zsinor_szel, _erdo, _mocsar, _pince the thread to each place
-  bogracs      the fire: its stones and logs, the tripod and the kettle; bogracs_parazs the embers
-  tabor        szek_a and szek_b two folding chairs, dob the cable drum that is the table with what is on
-               it, kreta_tabla the chalk board on its easel, tuskok sawn-off stumps to sit on
-  kapu         kapufelfa the gate posts, kapu the gate (its hinge at the origin), postalada the letter box,
-               karo one picket of the fence (one metre high, standing on y = 0)
+  kapu         kapufelfa a gate post with a snail's shell on top, kapu one wing of the gate (its hinge at
+               the origin, the wing towards +x), postalada the letter box, karo one picket of the fence
   pad_dio      the bench under the walnut tree
   lampaoszlop  the lamp by the gate; its bulb is lampa_izzo
 
@@ -307,7 +304,190 @@ def terkep():
     return out
 
 
-ALL = [terkep]
+# ------------------------------------------------------------------ gate, fence, bench, lamp
+
+LIMED = S(0.80, 0.785, 0.735)                   # whitewash that has seen some rain
+WING = 1.17                                     # one wing of the gate
+
+
+def limed(seed, wear=0.30, foot=0.0):
+    """Whitewashed wood: thin on the edges, green at the foot."""
+    def col(q, x, p):
+        c = mul(LIMED, 0.93 + 0.12 * fbm((p[0] * 5 + seed, p[1] * 0.9, p[2] * 5), 2.0, seed))
+        c = mix(c, S(0.40, 0.44, 0.28), 0.42 * smooth(foot + 0.30, foot, p[1]) * smooth(-0.35, 0.4, fbm(p, 6, seed + 1)))
+        return worn(c, wear * (0.25 + 0.95 * max(0.0, fbm((p[0] * 6, p[1] * 1.6, p[2] * 6), 2.2, seed + 2))) + 0.30 * smooth(foot + 0.22, foot, p[1]))
+    return col
+
+
+def picket(g, x, h, w=0.092, t=0.022, seed=0.0, y0=0.0, z=0.0, lean=0.0):
+    """A sawn picket with a pointed head, its back at z."""
+    c = limed(seed, 0.30, y0)
+    out = [(-w / 2, y0), (w / 2, y0), (w / 2, h - w * 0.62), (w * 0.16, h - 0.004), (-w * 0.16, h - 0.004), (-w / 2, h - w * 0.62)]
+    ys = (0.35, 0.7)
+    side = lambda s: [(s * w / 2, y0 + (h - w * 0.62 - y0) * q) for q in ys]
+    out = out[:2] + side(1) + out[2:5] + out[5:] + side(-1)[::-1]
+    s0 = len(g.f)
+    v0 = len(g.v)
+    inner = [(a * (1 - 0.0032 / (w / 2)), min(b, h - 0.007)) for a, b in out]
+    loft(g.mat("fal"), [[(a, b, z) for a, b in out], [(a, b, z + t - 0.0032) for a, b in out], [(a, b, z + t) for a, b in inner]], lambda p, i, k: c(0, 0, p), caps=(False, True))
+    g.turn(s0, lambda q: (q[0], q[1] - (y0 + h) / 2 if abs(q[1] - h) < 0.06 else 0.0, 0.3 if q[2] > z + t * 0.9 else 0.0))
+    g.move(rot((0, 0, 1), lean), (x, 0, 0), v0)
+
+
+def kapu():
+    out = []
+    # --- a post: larch, its edges eased, a collar and on it a snail's shell cut from walnut and waxed
+    g = Geo()
+    s = 0.068
+    loops = []
+    for y, k in ((-0.35, 1.0), (0.0, 1.0), (0.35, 1.0), (0.75, 1.0), (1.10, 1.0), (1.185, 1.0), (1.195, 0.90)):
+        b = 0.012
+        q = s * k
+        loops.append([(a, y, c) for a, c in ((-q + b, q), (q - b, q), (q, q - b), (q, -q + b), (q - b, -q), (-q + b, -q), (-q, -q + b), (-q, q - b))])
+    cp = limed(3.0, 0.42)
+    loft(g.mat("fal"), loops, lambda p, i, k: cp(0, 0, p), caps=(False, True))
+    box(g.mat("fal"), (0, 1.208, 0), (0.178, 0.030, 0.178), 0.007, None, lambda l, p: cp(0, 0, p))
+    box(g, (0, 1.231, 0), (0.138, 0.018, 0.138), 0.006, None, lambda l, p: cp(0, 0, p))
+    placed(g, lambda q: shell(q, 0.092, base=S(0.50, 0.335, 0.20), band=S(0.27, 0.155, 0.085), turns=3.4, seg=12, step=18, mat="wood"), (-0.004, 1.292, 0.0), rot((0, 0, 1), 0.30) @ rot((0, 1, 0), 0.9))
+    out.append(build("kapufelfa", g, 42.0))
+    # --- one wing: seven pickets whose heads run down in a bow, two rails and a brace, strap hinges
+    g = Geo()
+    n = 8
+    gap = (WING - 0.02) / n
+    for i in range(n):
+        t = (i + 0.5) / n
+        picket(g, 0.02 + gap * (i + 0.5), 0.92 + 0.24 * (1 - math.sin(t * math.pi / 2)) + 0.02, 0.100, 0.021, 10.0 + i, 0.055, 0.017, 0.004 * math.sin(i * 2.7))
+    for y in (0.27, 0.80):
+        board(g.mat("fal"), (0.0, y, 0.0), (WING, y, 0.0), 0.078, 0.034, (0, 1, 0), limed(30 + y, 0.35, -1.0), 0.004, 5, 0.001, y)
+    a, b = np.array([0.05, 0.305, -0.001]), np.array([WING - 0.07, 0.765, -0.001])
+    board(g, a, b, 0.070, 0.030, (0, 1, 0), limed(35, 0.35, -1.0), 0.004, 5, 0.001, 5.0)
+    for y in (0.27, 0.80):
+        tube(g.mat("iron"), [(-0.030, y, -0.021), (0.22, y, -0.021), (0.42, y, -0.021), (0.50, y, -0.021)], [0.019, 0.016, 0.010, 0.003], 6, S(0.13, 0.125, 0.12), ry=0.0030, up=(0, 0, 1))
+        rod(g, (-0.032, y - 0.030, -0.014), (-0.032, y + 0.030, -0.014), 0.0105, None, 12, S(0.13, 0.125, 0.12), 0.002)
+        for x in (0.07, 0.20, 0.33):
+            screw(g, (x, y, -0.0235), (0, 0, -1), 0.0065, S(0.16, 0.15, 0.14))
+        for x in [0.02 + gap * (i + 0.5) for i in range(n)]:
+            for d in (-0.017, 0.017):
+                screw(g, (x + d, y + d * 0.6, 0.0385), (0, 0, 1), 0.0042, S(0.24, 0.20, 0.17))
+    # the latch at its free edge: a ring on the outside, the drop bar inside
+    x = WING - 0.075
+    ring = [(x + 0.030 * math.cos(t), 0.690 + 0.030 * math.sin(t), 0.047) for t in np.linspace(0, TAU, 18, endpoint=False)]
+    tube(g, ring, 0.0045, 6, S(0.15, 0.145, 0.14), closed=True)
+    box(g, (x, 0.722, 0.041), (0.044, 0.060, 0.006), 0.002, None, S(0.15, 0.145, 0.14))
+    box(g, (WING - 0.055, 0.800, -0.026), (0.20, 0.026, 0.008), 0.002, None, S(0.15, 0.145, 0.14))
+    # the snail somebody sawed out of a thin board and nailed on, on the side of the road
+    s0 = len(g.v)
+    slab(g.mat("painted"), [(-0.150, -0.050), (0.075, -0.052), (0.118, -0.030), (0.128, 0.012), (0.146, 0.062), (0.134, 0.066), (0.116, 0.028), (0.108, 0.066), (0.096, 0.064), (0.092, 0.016), (0.070, -0.006), (-0.06, -0.030)], 0.0, 0.011, lambda p: worn(S(0.80, 0.62, 0.30), 0.22 + 0.3 * smooth(0.1, 0.6, fbm(p, 22, 3))), 0.0016)
+    slab(g, [(-0.022 + 0.082 * math.cos(t) * (1.0 - 0.03 * math.cos(t)), 0.034 + 0.080 * math.sin(t)) for t in np.linspace(0, TAU, 30, endpoint=False)], 0.011, 0.021, lambda p: worn(S(0.60, 0.25, 0.13), 0.18 + 0.3 * smooth(0.1, 0.6, fbm(p, 22, 4))), 0.0022)
+    sp = [(-0.022 + math.cos(u) * r, 0.034 + math.sin(u) * r) for u, r in ((0.4 + i / 44 * TAU * 2.3, 0.066 * (1 - i / 47)) for i in range(45))]
+    tube(g, [(x_, y_, 0.0225) for x_, y_ in sp], 0.0046, 5, S(0.90, 0.78, 0.52), ry=0.0018, up=(0, 0, 1), caps="flat")
+    g.move(np.eye(3) * 1.12, (WING * 0.52, 0.525, 0.0385), s0)
+    out.append(build("kapu", g, 42.0))
+    # --- one picket of the fence
+    g = Geo()
+    picket(g, 0.0, 1.0, 0.092, 0.022, 2.0)
+    out.append(build("karo", g, 42.0))
+    # --- the letter box: green tin with a round lid, on its own little post, a snail painted on its door
+    g = Geo()
+    beam(g.mat("beam"), (0, -0.3, 0), (0, 1.06, 0), 0.080, 0.080, (1, 0, 0), 4.0, OAK, 4)
+    board(g.mat("beam"), (0, 1.066, -0.17), (0, 1.066, 0.17), 0.22, 0.022, (1, 0, 0), wood_tone(OLD, 5.0) if callable(wood_tone) else OLD, 0.003, 2)
+    green = lambda p, w=0.22: worn(mul(S(0.17, 0.32, 0.235), 0.92 + 0.14 * fbm(p, 7, 5)), w * (0.3 + 1.0 * max(0.0, fbm(p, 9, 6))) + 0.25 * smooth(1.13, 1.08, p[1]))
+    W, H, D = 0.108, 0.125, 0.178
+    prof = [(-W, 0.0), (W, 0.0), (W, H * 0.5), (W, H)] + [(W * math.cos(t), H + W * math.sin(t)) for t in np.linspace(0, math.pi, 13)[1:-1]] + [(-W, H), (-W, H * 0.5)]
+    y0 = 1.079
+    s0 = len(g.f)
+    rows = [[(x_ * k, y0 + 0.003 + (y_ - 0.003) * (k if y_ > 0.1 else 1), z_) for x_, y_ in prof] for z_, k in ((-D + 0.004, 0.97), (-D, 1.0), (-D * 0.3, 1.0), (D * 0.4, 1.0), (D - 0.012, 1.0), (D - 0.006, 0.985))]
+    loft(g.mat("lemez"), rows, lambda p, i, k: green(p), caps=(True, True))
+    g.turn(s0, lambda q: (q[0], q[1] - y0 - 0.11, q[2] * 3.0 if abs(q[2]) > D * 0.95 else 0.0))
+    # a rolled rim round its mouth, the door in it with a brass knob, the slot under a flap
+    rim = [(x_ * 1.02, y0 + y_ * 1.01, D - 0.008) for x_, y_ in prof]
+    tube(g, rim, 0.0062, 6, lambda i, j, p: green(p, 0.5), closed=True)
+    door = [(x_ * 0.88, y0 + 0.010 + y_ * 0.90, D - 0.004) for x_, y_ in prof]
+    s0 = len(g.f)
+    loft(g, [door, [(a_, b_, D + 0.003) for a_, b_, _ in door], [(a_ * 0.97, y0 + 0.11 + (b_ - y0 - 0.11) * 0.97, D + 0.0045) for a_, b_, _ in door]], lambda p, i, k: worn(mul(S(0.17, 0.32, 0.235), 1.10), 0.12 + 0.35 * max(0.0, fbm(p, 9, 8))), caps=(False, True))
+    g.turn(s0, (0, 0, 1))
+    box(g, (0, y0 + 0.205, D + 0.008), (0.120, 0.022, 0.006), 0.002, rot((1, 0, 0), -0.22), lambda l, p: worn(mul(S(0.17, 0.32, 0.235), 0.85), 0.25))
+    lathe(g.mat("steel"), [(0.0, 0.0), (0.006, 0.0), (0.005, 0.008), (0.0105, 0.013), (0.0095, 0.019), (0.0, 0.021)], 12, BRASS, (0.066, y0 + 0.055, D + 0.004), FACE_Z, close=False)
+    painted_snail(S(0.86, 0.72, 0.40), S(0.88, 0.80, 0.62))(g, np.array([-0.004, y0 + 0.118, D + 0.0050]), np.array([1.0, 0, 0]), np.array([0, 1.0, 0]), np.array([0, 0, 1.0]), 0.175)
+    # the red flag that says there is post
+    g.mat("painted_steel")
+    rod(g, (W + 0.002, y0 + 0.10, 0.03), (W + 0.010, y0 + 0.10, 0.03), 0.010, None, 12, S(0.55, 0.12, 0.08), 0.002)
+    box(g, (W + 0.007, y0 + 0.165, 0.03), (0.004, 0.130, 0.013), 0.0012, None, S(0.62, 0.12, 0.08))
+    box(g, (W + 0.007, y0 + 0.215, 0.058), (0.004, 0.040, 0.060), 0.0012, None, S(0.62, 0.12, 0.08))
+    out.append(build("postalada", g, 45.0))
+    return out
+
+
+def pad_dio():
+    """A bench of old planks: two sawn trunks carry the seat, two posts the back; the seat worn pale."""
+    g = Geo()
+    L = 1.72
+    tone = lambda base, seed: (lambda q, x, p: mul(mix(base, S(0.66, 0.60, 0.50), 0.55 * smooth(0.75, 0.15, abs(p[0])) * smooth(-0.30, 0.25, fbm((p[0] * 2, p[1] * 5, p[2] * 5), 2, seed))), 0.86 + 0.22 * fbm((p[0] * 0.8, p[1] * 9, p[2] * 9), 2.0, seed)))
+    for i, z in enumerate((-0.155, 0.0, 0.155)):
+        d = 0.012 * math.sin(i * 5.1)
+        board(g.mat("beam"), (-L / 2 + d, 0.452, z), (L / 2 + d * 0.5, 0.452, z), 0.148, 0.038, (0, 0, 1), tone(OLD, 3.0 + i), 0.007, 8, 0.0035, 2.0 + i)
+    Rb = rot((1, 0, 0), -0.20)
+    for i, y in enumerate((0.665, 0.825)):
+        board(g, (-L / 2 + 0.03, y, -0.232 - 0.030 * i), (L / 2 - 0.02, y + 0.004, -0.232 - 0.030 * i), 0.132, 0.030, Rb @ np.array([0, 1.0, 0]), tone(OLD, 8.0 + i), 0.006, 8, 0.003, 7.0 + i)
+    for s in (-1, 1):
+        x = s * 0.62
+        # a short log lying across under the seat, bark on it, its ends sawn
+        ring = lambda t, k, p: mul(S(0.33, 0.255, 0.18), 0.78 + 0.45 * fbm((p[0] * 9, p[1] * 9, p[2] * 2.5), 2.2, s + 4))
+        r_ = lambda t: 0.150 + 0.008 * math.sin(3 * t + s) + 0.005 * math.sin(7 * t)
+        s0 = len(g.f)
+        loops = [[(x + (r_(t) - e) * math.cos(t), 0.142 + (r_(t) - e) * math.sin(t) * 0.94, z) for t in np.linspace(0, TAU, 20, endpoint=False)] for z, e in ((-0.225, 0.012), (-0.216, 0.0), (-0.07, 0.0), (0.07, 0.0), (0.216, 0.0), (0.225, 0.012))]
+        loft(g.mat("bark"), loops, lambda p, i, k: ring(0, 0, p))
+        g.turn(s0, lambda q: (q[0] - x, q[1] - 0.142, 0))
+        for z, d in ((-0.225, -1), (0.225, 1)):
+            s0 = len(g.f)
+            rows = [[(x + (r_(t) - 0.012) * k * math.cos(t), 0.142 + (r_(t) - 0.012) * k * math.sin(t) * 0.94, z + 0.0005 * d) for t in np.linspace(0, TAU, 20, endpoint=False)] for k in (1.0, 0.62, 0.30)]
+            loft(g.mat("beam"), rows, lambda p, i, k: mul(S(0.62, 0.50, 0.36), (0.74, 1.0, 0.92)[i]), caps=(False, True))
+            g.turn(s0, (0, 0, d))
+        # saddle block between log and seat, the post for the back, bolts
+        board(g.mat("beam"), (x, 0.355, -0.21), (x, 0.355, 0.21), 0.120, 0.150, (1, 0, 0), wood_col(OAK, 11.0 + s), 0.006, 3)
+        board(g, (x, 0.300, -0.212), (x, 0.905, -0.288), 0.070, 0.042, (1, 0, 0), wood_col(OAK, 14.0 + s), 0.005, 4)
+        for i, y in enumerate((0.665, 0.825)):
+            screw(g.mat("iron"), (x, y + 0.002, -0.214 - 0.030 * i), (0, 0.2, 1), 0.0085, S(0.16, 0.15, 0.14))
+        for z in (-0.155, 0.0, 0.155):
+            screw(g.mat("iron"), (x, 0.4715, z), (0, 1, 0), 0.0085, S(0.16, 0.15, 0.14))
+    return [build("pad_dio", g, 42.0)]
+
+
+def wood_col(base, seed):
+    return lambda q, x, p: mul(base, 0.84 + 0.26 * fbm((p[0] * 7, p[1] * 2.2, p[2] * 7), 2.0, seed))
+
+
+def lampaoszlop():
+    """An old station lamp by the gate: a cast iron post on a stone foot, a swan's neck, an enamel shade."""
+    g = Geo()
+    dark = lambda p: mul(S(0.085, 0.115, 0.095), 0.85 + 0.4 * fbm(p, 6, 3))
+    s0 = len(g.f)
+    q8 = [(0.155 * math.cos(t), 0.155 * math.sin(t)) for t in np.linspace(math.pi / 8, TAU + math.pi / 8, 8, endpoint=False)]
+    loft(g.mat("ko"), [[(a, y, b) for a, b in [(u * k, v * k) for u, v in q8]] for y, k in ((-0.30, 1.0), (0.085, 1.0), (0.115, 0.86))], lambda p, i, k: mul(S(0.58, 0.555, 0.50), 0.85 + 0.24 * fbm(p, 7, 2)), caps=(False, True))
+    g.turn(s0, lambda q: (q[0], (q[1] - 0.05) * 6 if q[1] > 0.11 else 0, q[2]))
+    prof = [(0.0, 0.110), (0.095, 0.112), (0.098, 0.135), (0.086, 0.150), (0.072, 0.165), (0.066, 0.24), (0.060, 0.42), (0.068, 0.435), (0.070, 0.452), (0.060, 0.468), (0.043, 0.50), (0.039, 1.10), (0.036, 1.60), (0.045, 1.615), (0.047, 1.635), (0.038, 1.655), (0.031, 1.70), (0.027, 2.36), (0.040, 2.375), (0.042, 2.40), (0.030, 2.42), (0.022, 2.46), (0.0, 2.47)]
+    lathe(g.mat("black"), prof, 18, lambda t, k, p: dark(p), close=False)
+    # the neck, with a curl of iron in its bend
+    neck = spline([(0, 2.44, 0), (0.0, 2.60, 0), (-0.06, 2.735, 0), (-0.20, 2.79, 0), (-0.34, 2.745, 0), (-0.42, 2.64, 0), (-0.42, 2.555, 0)], 26)
+    tube(g, neck, np.interp(np.linspace(0, 1, 26), [0, 1], [0.0175, 0.0125]), 9, lambda i, j, p: dark(p), caps="flat")
+    curl = [(-0.115 + math.cos(u) * r, 2.625 + math.sin(u) * r, 0) for u, r in ((2.45 - i / 30 * TAU * 1.35, 0.092 * (1 - i / 38)) for i in range(31))]
+    tube(g, curl, 0.0062, 6, lambda i, j, p: dark(p), caps="flat")
+    # the shade: green outside, white inside
+    lathe(g.mat("glaze"), [(0.022, 2.575), (0.045, 2.565), (0.052, 2.540), (0.060, 2.515), (0.110, 2.485), (0.185, 2.440), (0.205, 2.418), (0.207, 2.408)], 28, lambda t, k, p: worn(mul(S(0.10, 0.225, 0.165), 0.95 + 0.12 * fbm(p, 5, 6)), 0.55 if k == 7 else 0.10 + 0.25 * max(0.0, fbm(p, 11, 7))), (-0.42, 0, 0), close=False)
+    s0 = len(g.f)
+    lathe(g, [(0.206, 2.409), (0.182, 2.434), (0.107, 2.478), (0.050, 2.505), (0.0, 2.506)], 28, S(0.86, 0.85, 0.79), (-0.42, 0, 0), close=False)
+    g.turn(s0, lambda q: (-(q[0] + 0.42), -0.10, -q[2]))
+    lathe(g.mat("black"), [(0.0, 2.508), (0.024, 2.506), (0.024, 2.462), (0.0, 2.460)], 12, S(0.07, 0.07, 0.07), (-0.42, 0, 0), close=False)
+    b = Geo().mat("izzo")
+    blob(b, (-0.42, 2.415, 0), (0.036, 0.046, 0.036), S(1.0, 0.86, 0.60), None, 14, 10, 0.0)
+    # the switch box with its cable down the post
+    box(g.mat("black"), (0.0, 1.36, 0.058), (0.075, 0.105, 0.045), 0.008, None, lambda l, p: mul(dark(p), 1.3))
+    rod(g.mat("plastic"), (0.0, 1.365, 0.080), (0.0, 1.365, 0.094), 0.015, 0.012, 14, S(0.66, 0.62, 0.52), 0.003)
+    tube(g.mat("rubber"), [(0.020, 1.41, 0.045), (0.026, 1.50, 0.040), (0.030, 1.62, 0.052), (0.028, 1.80, 0.030), (0.026, 2.34, 0.026)], 0.0048, 6, S(0.06, 0.06, 0.06), caps="flat")
+    return [build("lampaoszlop", g, 40.0), build("lampa_izzo", b, 60.0)]
+
+
+ALL = [terkep, kapu, pad_dio, lampaoszlop]
 
 
 def main():

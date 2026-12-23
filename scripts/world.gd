@@ -34,7 +34,10 @@ var car_pos := VAN_POS + Vector3(-7.2, 0, 0.1)   # the team's own car, parked be
 var stall_yaw := 0.0               # how the buyer's pitch is turned: his table is on its -z side
 var place_id := ""                 # tonight's place, where one world holds several (see set_place)
 var has_paper := false                 # grandad's map shows this place (the valley, not the cellar)
-var night_on := false              # a night is running: the things of the yard are left alone
+var night_on := false:             # a night is running: the things of the yard are left alone
+	set(v):
+		night_on = v
+		_night_changed()
 var feast := false                 # and it is the night of the Snail Festival: everybody is at the stage
 var snail_reach := 0.0             # a wide world only has snails this near the pickers (0: everywhere)
 var shroom_n := 14                 # how many mushrooms are up when the night begins
@@ -262,6 +265,9 @@ func interactable(from: Vector3, dir: Vector3) -> Dictionary:
 ## The buyer comes to where the red pin is on the map. True if his pitch has to be set up again.
 func set_place(_id: String) -> bool:
 	return false
+
+func _night_changed() -> void:
+	pass
 
 ## Who is at home, and what have they come for? (only the base has people: folk.gd)
 func refresh_folk() -> void:

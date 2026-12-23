@@ -292,7 +292,7 @@ def haz(kind):
             if kind == "b":
                 shutters(c, P4, o, seed + 20 + i, 0.3)
         for i, o in enumerate(doors):
-            panel_door(c, glass, P4.at(*o[0]), DW, DH, -0.12, WHITE, seed + i, pane=i == 0, wear=0.25 + old, style=0.35)
+            panel_door(c, glass, P4.at(*o[0]), DW, DH, -0.12, WHITE, seed + i, pane=i == 0, wear=0.06 + old * 0.5, style=0.35)
             frame_band(c, P4, o, 0.075, 0.014, white(seed + 3 + i, old, 0.24), seed, open_foot=True)
         x = -HX + 0.02
         for o in sorted(doors, key=lambda o: o[0][0]) + [None]:
@@ -324,7 +324,7 @@ def haz(kind):
         door = opening(-0.55, 0.20, DW, DH)
         w4 = [opening(1.75, SILL, WW, WH), opening(-3.0, SILL, WW, WH)]
         wall(g, P4, rect(-HX + r, -0.42, HX - r, PLATE - 0.08), [door] + w4, col, seed=seed + 5)
-        panel_door(c, glass, P4.at(*door[0]), DW, DH, -0.12, WHITE, seed, pane=False, wear=0.75, style=0.35)
+        panel_door(c, glass, P4.at(*door[0]), DW, DH, -0.12, WHITE, seed, pane=False, wear=0.34, style=0.35)
         frame_band(c, P4, door, 0.075, 0.014, white(seed + 3, old, 0.2), seed, open_foot=True)
         window(g, glass, P4.at(*w4[0][0]), WW, WH, seed=seed * 9, wear=0.8, style=0.9)
         shutters(c, P4, w4[0], seed + 21, 0.8, (2.95, 2.30))
@@ -338,7 +338,8 @@ def haz(kind):
         plinth(c, P4, -HX, door[0][0] - 0.02, seed + 6, old + 0.2)
         plinth(c, P4, door[1][0] + 0.02, HX, seed + 6, old + 0.2)
         from epulet import stone
-        stone(g, (-0.55, 0.03, HZ + 0.24), (1.05, 0.30, 0.46), None, S(0.60, 0.57, 0.50), 5.0, 0.05, face=(1, 1), moss=0.5)
+        for q in ((1, 1), (2, 1), (0, 1), (0, -1)):
+            stone(g, (door[0][0] + DW / 2, 0.03, HZ + 0.24), (1.10, 0.30, 0.46), None, S(0.60, 0.57, 0.50), 5.0, 0.03, 0.10, face=q, moss=0.35)
     for x, z, a, b in ((-HX, -HZ, (-1, 0, 0), (0, 0, -1)), (HX, -HZ, (1, 0, 0), (0, 0, -1)), (-HX, HZ, (-1, 0, 0), (0, 0, 1)), (HX, HZ, (1, 0, 0), (0, 0, 1))):
         corner(g, (x, 0, z), a, b, PLATE + 0.32, r, col, -0.42, seed=seed + x + z)
     if porch:
@@ -539,7 +540,7 @@ def bolt():
         frame_band(g, F, o, 0.10, 0.024, trim, 21, open_foot=o is door)
     for k in (0, 1):
         s0, s1 = len(c.v), len(glass.v)
-        panel_door(c, glass, F.at(door[0][0] + 0.56 * k, 0.16), 0.56, 1.78, -0.10, WHITE, 3.0 + k, True, 0.35, 0.9)
+        panel_door(c, glass, F.at(door[0][0] + 0.56 * k, 0.16), 0.56, 1.78, -0.10, WHITE, 3.0 + k, True, 0.12, 0.9, hand=-k, posts=(k == 0, k == 1))
     for i, o in enumerate(show):
         shop_window(g, c, glass, F, o, i)
     # corner strips and a cornice, as on the better houses of 1910
@@ -550,7 +551,7 @@ def bolt():
     sides = [(F, -BX, BX), (Plane((BX, 0, 0), (0, 0, -1)), -BZ, BZ), (Plane((-BX, 0, 0), (0, 0, 1)), -BZ, BZ), (Plane((0, 0, -BZ), (-1, 0, 0)), -BX, BX)]
     for i, (P, a, b) in enumerate(sides):
         band(g, P, a - 0.05, b + 0.05, P2, trim, 0.4, seed=i)
-        cuts = [(a, b)] if i else [(a, door[0][0] - 0.03), (door[1][0] + 0.03, b)]
+        cuts = [(a, b)] if i in (1, 2) else [(a, 2.40 - 0.10), (2.40 + 0.86 + 0.10, b)] if i else [(a, door[0][0] - 0.03), (door[1][0] + 0.03, b)]
         for q0, q1 in cuts:
             band(g, P, q0, q1, [(0.045, -0.45), (0.045, 0.44), (0.030, 0.475), (-0.004, 0.485)], lambda p: worn(mul(S(0.47, 0.44, 0.40), 0.9 + 0.2 * fbm(p, 2, 4)), 0.25 + 0.3 * smooth(0.35, 0.0, p[1])), 0.4, seed=i + 3)
     # --- the other walls
@@ -570,7 +571,9 @@ def bolt():
         else:
             w = [opening(2.4, 0.16, 0.86, 1.72), opening(-2.2, 1.15, 0.5, 0.6)]
             wall(g, P, rect(-BX + r, -0.45, BX - r, BP + 0.02), w, col, seed=25)
-            plank_door(g, P.at(*w[0][0]), 0.86, 1.72, -0.08, S(0.40, 0.47, 0.42), 5, 6, True, 0.6)
+            plank_door(g, P.at(*w[0][0]), 0.86, 1.72, -0.08, S(0.40, 0.47, 0.42), 5, 6, True, 0.30)
+            frame_band(g, P, w[0], 0.10, 0.050, trim, 27, open_foot=True)
+            back_steps(g, P, 2.40 + 0.43)
             window(g, glass, P.at(*w[1][0]), 0.5, 0.6, bars=2, seed=41, wear=0.5, style=0.9)
     for x, z, a, b in ((-BX, -BZ, (-1, 0, 0), (0, 0, -1)), (BX, -BZ, (1, 0, 0), (0, 0, -1)), (-BX, BZ, (-1, 0, 0), (0, 0, 1)), (BX, BZ, (1, 0, 0), (0, 0, 1))):
         corner(g, (x, 0, z), a, b, BP + 0.47, r, col, -0.45, seed=x + z)
@@ -613,6 +616,36 @@ def bolt():
         downpipe(t, (BX + 0.16, ey - 0.16, z), (BX - 0.10, 0.0, sgn * (BZ + 0.09)), (-0.10 * 0, 0, -sgn * (abs(z) - BZ - 0.09)), seed=z)
     chimney(t, (-2.4, -0.55), 0.52, 0.52, B_RIDGE - 0.9, B_RIDGE + 0.55, 6.0)
     return [build("bolt", g, 48.0), build("bolt_szin", c, 48.0), build("bolt_uveg", glass, 30.0, recalc=False), build("bolt_teto", t, 38.0), build("bolt_felirat", sign_, 30.0, recalc=False)]
+
+
+def back_steps(g, P, x):
+    """Behind the shop the ground falls away: a landing of concrete before the back door with three steps
+    down beside it, an iron rail, and a slanting roof of tin on two brackets over it."""
+    grey = lambda l, p: mul(S(0.60, 0.585, 0.55), 0.84 + 0.20 * fbm(p, 3.1, 8) - 0.16 * smooth(0.1, -0.5, p[1]))
+    g.mat("ko")
+    box(g, P(x, -0.30, 0.44), (1.30, 0.88, 0.88), 0.018, P.M, grey)
+    for i in range(3):
+        y = -0.01 - 0.165 * i
+        box(g, P(x - 0.65 - 0.14 - 0.28 * i, (y - 0.80) / 2, 0.46), (0.30, y + 0.80, 0.80), 0.016, P.M, grey)
+    g.mat("iron")
+    rail = [(x + 0.60, 0.13), (x + 0.60, 0.98), (x - 0.62, 0.98), (x - 0.62, 0.13)]
+    tube(g, spline([P(a, b, 0.82) for a, b in (rail[0], (x + 0.60, 0.60), (x + 0.585, 0.95), (x + 0.52, 0.985), (x - 0.10, 0.985), (x - 0.54, 0.985), (x - 0.605, 0.95), (x - 0.62, 0.60), rail[3])], 34), 0.016, 8, S(0.27, 0.30, 0.27))
+    for y in (0.45, 0.72):
+        tube(g, [P(x + 0.60, y, 0.82), P(x - 0.62, y, 0.82)], 0.008, 6, S(0.27, 0.30, 0.27), caps="flat")
+    # the roof over it
+    for sx in (-0.56, 0.56):
+        tube(g, [P(x + sx, 2.02, 0.02), P(x + sx, 2.20, 0.62)], 0.012, 6, S(0.20, 0.19, 0.18), caps="flat")
+        tube(g, spline([P(x + sx, 1.66, 0.02), P(x + sx, 1.80, 0.16), P(x + sx, 2.06, 0.34), P(x + sx, 2.17, 0.55)], 12), 0.009, 6, S(0.20, 0.19, 0.18), caps="flat")
+    g.mat("lemez")
+    lo, hi = P(x, 2.17, 0.74), P(x, 2.40, 0.012)
+    for k, dy in ((1, 0.0), (-1, -0.010)):
+        s0 = len(g.f)
+        rows = []
+        for t in (0.0, 0.5, 1.0):
+            c = hi + (lo - hi) * t
+            rows.append([c + P.x * (-0.74 + 1.48 * i / 36) + np.array([0, dy + 0.009 * math.cos(i * math.pi / 2), 0]) for i in range(37)])
+        loft(g, rows, lambda p, i, q: worn(mul(TIN, 0.80 + 0.22 * fbm(p, 4, 3)), 0.25 + 0.3 * smooth(0.2, 0.7, fbm(p, 2.2, 5))), closed=False)
+        g.turn(s0, np.array([0, 1.0, 0]) * k)
 
 
 def shop_window(g, c, glass, F, o, i):
