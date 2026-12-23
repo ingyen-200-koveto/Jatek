@@ -2857,6 +2857,56 @@ func _test_fest() -> void:
 		"slip":
 			player.slip()
 
+## Test runs: --use=up:kilato,page:kilato,down:kilato,hatch,... goes up to each of these things in the world,
+## looks at it and taps the key, --use_every seconds apart; says what the prompt was and what came of it.
+func _test_use() -> void:
+	if not _args.has("use") or player == null or not (mode == Mode.PLAY or (mode == Mode.LOBBY and _roam)):
+		return
+	# (a key counts as just pressed only in the frame it goes down in: from here, not from after a timer)
+	var tap := int(_args.get("_tap", 0))
+	if tap > 0:
+		_args["_tap"] = tap - 1
+		if tap == 3:
+			Input.action_press("interact")
+		elif tap == 1:
+			Input.action_release("interact")
+	var ids := String(_args.use).split(",")
+	var now := Time.get_ticks_msec() * 0.001 if not _args.has("use_t") else t
+	if not _args.has("_use0"):
+		_args["_use0"] = now + float(_args.get("use_at", "3"))
+	var i := int((now - float(_args._use0)) / float(_args.get("use_every", "4")))
+	if now < float(_args._use0) or i == int(_args.get("_used", -1)) or i > ids.size():
+		return
+	_args["_used"] = i
+	if i > 0:
+		print("[use] after %s: me at %s, loft \"%s\", pages %s, screen %s, reading %s, chapter %d" % [ids[i - 1], str(player.position.snapped(Vector3.ONE * 0.1)), player.loft,
+			str(Game.pages), ui.screen, str(ui.page_busy()), int(Game.story.ch)])
+		ui.close_page()
+	if i >= ids.size():
+		return
+	var it := {}
+	for e: Dictionary in world.interactables:
+		if String(e.id) == ids[i]:
+			it = e
+	if it.is_empty():
+		print("[use] no ", ids[i])
+		return
+	var p: Vector3 = it.pos
+	if player.loft == "":
+		var q := p
+		for k in 48:
+			q = p + Vector3(sin(k * 0.8), 0, cos(k * 0.8)) * (0.75 + 0.01 * k)
+			if (not world.has_method("open_at") or world.open_at(q.x, q.z)) and not world.is_solid(q.x, q.z) and absf(world.floor_y(q.x, q.z) - p.y) < 2.0:
+				break
+		player.spawn_at(Vector3(q.x, world.floor_y(q.x, q.z), q.z), atan2(q.x - p.x, q.z - p.z))
+	await get_tree().create_timer(0.4).timeout
+	var eye: Vector3 = player.camera.global_position
+	player.yaw = atan2(eye.x - p.x, eye.z - p.z)
+	player.pitch = atan2(p.y - eye.y, Vector2(eye.x - p.x, eye.z - p.z).length())
+	await get_tree().create_timer(0.4).timeout
+	print("[use] %s: at %s (%.2f m off), prompt \"%s\"" % [ids[i], str(player.position.snapped(Vector3.ONE * 0.1)), eye.distance_to(p), player.prompt])
+	_args["_tap"] = 3
+
 ## Test runs: --tend=bait,water,... does these one after the other, --tend_every seconds apart from
 ## --tend_at on; --aid_dbg says what came of it.
 func _test_tend() -> void:
@@ -2884,6 +2934,7 @@ func _test_hooks() -> void:
 		return
 	_test_tend()
 	_test_fest()
+	_test_use()
 	if _args.has("slip") and mode == Mode.PLAY and _frames == int(_args.slip) and Net.is_host():
 		# test: a few snails in the bucket, then down in the mud
 		buckets[Net.me()] = [[30.0, 0], [31.5, 0], [22.0, 1]]

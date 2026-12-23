@@ -1,5 +1,5 @@
-CSIGASZEDŐ – teszt verzió 0.9.6
-==============================
+CSIGASZEDŐ – teszt verzió 0.10.0
+================================
 
 Indítás: Csigaszedo.exe (Windows 10/11, 64 bit). Nem kell telepíteni.
 Ha a Windows SmartScreen szól: "További információ" -> "Futtatás mindenképp".
@@ -7,11 +7,13 @@ Ha a Windows SmartScreen szól: "További információ" -> "Futtatás mindenkép
 
 MIRŐL SZÓL
 ----------
-Tavaszi eső után, alkonytól éjjel egyig csigát szedtek fejlámpával, egyedül
-vagy max. 4 fős csapatban. Minden csiga mehet a vödörbe, és a felvásárló súly
-szerint fizet érte. Két éjszaka között hazamentek a saját csigabázisotokra.
+Nagyapa utolsó kívánsága az volt, hogy Csigaházán legyen még egy
+Csigafesztivál. Rátok maradt a lakókocsija, a naplója, a rajzolt térképe és
+az adóssága. A falu sötét, a bolt zárva, a toronyóra áll, 1987 óta nem volt
+fesztivál. Ti éjszakánként csigát szedtek fejlámpával, egyedül vagy max. 4
+fős csapatban, és abból a pénzből hozzátok vissza a falut.
 
- * Minél több és nagyobb csiga, annál több a pénz.
+ * Minél több csiga, annál több a pénz: a felvásárló súly szerint fizet.
  * Vigyázz, hova lépsz: a rálépett csiga elvész, és a feladatot is elrontja.
  * Sárban ne rohanj: hanyatt eshetsz, és kirepül pár csiga a vödörből.
    Mindenki látja. A gumicsizma sokat segít.
@@ -28,24 +30,45 @@ kihagyása". Újra megnézhető: Beállítások -> Általános -> "Bemutató az 
 
 NAGYAPA NAPLÓJA (A TÖRTÉNET)
 ----------------------------
-Nagyapád rád hagyta a lakókocsiját és a naplóját. A naplónak 7 oldala van,
-minden oldalon 2-3 teendő (pl. "adjatok le 15 kg csigát", "jussatok el az
-öreg bükkösbe", "tartsatok 4 ritka csigát"). Ha egy oldal minden teendője
-kész, lapozhattok: jutalmat kaptok nagyapa bádogdobozából, és jön a
-következő fejezet.
- 1. Az örökség  2. Saját kert  3. Az öreg bükkös  4. Sár a csizmán
- 5. Ami a föld alatt van  6. Új kerekek  7. Csigafesztivál
-A napló a bázison a "Napló" fülön van, és bent a lakókocsiban, az
-asztalon is (E). A főmenüben látszik, hányadik oldalnál tartotok.
-A végén az Aranycsiga a polcra kerül, de a szezon megy tovább.
+A naplónak 7 oldala van, minden oldalon teendőkkel. Ha egy oldal kész,
+jutalmat kaptok nagyapa bádogdobozából, és jön a következő fejezet.
+ 1. Az örökség            4. Megállt az óra        7. Az utolsó kívánság
+ 2. Egy égő lámpa         5. Sár a csizmán
+ 3. Az öreg bükkös        6. Ami a föld alatt van
+A napló a bázison a "Napló" fülön van, és bent a lakókocsiban is (E).
+
+A naplóból 5 lapot kitéptek. Megtalálhatjátok őket a völgyben (a térképen
+piros kérdőjel jelzi a helyüket), és kiderül belőlük, miért maradt abba a
+fesztivál. Ezek után jön az utolsó éjszaka: az Aranycsigából egy van.
+Felviszitek a színpadra, vagy eladjátok Dezsőnek? Két befejezés van.
+
+A VÉGREHAJTÓ
+------------
+Végh úr minden harmadik éjszaka után jön a részletért (összesen 7 részlet).
+Ha nem fizettek, LEFOGLALVA matricát ragaszt a legdrágább felszerelésetekre,
+és anélkül kell szedni, amíg ki nem váltjátok.
+
+A FALU
+------
+A pénzt a falura költhetitek, és minden javítás segít az éjszakában is:
+ * Utcalámpák (4 000 Ft): a szarvas nem mer bejönni a fénybe, a csigák igen.
+ * Toronyóra (9 000 Ft): a harang jelzi az időt, és fél perccel több az
+   éjszaka.
+ * Bolt (16 000 Ft): Ilonka hazajön, és egy éjszakára árul teát (gyorsabbak
+   lesztek), kolompot (a szarvas elkerül) és szöges talpat (nem csúsztok).
+ * Színpad (30 000 Ft): e nélkül nincs fesztivál.
+Közben egymás után kigyulladnak az ablakok, és hazajönnek az emberek.
 
 IRÁNYÍTÁS
 ---------
  WASD / bal kar ............ séta
  egér / jobb kar ........... nézelődés
- E / bal klikk / A ......... csiga felvétele, gomba megevése, ajtó/csapóajtó
-                             nyitása, a vödör leadása a felvásárlónál
+ E / bal klikk / A ......... csiga felvétele, gomba, ajtó, létra, lapok, a
+                             vödör leadása és a tartalék vödör a felvásárlónál
  F / Y ..................... fejlámpa
+ M ......................... nagyapa térképe a kezedben (újra M: elteszed)
+ Q ......................... saláta letétele csalinak
+ R ......................... locsolás: a csiga azt hiszi, esik
  Ctrl / C / bal kar nyomás . óvatos lépés (így nem lépsz rá csigára)
  Shift / LB ................ futás (a csigák behúzódnak, többet tapossz el)
  G / RB .................... integetés
@@ -100,17 +123,16 @@ HANGCHAT (KÖZELSÉGI)
 
 HELYSZÍNEK
 ----------
-A házigazda választja ki, hova mentek. Az új helyeket a csapat pénzéből
-lehet megvenni, egyet pedig meg kell találni.
- * Bükkös-dűlő, erdőszél: a falu melletti kaszáló, innen indultok.
- * Öreg bükkös (6 000 Ft): hatalmas bükkök, patak hídon át, mohás rönkök és
-   egy romos erdészház. Sötétebb, de több a csiga, és csigakirály is akad.
- * Nádas-mocsár (14 000 Ft): pallóút a nád között egy madárlesig, köd,
-   békakoncert. A palló mellett a víz lelassít; a tocsogók szélén vízi
-   ritkaságok élnek.
- * Titkos pince: az öreg bükkösben, az erdészház romjai között keressétek
-   a csapóajtót! Boltíves folyosók, régi borospince, krumplis pince, forrás
-   és egy barlang. Nincs eső, nincs hold, csak a fejlámpád.
+Az egész pálya egy nagy, összefüggő völgy, nagyapa rajzolt térképe szerint.
+A házigazda választja ki, hol áll meg a felvásárló furgonja; az új helyeket a
+csapat pénzéből lehet megnyitni, egyet pedig meg kell találni.
+ * Falu, szőlőhegy, bükkös-dűlő: innen indultok.
+ * Öreg bükkös: hatalmas bükkök, patak hídon át, mohás rönkök és egy romos
+   erdészház. Sötétebb, de több a csiga.
+ * Nádas-mocsár: pallóút a nád között egy madárlesig, köd, békakoncert.
+ * Titkos pince: az erdészház romjai között keressétek a csapóajtót!
+   Boltíves folyosók, régi boroshordók, forrás, vájt alagút, és a végén egy
+   igazi cseppkőbarlang. Nincs eső, csak a fejlámpád.
 Minden helyen vannak mély sárfoltok is: ott beragad a csizma.
 
 GOMBÁK
@@ -127,52 +149,46 @@ szakértő nem ismert fel biztosan!
 
 CSIGABÁZIS
 ----------
- * Kert: veteményes ágyás, esővízgyűjtő hordó, komposztáló, üvegház. A
-   saláta a tartott csigák eledele, a jóllakott párokból kicsinyek kelnek.
- * Lakókocsi: a ritka csigák (albínó, csigakirály, vízi fajok, pincei
-   üvegcsiga, aranycsiga) nem a vödörbe kerülnek, hanem haza, a lakókocsi
-   terráriumaiba és akváriumába. Megtarthatod őket, vagy eladhatod egy
-   gyűjtőnek.
- * Csigabusz: a napló 6. oldalától a lakókocsit lecserélhetitek egy nagy,
-   kifestett buszra (45 000 Ft, "Busz" fül). Ponyva alá kerül, kalapálnak,
-   fúrnak, szikra repül, aztán lerepül a ponyva, és ott áll a busz dudálva.
-   Bent: vezetőfülke, konyha, étkezőasztal a naplóval, ágy, 4 terrárium a
-   pulton és 6 hely az akváriumban. Be lehet menni, körbe lehet járni.
- * Ház: a főmenüben a "Ház" gombbal egyből otthon vagy, és rögtön sétálhatsz
-   (nem kell a "Séta" gombot nyomni). Esc: a bázis panelje (napló, kert...).
- * Séta: a bázison a "Séta" gombbal felállsz a csapatpanelről, és körbe-
-   sétálhatsz. A lakókocsiba be is mehetsz (lépcső, nyitott ajtó): bent pad,
-   kis konyha, napló, a terráriumok a pult fölött. E-vel a dolgokon (térkép-
-   tábla, fészer, kert, gyűjtemény) a panel megfelelő füle nyílik meg.
-   Esc: vissza a csapathoz. A többiek is látják, ki merre sétál.
+ * Kert, és mire jó éjszaka:
+     veteményes ágyás .. saláta: etetni, és csalinak (Q)
+     esővízgyűjtő hordó  locsolókanna: megöntözöd a füvet, és előjönnek (R)
+     komposztáló ....... giliszta a süninek: nem eszi a csigátokat, hanem
+                         kiszagolja nektek a ritkákat
+     üvegház ........... paprika a bográcsba: többet bírtok el
+ * Lakókocsi: a ritka csigák a terráriumokba és az akváriumba kerülnek. Amíg
+   nálatok laknak, mindegyik ad valamit: messzebb világít a lámpa, több a
+   ritka, jobban mentek a sárban, jelez, ha mögöttetek a szarvas...
+ * Műhely: a felszerelést Csavar Béla bácsinál veszitek meg, a fészernél.
+   A fészerben felakasztva ott van minden, amit már megvettetek.
+ * Csigabusz: később a lakókocsit lecserélhetitek egy nagy, kifestett buszra
+   (45 000 Ft).
+ * Ház: a főmenüben a "Ház" gombbal egyből otthon vagy, és sétálhatsz.
+   E-vel a dolgokon (tábla, műhely, kert, gyűjtemény) a panel megfelelő füle
+   nyílik meg. Esc: vissza a csapathoz.
 
 FEJLESZTÉSEK
 ------------
-Az éjszaka végén a pénzből a csapat közösen vásárol:
+Csavar Béla bácsinál, a műhelyben a pénzből a csapat közösen vásárol:
  * Tároló: Kisvödör (1 kg) -> Zománcos vödör (1,6) -> Fonott kosár (2,4)
    -> Jutazsák (3,5) -> Puttony a hátadon (5) -> Kiskocsi, amit húzol (7 kg).
-   A nagyobbak kicsit lassítanak.
  * Szedőeszköz: Kézzel -> Szedőcsipesz (messzebbről eléred) -> Szedőkanál
    (a mellette mászókat is felveszi) -> Csigagereblye (egy húzással beszedi a
    környék összes csigáját).
  * Fejlámpa, gumicsizma, esőkabát.
-Minél jobb a felszerelés, annál több csiga jön elő, és annál több a pénz.
-Az elején lassabban mentek; minden szedőeszköz és minden szint gyorsít:
-a jobb eszközzel gyorsabban hajolsz le és gyorsabban veszed fel a csigát.
+Minél jobb a felszerelés, annál gyorsabbak vagytok, és annál több a csiga.
 
 A SZARVAS
 ---------
-Éjjel egy őz vagy szarvasbak is kijön az erdőszélről. Csak ott jön elő, ahol
-csigát szedtek (erdőszél, bükkös, mocsár): a bázison és a pincében nincs.
-Nem a csiga kell neki, hanem a vödröd! Annak lopakodik a háta mögé, akinél a legtöbb csiga van, és
-aki messze jár a furgontól.
+Éjjel egy őz vagy őzbak is kijön az erdőszélről. A bázison és a pincében
+nincs. Nem a csiga kell neki, hanem a vödröd! Annak lopakodik a háta mögé,
+akinél a legtöbb csiga van, és aki messze jár a furgontól.
  * Ha reccsenést hallasz magad mögött, fordulj meg, és világíts rá: a fénytől
    megdermed, aztán elszalad.
  * Ha elkapja a vödröt, pár csiga kiborul, a többivel elrohan a sötétbe. Fuss
-   utána (ha közel érsz, elejti), vagy figyeld, hol hagyja el. A képernyőn
-   jelzi, merre és milyen messze van a vödröd: menj oda, és visszakapod.
+   utána, vagy menj oda, ahol a jel mutatja, és visszakapod.
+ * Ha nincs kedved utánamenni: a felvásárlónál E-vel kapsz egy tartalék
+   vödröt.
  * A kiskocsit nem tudja elvinni, csak beletúr, és kiborít pár csigát.
- * Vödör nélkül nem tudsz szedni, úgyhogy siess!
 
 CSIGAROHAM ÉS SOROZAT
 ---------------------
@@ -213,22 +229,14 @@ BEÁLLÍTÁSOK
 
 BÁZIS: MŰHELY ÉS ÁRUSHELY
 -------------------------
- * A fészer most igazi műhely: munkapad satuval, szerszámfal, lámpa, és a
-   polcon, fogason ott van minden felszerelés, amit már megvettetek
-   (fejlámpák, esőkabátok, csizmák).
- * A felvásárló furgonja mellett csíkos ponyva, viharlámpa és krétatábla
-   az aznapi kilós árral. A furgon szélvédőjén és oldalablakán belátni a
-   fülkébe (ülések, kormány, rádió, paprikás illatosító), hátul pótkerék,
-   a tetőn ládák. Mellette parkol a csapat öreg, mentazöld kombija
-   csomagtartóval és sáros kerekekkel.
- * A lakókocsin ereszcsatorna, ajtólámpa, vonóhorog-zár, kábeldob,
-   víztartály, kempingszék és a tetőn csigás szélkakas; bent falióra,
-   égősor és egy horgolt csiga a padon. A felvásárló minden leadásnál beszól valamit
-   (kicsi, közepes, nagy szállítmány, eltaposott csigák, üres vödör).
+ * A felvásárló, Csigás Dezső furgonja és a többi hely is új, kidolgozott
+   modell; bent is be van rendezve. Minden leadásnál beszól valamit.
+ * A falu lakói (Béla bácsi, Végh úr, Rózsika, Ilonka) is ott vannak, és
+   beszélnek hozzátok.
 
 DÍJAK
 -----
-A csapat-képernyő "Díjak" fülén 22 személyes díj gyűjthető (első csiga,
+A csapat-képernyő "Díjak" fülén 26 személyes díj gyűjthető (első csiga,
 100 / 1000 csiga, 50 / 250 kg, éjszakák, csigakirály, ritka csiga, hanyatt
 esés a sárban, integetés, szarvas, 10-es sorozat, csigaroham…). A díjak a te gépeden maradnak, bárkivel játszol.
 A betöltőképernyőn vicces tippek váltakoznak.
@@ -243,7 +251,7 @@ a karaktere szája mozog (fogak, nyelv is látszik), a hangerő szerint.
 
 MENTÉS
 ------
-A játék magától ment minden éjszaka végén:
+A játék magától ment minden éjszaka végén (a 0.9-es mentések is jók):
  %APPDATA%\Godot\app_userdata\Csigaszedő\save.json
 A díjak és a beállítások ugyanitt vannak (awards.json, settings.json).
 
