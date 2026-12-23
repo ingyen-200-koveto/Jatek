@@ -2254,7 +2254,167 @@ func _tab_story() -> void:
 		for i in last:
 			flow.add_child(_label("✓ %d. %s" % [i + 1, Game.t("ch_" + String(Game.chapter(i).id) + "_t")], 16, body_font, MUTED))
 		_tab_box.add_child(flow)
+	_torn_pages()
 	_bus_row()
+
+# --- the torn pages ------------------------------------------------------------------------------
+var _page_over: Control                # a page held up to read
+var _page_t := 0.0
+var _page_shut := -10                  # the frame it was put away in
+
+## Five slips in a row in the notebook's tab: those found can be read again, the others say where to look.
+func _torn_pages() -> void:
+	if int(Game.story.ch) < 2 and Game.pages.is_empty():
+		return
+	_tab_box.add_child(_gap(4))
+	_tab_box.add_child(_shadowed(_label("%s  ·  %d / %d" % [Game.t("pages_head"), Game.pages.size(), Village.PAGES.size()], 24, title_font, GOLD)))
+	var sub := _shadowed(_label(Game.t("pages_all") if Game.pages.size() >= Village.PAGES.size() else Game.t("pages_sub"), 16, body_font, MUTED))
+	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sub.custom_minimum_size.x = 600
+	_tab_box.add_child(sub)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	_tab_box.add_child(row)
+	for id: String in Village.PAGES:
+		row.add_child(_slip(id))
+
+func _slip(id: String) -> Control:
+	var got := Game.pages.has(id)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 6)
+	v.custom_minimum_size.x = 112
+	var size := Vector2(112, 154)
+	if got:
+		var b := TextureButton.new()
+		b.texture_normal = LostPages.picture(id)
+		b.ignore_texture_size = true
+		b.stretch_mode = TextureButton.STRETCH_SCALE
+		b.custom_minimum_size = size
+		b.pivot_offset = size * 0.5
+		b.rotation = 0.02 * sin(float(id.hash() % 50))
+		b.pressed.connect(func(): open_page(id))
+		b.mouse_entered.connect(func(): b.modulate = Color(1.12, 1.10, 1.04))
+		b.mouse_exited.connect(func(): b.modulate = Color.WHITE)
+		b.focus_entered.connect(func(): b.modulate = Color(1.12, 1.10, 1.04))
+		b.focus_exited.connect(func(): b.modulate = Color.WHITE)
+		v.add_child(b)
+		if not Game.tally.has("read_" + id):
+			var tag := _label(Game.t("page_new"), 15, caps_font, PAPER)
+			var tb := _sb(INK_RED, 6, 5)
+			tag.add_theme_stylebox_override("normal", tb)
+			tag.position = Vector2(4, 4)
+			b.add_child(tag)
+	else:
+		var gap := Control.new()
+		gap.custom_minimum_size = size
+		gap.draw.connect(func():
+			var r := Rect2(Vector2(2, 2), size - Vector2(4, 4))
+			gap.draw_rect(r, Color(0.0, 0.0, 0.0, 0.22))
+			for e: Array in [[r.position, Vector2(r.end.x, r.position.y)], [Vector2(r.end.x, r.position.y), r.end], [r.end, Vector2(r.position.x, r.end.y)], [Vector2(r.position.x, r.end.y), r.position]]:
+				gap.draw_dashed_line(e[0], e[1], Color(PAPER, 0.45), 2.0, 8.0)
+			gap.draw_string(title_font, Vector2(0, size.y * 0.5 + 24), "?", HORIZONTAL_ALIGNMENT_CENTER, size.x, 64, Color(PAPER, 0.55)))
+		v.add_child(gap)
+	var l := _shadowed(_label(Game.t("lap_" + id + ("_t" if got else "_h")), 14, body_font, INK if got else MUTED))
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size.x = 112
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(l)
+	return v
+
+func page_busy() -> bool:
+	return is_instance_valid(_page_over) or Engine.get_process_frames() - _page_shut < 3
+
+## Holds a page up to read: the drawing on top, grandad's words on the lines under it. found: just now, out there.
+func open_page(id: String, found := false) -> void:
+	close_page()
+	_page_t = 0.0
+	if not Game.tally.has("read_" + id):
+		Game.tally["read_" + id] = 1
+		Game.save_awards()
+	var over := Control.new()
+	over.set_anchors_preset(Control.PRESET_FULL_RECT)
+	over.mouse_filter = Control.MOUSE_FILTER_STOP
+	root.add_child(over)
+	_page_over = over
+	var dim := ColorRect.new()
+	dim.color = Color(0.0, 0.01, 0.02, 0.62)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	over.add_child(dim)
+	var room := root.size
+	var h := minf(room.y - 170.0, 860.0)
+	var size := Vector2(h * LostPages.BIG.x / LostPages.BIG.y, h)
+	var card := Control.new()
+	card.size = size
+	card.position = (room - size) * 0.5 + Vector2(0, 12)
+	card.pivot_offset = size * Vector2(0.5, 0.35)
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	over.add_child(card)
+	for k: Array in [[Vector2(7, 12), Color(0, 0, 0, 0.45)], [Vector2.ZERO, Color.WHITE]]:
+		var t := TextureRect.new()
+		t.texture = LostPages.picture(id)
+		t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		t.stretch_mode = TextureRect.STRETCH_SCALE
+		t.position = k[0]
+		t.size = size
+		t.modulate = k[1]
+		t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card.add_child(t)
+	# the words sit on the printed lines, however long they are in this language
+	var pitch := LostPages.RULE.y * h
+	var wide := size.x * 0.83
+	var text := Game.t("lap_" + id)
+	var px := int(pitch * 0.70)
+	var lines := 7
+	while px > 12 and hand_font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, wide, px).y > lines * hand_font.get_height(px) + 1.0:
+		px -= 1
+	var date := _label(Game.t("lap_" + id + "_t"), px + 1, hand_font, INK_BLUE.darkened(0.15))
+	var body := _label(text, px, hand_font, INK_BLUE)
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.add_theme_constant_override("line_spacing", int(round(pitch - hand_font.get_height(px))))
+	var y0 := LostPages.RULE.x * h - 4.0
+	date.position = Vector2(size.x * 0.105, y0 + pitch * 0.0 - hand_font.get_ascent(px + 1))
+	date.size.x = wide
+	date.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	body.position = Vector2(size.x * 0.105, y0 + pitch - hand_font.get_ascent(px))
+	body.size.x = wide
+	card.add_child(date)
+	card.add_child(body)
+	if found:
+		var head := _shadowed(_label("%s  ·  %d / %d" % [Game.t("page_found_t"), Game.pages.size(), Village.PAGES.size()], 34, title_font, GOLD))
+		head.set_anchors_preset(Control.PRESET_TOP_WIDE)
+		head.offset_top = 22
+		head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		over.add_child(head)
+	var foot := _shadowed(_label(Game.t("page_shut"), 21, bold_font, INK))
+	if Game.pages.size() >= Village.PAGES.size() and found:
+		foot.text = Game.t("pages_all") + "\n" + foot.text
+	foot.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	foot.offset_top = -66 if foot.text.count("\n") == 0 else -84
+	foot.offset_bottom = -14
+	foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	over.add_child(foot)
+	over.modulate.a = 0.0
+	card.scale = Vector2(0.86, 0.86)
+	card.rotation = -0.05
+	var tw := over.create_tween().set_parallel(true)
+	tw.tween_property(over, "modulate:a", 1.0, 0.2)
+	tw.tween_property(card, "scale", Vector2.ONE, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(card, "rotation", 0.010, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	Game.play("paper_open", -5.0, 1.12)
+
+func close_page() -> void:
+	if not is_instance_valid(_page_over):
+		return
+	var over := _page_over
+	_page_over = null
+	_page_shut = Engine.get_process_frames()
+	over.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var tw := over.create_tween()
+	tw.tween_property(over, "modulate:a", 0.0, 0.16)
+	tw.tween_callback(over.queue_free)
+	Game.play("paper_shut", -7.0, 1.1)
+	if screen == "lobby" and _base_tab == "story":
+		refresh_lobby()                 # (it is not new any more)
 
 func _task_row(g: Array) -> Control:
 	var st := Game.task_state(g)
@@ -2843,6 +3003,11 @@ func _rebind_cancel() -> void:
 
 ## While a key button waits, the next key pressed becomes that action's key (Esc cancels).
 func _input(e: InputEvent) -> void:
+	if is_instance_valid(_page_over) and _page_t > 0.35:
+		if e.is_action_pressed("interact") or e.is_action_pressed("ui_accept") or (e is InputEventMouseButton and e.pressed):
+			get_viewport().set_input_as_handled()
+			close_page()
+			return
 	if _rebinding == "" or not (e is InputEventKey) or not e.pressed or e.echo:
 		return
 	var k := e as InputEventKey
@@ -3329,6 +3494,7 @@ func _fill_upgrades(list: VBoxContainer) -> void:
 
 func show_screen(s: String) -> void:
 	screen = s
+	close_page()
 	if hud == null:
 		return
 	hud.visible = s == "play"
@@ -3387,7 +3553,7 @@ func update_hud(k: float, time_left: float, player: Player, hint: String) -> voi
 	var fill := clampf(player.bucket_kg / maxf(0.001, player.capacity()), 0.0, 1.0)
 	_dial_k = lerpf(_dial_k, fill, minf(1.0, get_process_delta_time() * 6.0))
 	_needle.queue_redraw()
-	hint_lbl.text = hint
+	hint_lbl.text = "" if page_busy() else hint
 	_set_prompt("" if player.inspecting() else player.prompt)
 	var hot := player.prompt != "" and not player.inspecting()
 	if hot != _aim_hot:
@@ -3679,6 +3845,7 @@ func fade_to(a: float, d := 0.4) -> Tween:
 	return tw
 
 func _process(dt: float) -> void:
+	_page_t += dt
 	_update_notes(dt)
 	if _say_card:
 		_tick_say(dt)

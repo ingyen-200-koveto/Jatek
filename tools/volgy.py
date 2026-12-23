@@ -1055,6 +1055,31 @@ def clear_stage(L):
     L["spots"] = [q for q in L["spots"] if not (abs(q[0] - x) < hw + 0.2 and abs(q[1] - z) < hd + 0.2)]
 
 
+# how high the plants of nature.glb grow at their own size
+TALL = {"tree0": 10.7, "tree1": 11.6, "tree2": 16.3, "tree3": 6.4, "tree4": 21.9, "tree5": 6.4, "snag": 8.6, "bush0": 3.8, "bush1": 3.2, "bush2": 3.5}
+
+
+def clear_view(L):
+    """The lookout looks out: on the side of the village nothing grows up into its view."""
+    h = L["houses"]["kilato"]
+    eye = float(h["y"]) + 5.2 + 1.1
+    look = math.atan2(-35 - h["z"], -h["x"])          # to the middle of the village; 1.5 m up there one still has to be seen
+    gone = 0
+
+    def there(kind, q):
+        x, z, _, s = q
+        d = math.hypot(x - h["x"], z - h["z"])
+        off = (math.atan2(z - h["z"], x - h["x"]) - look + math.pi) % (2 * math.pi) - math.pi        # to the west more than 0
+        if d > 118.0 or not -0.98 < off < 0.95 or (off > 0.32 and d > 30.0):
+            return False
+        return float(at_grid(L["H"], x, z)) + TALL[kind] * s > eye - (eye - 1.5) * d / 175.0
+    for kind in TALL:
+        l = L["S"].get(kind, [])
+        L["S"][kind] = [q for q in l if not there(kind, q)]
+        gone += len(l) - len(L["S"][kind])
+    print("cut down for the lookout:", gone)
+
+
 # ------------------------------------------------------------------ maps for the plants' shaders and the snails
 
 def cover(L):
@@ -1364,6 +1389,7 @@ def main():
     print("ground %.1f s" % (time.time() - T0))
     plant(L)
     clear_stage(L)
+    clear_view(L)
     print("plants %.1f s" % (time.time() - T0))
     cover(L)
     water(L)

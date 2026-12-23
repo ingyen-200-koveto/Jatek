@@ -9,6 +9,9 @@ and exported to one GLB.
   lada            the crate before the shop these stand on (its top is at y 0.30)
   bogracs         the tripod with the kettle over the fire place, bogracs_leves what is cooking in it,
   bogracs_tuz     the logs, bogracs_parazs the embers
+  befottes        the preserving jar the golden snail was shown in, open and empty, its cloth beside it
+  befottes_uveg   (its glass)
+  borond          the buyer's suitcase, open and full of money; its front is +z
 
 Materials are named as in scripts/gear.gd; metres, y up.
 """
@@ -21,7 +24,7 @@ import bpy  # noqa: E402
 import numpy as np  # noqa: E402
 import shed  # noqa: E402
 from shapes import S, TAU, Geo, bake_ao, box, build, export, fbm, lathe, loft, mix, mul, rod, rot, smooth, spline, tris, tube, turned, unit, worn  # noqa: E402
-from things import ry  # noqa: E402
+from things import jar, ry  # noqa: E402
 
 ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 OUT = ARGS[0] if ARGS else "aprosag.glb"
@@ -333,7 +336,184 @@ def bogracs():
     return out
 
 
-ALL = [locsolo, kolomp, termosz, talp, lada, bogracs]
+def befottes():
+    g, glass = Geo(), Geo()
+    r = np.random.default_rng(8)
+
+    def inside(q, rad, h):
+        # a little dried earth and what is left of a lettuce leaf
+        q.mat("clay")
+        lathe(q, [(0.0, 0.012), (rad * 0.6, 0.011), (rad * 0.98, 0.007), (rad * 0.98, 0.002), (0.0, 0.002)], 20, lambda t, k, p: mul(S(0.34, 0.24, 0.15), 0.8 + 0.5 * fbm(p, 60, 2)), rmod=lambda t, k: 0.0, close=False)
+        q.mat("szalma")
+        for i in range(3):
+            a = r.uniform(0, TAU)
+            c = np.array((math.cos(a) * rad * 0.35, 0.013, math.sin(a) * rad * 0.35))
+            f0 = len(q.f)
+            rows = []
+            for k in range(6):
+                t = k / 5
+                w = rad * 0.42 * math.sin(math.pi * (0.12 + 0.82 * t))
+                rows.append([c + rot((0, 1, 0), a) @ np.array(((t - 0.5) * rad * 1.1, 0.002 + 0.007 * u * u + 0.030 * (t - 0.35) ** 2 + 0.003 * i, u * w * 0.8)) for u in (-1, -0.5, 0, 0.5, 1)])
+            loft(q, rows, lambda p, l, m: mul(S(0.52, 0.46, 0.22), 0.75 + 0.5 * fbm(p, 70, 5)), closed=False)
+            loft(q, [[v - np.array((0, 0.0006, 0)) for v in l] for l in rows], S(0.42, 0.36, 0.18), closed=False, flip=True)
+            q.turn(f0, (0, 1, 0))
+    jar(g, glass, (0, 0, 0), 0.046, 0.138, inside, lid=None)
+    # the scrap of cloth that was tied over it lies beside it, and its string
+    c = np.array((0.086, 0.0, 0.028))
+    # (every check of it has its own corners, as on the shop's crate)
+    n, E = 15, 0.0085
+    turn = rot((0, 1, 0), 0.5)
+
+    def at(i, j):
+        x, z = (i - n / 2) * E, (j - n / 2) * E
+        return c + turn @ np.array((x, 0.0030 + 0.013 * abs(fbm((x, 0, z), 24, 3)) + 0.0030 * (1 + math.sin(x * 150 + z * 60)) * (math.hypot(x, z) / 0.07) ** 2, z))
+    g.mat("vaszon")
+    f0 = len(g.f)
+    for i in range(n):
+        for j in range(n):
+            q = [at(i, j), at(i, j + 1), at(i + 1, j + 1), at(i + 1, j)]
+            col = [S(0.88, 0.84, 0.74), S(0.74, 0.42, 0.38), S(0.60, 0.09, 0.08)][i % 2 + j % 2]
+            w = [(i * E, j * E), (i * E, (j + 1) * E), ((i + 1) * E, (j + 1) * E), ((i + 1) * E, j * E)]
+            for f in (1, -1):
+                k0 = len(g.f)
+                g.face([g.vert(v + np.array((0, 0.0007 * f, 0)), (*mul(col, 0.95)[:3], 0.95)) for v in q], w)
+                g.turn(k0, (0, f, 0))
+    g.mat("canvas")
+    tube(g, spline([(0.030, 0.004, 0.066), (0.055, 0.005, 0.098), (0.088, 0.013, 0.080), (0.074, 0.013, 0.050), (0.100, 0.012, 0.036), (0.128, 0.004, 0.064), (0.142, 0.003, 0.050)], 40), 0.0013, 5, S(0.66, 0.52, 0.32))
+    return [build("befottes", g, recalc=False), build("befottes_uveg", glass)]
+
+
+NOTES = [(S(0.42, 0.56, 0.38), S(0.16, 0.30, 0.17)), (S(0.45, 0.46, 0.62), S(0.18, 0.19, 0.38)), (S(0.70, 0.46, 0.34), S(0.42, 0.18, 0.12))]
+
+
+def bundle(g, at, kind, M, seed):
+    """A hundred banknotes in a paper band, lying flat: nobody's real money, there is a snail on it."""
+    s0 = len(g.v)
+    w, h, d = 0.071, 0.019, 0.127
+    pale, ink = NOTES[kind]
+    g.mat("card")
+    r = np.random.default_rng(seed)
+    y = 0.0
+    while y < h - 0.0005:                   # the edges of the notes do not quite line up
+        t = min(h - y, r.uniform(0.0028, 0.0045))
+        off = r.normal(0, 0.0007, 2)
+        box(g, (off[0], y + t / 2, off[1]), (w, t, d), 0.0004, None, mul(mix(S(0.86, 0.84, 0.74), pale, 0.35), r.uniform(0.86, 1.05)))
+        y += t
+    g.mat("painted")
+    top = h + 0.0003
+
+    def flat(pts, col, up=0.0):
+        f0 = len(g.f)
+        idx = [g.vert((x, top + up, z), (*col[:3], 1.0)) for x, z in pts]
+        c = g.vert((sum(p[0] for p in pts) / len(pts), top + up, sum(p[1] for p in pts) / len(pts)), (*col[:3], 1.0))
+        for i in range(len(idx)):
+            g.face([idx[i], idx[(i + 1) % len(idx)], c], [(0, 0), (0.01, 0), (0.005, 0.01)])
+        g.turn(f0, (0, 1, 0))
+    flat([(-w / 2 + 0.002, -d / 2 + 0.002), (w / 2 - 0.002, -d / 2 + 0.002), (w / 2 - 0.002, d / 2 - 0.002), (-w / 2 + 0.002, d / 2 - 0.002)], ink)
+    flat([(-w / 2 + 0.005, -d / 2 + 0.005), (w / 2 - 0.005, -d / 2 + 0.005), (w / 2 - 0.005, d / 2 - 0.005), (-w / 2 + 0.005, d / 2 - 0.005)], pale, 0.0002)
+    for cz in (-0.041, 0.041):
+        flat([(0.020 * math.cos(a), cz + 0.015 * math.sin(a)) for a in np.linspace(0, TAU, 14, endpoint=False)], ink, 0.0004)
+        flat([(0.017 * math.cos(a), cz + 0.0125 * math.sin(a)) for a in np.linspace(0, TAU, 14, endpoint=False)], mix(pale, S(1, 1, 1), 0.35), 0.0006)
+        # a snail: its shell with a light whorl in it, the foot, the raised head with its horns
+        flat([(-0.0030 + 0.0074 * math.cos(a), cz - 0.0012 + 0.0070 * math.sin(a)) for a in np.linspace(0, TAU, 14, endpoint=False)], ink, 0.0008)
+        flat([(-0.0022 + 0.0042 * math.cos(a), cz - 0.0008 + 0.0040 * math.sin(a)) for a in np.linspace(0, TAU, 10, endpoint=False)], mix(pale, S(1, 1, 1), 0.35), 0.0010)
+        flat([(-0.0018 + 0.0020 * math.cos(a), cz - 0.0004 + 0.0019 * math.sin(a)) for a in np.linspace(0, TAU, 8, endpoint=False)], ink, 0.0012)
+        flat([(-0.0135, cz + 0.0072), (-0.0060, cz + 0.0046), (0.0060, cz + 0.0044), (0.0085, cz - 0.0010), (0.0120, cz - 0.0022), (0.0138, cz + 0.0008), (0.0118, cz + 0.0066), (0.0080, cz + 0.0076)], ink, 0.0008)
+        flat([(0.0100, cz - 0.0018), (0.0092, cz - 0.0066), (0.0104, cz - 0.0066), (0.0113, cz - 0.0018)], ink, 0.0008)
+        flat([(0.0117, cz - 0.0016), (0.0134, cz - 0.0060), (0.0145, cz - 0.0054), (0.0130, cz - 0.0010)], ink, 0.0008)
+    g.mat("card")
+    box(g, (0, h / 2, 0), (w + 0.0018, h + 0.0022, 0.027), 0.0006, None, S(0.88, 0.85, 0.76))
+    g.mat("painted")
+    for z in (-0.0095, 0.0095):
+        box(g, (0, h / 2, z), (w + 0.0024, h + 0.0028, 0.0022), 0.0004, None, S(0.62, 0.10, 0.09))
+    g.move(M, at, s0)
+
+
+def borond():
+    g = Geo()
+    W, D, HB, HL, T = 0.430, 0.310, 0.082, 0.052, 0.006
+    skin = lambda p: mul(mix(S(0.40, 0.21, 0.10), S(0.26, 0.13, 0.07), 0.5 + 0.5 * fbm(p, 14, 4)), 1.0)
+    paint = lambda *a: skin(a[-1])
+
+    def shell(h, M, at, lining):
+        """One half, open upwards, its hinge edge at -z."""
+        s0 = len(g.v)
+        for q in (1, 0):
+            # outside in leather, inside in striped cloth
+            g.mat("leather" if q else "vaszon")
+            f0 = len(g.f)
+            e = 0.0 if q else T
+            r_ = 0.026 - e * 0.7
+            def ring(y, grow):
+                hw, hd = W / 2 - e - grow, D / 2 - e - grow
+                rr = max(0.004, r_ - grow)
+                out = []
+                for cx, cz, a0 in ((hw - rr, hd - rr, 0), (-hw + rr, hd - rr, math.pi / 2), (-hw + rr, -hd + rr, math.pi), (hw - rr, -hd + rr, 1.5 * math.pi)):
+                    for a in np.linspace(a0, a0 + math.pi / 2, 5):
+                        out.append((cx + rr * math.cos(a), y, cz + rr * math.sin(a)))
+                return out
+            lo = 0.0 if q else T
+            rows = [ring(lo, 0.012), ring(lo + 0.003, 0.004), ring(lo + 0.010, 0.0), ring(h * 0.5, 0.0), ring(h, 0.0)]
+            col = (lambda p, i, k: skin(p)) if q else (lambda p, i, k: lining(p))
+            loft(g, rows, col, closed=True, caps=(True, False))
+            c0 = np.array((0.0, h * 0.7, 0.0))
+            g.turn(f0, (lambda m: m - c0) if q else (lambda m: c0 - m))
+        g.mat("leather")
+        rim = []
+        for cx, cz, a0 in ((W / 2 - 0.027, D / 2 - 0.027, 0), (-W / 2 + 0.027, D / 2 - 0.027, math.pi / 2), (-W / 2 + 0.027, -D / 2 + 0.027, math.pi), (W / 2 - 0.027, -D / 2 + 0.027, 1.5 * math.pi)):
+            for a in np.linspace(a0, a0 + math.pi / 2, 5):
+                rim.append((cx + 0.0240 * math.cos(a), h, cz + 0.0240 * math.sin(a)))
+        tube(g, rim, 0.0050, 8, mul(S(0.30, 0.15, 0.07), 0.9), closed=True, ry=0.0036)
+        for t in (0.012, h - 0.012):         # two rows of stitches run round it
+            tube(g, [(p[0] * (1 + 0.0012), t, p[2] * (1 + 0.0016)) for p in rim], 0.0011, 4, S(0.66, 0.50, 0.28), closed=True)
+        g.mat("steel")
+        for sx in (-1, 1):
+            for sz in (-1, 1):
+                for y in (0.010,):
+                    c = np.array((sx * (W / 2 - 0.0165), y, sz * (D / 2 - 0.0165)))
+                    lathe(g, [(0.0215, -0.0098), (0.0215, 0.012), (0.0200, 0.0150), (0.0185, 0.0140), (0.0185, -0.0070), (0.0, -0.0080), (0.0, -0.0106), (0.0190, -0.0106)], 18, worn(S(0.72, 0.60, 0.34), 0.35), c, close=True)
+        g.move(M, at, s0)
+
+    stripes = lambda p: mul(S(0.24, 0.34, 0.26) if int((p[0] + 1) / 0.0145) % 3 == 0 else S(0.80, 0.74, 0.58), 0.9 + 0.14 * fbm(p, 20, 2))
+    shell(HB, np.eye(3), (0, 0, 0), stripes)
+    # the lid, thrown open: its own frame has the hinge edge at -z and opens upwards
+    A = math.radians(108)
+    M = rot((1, 0, 0), -A) @ np.diag((1.0, -1.0, 1.0))
+    s0 = len(g.v)
+    f0 = len(g.f)
+    shell(HL, np.eye(3), (0, 0, D / 2), stripes)
+    g.move(M, (0, HB + 0.006, -D / 2 - 0.004), s0)
+    g.f[f0:] = [f[::-1] for f in g.f[f0:]]   # (it was mirrored)
+    g.uv[f0:] = [u[::-1] if u is not None else None for u in g.uv[f0:]]
+    g.mat("steel")
+    for sx in (-0.13, 0.13):
+        rod(g, (sx - 0.022, HB + 0.004, -D / 2 - 0.003), (sx + 0.022, HB + 0.004, -D / 2 - 0.003), 0.0042, 0.0042, 10, S(0.72, 0.60, 0.34))
+        # the latches at the front, hanging open
+        box(g, (sx, HB - 0.020, D / 2 + 0.0022), (0.040, 0.026, 0.0040), 0.0012, None, worn(S(0.76, 0.64, 0.36), 0.3))
+        box(g, (sx, HB - 0.036, D / 2 + 0.0090), (0.024, 0.0030, 0.020), 0.0010, rot((1, 0, 0), 0.5), worn(S(0.80, 0.68, 0.40), 0.3))
+    # the handle
+    g.mat("leather")
+    tube(g, spline([(-0.052, HB - 0.026, D / 2 + 0.006), (-0.048, HB - 0.036, D / 2 + 0.026), (0.0, HB - 0.046, D / 2 + 0.034), (0.048, HB - 0.036, D / 2 + 0.026), (0.052, HB - 0.026, D / 2 + 0.006)], 18), 0.0082, 10, paint, ry=0.0062)
+    g.mat("steel")
+    for sx in (-0.052, 0.052):
+        lathe(g, [(0.0, 0.0), (0.011, 0.0), (0.011, 0.004), (0.004, 0.006), (0.0, 0.006)], 14, S(0.72, 0.60, 0.34), (sx, HB - 0.026, D / 2 + 0.0005), rot((1, 0, 0), math.pi / 2), close=False)
+    # full to the brim
+    r = np.random.default_rng(31)
+    g.mat("card")
+    box(g, (0, 0.030, 0), (W - 0.030, 0.044, D - 0.030), 0.002, None, S(0.50, 0.50, 0.40))
+    k = 0
+    for i in range(5):
+        for j in range(2):
+            x, z = -0.158 + 0.079 * i, -0.069 + 0.138 * j
+            bundle(g, (x + r.normal(0, 0.0012), 0.053, z + r.normal(0, 0.0012)), (i + j) % 3 if (i + 2 * j) % 4 else 0, rot((0, 1, 0), r.normal(0, 0.02)), 40 + k)
+            k += 1
+    bundle(g, (-0.105, 0.0755, 0.052), 1, rot((0, 1, 0), 0.55), 71)
+    bundle(g, (0.083, 0.0755, -0.036), 0, rot((0, 1, 0), -0.95), 72)
+    bundle(g, (0.105, 0.0970, -0.010), 2, rot((0, 1, 0), 0.30) @ rot((1, 0, 0), 0.05), 73)
+    return [build("borond", g, recalc=False)]
+
+
+ALL = [locsolo, kolomp, termosz, talp, lada, bogracs, befottes, borond]
 
 
 def main():
@@ -344,7 +524,7 @@ def main():
             continue
         done += fn()
     for o in done:
-        if o.name not in ("bogracs_parazs", "bogracs_leves"):
+        if o.name not in ("bogracs_parazs", "bogracs_leves", "befottes_uveg"):
             bake_ao([o], 0.80, 20, 0.12 if o.name != "bogracs" else 0.25, 0.16)
         print("part %-16s %6d tris  %s" % (o.name, tris(o), [m.name for m in o.data.materials]))
     export(OUT, done)

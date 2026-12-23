@@ -26,6 +26,7 @@ const CAVE_R := Vector2(9.0, 6.0)
 const POOL := Vector2(3.2, -30.2)
 const POOL_Y := -0.3
 const SPRING := Vector2(7.6, -4.6)
+const LAST := Vector2(-6.1, -31.2)      # the far end of the cave, where the last of the torn pages is
 
 var _brick: ShaderMaterial
 var _rubble: ShaderMaterial
@@ -48,7 +49,7 @@ func _layout() -> void:
 	light_k = 0.0
 	fog_k = 1.0
 	amb = {"rain": 0.06, "frogs": 0.0, "crickets": 0.0}
-	rare = [[Snail.Species.GLASS, 0.02], [Snail.Species.GOLDEN, 0.0015], [Snail.Species.ALBINO, 0.003]]
+	rare = [[Snail.Species.GLASS, 0.02], [Snail.Species.ALBINO, 0.003]]
 	lineup_pos = [Vector3(-2.2, 0, 9.4), Vector3(-1.2, 0, 8.9), Vector3(-0.1, 0, 9.1), Vector3(0.9, 0, 9.7)]
 	cam_views = {"team": [Vector3(-0.6, 1.3, 12.4), Vector3(-0.8, 0.9, 9.0)]}
 	mud_spots = [[Vector2(7.0, -3.2), Vector2(1.6, 1.0), 0.3], [Vector2(-2.0, -27.5), Vector2(2.2, 1.4), 0.8]]
@@ -272,7 +273,9 @@ func _props() -> void:
 	_root_cellar()
 	_spring()
 	_tunnel()
+	_block(LAST, 1.3)
 	_cave()
+	_last_page()
 	_lights()
 
 ## Walls (traced round the rooms), the vaulted roofs and their collision.
@@ -728,6 +731,29 @@ func _cave() -> void:
 	disc.height = 0.002
 	disc.radial_segments = 32
 	add_child(MeshLib.mi(disc, wm, Vector3(POOL.x, POOL_Y, POOL.y), Vector3.ZERO, false))
+
+## At the far end of the cave: a crate, the preserving jar that stood empty on the stage in '87, and the
+## last of the torn pages.
+func _last_page() -> void:
+	var xf := Transform3D(Basis(Vector3.UP, 0.75), Vector3(LAST.x, ground_y(LAST.x, LAST.y), LAST.y))
+	# a fruit crate standing on its head
+	var crate := Gear.part("lada", Vector3.ZERO, Gear.KIS)
+	var top := crate.mesh.get_aabb().size.y
+	crate.transform = xf * Transform3D(Basis(Vector3.BACK, PI), Vector3(0, top, 0))
+	add_child(crate)
+	for part: String in ["befottes", "befottes_uveg"]:
+		var jar := Gear.part(part, Vector3.ZERO, Gear.KIS)
+		jar.transform = xf * Transform3D(Basis(Vector3.UP, 0.5), Vector3(0.165, top, -0.05))
+		add_child(jar)
+	MeshLib.static_box(self, Vector3(0.6, 0.7, 0.45), xf.origin + Vector3(0, 0.35, 0), 0.75)
+	solid_box(LAST, Vector2(0.32, 0.24), 0.75)
+	pages = LostPages.new(self)
+	add_child(pages)
+	pages.lay("pince", xf * Transform3D(Basis(Vector3.UP, -0.15), Vector3(-0.12, top + 0.004, 0.02)))
+	var way := PackedVector2Array()
+	for q: Array in [[4.6, 2.6], [3.4, 2.9], [2.3, 2.0], [1.6, 1.1], [0.8, 1.05], [0.25, 0.55]]:
+		way.append(LAST + Vector2(q[0], q[1]))
+	pages.track("pince", way)
 
 ## A copy of a field stone without its moss: nothing green grows where no light falls.
 static func _bare(m: ArrayMesh) -> ArrayMesh:

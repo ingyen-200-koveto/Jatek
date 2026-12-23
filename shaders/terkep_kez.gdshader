@@ -14,6 +14,7 @@ const float FRIEND = 2.0;
 const float VAN = 3.0;
 const float BUCKET = 4.0;
 const float GOAL = 5.0;
+const float ASK = 6.0;
 
 float h21(vec2 p) {
 	p = fract(p * vec2(127.1, 311.7));
@@ -102,6 +103,15 @@ void fragment() {
 			line = abs(fill);
 			line = length(p) > 26.0 ? 99.0 : line;
 			fill = length(p) > 26.0 ? 99.0 : fill;
+		} else if (what == ASK) {
+			// something of grandad's must be about here
+			vec2 q = p - vec2(0.0, -7.0);
+			float a = atan(q.y, q.x);
+			line = a > 1.35 && a < 3.3 ? 99.0 : abs(length(q) - 8.5);
+			line = min(line, seg(p, vec2(1.8, 1.3), vec2(0.0, 9.5)));
+			line = min(line, length(p - vec2(0.0, 17.5)) - 0.9);
+			line = min(line, abs(length(p * vec2(0.94, 1.0) - vec2(0.0, 2.0)) - 25.0 - 1.6 * sin(atan(p.y, p.x) + 1.0)) + 0.6);
+			wide = 2.9;
 		}
 		// the paper round a filled mark is rubbed clean first, so it stands out from the drawing
 		c = mix(c, vec3(0.86, 0.79, 0.64), (1.0 - smoothstep(4.0, 7.5, fill)) * 0.9);

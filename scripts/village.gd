@@ -159,6 +159,31 @@ const MUD_K := 0.45                # pond snail: how much of what the mud takes 
 const QUIET_K := 0.35              # glass snail: from how much nearer the others hear us
 const GOLD_K := 1.10               # golden: what the buyer pays
 
+# --- the torn pages and the festival -----------------------------------------------------------------
+## Grandad tore these out of the notebook, because he was ashamed of how the debt came about, and hid each
+## where that part of the story happened: by the sweep well, in the ruin, in the hide in the marsh, up on
+## the lookout and in the cellar. They can be found in any order.
+const PAGES := ["kut", "rom", "les", "kilato", "pince"]
+## What Dezső offers for the golden snail.
+const OFFER := 500000
+
+## Is it the night of the festival? The last page of the notebook, everything mended, the debt settled, the
+## whole story known. Once it has been held it comes round again with every new season; once the snail was
+## sold, when the village has been mended again.
+static func fest_ready() -> bool:
+	if int(Game.story.ch) < Game.CHAPTERS.size() - 1 or Game.village.size() < REPAIRS.size() or not debt_settled() or Game.pages.size() < PAGES.size():
+		return false
+	return String(Game.fest.last) != "stage"
+
+static func read_fest(v: Variant) -> Dictionary:
+	var f := {"held": 0, "sold": 0, "last": ""}
+	if typeof(v) == TYPE_DICTIONARY:
+		f.held = maxi(0, int(v.get("held", 0)))
+		f.sold = maxi(0, int(v.get("sold", 0)))
+		var l := String(v.get("last", ""))
+		f.last = l if l in ["stage", "sold"] else ""
+	return f
+
 static func read_kit(v: Variant) -> Array:
 	var out: Array = []
 	if typeof(v) == TYPE_ARRAY:

@@ -122,6 +122,10 @@ var kit: Array = []                # help bought or cooked for the next night (s
 var paprika := 0                   # from the greenhouse: one makes a kettle of paprika potatoes
 ## Grandad's notebook: the page the team is on and the team's own counts for its tasks.
 var story := {"ch": 0, "nights": 0, "goals": 0, "best": 0.0}
+## The pages grandad tore out of it, as they are found (see Village.PAGES), and the festival: how often it
+## has been held, how often the golden snail was sold instead, and which of the two was last.
+var pages: Array = []
+var fest := {"held": 0, "sold": 0, "last": ""}
 var _sounds := {}
 var _pool: Array[AudioStreamPlayer] = []
 var _music: Array[AudioStreamPlayer] = []
@@ -359,7 +363,7 @@ const TXT := {
 	"story_read": ["Elolvasom", "Read it"],
 	"story_menu": ["Napló, %d. oldal: %s", "Notebook, page %d: %s"],
 	"story_end_t": ["A napló végére értetek", "You've reached the end of the notebook"],
-	"story_end": ["Az Aranycsiga ott áll a polcon, nagyapa fényképe mellett. Ő most csak annyit mondana: na, ugye. A szezon megy tovább, a csigák nem fogynak el, és a csapat már a tiétek.", "The Golden Snail stands on the shelf next to grandad's photo. He'd only say: told you so. The season goes on, the snails won't run out, and the team is yours now."],
+	"story_end": ["Az Aranycsiga nálatok lakik, és a 87-es fénykép mellett ott lóg a mostani. Csigaházán este fény van az ablakokban, és valaki már a jövő évi fesztivált szervezi. Nagyapa most csak annyit mondana: na, ugye.", "The Golden Snail lives with you now, and next to the photo from '87 hangs a new one. At night there's light in the windows of Csigaháza, and somebody is already planning next year's festival. Grandad would only say: told you so."],
 	"story_done_all": ["Kész", "Done"],
 	"task_kg": ["Adjatok le összesen %s kg csigát", "Hand in %s kg of snails all told"],
 	"task_nights": ["Menjetek ki %d éjszakára", "Go out for %d nights"],
@@ -378,19 +382,50 @@ const TXT := {
 	"bus_built": ["Négy terrárium, nagyobb akvárium. Nézzetek be!", "Four terrariums, a bigger aquarium. Go and have a look!"],
 	"use_notebook": ["[{interact}] Nagyapa naplója", "[{interact}] Grandad's notebook"],
 	"ch_inherit_t": ["Az örökség", "The inheritance"],
-	"ch_inherit": ["Ha ezt olvasod, a lakókocsi már a tiéd. Vigyázz rá, negyven évig hordta a csigáimat. Az első szabály: esőben indulj, és a kicsiket hagyd meg. Szedj pár kilót, hogy lássam, értesz hozzá!", "If you're reading this, the caravan is yours. Look after it: it carried my snails for forty years. Rule one: go out when it rains, and leave the little ones. Pick a few kilos, so I know you've got the knack!"],
-	"ch_garden_t": ["Saját kert", "A garden of our own"],
-	"ch_garden": ["A csiga nem csak pénz. Van, amelyiket meg kell tartani: a ritkákat. Ültess salátát, mert a vendégnek enni is kell, és tégy egy szép példányt az üveg mögé.", "Snails aren't just money. Some are worth keeping: the rare ones. Plant some lettuce, because guests have to eat, and put a fine one behind the glass."],
+	"ch_inherit": ["Ha ezt olvasod, rád maradt a lakókocsim, a térképem, és sajnos az adósságom is. Hogy miből lett, azt kitéptem innen, mert szégyelltem. Kezdd az elején: ha esik, menj ki, szedj pár kilót, és végy Béla műhelyében valami rendeset a kezedbe!", "If you're reading this, you've got my caravan, my map and, I'm sorry to say, my debt. How it came about I tore out of here, because I was ashamed. Start at the beginning: when it rains, go out, pick a few kilos, and get something decent to hold from Béla's workshop!"],
 	"ch_forest_t": ["Az öreg bükkös", "The old beech wood"],
-	"ch_forest": ["A bükkösben laknak a legszebb példányok, de ott lakik a szarvas is. Tavaly kétszer lopta el a vödrömet. Ne nevess! Aki ott egy éjszaka alatt megtölt egy vödröt, az már igazi csigász.", "The finest snails live in the beech wood, but so does the deer. It stole my bucket twice last year. Don't laugh! Whoever fills a bucket there in one night is a real picker."],
+	"ch_forest": ["A kitépett lapokat odadugtam, ahol az egész történt. Az elsőt a réten keresd, a gémeskútnál. Aztán menjetek be a bükkösbe: ott laknak a legszebb csigák, meg a szarvas is. Tavaly kétszer lopta el a vödrömet. Ne nevess!", "I hid the torn pages where it all happened. Look for the first one in the meadow, by the sweep well. Then go into the beech wood: that's where the finest snails live, and the deer too. It stole my bucket twice last year. Don't laugh!"],
 	"ch_swamp_t": ["Sár a csizmán", "Mud on your boots"],
-	"ch_swamp": ["A mocsárban a csizma többet ér, mint a vödör. Aki ott nem csúszik el, az bárhol megáll. És teljesítsétek, amit a felvásárló kér: szereti, ha egy csapatra lehet számítani.", "In the marsh, boots are worth more than buckets. Whoever stays on their feet there can stand anywhere. And do what the buyer asks: he likes a team he can count on."],
+	"ch_swamp": ["A mocsárban a csizma többet ér, mint a vödör. Áll ott egy leshely a nád szélén, fönt a hegyen meg egy kilátó: mindkettőben hagytam valamit. Olvasd el, és talán nem haragszol majd annyira az adósság miatt.", "In the marsh, boots are worth more than buckets. There's a hide at the edge of the reeds, and a lookout up on the hill: I left something in each of them. Read it, and maybe you won't be quite so cross about the debt."],
 	"ch_cellar_t": ["Ami a föld alatt van", "What lies beneath"],
-	"ch_cellar": ["Apámtól tudom: az öreg bükkösben, a romos erdészház alatt van egy pince. Olyan csigák élnek ott, amilyeneket senki nem látott. Ha kong a föld a lépted alatt, jó helyen jársz.", "My father told me: in the old beech wood, under the ruined forester's house, there's a cellar. Snails live there that nobody has ever seen. If the ground sounds hollow under your feet, you're in the right place."],
-	"ch_wheels_t": ["Új kerekek", "New wheels"],
-	"ch_wheels": ["Az öreg lakókocsi szűk lesz nektek. A falu szélén áll egy régi busz, évek óta eladó; mondd, hogy az unokám vagy, és jó áron megkapod. Abba egy egész csigamúzeum belefér.", "The old caravan is getting cramped. There's an old bus at the edge of the village that's been for sale for years; say you're my grandchild and you'll get a good price. A whole snail museum would fit in it."],
-	"ch_festival_t": ["Csigafesztivál", "The Snail Festival"],
-	"ch_festival": ["Nyár elején csigafesztivál van a faluban, és a legjobb csapat kapja az Aranycsigát. Én 1987-ben nyertem, azóta üresen vár a következőre. Mutasd meg nekik, kinek az unokája vagy!", "Early every summer the village holds a snail festival, and the best team gets the Golden Snail. I won it in 1987; it's been waiting for the next one ever since. Show them whose grandchild you are!"],
+	"ch_cellar": ["A romos erdészház alatt van egy pince: ott kong a föld a lépted alatt. Az utolsó lapot oda vittem le. Ha azt is megtaláltad, már mindent tudsz. És nyissátok ki a boltot: bolt nélkül nincs falu, csak házak.", "There's a cellar under the ruined forester's house: that's where the ground sounds hollow under your feet. I took the last page down there. Once you've found that one, you'll know everything. And get the shop open again: without a shop it isn't a village, just houses."],
+	"ch_festival_t": ["Az utolsó kívánság", "The last wish"],
+	"ch_festival": ["Nem kérek mást, csak még egy fesztivált. Legyen színpad, legyen fény, és ne tartozzunk senkinek. Az Aranycsiga azon az éjszakán elő fog jönni, én tudom. Vidd vissza a színpadra! Csak egyszer lássák még.", "I ask for nothing else, just one more festival. Let there be a stage, let there be light, and let us owe nobody a thing. The Golden Snail will come out that night, I know it will. Take it back to the stage! Let them see it just once more."],
+	"ch_lights_t": ["Egy égő lámpa", "One burning lamp"],
+	"ch_lights": ["Csigaházán valamikor minden ablakban fény volt. Most este csak a kutya ugat. Egyetlen égő utcalámpa elég hozzá, hogy valaki hazataláljon: kezdjétek azzal. Ültessetek salátát is, azért jön a csiga. És fizessétek ki Végh urat, ne miattam fájjon a fejetek!", "There used to be a light in every window in Csigaháza. Now at night there's only the dog barking. A single street lamp is enough for somebody to find their way home: start with that. Plant some lettuce too, snails come for it. And pay Mr Végh, so you don't get a headache on my account!"],
+	"ch_clock_t": ["Megállt az óra", "The clock that stopped"],
+	"ch_clock": ["A toronyóra azon a nyáron állt meg, amikor abbamaradt a fesztivál. Senkinek nem volt szíve felhúzni. Húzzátok fel ti! És a ritka csigákat ne adjátok el mindjárt: tartsatok meg otthon párat, meghálálják.", "The church clock stopped the summer the festival ended. Nobody had the heart to wind it. You wind it! And don't sell every rare snail right away: keep a few at home, they'll thank you for it."],
+	"task_repair": ["Hozassátok rendbe a faluban: %s", "Get mended in the village: %s"],
+	"task_debt": ["Fizessetek ki %d részletet Végh úrnak", "Instalments paid to Mr Végh: %d"],
+	"task_debt_all": ["Fizessétek ki nagyapa egész tartozását", "Pay off all of grandad's debt"],
+	"task_pages": ["Keressetek meg %d kitépett lapot", "Torn pages found: %d"],
+	"task_fest": ["Tartsátok meg a Csigafesztivált", "Hold the Snail Festival"],
+	"pages_head": ["Kitépett lapok", "Torn pages"],
+	"pages_all": ["Mind az öt lap megvan. Most már tudjátok, miért maradt abba a fesztivál.", "You have all five pages. Now you know why the festival ended."],
+	"page_new": ["ÚJ", "NEW"],
+	"page_found_t": ["Megvan a napló egy lapja!", "A page of the notebook!"],
+	"page_found": ["%s találta meg  ·  %d / 5", "Found by %s  ·  %d / 5"],
+	"page_found_sub": ["Otthon, a naplóban ti is elolvashatjátok.", "You can read it at home, in the notebook."],
+	"use_page": ["[{interact}] A napló kitépett lapja", "[{interact}] A torn page of the notebook"],
+	"use_up": ["[{interact}] Felmászom", "[{interact}] Climb up"],
+	"use_down": ["[{interact}] Lemászom", "[{interact}] Climb down"],
+	"pages_sub": ["Nagyapa kitépte őket, és mindegyiket ott hagyta, ahol a dolog történt. A térképen kérdőjel jelzi, merre keressétek.", "Grandad tore them out and left each one where it happened. Question marks on the map show where to look."],
+	"page_shut": ["[{interact}] Elteszem", "[{interact}] Put it away"],
+	"lap_kut_t": ["1987. május 30.", "30 May 1987"],
+	"lap_kut": ["Hajnalban láttam meg, itt a kútnál. Azt hittem, valaki elejtette az aranygyűrűjét. Aztán a gyűrű megmozdult, és elindult a salátám felé.", "I saw it at dawn, right here by the well. I thought somebody had dropped a gold ring. Then the ring moved, and set off towards my lettuce."],
+	"lap_kut_h": ["A réten, a gémeskútnál", "In the meadow, by the sweep well"],
+	"lap_rom_t": ["1987. június 3.", "3 June 1987"],
+	"lap_rom": ["Már az egész falu tudja, de senki nem bántja. Esténként kijönnek ide a romhoz, leülnek a fűbe, és megvárják. Ilyen csöndben még sosem láttam a kocsmárost.", "The whole village knows by now, but nobody harms it. In the evenings they come out here to the ruin, sit down in the grass and wait for it. I've never seen the innkeeper so quiet."],
+	"lap_rom_h": ["A bükkösben, a romos erdészháznál", "In the beech wood, at the ruined house"],
+	"lap_les_t": ["1987. június 11.", "11 June 1987"],
+	"lap_les": ["Dezső vevőt talált rá a fővárosból. Több pénzt adnának érte, mint amennyit egész életemben láttam. Az előleget már ideadták, és én, szamár, megvettem belőle a színpadot.", "Dezső has found a buyer in the capital. They'd pay more for it than I've seen in all my life. They've given me the advance already, and like a fool I spent it on the stage."],
+	"lap_les_h": ["A mocsárban, a nád szélén álló leshelyen", "In the marsh, in the hide by the reeds"],
+	"lap_kilato_t": ["1987. június 13., éjjel", "13 June 1987, at night"],
+	"lap_kilato": ["Holnap viszik el. Nem bírtam ki: felhoztam ide, ahonnan az egész falut látni, és elengedtem. Reggel üres üveg áll majd a színpadon. Az előleget meg visszafizetem, akármeddig tart.", "They're taking it away tomorrow. I couldn't bear it: I brought it up here, where you can see the whole village, and let it go. In the morning there'll be an empty jar on the stage. And I'll pay back the advance, however long it takes."],
+	"lap_kilato_h": ["Fönt a szőlőhegyen, a kilátó tetején", "Up on the vineyard hill, at the top of the lookout"],
+	"lap_pince_t": ["Azóta", "Ever since"],
+	"lap_pince": ["Mindenkinek azt mondtam, az Aranycsiga csak egy kupa volt. Nem kupa. Él. Láttam azóta is, kétszer. A csiga mindig hazatalál, csak legyen hova. Ha egyszer újra áll a színpad, vidd vissza!", "I told everyone the Golden Snail was only a cup. It's no cup. It's alive. I've seen it twice since. A snail always finds its way home, as long as there's a home to go to. When the stage stands again one day, take it back!"],
+	"lap_pince_h": ["A pincében, a legmélyén", "In the cellar, at the very bottom"],
 	"host_left": ["A csapat vezetője kilépett.", "The team leader left."],
 	"full_lobby": ["A csapat tele van (4 fő).", "The team is full (4 players)."],
 	"joined_n": ["%s csatlakozott", "%s joined"],
@@ -805,7 +840,7 @@ const TXT := {
 	"sp_pond": ["Nagy mocsárcsiga", "Great pond snail"],
 	"sp_ram": ["Vörös tányércsiga", "Red ramshorn"],
 	"sp_glass": ["Pincei üvegcsiga", "Cellar glass snail"],
-	"sp_golden": ["Aranycsiga", "Golden snail"],
+	"sp_golden": ["Aranycsiga", "Golden Snail"],
 	"pk_albino": ["Amíg nálatok lakik: a fejlámpák negyedével messzebb világítanak.", "While it lives with you: your headlamps reach a quarter farther."],
 	"pk_lefty": ["Amíg nálatok lakik: kétszer olyan gyakran bukkantok ritka csigára.", "While it lives with you: you come across rare snails twice as often."],
 	"pk_pond": ["Amíg nálatok lakik: a sár feleannyira sem fog vissza.", "While it lives with you: mud slows you down only half as much."],
@@ -1439,6 +1474,8 @@ func reset_game() -> void:
 	kit = []
 	paprika = 0
 	story = {"ch": 0, "nights": 0, "goals": 0, "best": 0.0}
+	pages = []
+	fest = {"held": 0, "sold": 0, "last": ""}
 	save_game()
 	money_changed.emit(money)
 
@@ -1446,7 +1483,8 @@ func reset_game() -> void:
 func progress_state() -> Dictionary:
 	return {"money": money, "season": season, "night": night, "total_kg": total_kg, "season_kg": season_kg, "xp": xp, "lv": lv.duplicate(),
 		"maps": maps.duplicate(), "map": map, "garden": garden.duplicate(), "lettuce": lettuce,
-		"collection": collection.duplicate(true), "tanks": tanks, "aquarium": aquarium, "vehicle": vehicle, "village": village.duplicate(), "debt": debt.duplicate(), "kit": kit.duplicate(), "paprika": paprika, "story": story.duplicate()}
+		"collection": collection.duplicate(true), "tanks": tanks, "aquarium": aquarium, "vehicle": vehicle, "village": village.duplicate(), "debt": debt.duplicate(), "kit": kit.duplicate(), "paprika": paprika, "story": story.duplicate(),
+		"pages": pages.duplicate(), "fest": fest.duplicate()}
 
 func apply_progress(d: Dictionary) -> void:
 	money = int(d.get("money", money))
@@ -1503,11 +1541,17 @@ func _read_home(d: Dictionary) -> void:
 				village.append(e.id)
 	tanks = clampi(int(d.get("tanks", tanks)), 1, max_tanks())
 	aquarium = bool(d.get("aquarium", aquarium))
+	var pg = d.get("pages", null)
+	pages = Village.PAGES.filter(func(p): return pg.has(p)) if typeof(pg) == TYPE_ARRAY else []
+	fest = Village.read_fest(d.get("fest", null))
 	var sd = d.get("story", null)
 	if typeof(sd) == TYPE_DICTIONARY:
 		var old_ch := int(story.ch)
 		story = {"ch": clampi(int(sd.get("ch", 0)), 0, CHAPTERS.size()), "nights": maxi(0, int(sd.get("nights", 0))),
 			"goals": maxi(0, int(sd.get("goals", 0))), "best": maxf(0.0, float(sd.get("best", 0.0)))}
+		# a save from before there was a real festival to hold: the last page is still to do
+		if int(story.ch) >= CHAPTERS.size() and int(fest.held) == 0:
+			story.ch = CHAPTERS.size() - 1
 		# a client hears the host finish a page (one step: joining a team further on shows no pile of pages)
 		if int(story.ch) == old_ch + 1 and _story_live:
 			chapter_done.emit(old_ch)
@@ -1556,24 +1600,30 @@ func _max_level(id: String) -> int:
 	return 0
 
 # --- the story: grandad's notebook ---------------------------------------------------------------
-## Seven pages of the notebook that came with the caravan: a few lines from him, three things to
+## Seven pages of the notebook that came with the caravan: a few lines from him, two or three things to
 ## do, money from his tin when they're done. The team works through them together (the host keeps
-## count); the last page is the village snail festival and the golden snail he won in '87.
+## count). The way leads through the village: every page brings something in it back to life, and the
+## last one is his wish, one more Snail Festival with the golden snail on the stage.
 ## A task is [kind, target]: kg handed in all told, nights out, nightly goals met, the best night's
-## kg, upgrades bought, the team's level, rare snails kept, a garden piece, a place, the bus.
+## kg, upgrades bought, the team's level, rare snails kept, a garden piece, a place, the bus, a repair
+## in the village, instalments paid to the bailiff, torn pages found, the festival held.
 const CHAPTERS := [
 	{"id": "inherit", "reward": 1500, "goals": [["kg", 3.0], ["nights", 2], ["upgrades", 1]]},
-	{"id": "garden", "reward": 3000, "goals": [["garden", "bed"], ["kept", 1], ["kg", 15.0]]},
-	{"id": "forest", "reward": 5000, "goals": [["map", "erdo"], ["best", 4.0], ["level", 4]]},
-	{"id": "swamp", "reward": 8000, "goals": [["map", "mocsar"], ["goals", 5], ["kg", 60.0]]},
-	{"id": "cellar", "reward": 10000, "goals": [["map", "pince"], ["kept", 4], ["upgrades", 8]]},
-	{"id": "wheels", "reward": 15000, "goals": [["bus", 1], ["garden", "glass"], ["kg", 150.0]]},
-	{"id": "festival", "reward": 25000, "goals": [["best", 9.0], ["kept", 8], ["kg", 300.0]]},
+	{"id": "lights", "reward": 3000, "goals": [["repair", "lampak"], ["garden", "bed"], ["debt", 1]]},
+	{"id": "forest", "reward": 5000, "goals": [["pages", 1], ["map", "erdo"], ["best", 4.0]]},
+	{"id": "clock", "reward": 8000, "goals": [["repair", "ora"], ["kept", 2], ["goals", 5]]},
+	{"id": "swamp", "reward": 10000, "goals": [["map", "mocsar"], ["pages", 3], ["debt", 4]]},
+	{"id": "cellar", "reward": 15000, "goals": [["repair", "bolt"], ["map", "pince"], ["pages", 5]]},
+	{"id": "festival", "reward": 25000, "goals": [["repair", "szinpad"], ["debt", 7], ["fest", 1]]},
 ]
 var _story_live := false             # set once the game is running, so loading a save doesn't replay pages
 
 func story_done() -> bool:
 	return int(story.ch) >= CHAPTERS.size()
+
+## Has the notebook told us about the torn pages yet? From then on the maps ask for them.
+func pages_wanted() -> bool:
+	return (int(story.ch) >= 2 or not pages.is_empty()) and pages.size() < Village.PAGES.size()
 
 func bus_for_sale() -> bool:
 	return vehicle == 0 and int(story.ch) >= BUS_CHAPTER
@@ -1610,6 +1660,14 @@ func task_state(g: Array) -> Array:
 			return [1.0 if maps.has(String(g[1])) else 0.0, 1.0]
 		"bus":
 			return [float(vehicle), 1.0]
+		"repair":
+			return [1.0 if village.has(String(g[1])) else 0.0, 1.0]
+		"debt":
+			return [float(debt.paid), float(g[1])]
+		"pages":
+			return [float(pages.size()), float(g[1])]
+		"fest":
+			return [float(fest.held), float(g[1])]
 	return [0.0, 1.0]
 
 func task_done(g: Array) -> bool:
@@ -1625,8 +1683,12 @@ func task_text(g: Array) -> String:
 			return t("task_garden") % t("g_" + String(g[1]))
 		"map":
 			return t("task_map") % Maps.title(String(g[1]))
-		"bus":
-			return t("task_bus")
+		"bus", "fest":
+			return t("task_" + kind)
+		"repair":
+			return t("task_repair") % t("v_" + String(g[1]))
+		"debt":
+			return t("task_debt_all") if int(g[1]) >= Village.DEBT.size() else t("task_debt") % int(g[1])
 	return t("task_" + kind) % int(g[1])
 
 ## The host: finish every page whose tasks are all done, and pay out from grandad's tin.

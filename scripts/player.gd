@@ -21,6 +21,8 @@ var pitch := -0.1
 var crouching := false
 var sprinting := false
 var lamp_on := false
+var loft := ""                         # up on the lookout or in the high seat (World.lofts): which
+var hands_off := false                 # something else has the keys just now: a page held up to read
 var surface := "grass"
 var moving := 0.0                      # 0..1 how fast we walk compared to full speed
 var deep := 0.0                        # 0..1 how deep in mud we stand
@@ -138,12 +140,42 @@ func setup(w: World, f: SnailField) -> void:
 	_gfx()
 
 func spawn_at(p: Vector3, facing: float) -> void:
+	loft = ""
+	_loft_doors()
 	position = Vector3(p.x, world.floor_y(p.x, p.z), p.z)
 	yaw = facing
 	pitch = -0.1
 	rotation.y = yaw
 	velocity = Vector3.ZERO
 	_rise = 0.0
+
+## Up a ladder (World.lofts), or "" down again at its foot.
+func climb(id: String) -> void:
+	var l: Dictionary = world.lofts.get(id if id != "" else loft, {})
+	if l.is_empty():
+		return
+	velocity = Vector3.ZERO
+	_rise = 0.0
+	if id == "":
+		var f: Vector3 = l.foot
+		spawn_at(f, float(l.yaw))
+	else:
+		var at: Transform3D = l.at
+		loft = id
+		_loft_doors()
+		position = at * Vector3(0.0, 0.0, (l.half as Vector2).y)
+		yaw = float(l.yaw)
+		pitch = -0.05
+	reset_physics_interpolation()
+
+## Down there one can only go up, and up here only down.
+func _loft_doors() -> void:
+	for it: Dictionary in world.interactables:
+		var id := String(it.id)
+		if id.begins_with("up:"):
+			it["off"] = loft != ""
+		elif id.begins_with("down:"):
+			it["off"] = id.get_slice(":", 1) != loft
 
 func capacity() -> float:
 	return Gear.capacity()
@@ -264,7 +296,7 @@ func can_read() -> bool:
 	return world.has_paper and not inspecting() and slip_t < 0.0 and pending_pick == 0
 
 func _actions() -> void:
-	if slip_t >= 0.0:
+	if slip_t >= 0.0 or hands_off:
 		return
 	if Input.is_action_just_pressed("lamp"):
 		set_lamp(not lamp_on)
@@ -300,7 +332,10 @@ func _actions() -> void:
 				said.emit("empty_van", null)
 			return
 		if not candidate and not use_target.is_empty():
-			if not bool(use_target.get("off", false)):
+			var id := String(use_target.id)
+			if id.begins_with("up:") or id.begins_with("down:"):
+				said.emit("climb", id.get_slice(":", 1) if id.begins_with("up:") else "")
+			elif not bool(use_target.get("off", false)):
 				said.emit("use", use_target.id)
 			return
 		if candidate and bucket_lost:
@@ -356,7 +391,7 @@ func _physics_process(dt: float) -> void:
 	if enabled and slip_t < 0.0:
 		input = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	crouching = enabled and Input.is_action_pressed("crouch")
-	deep = world.deep_mud(position.x, position.z)
+	deep = world.deep_mud(position.x, position.z) if loft == "" else 0.0
 	# nobody runs through deep mud: every step sucks at the boots
 	sprinting = enabled and Input.is_action_pressed("sprint") and not crouching and input.y < -0.3 and deep < 0.4
 	var speed: float = Game.SPEED[Game.gear_lv("boots")] * float(Gear.container().speed)
@@ -368,7 +403,7 @@ func _physics_process(dt: float) -> void:
 		speed *= 0.42
 	if paper.wanted:
 		speed *= 0.8                       # with your nose in the map
-	surface = world.surface(position.x, position.z)
+	surface = world.surface(position.x, position.z) if loft == "" else "wood"
 	if deep > 0.02:
 		var hold := Game.mud_slow(true)
 		# the pull comes and goes with each step
@@ -378,7 +413,7 @@ func _physics_process(dt: float) -> void:
 		speed *= Game.mud_slow()
 	elif surface == "dirt":
 		speed *= lerpf(1.0, Game.mud_slow(), 0.2)
-	wade = world.water_depth(position.x, position.z) if world.floor_y(position.x, position.z) <= world.ground_y(position.x, position.z) + 0.01 else 0.0
+	wade = world.water_depth(position.x, position.z) if loft == "" and world.floor_y(position.x, position.z) <= world.ground_y(position.x, position.z) + 0.01 else 0.0
 	if wade > 0.03:
 		speed *= lerpf(0.85, 0.5, clampf(wade / 0.4, 0.0, 1.0))
 	var dir := Basis(Vector3.UP, yaw) * Vector3(input.x, 0, input.y)
@@ -400,7 +435,17 @@ func _physics_process(dt: float) -> void:
 	velocity.y = 0.0
 	var before := position
 	move_and_slide()
-	var gy := world.floor_y(position.x, position.z)
+	var gy := 0.0
+	if loft != "":
+		# a floor up a ladder: its rail keeps us on it
+		var l: Dictionary = world.lofts[loft]
+		var at: Transform3D = l.at
+		var q := at.affine_inverse() * position
+		var h: Vector2 = l.half
+		position = at * Vector3(clampf(q.x, -h.x, h.x), 0.0, clampf(q.z, -h.y, h.y))
+		gy = at.origin.y
+	else:
+		gy = world.floor_y(position.x, position.z)
 	position.y = gy - 0.07 * deep          # boots sink in
 	# a stair or the edge of the planks is taken by the legs: the eyes follow evenly
 	var up := position.y - before.y
@@ -443,7 +488,7 @@ func _steps(moved: float) -> void:
 		vol -= 9.0      # light as a feather
 	Game.play(snd, vol, pitch)
 	said.emit("step", [foot, surface, crouching])
-	if crouching or fx.has("feather"):
+	if crouching or fx.has("feather") or loft != "":
 		return
 	field.scare_near(position, (1.8 if sprinting else 0.7) * (Village.QUIET_K if Village.perk(Snail.Species.GLASS) else 1.0), 1.0)
 	for s in field.under_foot(foot, 0.2 if sprinting else 0.13):

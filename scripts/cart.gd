@@ -34,6 +34,7 @@ var _snd: AudioStreamPlayer3D
 var _probe: PhysicsShapeQueryParameters3D
 var _stuck := 0.0
 var _down := 0.0                       # 0..1: how far the grip has dropped to the ground
+var _left := Vector3.ZERO              # where the hand is that pulls, or where it let go
 
 func _exit_tree() -> void:
 	if is_instance_valid(puller) and puller.has_method("hold_cart"):
@@ -97,13 +98,17 @@ func _process(dt: float) -> void:
 	if puller == null or not is_instance_valid(puller) or world == null or dt <= 0.0:
 		return
 	var p := puller.global_position
-	if not _have or Vector2(_f.x - p.x, _f.z - p.z).length() > 4.0:
+	# whoever pulls it has climbed the lookout: it waits below, its bar on the ground
+	var aloft := _have and p.y > world.floor_y(p.x, p.z) + 1.2
+	if not aloft and (not _have or Vector2(_f.x - p.x, _f.z - p.z).length() > 4.0):
 		_place_behind()
 	var was_f := _f
 	var was_r := _r
-	held = not (puller.has_method("is_down") and bool(puller.call("is_down")))
+	held = not aloft and not (puller.has_method("is_down") and bool(puller.call("is_down")))
 	_down = move_toward(_down, 0.0 if held else 1.0, dt * (2.5 if held else 5.0))
-	var hand := _hand_point()
+	if not aloft:
+		_left = _hand_point()
+	var hand := _left
 	hand.y = lerpf(hand.y, world.ground_y(hand.x, hand.z) + 0.035, _down * _down)
 	var flat := Vector3(hand.x - _f.x, 0, hand.z - _f.z)
 	var rise := hand.y - _f.y - BOLT_Y

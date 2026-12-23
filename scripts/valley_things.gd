@@ -51,6 +51,7 @@ var _heron: Node3D
 var _heron_at := Vector3.ZERO
 var _fly := {}                           # the heron on its way: from, to, t
 var _tv: Array = []
+var _far: MultiMeshInstance3D            # the village's lights as they are seen from far away
 var _t := 0.0
 
 func _init(world: WorldValley) -> void:
@@ -74,6 +75,9 @@ func build() -> void:
 	_wood()
 	_hill()
 	_signs()
+	_pages()
+	_far = MultiMeshInstance3D.new()
+	add_child(_far)
 	refresh()
 	Game.base_changed.connect(refresh)
 
@@ -1001,6 +1005,7 @@ func _wood() -> void:
 		for sz: float in [-1.0, 1.0]:
 			post(xf, Vector3(sx * 0.9, 0, sz * 0.87), 0.1)
 	solid(xf, Vector3(0, 1.0, 1.35), Vector3(0.6, 2.4, 0.7))
+	_loft("magasles", xf, 2.745, Vector2(0.28, 0.30), 0.0, 2.05)
 	for q: Array in w.J.things.rakas:
 		xf = spot(q[0], q[1], q[2])
 		put("rakas", MEZO, xf, 110.0)
@@ -1041,11 +1046,53 @@ func _hill() -> void:
 		for sz: float in [-1.0, 1.0]:
 			post(xf, Vector3(sx * 1.42, 0, sz * 1.42), 0.16)
 	solid(xf, Vector3(0, 1.0, 1.95), Vector3(0.6, 2.4, 0.9))
+	_loft("kilato", xf, 5.204, Vector2(0.80, 0.80), 0.2, 2.85)
 
 ## The place at p in a house's frame, down on the ground there.
 func _level(xf: Transform3D, p: Vector3, turn: float) -> Transform3D:
 	var q := xf * p
 	return Transform3D(xf.basis * Basis(Vector3.UP, turn), at(q.x, q.z))
+
+## A floor up a ladder, `y` over the foot of xf, `half` how far you can go on it to either side; the ladder
+## leans against its +z side with its foot at z = foot.
+func _loft(id: String, xf: Transform3D, y: float, half: Vector2, x: float, foot: float) -> void:
+	w.lofts[id] = {"at": xf * Transform3D(Basis(), Vector3(0, y, 0)), "half": half, "foot": xf * Vector3(x, 0, foot), "yaw": xf.basis.get_euler().y}
+	w.interactables.append({"id": "up:" + id, "pos": xf * Vector3(x, 1.15, foot - 0.45), "r": 0.8, "prompt": "use_up"})
+	w.interactables.append({"id": "down:" + id, "pos": xf * Vector3(x, y + 0.45, half.y + 0.42), "r": 0.6, "prompt": "use_down"})
+
+## What grandad hid out here: four of the five torn pages (the last one is down in the cellar).
+func _pages() -> void:
+	var lp := LostPages.new(w)
+	w.pages = lp
+	add_child(lp)
+	# on the forked post of the sweep well
+	var c := w.place("kut")
+	var xf := spot(c.x, c.y, 0.35)
+	lp.add("kut", xf * Transform3D(Basis(Vector3.UP, 0.6), Vector3(-2.75, 1.05, 0.0)), 0.137)
+	lp.track("kut", _way(xf, [[1.7, 4.6], [0.4, 3.2], [-0.9, 2.5], [-1.5, 1.4], [-2.2, 0.75], [-2.62, 0.22]]))
+	# in the ruin, on the wall across from the door
+	c = w.place("rom")
+	xf = Transform3D(Basis(), Vector3(c.x, w.J.ruin_y, c.y))
+	lp.add("rom", xf * Transform3D(Basis(), Vector3(2.6, 1.05, -2.325)))
+	lp.track("rom", _way(xf, [[1.1, 5.4], [0.8, 3.8], [1.05, 2.4], [0.55, 1.2], [0.7, -0.3], [1.5, -1.5], [2.5, -2.2]]))
+	# in the hide in the marsh, beside the slit
+	var l: Array = w.J.things.leshely[0]
+	xf = spot(l[0], l[1], l[2], 0.22)
+	lp.add("les", xf * Transform3D(Basis(Vector3.UP, PI / 2), Vector3(-1.055, 1.02, 0.10)), 0.0, true)
+	lp.track("les", _way(xf, [[0.75, 0.85], [0.35, 0.35], [-0.35, 0.55], [-0.85, 0.35], [-1.0, 0.12]]), xf.origin.y)
+	# and up on the lookout
+	var t: Array = w.J.houses.kilato
+	xf = spot(t[0], t[2], t[3])
+	lp.add("kilato", xf * Transform3D(Basis(Vector3.UP, PI / 4), Vector3(-1.051, 6.27, -1.051)), 0.097)
+	lp.track("kilato", _way(xf, [[0.9, 0.85], [0.2, 0.35], [0.45, -0.35], [-0.3, -0.45], [-0.9, -0.95]]), (xf * Vector3(0, 5.204, 0)).y)
+
+## A line of places given in a building's own frame, on the map.
+static func _way(xf: Transform3D, pts: Array) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for q: Array in pts:
+		var p := xf * Vector3(q[0], 0, q[1])
+		out.append(Vector2(p.x, p.z))
+	return out
 
 # --- signs ---------------------------------------------------------------------------------------------------
 
@@ -1130,6 +1177,7 @@ func refresh() -> void:
 		var body: StaticBody3D = g.body
 		body.process_mode = Node.PROCESS_MODE_DISABLED if open else Node.PROCESS_MODE_INHERIT
 	_show_stage()
+	_far_lights()
 	_live.clear()
 	if not Maps.unlocked("mocsar"):
 		for line: Array in w.J.fences.villany:
@@ -1139,6 +1187,43 @@ func refresh() -> void:
 			var g: Array = w.J.gates[id]
 			_live.append([Vector2(g[0], g[1]), Vector2(g[2], g[3])])
 	_set_clock()
+
+## From the lookout one sees by the lights how much of the village is alive again: lamp by lamp, window by window.
+func _far_lights() -> void:
+	var at_: Array = []                   # [where, colour, size]
+	for q: Array in _lamps:
+		if (q[1] as Light3D).visible:
+			at_.append([(q[1] as Light3D).position, LAMP, 1.0])
+	for id: String in _homes:
+		for l: Light3D in _homes[id][1]:
+			if l.visible:
+				at_.append([l.position + Vector3(0, 0.25, 0), ROOM, 0.72])
+	if _has("szinpad"):
+		for x: float in [-2.4, -1.2, 0.0, 1.2, 2.4]:
+			at_.append([stage * Vector3(x, 2.9, 1.5), [Color(1.0, 0.55, 0.35), Color(1.0, 0.85, 0.45), Color(0.55, 0.95, 0.6)][int(x * 5.0 + 12.0) % 3], 0.6])
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.use_custom_data = true
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE
+	q.material = _far_mat()
+	mm.mesh = q
+	mm.instance_count = at_.size()
+	for i in at_.size():
+		mm.set_instance_transform(i, Transform3D(Basis(), at_[i][0]))
+		mm.set_instance_color(i, at_[i][1])
+		mm.set_instance_custom_data(i, Color(at_[i][2], _hash(i * 3.7), 0, 0))
+	_far.multimesh = mm
+	_far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_far.extra_cull_margin = 8.0
+
+static var _far_m: ShaderMaterial
+static func _far_mat() -> ShaderMaterial:
+	if _far_m == null:
+		_far_m = ShaderMaterial.new()
+		_far_m.shader = preload("res://shaders/tavfeny.gdshader")
+	return _far_m
 
 ## Is there a live wire within reach of p?
 func shock_at(p: Vector3) -> Vector3:

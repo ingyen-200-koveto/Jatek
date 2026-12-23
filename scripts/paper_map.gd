@@ -23,7 +23,7 @@ const ELBOW := Vector3(0.33, -0.56, 0.02)
 const GRIP_V := 0.74                   # how far down the edges the hands are
 ## The names in the ribbons: middle and width, millimetres on the drawing.
 const NAMES := {"szel": [Vector2(334, 806), 245.0], "erdo": [Vector2(416, 420), 245.0], "mocsar": [Vector2(1372, 706), 245.0], "bazis": [Vector2(880, 872), 215.0]}
-enum { ME = 1, FRIEND, VAN, BUCKET, GOAL }
+enum { ME = 1, FRIEND, VAN, BUCKET, GOAL, ASK }
 
 var player: Player
 var used := false                 # has been taken out at all (nobody needs telling about it then)

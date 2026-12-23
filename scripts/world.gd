@@ -51,6 +51,8 @@ var lineup_pos: Array = []         # where the team stands while the menu camera
 var cam_views := {}                # menu camera: name -> [from, at], heights above the ground
 var rare: Array = []               # rare snails that live here: [species, chance for each new snail]
 var interactables: Array = []      # things to use with E: {"id", "pos", "r", "prompt"}
+var pages: LostPages               # the torn pages of the notebook hidden here
+var lofts := {}                    # places up a ladder: id -> {"at": floor (Transform3D), "half": how far you can go on it, "foot": where the ladder stands, "yaw"}
 var damp_min := 0.0                # how damp it is even without rain (the cellar)
 var amb := {"rain": 1.0, "frogs": 1.0, "crickets": 1.0}   # how loud each night sound is here
 var water_mats: Array = []         # open water materials: their mirror colour follows the light

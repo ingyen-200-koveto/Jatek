@@ -85,6 +85,7 @@ var _roamers := {}                      # lobby: peer -> when we last heard wher
 var _cam_at := Vector3.ZERO
 var _switching := ""                    # the place being built right now
 var _starting := false                  # host: a night is being set up
+var _climbing := false                  # on a ladder just now
 var _base_cache: World                  # the base, kept while the team is out
 var found: Array = []                   # host: rare snails found tonight [species, mm, seed, finder]
 var _rain_boost := Vector2(-1.0, 0.0)   # Esőhívás: night time it began, how long it pours
@@ -552,7 +553,9 @@ func _resume() -> void:
 
 func _unhandled_input(e: InputEvent) -> void:
 	if e.is_action_pressed("pause"):
-		if mode == Mode.LOBBY and _roam:
+		if ui.page_busy():
+			ui.close_page()
+		elif mode == Mode.LOBBY and _roam:
 			_stop_roam("")
 		elif mode == Mode.PLAY and ui.screen == "play" and player.paper.wanted:
 			player.paper.open(false)
@@ -979,6 +982,7 @@ func _process(dt: float) -> void:
 		ui.banner("trophy", Game.t("goal_banner"), Game.goal_text(night.goal))
 		Game.play("goal", -2.0)
 	ui.cam = player.camera
+	player.hands_off = ui.page_busy()
 	if world.outdoors:
 		ui.set_pockets(Game.lettuce if Game.lettuce + Game.lettuce_per_night() > 0 else -1, aid.cans if Game.garden.has("barrel") else -1)
 	else:
@@ -999,6 +1003,10 @@ func _scribble() -> void:
 		var rp := remotes[id] as RemotePlayer
 		if rp.visible and Net.players.has(id):
 			out.append([rp.position.x, rp.position.z, 0.0, PaperMap.FRIEND, Color.html(String(Net.players[id].look.get("top_color", "f2c230"))), Net.player_name(id)])
+	for id: String in Village.PAGES:
+		if Game.pages_wanted() and world.pages and world.pages.waiting(id) != Vector3.INF:
+			var p := world.pages.waiting(id)
+			out.append([p.x, p.z, 0.0, PaperMap.ASK, Color(0.70, 0.06, 0.05), ""])
 	out.append([player.position.x, player.position.z, -player.yaw, PaperMap.ME, Color(0.42, 0.06, 0.62), ""])
 	player.paper.scribble(out)
 
@@ -1660,19 +1668,66 @@ func _host_use(id: String, from: int) -> void:
 		Game.apply_buy("find:pince")
 		Net.to_all("used", [id, from])
 		Net.to_all("progress", Game.progress_state())
+	elif id.begins_with("page:"):
+		var p := id.get_slice(":", 1)
+		if not Village.PAGES.has(p) or Game.pages.has(p):
+			return
+		Game.pages.append(p)
+		Net.to_all("used", [id, from])
+		Game.check_story()
+		Game.save_game()
+		Game.base_changed.emit()
+		Net.to_all("progress", Game.progress_state())
 	elif id.begins_with("sh:") and mode == Mode.PLAY and shrooms.can_eat(id):
 		shrooms.schedule_regrow(t)
 		_tal(from, "shroom")
 		Net.to_all("used", [id, from])
 
+## What one can also find on a walk between two nights.
+static func _by_day(id: String) -> bool:
+	return id == "hatch" or id.begins_with("page:")
+
 func _used(id: String, from: int) -> void:
 	if id.begins_with("sh:"):
 		_ate(id, from)
+		return
+	if id.begins_with("page:"):
+		_page_found(id.get_slice(":", 1), from)
 		return
 	world.use(id)
 	if id == "hatch":
 		ui.banner("lamp", Game.t("found_cellar_t"), Game.t("found_cellar_sub") % Net.player_name(from))
 		Game.play("chime", -2.0, 0.8)
+
+## A torn page of the notebook: whoever found it reads it there and then, the others hear of it.
+func _page_found(p: String, from: int) -> void:
+	if not Game.pages.has(p):
+		Game.pages.append(p)
+	if world.pages:
+		world.pages.refresh()
+	Game.play("chime", -4.0, 1.15)
+	if from == Net.me():
+		player.paper.open(false)
+		ui.open_page(p, true)
+	else:
+		ui.notify("map", Game.t("page_found_t"), Game.t("page_found") % [Net.player_name(from), Game.pages.size()])
+	print("[page] ", p, " by ", from, " ", Game.pages)
+
+## Up the ladder of the lookout or the high seat ("": down again), in the dark between two breaths.
+func _climb(id: String) -> void:
+	if _climbing:
+		return
+	_climbing = true
+	player.enabled = false
+	ui.fade_to(1.0, 0.22)
+	for i in 4:
+		Game.play("step_wood%d" % (randi() % 4 + 1), -7.0, randf_range(0.9, 1.15))
+		await get_tree().create_timer(0.17).timeout
+	player.climb(id)
+	await get_tree().create_timer(0.12).timeout
+	ui.fade_to(0.0, 0.35)
+	_climbing = false
+	player.enabled = (mode == Mode.PLAY and running and ui.screen == "play") or _roam
 
 ## Somebody ate a mushroom (every machine runs this when the host says so).
 func _ate(id: String, from: int) -> void:
@@ -1714,8 +1769,10 @@ func _on_player(kind: String, data: Variant) -> void:
 			_show_hint("hint_crouch", 7.0)
 		"sell":
 			Net.to_host("sell")
+		"climb":
+			_climb(String(data))
 		"use":
-			if mode == Mode.LOBBY and _roam:
+			if mode == Mode.LOBBY and _roam and not _by_day(String(data)):
 				_stop_roam(_use_tab(String(data)))
 			else:
 				Net.to_host("use", data)
@@ -1913,7 +1970,7 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 				Game.play("kurt", -3.0)
 				ui.notify("danger", Game.t("n_near_t"), Game.t("n_near"))
 		"use":
-			if host and mode == Mode.PLAY and typeof(data) == TYPE_STRING:
+			if host and typeof(data) == TYPE_STRING and (mode == Mode.PLAY or (mode == Mode.LOBBY and _by_day(data))):
 				_host_use(String(data), from)
 		"used":
 			if typeof(data) == TYPE_ARRAY:
@@ -2453,6 +2510,8 @@ func _test_belongings() -> void:
 		var l := String(_args.lv).split(",")
 		for i in mini(l.size(), Game.UPGRADES.size()):
 			Game.lv[Game.UPGRADES[i].id] = int(l[i])
+	if _args.has("pages"):
+		Game.pages = list.call("pages", Village.PAGES)
 	if _args.has("paid"):
 		Game.debt.paid = int(_args.paid)
 	if _args.has("due") or _args.has("seized"):
