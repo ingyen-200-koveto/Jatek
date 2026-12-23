@@ -602,6 +602,8 @@ func _tanks() -> void:
 	var land: Array = []
 	var water: Array = []
 	for e in Game.collection:
+		if int(e[0]) == Snail.Species.GOLDEN:
+			continue                   # (see Keepsakes)
 		if Snail.lives_in_water(int(e[0])):
 			water.append(e)
 		else:
@@ -618,44 +620,14 @@ func _tanks() -> void:
 		var n := mini(water.size(), Game.slots(true))
 		for k in n:
 			_put_snail(root, water[k], ca + Vector3(0, 0.0535, 0), Vector2(0.35, 0.13), k, maxi(4, n))
-	# the Golden Snail and grandad's photo, once the notebook is finished
-	if Game.story_done():
+	# grandad's jar and photograph and what came after them, once the last page is written
+	if Game.story_done() or int(Game.fest.held) > 0:
 		if bus:
-			_cup(root, Vector3(0.62, BUS_FLOOR + 0.74, -BUS_HW + 0.24))
+			var lean := Basis(Vector3.RIGHT, -0.14)
+			var sill := Vector3(0.62, BUS_FLOOR + 0.74, -BUS_HW + 0.24)
+			Keepsakes.put(root, sill, Transform3D(lean, sill + Vector3(-0.30, 0.118, -0.10)), Transform3D(lean, sill + Vector3(-0.56, 0.094, -0.10)))
 		else:
-			_trophy(root, VanModel.TROPHY)
-			root.add_child(Gear.part("foto87", VanModel.PHOTO, Gear.ROOM))
-
-## The Golden Snail of '87, with a little light of its own.
-func _trophy(parent: Node3D, at: Vector3) -> void:
-	parent.add_child(Gear.part("kupa", at, Gear.ROOM))
-	var shine := OmniLight3D.new()
-	shine.position = at + Vector3(0.1, 0.3, 0.2)
-	shine.light_color = Color(1.0, 0.85, 0.55)
-	shine.light_energy = 0.25
-	shine.omni_range = 0.8
-	parent.add_child(shine)
-
-## The Golden Snail: a gilt snail on a little wooden plinth with a brass plate.
-func _cup(parent: Node3D, at: Vector3) -> void:
-	var gold := MeshLib.std(Color(1.0, 0.76, 0.3), 0.22, 1.0)
-	parent.add_child(MeshLib.box(Vector3(0.14, 0.05, 0.1), MeshLib.tex_in("wood_fine", Color(0.35, 0.22, 0.12), 3.0), at + Vector3(0, 0.025, 0)))
-	parent.add_child(MeshLib.box(Vector3(0.08, 0.025, 0.004), MeshLib.std(Color(0.85, 0.68, 0.35), 0.3, 0.9), at + Vector3(0, 0.025, 0.052)))
-	parent.add_child(MeshLib.cyl(0.02, 0.03, 0.06, gold, at + Vector3(0, 0.08, 0), Vector3.ZERO, 12))
-	var body := MeshLib.sphere(0.05, gold, at + Vector3(0.01, 0.13, 0), 12)
-	body.scale = Vector3(1.6, 0.45, 0.7)
-	parent.add_child(body)
-	var shell := MeshLib.sphere(0.045, gold, at + Vector3(-0.012, 0.175, 0), 14)
-	shell.scale = Vector3(1.0, 1.0, 0.7)
-	parent.add_child(shell)
-	for e: float in [-1.0, 1.0]:
-		parent.add_child(MeshLib.cyl(0.004, 0.004, 0.04, gold, at + Vector3(0.075, 0.16, e * 0.012), Vector3(0, 0, -0.4), 6))
-	var shine := OmniLight3D.new()
-	shine.position = at + Vector3(0.1, 0.3, 0.15)
-	shine.light_color = Color(1.0, 0.85, 0.55)
-	shine.light_energy = 0.25
-	shine.omni_range = 0.8
-	parent.add_child(shine)
+			Keepsakes.put(root, VanModel.JAR, Transform3D(Basis(), VanModel.PHOTO), Transform3D(Basis(Vector3.BACK, -0.02), VanModel.PHOTO_NEW))
 
 func _put_snail(parent: Node3D, e: Array, c: Vector3, half: Vector2, k: int, n := 4) -> void:
 	var sp := int(e[0])

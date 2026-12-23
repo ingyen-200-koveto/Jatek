@@ -25,6 +25,12 @@ var can_t := -1.0                      # how long they have had it out (below 0:
 var gone := false                      # the container is not with them: a deer has it
 var counter: Array = []                # somebody behind a counter: where the two hands lie on it (in the rig's space)
 var _cnt := [1.0, 1.0]
+var sit := false                       # on a bench: the thighs level, the feet dangling (the rig is moved up to it)
+var clap := 0.0                        # seconds of applause left
+var clap_pace := 3.6                   # claps a second, and where in the clap they are
+var _clap_k := 0.0
+var _clap_t := 0.0
+var _legs := [[-1, -1], [-1, -1]]
 
 var cont: Node3D                       # the container in the left hand (or null)
 var cont_scale := 0.7
@@ -63,6 +69,9 @@ func setup(r: Node3D) -> void:
 		rig.add_child(h)
 		hands[i] = h
 	_spine = sk.find_bone("spine")
+	for i in 2:
+		_legs[i][0] = sk.find_bone(["thigh.L", "thigh.R"][i])
+		_legs[i][1] = sk.find_bone(["shin.L", "shin.R"][i])
 	var u := sk.get_bone_global_rest(_b[0][0]).origin
 	var f := sk.get_bone_global_rest(_b[0][1]).origin
 	var w := sk.get_bone_global_rest(_b[0][2]).origin
@@ -90,6 +99,10 @@ func _process_modification_with_delta(dt: float) -> void:
 	var gx := sk.global_transform.orthonormalized()
 	var rb := rig.global_basis.orthonormalized()
 	_lean(sk, dt)
+	if sit:
+		_sit(sk)
+	clap = maxf(0.0, clap - dt)
+	_clap_k = move_toward(_clap_k, 1.0 if clap > 0.0 and action != "wave" else 0.0, dt * 3.5)
 	_hold[0] = move_toward(_hold[0], 1.0 if (cont and cont.visible) or pull else 0.0, dt * 4.0)
 	_hold[1] = move_toward(_hold[1], 1.0 if tool and action != "wave" else 0.0, dt * 4.0)
 	_show_k = move_toward(_show_k, 1.0 if showing else 0.0, dt * 5.0)
@@ -101,6 +114,9 @@ func _process_modification_with_delta(dt: float) -> void:
 				n.visible = _read_k <= 0.4 and not (n == cont and gone)
 	if counter.size() == 2:
 		_at_counter(sk, gx, rb, dt)
+		return
+	if _clap_k > 0.0 and cont == null and tool == null:
+		_applaud(sk, gx, rb, dt)
 		return
 	if sheet:
 		sheet.visible = _read_k > 0.4
@@ -125,6 +141,23 @@ func _lean(sk: Skeleton3D, _dt: float) -> void:
 		q = sk.get_bone_rest(_spine).basis.get_rotation_quaternion().slerp(q, 0.45)
 	var side: float = (0.03 + 0.05 * cont_full) * float(_hold[0]) if cont and not pull else 0.0
 	sk.set_bone_pose_rotation(_spine, q * Quaternion(Vector3.BACK, side))
+
+## The thighs level, the shins hanging, swinging a little: these legs do not reach the ground from a bench.
+func _sit(sk: Skeleton3D) -> void:
+	for i in 2:
+		var o := float(OUT[i])
+		var th: int = _legs[i][0]
+		var sh: int = _legs[i][1]
+		if th < 0 or sh < 0:
+			return
+		var rt := sk.get_bone_global_rest(th)
+		var rs := sk.get_bone_global_rest(sh)
+		var at := sk.get_bone_global_pose(th).origin
+		var turn := Basis(Vector3.UP, -o * 0.16) * Basis(Vector3.RIGHT, 1.38)
+		sk.set_bone_global_pose(th, Transform3D(turn * rt.basis, at))
+		var knee := at + turn * (rs.origin - rt.origin)
+		var swing := 0.10 * sin(Time.get_ticks_msec() * 0.0011 * (1.0 + 0.2 * i) + float(get_instance_id() % 97) + i * 1.9)
+		sk.set_bone_global_pose(sh, Transform3D(Basis(Vector3.UP, -o * 0.10) * Basis(Vector3.RIGHT, 0.10 + swing) * rs.basis, knee))
 
 # --- arms ----------------------------------------------------------------------------------------
 
@@ -264,6 +297,19 @@ func _at_counter(sk: Skeleton3D, gx: Transform3D, rb: Basis, dt: float) -> void:
 		(hands[i] as FpHand).pose("rest")
 		var t := _facing(rb * Vector3(-o * 0.42, -0.10, -1.0), rb * Vector3(o * 0.30, 1.0, -0.05), rig.global_transform * (counter[i] as Vector3))
 		_place(sk, gx, i, t, _cnt[i], rb * Vector3(o * 1.0, -0.35, 0.55))
+
+## Clapping in front of the chest: the right hand comes down on the left one.
+func _applaud(sk: Skeleton3D, gx: Transform3D, rb: Basis, dt: float) -> void:
+	_clap_t += dt * clap_pace
+	var u := fposmod(_clap_t, 1.0)
+	var open := pow(absf(sin(PI * u)), 0.8)           # 0 when they meet
+	var mid := (_shoulder(sk, gx, 0) + _shoulder(sk, gx, 1)) * 0.5 + rb * Vector3(0, -0.055 + 0.012 * sin(_clap_t * 0.7), -0.235)
+	for i in 2:
+		var o := float(OUT[i])
+		(hands[i] as FpHand).pose("reach")
+		var gap := 0.016 + 0.075 * open
+		var t := _facing(rb * Vector3(-o * 0.20, 0.72, -0.66), rb * Vector3(o, 0.10 * o, 0.0), mid + rb * Vector3(o * gap, -0.03 + 0.018 * open * o, 0.02))
+		_place(sk, gx, i, t, _clap_k, rb * Vector3(o * 0.9, -1.0, 0.35))
 
 # --- both hands: the map ---------------------------------------------------------------------------
 

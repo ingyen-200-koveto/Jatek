@@ -352,6 +352,16 @@ func say(text: String) -> void:
 		_speech = Speech.on(npc, "f", 0.92)
 	_speech.say(text)
 
+func said() -> String:
+	return _speech.text if _speech else ""
+
+## Only his voice, without the words over his head (they are written somewhere else).
+func bare(on: bool) -> void:
+	if npc and _speech == null and on:
+		_speech = Speech.on(npc, "f", 0.92)
+	if _speech:
+		_speech.bare_voice = on
+
 ## Tonight's price, chalked on the board.
 func set_price(price: int) -> void:
 	if _price_lbl:

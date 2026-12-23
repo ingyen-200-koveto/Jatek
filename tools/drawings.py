@@ -338,8 +338,8 @@ def foto():
 
 
 def foto87():
-    a = photo("cup.png", (0.10, 0.0, 0.90, 1.0), (480, 640), 47)
-    return a
+    # grandad on the stage with the golden snail (900 x 1200)
+    return photo("foto87.png", (0.02, 0.01, 0.98, 0.97), (480, 640), 47)
 
 
 # ------------------------------------------------------------------ the calendar

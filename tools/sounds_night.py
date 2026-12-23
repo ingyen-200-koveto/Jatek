@@ -159,4 +159,85 @@ with wave.open(tmp, "wb") as w:
     w.writeframes((x * 32767).astype("<i2").tobytes())
 subprocess.run(["oggenc", "-Q", "-q", "4", "-o", os.path.join(out, "arany_loop.ogg"), tmp], check=True)
 os.remove(tmp)
+
+
+def ogg(name, x, peak=0.8, q="4"):
+    x = x / np.max(np.abs(x)) * peak
+    tmp = os.path.join(out, name + ".wav")
+    with wave.open(tmp, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(SR)
+        w.writeframes((x * 32767).astype("<i2").tobytes())
+    subprocess.run(["oggenc", "-Q", "-q", q, "-o", os.path.join(out, name + ".ogg"), tmp], check=True)
+    os.remove(tmp)
+
+
+# --- the same box when nobody winds it any more: slower and slower, and the last note never comes
+n = int(SR * 15.5)
+x = np.zeros(n)
+at = 0.2
+for i, (name, d) in enumerate(TUNE[:17]):
+    k = i / 16
+    beat = 60 / (84 * (1 - 0.62 * k ** 1.5))
+    if i == 16 or at > 12.6:
+        break
+    put(x, tine(hz(name, 12) * (1 - 0.006 * k), 1.0 - 0.45 * k), at)
+    if d >= 1.5:
+        put(x, tine(hz(name), 0.35), at + 0.01)
+    at += d * beat
+ogg("arany_vege", x, 0.7)
+
+# --- applause: about twenty people, each clapping in a time of their own; goes round
+n = int(SR * 5.0)
+x = np.zeros(n)
+for who in range(22):
+    rate = rng.uniform(3.1, 4.6)
+    tone = rng.uniform(700, 1700)
+    far = rng.uniform(0.25, 1.0)
+    m = int(SR * 0.06)
+    clap = band(m, tone * 0.7, tone * 2.6) * np.exp(-np.arange(m) / SR / rng.uniform(0.006, 0.014))
+    beats = int(round(5.0 * rate))
+    ph = rng.uniform(0, 1)
+    for i in range(beats):
+        t0 = ((i + ph) / beats * 5.0 + rng.normal(0, 0.012)) % 5.0
+        idx = np.arange(int(t0 * SR), int(t0 * SR) + m) % n
+        np.add.at(x, idx, clap * far * rng.uniform(0.7, 1.0))
+room = band(int(SR * 0.35), 300, 3500) * np.exp(-np.arange(int(SR * 0.35)) / SR / 0.07)
+x = np.fft.irfft(np.fft.rfft(x) * (1 + 0.10 * np.fft.rfft(room, n)), n)
+ogg("taps_loop", x, 0.75)
+
+# --- fireworks: a rocket going up, and three ways of bursting
+n = int(SR * 1.25)
+t = np.arange(n) / SR
+f = 900 + 1500 * (t / 1.25) ** 0.7 + 30 * np.sin(2 * np.pi * 17 * t)
+x = np.sin(2 * np.pi * np.cumsum(f) / SR) * 0.35 + band(n, 1200, 7000) * 0.6
+save("petarda_fel.wav", x * np.interp(t, [0, 0.04, 0.8, 1.25], [0, 1.0, 0.5, 0.0]), 0.4)
+for k in range(3):
+    n = int(SR * 2.6)
+    t = np.arange(n) / SR
+    f = 34 + 70 * np.exp(-t / 0.045)
+    x = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t / 0.22) * 1.2
+    x += band(n, 60, 900, -0.3) * np.exp(-t / 0.16) * 1.3 + band(n, 400, 5000) * np.exp(-t / 0.03) * 0.7
+    # the hills throw it back
+    for d, g in [(0.31, 0.22), (0.52, 0.15), (0.86, 0.10)]:
+        j = int(d * SR)
+        x[j:] += band(n - j, 60, 500) * np.exp(-t[: n - j] / 0.2) * g
+    if k > 0:
+        for _ in range([0, 90, 190][k]):
+            m = int(SR * rng.uniform(0.002, 0.008))
+            y = band(max(m, 64), 2200, 9000) * np.hanning(max(m, 64))
+            put(x, y, 0.32 + rng.gamma(2.2, 0.26), rng.uniform(0.08, 0.32))
+    save(f"petarda{k + 1}.wav", x, 0.85)
+
+# --- a photograph being taken: the shutter, and the film wound on
+n = int(SR * 0.75)
+t = np.arange(n) / SR
+x = np.zeros(n)
+for at, g in [(0.0, 1.0), (0.055, 0.7)]:
+    m = int(SR * 0.03)
+    put(x, band(m, 1500, 8000) * np.exp(-np.arange(m) / SR / 0.004) + 0.5 * ring(430, 0.008, m), at, g)
+w0 = int(0.18 * SR)
+x[w0:] += (band(n - w0, 900, 5000) * (0.5 + 0.5 * np.sign(np.sin(2 * np.pi * 62 * t[: n - w0])))) * np.interp(t[: n - w0], [0, 0.05, 0.4, 0.5], [0, 0.35, 0.28, 0])
+save("fenykep.wav", x, 0.6)
 print("ok")

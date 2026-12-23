@@ -21,8 +21,32 @@ const WHO := {
 	"boltos": {"voice": "n", "pitch": 1.10, "glove": "", "look": {"hat": "nincs", "top": "otthonka", "bottom": "rovid", "feet": "szandal", "hair": "konty",
 		"acc": "szemuveg", "eyes": "nyugodt", "nose": "krumpli", "mouth": "mosoly", "brows": "vekony", "fh": "nincs",
 		"skin": "f2d0b4", "hair_color": "6b4424", "top_color": "7a2f57", "bottom_color": "2f3f2a", "feet_color": "d8d2c2"}},
+	# who comes to the festival: the beekeeper, his wife, the schoolteacher, the tractor driver, the girl
+	# who came home from the city, the miller and the bell-ringer
+	"nep1": {"voice": "f", "pitch": 0.90, "glove": "", "look": {"hat": "kalap", "top": "ing", "bottom": "kertesz", "feet": "gumicsizma", "hair": "kopasz",
+		"acc": "nincs", "eyes": "nyugodt", "nose": "krumpli", "mouth": "mosoly", "brows": "vastag", "fh": "szakall",
+		"skin": "e8b894", "hair_color": "e6e2d8", "hat_color": "b08a5a", "top_color": "d8d2c2", "bottom_color": "4d7a32", "feet_color": "2f3f2a"}},
+	"nep2": {"voice": "n", "pitch": 0.88, "glove": "", "look": {"hat": "nincs", "top": "otthonka", "bottom": "rovid", "feet": "szandal", "hair": "konty",
+		"acc": "nincs", "eyes": "almos", "nose": "gomb", "mouth": "mosoly", "brows": "vekony", "fh": "nincs",
+		"skin": "f0c9a8", "hair_color": "e6e2d8", "top_color": "2f8f8a", "bottom_color": "2f3f2a", "feet_color": "6b4b2e"}},
+	"nep3": {"voice": "n", "pitch": 1.02, "glove": "", "look": {"hat": "nincs", "top": "melleny", "bottom": "farmer", "feet": "cipo", "hair": "copf",
+		"acc": "szemuveg", "eyes": "eber", "nose": "hosszu", "mouth": "vigyor", "brows": "vekony", "fh": "nincs",
+		"skin": "d49a73", "hair_color": "3b2618", "top_color": "8e2f4f", "bottom_color": "3a4a66", "feet_color": "6b4b2e"}},
+	"nep4": {"voice": "f", "pitch": 1.02, "glove": "", "look": {"hat": "baseball", "top": "kopeny", "bottom": "farmer", "feet": "cipo", "hair": "gondor",
+		"acc": "nincs", "eyes": "nyugodt", "nose": "krumpli", "mouth": "vigyor", "brows": "vastag", "fh": "kecske",
+		"skin": "f2d0b4", "hair_color": "b9442a", "hat_color": "4d7a32", "top_color": "8a3a20", "bottom_color": "3a3f4a", "feet_color": "2b2b30"}},
+	"nep5": {"voice": "n", "pitch": 1.20, "glove": "", "look": {"hat": "sapka", "top": "pulcsi", "bottom": "farmer", "feet": "cipo", "hair": "copf",
+		"acc": "sal", "eyes": "eber", "nose": "gomb", "mouth": "mosoly", "brows": "vastag", "fh": "nincs",
+		"skin": "b97a52", "hair_color": "1d1612", "hat_color": "f2c230", "top_color": "e2672b", "bottom_color": "2b2b30", "feet_color": "d8d2c2"}},
+	"nep6": {"voice": "f", "pitch": 0.80, "glove": "", "look": {"hat": "svajci", "top": "triko", "bottom": "kertesz", "feet": "cipo", "hair": "kopasz",
+		"acc": "nincs", "eyes": "almos", "nose": "krumpli", "mouth": "mosoly", "brows": "vastag", "fh": "bajusz",
+		"skin": "f0c9a8", "hair_color": "6b4424", "hat_color": "d8d2c2", "top_color": "c53a2f", "bottom_color": "b08a5a", "feet_color": "6b4b2e"}},
+	"nep7": {"voice": "f", "pitch": 1.10, "glove": "", "look": {"hat": "nincs", "top": "felolto", "bottom": "farmer", "feet": "felcipo", "hair": "oldalt",
+		"acc": "nincs", "eyes": "eber", "nose": "hosszu", "mouth": "vigyor", "brows": "vastag", "fh": "nincs",
+		"skin": "8d5a3b", "hair_color": "1d1612", "top_color": "6a4a2c", "bottom_color": "33302c"}},
 }
 const PACE := 1.05                   # metres a second
+const SEAT := -0.292                 # how far the feet are above the bench's top when somebody sits on it
 
 var who := ""
 var rig: CharRig
@@ -66,6 +90,17 @@ func _ready() -> void:
 func say(words: String) -> void:
 	if speech:
 		speech.say(words)
+
+## Sits on a bench here (at: the middle of its top), looking that way.
+func seat(at: Vector3, yaw: float) -> void:
+	stand(at + Vector3(0, SEAT, 0) + Basis(Vector3.UP, yaw) * Vector3(0, 0, -0.07), yaw)
+	rig.arms.sit = true
+	minds = false
+
+## Claps for so many seconds.
+func clap(secs: float) -> void:
+	rig.arms.clap = secs
+	rig.arms.clap_pace = 3.1 + float(hash(who) % 100) * 0.013
 
 ## Stands here, looking that way.
 func stand(at: Vector3, yaw: float) -> void:

@@ -11,8 +11,9 @@ const THIN := ["haz_ablak", "teto_ablak", "izzok", "felirat", "parazs", "korte",
 const HINGE := Vector3(2.22, 0, 1.08)
 const VANE := Vector3(1.55, 3.071, 0)
 const BULBS := [Vector3(-1.379, 2.119, -0.60), Vector3(0.722, 2.217, 0.02)]
-const TROPHY := Vector3(-0.66, 2.137, -0.90)
-const PHOTO := Vector3(0.375, 2.06, -0.996)
+const JAR := Vector3(-0.735, 2.137, -0.905)          # grandad's preserving jar, on the shelf (see Keepsakes)
+const PHOTO := Vector3(0.375, 2.06, -0.996)          # his picture of 1987, to the right of the stovepipe
+const PHOTO_NEW := Vector3(-0.02, 2.06, -0.996)      # and ours, to the left of it
 
 static func build(root: Node3D, door: float) -> void:
 	for n: String in OUTSIDE:

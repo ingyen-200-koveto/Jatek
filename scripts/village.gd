@@ -175,6 +175,14 @@ static func fest_ready() -> bool:
 		return false
 	return String(Game.fest.last) != "stage"
 
+## A new season: the golden snail of the last festival is on its way again. There is only the one.
+static func gold_sets_off() -> bool:
+	if String(Game.fest.last) != "stage":
+		return false
+	Game.fest.last = ""
+	Game.collection = Game.collection.filter(func(e: Array) -> bool: return int(e[0]) != Snail.Species.GOLDEN)
+	return true
+
 static func read_fest(v: Variant) -> Dictionary:
 	var f := {"held": 0, "sold": 0, "last": ""}
 	if typeof(v) == TYPE_DICTIONARY:

@@ -33,6 +33,7 @@ var stall_yaw := 0.0               # how the buyer's pitch is turned: his table 
 var place_id := ""                 # tonight's place, where one world holds several (see set_place)
 var has_paper := false                 # grandad's map shows this place (the valley, not the cellar)
 var night_on := false              # a night is running: the things of the yard are left alone
+var feast := false                 # and it is the night of the Snail Festival: everybody is at the stage
 var snail_reach := 0.0             # a wide world only has snails this near the pickers (0: everywhere)
 var shroom_n := 14                 # how many mushrooms are up when the night begins
 var field_back := DITCH_Z          # snails stay on the near side of this line (the road is beyond it)

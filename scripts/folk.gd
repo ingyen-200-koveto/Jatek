@@ -114,6 +114,7 @@ func refresh() -> void:
 		vegh.stand(_on(VEGH_AT), VEGH_YAW)
 	_here(polgi, home)
 	_here(boltos, home and Village.has("bolt"))
+	_here(mester, not world.feast)
 	if world.night_on:
 		_soon.clear()
 		look("team", true)

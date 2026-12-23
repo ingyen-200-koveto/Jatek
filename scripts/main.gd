@@ -49,7 +49,7 @@ var _rush_until := -1.0
 const COMBO_GAP := 5.0            # seconds between keeps that still keep a run going
 const RUSH_SECS := 45.0
 ## the night's titles: [id, tally key, least value, the most wins (false: the fewest)]; shown in this order, four at most
-const NIGHT_TITLES := [["magnet", "keep", 5.0, true], ["deer", "robbed", 1.0, true], ["crunch", "squash", 2.0, true], ["mud", "slip", 1.0, true],
+const NIGHT_TITLES := [["grabber", "grab", 1.0, true], ["magnet", "keep", 5.0, true], ["deer", "robbed", 1.0, true], ["crunch", "squash", 2.0, true], ["mud", "slip", 1.0, true],
 	["storm", "combo", 6.0, true], ["gourmet", "shroom", 2.0, true], ["tourist", "keep", 0.0, false], ["hunter", "fetch", 1.0, true], ["trader", "kg", 1.0, true]]
 var last_end := {}
 var _send_t := 0.0
@@ -93,6 +93,10 @@ var _lures := {}                        # Csalogató: peer -> night time it wear
 var _sense_t := 0.0
 var tut := Tutorial.new()               # the first night's lesson, for this machine's player
 var fest: FestNight                     # the night of the festival, with the golden snail out there
+var crowd: FestCrowd                    # the village at the stage that night
+var film: FestShow                      # how that night ends, while it is being shown
+var _fest_how := ""                     # "stage" or "sold", once it is decided
+var _fest_paid := false                 # host: the night has been closed
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -575,10 +579,14 @@ func _unhandled_input(e: InputEvent) -> void:
 			if Net.mode == Net.Mode.SOLO:
 				get_tree().paused = true
 			ui.show_screen("pause")
+		elif ui.screen == "film":
+			pass
 		elif ui.screen == "pause":
 			_resume()
 		elif ui.screen == "settings" or ui.screen == "custom" or ui.screen == "join":
 			ui.show_screen("pause" if mode == Mode.PLAY else ("lobby" if mode == Mode.LOBBY else "menu"))
+	elif film and ui.screen == "film" and film.can_skip() and e.is_action_pressed("interact"):
+		_film_over()
 	elif e is InputEventMouseButton and e.pressed and mode == Mode.PLAY and ui.screen == "play":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -604,6 +612,7 @@ func _host_start_night() -> void:
 		Game.season += 1
 		Game.night = 1
 		Game.season_kg = 0.0
+		Village.gold_sets_off()
 	# nobody paid the bailiff: he does not leave empty-handed
 	var took := Village.before_night()
 	if took != "":
@@ -620,6 +629,8 @@ func _host_start_night() -> void:
 	if _args.has("rain"):
 		info.rain = float(_args.rain)
 	var goal := Game.goal_for_night(Game.night, Net.players.size())
+	if not plan.is_empty():
+		goal = {"kind": "fest", "target": 1, "reward": 0}
 	buckets.clear()
 	for id in Net.players:
 		buckets[id] = []
@@ -664,7 +675,13 @@ func _begin_night(d: Dictionary) -> void:
 	_set_place(FestNight.VAN_AT if feast else where)
 	world.night_on = true
 	night = d
+	_fest_over()
+	world.feast = feast
 	fest.start(d.get("fest", {}))
+	if feast:
+		crowd = FestCrowd.new()
+		fest.add_child(crowd)
+		crowd.setup(world, fest, (world as WorldValley).things.stage)
 	fest.known = bool(d.get("fest_known", false))
 	for h in d.get("fest_looked", []):
 		fest.looked[String(h)] = true
@@ -727,7 +744,8 @@ func _begin_night(d: Dictionary) -> void:
 	ui.show_intro(Game.date_text(), Game.t("season_n") % Game.season + "  ·  " + Game.t("night_of") % [Game.night, Game.nights_in_season()] + "  ·  " + (Game.t("fest_night") if feast else Maps.title(where)))
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	Game.play_music("night")
-	buyer.start_radio()
+	if not feast:
+		buyer.start_radio()              # (that night the band plays)
 	if String(d.get("took", "")) != "":
 		ui.banner("danger", Game.t("ban_took_t"), Game.t("ban_took") % Village.thing(String(d.took)))
 		Game.play("locked", -2.0, 0.8)
@@ -928,12 +946,14 @@ func _process(dt: float) -> void:
 	if running:
 		t = minf(t + dt, length)
 	var k := clampf(t / length, 0.0, 1.0)
-	world.set_time(k)
-	var r := clampf(_rain_at(k) + _rain_boost_k(), 0.0, 1.0)
+	world.set_time(k if film == null else maxf(k, 0.62))     # (rockets want a dark sky)
+	var r := clampf(_rain_at(k) + _rain_boost_k(), 0.0, 1.0) if film == null else maxf(0.0, rain - dt * 0.12)
 	if absf(r - rain) > 0.004:
 		rain = r
 		world.set_rain(rain)
-	world.follow(player.camera.global_position)
+	if film:
+		film.step(dt)
+	world.follow(film.cam.global_position if film else player.camera.global_position)
 	_keep_apart()
 	var pos: Array = [player.global_position]
 	for rp in remotes.values():
@@ -945,7 +965,10 @@ func _process(dt: float) -> void:
 	RenderingServer.global_shader_parameter_set("lamp_dir", -player.lamp.global_basis.z.normalized())
 	# the score steps back when you walk up to the van and its radio
 	var dv := player.global_position.distance_to(world.scale_pos)
-	_score_k = move_toward(_score_k, clampf((dv - 5.0) / 9.0, 0.2, 1.0), dt * 0.7)
+	var loud := clampf((dv - 5.0) / 9.0, 0.2, 1.0)
+	if crowd:
+		loud = 0.0 if film else minf(1.0, maxf(0.0, player.global_position.distance_to(crowd.at.origin) - 12.0) / 30.0)
+	_score_k = move_toward(_score_k, loud, dt * 0.7)
 	Game.score_fade(_score_k)
 	field.time = t
 	_mushrooms(dt)
@@ -1168,6 +1191,8 @@ func _goal_progress() -> Array:
 		"big":
 			var p := float(stats.giants)
 			return [p, p >= tgt, false]
+		"fest":
+			return [1.0 if _fest_how == "stage" else 0.0, _fest_how == "stage", _fest_how == "sold"]
 	return [0.0, false, false]
 
 ## The buyer's maths for one bucket: every snail goes on the scale and is paid by weight.
@@ -1226,6 +1251,8 @@ func _host_end_night(how := "") -> void:
 		Game.season += 1
 		Game.night = 1
 		Game.season_kg = 0.0
+		if how != "stage":
+			d["gold_left"] = Village.gold_sets_off()
 	d["progress"] = Game.progress_state()
 	Game.save_game()
 	Net.to_all("end", d)
@@ -1272,6 +1299,7 @@ func _host_fest(what: String, from: int, data: Variant) -> void:
 	match what:
 		"fest_grab":
 			if fest.may_grab(from, _picker_pos(from)) and s.state == Snail.State.HELD:
+				_tal(from, "grab", 1.0)
 				Net.to_all("held", [s.id, from])
 				_tal(from, "grab")
 			else:
@@ -1293,14 +1321,52 @@ func _fest_end(how: String, who: int) -> void:
 	if not fest.on or not running:
 		return
 	running = false
+	_fest_how = how
 	print("[fest] ", how, " by ", who)
+	player.enabled = false
 	if player.carrying():
 		player.end_inspect(false)
 	fest.dealing = 0
+	ui.set_fest(null, player)
+	ui.fade_to(1.0, 0.45)
+	await get_tree().create_timer(0.55).timeout
+	if mode != Mode.PLAY or not fest.on or film:
+		return
+	# everybody sees how it ends, wherever they were just now
+	get_tree().paused = false
+	_clear_hog()
+	_clear_deer()
+	fest.still()
+	for c in carts.values():
+		(c as Node3D).visible = false      # not up on the stage
+	player.paper.open(false)
+	player.set_lamp(false)
+	player.show_hands(false)
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	film = FestShow.new()
+	film.world = world as WorldValley
+	film.crowd = crowd
+	film.buyer = buyer
+	film.ui = ui
+	film.player = player
+	add_child(film)
+	film.over.connect(_film_over)
+	ui.show_screen("film")
+	player.rig.set_first_person(false)
+	for rp in remotes.values():
+		(rp as RemotePlayer).rig.tag.visible = false
+	film.start(how, who)
+	ui.fade_to(0.0, 0.6)
 	if Net.is_host():
-		await get_tree().create_timer(3.0).timeout
-		if mode == Mode.PLAY:
-			_host_fest_done(how, who)
+		await get_tree().create_timer(4.0).timeout
+		if film and not film.done:
+			ui.film_skip(Game.t("film_skip"))
+
+## The film is over (or the host has seen enough): the night is closed.
+func _film_over() -> void:
+	if Net.is_host() and mode == Mode.PLAY and film and not _fest_paid:
+		_fest_paid = true
+		_host_fest_done(film.how, film.who)
 
 ## The host: what comes of it.
 func _host_fest_done(how: String, who: int) -> void:
@@ -1342,15 +1408,37 @@ func _dealing(who: int, on: bool) -> void:
 		Game.play("horn", -4.0, 1.1)
 
 func _fest_over() -> void:
+	if film:
+		film.queue_free()
+		film = null
+		player.rig.set_first_person(true)
+		for rp in remotes.values():
+			(rp as RemotePlayer).rig.tag.visible = true
+		for c in carts.values():
+			(c as Node3D).visible = true
+	crowd = null
+	_fest_how = ""
+	_fest_paid = false
 	fest.stop()
 	buyer.fest(false)
+	buyer.bare(false)
 	ui.set_fest(null, player)
+	if world.feast:
+		world.feast = false
+		if world is WorldValley:
+			(world as WorldValley).things.stage_lights(true)
 
 func _show_end(d: Dictionary) -> void:
 	if mode != Mode.END:
 		Game.bump("nights")
 		if int(d.get("squashed", 1)) == 0 and float(d.get("kg", 0.0)) > 0.0:
 			Game.bump("clean")
+		match String(d.get("fest", "")):
+			"stage":
+				Game.bump("fest")
+			"sold":
+				Game.bump("fest_sold")
+		Game.team_awards()
 		Game.save_awards()
 	last_end = d
 	if not Net.is_host():
@@ -1359,7 +1447,14 @@ func _show_end(d: Dictionary) -> void:
 	mode = Mode.END
 	player.enabled = false
 	player.end_inspect()
-	_fest_over()
+	if film:
+		# the square stays in the picture behind the ticket
+		film.stop()
+		ui.set_fest(null, player)
+		ui.fade.color.a = 1.0
+		ui.fade_to(0.0, 1.0)
+	else:
+		_fest_over()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	ui.show_end(d)
 	buyer.radio.stop()
@@ -1862,6 +1957,7 @@ func _used(id: String, from: int) -> void:
 func _page_found(p: String, from: int) -> void:
 	if not Game.pages.has(p):
 		Game.pages.append(p)
+	Game.team_awards()
 	if world.pages:
 		world.pages.refresh()
 	Game.play("chime", -4.0, 1.15)

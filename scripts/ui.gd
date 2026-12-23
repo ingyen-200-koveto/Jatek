@@ -705,6 +705,7 @@ func _build() -> void:
 	_build_roam()
 	_build_say_card()
 	_build_loading()
+	_build_film()
 	fade = ColorRect.new()
 	fade.color = Color(0.01, 0.015, 0.02, 0.0)
 	fade.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -2206,6 +2207,9 @@ func _tab_tanks() -> void:
 		if not told.has(sp):
 			told[sp] = true
 			sub += "\n" + Snail.perk_text(sp)
+		if sp == Snail.Species.GOLDEN:
+			_tab_box.add_child(_info_row("gold", Snail.species_name(sp), Snail.perk_text(sp), Game.t("not_for_sale"), false, Callable()))
+			continue
 		_tab_box.add_child(_info_row("snail", Snail.species_name(sp), sub, Game.t("sell_for") % Game.fmt_money(v), true, func(): buy.emit("sell:%d" % idx)))
 	var tc := Game.tank_cost()
 	if tc >= 0:
@@ -3044,6 +3048,140 @@ func _open_settings(from: String) -> void:
 	_prev_screen = from
 	show_screen("settings")
 
+# --- the end of the festival, like a film ------------------------------------------------------------
+
+var film_box: Control                # two black bars, and what is said between them
+var _film_who: Label
+var _film_what: Label
+var _film_big: Label
+var _film_by: Label
+var _film_skip: Label
+var _film_white: ColorRect
+var _film_black: ColorRect
+var _film_tw: Array = []
+
+func _build_film() -> void:
+	film_box = Control.new()
+	film_box.set_anchors_preset(Control.PRESET_FULL_RECT)
+	film_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	film_box.visible = false
+	root.add_child(film_box)
+	_film_black = ColorRect.new()
+	_film_black.color = Color(0.008, 0.010, 0.014, 0.0)
+	_film_black.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_film_black.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	film_box.add_child(_film_black)
+	for top: bool in [true, false]:
+		var bar := ColorRect.new()
+		bar.color = Color(0.008, 0.010, 0.014)
+		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bar.set_anchors_preset(Control.PRESET_TOP_WIDE if top else Control.PRESET_BOTTOM_WIDE)
+		if top:
+			bar.offset_bottom = 110
+		else:
+			bar.offset_top = -160
+		film_box.add_child(bar)
+	var v := VBoxContainer.new()
+	v.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	v.offset_top = -148
+	v.offset_bottom = -14
+	v.offset_left = 220
+	v.offset_right = -220
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", 0)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	film_box.add_child(v)
+	_film_who = _label("", 20, caps_font, GOLD)
+	_film_what = _label("", 34, bold_font)
+	_film_what.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	for l: Label in [_film_who, _film_what]:
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(l)
+	var m := VBoxContainer.new()
+	m.set_anchors_preset(Control.PRESET_CENTER)
+	m.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	m.grow_vertical = Control.GROW_DIRECTION_BOTH
+	m.alignment = BoxContainer.ALIGNMENT_CENTER
+	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	film_box.add_child(m)
+	_film_big = _shadowed(_label("", 76, hand_font))
+	_film_big.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_film_big.custom_minimum_size.x = 1240
+	_film_big.add_theme_constant_override("outline_size", 14)
+	_film_by = _shadowed(_label("", 34, hand_font, GOLD))
+	for l: Label in [_film_big, _film_by]:
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.modulate.a = 0.0
+		m.add_child(l)
+	_film_skip = _label("", 17, body_font, MUTED)
+	_film_skip.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_film_skip.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_film_skip.offset_right = -36
+	_film_skip.offset_top = 40
+	film_box.add_child(_film_skip)
+	_film_white = ColorRect.new()
+	_film_white.color = Color(1.0, 0.98, 0.93, 0.0)
+	_film_white.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_film_white.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	film_box.add_child(_film_white)
+
+func _film_clear() -> void:
+	for t: Tween in _film_tw:
+		if t and t.is_valid():
+			t.kill()
+	_film_tw.clear()
+	if _film_who == null:
+		return
+	for l: Label in [_film_who, _film_what, _film_skip]:
+		l.text = ""
+	_film_big.modulate.a = 0.0
+	_film_by.modulate.a = 0.0
+	_film_white.color.a = 0.0
+	_film_black.color.a = 0.0
+
+func _film_tween() -> Tween:
+	var t := create_tween()
+	_film_tw.append(t)
+	return t
+
+## Somebody says something: who and what, along the bottom.
+func film_say(who: String, words: String, secs: float) -> void:
+	_film_who.text = who
+	_film_what.text = words
+	_film_what.modulate.a = 0.0
+	_film_who.modulate.a = 0.0
+	var t := _film_tween()
+	for l: Label in [_film_who, _film_what]:
+		t.parallel().tween_property(l, "modulate:a", 1.0, 0.25)
+	t.tween_interval(maxf(1.0, secs - 0.4))
+	t.tween_property(_film_what, "modulate:a", 0.0, 0.35)
+	t.parallel().tween_property(_film_who, "modulate:a", 0.0, 0.35)
+
+## A line across the middle of the picture, written by hand.
+func film_words(words: String, by: String, secs: float) -> void:
+	_film_big.text = words
+	_film_by.text = by
+	_film_by.visible = by != ""
+	_film_big.modulate.a = 0.0
+	_film_by.modulate.a = 0.0
+	var t := _film_tween()
+	t.tween_property(_film_big, "modulate:a", 1.0, 0.7)
+	if by != "":
+		t.tween_property(_film_by, "modulate:a", 1.0, 0.6)
+	t.tween_interval(maxf(0.5, secs - 2.0))
+	t.tween_property(_film_big, "modulate:a", 0.0, 0.7)
+	t.parallel().tween_property(_film_by, "modulate:a", 0.0, 0.7)
+
+func film_flash() -> void:
+	_film_white.color.a = 1.0
+	_film_tween().tween_property(_film_white, "color:a", 0.0, 0.9)
+
+func film_dark(secs: float) -> void:
+	_film_tween().tween_property(_film_black, "color:a", 1.0, secs)
+
+func film_skip(text: String) -> void:
+	_film_skip.text = text
+
 func _build_pause() -> void:
 	var sp := _side_panel()
 	pause_box = sp[0]
@@ -3269,6 +3407,8 @@ func show_end(d: Dictionary) -> void:
 	var s := ""
 	if season_end:
 		s = Game.t("season_over") % Game._num(float(d.get("season_kg", 0.0)))
+		if bool(d.get("gold_left", false)):
+			s += "\n" + Game.t("fest_again")
 	else:
 		s = Game.t("goal_line_done") if bool(d.goal_done) else Game.t("goal_line_missed")
 		s = s % Game.goal_text(d.goal)
@@ -3533,6 +3673,9 @@ func show_screen(s: String) -> void:
 	settings_box.visible = s == "settings"
 	pause_box.visible = s == "pause"
 	end_box.visible = s == "end"
+	film_box.visible = s == "film"
+	if s != "film":
+		_film_clear()
 	if roam_box:
 		roam_box.visible = s == "roam"
 	match s:
@@ -3777,7 +3920,7 @@ func set_goal(g: Dictionary) -> void:
 	if goal_lbl == null or g.is_empty():
 		return
 	goal_lbl.text = Game.goal_text(g)
-	goal_reward.text = Game.t("goal_reward") % Game.fmt_money(int(g.reward))
+	goal_reward.text = Game.t("goal_reward") % Game.fmt_money(int(g.reward)) if int(g.reward) > 0 else Game.t("goal_wish")
 	goal_icon.set_kind("target")
 	goal_bar.add_theme_stylebox_override("fill", _sb(INK_BLUE, 6, 0, 0))
 	update_goal(0.0, false, false)

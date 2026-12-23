@@ -394,6 +394,71 @@ def sold_song():
     return s
 
 
+# --- the festival: "Csigapolka" --------------------------------------------------------------
+# The rainy night's tune once more, but in A major and played by the village band: two trumpets, a
+# clarinet, an accordion, a tuba and a drum. Goes round and round, on the stage and in the end.
+
+F_A = [("E5", 1), ("E5", .5), ("D5", .5), ("C#5", 1), ("B4", 1), ("A4", 1), ("A4", .5), ("B4", .5), ("C#5", 1), ("E5", 1),
+       ("F#5", 1), ("F#5", .5), ("E5", .5), ("D5", 1), ("F#5", 1), ("E5", 2), (None, 1), ("C#5", 1),
+       ("E5", 1), ("A5", 1), ("E5", .5), ("D5", .5), ("C#5", 1), ("D5", 1), ("D5", .5), ("B4", .5), ("G#4", 1), ("E4", 1),
+       ("A4", .5), ("B4", .5), ("C#5", 1), ("B4", .5), ("C#5", .5), ("A4", 1), ("B4", 1), ("G#4", 1), ("A4", 1), (None, 1)]
+F_B = [("F#5", 1), ("F#5", .5), ("E5", .5), ("D5", 1), ("F#5", 1), ("E5", 2), ("C#5", 1), (None, 1),
+       ("B4", 1), ("E5", 1), ("D5", .5), ("C#5", .5), ("B4", 1), ("C#5", 2.5), ("B4", .5), ("A4", .5), ("G#4", .5),
+       ("A4", 1), ("D5", 1), ("F#5", 1), ("A5", 1), ("G#5", 1), ("G#5", .5), ("F#5", .5), ("E5", 2),
+       ("D5", 1), ("C#5", .5), ("D5", .5), ("B4", 1), ("D5", 1), ("E5", 1), ("D5", .5), ("C#5", .5), ("B4", 1), ("G#4", 1)]
+
+
+def fest_song():
+    s = Song("fesztival", 124, 16, seed=8)
+    tr1 = s.part("tr1", 0, 56, vol=100, pan=54, reverb=70)
+    tr2 = s.part("tr2", 1, 56, vol=80, pan=44, reverb=70)
+    clar = s.part("clar", 2, 71, vol=92, pan=82, reverb=70)
+    acc = s.part("acc", 3, 21, vol=78, pan=72, reverb=60)
+    tuba = s.part("tuba", 4, 58, vol=112, pan=60, reverb=50)
+    dr = s.part("dr", 9, 0, vol=96, pan=64, reverb=50)
+    prog = ["A", "A", "D", "A", "A", "E7", "A", "E7 A", "D", "A", "E7", "F#m", "D", "A", "Bm", "E7"]
+    chords = bar_chords(prog)
+    for b, span, sym in chords:
+        root, pcs, bass_pc = chord(sym)
+        lo = low_note(bass_pc, 33)
+        for k in range(int(span / 2)):
+            s.note(tuba, b + k * 2, 0.8, lo if k == 0 else lo + (7 if lo < 38 else -5), 92)
+        for k in range(int(span)):
+            if k % 2 == 1:
+                for p in tones(pcs, 57, 70):
+                    s.note(acc, b + k, 0.42, p, 66)
+                s.note(acc, b + k + 0.5, 0.3, tones(pcs, 64, 76)[0], 46)
+    b = s.line(tr1, 0, F_A, 88)
+    s.line(tr1, b, F_B, 84)
+    for start, mel in ((0, F_A), (32, F_B)):
+        at = start
+        for name, d in mel:
+            if name:
+                s.note(tr2, at, d * 0.9, harmony_below(n(name), chord_at(chords, at)), 70)
+            at += d
+    # the clarinet runs about over the top: in the first half it answers, in the second it never stops
+    for b, span, sym in chords:
+        _, pcs, _ = chord(sym)
+        t = tones(pcs, 73, 90)
+        if b < 32:
+            if int(b / 4) % 4 == 3:
+                for k in range(int(span * 2)):
+                    s.note(clar, b + k * 0.5, 0.4, t[[0, 1, 2, 3, 2, 1, 2, 1][k % 8] % len(t)], 74)
+        else:
+            for k in range(int(span * 2)):
+                s.note(clar, b + k * 0.5, 0.36, t[[0, 2, 1, 2, 3, 2, 1, 2][k % 8] % len(t)], 62 + (8 if k % 2 == 0 else 0))
+    for bar in range(16):
+        for k in range(4):
+            s.note(dr, bar * 4 + k, 0.2, 36 if k % 2 == 0 else 38, 88 if k % 2 == 0 else 70)
+            s.note(dr, bar * 4 + k + 0.5, 0.1, 42, 48)
+        if bar % 8 == 0:
+            s.note(dr, bar * 4, 1.0, 49, 84)
+        if bar % 8 == 7:
+            for k in range(8):
+                s.note(dr, bar * 4 + 2 + k * 0.25, 0.1, 38, 52 + k * 6)
+    return s
+
+
 # --- rendering ------------------------------------------------------------------------------
 
 def render(song, loop, tmp):
@@ -454,7 +519,7 @@ def main():
         mp3_dir = sys.argv[sys.argv.index("--mp3") + 1]
         os.makedirs(mp3_dir, exist_ok=True)
     os.makedirs(OUT, exist_ok=True)
-    songs = [(menu_song(), True), (night_song(), True), (shop_song(), True),
+    songs = [(menu_song(), True), (night_song(), True), (shop_song(), True), (fest_song(), True),
              (levelup_song(), False), (goal_song(), False), (sold_song(), False)]
     with tempfile.TemporaryDirectory() as tmp:
         for song, loop in songs:
@@ -497,6 +562,13 @@ def radio(audio):
     return np.stack([x, x], axis=1).astype(np.float32)
 
 
+def make_fest():
+    with tempfile.TemporaryDirectory() as tmp:
+        audio = render(fest_song(), True, tmp)
+        save_ogg(audio, os.path.join(OUT, "fesztival.ogg"), tmp)
+        print(f"fesztival: {len(audio) / RATE:.1f}s")
+
+
 def make_radio():
     with tempfile.TemporaryDirectory() as tmp:
         audio = render(shop_song("radio"), True, tmp)
@@ -507,5 +579,8 @@ def make_radio():
 if __name__ == "__main__":
     if "--radio" in sys.argv:
         make_radio()
+        sys.exit(0)
+    if "--fest" in sys.argv:
+        make_fest()
         sys.exit(0)
     main()

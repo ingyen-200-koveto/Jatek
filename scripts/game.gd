@@ -403,6 +403,49 @@ const TXT := {
 	"pages_head": ["Kitépett lapok", "Torn pages"],
 	"pages_all": ["Mind az öt lap megvan. Most már tudjátok, miért maradt abba a fesztivál.", "You have all five pages. Now you know why the festival ended."],
 	"fest_night": ["A Csigafesztivál éjszakája", "The night of the Snail Festival"],
+	"goal_fest": ["Vigyétek a színpadra az Aranycsigát", "Take the Golden Snail to the stage"],
+	"goal_wish": ["Nagyapa utolsó kívánsága", "Grandad's last wish"],
+	"not_for_sale": ["Nem eladó", "Not for sale"],
+	"film_skip": ["[{interact}] Tovább", "[{interact}] Skip"],
+	"polgi_come": ["Jönnek! Látom a fényt! Helyet nekik!", "They're coming! I can see the light! Make way!"],
+	"nep_eljen_1": ["Éljen!", "Hooray!"],
+	"nep_eljen_2": ["Na végre!", "At last!"],
+	"nep_eljen_3": ["Hurrá, megvan!", "They've got it!"],
+	"nep_var_1": ["Én még láttam a nyolcvanhetest. Azóta tartom a helyet.", "I was here in eighty-seven. I've been saving this seat ever since."],
+	"nep_var_2": ["Pisti azt mondta, bicikli méretű. De Pisti mindenre ezt mondja.", "Steve says it's the size of a bicycle. But Steve says that about everything."],
+	"nep_var_3": ["Ha elkések a munkából, azt mondom, csiga miatt volt. Nem is hazugság.", "If I'm late for work I'll say it was because of a snail. It won't even be a lie."],
+	"nep_var_4": ["Hoztam pokrócot. Tavaly is hoztam. Meg tavalyelőtt is.", "I brought a blanket. I brought one last year too. And the year before."],
+	"nep_var_5": ["Nagyapátok biztos itt ül valahol. Csak halkabb, mint szokott.", "Your grandad is sitting here somewhere, I'm sure. Just quieter than usual."],
+	"nep_var_6": ["Dezsőt ne engedjétek a közelébe. Láttam a bőröndjét.", "Keep Dezső away from it. I've seen that suitcase."],
+	"polgi_fest_1": ["Egy-két, egy-két. Hallanak az utolsó sorban is? Mondjuk két sor van.", "One-two, one-two. Can you hear me in the back row? Well, there are two rows."],
+	"polgi_fest_2": ["Türelem, csigaháziak! Vártunk eddig is, tíz percet már kibírunk.", "Patience, everyone! We've waited this long, ten more minutes won't hurt."],
+	"vegh_fest_1": ["Csak nézelődöm. Matricát nem hoztam.", "I'm only looking. I didn't bring any stickers."],
+	"vegh_fest_2": ["Harminc éve nem ültem padon. Hivatalból mindig álltam.", "I haven't sat on a bench in thirty years. In my line of work one stands."],
+	"mester_fest_1": ["Ha leszakad a színpad, nem én csináltam. Ha nem, akkor én.", "If the stage falls down, I didn't build it. If it doesn't, I did."],
+	"mester_fest_2": ["Száztizenkét izzó. Egy se ég ki. Kettő talán.", "A hundred and twelve bulbs. Not one will blow. Two, maybe."],
+	"boltos_fest_1": ["Hoztam pogácsát. Csiga nincs benne, esküszöm.", "I baked scones. No snail in them, I swear."],
+	"boltos_fest_2": ["Hazajöttem egy hétre. Az tavaly volt.", "I came home for a week. That was last year."],
+	"fest_say_1": ["Csigaháza! 1987 óta először: kezdődjön a Csigafesztivál!", "Csigaháza! For the first time since 1987: let the Snail Festival begin!"],
+	"fest_say_2": ["És itt van ő is. Nem kupa. Él, és hazatalált.", "And here it is. Not a trophy. It's alive, and it found its way home."],
+	"fest_say_3": ["Ma este semmit nem foglalok le. Legfeljebb egy helyet az első sorban.", "Tonight I'm not seizing anything. Except perhaps a seat in the front row."],
+	"fest_say_4": ["Összébb! Még! Mindenki mondja: csííí-ga!", "Closer together! Closer! Everybody say: esss-cargot!"],
+	"fest_grandad": ["Na, ugye.", "Told you so."],
+	"fest_grandad_by": ["– nagyapa", "– Grandad"],
+	"fest_sold_1": ["Öröm volt üzletelni. A bőröndöt is tartsátok meg.", "A pleasure doing business. Keep the suitcase."],
+	"fest_sold_2": ["Semmi baj. Majd… jövőre.", "It's all right. Maybe… next year."],
+	"fest_sold_3": ["Gazdagok vagytok. A faluban meg újra csak a kutya ugat.", "You are rich. And in the village there is only a dog barking again."],
+	"fest_sold_4": ["De az a csiga mindig hazatalál.", "But that snail always finds its way home."],
+	"fest_again": ["Az Aranycsiga éjjel megint útra kelt. Csigaháza már a következő fesztiválra készül.", "The Golden Snail set off again in the night. Csigaháza is already getting ready for the next festival."],
+	"tt_grabber": ["Kapzsi kéz", "Sticky Fingers"],
+	"td_grabber": ["%s · %d× vette ki más kezéből", "%s · snatched it %d×"],
+	"aw_pages5": ["Nagyapa olvasója", "Grandad's Reader"],
+	"aw_pages5_d": ["Találjátok meg a napló mind az öt kitépett lapját.", "Find all five pages torn from the notebook."],
+	"aw_village4": ["Megint falu", "A Village Again"],
+	"aw_village4_d": ["Hozzatok rendbe mindent Csigaházán.", "Mend everything in Csigaháza."],
+	"aw_fest1": ["Na, ugye", "Told You So"],
+	"aw_fest1_d": ["Vigyétek a színpadra az Aranycsigát.", "Bring the Golden Snail to the stage."],
+	"aw_sold1": ["Mindennek ára van", "Everything Has a Price"],
+	"aw_sold1_d": ["Adjátok el az Aranycsigát Dezsőnek.", "Sell the Golden Snail to Dezső."],
 	"start_fest": ["Indulás: a Csigafesztivál éjszakája", "Head out: the night of the Snail Festival"],
 	"hint_fest": ["Ott jár, ahol nagyapa a lapokat hagyta. A nyoma csillog a fűben. Keressétek meg, és vigyétek a színpadra!", "It's somewhere grandad left his pages. Its track glitters in the grass. Find it and take it to the stage!"],
 	"hint_fest_near": ["Halljátok? Mintha egy zenedoboz szólna a fűben.", "Hear that? Like a music box playing in the grass."],
@@ -949,7 +992,7 @@ func _ready() -> void:
 		"rain_loop", "frogs_loop", "crickets_loop", "hog_sniff", "hog_huff", "hog_munch", "deer_twig", "deer_bark", "deer_thud", "drip1", "drip2", "drip3", "pop", "sizzle", "hammer", "drill", "tarp", "horn",
 		"step_road1", "step_road2", "step_road3", "step_road4", "step_wood1", "step_wood2", "step_wood3", "step_wood4", "step_leaf1", "step_leaf2", "step_leaf3", "step_leaf4",
 		"bell", "heron", "zap", "locked", "gate", "paper_open", "paper_shut", "dog1", "dog2", "watering", "stew_loop",
-		"kolomp1", "kolomp2", "kolomp3", "salata", "ragcsal", "kurt", "szuszog"]
+		"kolomp1", "kolomp2", "kolomp3", "salata", "ragcsal", "kurt", "szuszog", "petarda_fel", "petarda1", "petarda2", "petarda3", "fenykep"]
 	for who in ["f", "n"]:                # the village's voices, by syllable (see Speech)
 		for v in ["a", "aa", "e", "ee", "i", "o", "oe", "u", "ue"]:
 			names.append("hang_%s_%s1" % [who, v])
@@ -965,7 +1008,7 @@ func _ready() -> void:
 			w.loop_begin = 0
 			w.loop_end = int(w.get_length() * w.mix_rate)
 		_sounds[n] = s
-	for n in ["levelup", "goal", "sold", "arany_loop"]:
+	for n in ["levelup", "goal", "sold", "arany_loop", "arany_vege", "taps_loop"]:
 		var p2 := "res://assets/sounds/%s.ogg" % n
 		if ResourceLoader.exists(p2):
 			_sounds[n] = load(p2)
@@ -1221,6 +1264,8 @@ func goal_for_night(n: int, players: int) -> Dictionary:
 
 func goal_text(g: Dictionary) -> String:
 	match g.get("kind", ""):
+		"fest":
+			return t("goal_fest")
 		"kg":
 			return t("goal_kg") % _num(g.target)
 		"careful", "big":
@@ -1354,6 +1399,8 @@ func apply_buy(id: String, by_host := true) -> bool:
 			if i < 0 or i >= collection.size():
 				return false
 			var e: Array = collection[i]
+			if int(e[0]) == Snail.Species.GOLDEN:
+				return false           # that one is nobody's to sell here
 			money += kept_value(int(e[0]), float(e[1]))
 			collection.remove_at(i)
 			return _spent()
@@ -1375,8 +1422,14 @@ func apply_buy(id: String, by_host := true) -> bool:
 	save_game()
 	return true
 
+## What the whole team has got so far counts for everybody's awards.
+func team_awards() -> void:
+	bump_max("pages", pages.size())
+	bump_max("village", village.size())
+
 func _spent() -> bool:
 	check_story()
+	team_awards()
 	money_changed.emit(money)
 	base_changed.emit()          # what was bought shows up in the yard and in the village at once
 	save_game()
@@ -1406,7 +1459,8 @@ func slots(water: bool) -> int:
 func kept_in(water: bool) -> int:
 	var n := 0
 	for e in collection:
-		if Snail.lives_in_water(int(e[0])) == water:
+		# (the golden one lives in grandad's jar, not in a tank)
+		if Snail.lives_in_water(int(e[0])) == water and int(e[0]) != Snail.Species.GOLDEN:
 			n += 1
 	return n
 
@@ -1455,6 +1509,8 @@ func home_night(found: Array, seed_v: int) -> Dictionary:
 			out.hungry += 1
 	var chance := 0.5 if garden.has("glass") else 0.25
 	for sp in fed:
+		if int(sp) == Snail.Species.GOLDEN:
+			continue                   # there is only one
 		for p in floori(int(fed[sp]) / 2.0):
 			if rng.randf() < chance and has_room(sp):
 				var r: Array = Snail.RARE[sp]
@@ -1791,6 +1847,10 @@ const AWARDS := [
 	{"id": "rush3", "stat": "rush", "n": 3, "icon": "rain"},
 	{"id": "shroom10", "stat": "shrooms", "n": 10, "icon": "sh_eye"},
 	{"id": "wave50", "stat": "waves", "n": 50, "icon": "people"},
+	{"id": "pages5", "stat": "pages", "n": 5, "icon": "map"},
+	{"id": "village4", "stat": "village", "n": 4, "icon": "streetlamp"},
+	{"id": "fest1", "stat": "fest", "n": 1, "icon": "gold"},
+	{"id": "sold1", "stat": "fest_sold", "n": 1, "icon": "coin"},
 ]
 const AWARDS_PATH := "user://awards.json"
 var tally := {}                      # stat -> how many so far

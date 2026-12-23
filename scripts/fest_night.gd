@@ -140,6 +140,12 @@ func start(d: Dictionary) -> void:
 	t.lay(world, d.way, 1.0, int(float(d.seed) * 10.0))
 	_make_aura()
 
+## It is decided: nothing shines or chimes out here any more (the film has a snail of its own).
+func still() -> void:
+	if _aura:
+		_aura.queue_free()
+		_aura = null
+
 func stop() -> void:
 	on = false
 	plan = {}

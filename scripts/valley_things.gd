@@ -30,7 +30,7 @@ const PORCH := 1.35
 const LAMP := Color(1.0, 0.76, 0.46)     # an old bulb
 const ROOM := Color(1.0, 0.70, 0.38)
 const PODIUM := Vector3(0, 0.62, 0.55)  # where the podium stands on it (from the ground in its middle)
-const CUSHION := 0.80                   # and how high its cushion is
+const CUSHION := 0.7637                   # and how high its cushion is
 const STAGE := Vector2(2.6, -21.5)       # the middle of the festival's stage (tools/volgy.py keeps its ground clear)
 
 var w: WorldValley
@@ -44,6 +44,8 @@ var _swing := 0.0                        # how hard the bell still swings
 var _beat := 2.6                         # and how fast
 var _gates := {}                         # name -> {map, leaves [[node, shut, open]], shut [nodes], body, k}
 var stage := Transform3D()               # the stage's own frame: its floor is at y 0.62, the audience at +z
+var _bulbs: MeshInstance3D            # round its roof
+var _spots: Array[OmniLight3D] = []
 var _stage := {"new": [], "old": [], "walls": [], "rubble": [], "floors": []}      # what there is of it once mended, and until then
 var _live: Array = []                    # [a, b] stretches of electric wire that are switched on
 var _lid: Node3D                         # the ruin's hatch
@@ -618,12 +620,12 @@ func _festival() -> void:
 	var bulbs := put("szinpad_egok", SZINPAD, xf, 90.0, false)
 	bulbs.set_instance_shader_parameter("lit", 1.0)
 	bulbs.set_instance_shader_parameter("run", 0.0)
+	_bulbs = bulbs
 	put("emelveny", SZINPAD, xf * Transform3D(Basis(), PODIUM), 40.0)
 	put("mikrofon", SZINPAD, xf * Transform3D(Basis(), Vector3(-0.98, 0.62, 1.02)), 30.0, false)
 	for s: float in [-1.0, 1.0]:
 		put("hangfal", SZINPAD, xf * Transform3D(Basis(Vector3.UP, -s * 0.35), Vector3(s * 2.34, 0.62, -0.72)), 40.0)
-	glow(xf * Vector3(0, 2.45, 0.35), 1.5, 5.5, Color(1.0, 0.80, 0.56), 60.0)
-	glow(xf * Vector3(0, 3.1, 2.7), 0.8, 6.0, Color(1.0, 0.74, 0.46), 60.0)
+	_spots = [glow(xf * Vector3(0, 2.45, 0.35), 1.5, 5.5, Color(1.0, 0.80, 0.56), 60.0), glow(xf * Vector3(0, 3.1, 2.7), 0.8, 6.0, Color(1.0, 0.74, 0.46), 60.0)]
 	var seats: Array = []
 	for i in 6:
 		var x := STAGE.x + (-1.35 if i % 2 == 0 else 1.35) + 0.07 * sin(i * 2.3)
@@ -669,6 +671,13 @@ func _festival() -> void:
 			[Vector3(-2.62, 1.6, 1.26), Vector3(0.55, 2.0, 0.34)], [Vector3(2.62, 1.6, 1.26), Vector3(0.55, 2.0, 0.34)],
 			[Vector3(0, 1.0, 0.55), Vector3(0.52, 0.8, 0.52)], [Vector3(-2.34, 1.0, -0.72), Vector3(0.52, 0.9, 0.48)], [Vector3(2.34, 1.0, -0.72), Vector3(0.52, 0.9, 0.48)]]:
 		_stage.walls.append(solid(xf, q[0], q[1], 0.0, false))
+
+## The stage's bulbs and its two lamps; run: the bulbs chase each other round (the festival).
+func stage_lights(on: bool, run := 0.0) -> void:
+	_bulbs.set_instance_shader_parameter("lit", 1.0 if on else 0.0)
+	_bulbs.set_instance_shader_parameter("run", run if on else 0.0)
+	for i in 2:
+		_spots[i].light_energy = [1.5, 0.8][i] if on else 0.0
 
 func _show_stage() -> void:
 	var on := _has("szinpad")
