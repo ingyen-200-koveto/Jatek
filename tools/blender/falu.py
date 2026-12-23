@@ -534,6 +534,7 @@ def bolt():
     # --- the front: a double door between two shop windows
     F = Plane((0, 0, BZ))
     door = opening(0.0, 0.16, 1.12, 1.78)
+    rear = opening(2.40, 0.16, 0.86, 1.72)
     show = [rect(-3.75, 0.72, -1.55, 1.92), rect(1.55, 0.72, 3.75, 1.92)]
     wall(g, F, rect(-BX + r, -0.45, BX - r, BP + 0.02), [door] + show, col, depth=0.20, seed=21)
     for o in [door] + show:
@@ -551,7 +552,7 @@ def bolt():
     sides = [(F, -BX, BX), (Plane((BX, 0, 0), (0, 0, -1)), -BZ, BZ), (Plane((-BX, 0, 0), (0, 0, 1)), -BZ, BZ), (Plane((0, 0, -BZ), (-1, 0, 0)), -BX, BX)]
     for i, (P, a, b) in enumerate(sides):
         band(g, P, a - 0.05, b + 0.05, P2, trim, 0.4, seed=i)
-        cuts = [(a, b)] if i in (1, 2) else [(a, 2.40 - 0.10), (2.40 + 0.86 + 0.10, b)] if i else [(a, door[0][0] - 0.03), (door[1][0] + 0.03, b)]
+        cuts = [(a, b)] if i in (1, 2) else [(a, rear[0][0] - 0.10), (rear[1][0] + 0.10, b)] if i else [(a, door[0][0] - 0.03), (door[1][0] + 0.03, b)]
         for q0, q1 in cuts:
             band(g, P, q0, q1, [(0.045, -0.45), (0.045, 0.44), (0.030, 0.475), (-0.004, 0.485)], lambda p: worn(mul(S(0.47, 0.44, 0.40), 0.9 + 0.2 * fbm(p, 2, 4)), 0.25 + 0.3 * smooth(0.35, 0.0, p[1])), 0.4, seed=i + 3)
     # --- the other walls
@@ -569,11 +570,11 @@ def bolt():
             g.face(q)
             g.turn(s0, P.n)
         else:
-            w = [opening(2.4, 0.16, 0.86, 1.72), opening(-2.2, 1.15, 0.5, 0.6)]
+            w = [rear, opening(-2.2, 1.15, 0.5, 0.6)]
             wall(g, P, rect(-BX + r, -0.45, BX - r, BP + 0.02), w, col, seed=25)
             plank_door(g, P.at(*w[0][0]), 0.86, 1.72, -0.08, S(0.40, 0.47, 0.42), 5, 6, True, 0.30)
             frame_band(g, P, w[0], 0.10, 0.050, trim, 27, open_foot=True)
-            back_steps(g, P, 2.40 + 0.43)
+            back_steps(g, P, 2.40)
             window(g, glass, P.at(*w[1][0]), 0.5, 0.6, bars=2, seed=41, wear=0.5, style=0.9)
     for x, z, a, b in ((-BX, -BZ, (-1, 0, 0), (0, 0, -1)), (BX, -BZ, (1, 0, 0), (0, 0, -1)), (-BX, BZ, (-1, 0, 0), (0, 0, 1)), (BX, BZ, (1, 0, 0), (0, 0, 1))):
         corner(g, (x, 0, z), a, b, BP + 0.47, r, col, -0.45, seed=x + z)

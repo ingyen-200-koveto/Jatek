@@ -242,9 +242,7 @@ func _ready() -> void:
 	ui.leave.connect(_leave)
 	ui.resume.connect(_resume)
 	ui.skip_tutorial.connect(_skip_tutorial)
-	ui.quit_game.connect(func():
-		Game.clean_exit()
-		get_tree().quit())
+	ui.quit_game.connect(func(): Game.quit())
 	ui.next_night.connect(func():
 		if Net.is_host():
 			_host_start_night())
@@ -3411,7 +3409,7 @@ func _test_hooks() -> void:
 			var rest := String(_args.loop).split(",", false)
 			if rest.is_empty():
 				print("[loop] done")
-				get_tree().quit()
+				Game.quit()
 				return
 			var nxt := rest[0]
 			rest.remove_at(0)
@@ -3454,11 +3452,11 @@ func _test_hooks() -> void:
 		img.save_png(String(_args.shot))
 		print("[shot] ", _args.shot)
 		if not _args.has("keep"):
-			get_tree().quit()
+			Game.quit()
 	if _args.has("quit_at") and _real_t > float(_args.quit_at):
 		if _args.has("walk") and player:
 			print("[walk] at ", player.position.snapped(Vector3(0.01, 0.01, 0.01)), " deep ", snappedf(player.deep, 0.01))
-		get_tree().quit()
+		Game.quit()
 
 ## Test: --goto=x,z;x,z;... walks there on foot, through gates and round corners, and says how it went.
 ## (--run to hurry; --goto_every=N frames between reports)
@@ -3481,7 +3479,7 @@ func _goto_step() -> void:
 		if _goto_at >= pts.size():
 			Input.action_release("move_forward")
 			print("[goto] done")
-			get_tree().quit()
+			Game.quit()
 		return
 	player.yaw = lerp_angle(player.yaw, atan2(-to.x, -to.y), 0.15)
 	Input.action_press("move_forward")
@@ -3494,7 +3492,7 @@ func _goto_step() -> void:
 			moved, field.snails.size(), field.count_near(player.position, 8.0), field.target_count() if mode == Mode.PLAY else 0, player.prompt, "  STUCK" if moved < 0.4 else ""])
 		_goto_stuck = _goto_stuck + 1 if moved < 0.4 else 0
 		if _goto_stuck >= 4:
-			get_tree().quit()
+			Game.quit()
 
 ## Test: visit several poses (--tour=x,z,yaw,pitch;x,z,yaw,pitch;...) and save a shot of each.
 ## With --nan, an overlay paints every NaN or infinite pixel magenta and the shots are counted.
@@ -3555,7 +3553,7 @@ void fragment() {
 			probe.position = Vector3(0.18, 0.1, -0.6)
 	var i := f / every
 	if i >= poses.size():
-		get_tree().quit()
+		Game.quit()
 		return
 	if f % every == 0:
 		var p := poses[i].split(",")

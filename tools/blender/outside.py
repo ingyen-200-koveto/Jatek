@@ -621,31 +621,43 @@ def lepcso():
     for y, z in ((0.1705, HW + 0.612), (0.3405, HW + 0.312)):
         for dz in (0.0, -0.022):
             board(g, (cx - 0.30, y, z + dz), (cx + 0.30, y, z + dz), 0.012, 0.004, (0, 0, 1), S(0.10, 0.10, 0.095), 0.001, 3)
-    # --- the coir mat, a snail in darker fibre
+    # --- the coir mat; the frame and the snail are let into it in dark fibre
     m = Geo().mat("filc")
-    nx, nz = 64, 44
+    nx, nz = 44, 30
     W, D = 0.62, 0.42
     rnd = random.Random(3)
-
-    def fibre(x, z):
-        c = mul(S(0.46, 0.31, 0.16), rnd.uniform(0.82, 1.14))
-        e = min(W / 2 - abs(x), D / 2 - abs(z))
-        if 0.020 < e < 0.038:
-            c = mul(S(0.16, 0.10, 0.06), rnd.uniform(0.8, 1.2))
-        q = math.hypot((x + 0.035), (z + 0.010) * 1.05)
-        a = math.atan2(z + 0.010, x + 0.035)
-        spir = (q / 0.021 - a / TAU) % 1.0
-        foot = abs(z - 0.108 + 0.10 * max(0.0, x - 0.10)) < 0.011 and -0.17 < x < 0.17
-        horn = any(abs((x - x0) - (z - 0.02) * -k) < 0.0065 and -0.045 < z < 0.075 for x0, k in ((0.175, 0.25), (0.150, 0.05)))
-        if (q < 0.098 and spir < 0.42) or foot or horn:
-            c = mul(S(0.15, 0.09, 0.055), rnd.uniform(0.8, 1.2))
-        return c
-    ids = [[m.vert((-W / 2 + W * i / nx, 0.011 + rnd.uniform(-0.0016, 0.0022), -D / 2 + D * j / nz), fibre(-W / 2 + W * i / nx, -D / 2 + D * j / nz)) for j in range(nz + 1)] for i in range(nx + 1)]
+    ids = [[m.vert((-W / 2 + W * i / nx, 0.011 + rnd.uniform(-0.0012, 0.0004), -D / 2 + D * j / nz), mul(S(0.50, 0.34, 0.18), rnd.uniform(0.84, 1.14))) for j in range(nz + 1)] for i in range(nx + 1)]
     f0 = len(m.f)
     for i in range(nx):
         for j in range(nz):
             q = (ids[i][j], ids[i + 1][j], ids[i + 1][j + 1], ids[i][j + 1])
             m.face(q, [(m.v[k][0], m.v[k][2]) for k in q])
+    dark = lambda: mul(S(0.105, 0.062, 0.040), rnd.uniform(0.75, 1.3))
+
+    def ribbon(line, wide, closed=False, y=0.0128):
+        """A band of dark fibre along a line of (x, up) points; its edges are as ragged as fibre is."""
+        n = len(line)
+        rows = []
+        for i, (a, b) in enumerate(line):
+            p, q = line[(i - 1) % n if closed else max(0, i - 1)], line[(i + 1) % n if closed else min(n - 1, i + 1)]
+            d = unit((q[0] - p[0], q[1] - p[1], 0.0))
+            w = (wide(i / (n - 1)) if callable(wide) else wide) / 2
+            rows.append([m.vert((a - d[1] * w * k + rnd.uniform(-0.0009, 0.0009), y, -(b + d[0] * w * k) + rnd.uniform(-0.0009, 0.0009)), dark()) for k in (-1, 0, 1)])
+        for i in range(n if closed else n - 1):
+            for k in (0, 1):
+                q = (rows[i][k], rows[(i + 1) % n][k], rows[(i + 1) % n][k + 1], rows[i][k + 1])
+                m.face(q, [(m.v[t][0], m.v[t][2]) for t in q])
+    along = lambda pts, step=0.006: [(p[0] + (q[0] - p[0]) * t / k, p[1] + (q[1] - p[1]) * t / k) for p, q in zip(pts, pts[1:]) for k in [max(1, round(math.dist(p, q) / step))] for t in range(k)] + [pts[-1]]
+    bx, bz = W / 2 - 0.030, D / 2 - 0.030
+    for a, b in (((-bx - 0.006, -bz), (bx + 0.006, -bz)), ((-bx - 0.006, bz), (bx + 0.006, bz)), ((-bx, -bz + 0.006), (-bx, bz - 0.006)), ((bx, -bz + 0.006), (bx, bz - 0.006))):
+        ribbon(along([a, b]), 0.013)
+    foot = spline([(-0.198, -0.104), (-0.12, -0.107), (0.02, -0.107), (0.13, -0.106), (0.176, -0.092), (0.194, -0.060), (0.186, -0.026), (0.160, -0.014), (0.137, -0.028), (0.122, -0.056), (0.096, -0.072), (0.0, -0.079), (-0.10, -0.084), (-0.165, -0.094)], 90)
+    foot = [(p[0] + rnd.uniform(-0.0008, 0.0008), p[1] + rnd.uniform(-0.0008, 0.0008)) for p in np.asarray(foot)[:-1]]
+    lay(m, mesh2d(foot, [], [(x, y) for x in np.arange(-0.19, 0.19, 0.012) for y in np.arange(-0.10, 0.0, 0.012)], gap=0.004), lambda x, y: (x, 0.0129, -y), lambda p, x, y: dark())
+    ribbon([(-0.034 + math.cos(t) * r, 0.013 + math.sin(t) * r) for t, r in ((-0.75 - 0.105 * i, 0.094 * (1.0 - i / 150) ** 1.15) for i in range(138))], lambda t: 0.0135 * (1 - 0.45 * t))
+    for a, b in (((0.162, -0.018), (0.152, 0.040)), ((0.180, -0.026), (0.204, 0.030))):
+        ribbon(along([a, b]), 0.0075)
+        ribbon([(b[0] - 0.006, b[1] + 0.002), (b[0], b[1] + 0.003), (b[0] + 0.006, b[1] + 0.002)], 0.013)
     m.turn(f0, (0, 1, 0))
     rim = [ids[i][0] for i in range(nx + 1)] + [ids[nx][j] for j in range(1, nz + 1)] + [ids[i][nz] for i in range(nx - 1, -1, -1)] + [ids[0][j] for j in range(nz - 1, 0, -1)]
     low = [m.vert((m.v[i][0] * 1.006, 0.0, m.v[i][2] * 1.006), S(0.20, 0.13, 0.08)) for i in rim]

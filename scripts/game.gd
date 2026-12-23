@@ -1023,6 +1023,7 @@ const RANKS := [
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	get_tree().auto_accept_quit = false          # the window's cross goes through quit() as well
 	_setup_input()
 	load_settings()
 	_first_quality()
@@ -2049,8 +2050,32 @@ func clean_exit() -> void:
 	if FileAccess.file_exists(RUN_FLAG):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(RUN_FLAG))
 
+## Leaves the game in order: the sounds stop, the place is taken down while everything it hangs on is
+## still there, and only then does the program end.
+var _leaving := false
+
+func quit() -> void:
+	if _leaving:
+		return
+	_leaving = true
+	clean_exit()
+	Engine.max_fps = 0
+	var root := get_tree().root
+	for kind: String in ["AudioStreamPlayer", "AudioStreamPlayer3D"]:
+		for p: Node in root.find_children("*", kind, true, false):
+			p.call("stop")
+	Net.leave()                              # the others hear at once that we have gone
+	var scene := get_tree().current_scene
+	if scene:
+		scene.queue_free()
+	for i in 3:                              # (the sound thread lets go of what it played a moment later)
+		await get_tree().process_frame
+	get_tree().quit()
+
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_PREDELETE:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		quit()
+	elif what == NOTIFICATION_PREDELETE:
 		clean_exit()
 
 func preset_or_custom(changed_key: String) -> void:

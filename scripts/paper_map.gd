@@ -45,6 +45,10 @@ func setup(p: Player) -> void:
 	player = p
 	visible = false
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and is_instance_valid(_names) and _names.get_parent() == null:
+		_names.free()                    # nobody has ever taken it out
+
 ## The sheet and the hands are made the first time somebody takes the map out.
 func _make() -> void:
 	_mat = ShaderMaterial.new()

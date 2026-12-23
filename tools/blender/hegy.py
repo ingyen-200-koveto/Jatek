@@ -57,11 +57,11 @@ def preshaz():
     wall(g, F, rect(-PX + r, -0.45, PX - r, PP - 0.08), [door] + win, col, depth=0.30, seed=51)
     # two leaves of thick boards, the right one a hand open: it is dark inside and smells of wine
     green = S(0.21, 0.315, 0.235)
-    plank_door(g, F.at(dx - dw, 0.06), dw, dh, -0.17, green, 6.0, 4, True, 0.45)
+    plank_door(g, F.at(dx - dw, 0.06), dw, dh, -0.17, green, 6.0, 4, True, 0.45, stop=False)
     s0 = len(g.v)
     Q = Plane((0, 0, 0), (-1, 0, 0))                    # hung on the right: it reaches to -x and still looks out
     Q.n, Q.M = np.array([0.0, 0.0, 1.0]), np.eye(3)
-    plank_door(g, Q, dw, dh, 0.0, green, 9.0, 4, True, 0.45)
+    plank_door(g, Q, dw, dh, 0.0, green, 9.0, 4, True, 0.45, stop=False)
     g.move(rot((0, 1, 0), -0.62), (dx + dw, 0.06, PZ - 0.18), s0)
     # what one sees through the gap
     s0 = len(g.f)
@@ -211,6 +211,12 @@ def cask(g, H, r0, r1, seed, n=20, tone=OAK):
     for y, s in ((0.035, -1), (H - 0.035, 1)):
         rr = R(y / H) - 0.022
         m = 6
+        s0 = len(g.f)                                   # what is behind the joints of the boards: the dark of the cask
+        c0 = g.mat("filc").vert((0, y - s * 0.006, 0), S(0.035, 0.024, 0.016))
+        rim = [g.vert((math.cos(a) * (rr + 0.012), y - s * 0.006, math.sin(a) * (rr + 0.012)), S(0.035, 0.024, 0.016)) for a in np.linspace(0, TAU, 24, endpoint=False)]
+        for i in range(24):
+            g.face((c0, rim[i], rim[(i + 1) % 24]))
+        g.turn(s0, (0, s, 0))
         for i in range(m):
             x0, x1 = -rr + 2 * rr * i / m + 0.0015, -rr + 2 * rr * (i + 1) / m - 0.0015
             pts = []

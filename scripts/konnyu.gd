@@ -14,7 +14,12 @@ static var _mat: StandardMaterial3D
 ## The light version of a model file, or null if there is none (then the model file itself does).
 static func of(glb: String) -> Konnyu:
 	var p := DIR + glb.get_file().get_basename() + ".res"
-	return load(p) as Konnyu if ResourceLoader.exists(p) else null
+	if not ResourceLoader.exists(p):
+		return null
+	var k := load(p) as Konnyu
+	if k and OS.is_debug_build() and FileAccess.file_exists(glb) and FileAccess.get_md5(glb) != k.source:
+		printerr("[konnyu] %s is older than its model: run tools/konnyu.sh %s" % [p, glb.get_file().get_basename()])
+	return k
 
 ## Hangs a shade under a mesh and stops the mesh itself from throwing a shadow.
 static func shadow_by(mi: GeometryInstance3D, shade: Mesh) -> void:

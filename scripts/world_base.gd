@@ -311,7 +311,7 @@ func _fence() -> void:
 			MeshLib.static_box(self, Vector3(absf(s * 12.0 - x0), 1.4, 0.15), Vector3((s * 12.0 + x0) * 0.5, gy + 0.7, z))
 	MeshLib.static_box(self, Vector3(0.15, 1.4, 19.0), Vector3(12.0, gy + 0.7, -0.5))
 	MeshLib.static_box(self, Vector3(0.15, 1.4, 19.0), Vector3(-12.0, gy + 0.7, -0.5))
-	_scatter(Gear.part("karo", Vector3.ZERO, Gear.YARD).mesh, null, pickets, [], 12.0, 80.0, true)
+	_scatter(Gear.mesh_of("karo", Gear.YARD), null, pickets, [], 12.0, 80.0, true)
 	_scatter(BoxMesh.new(), _plank_mat(Color(0.6, 0.58, 0.52)), rails, [], 30.0, 80.0, false)
 	# the gate: a post with a snail's shell on each side, both wings standing open into the yard, the letter
 	# box beside it. In here the road is towards -z.
@@ -865,9 +865,13 @@ func _bus() -> void:
 	_bus_frame(root, Vector3((BUS_DOOR.x + BUS_DOOR.y) * 0.5, (0.55 + BUS_DOOR_TOP) * 0.5, hw + 0.005), dw, BUS_DOOR_TOP - 0.55, false, rubber)
 	# a step box in front of the door, a doormat, the porch lamp
 	var dcx := (BUS_DOOR.x + BUS_DOOR.y) * 0.5
-	var tread := _plank_mat(Color(0.42, 0.32, 0.22))
-	root.add_child(MeshLib.box(Vector3(0.86, 0.3, 0.42), tread, Vector3(dcx, 0.15, hw + 0.24)))
-	root.add_child(MeshLib.box(Vector3(0.6, 0.012, 0.42), MeshLib.tex("fabric", Color(0.42, 0.3, 0.16), 3.0), Vector3(dcx, 0.006, hw + 0.75)))
+	# (the caravan's own steps, a little higher, and its mat: they came along)
+	var to := Vector3(dcx - (DOOR_X.x + DOOR_X.y) * 0.5, 0, hw - CV_W * 0.5)
+	var steps := Gear.part("lepcso", to, Gear.VAN)
+	steps.scale.y = 1.22
+	root.add_child(steps)
+	root.add_child(Gear.part("labtorlo", to, Gear.VAN))
+	_bare(_bus_world(Vector3(dcx, 0, hw + 0.62)), Vector2(0.46, 0.62), CV_YAW)
 	root.add_child(MeshLib.box(Vector3(dw - 0.04, 0.05, hw * 0.0 + 0.3), rubber, Vector3(dcx, 0.6, hw - 0.12)))
 	root.add_child(MeshLib.rbox(Vector3(0.2, 0.09, 0.07), 0.02, dark, Vector3(dcx, BUS_DOOR_TOP + 0.14, hw + 0.035)))
 	root.add_child(MeshLib.rbox(Vector3(0.17, 0.065, 0.03), 0.015, MeshLib.std(Color(1.0, 0.92, 0.75), 0.4, 0.0, Color(1.0, 0.78, 0.45), 3.0), Vector3(dcx, BUS_DOOR_TOP + 0.14, hw + 0.075)))
@@ -1098,8 +1102,12 @@ func _bus_inside(root: Node3D) -> void:
 		root.add_child(l)
 	root.add_child(MeshLib.box(Vector3(0.56, 0.05, 0.56), trim, Vector3(1.2, ceil_y - 0.02, 0)))
 	# panelled walls: under and over the windows, and the posts between them
-	_bus_wall(root, -zi, BUS_FAR_WINS, [], panel, trim)
-	_bus_wall(root, zi, BUS_YARD_WINS, [[BUS_HATCH.x, BUS_HATCH.y, BUS_HATCH_Y.x, BUS_HATCH_Y.y], [BUS_DOOR.x, BUS_DOOR.y, ft, BUS_DOOR_TOP]], panel, trim)
+	# (the lining goes round the wheels' wells, which stand into the bus)
+	var wells: Array = []
+	for x: float in BUS_AXLES:
+		wells.append([x - 0.66, x + 0.66, ft, 1.16])
+	_bus_wall(root, -zi, BUS_FAR_WINS, wells, panel, trim)
+	_bus_wall(root, zi, BUS_YARD_WINS, [[BUS_HATCH.x, BUS_HATCH.y, BUS_HATCH_Y.x, BUS_HATCH_Y.y], [BUS_DOOR.x, BUS_DOOR.y, ft, BUS_DOOR_TOP]] + wells, panel, trim)
 	# the back wall round its window
 	var bx := BUS_BACK + 0.06
 	root.add_child(MeshLib.grain(MeshLib.box(Vector3(0.03, 1.32, zi * 2.0), panel, Vector3(bx, ft + 0.66, 0)), 1))

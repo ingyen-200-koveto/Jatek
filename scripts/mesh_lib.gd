@@ -80,6 +80,7 @@ static func wheel(parent: Node3D, pos: Vector3, side: float, s := 1.0, w := 1.0,
 	parent.add_child(tyre)
 	var rim := mi(prop("rim"), tex("paint", rim_col, 3.0, 0.7, 0.6, 1.0, true), pos, rot)
 	rim.scale = Vector3(s, s * w, s)
+	rim.lod_bias = 4.0                    # bright steel: one sees every corner of the simpler ones
 	parent.add_child(rim)
 
 ## A corrugated sheet w wide (x) and d long (z), waves pitch apart and amp high, centred.

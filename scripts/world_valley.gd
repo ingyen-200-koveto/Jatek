@@ -427,6 +427,7 @@ func deck(xf: Transform3D, middle: Vector2, half: Vector2, y: float, boards := f
 			if not _deck_in.has(key):
 				_deck_in[key] = []
 			_deck_in[key].append(_decks.size())
+	_bare(c, half + Vector2(0.03, 0.03), atan2(-xf.basis.x.z, xf.basis.x.x))      # no grass comes up through a floor
 	_decks.append([p, Vector2(xf.basis.x.x, xf.basis.x.z).normalized(), Vector2(xf.basis.z.x, xf.basis.z.z).normalized(), half, c.y, boards, c.y])
 	return _decks.size() - 1
 

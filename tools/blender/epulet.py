@@ -179,6 +179,8 @@ def frame_band(g, P, o, w, t, col, seed=0.0, mat="vakolat", open_foot=False):
     """A flat band laid round an opening, w wide and t proud of the wall."""
     a, b, c = grow(o, 0.030), grow(o, 0.030 + 0.012), grow(o, 0.030 + w)
     d = grow(o, 0.030 + w + 0.010)
+    if open_foot:                                     # its legs stand on the threshold, cut off square
+        a, b, c, d = ([(x, o[0][1] - 0.02) if k < 2 else (x, y) for k, (x, y) in enumerate(q)] for q in (a, b, c, d))
     loops = [[P(x, y, 0.0) for x, y in a], [P(x, y, t) for x, y in b], [P(x, y, t) for x, y in c], [P(x, y, -0.004) for x, y in d]]
     s0 = len(g.f)
     g.mat(mat)
@@ -485,14 +487,23 @@ def panel_door(g, glass, P, w, h, d=-0.14, col=S(0.30, 0.42, 0.34), seed=0.0, pa
     lathe(g, [(0.0, 0.0), (0.009, 0.0), (0.009, 0.003), (0.0, 0.003)], 10, S(0.05, 0.05, 0.05), P(ax, mid - 0.05, z + 0.026), P.M @ rot((1, 0, 0), math.pi / 2), close=False)
 
 
-def plank_door(g, P, w, h, d=-0.10, col=LARCH, seed=0.0, n=5, painted=False, wear=0.4):
-    """Boards on battens, with long strap hinges and a ring."""
+def plank_door(g, P, w, h, d=-0.10, col=LARCH, seed=0.0, n=5, painted=False, wear=0.4, stop=True):
+    """Boards on battens, with long strap hinges and a ring. Laths behind them close the joints; stop: it
+    shuts against a rebate, so that no light comes past its edges (not for a leaf that stands open)."""
     pw = w / n
     rnd = np.random.default_rng(abs(int(seed * 13)) + 1)
     for i in range(n):
         tone = mul(col, rnd.uniform(0.84, 1.08))
         cc = (lambda q, x, p, t=tone, s=seed + i: worn(mul(mix(t, EARTH, 0.5 * smooth(0.35, 0.0, p[1] - P.o[1])), 0.90 + 0.16 * fbm((p[0] * 9, p[1] * 1.2, p[2] * 9), 1.6, s)), wear * (0.3 + 0.6 * smooth(0.5, 0.0, p[1] - P.o[1])) if painted else 0.0))
         board(g.mat("fal" if painted else "beam"), P((i + 0.5) * pw, 0.015, d), P((i + 0.5) * pw, h - 0.01, d), pw - 0.006, 0.030, P.x, cc, 0.0035, 3, 0.002, seed + i)
+    dark = mul(col, 0.42)
+    for i in range(1, n):
+        box(g.mat("fal" if painted else "beam"), P(i * pw, h / 2 + 0.002, d - 0.0175), (0.026, h - 0.03, 0.006), 0.0012, P.M, dark)
+    for y in (h * 0.17, h * 0.80):
+        box(g, P(w / 2, y, d - 0.029), (w - 0.05, 0.085, 0.018), 0.003, P.M, dark)
+    if stop:
+        for a, b, W, H in ((0.006, h / 2, 0.050, h + 0.03), (w - 0.006, h / 2, 0.050, h + 0.03), (w / 2, h, w, 0.050), (w / 2, 0.006, w, 0.040)):
+            box(g, P(a, b, d - 0.0235), (W, H, 0.012), 0.002, P.M, dark)
     for y in (h * 0.17, h * 0.80):
         tube(g.mat("iron"), [P(0.01, y, d + 0.020), P(w * 0.55, y, d + 0.020), P(w * 0.70, y, d + 0.019)], [0.020, 0.013, 0.004], 6, S(0.15, 0.14, 0.14), ry=[0.004, 0.004, 0.002], up=P.n)
         for k in (0.10, 0.30, 0.50):
