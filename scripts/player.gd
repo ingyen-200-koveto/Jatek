@@ -5,6 +5,8 @@ extends CharacterBody3D
 
 const EYE := 1.12
 const EYE_CROUCH := 0.74
+const SLIP_FEET := 1.6                 # down in the mud: from here on the feet are under us again, and we can turn
+const SLIP_OWN := 2.1                  # and from here on we don't see ourselves any more: the hands come back with their gear
 const INSPECT_LIGHT := 0.4             # the held snail's own light (see setup)
 const SPILL_LIGHT := 0.55              # what the headlamp spills on our hands and the bucket
 
@@ -72,7 +74,7 @@ var _zap_cd := 0.0
 var slip_t := -1.0                     # >= 0 while we lie in the mud after slipping (seconds into it)
 var _slip_cd := 0.0
 var _slip_v := Vector3.ZERO
-const SLIP_LEN := 1.9
+var _slip_look := Vector2.ZERO         # looking round from down there: the head turns, the body lies where it lies
 
 signal said(kind: String, data: Variant)   # things the main script turns into messages and HUD notes
 
@@ -156,6 +158,8 @@ func setup(w: World, f: SnailField) -> void:
 ## from outside, and nobody may come across our hands or bump into us there. spawn_at() brings us back.
 func park() -> void:
 	enabled = false
+	if slip_t >= 0.0:
+		_get_up()
 	end_inspect()
 	velocity = Vector3.ZERO
 	position = Vector3(0, -50, 0)
@@ -163,6 +167,8 @@ func park() -> void:
 	set_process(false)
 
 func spawn_at(p: Vector3, facing: float) -> void:
+	if slip_t >= 0.0:
+		_get_up()
 	visible = true
 	set_process(true)
 	loft = ""
@@ -261,6 +267,10 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var s := _sens * float(Game.settings.sens)
+		if slip_t >= 0.0 and slip_t < SLIP_FEET:
+			_slip_look.x = clampf(_slip_look.x - e.relative.x * s, -0.75, 0.75)
+			_slip_look.y = clampf(_slip_look.y - e.relative.y * s * (-1.0 if Game.settings.invert_y else 1.0), -0.5, 0.4)
+			return
 		yaw -= e.relative.x * s
 		pitch = clampf(pitch - e.relative.y * s * (-1.0 if Game.settings.invert_y else 1.0), -1.4, 1.3)
 
@@ -285,25 +295,15 @@ func _process(dt: float) -> void:
 	camera.position = Vector3(sin(_bob * 0.5) * 0.012 * moving * bk, _eye + _rise + absf(sin(_bob)) * 0.028 * moving * bk, 0)
 	camera.rotation = Vector3(pitch, 0, sin(_bob * 0.5) * 0.004 * moving * bk)
 	if slip_t >= 0.0:
-		# feet out front, down on our back looking at the rain, then up again
-		slip_t += dt
-		var down := clampf(slip_t / 0.28, 0.0, 1.0)
-		down = down * down
-		var up := clampf((slip_t - (SLIP_LEN - 0.55)) / 0.55, 0.0, 1.0)
-		var k := down * (1.0 - up * up * (3.0 - 2.0 * up))
-		camera.position.y = lerpf(_eye, 0.32, k)
-		camera.position.z = lerpf(0.0, 0.45, k)
-		camera.rotation.x = lerpf(pitch, 1.15, k)
-		camera.rotation.z = 0.28 * k * sin(slip_t * 2.0 + 0.5)
-		if slip_t >= SLIP_LEN:
-			slip_t = -1.0
+		_go_down(dt)
 	if zap_t >= 0.0:
 		_jump(dt)
 	_update_look()
 	_hold(dt)
 	if paper.wanted and (sprinting or inspecting() or slip_t >= 0.0 or not enabled):
 		paper.open(false)
-	view.stow = clampf(paper.k * 3.0, 0.0, 1.0)
+	view.stow = maxf(clampf(paper.k * 3.0, 0.0, 1.0), 1.0 - smoothstep(Fall.FREE - 0.12, Fall.LEN - 0.02, slip_t) if slip_t > 0.6 else 0.0)
+	view.fling = smoothstep(0.02, 0.17, slip_t) if slip_t >= 0.0 and slip_t < 0.7 else 0.0
 	view.update(dt)
 	paper.update(dt)
 	_update_rig()
@@ -334,17 +334,64 @@ func _jump(dt: float) -> void:
 
 ## Down in the mud: a few snails fly out of the container (main sends them to the host).
 func slip() -> void:
+	if slip_t >= 0.0:
+		return
 	slip_t = 0.0
-	_slip_cd = 6.0
+	_slip_cd = 6.5
 	_slip_v = Vector3(velocity.x, 0, velocity.z) * 1.1
+	_slip_look = Vector2.ZERO
 	sprinting = false
 	if carrying():
 		# out of our hand and into the grass
 		_put_at = position + Vector3(-sin(yaw), 0, -cos(yaw)) * 0.8
 		_let_it_down()
-	Game.play("plop", -1.0, 0.45)
-	Game.play("step_mud%d" % (randi() % 3 + 1), 0.0, 0.8)
-	said.emit("slip", position)
+	# for once we see ourselves: the boots go up in front of us, the arms and what is in them fly past
+	rig.equip(Gear.container_tier() if view.visible else -1, Gear.tool_tier() if view.visible else 0)
+	rig.arms.gone = bucket_lost
+	if rig.container:
+		rig.container.visible = not bucket_lost and not pulling()
+	rig.set_fill(clampf(bucket_kg / capacity(), 0.0, 1.0))
+	rig.arms.at_once()
+	_own_seen(true)
+	rig.fall.begin(randi() % 2)
+	# (they land where we shall be by the time the bucket has swung over)
+	said.emit("slip", position + _slip_v * 0.35)
+
+## Our head goes where the falling body takes it (fall.gd); a neck keeps the look steadier than that.
+func _go_down(dt: float) -> void:
+	var was := slip_t
+	slip_t += dt
+	var f := rig.fall
+	f.move(slip_t)
+	if slip_t >= Fall.LEN:
+		_get_up()
+		return
+	f.work_out(slip_t)
+	if slip_t > 1.15:
+		_slip_look *= exp(-dt * 5.0)
+	if was < SLIP_OWN and slip_t >= SLIP_OWN:
+		_own_seen(false)
+	var k := smoothstep(0.0, 0.16, slip_t) * (1.0 - smoothstep(Fall.LEN - 0.42, Fall.LEN, slip_t))
+	var way := f.head.basis.get_euler()
+	var look := Basis(Vector3.UP, way.y * 0.35 * cos(way.x) + _slip_look.x) * Basis(Vector3.RIGHT, f.sight() + _slip_look.y) * Basis(Vector3.BACK, _tilt(f) * 0.4)
+	camera.position = camera.position.lerp(f.eyes(), k)
+	camera.basis = Basis(camera.basis.get_rotation_quaternion().slerp(look.get_rotation_quaternion(), k))
+
+## How far the head hangs over to one side.
+func _tilt(f: Fall) -> float:
+	return clampf(f.head.basis.x.y, -0.6, 0.6)
+
+func _get_up() -> void:
+	slip_t = -1.0
+	_slip_look = Vector2.ZERO
+	rig.fall.stop()
+	rig.equip(-1, 0)
+	_own_seen(false)
+
+## Our own clothes and boots, and what is in our hands, seen by ourselves too.
+func _own_seen(on: bool) -> void:
+	rig.show_own(on)
+	_own_layers(FpView.LAYER if on else 2)
 
 ## A mushroom took effect (eating another of the same kind adds to the time left).
 func add_fx(k: String, secs: float) -> void:
@@ -365,7 +412,7 @@ func can_read() -> bool:
 	return world.has_paper and not inspecting() and slip_t < 0.0 and pending_pick == 0
 
 func _actions() -> void:
-	if slip_t >= 0.0 or hands_off:
+	if is_down() or hands_off:
 		return
 	if Input.is_action_just_pressed("lamp"):
 		set_lamp(not lamp_on)
@@ -548,7 +595,7 @@ func _within_sweep(c: Snail) -> Array:
 func _walk(dt: float) -> void:
 	var input := Vector2.ZERO
 	# a snail in the palm does not stop you: walk on while it goes into the bucket
-	if enabled and slip_t < 0.0:
+	if enabled and not is_down():
 		input = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	crouching = enabled and Input.is_action_pressed("crouch")
 	deep = world.deep_mud(position.x, position.z) if loft == "" else 0.0
@@ -590,7 +637,7 @@ func _walk(dt: float) -> void:
 		_zap_v = _zap_v.move_toward(Vector3.ZERO, dt * 11.0)
 		velocity.x = _zap_v.x
 		velocity.z = _zap_v.z
-	if slip_t >= 0.0:
+	if is_down():
 		# still sliding on along the mud for a moment
 		_slip_v = _slip_v.move_toward(Vector3.ZERO, dt * 3.5)
 		velocity.x = _slip_v.x
@@ -755,9 +802,9 @@ func refresh_gear() -> void:
 		_own_layers()
 
 ## Our own body and the things in our hands never throw shadows from our own headlamp.
-func _own_layers() -> void:
+func _own_layers(which := 2) -> void:
 	for m in rig.find_children("*", "GeometryInstance3D", true, false):
-		(m as GeometryInstance3D).layers = 2
+		(m as GeometryInstance3D).layers = which
 
 ## The wagon behind us has moved: our hand goes along with its grip (null: we have let go of it).
 func hold_cart(c: Cart) -> void:
@@ -768,7 +815,7 @@ func hold_cart(c: Cart) -> void:
 	view.hold_cart(g)
 
 func is_down() -> bool:
-	return slip_t >= 0.0
+	return slip_t >= 0.0 and slip_t < Fall.FREE
 
 func refresh_look() -> void:
 	rig.set_look(Game.settings.look)
@@ -818,6 +865,9 @@ func end_inspect() -> void:
 	rig.play("idle", 0.25)
 
 func _update_rig() -> void:
+	if slip_t >= 0.0 and is_down():
+		rig.play("idle", 0.2)
+		return
 	if inspecting():
 		if moving > 0.1:
 			rig.play("inspect_walk", 0.2, clampf(moving, 0.6, 1.3))

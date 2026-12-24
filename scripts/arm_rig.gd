@@ -13,6 +13,8 @@ const SNAIL_K := 0.055                 # the snail held up: its shell this wide 
 const SNAIL_AT := Vector3(0.012, -0.018, -0.088)   # where in the palm a picked snail sits (hand space)
 
 var rig: Node3D                        # the character: faces -Z, stands at its origin
+var fall: Fall                         # going down in the mud: then it says where the hands are
+var _fk := 0.0                         # and how much of them is its
 var hands: Array = [null, null]        # left and right glove
 var action := ""                       # the animation being played ("pick", "wave" ...)
 var action_t := 0.0                    # and for how long
@@ -88,10 +90,15 @@ func set_action(n: String) -> void:
 func reset() -> void:
 	_hang.reset()
 
+## What has just been put into the hands is held already.
+func at_once() -> void:
+	_hold = [1.0 if (cont and cont.visible) or pull else 0.0, 1.0 if tool else 0.0]
+
 func _process_modification_with_delta(dt: float) -> void:
 	if rig == null or not rig.is_visible_in_tree():
 		return
 	action_t += dt
+	_fk = fall.weight() if fall else 0.0
 	if can_t >= 0.0:
 		can_t += dt
 		if can_t > FpGarden.POUR:
@@ -99,7 +106,8 @@ func _process_modification_with_delta(dt: float) -> void:
 	var sk := get_skeleton()
 	var gx := sk.global_transform.orthonormalized()
 	var rb := rig.global_basis.orthonormalized()
-	_lean(sk, dt)
+	if _fk < 1.0:
+		_lean(sk, dt)
 	if sit:
 		_sit(sk)
 	clap = maxf(0.0, clap - dt)
@@ -233,9 +241,12 @@ func _carry(sk: Skeleton3D, gx: Transform3D, rb: Basis, dt: float) -> void:
 	var h := hands[0] as FpHand
 	var k: float = _hold[0]
 	if cont == null or not cont.visible or k <= 0.0:
+		_hang.reset()
+		if _fk > 0.0:
+			_flung(sk, gx, rb, 0)
+			return
 		h.pose("rest")
 		_place(sk, gx, 0, Transform3D.IDENTITY, 0.0, Vector3.ZERO)
-		_hang.reset()
 		return
 	h.pose(cont_bar)
 	var s := _shoulder(sk, gx, 0)
@@ -246,10 +257,16 @@ func _carry(sk: Skeleton3D, gx: Transform3D, rb: Basis, dt: float) -> void:
 	_off[0] = want if _hang.resting() else (_off[0] as Vector3).lerp(want, 1.0 - exp(-18.0 * dt))
 	var g: Vector3 = s + rb * (_off[0] as Vector3)
 	var floor_y := rig.global_position.y + 0.006
+	var pole := rb * Vector3(-0.45, 0.0, 1.0)
+	if _fk > 0.0:
+		# it goes up with the arm, swings right over and comes down on its bottom beside them
+		var f := fall.hand(0, fall.t)
+		g = g.lerp(rig.global_transform * (f[0] as Vector3), _fk)
+		pole = pole.lerp(rb * (f[1] as Vector3), _fk)
+	_hang.limit = lerpf(0.62, 2.2, _fk)
 	g.y = maxf(g.y, floor_y + hang)
 	var t := _swing(g, hang, rb, dt, floor_y)
 	var axis := -t.basis.x.normalized()
-	var pole := rb * Vector3(-0.45, 0.0, 1.0)
 	var e := s + rb * Vector3(-0.04, -0.2, 0.05)
 	for n in 3:
 		h.hold(g, axis, e, cont_bar)
@@ -358,6 +375,9 @@ func _tool(sk: Skeleton3D, gx: Transform3D, rb: Basis, dt: float) -> void:
 		if not bare and not showing:
 			gold = false
 	if bare:
+		if _show_k <= 0.0 and _fk > 0.0:
+			_flung(sk, gx, rb, 1)
+			return
 		if _show_k <= 0.0:
 			var picking := action == "pick"
 			h.pose("reach" if picking and action_t < 0.35 else ("pinch" if picking else "rest"))
@@ -408,6 +428,12 @@ func _tool(sk: Skeleton3D, gx: Transform3D, rb: Basis, dt: float) -> void:
 	turn = lerpf(turn, 0.75, show)
 	var dir := rb * (Basis(Vector3.UP, turn) * Vector3(0, -sin(down), -cos(down)))
 	var pole := rb * Vector3(0.5, -0.1, 1.0)
+	if _fk > 0.0:
+		var f := fall.hand(1, fall.t)
+		g = g.lerp(rig.global_transform * (f[0] as Vector3), _fk)
+		g.y = maxf(g.y, ground + 0.05)
+		dir = dir.slerp(_flung_way(rb, g - s, g.y - ground, reach), _fk).normalized()
+		pole = pole.lerp(rb * (f[1] as Vector3), _fk)
 	var e := s + rb * Vector3(0.05, -0.2, 0.05)
 	for n in 3:
 		h.hold(g, dir, e, tool_bar)
@@ -431,6 +457,28 @@ func _tool(sk: Skeleton3D, gx: Transform3D, rb: Basis, dt: float) -> void:
 	tool.global_transform = Transform3D(Basis(ax.cross(up).normalized(), up, -ax).scaled(Vector3.ONE * sc), bar[0])
 	if snail:
 		_set_snail(rb, tool.global_transform * (tool.get_meta("tip", Vector3(0, 0, -0.4)) as Vector3) + Vector3(0, -0.012, 0))
+
+## An empty hand on the way down: flung out, then flat on the ground.
+func _flung(sk: Skeleton3D, gx: Transform3D, rb: Basis, i: int) -> void:
+	var h := hands[i] as FpHand
+	h.pose("reach")
+	var f := fall.hand(i, fall.t)
+	var o := float(OUT[i])
+	var s := fall.shoulder(i)
+	var lies: float = f[2]
+	var way := ((f[0] as Vector3) - s).normalized()
+	way = way.lerp(Vector3(way.x, 0.0, way.z).normalized() + Vector3(0, 0.05, 0), lies).normalized()
+	var back := Vector3(o * 0.25, 0.55, 0.8).lerp(Vector3.UP, lies)
+	_place(sk, gx, i, _facing(rb * way, rb * back, rig.global_transform * (f[0] as Vector3)), _fk, rb * (f[1] as Vector3))
+
+## Which way a tool points then: on along the arm, and never into the ground.
+func _flung_way(rb: Basis, arm: Vector3, high: float, reach: float) -> Vector3:
+	var d := arm.normalized()
+	var flat := Vector3(d.x, 0, d.z)
+	flat = (flat.normalized() if flat.length() > 0.05 else rb.x) - rb.z * 0.45
+	var most := asin(clampf((high - 0.03) / reach, -0.2, 0.97))
+	var y := maxf(d.y, -sin(most))
+	return flat.normalized() * sqrt(maxf(0.0, 1.0 - y * y)) + Vector3(0, y, 0)
 
 ## The can held out in front at the hip, tipped until the water runs, swung a little from side to side.
 func _water(sk: Skeleton3D, gx: Transform3D, rb: Basis, s: Vector3, out: float) -> void:

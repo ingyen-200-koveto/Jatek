@@ -119,13 +119,16 @@ func make_rare(at: Vector3) -> Dictionary:
 	d["mm"] = snappedf(rng.randf_range(float(rr[3]), float(rr[4])), 0.1)
 	return d
 
-## Snails that tumbled out of someone's container round c: they land in the grass and crawl off.
-func spill(entries: Array, c: Vector3) -> Array:
+## Snails that tumbled out of someone's container round c: they fly out of it (after `wait` seconds), land
+## in the grass and crawl off.
+func spill(entries: Array, c: Vector3, wait := 0.0) -> Array:
 	var out := []
 	for e in entries:
 		var d := make_snail(world.snail_spot_near(rng, c, 0.35, 1.4))
 		d["mm"] = float(e[0])
 		d["sp"] = int(e[1])
+		d["from"] = Vector3(c.x, c.y + 0.62, c.z)
+		d["wait"] = snappedf(wait + rng.randf() * 0.16, 0.01)
 		out.append(d)
 	return out
 
@@ -264,7 +267,7 @@ func corrections() -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	for s in snails.values():
 		var sn := s as Snail
-		if sn.state == Snail.State.CRAWL:
+		if sn.state == Snail.State.CRAWL and not sn.flying():
 			out.append_array([float(sn.id), sn.position.x, sn.position.z, sn.yaw])
 	return out
 

@@ -612,7 +612,7 @@ func _set_kapu() -> void:
 
 ## Mud.
 func _set_csuszas() -> void:
-	long = 2.0
+	long = 3.9
 	gear(1, 0)
 	hour(0.40, 0.45)
 	clear_snails()
@@ -622,27 +622,50 @@ func _set_csuszas() -> void:
 	var f := Vector3(-sin(way), 0, -cos(way))
 	var r := Vector3(cos(way), 0, -sin(way))
 	p.spawn_at(ground(o - f * 30.0), way)
-	friend("piros", o - r * 2.7, way - PI / 2, "run", -0.1, true, 0.9)
-	walk("piros", [o - r * 3.4, o + r * 0.25], 2.9, -0.62, "run", "idle")
-	friend("sarga", o + f * 1.5 + r * 1.15, way + PI - 0.25, "idle", -0.05)
-	path = [[0.0, ground(o - f * 2.7 + r * 0.15, 0.66), ground(o + r * -0.30, 0.62), 46.0], [2.4, ground(o - f * 2.5 + r * 0.20, 0.64), ground(o + r * -0.02, 0.44), 43.0]]
+	# he comes running with a full bucket; his seat hits the mud at SLIP + Fall.SEAT: that is where the music comes in
+	friend("piros", o - r * 5.0, way - PI / 2, "run", -0.1, true, 0.9)
+	walk("piros", [o - r * 5.0, o + r * 9.0], RUN, SLIP - (5.0 - GOES_AT) / RUN, "run", "run")
+	friend("sarga", o + f * 1.35 + r * 1.35, way + PI - 0.75, "idle", -0.05)
+	path = [[0.0, ground(o - f * 2.75 + r * 0.10, 0.70), ground(o - r * 0.62, 0.64), 47.0], [SLIP - 0.25, ground(o - f * 2.70 + r * 0.12, 0.68), ground(o - r * 0.40, 0.62), 46.0],
+		[SLIP + 0.42, ground(o - f * 2.62 + r * 0.15, 0.64), ground(o + r * 0.02, 0.40), 44.0], [SLIP + 1.0, ground(o - f * 2.58 + r * 0.16, 0.62), ground(o + r * 0.10, 0.34), 43.0],
+		[4.2, ground(o - f * 2.45 + r * 0.18, 0.62), ground(o + r * 0.14, 0.42), 42.0]]
 	night_light(path[0][1], ground(o, 0.6))
 
+const RUN := 3.0                       # how fast he comes (m/s)
+const GOES_AT := 0.95                  # and where his boots go: so far before the middle of the picture
+const SLIP := 1.50
+
 func _go_csuszas(_dt: float) -> void:
-	var rp: RemotePlayer = m.remotes[fid("piros")]
-	at(0.70, "slip", func() -> void:
-		var q := rp.global_position
+	var id := fid("piros")
+	var rp: RemotePlayer = m.remotes[id]
+	at(SLIP, "slip", func() -> void:
 		var out: Array = []
-		for i in 6:
+		for i in 7:
 			out.append([30.0 + 2.0 * i, i % 2])
-		Net.to_all("snail_add", m.field.spill(out, q + Vector3(0.35, 0, 0)))
-		rp.fall()
-		rp.rig.mouth_force = 0.6
-		tracks[fid("piros")]["fill"] = 0.0
-		Game.play_at("slide", q, m, 0.0)
-		Game.play_at("plop", q, m, 2.0))
-	at(1.10, "laugh", func() -> void:
-		talkers[fid("sarga")] = [1.10, 2.4])
+		_from = rp.global_position
+		tracks[id]["free"] = true
+		var way := -rp.global_basis.z
+		Net.to_all("snail_add", m.field.spill(out, ground(_from + way * 0.6), 0.22))
+		rp.rig.fall.begin(0)
+		tracks[id]["fill"] = 0.25)
+	if _done.has("slip"):
+		# on along the mud, slower and slower (Player: _slip_v)
+		var s := minf(t - SLIP, RUN / 3.5)
+		var way := _way(id)
+		rp.global_position = ground(_from + way * (RUN * s - 1.75 * s * s))
+		rp.apply_state([rp.global_position, atan2(-way.x, -way.z), 0.0, "idle", true, 0, float(tracks[id].fill), false])
+	# she sees it, and then she laughs
+	at(SLIP + 0.45, "gasp", func() -> void:
+		mouth("sarga", "o"))
+	at(SLIP + 1.05, "laugh", func() -> void:
+		mouth("sarga", "vigyor")
+		talkers[fid("sarga")] = [SLIP + 1.05, 3.8])
+
+var _from := Vector3.ZERO
+
+func _way(id: int) -> Vector3:
+	var pts: Array = tracks[id].pts
+	return Vector3(pts[1].x - pts[0].x, 0, pts[1].z - pts[0].z).normalized()
 
 ## At Dezső's: the bucket onto the scale, money.
 func _set_eladas() -> void:

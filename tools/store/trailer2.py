@@ -105,21 +105,22 @@ SAID = {
     "en": [
         ("01", -14, 0.55, [["It’s", 0], ["midnight.", 1]], [["It’s", 2], ["*pouring.*", 3]]),
         ("02", -8.75, 0.0, [["*Normal*", 0], ["*people*", 1], ["are", 2], ["asleep", 3], ["by", 4], ["now.", 5]]),
-        ("03", 0, -2.02, [["But", 0], ["we…", 1]], [["are", 2], ["picking", 3], ["*snails.*", 4]]),
+        ("03", 0, -2.0, [["But", 0], ["we…", 1]], [["are", 2], ["picking", 3], ["*snails.*", 4]]),
         ("04a", 4, 0.02, [["*Bucket.*", 0]]),
         ("04b", 6.5, 0.0, [["*Headlamp.*", 0]]),
-        ("04c", 8, 0.10, [["A", 0.0], ["few", 0.10], ["good", 0.30], ["*friends.*", 0.50]]),
+        ("04c", 8, 0.10, [["A", 0], ["few", 1], ["good", 2], ["*friends.*", 3]]),
         ("05", 11.4, 0.0, [["Watch", 0], ["your", 1], ["*step!*", 2]]),
-        ("06", 14.35, 0.0, [["Never", 0], ["mind.", 1]]),
+        ("06", 14.35, 0.0, [["He’s", 0], ["fine.", 1]]),
         ("07", 16, 0.12, [["The", 0], ["buyer", 1], ["pays", 2], ["by", 3], ["the", 4], ["*kilo.*", 5]], [["No", 6], ["questions", 7], ["asked.", 8]]),
-        ("08", 21, 0.02, [["The", 0], ["money", 1], ["gets", 2], ["you", 3], ["*better*", 4], ["*tools.*", 5]], [["And", 6], ["a", 7], ["*bigger*", 8], ["*bucket.*", 9]]),
+        ("08a", 21, 0.02, [["The", 0], ["money", 1], ["gets", 2], ["you", 3], ["*better*", 4], ["*tools.*", 5]]),
+        ("08b", 25, 0.05, [["And", 0], ["a", 1], ["*bigger*", 2], ["*bucket.*", 3]]),
         ("09", 32.3, 0.0, [["Just", 0], ["watch", 1], ["your", 2], ["*bucket!*", 3]]),
         ("10", 37, 0.08, [["Yes.", 0]], [["The", 1], ["deer", 2], ["*steals.*", 3]]),
         ("11", 40, -0.05, [["And", 0], ["the", 1], ["hedgehog", 2], ["*eats.*", 3]]),
         ("12a", 42, 0.03, [["Meadow.", 0]]),
         ("12b", 43.5, 0.03, [["Forest.", 0]]),
         ("12c", 45, 0.03, [["Marsh.", 0]]),
-        ("12d", 46.5, 0.03, [["*Wine*", 0.0], ["*cellar.*", 0.28]]),
+        ("12d", 46.5, 0.03, [["*Wine*", 0], ["*cellar.*", 1]]),
         ("13", 48, 0.12, [["*Rare*", 0], ["snails.", 1]]),
         ("14", 52, 0.25, [["A", 0], ["village", 1], ["*you*", 2], ["*bring*", 3], ["back", 4], ["to", 5], ["*life.*", 6]]),
         ("15", 57, 0.0, [["And", 0], ["somewhere…", 1]], [["the", 2], ["*Golden*", 3], ["*Snail.*", 4]]),
@@ -131,7 +132,7 @@ SAID = {
 NOTE = {"hu": "A mesélő hangja gépi hang.  ·  Zene: Bryan Teoh – Hold on a Sec", "en": "The narrator is a synthetic voice.  ·  Music: Bryan Teoh – Hold on a Sec"}
 SIZE = {"04a": 150, "04b": 150, "04c": 128, "05": 116, "06": 104, "12a": 140, "12b": 140, "12c": 140, "12d": 140, "13": 124, "17": 90, "18": 103}
 STAY = {"03": 2.0, "18": 99.0}          # (gone as the band comes in; till the end)
-LOW = {"02": 975, "04a": 962, "04b": 985, "08": 982, "10": 970, "11": 985}                       # (there is something to see where the words would stand)
+LOW = {"02": 975, "04a": 962, "04b": 985, "08": 982, "08a": 982, "08b": 982, "10": 970, "11": 985}                       # (there is something to see where the words would stand)
 
 
 def spans():

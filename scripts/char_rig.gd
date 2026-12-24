@@ -7,6 +7,7 @@ extends Node3D
 const GLB := "res://assets/characters/csigasz.glb"
 const LOOPS := ["idle", "walk", "run", "crouch", "crouch_walk", "inspect", "inspect_walk"]
 # the bones the inspect pose holds still while the legs walk on underneath
+const OWN := ["top", "bot", "botl", "kant", "feet", "kapu", "gall", "hev", "csat"]      # what one sees of oneself, looking down
 const HOLD_BONES := ["spine", "head", "upper_arm.L", "upper_arm.R", "forearm.L", "forearm.R", "hand.L", "hand.R"]
 
 # every choice the customiser offers; the first entry is the default
@@ -50,6 +51,7 @@ var anim: AnimationPlayer
 var meshes := {}             # name -> MeshInstance3D
 var lamp: SpotLight3D
 var lamp_on := false
+var fall: Fall                 # going down in the mud (its `t` is moved on by whoever this rig belongs to)
 var arms: ArmRig               # what the hands do
 var villager := false          # somebody who lives here (villager.gd): clothes of their own, no headlamp
 const BACK_AT := {"esokabat": 0.350, "pulcsi": 0.334, "ing": 0.324, "melleny": 0.326, "triko": 0.318, "kabat1": 0.350, "kabat2": 0.358}
@@ -103,6 +105,7 @@ var _oneshot := false
 
 static var _scene: PackedScene
 static var _mat: ShaderMaterial
+static var _tuned := {}                    # meshes that have been seen to (_mark_seat, _stiff_boots)
 static var _cloth := {}                # rubber, felt, wool and cotton in the wearer's colour
 
 static func default_look() -> Dictionary:
@@ -136,6 +139,72 @@ static func fitting_name(l: Dictionary, rng: RandomNumberGenerator) -> String:
 	var bearded := String(l.get("fh", "nincs")) != "nincs"
 	var pool: Array = NAMES_M if bearded or rng.randf() < 0.5 else NAMES_F
 	return pool[rng.randi() % pool.size()]
+
+## Where the trousers fold up tight (squatting, getting up out of the mud) the body's own seat and the tops of its
+## legs may come through them: those take the trousers' colour. They are marked once in the vertex colours, see
+## character.gdshader.
+static func _mark_seat(mi: MeshInstance3D) -> void:
+	var mesh := mi.mesh as ArrayMesh
+	if mesh == null or mi.skin == null:
+		return
+	var a := mesh.surface_get_arrays(0)
+	if a.is_empty() or a[Mesh.ARRAY_BONES] == null:
+		return
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var bones: Variant = a[Mesh.ARRAY_BONES]
+	var w: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]
+	var per := w.size() / v.size()
+	var under := _binds(mi.skin, ["hips", "thigh.L", "thigh.R"])
+	var form := mesh.surface_get_format(0)
+	var stride := RenderingServer.mesh_surface_get_format_attribute_stride(form, v.size())
+	var off := RenderingServer.mesh_surface_get_format_offset(form, v.size(), Mesh.ARRAY_COLOR)
+	var raw: PackedByteArray = RenderingServer.mesh_get_surface(mesh.get_rid(), 0).get("attribute_data", PackedByteArray())
+	if under.is_empty() or raw.size() < stride * v.size():
+		return
+	for i in v.size():
+		if v[i].y > 0.435 or v[i].y < 0.29:
+			continue
+		var own := 0.0
+		for j in per:
+			if int(bones[i * per + j]) in under:
+				own += w[i * per + j]
+		if own > 0.9:
+			raw[i * stride + off + 3] = 76
+	mesh.surface_update_attribute_region(0, 0, raw)
+
+## The shaft of a boot goes with the shin alone: what it had of the thigh pulled a corner of it up in a deep squat.
+static func _stiff_boots(mi: MeshInstance3D) -> void:
+	var mesh := mi.mesh as ArrayMesh
+	if mesh == null or mi.skin == null:
+		return
+	var from := _binds(mi.skin, ["thigh.L", "thigh.R"])
+	var to := _binds(mi.skin, ["shin.L", "shin.R"])
+	if from.size() < 2 or to.size() < 2:
+		return
+	for s in mesh.get_surface_count():
+		var d := RenderingServer.mesh_get_surface(mesh.get_rid(), s)
+		var raw: PackedByteArray = d.get("skin_data", PackedByteArray())
+		var count := int(d.get("vertex_count", 0))
+		if raw.is_empty() or count == 0:
+			continue
+		var form := mesh.surface_get_format(s)
+		var stride := RenderingServer.mesh_surface_get_format_skin_stride(form, count)
+		var per := 8 if form & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS else 4
+		for i in count:
+			for j in per:
+				var at := i * stride + j * 2
+				var k := from.find(raw.decode_u16(at))
+				if k >= 0:
+					raw.encode_u16(at, to[k])
+		mesh.surface_update_skin_region(s, 0, raw)
+
+static func _binds(skin: Skin, names: Array) -> Array:
+	var out := []
+	for n: String in names:
+		for i in skin.get_bind_count():
+			if skin.get_bind_name(i) == StringName(n):
+				out.append(i)
+	return out
 
 ## Fills in anything missing or unknown, so looks from other players can never break the rig.
 static func sanitize(l: Dictionary, villager := false) -> Dictionary:
@@ -188,6 +257,12 @@ func build() -> void:
 		var mi := m as MeshInstance3D
 		meshes[String(mi.name)] = mi
 		var kind := String(mi.name).get_slice("_", 0)
+		if kind in ["body", "feet"] and not _tuned.has(mi.name):
+			_tuned[mi.name] = true
+			if kind == "body":
+				_mark_seat(mi)
+			else:
+				_stiff_boots(mi)
 		if kind == "hev":
 			mi.material_override = Gear.mat("leather")
 		elif kind == "csat":
@@ -216,7 +291,11 @@ func build() -> void:
 			_eye_rest.append(skeleton.get_bone_rest(bi).basis.get_rotation_quaternion())
 	_blink_t = randf_range(0.5, 4.0)
 	_gaze_t = randf_range(0.3, 2.0)
+	fall = Fall.new()
+	skeleton.add_child(fall)
+	fall.setup(self)
 	arms = ArmRig.new()
+	arms.fall = fall
 	skeleton.add_child(arms)
 	arms.setup(self)
 	head_slot = _attach("head")
@@ -289,6 +368,7 @@ func set_look(l: Dictionary) -> void:
 		bottom = "farmer"                # the bib is under the coat or the vest
 	var feet := String(look.feet) if int(gear.boots) == 0 else "csizma%d" % int(gear.boots)
 	var pack: bool = carry_back or look.acc == "hatizsak"
+	fall.pack = 0.25 if carry_back else (0.13 if pack else 0.0)
 	var low: bool = feet in ["szandal", "cipo", "felcipo"]       # trouser legs hang over these, boots go over them
 	var scarf := "vastag" if top in ["esokabat", "kabat1", "kabat2", "felolto", "kopeny", "ing", "pulcsi", "melleny"] else "vekony"
 	for n in meshes:
@@ -301,6 +381,7 @@ func set_look(l: Dictionary) -> void:
 			"body", "eyelids":
 				show = true
 				tint = skin
+				tint2 = _lin(look.bottom_color)
 				pattern = 5.0
 			"eyes":
 				show = true
@@ -552,6 +633,18 @@ func set_first_person(on: bool) -> void:
 				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if m.has_node("arnyek") else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	tag.visible = tag.text != "" and not on
 
+## What we see of ourselves flat on our back: the clothes, the boots and the gloves, not the head we look out of.
+func show_own(on: bool) -> void:
+	var see := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on else GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	for n: String in meshes:
+		if n.get_slice("_", 0) in OWN:
+			(meshes[n] as MeshInstance3D).cast_shadow = see
+	for h in arms.hands + [container, tool]:
+		if h:
+			for m: GeometryInstance3D in (h as Node).find_children("*", "GeometryInstance3D", true, false):
+				if not Konnyu.is_shade(m):
+					m.cast_shadow = see
+
 func play(n: String, blend := 0.2, speed := 1.0) -> void:
 	if anim == null or not anim.has_animation(n):
 		return
@@ -595,7 +688,7 @@ func _process(dt: float) -> void:
 		_blink_t = 0.34 if randf() < 0.15 else randf_range(2.0, 5.5)
 		_blink_age = 0.0
 	_blink_age += dt
-	_blink = blink_amount(_blink_age)
+	_blink = maxf(blink_amount(_blink_age), fall.shut())
 	_look_around(dt)
 	_apply_lid()
 	_talk(dt)
@@ -629,6 +722,8 @@ func _talk(dt: float) -> void:
 	var want := 0.0
 	if mouth_force >= 0.0:
 		want = mouth_force
+	elif fall.down():
+		want = fall.gape()
 	elif talk > 0.02:
 		_syl_t -= dt
 		if _syl_t <= 0.0:

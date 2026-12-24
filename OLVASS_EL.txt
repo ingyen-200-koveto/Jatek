@@ -1,19 +1,16 @@
-CSIGASZEDŐ – teszt verzió 0.11.1
+CSIGASZEDŐ – teszt verzió 0.11.2
 ================================
 
 Indítás: Csigaszedo.exe (Windows 10/11, 64 bit). Nem kell telepíteni.
 Ha a Windows SmartScreen szól: "További információ" -> "Futtatás mindenképp".
 (Aláíratlan teszt exe, ezért szól. Steamről indítva ilyen nem lesz.)
 
-ÚJ A 0.11.1-BEN
+ÚJ A 0.11.2-BEN
 ---------------
- * A barátok neve és a kimondott mondatok messziről is élesek, olvashatók
-   (eddig a távoli háttér előtt elmosódtak).
- * Eltűntek az apró fekete pöttyök, amik világos falakon, a deszkák közt
-   villogtak.
- * Gyengébb grafikán is jól néz ki a távoli kiskocsi, a szerszámos tábla és a
-   többi festett tárgy (eddig úgy tűnt, mintha lehámlott volna a festékük).
- * Az angol szövegben egy csigánál már nem "1 snails" áll.
+ * Emberi esés: ha a sárban kiszalad alólad a csizma, a karakter hadonászva
+   fenékre huppan, elterül, aztán feltápászkodik. Kívülről és a saját
+   szemeddel is látod, közben fröccsen a sár, és repülnek a csigák.
+ * Négy új hang az eséshez.
 
 MI VÁLTOZOTT A 0.10.0 ÓTA
 -------------------------
@@ -32,6 +29,13 @@ MI VÁLTOZOTT A 0.10.0 ÓTA
  * Gyorsabb: ha a gép nem bírja, a játék magától kisebb felbontásra vált.
  * Kilépéskor mindig rendesen bezárul (előtte néha beragadhatott), és erősebb
    a védelem a kis fekete kockák ellen.
+ * A barátok neve és a kimondott mondatok messziről is élesek, olvashatók
+   (eddig a távoli háttér előtt elmosódtak).
+ * Eltűntek az apró fekete pöttyök, amik világos falakon, a deszkák közt
+   villogtak.
+ * Gyengébb grafikán is jól néz ki a távoli kiskocsi, a szerszámos tábla és a
+   többi festett tárgy (eddig úgy tűnt, mintha lehámlott volna a festékük).
+ * Az angol szövegben egy csigánál már nem "1 snails" áll.
 
 MIRŐL SZÓL
 ----------

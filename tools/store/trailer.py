@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """Cuts the trailer: the game's own shots (film.gd), its display in Hungarian or English laid over them, captions,
-the csárdás (zene.py) and the sounds of the game under it. Every cut falls on a beat.
+the music and the sounds of the game under it. Every cut falls on a beat, and so does the seat of the one who slips.
 
     python3 tools/store/trailer.py FILM_DIR ZENE.wav OUT.mp4 hu|en [--from=S --to=S] [--quick]
     ... --stills=S,S,...    only these moments (seconds), as OUT_0123.png (the frame's number)
+    ... --parts=4           the picture in so many parts at the same time
 
 FILM_DIR/NAME/kep.mkv    the picture without the display        (nyers.sh makes these from the PNG frames)
 FILM_DIR/NAME/hud_hu_0.mkv, _1.mkv    the display alone, on black and on white
 FILM_DIR/NAME/hang.wav   what could be heard
-All of them begin at the shot's first frame.
+All of them begin at the shot's first frame. ZENE.wav is made by trailer_music.py: BEAT frames to a beat, beat 0 at 0 s.
 """
 import math
 import os
@@ -26,30 +27,38 @@ FPS, W, H = 30, 1920, 1080
 RATE = 48000
 CREAM, HONEY, INK = (255, 243, 219), (255, 190, 74), (43, 24, 12)
 
-# name, frames, has the display on it, sound level, [hu, en], caption from-till (s in the shot; a word between * is honey yellow)
+BEAT = 14                                                           # frames to a beat of the music
+
+# name, beats, has the display on it, sound level, [hu, en], caption from-till (s in the shot; a word between * is honey yellow)
 SHOTS = [
-    ("szem", 126, 0, 1.0, ("Magyarországon ezt *tényleg* csinálják.", "In Hungary, people *really* do this."), (0.35, 4.2)),
-    ("szedes", 180, 1, 0.9, ("Esős éjszaka. Fejlámpa. *Vödör.*", "Rainy night. Headlamp. *Bucket.*"), (0.25, 3.7)),
-    ("kapu", 120, 0, 0.8, ("*1–4 játékos*, közelségi hangchattel", "*1–4 players*, proximity voice chat"), (0.2, 4.0)),
-    ("csuszas", 60, 0, 1.2, None, None),
-    ("eladas", 120, 1, 1.0, ("Add el *Dezsőnek*…", "Sell them to *Dezső*…"), (0.2, 3.9)),
-    ("feszer", 100, 1, 1.0, ("…és vegyél *jobb szerszámot!*", "…and buy *better gear!*"), (0.1, 3.3)),
-    ("gereblye", 100, 1, 1.0, None, None),
-    ("szarvas", 100, 0, 1.0, ("Vigyázz a *vödrödre!*", "Watch your *bucket!*"), (0.2, 3.3)),
-    ("hajsza", 100, 1, 1.1, None, None),
-    ("suni", 50, 0, 1.2, None, None),
-    ("ret", 50, 0, 0.6, 1, (0.03, 1.7)),                            # (so many words of LIST)
-    ("erdo", 50, 0, 0.6, 2, (0.03, 1.7)),
-    ("nadas", 50, 0, 0.6, 3, (0.03, 1.7)),
-    ("pince", 50, 0, 0.6, 4, (0.03, 1.7)),
-    ("gyujtemeny", 50, 0, 0.8, ("*Ritka csigák*", "*Rare snails*"), (0.03, 1.7)),
-    ("falu", 150, 0, 0.8, ("Keltsd *új életre* a falut!", "Bring the village *back to life!*"), (0.3, 4.9)),
-    ("dobogo", 50, 0, 0.8, None, None),
-    ("raketa", 100, 0, 1.0, ("…és találd meg az *Aranycsigát!*", "…and find the *Golden Snail!*"), (0.1, 3.3)),
-    ("vege", 150, 0, 0.6, ("Tedd *kívánságlistára* a Steamen!", "Wishlist now on *Steam!*"), (1.25, 9.0)),
+    ("szem", 8, 0, 1.0, ("Magyarországon ezt *tényleg* csinálják.", "In Hungary, people *really* do this."), (0.35, 9.0)),
+    ("szedes", 12, 1, 0.9, ("Esős éjszaka. Fejlámpa. *Vödör.*", "Rainy night. Headlamp. *Bucket.*"), (0.25, 3.7)),
+    ("kapu", 8, 0, 0.8, ("*1–4 játékos*, közelségi hangchattel", "*1–4 players*, proximity voice chat"), (0.2, 9.0)),
+    ("csuszas", 8, 0, 1.25, None, None),                            # (down on beat 32: that is where the tune gets going)
+    ("eladas", 8, 1, 1.0, ("Add el *Dezsőnek*…", "Sell them to *Dezső*…"), (0.2, 9.0)),
+    ("feszer", 7, 1, 1.0, ("…és vegyél *jobb szerszámot!*", "…and buy *better gear!*"), (0.1, 9.0)),
+    ("gereblye", 7, 1, 1.0, None, None),
+    ("szarvas", 7, 0, 1.0, ("Vigyázz a *vödrödre!*", "Watch your *bucket!*"), (0.2, 9.0)),
+    ("hajsza", 7, 1, 1.1, None, None),
+    ("suni", 4, 0, 1.2, None, None),
+    ("ret", 4, 0, 0.6, 1, (0.03, 9.0)),                             # (so many words of LIST)
+    ("erdo", 4, 0, 0.6, 2, (0.03, 9.0)),
+    ("nadas", 4, 0, 0.6, 3, (0.03, 9.0)),
+    ("pince", 4, 0, 0.6, 4, (0.03, 9.0)),
+    ("gyujtemeny", 4, 0, 0.8, ("*Ritka csigák*", "*Rare snails*"), (0.03, 9.0)),
+    ("falu", 10, 0, 0.8, ("Keltsd *új életre* a falut!", "Bring the village *back to life!*"), (0.3, 9.0)),
+    ("arany", 4, 0, 0.9, ("…és találd meg az *Aranycsigát!*", "…and find the *Golden Snail!*"), (0.05, 9.0)),
+    ("dobogo", 4, 0, 0.8, ("…és találd meg az *Aranycsigát!*", "…and find the *Golden Snail!*"), (-9.0, 9.0)),   # (it is still there)
+    ("raketa", 6, 0, 1.0, None, None),
+    ("vege", 0, 0, 0.6, ("Hamarosan *elérhető* a Steamen!", "Coming soon to *Steam!*"), (1.80, 99.0)),
 ]
+VEGE = 150                                                          # frames of the end card: the tune stops on its eighth beat
+SHOTS = [(q[0], q[1] * BEAT if q[1] else VEGE) + q[2:] for q in SHOTS]
+FIRST_TAKE = ("szedes", "gereblye", "hajsza")                       # filmed again later for the told trailer: here it is the first one
+BEGINS = {"csuszas": 2}                                             # so many of its frames are left out, to have the thud on the beat
+PLOP = 9 * BEAT / FPS                                               # one more snail lands in a bucket, when the tune is over (s of the end card)
 # a list that grows by a word with every cut, each word staying where it is
-LIFT = {"szedes": 1.16, "gereblye": 1.22, "hajsza": 1.22, "csuszas": 1.10, "szarvas": 1.08, "suni": 1.10, "raketa": 1.12}
+LIFT = {"szedes": 1.18, "gereblye": 1.24, "hajsza": 1.26, "csuszas": 1.14, "szarvas": 1.10, "suni": 1.12, "raketa": 1.14, "arany": 1.06}
 LIST = (("Rét,", "erdő,", "nádas,", "*borospince*"), ("Meadow,", "forest,", "marsh,", "*wine cellar*"))
 
 
@@ -173,15 +182,44 @@ def lay(frame, cap, cx, cy, k, alpha=1.0):
     p += q[..., :3]
 
 
-class Reel:
-    """Frames of a video, one after the other, as W x H x 3 floats."""
+def folder(film, name, lang):
+    if name == "vege":
+        return os.path.join(film, name + "_" + lang)
+    return os.path.join(film, name + "_regi" if name in FIRST_TAKE and os.path.isdir(os.path.join(film, name + "_regi")) else name)
 
-    def __init__(self, path, flags="lanczos"):
+
+def filmed(path):
+    """How many frames of it there are: the last few of a shot are blank (the camera is off already)."""
+    b = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-vf", "scale=64:36,format=gray", "-f", "rawvideo", "-"], capture_output=True).stdout
+    f = np.frombuffer(b, np.uint8).reshape(-1, 64 * 36).astype(np.float32)
+    return int(np.nonzero(f.std(1) > 3.0)[0][-1]) + 1
+
+
+class Reel:
+    """Frames of a video, one after the other, as W x H x 3 floats. With `have` and `want` it is played a little slower:
+    so many frames there are, so many are needed; the ones between are two of them laid over each other."""
+
+    def __init__(self, path, flags="lanczos", have=0, want=0):
+        self.have, self.want, self.i, self.got, self.two = have, want, 0, 0, [None, None]
         self.p = subprocess.Popen(["ffmpeg", "-v", "error", "-i", path, "-vf", "scale=%d:%d:flags=%s" % (W, H, flags), "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
                                   stdout=subprocess.PIPE, bufsize=W * H * 3 * 2)
         self.last = None
 
     def next(self):
+        if self.want <= self.have:
+            return self.read()
+        at = self.i * (self.have - 1) / (self.want - 1)
+        self.i += 1
+        k = int(at + 1e-6)
+        while self.got < min(self.have, k + 2):
+            self.two = [self.two[1], self.read()]
+            self.got += 1
+        x = at - k
+        if self.got == k + 1:                                       # (the very last one)
+            return self.two[1]
+        return self.two[0] if x < 0.02 else self.two[0] * np.float32(1 - x) + self.two[1] * np.float32(x)
+
+    def read(self):
         b = self.p.stdout.read(W * H * 3)
         if len(b) == W * H * 3:
             self.last = np.frombuffer(b, np.uint8).reshape(H, W, 3).astype(np.float32)
@@ -227,15 +265,26 @@ def picture(film, out, lang):
     vig = vignette()
     at = 0
     grain = np.random.default_rng(4)
+    part, parts = (int(x) for x in opt("part", "0/1").split("/"))
+    total = sum(q[1] for q in SHOTS)
     for name, n, hud, _lvl, text, when in SHOTS:
         t0 = at / FPS
         at += n
+        if parts > 1 and min(parts - 1, (at - n // 2) * parts // total) != part:
+            continue
         if t0 >= hi or at / FPS <= lo or (stills and not any(at - n <= q < at for q in stills)):
             continue
-        d = os.path.join(film, name + "_" + lang if name == "vege" else name)
+        d = folder(film, name, lang)
         own = os.path.join(d, "kep_%s.mkv" % lang)                    # (where something written can be read in the picture)
         own = own if os.path.exists(own) else os.path.join(d, "kep.mkv")
-        src = Reel(own) if os.path.exists(own) else None
+        src = None
+        if os.path.exists(own):
+            skip = BEGINS.get(name, 0)
+            have = VEGE if name == "vege" else filmed(own) - skip
+            assert have >= n * 0.92, "%s: only %d frames for %d" % (name, have, n)
+            src = Reel(own, have=have, want=n)
+            for _ in range(skip):
+                src.read()
         over = None
         if hud and os.path.exists(os.path.join(d, "hud_%s_0.mkv" % lang)):
             over = [Reel(os.path.join(d, "hud_%s_%d.mkv" % (lang, k))) for k in (0, 1)]
@@ -273,7 +322,12 @@ def picture(film, out, lang):
                 a = min(1.0, (when[1] - t) / 0.10 + (0.0 if when[1] < n / FPS - 0.02 else 1.0))
                 if new:
                     a *= min(1.0, s / 0.07 + 0.2)
-                k = (pop(s) if new else 1.0) * (1.0 if isinstance(text, int) else 1.0 + 0.004 * s)
+                if when[0] < 0:
+                    s = t
+                    a = 1.0
+                k = (pop(s) if new and when[0] >= 0 else 1.0) * (1.0 if isinstance(text, int) else 1.0 + 0.004 * s)
+                if name == "vege" and t >= PLOP:
+                    k *= 1.0 + 0.07 * math.exp(-(t - PLOP) / 0.10)
                 lay(f, cap, cx, cy + (0.0 if isinstance(text, int) else math.sin(t * 1.3) * 1.5), k, a)
             if name == "vege" and t > n / FPS - 0.5:
                 f = f * max(0.0, (n / FPS - t) / 0.5)
@@ -303,19 +357,25 @@ def sound(film, zene, out):
     game = np.zeros((n + RATE, 2), np.float32)
     at = 0
     for name, frames, _hud, lvl, _t, _w in SHOTS:
-        p = os.path.join(film, name, "hang.wav")
+        p = os.path.join(folder(film, name, "hu"), "hang.wav")
         i = int(at / FPS * RATE)
         k = int(frames / FPS * RATE)
         at += frames
         if not os.path.exists(p):
             continue
-        s = read(p)[:k + int(0.12 * RATE)]                          # it runs a little under the next picture
+        b = int(BEGINS.get(name, 0) / FPS * RATE)
+        s = read(p)[b:b + k + int(0.12 * RATE)]                     # it runs a little under the next picture
         env = np.ones(len(s), np.float32)
         a, b = int(0.03 * RATE), int(0.15 * RATE)
         env[:a] = np.linspace(0, 1, a)
         env[-b:] *= np.linspace(1, 0, b)
         s = s * env[:, None] * lvl
         game[i:i + len(s)] += s[:max(0, len(game) - i)]
+    for file, late, lvl in (("pick", 0.0, 0.35), ("plop", 0.02, 0.75), ("clink", 0.05, 0.10)):       # the last word is a snail's
+        s = read(os.path.join(ROOT, "assets", "sounds", file + ".wav")) * lvl
+        i = int((total - VEGE / FPS + PLOP + late) * RATE)
+        s = s[:len(game) - i]
+        game[i:i + len(s)] += s
     m = read(zene)
     music = np.zeros_like(game)
     music[:min(len(m), len(game))] = m[:len(game)]
@@ -339,11 +399,22 @@ def sound(film, zene, out):
 
 def main():
     film, zene, out, lang = sys.argv[1:5]
-    if opt("stills"):
+    if opt("stills") or opt("part"):
         return picture(film, out, lang)
     tmp = out[:-4]
     sound(film, zene, tmp + "_hang.wav")
-    picture(film, tmp + "_kep.mp4", lang)
+    parts = int(opt("parts", 1))
+    if parts > 1:
+        each = [tmp + "_kep%d.mp4" % i for i in range(parts)]
+        jobs = [subprocess.Popen([sys.executable, __file__, film, zene, f, lang, "--part=%d/%d" % (i, parts)] + (["--quick"] if "--quick" in sys.argv else [])) for i, f in enumerate(each)]
+        assert not any([j.wait() for j in jobs])
+        with open(tmp + "_kep.txt", "w") as f:
+            f.write("".join("file '%s'\n" % os.path.abspath(e) for e in each))
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", tmp + "_kep.txt", "-c", "copy", tmp + "_kep.mp4"], check=True)
+        for f in each + [tmp + "_kep.txt"]:
+            os.remove(f)
+    else:
+        picture(film, tmp + "_kep.mp4", lang)
     cut = ["-ss", opt("from"), "-to", opt("to", "999")] if opt("from") else []
     subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", tmp + "_kep.mp4"] + cut + ["-i", tmp + "_hang.wav", "-map", "0:v", "-map", "1:a", "-c:v", "copy",
                     "-af", "loudnorm=I=-15:TP=-1.2:LRA=9,aresample=48000", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", out], check=True)

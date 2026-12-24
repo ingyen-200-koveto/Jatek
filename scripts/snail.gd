@@ -119,6 +119,11 @@ func setup(d: Dictionary) -> void:
 	position = d.pos
 	if bool(d.get("up", false)):
 		_up = 0.0                      # it is only just coming out of the ground
+	if d.has("from"):
+		_from = d.from                 # it is flying out of a bucket
+		_to = position
+		_air = -float(d.get("wait", 0.0))
+		visible = false
 	var shape := shape_of(species)
 	body = MeshLib.mi(MeshLib.body_mesh(shape), MeshLib.body_material())
 	shell = MeshLib.mi(MeshLib.shell_mesh(90, 20, shape), MeshLib.shell_material(), MeshLib.shell_pos(shape))
@@ -178,9 +183,40 @@ func _come_up(dt: float, world: World) -> void:
 	var rock := sin(_up * 19.0) * 0.22 * (1.0 - k)
 	basis = (Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, (1.0 - k) * 0.7 + rock) * Basis(Vector3.BACK, rock * 0.8)).scaled(Vector3.ONE * s)
 
+var _from := Vector3.INF               # out of whose bucket it is flying (INF: it is not), and where to
+var _to := Vector3.ZERO
+var _air := 0.0                        # for how long it has been in the air (below 0: it is still in there)
+const AIR := 0.52
+
+func flying() -> bool:
+	return _from != Vector3.INF
+
+## Out in an arc, turning over and over, all of it in the shell; then it lies there and thinks about it.
+func _tumble(dt: float, world: World) -> void:
+	_air += dt
+	if _air < 0.0:
+		return
+	visible = true
+	_retract = 1.0
+	_scared = 1.6
+	body.set_instance_shader_parameter("retract", 1.0)
+	body.set_instance_shader_parameter("crawl", 0.0)
+	var u := minf(1.0, _air / AIR)
+	var s := mm * VIS_K / 1000.0
+	_to.y = world.ground_y(_to.x, _to.z)
+	position = _from.lerp(_to, u) + Vector3(0, (0.35 + 0.15 * sin(seed_v * 9.0)) * 4.0 * u * (1.0 - u), 0)
+	basis = (Basis(Vector3.UP, yaw) * Basis(Vector3(cos(seed_v), 0, sin(seed_v)), (1.0 - u) * (7.0 + 3.0 * sin(seed_v * 5.0)))).scaled(Vector3.ONE * s)
+	if u >= 1.0:
+		_from = Vector3.INF
+		Game.play_at("pick", position, get_parent(), -9.0, 0.7)
+
 ## Crawling: a slow wander that steers away from the road and the edges of the field.
 func step(dt: float, t: float, world: World, lures: Array = []) -> void:
 	if state != State.CRAWL:
+		_from = Vector3.INF
+		return
+	if flying():
+		_tumble(dt, world)
 		return
 	if _up < 1.0:
 		_come_up(dt, world)

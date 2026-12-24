@@ -23,7 +23,8 @@ void vertex() {
 
 void fragment() {
 	vec3 base = clamp(vcol.rgb, 0.0, 1.0);
-	float tinted = step(0.5, vcol.a);
+	float seat = step(0.2, vcol.a) * step(vcol.a, 0.4);       // the body's own seat: as if it had the trousers on (CharRig._mark_seat)
+	float tinted = max(step(0.5, vcol.a), seat);
 	vec3 c = tint;
 	float rough = 0.62;
 	float spec = 0.4;
@@ -55,8 +56,8 @@ void fragment() {
 	} else if (pattern > 4.5 && pattern < 5.5) {
 		// skin: soft, a little uneven
 		float n = vnoise(uv * vec2(40.0, 30.0));
-		c = tint * (0.95 + 0.08 * n);
-		rough = 0.55;
+		c = mix(tint * (0.95 + 0.08 * n), tint2 * 0.8, seat);
+		rough = mix(0.55, 0.9, seat);
 		spec = 0.35;
 	} else if (pattern > 5.5) {
 		// hair: fine strands

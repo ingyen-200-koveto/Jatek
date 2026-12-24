@@ -1020,7 +1020,8 @@ func _ready() -> void:
 		"rain_loop", "frogs_loop", "crickets_loop", "hog_sniff", "hog_huff", "hog_munch", "deer_twig", "deer_bark", "deer_thud", "drip1", "drip2", "drip3", "pop", "sizzle", "hammer", "drill", "tarp", "horn",
 		"step_road1", "step_road2", "step_road3", "step_road4", "step_wood1", "step_wood2", "step_wood3", "step_wood4", "step_leaf1", "step_leaf2", "step_leaf3", "step_leaf4",
 		"bell", "heron", "zap", "locked", "gate", "paper_open", "paper_shut", "dog1", "dog2", "watering", "stew_loop",
-		"kolomp1", "kolomp2", "kolomp3", "salata", "ragcsal", "kurt", "szuszog", "petarda_fel", "petarda1", "petarda2", "petarda3", "fenykep"]
+		"kolomp1", "kolomp2", "kolomp3", "salata", "ragcsal", "kurt", "szuszog", "petarda_fel", "petarda1", "petarda2", "petarda3", "fenykep",
+		"fall_slip", "fall_seat", "fall_back", "fall_up"]
 	for who in ["f", "n"]:                # the village's voices, by syllable (see Speech)
 		for v in ["a", "aa", "e", "ee", "i", "o", "oe", "u", "ue"]:
 			names.append("hang_%s_%s1" % [who, v])

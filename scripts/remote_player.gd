@@ -20,7 +20,6 @@ var crouching := false
 var reading := false             # has grandad's map open
 var lost := false
 var home := false                # walking about the base, where the gear hangs in the shed
-var _fall_t := -1.0              # >= 0 while they lie in the mud after slipping
 var _jolt_t := -1.0
 
 func setup(id: int, pname: String, look: Dictionary) -> void:
@@ -77,19 +76,11 @@ func _process(dt: float) -> void:
 	position = position.lerp(_target, minf(1.0, dt * 12.0))
 	_yaw = lerp_angle(_yaw, _target_yaw, minf(1.0, dt * 12.0))
 	rotation.y = _yaw
-	if _fall_t >= 0.0:
-		# feet out front, flat on the back, then up again
-		_fall_t += dt
-		var down := clampf(_fall_t / 0.3, 0.0, 1.0)
-		var up := clampf((_fall_t - 1.35) / 0.55, 0.0, 1.0)
-		var k := down * down * (1.0 - up * up * (3.0 - 2.0 * up))
-		rig.rotation.x = 1.38 * k
-		rig.position.y = 0.12 * k
-		if _fall_t >= 1.9:
-			_fall_t = -1.0
-			rig.rotation.x = 0.0
-			rig.position.y = 0.0
-	elif _jolt_t >= 0.0:
+	if rig.fall.down():
+		rig.fall.move(rig.fall.t + dt)
+		if rig.fall.t >= Fall.LEN:
+			rig.fall.stop()
+	if _jolt_t >= 0.0:
 		_jolt_t += dt
 		var k := exp(-_jolt_t * 5.0)
 		rig.position.y = 0.17 * sin(minf(_jolt_t * 9.0, PI))
@@ -129,8 +120,9 @@ func snail_at() -> Vector3:
 	var s := rig.arms.snail as Node3D
 	return s.global_position if s and s.visible and rig.arms.showing else global_position + Vector3(0, 0.95, 0) + look_dir() * 0.3
 
+## The boots go out from under them (see fall.gd).
 func fall() -> void:
-	_fall_t = 0.0
+	rig.fall.begin(randi() % 2)
 
 ## They touched the electric fence: a hop and a good shake.
 func jolt() -> void:
@@ -141,7 +133,7 @@ func pour() -> void:
 	rig.pour()
 
 func is_down() -> bool:
-	return _fall_t >= 0.0
+	return rig.fall.down() and rig.fall.t < Fall.FREE
 
 ## The wagon behind them has moved: their hand goes along with its grip (null: they have let go of it).
 func hold_cart(c: Cart) -> void:

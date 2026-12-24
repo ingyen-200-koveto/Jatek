@@ -87,6 +87,7 @@ var _fill_waits := false               # the last snail is still in the air
 var _wall_k := 0.0                     # 0..1: how close a wall is in front (the gear is pulled in)
 var _key := ""
 var stow := 0.0                        # 0..1: the gear put aside while we read the map (player.gd)
+var fling := 0.0                       # 0..1: both arms on their way up and out of view: the boots have just gone
 var pulling := false                   # our left hand is on the handcart, the bucket hangs in front of it
 var _stowed := false
 var garden: FpGarden                   # the right hand with lettuce or the watering can
@@ -236,7 +237,7 @@ func update(dt: float) -> void:
 	# reading the map takes both hands: the bucket slides up on the arm, the tool goes under it
 	if stow > 0.0:
 		off += Vector3(0, -0.62, 0.12) * smoothstep(0.0, 1.0, stow)
-	var away := stow > 0.97
+	var away := stow > 0.97 or fling > 0.99
 	if away != _stowed:
 		_stowed = away
 		set_lost(player.bucket_lost)
@@ -246,12 +247,12 @@ func update(dt: float) -> void:
 	if player.crouching:
 		off.y -= 0.06
 	if cont and not pulling:
-		_carry(dt, off)
+		_carry(dt, off + Vector3(-0.20, 0.46, 0.06) * fling)
 	var out := maxf(garden.aside(), carry.aside())
 	if tool and not _stowed:
 		tool.visible = out < 0.97
 		tool_hand.visible = tool.visible
-	_right(dt, off + Vector3(0.10, -0.62, 0.14) * out)
+	_right(dt, off + Vector3(0.10, -0.62, 0.14) * out + Vector3(0.24, 0.52, 0.08) * fling)
 	_drop(dt)
 	garden.update(dt, off)
 	carry.update(dt, off)

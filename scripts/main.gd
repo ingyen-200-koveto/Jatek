@@ -220,6 +220,7 @@ func _ready() -> void:
 	player.fest = fest
 	player.enabled = false
 	player.said.connect(_on_player)
+	player.rig.fall.knock.connect(_knocked.bind(player))
 	menu_cam = Camera3D.new()
 	menu_cam.fov = 50.0
 	menu_cam.far = 900.0
@@ -1603,6 +1604,7 @@ func _sync_remotes() -> void:
 			rp.process_mode = Node.PROCESS_MODE_PAUSABLE
 			add_child(rp)
 			rp.setup(id, String(info.name), info.look)
+			rp.rig.fall.knock.connect(_knocked.bind(rp))
 			rp.position = world.spawn
 			remotes[id] = rp
 		else:
@@ -2781,9 +2783,32 @@ func _host_slip(from: int, pos: Vector3) -> void:
 	stats.slips = int(stats.get("slips", 0)) + 1
 	_tal(from, "slip")
 	if not out.is_empty():
-		Net.to_all("snail_add", field.spill(out, pos))
+		Net.to_all("snail_add", field.spill(out, pos, 0.2))
 		Net.to_peer(from, "bucket", b)
 	Net.to_all("slipped", [from, pos, n])
+
+## Somebody going down in the mud has just hit it with something (Fall.knock): heard, seen, and the grass
+## stays flat where they lay.
+func _knocked(kind: String, who: Node3D) -> void:
+	var f: Fall = who.get("rig").fall
+	if _args.has("slip"):
+		print("[fall] %s %s at %.2f" % ["we" if who == player else "they", kind, f.t])
+	var at: Vector3 = who.global_transform * f.touch(kind)
+	at.y = world.ground_y(at.x, at.z) + 0.02
+	var way := -who.global_basis.z
+	var near := who == player
+	var hard: float = {"slip": 0.25, "seat": 0.75, "back": 1.0, "boot": 0.3, "up": 0.15}[kind]
+	var snd := String({"slip": "fall_slip", "seat": "fall_seat", "back": "fall_back", "up": "fall_up"}.get(kind, "step_mud%d" % (randi() % 3 + 1)))
+	var vol: float = {"slip": -2.0, "seat": 0.0, "back": 0.0, "boot": -5.0, "up": -7.0}[kind]
+	if near:
+		Game.play(snd, vol - 2.0, randf_range(0.95, 1.06))
+	else:
+		Game.play_at(snd, at + Vector3(0, 0.2, 0), self, vol + 4.0, randf_range(0.93, 1.08))
+	MudSplash.burst(self, at, hard, way * (0.9 if kind in ["slip", "seat", "back"] else 0.2), 0.10 if kind in ["boot", "slip"] else 0.2)
+	if kind == "back" and world.tread_tex:
+		for i in 5:
+			var p := who.global_transform * Vector3(0, 0, f.hips.origin.z + (i - 0.4) * 0.24)
+			world.tread(Vector2(p.x, p.z), Vector2(way.x, way.z), 0.85, 0.42)
 
 ## Somebody has walked into the electric fence.
 func _zapped(who: int, pos: Vector3) -> void:
@@ -2853,7 +2878,6 @@ func _slipped(who: int, pos: Vector3, n: int) -> void:
 	var rp = remotes.get(who)
 	if rp:
 		rp.fall()
-	Game.play_at("plop", pos + Vector3(0, 0.3, 0), self, 2.0)
 	ui.notify("danger", Game.t("n_slip_t"), Game.t("n_slip") % Net.player_name(who))
 
 ## Host: count something a picker did tonight.
@@ -3305,13 +3329,20 @@ func _test_hooks() -> void:
 	_test_tend()
 	_test_fest()
 	_test_use()
-	if _args.has("slip") and mode == Mode.PLAY and _frames == int(_args.slip) and Net.is_host():
-		# test: a few snails in the bucket, then down in the mud
-		buckets[Net.me()] = [[30.0, 0], [31.5, 0], [22.0, 1]]
-		player.set_bucket(buckets[Net.me()])
-		player.slip()
-	if _args.has("slip") and _frames == int(_args.slip) + 200:
-		print("[slip] bucket %d, snails %d, awards %s" % [player.bucket.size(), field.snails.size(), str(Game.tally)])
+	if _args.has("slip") and mode == Mode.PLAY:
+		# test: --slip=N seconds into the night: a few snails in the bucket (the host's), then down in the mud
+		var was := t - get_process_delta_time()
+		if was < float(_args.slip) and t >= float(_args.slip):
+			if Net.is_host():
+				buckets[Net.me()] = [[30.0, 0], [31.5, 0], [22.0, 1]]
+				player.set_bucket(buckets[Net.me()])
+			player.slip()
+		if was < float(_args.slip) + 3.5 and t >= float(_args.slip) + 3.5:
+			var close := 0
+			for sn: Snail in field.snails.values():
+				if sn.visible and sn.position.distance_to(player.position) < 2.5:
+					close += 1
+			print("[slip] bucket %d, snails %d, by our feet %d, down %s, awards %s" % [player.bucket.size(), field.snails.size(), close, player.is_down(), str(Game.tally)])
 	# test: --card=N shows notebook page N's card (--tab=story opens the tab, in _go_lobby)
 	if _args.has("card") and mode == Mode.LOBBY and _frames == int(_args.get("card_at", "40")):
 		ui.story_card(int(_args.card))
