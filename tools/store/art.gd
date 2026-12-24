@@ -1,0 +1,481 @@
+extends Node3D
+## The store's key art: the title as big letters in the wet grass of the real valley, snails crawling
+## all over it, the pickers leaning over from behind to get them, and a deer making off with a bucket.
+##   ... -s tools/store/boot.gd -- --stage=res://tools/store/art.gd --pic=wide --title=DIR/cim_hu --out=x.png
+## Everything stands in a small space of its own: x to the right, y up, z towards the lens.
+
+const Pose := preload("res://tools/store/pose.gd")
+const Title := preload("res://tools/store/title3d.gd")
+
+const LOOKS := {
+	"piros": {"skin": "e8b894", "top": "pulcsi", "top_color": "2f6f8f", "hat": "sapka", "hat_color": "c53a2f", "hair": "oldalt", "hair_color": "6b4424", "eyes": "eber", "mouth": "vigyor", "nose": "gomb"},
+	"sarga": {"skin": "8d5a3b", "top": "esokabat", "top_color": "f2c230", "hat": "baseball", "hat_color": "e2672b", "hair": "copf", "hair_color": "1d1612", "eyes": "eber", "mouth": "o", "brows": "vekony"},
+	"bajusz": {"skin": "d49a73", "top": "melleny", "top_color": "6c8f3a", "hat": "kalap", "hat_color": "6b4b2e", "hair": "kopasz", "hair_color": "8c8c88", "fh": "bajusz", "eyes": "eber", "mouth": "vigyor"},
+	"szemuveg": {"skin": "e6b48e", "top": "esokabat", "top_color": "d9542b", "hat": "eso", "hat_color": "f2c230", "hair": "konty", "hair_color": "b9442a", "acc": "szemuveg", "nose": "hosszu", "eyes": "eber", "mouth": "o", "brows": "vekony"},
+}
+
+var args := {}
+var w: World
+var cam: Camera3D
+var at := Vector3(-30, 0, -6)          # the picture's place in the valley and the way the lens looks
+var yaw := 0.0
+var frame := 0
+var settle := 8
+var draw := 6
+var people := {}
+var sky := {}                          # the title's outline from above (cim_szin.py)
+var tk := 0.30                         # the title's size and how high its baseline is
+var tl := 0.15
+var animals: Array = []
+
+func arg(k: String, d: Variant) -> Variant:
+	if not args.has(k):
+		return d
+	return float(args[k]) if d is float else (int(args[k]) if d is int else String(args[k]))
+
+func vec(k: String, d: Vector3) -> Vector3:
+	if not args.has(k):
+		return d
+	var q := String(args[k]).split_floats(",")
+	return Vector3(q[0], q[1], q[2])
+
+func _ready() -> void:
+	for a in OS.get_cmdline_user_args():
+		var p := a.trim_prefix("--").split("=", true, 1)
+		args[p[0]] = p[1] if p.size() > 1 else "1"
+	Game.no_save = true
+	Game.village = ["lampak", "ora", "bolt", "szinpad"]
+	Game.settings.vfog = not args.has("novfog")
+	Game.settings.ssao = not args.has("nossao")
+	Game.settings.grass = arg("grass", 1.0)
+	Game.settings.shadows = arg("shadows", 3)
+	settle = arg("settle", 8)
+	draw = arg("draw", 5)
+	get_viewport().msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][arg("msaa", 0)]
+	get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if args.has("fxaa") else Viewport.SCREEN_SPACE_AA_DISABLED
+	get_viewport().mesh_lod_threshold = arg("lod", 0.6)
+	RenderingServer.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH)
+	get_viewport().positional_shadow_atlas_size = arg("atlas", 4096)
+	if args.has("title"):
+		sky = JSON.parse_string(FileAccess.get_file_as_string(String(args.title) + ".json"))
+	if args.has("bare"):
+		_bare()
+	else:
+		w = Maps.make("volgy")
+		add_child(w)
+		w.build(2026)
+		w.set_rain(arg("rain", 0.35))
+		w.apply_quality()
+		w.set_time(arg("k", 0.36))
+	if args.has("at"):
+		var q := String(args.at).split_floats(",")
+		at = Vector3(q[0], 0, q[1])
+		yaw = q[2]
+	at.y = ground(at.x, at.z)
+	if w:
+		_tidy()
+	cam = Camera3D.new()
+	cam.near = 0.05
+	cam.far = 600.0
+	add_child(cam)
+	cam.current = true
+	if w:
+		cam.attributes = w.cam_attr
+		w.look_far(true)
+	call("_" + String(args.get("pic", "wide")))
+	var f := out_of(vec("cam", _cam[0]))
+	cam.look_at_from_position(f, out_of(vec("aim", _cam[1])), Vector3.UP.rotated((basis_of() * Vector3.BACK).normalized(), arg("tilt", 0.0)))
+	cam.fov = arg("fov", float(_cam[2]))
+	if w and args.has("blur"):
+		var q := vec("blur", Vector3(9, 14, 0.06))
+		w.cam_attr.dof_blur_far_distance = q.x
+		w.cam_attr.dof_blur_far_transition = q.y
+		w.cam_attr.dof_blur_amount = q.z
+	if args.has("mist") and w:
+		w.env.fog_density *= arg("mist", 1.0)
+	var mv: Vector3 = vec("moon_at", _moon)
+	moon(mv.x, mv.y, mv.z)
+	if w:
+		w.follow(cam.position)
+	_lights()
+	cam.cull_mask = 0
+
+var _moon := Vector3(10.5, 9.6, 3.6)
+var _cam := [Vector3(0, 0.85, 5.6), Vector3(0, 0.72, 0), 27.0]
+
+func ground(x: float, z: float) -> float:
+	return w.ground_y(x, z) if w else 0.0
+
+## The marsh's electric fence runs right behind the group: not in this picture.
+func _tidy() -> void:
+	var things := w.find_child("Things", true, false)
+	if things == null:
+		return
+	var stake: Mesh = things.shape_of("villanykaro", things.MEZO)
+	for n in things.find_children("*", "GeometryInstance3D", true, false):
+		if n is MultiMeshInstance3D and n.multimesh and n.multimesh.mesh == stake:
+			n.visible = false
+			print("[stage] hidden stakes ", n.multimesh.instance_count)
+		elif n is MeshInstance3D and n.mesh:
+			var b: AABB = n.global_transform * n.mesh.get_aabb()
+			if b.position.x > 30.0 and b.size.x > 90.0 and b.size.y < 40.0:
+				n.visible = false
+				print("[stage] hidden ropes ", b)
+
+## Strings of warm bulbs between poles behind the group: the village is getting ready for its festival.
+func bulbs(from: Vector3, to: Vector3, n: int, sag: float, size := 0.055, energy := 5.0) -> void:
+	var mm := MultiMesh.new()
+	var ball := SphereMesh.new()
+	ball.radius = size
+	ball.height = size * 2.0
+	ball.radial_segments = 12
+	ball.rings = 6
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = Color(1.0, 0.66, 0.30) * energy
+	m.disable_fog = true
+	ball.material = m
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = ball
+	mm.instance_count = n
+	for i in n:
+		var k := (i + 0.5) / n
+		var p := from.lerp(to, k) - Vector3(0, sag * 4.0 * k * (1.0 - k), 0)
+		mm.set_instance_transform(i, Transform3D(Basis(), out_of(p)))
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+
+## Snails going about in the grass in front.
+func scatter(n: int, from: Vector3, to: Vector3, seed_v: int, small := 0.09, big := 0.13) -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = seed_v
+	for i in n:
+		var p := Vector3(r.randf_range(from.x, to.x), 0, r.randf_range(from.z, to.z))
+		var q := put(p)
+		q.y += 0.07
+		var s := snail(Vector3.ZERO, r.randf_range(small, big), 0 if r.randf() < 0.75 else 1, r.randf_range(-1.8, 1.8), Vector3(r.randf_range(-0.2, 0.2), 1, r.randf_range(-0.1, 0.25)), r.randf() * 40.0)
+		s.global_position = q
+
+## No valley, only the figures on a dark floor: to try poses quickly.
+func _bare() -> void:
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.10, 0.09, 0.17)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.25, 0.27, 0.45)
+	env.ambient_light_energy = 0.5
+	env.tonemap_mode = Environment.TONE_MAPPER_AGX
+	env.tonemap_exposure = 1.25
+	env.adjustment_enabled = true
+	env.adjustment_saturation = 1.22
+	env.adjustment_contrast = 1.06
+	var we := WorldEnvironment.new()
+	we.environment = env
+	add_child(we)
+	var fl := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(40, 40)
+	fl.mesh = pm
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.05, 0.10, 0.04)
+	fl.material_override = m
+	add_child(fl)
+	at = Vector3.ZERO
+
+func basis_of() -> Basis:
+	return Basis(Vector3.UP, yaw)
+
+## From the picture's own space into the valley, standing on its ground.
+func put(p: Vector3) -> Vector3:
+	var q := at + basis_of() * Vector3(p.x, 0, p.z)
+	q.y = ground(q.x, q.z) + p.y
+	return q
+
+## The same, but level: heights from the ground in the middle.
+func out_of(p: Vector3) -> Vector3:
+	return at + basis_of() * p
+
+# --- who and what is in it -----------------------------------------------------------------------
+
+func picker(name: String, p: Vector3, turn_y: float, cont: int, tool: int, pose := {}) -> CharRig:
+	var r := CharRig.new()
+	add_child(r)
+	r.build()
+	var l := CharRig.default_look()
+	for k in LOOKS[name]:
+		l[k] = LOOKS[name][k]
+	r.wear({"bucket": 0, "tool": 0, "lamp": int(pose.get("lamp", 0)), "boots": 0, "coat": 0})
+	r.set_look(l)
+	r.equip(cont, tool)
+	r.set_fill(float(pose.get("fill", 0.6)))
+	r.position = out_of(p) if pose.has("level") else put(p)
+	r.rotation.y = yaw + PI + turn_y          # 0: looks into the lens
+	r.scale = Vector3.ONE * float(pose.get("size", 1.0))
+	r.play(String(pose.get("anim", "idle")), 0.0)
+	r.anim.seek(float(pose.get("seek", 0.3)), true)
+	r.anim.pause()
+	r._gaze_to = pose.get("gaze", Vector2.ZERO)
+	r._gaze = r._gaze_to
+	r._gaze_t = 9999.0
+	r._blink_t = 9999.0
+	r._blink_age = 9.0
+	r.mouth_force = float(pose.get("mouth", 0.0))
+	r.set_lamp(bool(pose.get("lit", true)), float(pose.get("lamp_e", 2.2)), 30.0, 12.0, false)
+	var ps := Pose.on(r)
+	ps[0].turn = pose.get("turn", {})
+	people[name] = [r, ps[0], ps[1]]
+	return r
+
+## Puts a hand somewhere (in the picture's space): 0 the left one, 1 the right one.
+func hand(name: String, i: int, grab: Vector3, fingers: Vector3, back: Vector3, pose := "pinch", pole := Vector3.ZERO) -> void:
+	var b := basis_of()
+	var h := {"grab": out_of(grab), "fingers": b * fingers, "back": b * back, "pose": pose}
+	if pole != Vector3.ZERO:
+		h.pole = b * pole
+	people[name][2].hand[i] = h
+
+func snail(p: Vector3, size: float, sp := 0, head := 0.0, up := Vector3.UP, sd := 1.0, retract := 0.0) -> Node3D:
+	var s := Snail.make_model(size * 1000.0, sp, sd, true)
+	add_child(s)
+	var f := Vector3(sin(head), 0, cos(head))                # where it is going, 0 = towards the lens
+	var u := up.normalized()
+	f = (f - u * f.dot(u)).normalized()
+	s.global_transform = Transform3D((basis_of() * Basis(u.cross(-f), u, -f)).scaled(Vector3.ONE * size), out_of(p))
+	var b := s.get_node("Body") as GeometryInstance3D
+	b.set_instance_shader_parameter("retract", retract)
+	b.set_instance_shader_parameter("crawl", 0.6)
+	return s
+
+func title(scale_k: float, lift: float) -> Node3D:
+	if not args.has("title"):
+		return null
+	var t: Node3D = Title.make(String(args.title))
+	add_child(t)
+	t.global_transform = Transform3D(basis_of().scaled(Vector3.ONE * scale_k), out_of(Vector3(0, lift, 0)))
+	for m: VisualInstance3D in t.find_children("*", "VisualInstance3D", true, false):
+		m.layers = 3                       # it has a light of its own besides the others
+	tk = scale_k
+	tl = lift
+	return t
+
+## How high the title is at x (in the picture's space).
+func top(x: float) -> float:
+	if sky.is_empty():
+		return 0.55
+	var i := clampi(roundi((x / tk - float(sky.x0)) / float(sky.step)), 0, (sky.top as Array).size() - 1)
+	return tl + float(sky.top[i]) * tk
+
+## A snail on top of the letters at x; where: over the middle of the letter (z) and its way (1 to the right, -1 to the left).
+func on_top(x: float, size: float, way: float, sp := 0, sd := 1.0, z := 0.0, turn_out := 0.35) -> Node3D:
+	var d := 0.05
+	var n := Vector3(-(top(x + d) - top(x - d)) / (2.0 * d), 1.0, 0.25).normalized()
+	return snail(Vector3(x, top(x) - 0.012, z), size, sp, way * PI / 2 - way * turn_out, n, sd)
+
+## A roe deer with somebody's bucket in its mouth; `to`: where it looks.
+func deer(p: Vector3, turn_y: float, to: Vector3, buck := false, tier := 0) -> Deer:
+	Game.lv.bucket = tier
+	var d := Deer.new()
+	add_child(d)
+	d.setup(w, null, 7, buck)
+	d.position = put(p)
+	d.rotation.y = yaw + PI + turn_y          # 0: comes towards the lens
+	d.state = Deer.S.FREEZE
+	d._look = out_of(to)
+	d.carry = 1
+	for i in 60:
+		d.animate(0.05)
+	d._flick_t = 9999.0
+	d._flick = 0.0
+	animals.append(d)
+	return d
+
+func hog(p: Vector3, turn_y: float) -> Hedgehog:
+	var h := Hedgehog.new()
+	add_child(h)
+	h.setup(w, null, 4)
+	h.position = put(p)
+	h.rotation.y = yaw + PI + turn_y
+	h.state = Hedgehog.S.SEEK
+	for i in 30:
+		h.animate(0.03)
+	animals.append(h)
+	return h
+
+# --- light ---------------------------------------------------------------------------------------
+
+func _lights() -> void:
+	var b := basis_of()
+	# the headlamp of whoever takes the picture
+	var key := SpotLight3D.new()
+	key.light_color = Color(1.0, 0.90, 0.74)
+	key.light_energy = arg("key", 3.4)
+	key.spot_range = 16.0
+	key.spot_angle = arg("key_a", 34.0)
+	key.spot_angle_attenuation = 0.9
+	key.spot_attenuation = 0.7
+	key.shadow_enabled = true
+	key.shadow_blur = 1.6
+	key.light_specular = 0.6
+	add_child(key)
+	key.look_at_from_position(out_of(vec("key_at", Vector3(-2.1, 2.0, 4.6))), out_of(vec("key_to", Vector3(0.1, 0.55, 0))), Vector3.UP)
+	RenderingServer.global_shader_parameter_set("lamp_pos", Vector4(key.position.x, key.position.y, key.position.z, 1.0))
+	RenderingServer.global_shader_parameter_set("lamp_dir", -key.global_basis.z)
+	# moonlight from behind, on hats, shoulders and shells
+	var rim := DirectionalLight3D.new()
+	rim.light_color = Color(0.46, 0.62, 1.0)
+	rim.light_energy = arg("rim", 1.5)
+	rim.light_cull_mask = 6                 # the figures and the letters; the meadow gets less of it
+	rim.light_specular = 0.35
+	rim.shadow_enabled = true
+	rim.directional_shadow_max_distance = 30.0
+	add_child(rim)
+	rim.global_basis = Basis.looking_at(b * Vector3(-0.45, -0.75, 1.0).normalized())
+	var moonlit := rim.duplicate() as DirectionalLight3D
+	moonlit.light_energy = arg("moonlit", 0.45)
+	moonlit.light_cull_mask = 1
+	add_child(moonlit)
+	for who in people.values():
+		for g: VisualInstance3D in (who[0] as Node).find_children("*", "VisualInstance3D", true, false):
+			if not (g is Light3D):
+				g.layers = 4 | 8
+	for a in animals:
+		for g: VisualInstance3D in (a as Node).find_children("*", "VisualInstance3D", true, false):
+			if not (g is Light3D):
+				g.layers = 4 | 8
+	key.light_cull_mask = 0xFFFFF
+	# the letters are what must be read first
+	var own := SpotLight3D.new()
+	own.light_color = Color(1.0, 0.86, 0.60)
+	own.light_energy = arg("own", 2.6)
+	own.light_cull_mask = 2
+	own.spot_range = 14.0
+	own.spot_angle = 36.0
+	own.spot_attenuation = 0.6
+	own.light_specular = 0.35
+	add_child(own)
+	own.look_at_from_position(out_of(Vector3(0.6, 2.6, 5.0)), out_of(Vector3(0, tl + 0.2, 0)), Vector3.UP)
+	# the night's own blue in the shadows
+	var fill := OmniLight3D.new()
+	fill.light_color = Color(0.40, 0.52, 0.95)
+	fill.light_energy = arg("fill", 0.55)
+	fill.omni_range = 9.0
+	fill.light_specular = 0.1
+	add_child(fill)
+	fill.position = out_of(Vector3(2.6, 1.2, 3.2))
+
+## A big moon low over the roofs. az, el: degrees from where the lens looks; size: degrees across.
+func moon(az: float, el: float, size: float, bright := 1.05) -> void:
+	var dir := String(args.get("moon", ""))
+	if dir == "" or dir == "0":
+		return
+	var c := cam.global_basis.get_euler().y
+	var way := Vector3(-sin(c - deg_to_rad(az)) * cos(deg_to_rad(el)), sin(deg_to_rad(el)), -cos(c - deg_to_rad(az)) * cos(deg_to_rad(el)))
+	for q in [["udvar.png", 5.9, 0.55, 300.0], ["hold.png", 1.0, bright, 299.0]]:
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.albedo_texture = Title.pic(dir + "/" + q[0])
+		m.albedo_color = Color(q[2], q[2], q[2], 1.0)
+		if q[0] == "udvar.png":
+			m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		m.disable_fog = true
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		m.render_priority = -100
+		var mi := MeshInstance3D.new()
+		var qm := QuadMesh.new()
+		qm.size = Vector2.ONE * 2.0 * float(q[3]) * tan(deg_to_rad(size * 0.5)) * float(q[1])
+		mi.mesh = qm
+		mi.material_override = m
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
+		mi.look_at_from_position(cam.position + way * float(q[3]), cam.position + way * 2.0 * float(q[3]), Vector3.UP)
+
+# --- pictures ------------------------------------------------------------------------------------
+
+## The wide one: main capsule, headers.
+func _wide() -> void:
+	title(0.30, 0.15)
+	_cam = [Vector3(0.0, 0.92, 5.6), Vector3(0.0, 0.66, 0), 21.5]
+	# grins into the lens with the one he has
+	picker("piros", Vector3(-1.30, 0, -0.40), 0.06, -1, 0, {"turn": {"spine": Vector3(0.10, 0.0, 0.06), "head": Vector3(0.02, 0.04, 0.10)}, "gaze": Vector2(0.03, 0.02), "mouth": 1.0})
+	hand("piros", 1, Vector3(-1.66, 0.98, -0.12), Vector3(-0.10, 0.95, 0.20), Vector3(0.0, 0.1, -1.0), "pinch", Vector3(-0.7, -0.8, 0.0))
+	hand("piros", 0, Vector3(-1.03, top(-1.03) + 0.02, -0.03), Vector3(0.0, -0.25, 1.0), Vector3(0.0, 1.0, 0.25), "rest")
+	snail(Vector3(-1.67, 1.02, -0.10), 0.13, 0, 0.75, Vector3(0.0, 1, 0.2), 0.62)
+	# the two in the middle want the same one
+	picker("sarga", Vector3(-0.50, 0, -0.42), 0.36, -1, 0, {"turn": {"spine": Vector3(0.20, 0.0, -0.20), "head": Vector3(0.06, 0.10, -0.10)}, "gaze": Vector2(0.14, 0.16), "mouth": 1.7})
+	hand("sarga", 1, Vector3(-0.72, top(-0.72) + 0.02, -0.03), Vector3(0.0, -0.25, 1.0), Vector3(0.0, 1.0, 0.25), "rest")
+	hand("sarga", 0, Vector3(-0.17, top(0.05) + 0.17, 0.06), Vector3(0.93, -0.22, 0.30), Vector3(0.15, 0.98, 0.1), "reach", Vector3(-0.2, 0.3, -1.0))
+	picker("bajusz", Vector3(0.52, 0, -0.42), -0.40, -1, 0, {"turn": {"spine": Vector3(0.20, 0.0, 0.22), "head": Vector3(0.06, -0.10, 0.10)}, "gaze": Vector2(-0.16, 0.14), "mouth": 1.2})
+	hand("bajusz", 0, Vector3(0.70, top(0.70) + 0.02, -0.03), Vector3(0.0, -0.25, 1.0), Vector3(0.0, 1.0, 0.25), "rest")
+	hand("bajusz", 1, Vector3(0.31, top(0.05) + 0.16, 0.10), Vector3(-0.90, -0.30, 0.32), Vector3(-0.2, 0.95, 0.1), "reach", Vector3(0.2, 0.3, -1.0))
+	on_top(0.05, 0.25, 1.0, 0, 0.31, 0.04)
+	# and the last one sees where the bucket goes
+	picker("szemuveg", Vector3(1.12, 0, -0.42), 0.20, -1, 0, {"turn": {"spine": Vector3(-0.02, 0.0, 0.0), "head": Vector3(-0.02, 0.26, 0.06)}, "gaze": Vector2(0.34, -0.04), "mouth": 1.6})
+	hand("szemuveg", 1, Vector3(0.93, top(0.93) + 0.02, -0.03), Vector3(0.0, -0.25, 1.0), Vector3(0.0, 1.0, 0.25), "rest")
+	hand("szemuveg", 0, Vector3(1.40, 0.92, -0.20), Vector3(0.25, 0.92, -0.10), Vector3(0.5, 0.0, 0.8), "rest", Vector3(0.9, -0.7, 0.2))
+	deer(Vector3(2.18, 0, -1.10), -0.85, Vector3(0.2, 1.0, 5.6))
+	on_top(-1.38, 0.12, -1.0, 0, 0.77, 0.03)
+	bulbs(Vector3(-13.0, 4.6, -27.0), Vector3(-1.5, 5.4, -30.0), 17, 0.9)
+	bulbs(Vector3(-1.5, 5.4, -30.0), Vector3(12.0, 4.4, -26.0), 19, 1.0)
+	bulbs(Vector3(-16.0, 3.4, -21.0), Vector3(-2.5, 4.0, -23.0), 19, 0.8, 0.045)
+	scatter(9, Vector3(-2.0, 0, 0.55), Vector3(2.1, 0, 2.3), 5)
+	hog(Vector3(1.42, 0, 0.62), -1.15)
+	on_top(-0.93, 0.13, 1.0, 0, 0.12, 0.03)
+
+## The tall one: one big face, a snail held out to you, his friends behind him, the moon over his hat.
+func _tall() -> void:
+	title(arg("tk", 0.133), arg("tl", 0.13))
+	_cam = [Vector3(0.0, 0.98, 2.75), Vector3(0.0, 0.90, 0), 41.0]
+	_moon = Vector3(1.5, 11.5, 13.0)
+	picker("bajusz", Vector3(0.0, 0, -0.35), 0.0, -1, 0, {"turn": {"spine": Vector3(0.12, 0.0, 0.04), "head": Vector3(-0.04, 0.0, 0.07)}, "gaze": Vector2(0.0, 0.03), "mouth": 1.7})
+	hand("bajusz", 1, Vector3(-0.10, 0.575, 0.15), Vector3(0.80, 0.10, 0.60), Vector3(0.05, -1.0, 0.15), "palm", Vector3(-0.8, -0.8, 0.0))
+	hand("bajusz", 0, Vector3(0.14, 0.555, 0.13), Vector3(-0.80, 0.10, 0.60), Vector3(-0.05, -1.0, 0.15), "palm", Vector3(0.8, -0.8, 0.0))
+	snail(Vector3(0.0, 0.60, 0.16), 0.22, 0, 0.55, Vector3(0.0, 1, 0.10), 0.31)
+	picker("piros", Vector3(-0.60, 0, -0.80), 0.22, -1, 0, {"turn": {"spine": Vector3(0.10, 0.0, -0.16), "head": Vector3(0.04, 0.0, -0.10)}, "gaze": Vector2(0.18, 0.12), "mouth": 1.0})
+	hand("piros", 0, Vector3(-0.29, 0.80, -0.40), Vector3(0.70, -0.10, 0.70), Vector3(-0.3, 0.95, 0.2), "rest", Vector3(-0.4, -0.6, -0.6))
+	picker("sarga", Vector3(0.58, 0, -0.84), -0.22, -1, 0, {"turn": {"spine": Vector3(0.10, 0.0, 0.16), "head": Vector3(0.04, 0.0, 0.10)}, "gaze": Vector2(-0.18, 0.12), "mouth": 1.8})
+	hand("sarga", 1, Vector3(0.29, 0.80, -0.42), Vector3(-0.70, -0.10, 0.70), Vector3(0.3, 0.95, 0.2), "rest", Vector3(0.4, -0.6, -0.6))
+	deer(Vector3(1.30, 0, -2.6), -0.75, Vector3(0.0, 1.0, 2.7))
+
+## The very wide one without letters: the deer is off with the bucket, one runs after it, the rest have not noticed.
+func _hero() -> void:
+	_cam = [Vector3(0.0, 0.80, 8.2), Vector3(0.0, 0.78, 0), 14.6]
+	_moon = Vector3(-9.5, 5.6, 3.4)
+	picker("piros", Vector3(-1.55, 0, 0.10), 0.55, 0, 0, {"anim": "crouch", "seek": 0.2, "turn": {"head": Vector3(0.10, 0.10, 0.0)}, "gaze": Vector2(0.10, 0.14), "mouth": 1.0, "fill": 0.9})
+	hand("piros", 1, Vector3(-1.38, 0.22, 0.56), Vector3(0.15, -0.55, 0.80), Vector3(0.0, 0.85, 0.5), "reach", Vector3(-0.6, 0.2, 0.0))
+	snail(Vector3(-1.34, 0.10, 0.70), 0.15, 0, 1.3, Vector3(0.0, 1, 0.1), 0.31)
+	picker("sarga", Vector3(-0.62, 0, -0.45), 0.10, 2, 1, {"turn": {"spine": Vector3(0.05, 0.0, 0.0), "head": Vector3(0.0, 0.10, 0.05)}, "gaze": Vector2(0.10, -0.05), "mouth": 1.0, "fill": 0.8})
+	picker("bajusz", Vector3(0.18, 0, 0.05), -0.18, -1, 0, {"turn": {"spine": Vector3(0.02, 0.0, 0.0), "head": Vector3(-0.10, -0.10, 0.06)}, "gaze": Vector2(-0.24, -0.12), "mouth": 1.4})
+	hand("bajusz", 1, Vector3(-0.16, 1.02, 0.28), Vector3(-0.10, 0.92, 0.10), Vector3(0.0, 0.1, -1.0), "pinch", Vector3(-0.7, -0.8, 0.0))
+	snail(Vector3(-0.16, 1.055, 0.30), 0.14, 0, 0.6, Vector3(-0.05, 1, 0.15), 0.62)
+	picker("szemuveg", Vector3(1.35, 0, -0.35), 1.15, -1, 0, {"anim": "run", "seek": 0.16, "turn": {"spine": Vector3(0.14, 0.0, 0.0), "head": Vector3(-0.08, -0.35, 0.0)}, "gaze": Vector2(0.10, 0.0), "mouth": 1.8})
+	hand("szemuveg", 0, Vector3(1.80, 0.86, -0.28), Vector3(0.95, 0.15, 0.10), Vector3(0.0, 0.9, 0.3), "reach", Vector3(-0.2, -1.0, 0.0))
+	hand("szemuveg", 1, Vector3(1.74, 0.80, 0.02), Vector3(0.95, 0.10, 0.10), Vector3(0.0, 0.9, 0.3), "reach", Vector3(-0.2, -1.0, 0.0))
+	var d := deer(Vector3(2.72, 0, -0.75), 1.45, Vector3(2.0, 1.0, 6.0))
+	d.state = Deer.S.BOLT
+	d._speed = 5.5
+	d._gait = 0.02
+	for i in 14:
+		d.animate(0.02)
+	animals.erase(d)
+	bulbs(Vector3(-22.0, 4.8, -27.0), Vector3(-1.5, 5.4, -30.0), 30, 1.0)
+	bulbs(Vector3(-1.5, 5.4, -30.0), Vector3(22.0, 4.4, -26.0), 34, 1.1)
+	scatter(16, Vector3(-3.1, 0, 0.7), Vector3(3.0, 0, 2.2), 8, 0.07, 0.11)
+	hog(Vector3(0.95, 0, 0.95), 1.9)
+
+# --- frames --------------------------------------------------------------------------------------
+
+func _process(_dt: float) -> void:
+	frame += 1
+	for a in animals:
+		a.animate(0.001)
+	if frame == settle:
+		cam.cull_mask = 0xFFFFF
+	if frame == settle + draw:
+		var im := get_viewport().get_texture().get_image()
+		im.convert(Image.FORMAT_RGB8)
+		im.save_png(String(args.out))
+		print("[stage] saved ", args.out, " at ", Time.get_ticks_msec(), " ms")
+		get_tree().quit()
