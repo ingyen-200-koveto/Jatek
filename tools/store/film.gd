@@ -7,6 +7,8 @@ extends Node
 ## --film_pass=kep: the picture without the display; =hud: the display alone (--hud_bg=0|1: on black, on white),
 ## so that the slow picture is made once and the display in every language.
 ## --film_step=N: to try a shot out: draws only every Nth frame and saves those as DIR/NNN.png (--film_out=DIR).
+## --trailer=szedes@2.2+4.1,eladas@1.9: with moments (seconds) behind the name only those are drawn and saved: the
+## pictures for the store page.
 
 const Pose := preload("res://tools/store/pose.gd")
 const LOOKS := {
@@ -15,7 +17,7 @@ const LOOKS := {
 	"bajusz": {"skin": "d49a73", "top": "melleny", "top_color": "6c8f3a", "hat": "kalap", "hat_color": "6b4b2e", "hair": "kopasz", "hair_color": "8c8c88", "fh": "bajusz", "eyes": "eber", "mouth": "vigyor"},
 	"szemuveg": {"skin": "e6b48e", "top": "esokabat", "top_color": "d9542b", "hat": "eso", "hat_color": "f2c230", "hair": "konty", "hair_color": "b9442a", "acc": "szemuveg", "nose": "hosszu", "eyes": "eber", "mouth": "o", "brows": "vekony"},
 }
-const NAMES := {"piros": "Pista", "sarga": "Bandi", "bajusz": "Józsi", "szemuveg": "Juci"}
+const NAMES := {"piros": "Pista", "sarga": "Zsófi", "bajusz": "Józsi", "szemuveg": "Juci"}
 
 var m: Node                            # main.gd
 var shot := ""
@@ -29,6 +31,7 @@ var tracks := {}                       # friend -> how it walks
 var talkers := {}                      # friend -> [from, till]
 var poses := {}                        # friend -> the two Pose modifiers of its rig (made when asked for)
 var lights: Array = []                 # the crew's own lamps
+var paw: FpHand                        # the hand that reaches into the lens
 var _started := false
 var _n := 0
 var _done := {}
@@ -39,13 +42,19 @@ var _saved := 0
 var p: Player
 
 var _queue: Array = []
+var _moments: Array = []               # the frames wanted of this shot (none: every film_step-th)
 
 func setup(main: Node, name: String) -> void:
 	m = main
 	_queue = Array(name.split(","))       # (several one after the other: only for trying them out)
-	shot = _queue.pop_front()
+	_next()
 	process_priority = 100               # after everybody else has moved
 	process_mode = Node.PROCESS_MODE_ALWAYS
+
+func _next() -> void:
+	var q: PackedStringArray = String(_queue.pop_front()).split("@")
+	shot = q[0]
+	_moments = Array(q[1].split("+")).map(func(x: String) -> int: return int(round(float(x) * 30.0))) if q.size() > 1 else []
 
 func _ready() -> void:
 	seed(20261224)
@@ -81,23 +90,25 @@ func _process(dt: float) -> void:
 		return
 	t += dt
 	_step(dt)
-	var live := t >= -lead
+	var live := t >= -lead and t < long + 0.1
 	get_tree().root.disable_3d = not live or hud_only()
 	if String(m._args.get("film_pass", "")) == "kep":
 		m.ui.visible = false
 	_flag.visible = t >= -dt * 1.5 and t < -dt * 0.5
 	if _flag.visible:
-		print("[film] ", shot, " begins after frame ", Engine.get_process_frames())
+		print("[film] ", shot, " begins after frame ", Engine.get_process_frames(), " at ", Time.get_ticks_msec() / 1000.0, " s")
 	if m._args.has("film_step"):
 		var every := int(m._args.film_step)
 		var k := int(round(t / dt))
-		var shoot := t >= -0.001 and k % every == 0
-		# (the two frames before one that is kept are drawn as well: fog and light need them)
-		RenderingServer.render_loop_enabled = live and (k < 1 or posmod(-k, every) <= 2)
-		if shoot:
+		var shoot := (t >= -0.001 and k % every == 0) if _moments.is_empty() else k in _moments
+		# (with volumetric fog the frames before one that is kept have to be drawn as well: --film_warm=2)
+		var warm := int(m._args.get("film_warm", "0"))
+		var near_ := posmod(-k, every) <= warm if _moments.is_empty() else _moments.any(func(q: int) -> bool: return q >= k and q - k <= maxi(warm, 1))
+		RenderingServer.render_loop_enabled = live and (k > -3 and k < 1 and _moments.is_empty() or near_)
+		if shoot and live:
 			_flag.visible = false
 			_save.call_deferred()
-	if t >= long + 0.15:
+	if t >= long + 0.15 or (not _moments.is_empty() and _n > 70 and int(round(t / dt)) > int(_moments.max())):
 		print("[film] ", shot, " done, ", _n, " frames")
 		if _queue.is_empty():
 			get_tree().quit()
@@ -107,7 +118,7 @@ func _process(dt: float) -> void:
 
 ## Everything back as it was, for the next one.
 func _clear() -> void:
-	shot = _queue.pop_front()
+	_next()
 	_started = false
 	_saved = 0
 	_n = 0
@@ -133,12 +144,14 @@ func _clear() -> void:
 	m._clear_hog()
 	m._clear_deer()
 	m.cart_by = 0
+	m.running = true
 	clear_snails()
+	p.paper.open(false)
 	if p.slip_t >= 0.0:
 		p.slip_t = -1.0
 	p.set_lost(false)
 	p.enabled = true
-	p.show_hands(true)
+	p.show_hands(not at_base())            # (at home they are in their pockets)
 	p.camera.make_current()
 	m.ui.visible = true
 
@@ -148,10 +161,14 @@ func _save() -> void:
 	im.convert(Image.FORMAT_RGB8)
 	im.save_png("%s/%s_%03d.png" % [m._args.film_out, shot, _saved])
 	_saved += 1
+	print("[film] %s %d at %.1f s" % [shot, _saved - 1, Time.get_ticks_msec() / 1000.0])
 
 func _step(dt: float) -> void:
 	for id: int in tracks:
 		_walk_friend(id)
+	if cam:
+		for rp in m.remotes.values():
+			(rp as RemotePlayer).rig.tag.visible = false      # names only where there is a display as well
 	if has_method("_go_" + shot):
 		call("_go_" + shot, dt)
 	if cam:
@@ -234,6 +251,15 @@ func light(from: Vector3, to: Vector3, power: float, col := Color(1.0, 0.86, 0.6
 	lights.append(l)
 	return l
 
+## What the picture is lit by at night besides everybody's own lamps: a warm one from the side of the lens (whoever
+## holds it has a headlamp too), and the moon from behind.
+func night_light(from: Vector3, at_: Vector3, warm := 1.4, moon := 2.4) -> void:
+	var f := Vector3(at_.x - from.x, 0, at_.z - from.z).normalized()
+	var r := Vector3(-f.z, 0, f.x)
+	light(from + Vector3(0, 0.75, 0) - r * 0.7, at_, warm, Color(1.0, 0.85, 0.64), 38.0)
+	light(at_ + f * 3.2 + r * 2.2 + Vector3(0, 2.8, 0), at_, moon, Color(0.52, 0.66, 1.0), 42.0)
+	light(at_ + f * 3.0 - r * 2.6 + Vector3(0, 2.4, 0), at_, moon * 0.55, Color(0.52, 0.66, 1.0), 42.0)
+
 ## The body bent and the hands put somewhere, on top of what it is doing.
 func pose(who: String) -> Array:
 	if not poses.has(who):
@@ -242,6 +268,14 @@ func pose(who: String) -> Array:
 
 func rig(who: String) -> CharRig:
 	return (m.remotes[fid(who)] as RemotePlayer).rig
+
+## Another mouth on the same face.
+func mouth(who: String, kind: String) -> void:
+	var r := rig(who)
+	r.look.mouth = kind
+	for n: String in r.meshes:
+		if n.begins_with("mouth_"):
+			(r.meshes[n] as MeshInstance3D).visible = n == "mouth_" + kind
 
 ## 0 before a, 1 after b, softly in between.
 func ease_in(a: float, b: float) -> float:
@@ -316,7 +350,7 @@ func _walk_friend(id: int) -> void:
 	if pts.size() > 1 and not moving and is_finite(float(tr.get("end_yaw", INF))) and t > float(tr.t0):
 		yaw = float(tr.end_yaw)
 	var anim := String(tr.anim) if moving else String(tr.still)
-	rp.apply_state([ground(pos), yaw, float(tr.pitch), anim, bool(tr.lamp), 0, float(tr.fill), anim.begins_with("crouch")])
+	rp.apply_state([ground(pos), yaw, float(tr.pitch), anim, bool(tr.lamp), int(tr.get("hold", 0)), float(tr.fill), anim.begins_with("crouch")])
 
 func snail(pos: Vector3, mm := 34.0, sp := 0, yaw := 0.0, sd := -1.0) -> Snail:
 	var d: Dictionary = m.field.make_snail(ground(pos))
@@ -417,24 +451,28 @@ var _list: Array = []
 
 func _set_szedes() -> void:
 	long = 6.0
-	hour(float(m._args.get("hour", "0.36")), 0.45)
+	gear(1, 1)
+	hour(float(m._args.get("hour", "0.32")), 0.45)
 	hud_quiet()
 	clear_snails()
 	var o := _spot("-62,-24")
 	var way := _yaw("-90")
 	var f := Vector3(-sin(way), 0, -cos(way))
 	var r := Vector3(cos(way), 0, -sin(way))
-	me(o, way, -0.35)
+	me(o, way, -0.30)
 	p.set_lamp(true)
 	into_bucket(3)
-	var q := [[1.55, 0.10, 38.0, 0], [2.6, -0.30, 33.0, 1], [3.5, 0.24, 41.0, 0], [4.6, -0.14, 36.0, 0], [5.6, 0.2, 35.0, 0]]
+	var q := [[2.15, 0.12, 39.0, 0], [3.1, -0.34, 34.0, 1], [4.05, 0.30, 39.5, 0], [5.1, -0.22, 38.0, 0], [6.1, 0.25, 36.0, 0],
+		[7.1, -0.30, 39.0, 0], [8.2, 0.05, 35.0, 1], [9.2, -0.30, 38.5, 0], [10.2, 0.1, 37.0, 0]]
 	for e in q:
 		_list.append(snail(o + f * e[0] + r * e[1], e[2], e[3], way + 1.2, 7.3 + e[0]))
 	for i in 9:
-		snail(o + f * (2.0 + 0.9 * i) + r * (1.3 * (1 if i % 2 else -1) + 0.15 * i), 26.0 + 2 * i, i % 2, i * 1.3)
-	friend("piros", o + f * 5.4 + r * -1.9, way + 2.3, "crouch", -0.9)
-	friend("bajusz", o + f * 7.4 + r * 1.7, way + 2.9, "walk", -0.5)
-	walk("bajusz", [o + f * 8.6 + r * 3.3, o + f * 7.0 + r * 0.6], 0.7, -1.0, "walk", "crouch")
+		snail(o + f * (2.0 + 0.9 * i) + r * (1.3 * (1 if i % 2 else -1) + 0.15 * i), 26.0 + 1.5 * i, i % 2, i * 1.3)
+	friend("piros", o + f * 4.6 + r * -2.1, way + 2.5, "crouch", -0.75)
+	friend("bajusz", o + f * 7.4 + r * 1.7, way + 2.9, "walk", -0.4)
+	walk("bajusz", [o + f * 9.4 + r * 3.6, o + f * 7.6 + r * 1.5], 0.7, -1.0, "walk", "crouch")
+	friend("sarga", o + f * 10.5 + r * -1.4, way + 1.2, "walk", -0.4)
+	walk("sarga", [o + f * 11.5 + r * -0.2, o + f * 9.5 + r * -5.0], 0.6, -2.0, "walk", "idle")
 
 func _go_szedes(dt: float) -> void:
 	while not _list.is_empty() and (not is_instance_valid(_list[0]) or (_list[0] as Snail).state != Snail.State.CRAWL):
@@ -445,9 +483,9 @@ func _go_szedes(dt: float) -> void:
 			eyes(p.camera.global_position + Vector3(-sin(p.yaw), -0.12, -cos(p.yaw)), dt, 0.5)
 		return
 	var s := _list[0] as Snail
-	var to := s.global_position + Vector3(0, 0.04, 0)
+	var to := s.global_position + Vector3(0, 0.17, 0)
 	eyes(to, dt, 0.13)
-	legs(to, 0.95)
+	legs(to, 2.05)
 	if t > 0.25 and p.candidate == s:
 		grab()
 
@@ -474,6 +512,9 @@ func _set_szem() -> void:
 	light(ground(o + r * 1.6 + f * 2.6, 1.9), ground(o + f * 1.1, 0.7), 2.6, Color(0.55, 0.68, 1.0), 40.0)
 	light(ground(o + r * -0.5 - f * 0.1, 0.5), ground(o + f * 0.45 + r * 0.1, 0.03), 0.8, Color(0.72, 0.80, 1.0), 30.0)
 	pose("bajusz")
+	paw = null
+	tracks[fid("bajusz")]["goal"] = tracks[fid("bajusz")].pts[1]
+	tracks[fid("bajusz")]["nearer"] = f * -0.34
 
 func _go_szem(_dt: float) -> void:
 	var tr: Dictionary = tracks[fid("bajusz")]
@@ -482,30 +523,58 @@ func _go_szem(_dt: float) -> void:
 	(pose("bajusz")[0]).turn = {"spine": Vector3(0.42 * lean, 0, 0.05 * lean * sin(t * 2.0)), "head": Vector3(0.10 * lean, 0, 0.09 * ease_in(2.7, 3.2))}
 	look_at_("bajusz", 0.0, -0.32 * ease_in(1.3, 1.9))
 	rig("bajusz").mouth_force = 1.5 if t > 2.05 and t < 2.75 else -1.0
-	var k := ease_in(3.15, 4.05)
+	# he bends down and his hand comes for us: a hand of its own, for his arm is too short for that
+	var r := rig("bajusz")
+	var b := r.global_basis.orthonormalized()
+	var down := ease_in(3.0, 4.0)
+	(pose("bajusz")[0]).turn.spine.x += 0.30 * down
+	tr.pts[1] = (tr.goal as Vector3) + (tr.nearer as Vector3) * down
+	var k := clampf((t - 3.02) / 1.08, 0.0, 1.0)
+	k = k * k * (2.2 - 1.2 * k)
 	if k > 0.0:
-		var b := rig("bajusz").global_basis
-		var from := rig("bajusz").global_position + b * Vector3(0.30, 0.55, -0.30)
-		var lens: Vector3 = path[3][1]
-		var to: Vector3 = lens + ((path[3][2] as Vector3) - lens).normalized() * 0.17 + Vector3(0, -0.02, 0)
-		(pose("bajusz")[1]).hand[1] = {"grab": from.lerp(to, k), "fingers": (to - from).normalized(), "back": Vector3(0, 1, 0), "pose": "reach"}
+		if paw == null:
+			paw = FpHand.make(false, r.look)
+			for g: VisualInstance3D in paw.find_children("*", "VisualInstance3D", true, false):
+				g.layers = 1
+			add_child(paw)
+			lights.append(paw)
+			paw.pose("rest", true)
+			paw.quick = 6.0
+		(r.arms.hands[1] as FpHand).visible = false
+		(pose("bajusz")[1]).gone = ["forearm.R"]
+		var shut := ease_in(3.92, 4.16)            # in the end it is all glove
+		var shoulder := r.global_position + b * Vector3(0.27, 0.66, -0.12)
+		var lens := cam.global_position
+		var ahead := -cam.global_basis.z
+		var to := lens + ahead * lerpf(0.085, 0.040, shut) + cam.global_basis.y * lerpf(-0.012, 0.004, shut)
+		var from := shoulder + b * Vector3(0.10, -0.20, -0.16)
+		var at_ := from.lerp(to, k) + Vector3(0, 0.05 * sin(k * PI), 0) - cam.global_basis.x * 0.06 * sin(k * PI)
+		var way := (lens - shoulder).normalized().slerp(-ahead, 0.35 * k).normalized()
+		var tf := ArmRig._facing(way, Vector3(0, 1, 0).lerp(cam.global_basis.y, k), Vector3.ZERO)
+		tf.basis = tf.basis.scaled(Vector3.ONE * (1.0 + 0.5 * shut))
+		tf.origin = at_ - tf.basis * Pose.FROM_WRIST
+		paw.global_transform = tf
+		paw.pose("reach" if k < 0.86 else "pinch")
+		paw.aim(shoulder.lerp(at_, 0.35))
+		(pose("bajusz")[1]).hand[1] = {"grab": at_, "fingers": way, "back": Vector3(0, 1, 0), "pose": "reach"}
 
 ## Out through the gate, all four, with the handcart.
 func _set_kapu() -> void:
 	long = 4.0
+	gear(1, 1, 1, 0, 1)
 	hour(0.16, 0.12)
 	clear_snails()
 	bare()
 	p.spawn_at(ground(Vector3(-40, 0, -18)), 0.0)
 	var g := Vector3(-6.3, 0, -10.0)
-	var o := [["bajusz", Vector3(0.05, 0, 2.6), "2.2"], ["piros", Vector3(-0.75, 0, 1.0), "1"], ["sarga", Vector3(0.62, 0, 0.3), "1"], ["szemuveg", Vector3(0.72, 0, 3.4), "1"]]
+	var o := [["bajusz", Vector3(-0.55, 0, 2.5), -1.35], ["piros", Vector3(0.05, 0, 4.0), -0.15], ["sarga", Vector3(0.55, 0, 1.9), 0.95], ["szemuveg", Vector3(0.62, 0, 3.3), 2.15]]
 	for q in o:
 		var from: Vector3 = g + (q[1] as Vector3)
-		friend(q[0], from + Vector3(0, 0, 1.6), 0.0, "walk", -0.05, true, 0.0)
-		walk(q[0], [from + Vector3(0, 0, 1.6), g + Vector3(q[1].x * 0.9, 0, -7.4)], 1.18, -2.0)
+		friend(q[0], from, 0.0, "walk", -0.05, true, 0.0)
+		walk(q[0], [from, g + Vector3(q[1].x, 0, -0.35), g + Vector3(q[2], 0, -3.4), g + Vector3(q[2], 0, -9.0)], 1.18, -2.0)
 	m._sync_cart()
 	if m.cart:
-		m.cart.stand(g + Vector3(0, 0, 5.2), 0.0)
+		m.cart.stand(g + Vector3(-0.55, 0, 4.1), 0.0)
 		m.cart_by = fid("bajusz")
 		m.cart.take(m.remotes[fid("bajusz")])
 	path = [[0.0, ground(g + Vector3(0.9, 0, -5.4), 0.62), ground(g + Vector3(0.0, 0, 0.6), 0.80), 40.0], [4.2, ground(g + Vector3(1.3, 0, -8.0), 0.85), ground(g + Vector3(-0.1, 0, -2.6), 0.78), 42.0]]
@@ -514,18 +583,20 @@ func _set_kapu() -> void:
 ## Mud.
 func _set_csuszas() -> void:
 	long = 2.0
-	hour(0.44, 0.5)
+	gear(1, 0)
+	hour(0.40, 0.45)
 	clear_snails()
 	bare()
-	var o := _spot("53.4,-29.6")
-	var way := _yaw("0")
+	var o := _spot("-50.0,-23.0")
+	var way := _yaw("-68")
 	var f := Vector3(-sin(way), 0, -cos(way))
 	var r := Vector3(cos(way), 0, -sin(way))
 	p.spawn_at(ground(o - f * 30.0), way)
 	friend("piros", o - r * 2.7, way - PI / 2, "run", -0.1, true, 0.9)
-	walk("piros", [o - r * 3.4, o + r * 0.1], 2.9, -0.62, "run", "idle")
-	friend("sarga", o + f * 1.6 + r * 1.0, way + PI - 0.25, "idle", -0.15)
-	path = [[0.0, ground(o - f * 2.5 + r * 0.3, 0.62), ground(o + r * -0.25, 0.60), 46.0], [2.4, ground(o - f * 2.2 + r * 0.35, 0.60), ground(o + r * 0.35, 0.46), 42.0]]
+	walk("piros", [o - r * 3.4, o + r * 0.25], 2.9, -0.62, "run", "idle")
+	friend("sarga", o + f * 1.5 + r * 1.15, way + PI - 0.25, "idle", -0.05)
+	path = [[0.0, ground(o - f * 2.7 + r * 0.15, 0.66), ground(o + r * -0.30, 0.62), 46.0], [2.4, ground(o - f * 2.5 + r * 0.20, 0.64), ground(o + r * -0.02, 0.44), 43.0]]
+	night_light(path[0][1], ground(o, 0.6))
 
 func _go_csuszas(_dt: float) -> void:
 	var rp: RemotePlayer = m.remotes[fid("piros")]
@@ -546,6 +617,7 @@ func _go_csuszas(_dt: float) -> void:
 ## At Dezső's: the bucket onto the scale, money.
 func _set_eladas() -> void:
 	long = 4.0
+	gear(1, 1)
 	hour(0.62, 0.25)
 	hud_quiet()
 	Game.money = 12400
@@ -553,107 +625,201 @@ func _set_eladas() -> void:
 	me(q, m.world.stall_yaw + PI + float(m._args.get("yaw", "0.0")), -0.05)
 	p.set_lamp(true)
 	into_bucket(46)
-	friend("sarga", m.world.stall(1.15, -1.7), m.world.stall_yaw + PI + 0.35, "idle", -0.1, true, 0.8)
+	friend("sarga", m.world.stall(1.30, -0.62), m.world.stall_yaw + PI - 0.75, "idle", 0.0, true, 0.8)
+	talkers = {fid("sarga"): [2.2, 3.6]}
 
 func _go_eladas(dt: float) -> void:
 	legs(Vector3.INF)
-	var face: Vector3 = m.buyer.global_position + Vector3(0, 1.0, 0)
-	var scale_: Vector3 = m.world.scale_pos + Vector3(0, 0.9, 0)
-	eyes(face if t < 0.35 or t > 2.4 else scale_, dt, 0.35)
+	# (the man behind his counter, and for a moment his scale)
+	var face: Vector3 = m.world.stall(0.05, 0.6) + Vector3(0, 1.22, 0)
+	var scale_: Vector3 = m.world.scale_pos + Vector3(0, 1.12, 0)
+	eyes(face if t < 0.55 or t > 2.0 else face.lerp(scale_, 0.6), dt, 0.35)
 	at(0.7, "sell", func() -> void: p.said.emit("sell", null))
 
 ## A whole patch with one pull of the rake.
 func _set_gereblye() -> void:
 	long = 3.34
-	hour(0.5, 0.4)
+	gear(2, 3)
+	hour(0.41, 0.4)
 	hud_quiet()
 	clear_snails()
 	var o := _spot("-62,-24")
 	var way := _yaw("-90")
 	var f := Vector3(-sin(way), 0, -cos(way))
 	var r := Vector3(cos(way), 0, -sin(way))
-	me(o, way, -0.45)
+	me(o, way, -0.32)
 	p.set_lamp(true)
 	into_bucket(24)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
-	for c in [[1.25, 0.05], [2.75, 0.2]]:
+	_heaps.clear()
+	_heap = 0
+	_heap_t = 0.0
+	for c in [[2.2, 0.05], [3.9, 0.2], [5.7, -0.25]]:
+		_heaps.append(ground(o + f * c[0] + r * c[1], 0.12))
 		for i in 11:
 			var a := rng.randf() * TAU
 			var d := 0.62 * sqrt(rng.randf())
-			var s := snail(o + f * (c[0] + sin(a) * d) + r * (c[1] + cos(a) * d), rng.randf_range(29.0, 41.0), 0 if rng.randf() < 0.6 else 1, rng.randf() * TAU, rng.randf() * 9.0)
-			if i == 0:
-				_list.append(s)
-	friend("piros", o + f * 6.2 + r * -2.0, way + 2.4, "crouch", -0.9)
+			snail(o + f * (c[0] + sin(a) * d) + r * (c[1] + cos(a) * d), rng.randf_range(29.0, 41.0), 0 if rng.randf() < 0.6 else 1, rng.randf() * TAU, rng.randf() * 9.0)
+	friend("piros", o + f * 6.2 + r * -2.2, way + 2.6, "crouch", -0.7)
+	friend("sarga", o + f * 8.5 + r * 2.4, way + 2.9, "idle", -0.3)
+
+var _heaps: Array = []
+var _heap := 0
+var _heap_t := 0.0
 
 func _go_gereblye(dt: float) -> void:
-	_go_szedes(dt)
+	var c: Vector3 = _heaps[mini(_heap, _heaps.size() - 1)]
+	if _heap_t > 0.0:                      # the last pull is still going on
+		_heap_t -= dt
+		if _heap_t <= 0.0:
+			_heap += 1
+	eyes(c, dt, 0.14)
+	legs(c, 2.1)
+	if t > 0.12 and _heap_t <= 0.0 and _heap < _heaps.size() and p.candidate and p.candidate.global_position.distance_to(c) < 0.8:
+		if grab():
+			_heap_t = 0.62
 
-## The deer comes from behind.
+## The deer's own film: where it stands, how it holds its neck, how fast it goes. Main moves it no more.
+func deer_at(pos: Vector3, yaw: float, speed: float, neck: float, head: float, look := 0.0, shine := 0.0) -> void:
+	var d: Deer = m.deer
+	d.position = ground(pos)
+	d.rotation.y = yaw
+	d._speed = speed
+	d._neck_x = neck
+	d._head_x = head
+	d._head_y = look
+	d.animate(0.0)
+	d._shine = shine
+	d._eyes.set_shader_parameter("shine", shine)
+
+## He has found a fine one and looks at nothing else. Behind him...
+var _deer_from := Vector3.ZERO
+var _deer_to := Vector3.ZERO
+var _deer_way := 0.0
+var _lens_way := 0.0
+
 func _set_szarvas() -> void:
 	long = 3.34
-	hour(0.46, 0.3)
+	gear(1, 0)
+	hour(0.345, 0.3)
 	clear_snails()
 	bare()
-	var o := _spot("53.4,-29.6")
-	var way := _yaw("20")
+	m.running = false
+	var o := _spot("-93.0,-33.0")
+	var way := _yaw("16")
 	var f := Vector3(-sin(way), 0, -cos(way))
 	var r := Vector3(cos(way), 0, -sin(way))
 	p.spawn_at(ground(o - f * 40.0), way)
-	friend("bajusz", o, way + PI - 0.75, "crouch", -0.7, true, 0.9)
-	var b: Array = []
-	for i in 30:
-		b.append([32.0, 0])
-	m.buckets[fid("bajusz")] = b
+	var his := o - r * 0.42
+	friend("bajusz", his, way + PI - 0.30, "inspect", -0.25, true, 0.9)
+	tracks[fid("bajusz")]["hold"] = 1
 	for q in [[0.55, 0.45], [0.75, 0.15], [0.62, 0.75]]:
 		snail(o - f * q[0] + r * q[1], 34.0, 0, q[0] * 7.0)
-	m._make_deer(o + f * 2.6 - r * 0.8, true)
-	m.deer.victim = fid("bajusz")
+	m._make_deer(o + f * 2.6 + r * 2.4, true)
 	m.deer._set_state(Deer.S.STALK, 50.0)
-	path = [[0.0, ground(o - f * 2.75 + r * 0.35, 0.72), ground(o + f * 0.4 - r * 0.1, 0.74), 44.0], [3.0, ground(o - f * 2.55 + r * 0.45, 0.70), ground(o + f * 0.5 - r * 0.25, 0.78), 42.0]]
+	var come := (r * -0.92 + f * -0.39).normalized()
+	var hand := his + Basis(Vector3.UP, way + PI - 0.30) * Vector3(-0.335, 0, -0.12)
+	_deer_to = hand - come * 0.76
+	_deer_from = _deer_to - come * 1.55
+	_deer_way = atan2(-come.x, -come.z)
+	_lens_way = way + PI
+	path = [[0.0, ground(o - f * 2.75 + r * 0.10, 0.66), ground(o + r * 0.22, 0.66), 42.0], [3.34, ground(o - f * 2.60 + r * 0.05, 0.62), ground(o + r * 0.12, 0.66), 41.0]]
+	night_light(path[0][1], ground(o + f * 0.2 + r * 0.2, 0.7), 0.75, 1.7)
+	mouth("bajusz", "vigyor")
+	pose("bajusz")
+	talkers = {fid("bajusz"): [0.1, 1.5]}
 
-func _go_szarvas(_dt: float) -> void:
-	if m.deer and m.deer.carry != 0:
-		at(-9.0, "gone", func() -> void:
-			print("[film] the deer has it at ", t)
-			var rp: RemotePlayer = m.remotes[fid("bajusz")]
-			rp.rig.mouth_force = 0.6
-			var tr: Dictionary = tracks[fid("bajusz")]
-			tr.still = "idle"
-			tr.pitch = 0.05
-			tr.yaw = float(tr.yaw) + 2.6)
+func _go_szarvas(dt: float) -> void:
+	if m.deer == null:
+		return
+	const GRAB := 2.5                      # on the beat (zene.py)
+	var d: Deer = m.deer
+	if t < GRAB:
+		# in on tiptoe, down with the neck, a look at us, and its teeth round the handle
+		var k := ease_in(-0.7, 1.25)
+		var v := (ease_in(-0.7, 1.25) - smoothstep(0.0, 1.0, clampf((t - dt + 0.7) / 1.95, 0.0, 1.0))) * 1.55 / maxf(dt, 0.001)
+		var low := ease_in(0.95, 1.6)
+		var us := ease_in(1.55, 1.75) * (1.0 - ease_in(2.05, 2.25))
+		deer_at(_deer_from.lerp(_deer_to, k), _deer_way, v, lerpf(-0.25, -1.15, low) + 0.25 * us, lerpf(0.15, 0.5, low) + 0.2 * us, 0.85 * us, lerpf(0.9, 0.1, ease_in(0.2, 1.2)))
+	else:
+		at(GRAB, "grab", func() -> void:
+			d.carry = fid("bajusz")
+			d._set_state(Deer.S.FLEE, 9.0)
+			tracks[fid("bajusz")]["fill"] = 0.0
+			(m.remotes[fid("bajusz")] as RemotePlayer).set_lost(true)
+			Game.play_at("clink", d.global_position, m, 2.0, 0.8))
+		# up with its head, round, and past the lens with it
+		var s := t - GRAB
+		var turn := ease_in(GRAB, GRAB + 0.34)
+		var gone_ := 2.6 * s * s / 0.6 if s < 0.6 else 2.6 * 0.6 + 5.2 * (s - 0.6)
+		var speed := minf(5.2, 8.7 * s)
+		var y := lerpf(_deer_way, _deer_way + wrapf(_lens_way + 0.06 - _deer_way, -PI, PI), turn)
+		var out := Vector3(-sin(_lens_way + 0.06), 0, -cos(_lens_way + 0.06))
+		deer_at(_deer_to + out * gone_, y, speed, lerpf(-1.15, -0.25, ease_in(GRAB, GRAB + 0.2)), lerpf(0.5, 0.1, turn))
+	var up := ease_in(2.5, 2.62) * (1.0 - 0.6 * ease_in(2.62, 2.9))
+	var see := ease_in(2.62, 2.9)
+	(pose("bajusz")[0]).turn = {"spine": Vector3(0.05 * up, 0.12 * up, 0.16 * up), "head": Vector3(0.05 * see, 0.62 * see, 0.0)}
+	look_at_("bajusz", 0.5 * see, -0.1 * see)
+	at(2.62, "oh", func() -> void: mouth("bajusz", "o"))
+	rig("bajusz").mouth_force = 1.6 * ease_in(2.62, 2.75) if t > 2.6 else -1.0
 
 ## ... and off it goes with it: after it!
+var _ahead := Vector3.ZERO
+
+## Where it is u seconds into its run: from side to side, as they do with somebody behind them.
+func _bounds(u: float) -> Vector3:
+	var side := Vector3(-_ahead.z, 0, _ahead.x)
+	var q := _deer_from
+	var n := maxi(1, ceili(u / 0.02))
+	for i in n:
+		var a := 0.98 * sin(2.35 * (i + 0.5) * u / n + 0.9)
+		q += (_ahead * cos(a) + side * sin(a)) * 5.25 * u / n
+	return q
+
 func _set_hajsza() -> void:
 	long = 3.34
-	hour(0.46, 0.3)
+	gear(1, 1)
+	hour(0.35, 0.25)
 	hud_quiet()
 	clear_snails()
-	var o := _spot("50.0,-29.6")
-	var way := _yaw("90")
+	m.running = false                      # (the deer goes where the film wants)
+	var o := _spot("-90.0,-30.0")
+	var way := _yaw("52")
 	var f := Vector3(-sin(way), 0, -cos(way))
 	var r := Vector3(cos(way), 0, -sin(way))
 	me(o, way, -0.1)
 	p.set_lamp(true)
 	into_bucket(30)
-	m._make_deer(o + f * 1.6 + r * 0.3, true)
+	_ahead = f
+	_deer_from = o + f * 1.5 - r * 0.6
+	m._make_deer(_deer_from, true)
 	m.deer.victim = Net.me()
-	friend("sarga", o + f * 7.0 + r * -3.2, way + 2.2, "idle", -0.1)
-	friend("piros", o + f * 9.0 + r * 3.0, way + 3.6, "crouch", -0.7)
+	friend("sarga", o + f * 11.0 + r * 0.7, way + PI + 0.2, "idle", -0.05)
+	walk("sarga", [o + f * 11.0 + r * 0.7, o + f * 11.8 + r * 2.9], 3.0, 0.75, "run", "idle", way + PI + 0.9)
+	friend("piros", o + f * 15.0 + r * -2.6, way + 3.6, "crouch", -0.7)
+	talkers = {fid("sarga"): [0.6, 3.3]}
 
 func _go_hajsza(dt: float) -> void:
 	at(-1.0, "snatch", func() -> void:
 		m.deer.carry = Net.me()
-		m._host_deer_event({"grab": Net.me()})
-		m.deer._target = m.deer.position + Vector3(-sin(p.yaw), 0, -cos(p.yaw)) * 22.0
-		m.deer._set_state(Deer.S.FLEE, 9.0))
-	if m.deer:
-		eyes(m.deer.global_position + Vector3(0, 0.75, 0), dt, 0.2)
-		legs(m.deer.global_position, 1.0, true)
+		m.deer._set_state(Deer.S.FLEE, 99.0)
+		m._host_deer_event({"grab": Net.me()}))
+	if m.deer == null:
+		return
+	var u := maxf(0.0, t + 0.45)
+	var q := _bounds(u)
+	var v := (_bounds(u + 0.02) - q) / 0.02 if t > -0.45 else Vector3.ZERO
+	deer_at(q, atan2(-_ahead.x, -_ahead.z) if v == Vector3.ZERO else atan2(-v.x, -v.z), v.length(), -0.30, 0.1)
+	eyes(q + Vector3(0, 0.62, 0), dt, 0.2)
+	legs(q if t > -0.35 else Vector3.INF, 1.0, true)
+	for i in 4:                            # it loses one at every other leap
+		at(0.35 + 0.75 * i, "lost%d" % i, func() -> void: Net.to_all("snail_add", m.field.spill([[31.0 + i, i % 2]], q)))
 
 ## Somebody else likes snails too.
 func _set_suni() -> void:
 	long = 1.67
+	gear(1, 1)
 	hour(0.5, 0.35)
 	clear_snails()
 	bare()
@@ -667,14 +833,18 @@ func _set_suni() -> void:
 	m._make_hog(o + f * 0.55 - r * 0.75)
 	m.hog._snail_id = (_list[0] as Snail).id
 	m.hog._set_state(Hedgehog.S.SEEK, 20.0)
-	friend("sarga", o + f * 2.6 + r * 0.9, way + PI + 0.2, "idle", -0.55)
 	path = [[0.0, ground(o - f * 0.62 + r * 0.42, 0.13), ground(o + f * 0.08 - r * 0.14, 0.09), 46.0], [2.4, ground(o - f * 0.52 + r * 0.36, 0.12), ground(o + f * 0.05 - r * 0.08, 0.10), 40.0]]
+	night_light(path[0][1], ground(o + f * 0.1, 0.1), 0.9, 1.8)
 
 ## The places, one after the other.
-func _place(from: String, to: String, fov := 50.0, k := 0.42, rain := 0.25, secs := 1.67) -> void:
+func _place(from: String, to: String, fov := 50.0, k := 0.42, rain := 0.25, secs := 1.67, sharp := false) -> void:
 	long = secs
-	hour(k, rain)
+	hour(float(m._args.get("hour", k)), rain)
+	clear_snails()
 	bare()
+	if sharp and cam.attributes is CameraAttributesPractical:      # (from far off everything is to be seen)
+		cam.attributes = cam.attributes.duplicate()
+		(cam.attributes as CameraAttributesPractical).dof_blur_far_enabled = false
 	var a := String(m._args.get("from", from)).split_floats(",")
 	var b := String(m._args.get("to", to)).split_floats(",")
 	var c := Vector3(a[0], a[1], a[2])
@@ -684,29 +854,68 @@ func _place(from: String, to: String, fov := 50.0, k := 0.42, rain := 0.25, secs
 	path = [[0.0, c - side * 0.22, d, fov], [secs, c + side * 0.22, d, fov * 0.965]]
 	p.spawn_at(ground(c + Vector3(0, 0, 60)), 0.0)
 
+## A line of them on their way, lamps on.
+func _file(who: Array, pts: Array, gap: float, speed := 1.1, pitch := -0.30) -> void:
+	var a: Vector3 = pts[0]
+	var b: Vector3 = pts[pts.size() - 1]
+	var back := (a - pts[1] as Vector3).normalized()
+	for i in who.size():
+		var from: Vector3 = a + back * gap * i
+		friend(who[i], from, 0.0, "walk", pitch, true, 0.6)
+		walk(who[i], [from] + pts.slice(1, -1) + [b + (b - pts[pts.size() - 2] as Vector3).normalized() * 6.0], speed, -2.0)
+
+## At the ruined forester's house in the old wood.
 func _set_erdo() -> void:
-	_place("-16.0,0.9,-78.0", "-24.0,0.7,-86.0", 46.0, 0.40, 0.3)
+	gear(1, 1)
+	_place("-3.6,2.55,-81.6", "2.6,3.1,-89.4", 50.0, 0.315, 0.1)
+	friend("sarga", Vector3(0.2, 0, -85.6), -0.45, "walk", -0.05, true, 0.6)
+	walk("sarga", [Vector3(-1.0, 0, -84.1), Vector3(1.6, 0, -87.2)], 0.75, -1.6, "walk", "idle")
+	friend("bajusz", Vector3(3.6, 0, -85.8), 0.35, "idle", 0.12, true, 0.6)
+	friend("piros", Vector3(-1.9, 0, -86.6), -0.9, "walk", -0.30, true, 0.6)
+	walk("piros", [Vector3(-3.4, 0, -86.4), Vector3(0.0, 0, -88.2)], 0.65, -2.0, "walk", "idle")
+	light(Vector3(6.5, 6.0, -93.0), Vector3(0.8, 2.2, -87.0), 2.4, Color(0.56, 0.68, 1.0), 44.0)
+	light(Vector3(-5.2, 4.2, -80.4), Vector3(0.6, 2.4, -86.4), 0.55, Color(1.0, 0.80, 0.62), 36.0)
 
+## Along the boardwalk through the reeds.
 func _set_nadas() -> void:
-	_place("62.0,1.5,-42.0", "72.0,1.2,-52.0", 46.0, 0.34, 0.1)
+	gear(1, 1)
+	_place("71.0,-0.05,-42.35", "79.0,-0.15,-46.9", 48.0, 0.335, 0.05)
+	_file(["bajusz", "szemuveg"], [Vector3(74.6, 0, -44.1), Vector3(77.3, 0, -45.75), Vector3(82.4, 0, -48.93)], 1.5, 1.0, -0.15)
+	light(Vector3(79.6, 2.6, -43.2), Vector3(76.0, 0.3, -45.0), 2.2, Color(0.56, 0.68, 1.0), 40.0)
 
-func _set_kilato() -> void:
-	_place("131.6,10.6,-128.6", "20.0,2.0,-40.0", 40.0, 0.30, 0.0)
+## The meadow at dusk: over to Dezső's van.
+func _set_ret() -> void:
+	gear(1, 1)
+	_place("-97.0,1.55,-27.2", "-84.4,1.45,-22.9", 46.0, 0.225, 0.0, 1.67, true)
+	_file(["sarga", "piros", "bajusz"], [Vector3(-90.6, 0, -25.6), Vector3(-85.4, 0, -23.6)], 1.15, 1.1, -0.05)
+	talkers = {fid("piros"): [0.0, 2.0]}
 
 func _set_pince() -> void:
 	_place("0.0,1.0,2.0", "0.0,0.8,-6.0", 56.0, 0.5, 0.0)
 
-## The village comes alive again, lamp by lamp.
+## The village comes alive again, lamp by lamp, and the four who did it stand and watch.
 func _set_falu() -> void:
 	long = 5.0
-	hour(0.40, 0.06)
+	hour(float(m._args.get("hour", "0.30")), 0.05)
 	bare()
+	cam.attributes = cam.attributes.duplicate()                  # (all of it sharp: it is a view)
+	(cam.attributes as CameraAttributesPractical).dof_blur_far_enabled = false
+	gear(1, 0)
 	p.spawn_at(ground(Vector3(-40, 0, -18)), 0.0)
 	Game.village = []
 	m.world.things.refresh()
-	var c := String(m._args.get("from", "-9.2,1.7,-12.6")).split_floats(",")
-	var d := String(m._args.get("to", "-12.6,2.9,-26.0")).split_floats(",")
-	path = [[0.0, Vector3(c[0], c[1], c[2]), Vector3(d[0], d[1], d[2]), 58.0], [5.2, Vector3(c[0], c[1] + 0.5, c[2]) + (Vector3(d[0], 0, d[2]) - Vector3(c[0], 0, c[2])) * 0.12, Vector3(d[0], d[1] + 0.4, d[2]), 54.0]]
+	var c := String(m._args.get("from", "-14.6,1.95,-13.0")).split_floats(",")
+	var d := String(m._args.get("to", "-6.6,4.75,-26.0")).split_floats(",")
+	var fov := float(m._args.get("fov", 66.0))
+	path = [[0.0, Vector3(c[0], c[1], c[2]), Vector3(d[0], d[1], d[2]), fov], [5.0, Vector3(c[0], c[1] + 0.25, c[2]) + (Vector3(d[0], 0, d[2]) - Vector3(c[0], 0, c[2])).normalized() * 0.9, Vector3(d[0], d[1] + 0.15, d[2]), fov - 2.0]]
+	var i := 0
+	for who: String in ["sarga", "bajusz", "piros", "szemuveg"]:
+		var side: float = [-1.75, -0.75, 0.55, 1.6][i]
+		var deep: float = [4.9, 5.2, 5.1, 4.8][i]
+		var q := Vector3(-14.6, 0, -13.0) + Vector3(0.524, 0, -0.852) * deep + Vector3(0.852, 0, 0.524) * side
+		friend(who, q, -0.50 + [-0.12, 0.10, -0.14, 0.16][i], "idle", 0.10, false, 0.3)
+		i += 1
+	light(ground(Vector3(-16.6, 0, -14.2), 2.4), ground(Vector3(-12.0, 0, -17.2), 0.8), 0.7, Color(0.62, 0.72, 1.0), 44.0)
 
 func _go_falu(_dt: float) -> void:
 	var when := {"lampak": 0.83, "bolt": 1.67, "ora": 2.5, "szinpad": 3.33}   # on the beat (zene.py)
@@ -716,6 +925,12 @@ func _go_falu(_dt: float) -> void:
 			m.world.things.refresh()
 			if id == "szinpad":
 				m.world.things.stage_lights(true, 0.8))
+	# they look at each other, and at the last one their arms go up
+	for q in [["bajusz", 1.9, 0.55], ["piros", 2.1, 0.55]]:
+		var k: float = ease_in(q[1], q[1] + 0.3) * (1.0 - ease_in(q[1] + 0.9, q[1] + 1.2))
+		(pose(q[0])[0]).turn = {"head": Vector3(0, (-1.0 if q[0] == "bajusz" else 1.0) * float(q[2]) * k, 0)}
+	for q in [["sarga", 3.42], ["bajusz", 3.62], ["szemuveg", 3.50]]:
+		at(q[1], "up" + String(q[0]), func() -> void: tracks[fid(q[0])]["still"] = "wave")
 
 ## In the shed: the rake comes down from the wall.
 func _set_feszer() -> void:
@@ -801,6 +1016,146 @@ func _set_gyujtemeny() -> void:
 	var c := Vector3(a[0], a[1], a[2])
 	var d := Vector3(b[0], b[1], b[2])
 	path = [[0.0, c, d + Vector3(0.12, 0, 0), float(m._args.get("fov", 34.0))], [1.67, c.lerp(d, 0.10), d - Vector3(0.12, 0, 0), float(m._args.get("fov", 34.0)) * 0.96]]
+
+# --- stills for the store page: the game with its display, one picture of each -----------------------
+
+const ALL := ["lampak", "ora", "bolt", "szinpad"]
+
+func _stand(pos: Vector3, to: Vector3, k: float, rain: float, pitch := -0.08) -> Array:
+	long = 0.2
+	if not at_base():
+		hour(k, rain)
+		hud_quiet()
+		clear_snails()
+	if m._args.has("from"):
+		var a := String(m._args.from).split_floats(",")
+		pos = Vector3(a[0], 0, a[1])
+	if m._args.has("to"):
+		var b := String(m._args.to).split_floats(",")
+		to = Vector3(b[0], 0, b[1])
+	var f := Vector3(to.x - pos.x, 0, to.z - pos.z).normalized()
+	me(pos, atan2(-f.x, -f.z), float(m._args.get("pitch", pitch)))
+	return [ground(pos), f, Vector3(-f.z, 0, f.x), atan2(-f.x, -f.z)]
+
+func _repaired() -> void:
+	Game.village = ALL.duplicate()
+	m.world.things.refresh()
+
+## Home through the village with the wagon, the church lit behind them.
+func _set_k_szeker() -> void:
+	gear(3, 1, 1, 0, 1)
+	_repaired()
+	var q := _stand(Vector3(-9.6, 0, -13.2), Vector3(-12.2, 0, -26.0), 0.17, 0.10)
+	var o: Vector3 = q[0]
+	var f: Vector3 = q[1]
+	var r: Vector3 = q[2]
+	var w: float = q[3]
+	p.set_lamp(true)
+	into_bucket(18)
+	friend("bajusz", o + f * 3.6 + r * 0.55, w + PI, "walk", -0.05)
+	walk("bajusz", [o + f * 6.4 + r * 0.75, o + f * 1.0 + r * 0.45], 1.2, -2.0)
+	friend("piros", o + f * 4.4 + r * -1.0, w + PI, "walk", -0.05)
+	walk("piros", [o + f * 6.9 + r * -1.0, o + f * 1.0 + r * -1.2], 1.2, -2.0)
+	friend("sarga", o + f * 5.4 + r * 1.9, w + PI, "walk", 0.0)
+	walk("sarga", [o + f * 8.0 + r * 2.2, o + f * 1.0 + r * 1.9], 1.2, -2.0)
+	m._sync_cart()
+	if m.cart:
+		m.cart.stand(o + f * 7.8 + r * 0.8, w + PI)
+		m.cart_by = fid("bajusz")
+		m.cart.take(m.remotes[fid("bajusz")])
+	talkers = {fid("piros"): [-2.0, 2.0]}
+
+## On the boardwalk, in the mist.
+func _set_k_nadas() -> void:
+	gear(2, 1)
+	var q := _stand(Vector3(61.4, 0, -41.4), Vector3(72.0, 0, -52.0), 0.30, 0.10, -0.10)
+	var o: Vector3 = q[0]
+	var f: Vector3 = q[1]
+	var r: Vector3 = q[2]
+	p.set_lamp(true)
+	into_bucket(20)
+	friend("sarga", o + f * 3.8 + r * 0.35, q[3] + PI - 0.5, "idle", -0.1)
+	friend("bajusz", o + f * 7.5 + r * -0.3, q[3] + 0.4, "walk", -0.4)
+
+## Over the bridge in the old wood.
+func _set_k_erdo() -> void:
+	gear(1, 2)
+	var q := _stand(Vector3(-11.7, 0, -61.6), Vector3(-12.0, 0, -70.0), 0.36, 0.30, -0.06)
+	var o: Vector3 = q[0]
+	var f: Vector3 = q[1]
+	var r: Vector3 = q[2]
+	p.set_lamp(true)
+	into_bucket(14)
+	for i in 7:
+		snail(o + f * (2.0 + 0.42 * i) + r * (0.7 * sin(i * 2.4)), 30.0 + 1.3 * i, i % 2, i * 1.7)
+	friend("piros", o + f * 5.6 + r * 0.45, q[3] + PI + 0.4, "idle", -0.1)
+	friend("bajusz", o + f * 3.4 + r * -1.5, q[3] + PI - 0.9, "crouch", -0.8)
+
+## The valley from the vineyard at sunset.
+func _set_k_szolo() -> void:
+	gear(2, 1)
+	var q := _stand(Vector3(139.6, 0, -113.6), Vector3(30.0, 0, -50.0), 0.21, 0.0, -0.07)
+	var o: Vector3 = q[0]
+	var f: Vector3 = q[1]
+	var r: Vector3 = q[2]
+	into_bucket(8)
+	friend("sarga", o + f * 3.4 + r * 1.0, q[3] + 0.25, "idle", 0.02, false)
+	friend("bajusz", o + f * 4.6 + r * 2.2, q[3] + PI - 0.9, "idle", -0.05, false)
+
+## Grandad's map in the hand, at the signpost.
+func _set_k_terkep() -> void:
+	gear(2, 2)
+	var q := _stand(Vector3(-37.0, 0, -12.6), Vector3(-30.0, 0, -13.2), 0.17, 0.05, -0.34)
+	var o: Vector3 = q[0]
+	var f: Vector3 = q[1]
+	var r: Vector3 = q[2]
+	p.set_lamp(true)
+	into_bucket(10)
+	friend("piros", o + f * 2.6 + r * 1.35, q[3] + PI + 0.5, "idle", -0.1)
+	friend("bajusz", o + f * 4.4 + r * -1.5, q[3] + PI - 0.3, "walk", -0.1)
+	at(-9.0, "map", func() -> void: p.paper.open(true))
+
+## The yard at home with everybody in it (--roam).
+func _set_k_bazis() -> void:
+	_stand(Vector3(-1.5, 0, 6.4), Vector3(-6.0, 0, -4.0), 0.0, 0.0, -0.02)
+
+func _set_k_kocsi() -> void:
+	_stand(Vector3(-9.3, 0, -1.6), Vector3(-9.2, 0, -5.0), 0.0, 0.0, -0.06)
+
+## In the cellar's cave.
+func _set_k_pince() -> void:
+	gear(2, 2)
+	var q := _stand(Vector3(-0.6, 0, 3.6), Vector3(-3.6, 0, 1.0), 0.5, 0.0, -0.10)
+	var o: Vector3 = q[0]
+	var f: Vector3 = q[1]
+	var r: Vector3 = q[2]
+	p.set_lamp(true)
+	into_bucket(12)
+	friend("sarga", o + f * 3.2 + r * 0.9, q[3] + PI - 0.4, "idle", -0.2)
+	for i in 6:
+		snail(o + f * (1.9 + 0.35 * i) + r * (0.6 * sin(i * 2.2)), 34.0, Snail.Species.GLASS if i % 2 else 0, i * 1.7)
+
+## Looking for places (not a shot): one picture of each of --views="x,y,z,tx,ty,tz,fov,hour;..." (heights above the
+## ground there), with --film_step=3 --film_warm=1.
+var _views: Array = []
+
+func _set_nezo() -> void:
+	bare()
+	for q in String(m._args.get("views", "")).split(";", false):
+		_views.append(q.split_floats(","))
+	long = (_views.size() - 1) * 0.1 - 0.05
+	p.spawn_at(ground(Vector3(-40, 0, -18)), 0.0)
+	Game.village = ALL.duplicate() if m._args.has("fixed") else []
+	m.world.things.refresh()
+	clear_snails()
+	if m._args.has("sharp"):
+		cam.attributes = cam.attributes.duplicate()
+		(cam.attributes as CameraAttributesPractical).dof_blur_far_enabled = false
+
+func _go_nezo(_dt: float) -> void:
+	var v: PackedFloat64Array = _views[clampi(ceili(roundf(t * 30.0) / 3.0), 0, _views.size() - 1)]
+	hour(v[7], 0.1)
+	path = [[0.0, ground(Vector3(v[0], 0, v[2]), v[1]), ground(Vector3(v[3], 0, v[5]), v[4]), v[6]], [9.0, ground(Vector3(v[0], 0, v[2]), v[1]), ground(Vector3(v[3], 0, v[5]), v[4]), v[6]]]
 
 ## How long a picture takes, and what of it (not a shot: --trailer=meres).
 var _bench: Array = []

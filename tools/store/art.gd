@@ -9,7 +9,7 @@ const Title := preload("res://tools/store/title3d.gd")
 
 const LOOKS := {
 	"piros": {"skin": "e8b894", "top": "pulcsi", "top_color": "2f6f8f", "hat": "sapka", "hat_color": "c53a2f", "hair": "oldalt", "hair_color": "6b4424", "eyes": "eber", "mouth": "vigyor", "nose": "gomb"},
-	"sarga": {"skin": "8d5a3b", "top": "esokabat", "top_color": "f2c230", "hat": "baseball", "hat_color": "e2672b", "hair": "copf", "hair_color": "1d1612", "eyes": "eber", "mouth": "o", "brows": "vekony"},
+	"sarga": {"skin": "8d5a3b", "top": "esokabat", "top_color": "f2c230", "hat": "baseball", "hat_color": "e2672b", "hair": "copf", "hair_color": "1d1612", "eyes": "eber", "mouth": "vigyor", "brows": "vekony"},
 	"bajusz": {"skin": "d49a73", "top": "melleny", "top_color": "6c8f3a", "hat": "kalap", "hat_color": "6b4b2e", "hair": "kopasz", "hair_color": "8c8c88", "fh": "bajusz", "eyes": "eber", "mouth": "vigyor"},
 	"szemuveg": {"skin": "e6b48e", "top": "esokabat", "top_color": "d9542b", "hat": "eso", "hat_color": "f2c230", "hair": "konty", "hair_color": "b9442a", "acc": "szemuveg", "nose": "hosszu", "eyes": "eber", "mouth": "o", "brows": "vekony"},
 }
@@ -28,6 +28,9 @@ var tk := 0.30                         # the title's size and how high its basel
 var tl := 0.15
 var animals: Array = []
 var furs: Array = []
+var crawlers: Array = []               # [snail, how far it gets in a second]
+var _from := Vector3.ZERO              # the lens, for a shot
+var _to := Vector3.ZERO
 
 func arg(k: String, d: Variant) -> Variant:
 	if not args.has(k):
@@ -41,6 +44,7 @@ func vec(k: String, d: Vector3) -> Vector3:
 	return Vector3(q[0], q[1], q[2])
 
 func _ready() -> void:
+	seed(20261224)
 	for a in OS.get_cmdline_user_args():
 		var p := a.trim_prefix("--").split("=", true, 1)
 		args[p[0]] = p[1] if p.size() > 1 else "1"
@@ -88,6 +92,8 @@ func _ready() -> void:
 	var f := out_of(vec("cam", _cam[0]))
 	cam.look_at_from_position(f, out_of(vec("aim", _cam[1])), Vector3.UP.rotated((basis_of() * Vector3.BACK).normalized(), arg("tilt", 0.0)))
 	cam.fov = arg("fov", float(_cam[2]))
+	_from = f
+	_to = out_of(vec("aim", _cam[1]))
 	if w and args.has("blur"):
 		var q := vec("blur", Vector3(9, 14, 0.06))
 		w.cam_attr.dof_blur_far_distance = q.x
@@ -266,6 +272,7 @@ func snail(p: Vector3, size: float, sp := 0, head := 0.0, up := Vector3.UP, sd :
 	var b := s.get_node("Body") as GeometryInstance3D
 	b.set_instance_shader_parameter("retract", retract)
 	b.set_instance_shader_parameter("crawl", 0.6)
+	crawlers.append([s, f * size * 0.075])
 	return s
 
 func title(scale_k: float, lift: float) -> Node3D:
@@ -555,14 +562,105 @@ func _hero() -> void:
 
 # --- frames --------------------------------------------------------------------------------------
 
-func _process(_dt: float) -> void:
-	frame += 1
+## The trailer's last shot (--film=DIR --frames=N): the same picture, only alive. Saved as DIR/000.png ...
+## What happens in it falls on the music: at 2.5 s they cheer, then the deer is off with the bucket.
+const CHEER := 2.5
+const OFF := 3.45
+
+func _soft(a: float, b: float, t: float) -> float:
+	return smoothstep(0.0, 1.0, clampf((t - a) / (b - a), 0.0, 1.0))
+
+func _alive(t: float, dt: float) -> void:
+	_mouth(people.szemuveg[0], "mosoly" if t < OFF + 0.12 else "o")
+	for q in crawlers:
+		(q[0] as Node3D).position += basis_of() * (q[1] as Vector3) * dt
+	var up := _soft(CHEER - 0.10, CHEER + 0.22, t)
+	var sway := sin(t * TAU * 1.2)
+	for who: String in people:
+		var r: CharRig = people[who][0]
+		if not r.anim.is_playing() and t < 0.1:
+			r.anim.play()
+		var turn: Dictionary = people[who][1].turn
+		if not people[who][1].has_meta("rest"):
+			people[who][1].set_meta("rest", turn.duplicate())
+		var rest: Dictionary = people[who][1].get_meta("rest")
+		var k: float = {"piros": 0.0, "sarga": 1.7, "bajusz": 3.1, "szemuveg": 4.4}[who]
+		var s: Vector3 = rest.spine
+		var h: Vector3 = rest.head
+		s = s.lerp(Vector3(0.0, 0.0, s.z * 0.3), up)
+		h = h.lerp(Vector3(-0.10, 0.0, h.z * 0.6), up)
+		people[who][1].turn = {"spine": s + Vector3(0.018 * sin(t * 2.1 + k), 0.0, 0.022 * sin(t * 1.6 + k) + 0.045 * up * sin(t * 9.0 + k)),
+			"head": h + Vector3(0.02 * sin(t * 1.9 + k * 2.0), 0.03 * sin(t * 1.2 + k), 0.03 * sin(t * 1.5 + k * 1.3) + 0.05 * up * sin(t * 9.0 + k + 0.6))}
+		r.mouth_force = clampf(lerpf(float(r.get_meta("mouth", r.mouth_force)), 2.1, up) + 0.18 * sin(t * 7.0 + k) * (0.4 + up), 0.0, 2.4)
+		if not r.has_meta("gaze"):
+			r.set_meta("gaze", r._gaze_to)
+			r.set_meta("mouth", r.mouth_force)
+			r._blink_t = {"piros": 0.55, "sarga": 1.35, "bajusz": 0.95, "szemuveg": 1.75}[who]
+		r._gaze_to = (r.get_meta("gaze") as Vector2).lerp(Vector2(0.0, 0.03), up)
+		r._gaze_t = 9.0
+	# two hands go up
+	var wave := Vector3(0.05 * sin(t * 11.0), 0.0, 0.0) * up
+	_go("sarga", 0, Vector3(-0.17, top(0.05) + 0.17, 0.06), Vector3(-0.24, 1.30, -0.10) + wave, Vector3(0.93, -0.22, 0.30), Vector3(0.12, 1.0, 0.10), Vector3(0.15, 0.98, 0.1), Vector3(0.0, 0.1, -1.0), up)
+	_go("bajusz", 1, Vector3(0.31, top(0.05) + 0.16, 0.10), Vector3(0.22, 1.32, -0.12) - wave, Vector3(-0.90, -0.30, 0.32), Vector3(-0.10, 1.0, 0.10), Vector3(-0.2, 0.95, 0.1), Vector3(0.0, 0.1, -1.0), up)
+	# the one who saw it all the time
+	var gone := _soft(OFF + 0.05, OFF + 0.45, t)
+	if gone > 0.0:
+		var r: CharRig = people.szemuveg[0]
+		r._gaze_to = Vector2(0.0, 0.03).lerp(Vector2(0.40, 0.0), gone)
+		people.szemuveg[1].turn.head += Vector3(0.0, 0.55 * gone, 0.0)
 	for a in animals:
-		a.animate(0.001)
+		if a is Deer:
+			if t >= OFF:
+				if a.state != Deer.S.BOLT:
+					a.state = Deer.S.BOLT
+					a._speed = 0.0
+				a.rotation.y = lerp_angle(a.rotation.y, yaw + PI + 1.45, minf(1.0, dt * 7.0))
+				a._speed = minf(6.0, a._speed + dt * 11.0)
+				a.position += -a.global_basis.z.normalized() * a._speed * dt
+				a.position.y = ground(a.position.x, a.position.z)
+		a.animate(dt)
+	var z := _soft(0.0, 6.5, t) * 0.10
+	var off := basis_of() * Vector3(0.030 * sin(t * 0.8), 0.012 * sin(t * 1.1 + 0.7), 0.0)
+	cam.look_at_from_position(_from.lerp(_to, z) + off, _to, Vector3.UP)
+
+## Another mouth on the same face.
+func _mouth(r: CharRig, kind: String) -> void:
+	if r.look.mouth == kind:
+		return
+	r.look.mouth = kind
+	for n: String in r.meshes:
+		if n.begins_with("mouth_"):
+			(r.meshes[n] as MeshInstance3D).visible = n == "mouth_" + kind
+
+## A hand on its way from one place to the other (in the picture's space).
+func _go(who: String, i: int, a: Vector3, b: Vector3, fa: Vector3, fb: Vector3, ba: Vector3, bb: Vector3, k: float) -> void:
+	hand(who, i, a.lerp(b, k) + Vector3(0, 0, 0.10 * sin(k * PI)), fa.lerp(fb, k).normalized(), ba.lerp(bb, k).normalized(), "reach" if k < 0.5 else "rest", Vector3([1.0, -1.0][i] * (0.2 + 0.5 * k), 0.3 - 1.0 * k, -1.0 + 0.7 * k))
+
+func _process(dt: float) -> void:
+	frame += 1
+	var shot := args.has("film")
+	if not shot or frame <= settle:
+		for a in animals:
+			a.animate(0.001)
+	elif frame > settle + draw - 3:
+		_alive(maxf(0.0, (frame - settle - draw) / 30.0), dt if frame > settle + draw else 0.0)
 	for f: Fur in furs:
 		f.seen_from(0.5)
 	if frame == settle:
 		cam.cull_mask = 0xFFFFF
+	if shot:
+		# (what is in the viewport now is the frame before this one; --start=N: nothing is drawn before that one)
+		var n := frame - settle - draw - 1
+		var start := int(args.get("start", "0"))
+		RenderingServer.render_loop_enabled = frame <= 3 or n >= start - 3
+		if n >= start and n % int(args.get("every", "1")) == 0:
+			var pic := get_viewport().get_texture().get_image()
+			pic.convert(Image.FORMAT_RGB8)
+			pic.save_png("%s/%03d.png" % [args.film, n])
+		if n >= int(args.get("frames", "150")) - 1:
+			print("[stage] shot done at ", Time.get_ticks_msec(), " ms")
+			get_tree().quit()
+		return
 	if frame == settle + draw:
 		var im := get_viewport().get_texture().get_image()
 		im.convert(Image.FORMAT_RGB8)

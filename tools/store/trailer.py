@@ -35,7 +35,7 @@ SHOTS = [
     ("szarvas", 100, 0, 1.0, ("Vigyázz a *vödrödre!*", "Watch your *bucket!*"), (0.2, 3.3)),
     ("hajsza", 100, 1, 1.1, None, None),
     ("suni", 50, 0, 1.2, None, None),
-    ("kilato", 50, 0, 0.6, ("Rét,", "Meadow,"), (0.0, 1.7)),
+    ("ret", 50, 0, 0.6, ("Rét,", "Meadow,"), (0.0, 1.7)),
     ("erdo", 50, 0, 0.6, ("Rét, erdő,", "Meadow, forest,"), (0.0, 1.7)),
     ("nadas", 50, 0, 0.6, ("Rét, erdő, nádas,", "Meadow, forest, marsh,"), (0.0, 1.7)),
     ("pince", 50, 0, 0.6, ("Rét, erdő, nádas, *borospince*", "Meadow, forest, marsh, *wine cellar*"), (0.0, 1.7)),
@@ -195,7 +195,7 @@ def picture(film, out, lang):
         at += n
         if t0 >= hi or at / FPS <= lo:
             continue
-        d = os.path.join(film, name)
+        d = os.path.join(film, name + "_" + lang if name == "vege" else name)
         src = Reel(os.path.join(d, "kep.mkv")) if os.path.exists(os.path.join(d, "kep.mkv")) else None
         over = None
         if hud and os.path.exists(os.path.join(d, "hud_%s_0.mkv" % lang)):
@@ -208,7 +208,7 @@ def picture(film, out, lang):
         for i in range(n):
             t = i / FPS
             f = src.next() if src else None
-            f = tone(f, vig) if f is not None else np.full((H, W, 3), 40, np.float32)
+            f = np.full((H, W, 3), 40, np.float32) if f is None else f.copy() if name == "vege" else tone(f, vig)      # (vege.py has done it)
             if over:
                 b, w = over[0].next(), over[1].next()
                 if b is not None and w is not None:

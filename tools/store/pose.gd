@@ -7,6 +7,7 @@ const FROM_WRIST := Vector3(0.012, -0.018, -0.088)     # where a thing sits betw
 
 var rig: CharRig
 var turn := {}                  # bone -> Vector3
+var gone: Array = []            # bones that are not to be seen (with everything that hangs on them)
 var hand := [null, null]        # {"grab": Vector3 world, "fingers": Vector3, "back": Vector3, "pose": String, "pole": Vector3}
 
 static func on(r: CharRig) -> Array:
@@ -42,3 +43,9 @@ func _process_modification_with_delta(_dt: float) -> void:
 		var t := ArmRig._facing(h.fingers, h.back, Vector3.ZERO)
 		t.origin = (h.grab as Vector3) - t.basis * FROM_WRIST
 		rig.arms._place(sk, gx, i, t, 1.0, h.get("pole", rig.global_basis * Vector3([-1.0, 1.0][i], -0.8, 0.3)))
+	for b: String in gone:
+		var i := sk.find_bone(b)
+		if i >= 0:
+			var g := sk.get_bone_global_pose(i)
+			g.basis = g.basis.scaled(Vector3.ONE * 0.001)
+			sk.set_bone_global_pose(i, g)

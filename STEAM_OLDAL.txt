@@ -1,160 +1,161 @@
-CSIGASZEDŐ / SNAIL PICKERS – Steam áruházi oldal anyagai
-=========================================================
+CSIGASZEDŐ / SNAIL PICKERS – a Steam áruházi oldal anyagai (0.11.0)
+===================================================================
 
-Minden kép és a trailer a játék saját motorjából (Godot) renderelve készült,
-a logó a játék betűtípusával (Fredoka, OFL licenc) rajzolva.
-Méretek a Steamworks leírása szerint:
+Minden kép és a trailer a játékból készült: a borítók a játék völgyében, a
+játék figuráival, a trailer és a képernyőképek pedig a futó játékból.
+A méretek a Steamworks leírása szerintiek:
   https://partner.steamgames.com/doc/store/assets/standard
   https://partner.steamgames.com/doc/store/assets/libraryassets
+  https://partner.steamgames.com/doc/store/trailer
 
 
-1) MELYIK FÁJL HOVA KERÜL (Steamworks -> Store Presence -> Graphical Assets)
----------------------------------------------------------------------------
- Áruház (Store assets), nyelvenként: hu/ és en/ mappa
+1) MELYIK FÁJL HOVA KERÜL (Steamworks -> Store Presence)
+--------------------------------------------------------
+Az "en" mappa az alap (English), a "hu" mappa a magyar változat: a
+Steamworksben minden képnél és videónál megadható a nyelv.
+
+ Graphical Assets -> Store Assets
    header_capsule_920x430.png ....... Header Capsule
    small_capsule_462x174.png ........ Small Capsule
    main_capsule_1232x706.png ........ Main Capsule
    vertical_capsule_748x896.png ..... Vertical Capsule
-   page_background_1438x810.png ..... Page Background (szöveg nélkül)
- Könyvtár (Library assets)
+   page_background_1438x810.png ..... Page Background (egy van, szöveg nélkül)
+ Graphical Assets -> Library Assets
    library_capsule_600x900.png ...... Library Capsule
    library_header_920x430.png ....... Library Header
-   library_hero_3840x1240.png ....... Library Hero (szöveg nélkül)
-   library_logo_1280w.png ........... Library Logo (átlátszó PNG)
- Képernyőképek: kepernyokepek/hu és kepernyokepek/en, 1920x1080
-   (legalább 5 kell; a sorrend a fájlnév szerinti, az első 4 látszik a
-   keresési találatoknál is, ezért ott a legerősebb képek vannak)
- v0.5 új képek (Csigaszedo_v0.5_Steam_kepek.zip, hu/ és en/): 10_oreg_bukkos,
-   11_nadas_mocsar, 12_titkos_pince, 13_csigaszem_gomba, 14_lakokocsi.
-   Ezek mehetnek a régiek mögé; a 12-es és a 13-as erős, akár előre is
-   tehető (az első 4 kép látszik a keresési találatoknál).
- Trailer: Csigaszedo_trailer_hu.mp4 és Csigaszedo_trailer_en.mp4
-   (1920x1080, 30 fps, H.264 + AAC – ezt a Steam elfogadja)
- A magyar képek a magyar nyelvű oldalra, az angolok az alapértelmezettre
- (Steamworks: minden képnél választható a nyelv).
+   library_hero_3840x1240.png ....... Library Hero (egy van, szöveg nélkül)
+   library_logo_1280x….png .......... Library Logo (átlátszó hátterű)
+ Community -> Icons
+   shortcut_icon_256x256.ico / shortcut_icon_512x512.png ... Shortcut Icon
+   app_icon_184x184.jpg ............................. App Icon
+ Screenshots
+   kepernyokepek/ mappa, 1920x1080. A sorrend a fájlnevek szerinti: az első
+   négy látszik a keresőben is, ezért ott vannak a legerősebbek. Mindegyik
+   mehet "Suitable for all ages" jelöléssel.
+ Trailers
+   Csigaszedo_trailer_en.mp4 és Csigaszedo_trailer_hu.mp4 (1920x1080, 30 kép
+   másodpercenként, H.264 + AAC). Az angol legyen az alap, a magyar mellé.
+   Bélyegképnek: trailer_kep.jpg (a trailer egyik kockája).
 
 
-2) RÖVID LEÍRÁS (max. 300 karakter)
------------------------------------
+2) RÖVID LEÍRÁS (legfeljebb 300 karakter)
+-----------------------------------------
 HU:
-Esős tavaszi éjszaka, fejlámpa, vödör, sár. Szedj éti csigát egyedül vagy
-3 barátoddal erdőszélen, öreg bükkösben, nádasban – vagy egy titkos pincében.
-Ne lépj rájuk, egyél esőben nőtt különös gombát, a ritkákat pedig vidd haza a
-lakókocsiba.
+Magyarországon ezt tényleg csinálják: esős éjszakákon fejlámpával csigát szednek. Szedj te is, egyedül vagy három barátoddal! Vigyázz a vödrödre, add el a fogást Dezsőnek, és a pénzből hozd vissza az életbe nagyapád elsötétült faluját.
 
 EN:
-A rainy spring night, a headlamp, a bucket and mud. Pick snails alone or with
-up to 3 friends at the forest edge, in an old beech wood, a reed marsh – or a
-secret cellar. Mind your step, eat odd mushrooms that grow in the rain, and
-take the rare ones home to your caravan.
+In Hungary, people really do this: on rainy nights they go out with headlamps to pick snails. Join them, alone or with up to three friends! Guard your bucket, sell the catch to Dezső, and use the money to bring your grandad's dark little village back to life.
 
 
-3) HOSSZÚ LEÍRÁS (About This Game)
-----------------------------------
+3) HOSSZÚ LEÍRÁS (About This Game) – így, a kódokkal együtt másolható be
+------------------------------------------------------------------------
 HU:
-Magyarországon tavasszal, esős éjszakákon tényleg kimennek az emberek
-csigát szedni. A Csigaszedő erről szól: alkonyattól éjjel egyig jársz a
-falu melletti erdőszélen, és a fejlámpa fényében keresed a nagy, barna házas
-éti csigát.
+[h2]Nagyapa utolsó kívánsága[/h2]
+Nagyapa rád hagyta a lakókocsiját, a naplóját, egy kézzel rajzolt térképet és az adósságát. Csigaháza sötét: a bolt zárva, a toronyóra áll, 1987 óta nem volt Csigafesztivál. Egy dolgot kért: legyen még egy. Ahhoz pénz kell. A pénz pedig arrafelé esős éjszakákon a fűben mászik.
 
-• Nagyapa naplója: nagyapád rád hagyta a lakókocsiját és a naplóját. Hét
-  oldal, hét fejezet, mindegyiken teendők – a végén a falu csigafesztiválja
-  és az Aranycsiga vár.
-• Minden csiga mehet a vödörbe – a felvásárló a furgonnál súly szerint fizet,
-  szóval minél több, annál jobb.
-• Vigyázz, hova lépsz – a rálépett csiga elvész. Lassan, óvatosan érdemes.
-• Közös játék legfeljebb 4 fővel, közelségi hangchattel: csak azt hallod,
-  aki melletted szed – és a karaktere szája is mozog, amikor beszél.
-• Egyre nagyobb minden: kisvödörből zománcos vödör, kosár, jutazsák, puttony,
-  végül kiskocsi; kézzel, csipesszel, szedőkanállal vagy csigagereblyével
-  szedsz – és egyre több a pénz.
-• A süni is éhes – ő is csigára vadászik, és ha túl közel mész,
-  összegömbölyödik.
-• Vigyázz a vödrödre! Az erdőszélről egy szarvas lopakodik a hátad mögé, és
-  elrohan a vödröddel a sötétbe. Reccsent valami? Fordulj meg, és világíts rá!
-• Csigaroham: villámlik, leszakad az ég, és egy percre mindenhonnan előmásznak
-  a csigák. Gyors szedéssel sorozatot kapsz, az éjszaka végén pedig vicces
-  címeket oszt a játék: Csigamágnes, A szarvas kedvence, Sárbirkózó, Turista…
-• Négy helyszín: erdőszél, öreg bükkös patakkal és romos erdészházzal,
-  ködös nádas pallóúttal és madárlessel – és egy titkos pince, amit nektek
-  kell megtalálni.
-• Esőben nőnek a gombák: négyféle, mind másra jó – világító csigák,
-  csalogatás, pihekönnyű lépés, esőhívás. (A játék gombái kitaláltak!)
-• Saját csigabázis fejleszthető kerttel, és egy lakókocsi terráriumokkal és
-  akváriummal: a ritka csigákat megtarthatod, vagy eladhatod egy gyűjtőnek.
-  A bázison szabadon sétálhattok, a lakókocsiba be is lehet menni. Később
-  a lakókocsiból kifestett Csigabusz lesz, ágyal, konyhával, nagy csigával
-  a tetején – a cserét ponyva alatt kalapálják össze.
-• Csúszik a sár: ha rohansz, hanyatt eshetsz, és a csigák kirepülnek a
-  vödörből – a többiek pedig mindent látnak. A felvásárlónak is mindig van
-  egy beszólása.
-• 22 személyes díj, élethű felhők és időjárás, éjszakai feladatok, szezonok, saját karakter
-  sok ruhával és kiegészítővel.
-• Hat nyelv (magyar, angol, német, spanyol, francia, lengyel), átállítható
-  gombok, részletes grafikai beállítások.
+[h2]Így megy egy éjszaka[/h2]
+Alkonyatkor kimentek a kapun fejlámpával és vödörrel, és hajnali egyig szedhettek.
+[list]
+[*][b]Szedj, amennyit bírsz.[/b] Éti csiga, ligeti csiga, és néha valami egészen ritka.
+[*][b]Nézz a lábad elé.[/b] Amire rálépsz, annak vége. Aki a sárban rohan, hanyatt esik, a csigái szétrepülnek, a többiek meg végignézik.
+[*][b]Vigyázz a vödrödre![/b] Egy szarvas jár az erdőszélen. Nem a csiga kell neki, hanem a vödör. Ha reccsen mögötted egy ág, fordulj meg, és világíts rá!
+[*][b]Add el Dezsőnek.[/b] A furgonjából vesz át mindent, súlyra, és mindig van egy beszólása.
+[*][b]Csigaroham![/b] Éjfél felé leszakad az ég, és egy percig mindenhonnan csiga mászik elő. Ilyenkor ne a furgonnál ácsorogj.
+[/list]
+
+[h2]1–4 játékos, közelségi hangchat[/h2]
+Csak azt hallod, aki a közeledben szed. Aki a nádas túlsó végén kiabál, hogy ott a szarvas, azt nem. A karaktered szája együtt mozog a hangoddal, az éjszaka végén pedig kiderül, ki volt a Csigamágnes, a Sárbirkózó, és ki volt csak Turista.
+
+[h2]Vödörből kiskocsi[/h2]
+Csavar Béla bácsi fészerében minden ott lóg a falon, árcédulával: zománcos vödör, fonott kosár, jutazsák, puttony; csipesz, szedőkanál, és végül a csigagereblye, ami egy húzással beszedi az egész foltot. Ha már ez se elég, húzz magad után kiskocsit: öt teli vödör fér rá.
+
+[h2]Egy egész völgy[/h2]
+Rét, szőlőhegy, öreg bükkös egy romos erdészházzal, ködös nádas pallóúttal. És valahol egy csapóajtó, ami alatt borospince és cseppkőbarlang van. Eligazodni nagyapa rajzolt térképével lehet.
+
+[h2]Hozd vissza a falut az életbe[/h2]
+Utcalámpák, toronyóra, bolt, színpad: amit megjavítotok, az az éjszakában is segít. A lámpafénybe a szarvas nem mer bejönni, a harang kitolja a hajnalt, Ilonka teát árul a boltban. Egymás után kigyulladnak az ablakok, és hazajönnek az emberek.
+
+[h2]Otthon, a Csigabázison[/h2]
+Kert salátával és üvegházzal, lakókocsi terráriumokkal. A ritka csigák nálatok lakhatnak, és amíg ott vannak, mindegyik ad valamit. Később a lakókocsiból kifestett Csigabusz lesz.
+
+[h2]Aranycsigából egy van[/h2]
+Felviszed a színpadra, vagy eladod Dezsőnek? Két befejezés van.
+
+[list]
+[*]Hét fejezetes történet, öt kitépett naplólap, két befejezés
+[*]Négyféle különös gomba, amit esőben megehetsz (kitaláltak, a valóságban ne próbáld!)
+[*]Saját karakter: sapkák, kabátok, bajuszok, szemüvegek, mind színezhető
+[*]26 kitüntetés
+[*]Hat nyelv, átállítható gombok, részletes grafikai beállítások
+[/list]
 
 EN:
-In Hungary, people really do go out on rainy spring nights to pick snails.
-Snail Pickers is about exactly that: from dusk until one in the morning you
-walk the edge of the woods by a village and look for big brown Roman snails
-in the beam of your headlamp.
+[h2]Grandad's last wish[/h2]
+Grandad left you his caravan, his notebook, a hand-drawn map and his debts. The village of Csigaháza has gone dark: the shop is shut, the church clock has stopped, and there has been no Snail Festival since 1987. He asked for one thing: one more. That takes money. And around here, on rainy nights, money crawls through the grass.
 
-• Grandad's notebook: grandad left you his caravan and his notebook. Seven
-  pages, seven chapters, each with its tasks – and at the end, the village
-  snail festival and the Golden Snail.
-• Every snail goes in the bucket – the buyer at the van pays by weight, so
-  the more you pick, the better.
-• Watch your step – a snail you tread on is lost. Slow and careful pays.
-• Co-op for up to 4 players with proximity voice chat: you only hear the
-  friends picking next to you – and their character's mouth moves as they talk.
-• Everything keeps growing: from a small bucket to an enamel bucket, a wicker
-  basket, a jute sack, a back basket and finally a handcart; pick by hand,
-  with tongs, a snail scoop or a snail rake – and earn more and more.
-• The hedgehog is hungry too – it hunts snails as well and rolls into a ball
-  if you get too close.
-• Mind your bucket! A deer sneaks up behind you from the edge of the wood and
-  runs off into the dark with it. Did a twig snap? Turn round and light it up!
-• Snail rush: lightning, a downpour, and for a minute snails crawl out from
-  everywhere. Pick fast to build a run; at the end of the night everyone gets a
-  funny title: Snail Magnet, The Deer's Favourite, Mud Wrestler, The Tourist…
-• Four places: the forest edge, an old beech wood with a stream and a ruined
-  forester's house, a misty reed marsh with a boardwalk and a bird hide – and
-  a secret cellar you have to find yourselves.
-• Mushrooms grow in the rain: four kinds, each good for something different –
-  glowing snails, a lure, featherlight steps, calling the rain. (The mushrooms
-  are made up!)
-• Your own snail base with a garden to upgrade, and a caravan with terrariums
-  and an aquarium: keep the rare snails you find, or sell them to a collector.
-  Walk about the base together and step inside the caravan. Later the
-  caravan becomes the painted Snail Bus, with a bed, a kitchen and a big
-  snail on the roof – hammered together under a tarp.
-• The mud is slippery: run and you may land flat on your back with the
-  snails flying out of your bucket – and everyone sees it. The buyer always
-  has something to say, too.
-• 22 personal awards, lifelike clouds and weather, nightly goals, seasons and your own character
-  with lots of clothes and accessories.
-• Six languages (Hungarian, English, German, Spanish, French, Polish),
-  rebindable keys and detailed graphics settings.
+[h2]How a night goes[/h2]
+At dusk you walk out of the gate with a headlamp and a bucket, and you have until one in the morning.
+[list]
+[*][b]Pick all you can carry.[/b] Roman snails, grove snails, and now and then something very rare.
+[*][b]Mind your step.[/b] What you tread on is gone. Run in the mud and you land flat on your back, your snails fly everywhere, and your friends watch it happen.
+[*][b]Guard your bucket![/b] A deer walks the edge of the wood. It does not want the snails, it wants the bucket. If a twig snaps behind you, turn round and light it up!
+[*][b]Sell it to Dezső.[/b] He buys everything from his van, by weight, and he always has something to say about it.
+[*][b]Snail rush![/b] Towards midnight the sky opens, and for a minute there are snails crawling out of everywhere. Not the time to be standing at the van.
+[/list]
+
+[h2]1–4 players, proximity voice chat[/h2]
+You only hear whoever is picking near you. Not the one at the far end of the marsh shouting about the deer. Your character's mouth moves with your voice, and at the end of the night you find out who was the Snail Magnet, who was the Mud Wrestler, and who was just a Tourist.
+
+[h2]From a bucket to a handcart[/h2]
+Uncle Béla's shed has it all hanging on the wall with a price tag: enamel bucket, wicker basket, jute sack, back basket; tongs, scoop, and in the end the snail rake that clears a whole patch in one pull. Still not enough? Pull a handcart behind you: it takes five full buckets.
+
+[h2]A whole valley[/h2]
+A meadow, a vineyard hill, an old beech wood with a ruined forester's house, a misty reed marsh with a boardwalk. And somewhere a trapdoor, with a wine cellar and a dripstone cave under it. You find your way with grandad's hand-drawn map.
+
+[h2]Bring the village back to life[/h2]
+Street lamps, church clock, shop, stage: whatever you mend helps you at night too. The deer does not dare come into the lamplight, the bell holds off the morning, Ilonka sells tea in the shop. One after the other the windows light up, and people come home.
+
+[h2]Home at the Snail Base[/h2]
+A garden with lettuce and a greenhouse, a caravan with terrariums. Rare snails can live with you, and as long as they do, each of them gives you something. Later the caravan becomes the painted Snail Bus.
+
+[h2]There is only one Golden Snail[/h2]
+Do you carry it up onto the stage, or do you sell it to Dezső? There are two endings.
+
+[list]
+[*]A story in seven chapters, five torn-out notebook pages, two endings
+[*]Four odd kinds of mushroom to eat in the rain (made up, please do not try this at home!)
+[*]Your own character: hats, coats, moustaches and glasses, all in any colour
+[*]26 awards
+[*]Six languages, rebindable keys, detailed graphics settings
+[/list]
 
 
-4) JAVASOLT CÍMKÉK (Tags)
--------------------------
-Simulation, Co-op, Online Co-Op, Multiplayer, Casual, Cute, Funny, Relaxing,
-Cozy, Nature, Atmospheric, First-Person, Stylized, 3D, Indie, Exploration,
-Collectathon
+4) CÍMKÉK (Tags) – ebben a sorrendben
+-------------------------------------
+Co-op, Online Co-Op, Multiplayer, Funny, Simulation, Casual, First-Person,
+Atmospheric, Exploration, Nature, Cute, Relaxing, Collectathon, Stylized, 3D,
+Indie, Singleplayer, Story Rich
 
 
 5) FONTOS A FELTÖLTÉS ELŐTT
 ---------------------------
- * Steamworks "Content Survey" -> AI-tartalom: a Steam kéri, hogy jelöld,
-   ha a játék tartalma (kód, modellek, hangok, zene, képek) AI segítségével
-   készült. Ennél a játéknál ez így van, ezt ott be kell jelölni és röviden
-   leírni ("pre-generated content", a játék futás közben nem generál semmit).
-   Ha nem jelölöd, a Valve elutasíthatja vagy levehet a játékot.
- * Steam App ID kell a Steam-lobbyhoz és a Steam-hanghoz (scripts/net.gd,
+ * Content Survey -> AI: a Steam megkérdezi, van-e a játékban AI segítségével
+   előre elkészített tartalom, amit a játékos lát vagy hall (kép, hang, zene,
+   szöveg, fordítás). Itt a válasz: IGEN. Ne hagyd ki, mert a Valve emiatt
+   visszadobhatja vagy leveheti a játékot. Beírható szöveg:
+     "The game was made with the help of an AI assistant. It wrote the code
+     and the scripts that build the models, textures and sounds, composed the
+     music note by note, and wrote the texts and translations, all directed
+     and tested by the developer. No image, music or voice generators were
+     used. Nothing is generated while the game is running."
+   (Élőben generált tartalom: NINCS.)
+ * Steam App ID kell a Steam-meghívókhoz és a Steam-hanghoz (scripts/net.gd,
    STEAM_APP_ID), és a GodotSteam bővítmény az addons/ mappába.
- * Korhatár-besorolás (IARC kérdőív a Steamworksben): erőszak, vér nincs.
- * Nyelvek a Steamworksben (Supported Languages): magyar, angol, német,
-   spanyol, francia, lengyel – felület és felirat ("Interface", "Subtitles"),
-   hang nélkül. A német, spanyol, francia és lengyel fordítást kiadás előtt
-   érdemes anyanyelvivel átnézetni (assets/lang/*.json, sima szövegfájl).
+ * Korhatár-kérdőív a Steamworksben: vér, erőszak nincs. Hangchat VAN: jelöld
+   be, hogy a játékosok beszélhetnek egymással.
+ * Támogatott nyelvek: magyar, angol, német, spanyol, francia, lengyel –
+   felület és felirat, beszélt hang nélkül. A német, spanyol, francia és
+   lengyel fordítást kiadás előtt nézesd át anyanyelvivel
+   (assets/lang/*.json, sima szövegfájl).
+ * Gépigény: ezt kötelező megadni, de igazi gépeken még nem mértük ki. A
+   próbajátéknál írjátok fel, kinek milyen gépe van, és hogy ment rajta.
