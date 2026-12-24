@@ -2177,7 +2177,7 @@ func apply_graphics() -> void:
 ## When a model gives way to its simpler version (see Konnyu): at the same distance on every screen.
 func _apply_lod() -> void:
 	var vp := get_tree().root
-	vp.mesh_lod_threshold = lerpf(1.4, 0.7, clampf((float(settings.view) - 0.6) / 0.4, 0.0, 1.0)) * maxf(vp.size.x, 640.0) / 1600.0
+	vp.mesh_lod_threshold = lerpf(1.0, 0.7, clampf((float(settings.view) - 0.6) / 0.4, 0.0, 1.0)) * maxf(vp.size.x, 640.0) / 1600.0
 
 ## How big the land is drawn before it is enlarged to the window: as chosen, or smaller if the card needs it.
 func apply_scale() -> void:

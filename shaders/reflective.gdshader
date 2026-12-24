@@ -16,7 +16,7 @@ void fragment() {
 	vec2 q = UV * 420.0;
 	float near = 1.0 - smoothstep(0.35, 1.0, max(fwidth(q.x), fwidth(q.y)));
 	float b = 0.5 + 0.5 * sin(q.x * 6.2832) * sin(q.y * 6.2832);
-	ALBEDO = tint * vc * (1.0 - 0.22 * near * b);
+	ALBEDO = tint * clamp(vc, 0.0, 1.0) * (1.0 - 0.22 * near * b);
 	ROUGHNESS = 0.42;
 	METALLIC = 0.0;
 	SPECULAR = 0.6;

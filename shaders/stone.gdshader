@@ -127,7 +127,7 @@ void fragment() {
 	float stone = mix(w.y, brick > 0.5 ? 0.78 : 0.80, far);
 	float id = w.z;
 	float n = w.w;
-	vec3 base = vc.rgb * tint;
+	vec3 base = clamp(vc.rgb, 0.0, 1.0) * tint;
 	vec3 col;
 	vec3 mortar;
 	float wet = rain_amount;

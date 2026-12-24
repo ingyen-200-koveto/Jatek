@@ -30,11 +30,11 @@ void vertex() {
 void fragment() {
 	// fine mottling so the caps do not look like plastic
 	float n = noise(obj_pos * 140.0) * 0.6 + noise(obj_pos * 420.0) * 0.4;
-	vec3 col = COLOR.rgb * (0.86 + 0.28 * n);
+	vec3 col = clamp(COLOR.rgb, 0.0, 1.0) * (0.86 + 0.28 * n);
 	ALBEDO = col;
 	float wet = clamp(rain_amount * 1.2 + slick, 0.0, 1.0);
 	ROUGHNESS = max(mix(0.72, 0.22, wet) + n * 0.08, 0.08);
 	SPECULAR = 0.5;
 	BACKLIGHT = col * 0.25;
-	EMISSION = glow_col * COLOR.a * glow * (0.75 + 0.25 * n);
+	EMISSION = glow_col * clamp(COLOR.a, 0.0, 1.0) * glow * (0.75 + 0.25 * n);
 }

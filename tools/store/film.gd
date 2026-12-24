@@ -71,6 +71,8 @@ func _ready() -> void:
 		RenderingServer.set_default_clear_color(Color.WHITE if String(m._args.get("hud_bg", "0")) == "1" else Color.BLACK)
 	if m._args.has("film_step"):
 		RenderingServer.render_loop_enabled = false
+	if m._args.has("sharp"):                       # (a test: how much the enlarged picture is sharpened, 0 the most)
+		get_tree().root.fsr_sharpness = float(m._args.sharp)
 	if m._args.has("film_ido"):
 		RenderingServer.frame_post_draw.connect(func() -> void:
 			print("[film] drawn at %.1f s, frame %d, t %.2f, 3d %s" % [Time.get_ticks_msec() / 1000.0, Engine.get_process_frames(), t, not get_tree().root.disable_3d]))
@@ -115,6 +117,8 @@ func _process(dt: float) -> void:
 			_save.call_deferred()
 	if t >= long + 0.15 or (not _moments.is_empty() and _n > 70 and int(round(t / dt)) > int(_moments.max())):
 		print("[film] ", shot, " done, ", _n, " frames")
+		if NanGuard.live:
+			print("[film] mended pixels so far [broken, glaring, where, below black]: ", NanGuard.live.tally())
 		if _queue.is_empty():
 			set_process(false)
 			await Game._settle()

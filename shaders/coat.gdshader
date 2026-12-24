@@ -92,7 +92,9 @@ void fragment() {
 	} else if (printed > 0.5) {
 		dye = flowers(UV, tint);
 	}
-	ALBEDO = (vc.rgb + vc.a * dye) * mix(1.0, g, grain) * (1.0 - soak * wet);
+	// on a sliver thinner than a pixel the vertex colour runs on past the edge: never below black or above white
+	vec4 v = clamp(vc, 0.0, 1.0);
+	ALBEDO = (v.rgb + v.a * dye) * mix(1.0, g, grain) * (1.0 - soak * wet);
 	ROUGHNESS = clamp(mix(c.a * rough_mul, c.a * rough_mul * 0.5, wet), 0.1, 1.0);
 	SPECULAR = 0.5;
 	NORMAL_MAP = texture(nrm_tex, UV * tiles).rgb;

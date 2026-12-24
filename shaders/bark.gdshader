@@ -54,11 +54,12 @@ void fragment() {
 	rough = mix(rough, 0.8, moss);
 	float wet = rain_amount;
 	col *= mix(1.0, 0.72, wet);
-	ALBEDO = col * shade;
-	AO = shade;
+	float dark = clamp(shade, 0.0, 1.0);
+	ALBEDO = col * dark;
+	AO = dark;
 	AO_LIGHT_AFFECT = 0.6;
 	ROUGHNESS = max(mix(rough, rough * 0.55, wet), 0.08);
-	SPECULAR = 0.35 * shade;
+	SPECULAR = 0.35 * dark;
 	NORMAL_MAP = nm;
 	NORMAL_MAP_DEPTH = 1.0;
 }

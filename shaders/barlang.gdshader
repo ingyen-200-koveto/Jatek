@@ -36,7 +36,7 @@ void fragment() {
 	vec3 tex = texture(ko_col, ux).rgb * w.x + texture(ko_col, uy).rgb * w.y + texture(ko_col, uz).rgb * w.z;
 	vec3 fine = texture(ko_col, ux * 4.3).rgb * w.x + texture(ko_col, uy * 4.3).rgb * w.y + texture(ko_col, uz * 4.3).rgb * w.z;
 	float g = dot(tex, vec3(0.33)) * 1.75 * mix(1.0, dot(fine, vec3(0.33)) * 1.75, 0.6);
-	float wet = COLOR.a;
+	float wet = clamp(COLOR.a, 0.0, 1.0);
 	float strength = mix(1.15, 0.45, wet);
 	vec3 bx = bump(ux) * vec3(strength, strength, 1.0);
 	vec3 by = bump(uy) * vec3(strength, strength, 1.0);
@@ -45,7 +45,7 @@ void fragment() {
 	vec3 d = vec3(0.0, bx.y, bx.x) * w.x + vec3(by.x, 0.0, by.y) * w.y + vec3(bz.x, bz.y, 0.0) * w.z;
 	n = normalize(n + d * 0.75);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
-	vec3 col = COLOR.rgb * tint * mix(g, 1.0, wet * 0.35) * mix(1.0, 0.82, wet);
+	vec3 col = clamp(COLOR.rgb, 0.0, 1.0) * tint * mix(g, 1.0, wet * 0.35) * mix(1.0, 0.82, wet);
 	ALBEDO = col;
 	ROUGHNESS = mix(0.92, 0.30, wet * smoothstep(0.35, 0.75, g + wet * 0.35));
 	SPECULAR = mix(0.25, 0.60, wet);

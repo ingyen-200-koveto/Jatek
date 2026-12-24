@@ -58,21 +58,21 @@ def tidy(L, ix, n):
     return out
 
 
-def welded(L, v, n, c, ix, grid=0.0004):
+def welded(L, v, n, c, ix, grid=0.0004, paint=0.2):
     """The same surface as if its seams were closed (or, with a coarser grid, as if neighbours like the tiles of
     a roof were one sheet). Hard edges split a mesh into scraps nothing can be taken from; here places count,
-    and a corner then gets that one of its old points which faces its triangle's way.
+    and a corner then gets that one of its old points which faces its triangle's way and has the colour of the place.
     A function: error -> (indices, the place each of these corners is at)."""
     q, inv = np.unique(np.floor(v / grid + 0.5).astype(np.int64), axis=0, return_inverse=True)
     inv = inv.reshape(-1)
     num = np.maximum(np.bincount(inv, minlength=len(q)), 1)
     p = np.ascontiguousarray(np.stack([np.bincount(inv, v[:, k], len(q)) / num for k in range(3)], 1), np.float32)
-    at = np.zeros((len(q), 3), np.float32)
+    at = np.zeros((len(q), 4), np.float32)
     if c is not None:
-        for k in range(3):
+        for k in range(4):
             at[:, k] = np.bincount(inv, c[:, k], len(q)) / num
     at = np.ascontiguousarray(at)
-    w = np.array([0.09] * 3, np.float32)
+    w = np.array([0.09] * 3 + [paint], np.float32)
     t = inv[ix].reshape(-1, 3)
     t = t[(t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 0] != t[:, 2])]
     t = np.ascontiguousarray(t.reshape(-1), np.uint32)
@@ -81,7 +81,7 @@ def welded(L, v, n, c, ix, grid=0.0004):
 
     def at_error(e, prune=True):
         d = np.zeros(len(t), np.uint32)
-        k = L.meshopt_simplifyWithAttributes(up(d), up(t), len(t), fp(p), len(p), 12, fp(at), 12, fp(w), 3, None, 0, e, ABSOLUTE | (PRUNE if prune else 0), None) if len(t) else 0
+        k = L.meshopt_simplifyWithAttributes(up(d), up(t), len(t), fp(p), len(p), 12, fp(at), 16, fp(w), 4, None, 0, e, ABSOLUTE | (PRUNE if prune else 0), None) if len(t) else 0
         d = d[:k].astype(np.int64)
         if k == 0:
             return d.astype(np.uint32), d
@@ -99,6 +99,8 @@ def welded(L, v, n, c, ix, grid=0.0004):
             # (this engine's front faces turn clockwise: the sign is not to be trusted, only the better match)
             idx = np.nonzero(on)[0]
             s = s * sign
+            if c is not None:
+                s = s - 0.7 * np.abs(c[cand] - at[d[on]]).sum(1)
             win = s > best[idx]
             best[idx[win]] = s[win]
             out[idx[win]] = cand[win]
@@ -157,10 +159,12 @@ def relight(v, n, ix, at):
     return out.astype(np.float32)
 
 
-def chain(L, v, n, c, ix):
+def chain(L, v, n, c, ix, paint=0.2):
     """[(error, indices, normals)]: each at most two thirds of the one before. A thing woven of many small pieces
-    (a basket, a tomato plant) must not lose them one by one: so much of its surface has to stay."""
-    weld = welded(L, v, n, c, ix)
+    (a basket, a tomato plant) must not lose them one by one: so much of its surface has to stay.
+    paint: how much a colour's alpha counts. It says how whole the paint is there: if a few worn corners were all
+    that is left of a board, the whole board would look bare."""
+    weld = welded(L, v, n, c, ix, 0.0004, paint)
     place = np.unique(np.floor(v / 0.0004 + 0.5).astype(np.int64), axis=0, return_inverse=True)[1].reshape(-1)
     whole = area(v, ix)
     # (the shading is worked out anew below; what the rain has drawn on a wall is in the colours, and has to stay)
@@ -168,7 +172,7 @@ def chain(L, v, n, c, ix):
     w = [0.012] * 3
     if c is not None:
         at.append(c)
-        w += [0.11] * 3 + [0.05]
+        w += [0.11] * 3 + [paint]
     at = np.ascontiguousarray(np.concatenate(at, 1), np.float32)
     w = np.array(w, np.float32)
     out, last = [], len(ix)
@@ -184,7 +188,7 @@ def chain(L, v, n, c, ix):
         if e > 0.010:
             tries = [(weld, 0.9)]
             if e > 0.015:
-                tries.append((welded(L, v, n, c, ix, e * 0.45), 0.7))
+                tries.append((welded(L, v, n, c, ix, e * 0.45, paint), 0.7))
             for how, share in tries:
                 for prune in (True, False):
                     d2, g2 = how(e * share, prune)
@@ -294,10 +298,10 @@ def work(args):
             nn = take(n, np.float32, 3)
             c = take(n, np.float32, 4) if s["col"] else None
             ix = take(k, np.uint32, 1)
-            su.append((v, nn, c, ix))
+            su.append((v, nn, c, ix, 0.03 if s.get("mat") == "level" else 0.2))      # (a leaf's alpha is how it sways)
         lods, keep, first, lit = [], [], [], []
-        for v, nn, c, ix in su:
-            ch = chain(L, v, nn, c, ix)
+        for v, nn, c, ix, paint in su:
+            ch = chain(L, v, nn, c, ix, paint)
             near = nearest(L, v, nn, c, ix, base)
             ch = [q for q in ch if len(q[1]) < len(near) * 0.75]
             # Every point of the simpler versions is one of the model's own, with a normal of its own where the old

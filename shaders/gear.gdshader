@@ -28,15 +28,17 @@ void vertex() {
 }
 
 void fragment() {
+	// on a sliver thinner than a pixel the vertex colour runs on past the edge: never below black or above white
+	vec4 v = clamp(vc, 0.0, 1.0);
 	vec2 uv = UV * tiles;
 	vec4 c = texture(col_tex, uv);
 	float w = texture(wear_tex, UV * wear_tiles).r;
-	float k = (1.0 - vc.a) + (w - 0.5) * 0.96;
+	float k = (1.0 - v.a) + (w - 0.5) * 0.96;
 	float e = clamp(fwidth(k), 0.015, 0.25);
-	float gone = smoothstep(0.5 - e, 0.5 + e, k) * step(0.004, 1.0 - vc.a);
+	float gone = smoothstep(0.5 - e, 0.5 + e, k) * step(0.004, 1.0 - v.a);
 	// the paint curls up dark along its broken edge
-	float lip = smoothstep(0.38, 0.5, k) * (1.0 - gone) * step(0.004, 1.0 - vc.a);
-	vec3 col = c.rgb * tint * vc.rgb * (1.0 - 0.3 * lip);
+	float lip = smoothstep(0.38, 0.5, k) * (1.0 - gone) * step(0.004, 1.0 - v.a);
+	vec3 col = c.rgb * tint * v.rgb * (1.0 - 0.3 * lip);
 	vec3 under = bare * (0.55 + 0.9 * dot(c.rgb, vec3(0.33)));
 	float rough = c.a * rough_mul;
 	float wet = rain_amount * outdoor;

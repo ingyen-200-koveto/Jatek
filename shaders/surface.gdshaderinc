@@ -53,7 +53,9 @@ void fragment() {
 	vec3 dz = g == 1 ? vec3(-nz.y, nz.x, 0.0) : vec3(nz.x, -nz.y, 0.0);
 	vec3 d = (dx * w.x + dy * w.y + dz * w.z) * bump;
 	vec3 col = c.rgb * tint;
-	if (livery && vcol.r - vcol.b < 0.08) {
+	// on a sliver thinner than a pixel the vertex colour runs on past the edge: never below black or above white
+	vec3 v = clamp(vcol, 0.0, 1.0);
+	if (livery && v.r - v.b < 0.08) {
 		float y = op.y;
 		float e = 0.004;
 		vec3 lc = mix(liv_low, liv_belt, smoothstep(liv_y.x - e, liv_y.x + e, y));
@@ -65,7 +67,7 @@ void fragment() {
 		col = c.rgb * lc;
 	}
 	if (use_vertex_color) {
-		col *= vcol;
+		col *= v;
 	}
 	float rough = c.a * rough_mul;
 	if (panel > 0.0) {

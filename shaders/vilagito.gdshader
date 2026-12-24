@@ -21,8 +21,10 @@ void vertex() {
 
 void fragment() {
 	vec4 c = texture(col_tex, UV);
-	vec3 paint = c.rgb * vc.rgb;
-	float open = c.a * vc.a;
+	// on a sliver thinner than a pixel the vertex colour runs on past the edge: never below black or above white
+	vec4 v = clamp(vc, 0.0, 1.0);
+	vec3 paint = c.rgb * v.rgb;
+	float open = c.a * v.a;
 	// a loose contact: now and then the bulb stutters
 	float beat = floor(TIME * 11.0);
 	float bout = step(0.965, hash(floor(TIME * 0.35)));

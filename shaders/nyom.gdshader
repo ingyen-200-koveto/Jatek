@@ -32,7 +32,7 @@ void fragment() {
 	float ragged = 0.5 * vn(vec2(UV.x * 22.0, UV.y * 2.0)) + 0.5 * vn(vec2(UV.x * 7.0, 4.0));
 	float film = smoothstep(0.0, 0.45, across - 0.35 * ragged);
 	float flakes = smoothstep(0.42, 0.62, 0.6 * vn(vec2(UV.x * 34.0, UV.y * 3.5)) + 0.4 * vn(vec2(UV.x * 5.0, 9.0)));
-	film *= mix(flakes, 1.0, fresh) * ends;
+	film *= mix(flakes, 1.0, fresh) * clamp(ends, 0.0, 1.0);
 	float wave = vn(vec2(UV.x * 60.0, UV.y * 7.0));
 	ALBEDO = mix(vec3(0.62, 0.50, 0.26), vec3(0.95, 0.72, 0.28), fresh);
 	METALLIC = 0.35;

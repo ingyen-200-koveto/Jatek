@@ -30,7 +30,9 @@ void fragment() {
 	float mid = strands(vec2(UV.x * 7.0 + 3.0, UV.y * 380.0));
 	float m = mix(1.0, 0.66 + 0.62 * fine, smoothstep(0.0011, 0.0003, w)) * mix(1.0, 0.76 + 0.44 * mid, smoothstep(0.0036, 0.0010, w));
 	// thin tips and thick locks catch the light a little warmer than the rest
-	ALBEDO = (vc.rgb + vc.a * tint * m) * mix(1.0, 0.72, wet);
+	// on a sliver thinner than a pixel the vertex colour runs on past the edge: never below black or above white
+	vec4 v = clamp(vc, 0.0, 1.0);
+	ALBEDO = (v.rgb + v.a * tint * m) * mix(1.0, 0.72, wet);
 	ROUGHNESS = mix(0.50, 0.30, wet) + 0.10 * (fine - 0.5);
 	SPECULAR = 0.55;
 	ANISOTROPY = 0.70;

@@ -39,7 +39,7 @@ void vertex() {
 
 void fragment() {
 	float m = n3(wp * 2.3) * 0.6 + n3(wp * 7.0) * 0.4;
-	vec3 c = vcol * mix(1.0, mix(0.72, 1.22, m), mottle);
+	vec3 c = clamp(vcol, 0.0, 1.5) * mix(1.0, mix(0.72, 1.22, m), mottle);
 	// a touch of warm yellow where clusters catch the light
 	c = mix(c, c * vec3(1.25, 1.15, 0.7), smoothstep(0.62, 0.9, m) * 0.5 * mottle);
 	ALBEDO = c;

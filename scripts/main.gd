@@ -3608,8 +3608,9 @@ func _nan_new() -> int:
 	var now := NanGuard.live.tally() if NanGuard.live else PackedInt32Array()
 	if now.is_empty():
 		return -1                                # nothing was counted
-	var fresh := now[0] + now[1] - _nan_was
-	_nan_was = now[0] + now[1]
+	var all := now[0] + now[1] + now[3]
+	var fresh := all - _nan_was
+	_nan_was = all
 	return fresh
 
 func _tour_step() -> void:

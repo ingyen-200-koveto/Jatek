@@ -22,7 +22,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 base = vcol.rgb;
+	vec3 base = clamp(vcol.rgb, 0.0, 1.0);
 	float tinted = step(0.5, vcol.a);
 	vec3 c = tint;
 	float rough = 0.62;

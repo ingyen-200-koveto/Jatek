@@ -28,7 +28,7 @@ void fragment() {
 	// each hair has its own length
 	a *= step(h, mix(0.50, 1.02, s.y));
 	a *= smoothstep(0.02, 0.05, abs(hair));
-	vec3 col = COLOR.rgb * mix(0.50, 1.22, h) * mix(0.88, 1.13, fract(s.y * 5.3));
+	vec3 col = clamp(COLOR.rgb, 0.0, 1.0) * mix(0.50, 1.22, h) * mix(0.88, 1.13, fract(s.y * 5.3));
 	ALBEDO = mix(col, vec3(0.055, 0.034, 0.020), curl * 0.8);
 	ALPHA = a;
 	ALPHA_SCISSOR_THRESHOLD = 0.5;

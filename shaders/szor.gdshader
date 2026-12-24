@@ -13,13 +13,13 @@ void vertex() {
 }
 
 void fragment() {
-	float wet = 1.0 - COLOR.a;
+	float wet = 1.0 - clamp(COLOR.a, 0.0, 1.0);
 	float ear = step(hair, -0.001);
 	float over = fade * smoothstep(0.03, 0.22, abs(hair)) * (1.0 - ear * 0.7);
 	float px = max(length(dFdx(rest)), length(dFdy(rest))) / cell;
 	vec2 s = strand(rest / (cell * 0.8 * exp2(floor(clamp(log2(max(px, 1e-4) * 1.6), 0.0, 5.0)))));
 	float streak = 0.80 + 0.42 * s.y - 0.22 * s.x;
-	vec3 col = COLOR.rgb * mix(1.0, streak, (1.0 - wet) * smoothstep(3.0, 0.8, px));
+	vec3 col = clamp(COLOR.rgb, 0.0, 1.0) * mix(1.0, streak, (1.0 - wet) * smoothstep(3.0, 0.8, px));
 	col *= mix(1.0, 0.52, over);
 	// (rolled up, what shows between the spines lies in their shade)
 	col = mix(col, vec3(0.040, 0.024, 0.014), curl * 0.85);

@@ -41,8 +41,9 @@ void fragment() {
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
 	vec3 col = c.rgb * tint * itint;
 	// some twigs a touch yellower, some a touch bluer
-	col *= mix(vec3(0.9, 1.0, 1.08), vec3(1.12, 1.06, 0.78), vc.g * hue_var);
-	col *= mix(shade_min, 1.0, vc.r);
+	vec2 v = clamp(vc.rg, 0.0, 1.0);
+	col *= mix(vec3(0.9, 1.0, 1.08), vec3(1.12, 1.06, 0.78), v.g * hue_var);
+	col *= mix(shade_min, 1.0, v.r);
 	ALBEDO = col;
 	// keep the crown-rounded normal on the back of a card as well
 	NORMAL = FRONT_FACING ? NORMAL : -NORMAL;
@@ -50,5 +51,5 @@ void fragment() {
 	NORMAL_MAP_DEPTH = 0.6;
 	ROUGHNESS = mix(0.62, 0.32, rain_amount);
 	SPECULAR = mix(0.25, 0.5, rain_amount);
-	BACKLIGHT = back * mix(0.5, 1.0, vc.r);
+	BACKLIGHT = back * mix(0.5, 1.0, v.r);
 }

@@ -89,7 +89,7 @@ void fragment() {
 	n = !blade && dot(n, VIEW) < 0.0 ? -n : n;
 	float wet = rain_amount;
 	// light is lost between the stems: dark at the soil, open at the tips
-	float open = blade ? smoothstep(-0.01, 0.06, up_h) * mix(0.55, 1.0, hk) : mix(0.55, 1.0, smoothstep(0.0, 0.035, up_h));
+	float open = blade ? smoothstep(-0.01, 0.06, up_h) * mix(0.55, 1.0, clamp(hk, 0.0, 1.0)) : mix(0.55, 1.0, smoothstep(0.0, 0.035, up_h));
 	// far off the single stems melt into one soft green
 	float haze = smoothstep(6.0, 20.0, cam_d);
 	open = mix(open, 0.82, haze);

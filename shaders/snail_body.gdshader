@@ -83,6 +83,10 @@ void vertex() {
 }
 
 void fragment() {
+	// on a sliver thinner than a pixel the vertex colour runs on past the edge: never below black or above white
+	float sole_k = clamp(sole, 0.0, 1.0);
+	float eye_k = clamp(eye, 0.0, 1.0);
+	float tent_k = clamp(tent, 0.0, 1.0);
 	// tubercles: long, flat-topped, in rows that run back and down from the spine to the sole edge,
 	// smaller on the head; narrow grooves between them
 	float headk = smoothstep(-0.7, -0.9, lpos.z);
@@ -92,7 +96,7 @@ void fragment() {
 	float tub = smoothstep(-0.03, 0.40, cw.x);         // 0 in the grooves, 1 on top of a tubercle; they are round
 	float tub2 = smoothstep(0.0, 0.5, cells(lpos * vec3(46.0, 50.0, 25.0) + seed * 1.7).x);
 	float fine = vnoise(lpos * 70.0 + seed);
-	float smooth_k = max(max(sole, tent * 0.7), mantle);
+	float smooth_k = max(max(sole_k, tent_k * 0.7), mantle);
 	float h = mix(tub * 0.75 + tub2 * 0.2 + fine * 0.1, fine * 0.25 + tub2 * 0.1, smooth_k);
 	vec3 skin = mix(vec3(0.262, 0.205, 0.136), vec3(0.315, 0.268, 0.192), fract(seed * 7.7));
 	vec3 groove = skin * vec3(0.52, 0.47, 0.42);
@@ -103,18 +107,18 @@ void fragment() {
 	col = mix(col, col * vec3(0.82, 0.84, 0.88), smoothstep(-0.55, -0.85, lpos.z));
 	// the mantle collar in the shell mouth: smooth, thick, a little paler and yellower
 	col = mix(col, vec3(0.38, 0.31, 0.2) * (0.88 + 0.2 * fine + 0.1 * tub2), mantle);
-	col = mix(col, vec3(0.4, 0.34, 0.25), sole);
-	col = mix(col, vec3(0.155, 0.135, 0.115) * (0.9 + 0.2 * fine), tent);
+	col = mix(col, vec3(0.4, 0.34, 0.25), sole_k);
+	col = mix(col, vec3(0.155, 0.135, 0.115) * (0.9 + 0.2 * fine), tent_k);
 	col = min(col * skin_tint, vec3(0.8));
-	col = mix(col, vec3(0.03, 0.03, 0.03), eye);
+	col = mix(col, vec3(0.03, 0.03, 0.03), eye_k);
 	ALBEDO = col;
 	NORMAL = bump(VERTEX, NORMAL, h * 0.011 * obj_scale);
 	// slime: wet and shiny, glossier in the grooves where it pools
-	ROUGHNESS = mix(0.34, 0.6, tub * (1.0 - smooth_k * 0.5)) - eye * 0.2;
+	ROUGHNESS = mix(0.34, 0.6, tub * (1.0 - smooth_k * 0.5)) - eye_k * 0.2;
 	SPECULAR = 0.33;
 	CLEARCOAT = 0.35;
 	CLEARCOAT_ROUGHNESS = 0.16;
 	// light shines through the thin parts
-	BACKLIGHT = vec3(0.16, 0.13, 0.1) * (0.5 + tent * 0.8);
+	BACKLIGHT = vec3(0.16, 0.13, 0.1) * (0.5 + tent_k * 0.8);
 	EMISSION = vec3(1.0, 0.85, 0.5) * highlight * 0.2 + vec3(0.32, 0.95, 0.82) * sense * 0.3;
 }

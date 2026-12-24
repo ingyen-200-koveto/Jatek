@@ -25,7 +25,7 @@ void vertex() {
 
 void fragment() {
 	vec2 p = UV;
-	float rn = vc.g;
+	float rn = clamp(vc.g, 0.0, 1.0);
 	float side = abs(p.x - 0.5) * 2.0;
 	float px = fwidth(p.y) * 1.5 + 0.004;
 	// the curtain: how much of it is here, and its folds

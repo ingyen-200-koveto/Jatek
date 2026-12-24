@@ -53,7 +53,8 @@ void fragment() {
 	vec3 up = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
 	vec3 n = unit(NORMAL, up);
 	float wet = rain_amount * outdoor;
-	vec3 col = vcol;
+	vec3 green = clamp(vcol, 0.0, 1.0);
+	vec3 col = green;
 	float rough = mix(0.60, 0.38, wet);
 	if (UV.y > -1.5) {
 		float id = floor(UV.x * 0.25);
@@ -92,5 +93,5 @@ void fragment() {
 	NORMAL = n;
 	ROUGHNESS = rough;
 	SPECULAR = 0.35;
-	BACKLIGHT = vcol * vec3(0.75, 0.85, 0.35);
+	BACKLIGHT = green * vec3(0.75, 0.85, 0.35);
 }

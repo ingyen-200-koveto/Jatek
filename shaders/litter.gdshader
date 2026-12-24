@@ -42,7 +42,7 @@ void fragment() {
 	// the side you see is the lit one, whichever way a leaf or twig is turned
 	n = dot(n, VIEW) < 0.0 ? -n : n;
 	float wet = rain_amount;
-	vec3 col = vcol;
+	vec3 col = clamp(vcol, 0.0, 1.5);
 	float a = abs(luv.y);
 	// midrib and side veins, only while they are wide enough to see
 	float fine = clamp(1.3 - fwidth(luv.y) * 5.0, 0.0, 1.0);

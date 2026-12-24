@@ -9,6 +9,10 @@ Ha a Windows SmartScreen szól: "További információ" -> "Futtatás mindenkép
 ---------------
  * A barátok neve és a kimondott mondatok messziről is élesek, olvashatók
    (eddig a távoli háttér előtt elmosódtak).
+ * Eltűntek az apró fekete pöttyök, amik világos falakon, a deszkák közt
+   villogtak.
+ * Gyengébb grafikán is jól néz ki a távoli kiskocsi, a szerszámos tábla és a
+   többi festett tárgy (eddig úgy tűnt, mintha lehámlott volna a festékük).
  * Az angol szövegben egy csigánál már nem "1 snails" áll.
 
 MI VÁLTOZOTT A 0.10.0 ÓTA

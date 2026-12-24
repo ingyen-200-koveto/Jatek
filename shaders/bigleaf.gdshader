@@ -68,7 +68,8 @@ void fragment() {
 	vec3 t = unit(TANGENT, vec3(1.0, 0.0, 0.0));
 	vec3 b = unit(cross(n, t), vec3(0.0, 1.0, 0.0));
 	float wet = rain_amount;
-	vec3 col = vcol;
+	vec3 green = clamp(vcol, 0.0, 1.2);
+	vec3 col = green;
 	float rough = mix(0.62, 0.4, wet);
 	float hole = 1.0;
 	if (leafy > 0.5) {
@@ -127,5 +128,5 @@ void fragment() {
 	NORMAL = n;
 	ROUGHNESS = rough;
 	SPECULAR = mix(0.3, 0.45, wet);
-	BACKLIGHT = back * vcol * 3.0;
+	BACKLIGHT = back * green * 3.0;
 }

@@ -3,7 +3,8 @@ extends CompositorEffect
 ## A safety net before glow and tonemapping: any pixel that came out NaN or infinite (a broken
 ## normal, a mirror-like highlight that overflowed the half-float buffer) takes the average of its
 ## nearest good neighbours instead. Without it, the glow pass spreads one such pixel into a black square.
-## Also clamps negative light, which some tonemappers turn into NaN.
+## Light below nothing (a vertex colour run on past the edge of a sliver) is mended the same way: it would
+## be a black pin point in the middle of a pale wall.
 
 ## Test: with this on, every pixel that had to be repaired is counted (see tally).
 static var tally_on := false
@@ -22,13 +23,17 @@ layout(std430, set = 0, binding = 1) restrict buffer Tally {
 	uint broken;
 	uint glaring;
 	uint last;
-	uint none;
+	uint below;
 } tally;
 #endif
 
-bool bad(vec3 c) {
+bool broken(vec3 c) {
 	uvec3 e = floatBitsToUint(c) & uvec3(0x7f800000u);
 	return e.x == 0x7f800000u || e.y == 0x7f800000u || e.z == 0x7f800000u;
+}
+
+bool bad(vec3 c) {
+	return broken(c) || min(c.r, min(c.g, c.b)) < -0.0005;
 }
 
 void main() {
@@ -40,7 +45,11 @@ void main() {
 	vec4 c = imageLoad(color_image, uv);
 	if (bad(c.rgb)) {
 #ifdef COUNT
-		atomicAdd(tally.broken, 1u);
+		if (broken(c.rgb)) {
+			atomicAdd(tally.broken, 1u);
+		} else {
+			atomicAdd(tally.below, 1u);
+		}
 		tally.last = (uint(uv.y) << 16) | uint(uv.x);
 #endif
 		// looks farther and farther away until something good turns up
@@ -107,7 +116,7 @@ func _setup() -> void:
 		if tally_on:
 			_tally = _rd.storage_buffer_create(16, PackedInt32Array([0, 0, 0, 0]).to_byte_array())
 
-## Test: the pixels repaired up to now in all the frames together: [broken, far too bright, where the last one was].
+## Test: the pixels repaired up to now in all the frames together: [broken, far too bright, where the last one was, below black].
 ## Empty if nothing has been counted (no screen, or counting is off).
 func tally() -> PackedInt32Array:
 	return _rd.buffer_get_data(_tally).to_int32_array() if _rd and _tally.is_valid() else PackedInt32Array()
