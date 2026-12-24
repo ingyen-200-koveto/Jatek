@@ -3,6 +3,7 @@
 the csárdás (zene.py) and the sounds of the game under it. Every cut falls on a beat.
 
     python3 tools/store/trailer.py FILM_DIR ZENE.wav OUT.mp4 hu|en [--from=S --to=S] [--quick]
+    ... --stills=S,S,...    only these moments (seconds), as OUT_0123.png (the frame's number)
 
 FILM_DIR/NAME/kep.mkv    the picture without the display        (nyers.sh makes these from the PNG frames)
 FILM_DIR/NAME/hud_hu_0.mkv, _1.mkv    the display alone, on black and on white
@@ -17,6 +18,8 @@ import wave
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from scipy.ndimage import uniform_filter1d
+from scipy.signal import fftconvolve
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 FPS, W, H = 30, 1920, 1080
@@ -35,16 +38,19 @@ SHOTS = [
     ("szarvas", 100, 0, 1.0, ("Vigyázz a *vödrödre!*", "Watch your *bucket!*"), (0.2, 3.3)),
     ("hajsza", 100, 1, 1.1, None, None),
     ("suni", 50, 0, 1.2, None, None),
-    ("ret", 50, 0, 0.6, ("Rét,", "Meadow,"), (0.0, 1.7)),
-    ("erdo", 50, 0, 0.6, ("Rét, erdő,", "Meadow, forest,"), (0.0, 1.7)),
-    ("nadas", 50, 0, 0.6, ("Rét, erdő, nádas,", "Meadow, forest, marsh,"), (0.0, 1.7)),
-    ("pince", 50, 0, 0.6, ("Rét, erdő, nádas, *borospince*", "Meadow, forest, marsh, *wine cellar*"), (0.0, 1.7)),
-    ("gyujtemeny", 50, 0, 0.8, ("*Ritka csigák*", "*Rare snails*"), (0.0, 1.7)),
-    ("falu", 150, 0, 0.8, ("Hozd vissza a falut *az életbe!*", "Bring the village *back to life!*"), (0.3, 4.9)),
+    ("ret", 50, 0, 0.6, 1, (0.03, 1.7)),                            # (so many words of LIST)
+    ("erdo", 50, 0, 0.6, 2, (0.03, 1.7)),
+    ("nadas", 50, 0, 0.6, 3, (0.03, 1.7)),
+    ("pince", 50, 0, 0.6, 4, (0.03, 1.7)),
+    ("gyujtemeny", 50, 0, 0.8, ("*Ritka csigák*", "*Rare snails*"), (0.03, 1.7)),
+    ("falu", 150, 0, 0.8, ("Keltsd *új életre* a falut!", "Bring the village *back to life!*"), (0.3, 4.9)),
     ("dobogo", 50, 0, 0.8, None, None),
     ("raketa", 100, 0, 1.0, ("…és találd meg az *Aranycsigát!*", "…and find the *Golden Snail!*"), (0.1, 3.3)),
-    ("vege", 150, 0, 0.6, ("Kívánságlistára a *Steamen!*", "Wishlist now on *Steam!*"), (1.25, 9.0)),
+    ("vege", 150, 0, 0.6, ("Tedd *kívánságlistára* a Steamen!", "Wishlist now on *Steam!*"), (1.25, 9.0)),
 ]
+# a list that grows by a word with every cut, each word staying where it is
+LIFT = {"szedes": 1.16, "gereblye": 1.22, "hajsza": 1.22, "csuszas": 1.10, "szarvas": 1.08, "suni": 1.10, "raketa": 1.12}
+LIST = (("Rét,", "erdő,", "nádas,", "*borospince*"), ("Meadow,", "forest,", "marsh,", "*wine cellar*"))
 
 
 def opt(name, default=None):
@@ -60,8 +66,8 @@ def font(size, weight=700):
     return f
 
 
-def caption(text, size=92):
-    """The words cut out of one sheet: cream letters, a thick ink edge, each a little off the line. Premultiplied."""
+def letters(text, size=92, i=0):
+    """The words cut out of one sheet: cream letters, a thick ink edge, each a little off the line."""
     ss = 2
     f = font(size * ss)
     words = []
@@ -81,7 +87,6 @@ def caption(text, size=92):
     edge = Image.new("L", im.size, 0)
     fill = Image.new("RGBA", im.size, (0, 0, 0, 0))
     x = float(pad)
-    i = 0
     for w, g in words:
         for ch in w:
             dy = math.sin(i * 1.9 + 0.6) * 2.6 * ss                 # a hand set these, not a ruler
@@ -111,14 +116,38 @@ def caption(text, size=92):
     thick.alpha_composite(low, (0, 5 * ss)) if sheet.height > 5 * ss else None
     sheet = Image.alpha_composite(Image.alpha_composite(sheet, thick), ink)
     sheet = Image.alpha_composite(sheet, fill)
-    sheet = sheet.resize((sheet.width // ss, sheet.height // ss), Image.LANCZOS)
+    return sheet.resize((sheet.width // ss, sheet.height // ss), Image.LANCZOS)
+
+
+def premul(im):
+    a = np.asarray(im).astype(np.float32)
+    a[..., :3] *= a[..., 3:] / 255
+    return a
+
+
+def caption(text, size=92):
+    sheet = letters(text, size)
     sheet = sheet.crop(sheet.getbbox())
     if sheet.width > W - 160:
         k = (W - 160) / sheet.width
         sheet = sheet.resize((int(sheet.width * k), int(sheet.height * k)), Image.LANCZOS)
-    a = np.asarray(sheet).astype(np.float32)
-    a[..., :3] *= a[..., 3:] / 255
-    return a
+    return premul(sheet)
+
+
+def in_line(words, size=92):
+    """Each word's own picture, and where its middle is when they stand in one line in the middle of the screen."""
+    f = font(size)
+    gap = f.getlength(" ") * 1.02
+    wide = [sum(f.getlength(c) if c != " " else gap for c in w.replace("*", "")) for w in words]
+    x = (W - sum(wide) - gap * (len(words) - 1)) / 2
+    row, i = [], 0
+    for w, q in zip(words, wide):
+        row.append((letters(w, size, i), x + q / 2))
+        x += q + gap
+        i += len(w)
+    box = [im.getbbox() for im, _x in row]
+    top, low = min(b[1] for b in box), max(b[3] for b in box)       # (one line for all of them)
+    return [(premul(im.crop((b[0], top, b[2], low))), x) for (im, x), b in zip(row, box)]
 
 
 def pop(t):
@@ -167,24 +196,32 @@ class Reel:
 def vignette():
     y, x = np.mgrid[0:H, 0:W].astype(np.float32)
     d = ((x / W - 0.5) ** 2 * 1.35 + (y / H - 0.5) ** 2) * 2.0
-    return (1.0 - 0.34 * np.clip(d - 0.12, 0, 1))[..., None]
+    return (1.0 - 0.34 * np.clip(d - 0.12, 0, 1))[..., None].astype(np.float32)
 
 
-def tone(f, vig):
-    """What the store pictures get too, only less of it: a little more colour and depth."""
-    f = f * (1 / 255)
-    g = (f * (0.2126, 0.7152, 0.0722)).sum(2, keepdims=True)
-    f = g + (f - g) * 1.12
-    f = np.clip(f, 0, 1)
-    f = f + 0.16 * (f * f * (3 - 2 * f) - f)
-    return np.clip(f * vig, 0, 1).astype(np.float32) * 255
+def tone(f, vig, lift=1.0):
+    """What the store pictures get too, only less of it: a little more colour and depth. The darkest nights are lifted:
+    a trailer is looked at small, and by day."""
+    one = np.float32
+    f = f * one(1 / 255)
+    if lift != 1.0:
+        f = f ** one(1 / lift)
+    g = (f @ np.array((0.2126, 0.7152, 0.0722), one))[..., None]
+    f = g + (f - g) * one(1.12)
+    np.clip(f, 0, 1, out=f)
+    f += one(0.16) * (f * f * (one(3) - one(2) * f) - f)
+    f *= vig
+    np.clip(f, 0, 1, out=f)
+    f *= one(255)
+    return f
 
 
 def picture(film, out, lang):
     quick = "--quick" in sys.argv
     lo, hi = float(opt("from", 0)), float(opt("to", 1e9))
-    enc = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "%dx%d" % (W, H), "-r", str(FPS), "-i", "-",
-                            "-c:v", "libx264", "-preset", "veryfast" if quick else "slow", "-crf", "20" if quick else "14", "-maxrate", "26M", "-bufsize", "40M",
+    stills = [int(round(float(x) * FPS)) for x in opt("stills", "").split(",") if x]
+    enc = None if stills else subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "%dx%d" % (W, H), "-r", str(FPS), "-i", "-",
+                            "-c:v", "libx264", "-preset", "veryfast" if quick else "slow", "-crf", "20" if quick else "16", "-maxrate", "19M", "-bufsize", "30M",
                             "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
                             "-vf", "scale=out_color_matrix=bt709:out_range=tv", "-g", "60", "-movflags", "+faststart", out], stdin=subprocess.PIPE)
     vig = vignette()
@@ -193,46 +230,66 @@ def picture(film, out, lang):
     for name, n, hud, _lvl, text, when in SHOTS:
         t0 = at / FPS
         at += n
-        if t0 >= hi or at / FPS <= lo:
+        if t0 >= hi or at / FPS <= lo or (stills and not any(at - n <= q < at for q in stills)):
             continue
         d = os.path.join(film, name + "_" + lang if name == "vege" else name)
-        src = Reel(os.path.join(d, "kep.mkv")) if os.path.exists(os.path.join(d, "kep.mkv")) else None
+        own = os.path.join(d, "kep_%s.mkv" % lang)                    # (where something written can be read in the picture)
+        own = own if os.path.exists(own) else os.path.join(d, "kep.mkv")
+        src = Reel(own) if os.path.exists(own) else None
         over = None
         if hud and os.path.exists(os.path.join(d, "hud_%s_0.mkv" % lang)):
             over = [Reel(os.path.join(d, "hud_%s_%d.mkv" % (lang, k))) for k in (0, 1)]
-        cap = caption(text[0 if lang == "hu" else 1]) if text else None
-        still = cap is not None and when[0] <= 0.0                  # it goes on from the shot before
+        which = 0 if lang == "hu" else 1
+        lift = LIFT.get(name, 1.0) if opt("lift", "1") == "1" else 1.0
+        if text is None:
+            caps = []
+        elif isinstance(text, int):
+            caps = in_line(LIST[which])[:text]
+        else:
+            caps = [(caption(text[which]), W / 2)]
         cy = 806 if hud else 884
         if name == "vege":
             cy = 930
+        if name == "falu":                                          # the four of them stand behind it
+            cy = 1000
         for i in range(n):
             t = i / FPS
             f = src.next() if src else None
-            f = np.full((H, W, 3), 40, np.float32) if f is None else f.copy() if name == "vege" else tone(f, vig)      # (vege.py has done it)
-            if over:
-                b, w = over[0].next(), over[1].next()
-                if b is not None and w is not None:
-                    f = b + f * np.clip(1 - (w - b) / 255, 0, 1)
+            b, w = (over[0].next(), over[1].next()) if over else (None, None)
+            if stills and at - n + i not in stills:
+                continue
+            f = np.full((H, W, 3), 40, np.float32) if f is None else f.copy() if name == "vege" else tone(f, vig, lift)      # (vege.py has done it)
+            if b is not None and w is not None:
+                f = b + f * np.clip((w - b) / 255, 0, 1)
             if name == "szem" and t < 0.5:
                 f = f * (t / 0.5)
             if name == "vege" and t < 0.25:
                 f = f + (255 - f) * (1 - t / 0.25) * 0.7                 # the last rocket's flash
-            if cap is not None and when[0] <= t < when[1]:
-                s = t - when[0]
-                out_ = when[1] - t
-                k = 1.0 if still else pop(s)
-                a = 1.0 if still else min(1.0, s / 0.07 + 0.2) * min(1.0, out_ / 0.10 + (0.0 if when[1] < n / FPS - 0.02 else 1.0))
-                lay(f, cap, W / 2, cy + math.sin(t * 1.3) * 1.5, k * (1.0 + 0.004 * s), a)
+            for j, (cap, cx) in enumerate(caps):
+                new = j == len(caps) - 1                            # (the others have been there since the shot before)
+                if t >= when[1] or (new and t < when[0]):
+                    continue
+                s = max(0.0, t - when[0])
+                a = min(1.0, (when[1] - t) / 0.10 + (0.0 if when[1] < n / FPS - 0.02 else 1.0))
+                if new:
+                    a *= min(1.0, s / 0.07 + 0.2)
+                k = (pop(s) if new else 1.0) * (1.0 if isinstance(text, int) else 1.0 + 0.004 * s)
+                lay(f, cap, cx, cy + (0.0 if isinstance(text, int) else math.sin(t * 1.3) * 1.5), k, a)
             if name == "vege" and t > n / FPS - 0.5:
                 f = f * max(0.0, (n / FPS - t) / 0.5)
             if not quick:
                 f = f + grain.normal(0, 1.3, (H // 2, W // 2, 1)).astype(np.float32).repeat(2, 0).repeat(2, 1)
-            enc.stdin.write(np.clip(f + 0.5, 0, 255).astype(np.uint8).tobytes())
+            f = np.clip(f + 0.5, 0, 255).astype(np.uint8)
+            if stills:
+                Image.fromarray(f).save("%s_%04d.png" % (out[:-4], at - n + i))
+            else:
+                enc.stdin.write(f.tobytes())
         for r in ([src] if src else []) + (over or []):
             r.close()
         print("%6.2f  %s" % (t0, name), flush=True)
-    enc.stdin.close()
-    enc.wait()
+    if enc:
+        enc.stdin.close()
+        enc.wait()
 
 
 def read(path):
@@ -264,15 +321,15 @@ def sound(film, zene, out):
     music[:min(len(m), len(game))] = m[:len(game)]
     # the tune steps back a little whenever the game has something to say
     win = int(0.05 * RATE)
-    loud = np.sqrt(np.convolve((game ** 2).mean(1), np.ones(win) / win, "same"))
+    loud = np.sqrt(np.maximum(uniform_filter1d((game ** 2).mean(1).astype(np.float64), win, mode="constant"), 0))
     duck = 1 - 0.30 * np.clip((loud - 0.05) / 0.12, 0, 1)
     ker = np.hanning(int(0.25 * RATE))
-    duck = np.convolve(np.pad(duck, len(ker) // 2, mode="edge"), ker / ker.sum(), "same")[len(ker) // 2:len(ker) // 2 + len(game)]
+    duck = fftconvolve(np.pad(duck, len(ker) // 2, mode="edge"), ker / ker.sum(), "same")[len(ker) // 2:len(ker) // 2 + len(game)]
     mix = game * float(opt("game", 1.0)) + music * duck[:, None] * float(opt("music", 0.80))
     mix = mix[:n]
     mix[-int(0.4 * RATE):] *= np.linspace(1, 0, int(0.4 * RATE))[:, None]
     peak = float(np.abs(mix).max())
-    print("sound: game rms %.3f, music rms %.3f, peak %.2f" % (np.sqrt((game ** 2).mean()), np.sqrt((music ** 2).mean()), peak))
+    print("sound: game rms %.3f, music rms %.3f, peak %.2f" % (np.sqrt((game ** 2).mean()), np.sqrt((music ** 2).mean()), peak), flush=True)
     with wave.open(out, "wb") as w:
         w.setnchannels(2)
         w.setsampwidth(2)
@@ -282,6 +339,8 @@ def sound(film, zene, out):
 
 def main():
     film, zene, out, lang = sys.argv[1:5]
+    if opt("stills"):
+        return picture(film, out, lang)
     tmp = out[:-4]
     sound(film, zene, tmp + "_hang.wav")
     picture(film, tmp + "_kep.mp4", lang)

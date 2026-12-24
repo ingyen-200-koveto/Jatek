@@ -15,7 +15,7 @@ const LOOKS := {
 	"piros": {"skin": "e8b894", "top": "pulcsi", "top_color": "2f6f8f", "hat": "sapka", "hat_color": "c53a2f", "hair": "oldalt", "hair_color": "6b4424", "eyes": "eber", "mouth": "vigyor", "nose": "gomb"},
 	"sarga": {"skin": "8d5a3b", "top": "esokabat", "top_color": "f2c230", "hat": "baseball", "hat_color": "e2672b", "hair": "copf", "hair_color": "1d1612", "eyes": "eber", "mouth": "vigyor", "brows": "vekony"},
 	"bajusz": {"skin": "d49a73", "top": "melleny", "top_color": "6c8f3a", "hat": "kalap", "hat_color": "6b4b2e", "hair": "kopasz", "hair_color": "8c8c88", "fh": "bajusz", "eyes": "eber", "mouth": "vigyor"},
-	"szemuveg": {"skin": "e6b48e", "top": "esokabat", "top_color": "d9542b", "hat": "eso", "hat_color": "f2c230", "hair": "konty", "hair_color": "b9442a", "acc": "szemuveg", "nose": "hosszu", "eyes": "eber", "mouth": "o", "brows": "vekony"},
+	"szemuveg": {"skin": "e6b48e", "top": "esokabat", "top_color": "d9542b", "hat": "eso", "hat_color": "f2c230", "hair": "konty", "hair_color": "b9442a", "acc": "szemuveg", "nose": "hosszu", "eyes": "eber", "mouth": "mosoly", "brows": "vekony"},
 }
 const NAMES := {"piros": "Pista", "sarga": "Zsófi", "bajusz": "Józsi", "szemuveg": "Juci"}
 
@@ -23,7 +23,7 @@ var m: Node                            # main.gd
 var shot := ""
 var t := -2.0                          # seconds into the shot; it runs up before 0
 var long := 4.0
-var lead := 0.40                       # how long before 0 the picture is switched on, to settle
+var lead := 0.20                       # how long before 0 the picture is switched on, to settle
 var cam: Camera3D                      # null: through the player's eyes
 var path: Array = []                   # of the camera: [t, from, to, fov]
 var shake := 0.006
@@ -71,6 +71,9 @@ func _ready() -> void:
 		RenderingServer.set_default_clear_color(Color.WHITE if String(m._args.get("hud_bg", "0")) == "1" else Color.BLACK)
 	if m._args.has("film_step"):
 		RenderingServer.render_loop_enabled = false
+	if m._args.has("film_ido"):
+		RenderingServer.frame_post_draw.connect(func() -> void:
+			print("[film] drawn at %.1f s, frame %d, t %.2f, 3d %s" % [Time.get_ticks_msec() / 1000.0, Engine.get_process_frames(), t, not get_tree().root.disable_3d]))
 
 func hud_only() -> bool:
 	return String(m._args.get("film_pass", "")) == "hud"
@@ -104,13 +107,17 @@ func _process(dt: float) -> void:
 		# (with volumetric fog the frames before one that is kept have to be drawn as well: --film_warm=2)
 		var warm := int(m._args.get("film_warm", "0"))
 		var near_ := posmod(-k, every) <= warm if _moments.is_empty() else _moments.any(func(q: int) -> bool: return q >= k and q - k <= maxi(warm, 1))
-		RenderingServer.render_loop_enabled = live and (k > -3 and k < 1 and _moments.is_empty() or near_)
+		var draw: bool = live and (k > -3 and k < 1 and _moments.is_empty() or near_)
+		RenderingServer.render_loop_enabled = draw
+		get_tree().root.disable_3d = not draw or hud_only()          # (now and then it draws one all the same)
 		if shoot and live:
 			_flag.visible = false
 			_save.call_deferred()
 	if t >= long + 0.15 or (not _moments.is_empty() and _n > 70 and int(round(t / dt)) > int(_moments.max())):
 		print("[film] ", shot, " done, ", _n, " frames")
 		if _queue.is_empty():
+			set_process(false)
+			await Game._settle()
 			get_tree().quit()
 		else:
 			_clear()
@@ -166,6 +173,10 @@ func _save() -> void:
 func _step(dt: float) -> void:
 	for id: int in tracks:
 		_walk_friend(id)
+	if not _moments.is_empty():
+		for rp in m.remotes.values():                         # nobody blinks into a picture
+			(rp as RemotePlayer).rig._blink_t = 9.0
+			(rp as RemotePlayer).rig._blink_age = 9.0
 	if cam:
 		for rp in m.remotes.values():
 			(rp as RemotePlayer).rig.tag.visible = false      # names only where there is a display as well
@@ -306,9 +317,20 @@ func hud_quiet() -> void:
 func friend(who: String, pos: Vector3, yaw := 0.0, anim := "idle", pitch := -0.4, lamp := true, fill := 0.6) -> RemotePlayer:
 	var id := 101 + LOOKS.keys().find(who)
 	Net.players[id] = {"name": NAMES[who], "look": CharRig.sanitize(LOOKS[who])}
-	m._sync_remotes()
+	if at_base():                          # (at home only those are out in the yard who walk about)
+		if not m.remotes.has(id):
+			var walker := RemotePlayer.new()
+			walker.process_mode = Node.PROCESS_MODE_PAUSABLE
+			walker.home = true
+			m.add_child(walker)
+			walker.setup(id, NAMES[who], Net.players[id].look)
+			walker.position = pos
+			m.remotes[id] = walker
+		m._roamers[id] = 1e12
+	else:
+		m._sync_remotes()
 	var rp: RemotePlayer = m.remotes[id]
-	rp.rig.tag.visible = cam == null       # (names over their heads: only where there is a display as well)
+	rp.rig.tag.visible = cam == null and not hud_only()    # (names over their heads: only where there is a display as well)
 	rp.refresh_gear()
 	tracks[id] = {"pts": [pos], "yaw": yaw, "anim": anim, "still": anim, "pitch": pitch, "lamp": lamp, "fill": fill, "t0": 0.0, "speed": 1.0}
 	return rp
@@ -455,7 +477,7 @@ func _set_szedes() -> void:
 	hour(float(m._args.get("hour", "0.32")), 0.45)
 	hud_quiet()
 	clear_snails()
-	var o := _spot("-62,-24")
+	var o := _spot("-66,-24")
 	var way := _yaw("-90")
 	var f := Vector3(-sin(way), 0, -cos(way))
 	var r := Vector3(cos(way), 0, -sin(way))
@@ -463,11 +485,12 @@ func _set_szedes() -> void:
 	p.set_lamp(true)
 	into_bucket(3)
 	var q := [[2.15, 0.12, 39.0, 0], [3.1, -0.34, 34.0, 1], [4.05, 0.30, 39.5, 0], [5.1, -0.22, 38.0, 0], [6.1, 0.25, 36.0, 0],
-		[7.1, -0.30, 39.0, 0], [8.2, 0.05, 35.0, 1], [9.2, -0.30, 38.5, 0], [10.2, 0.1, 37.0, 0]]
+		[7.1, -0.30, 39.0, 0], [8.2, 0.05, 35.0, 1], [9.2, -0.30, 38.5, 0], [10.2, 0.1, 37.0, 0],
+		[11.2, -0.28, 39.0, 0], [12.2, 0.2, 38.0, 0], [13.2, -0.2, 39.5, 0], [14.2, 0.15, 36.0, 1]]
 	for e in q:
 		_list.append(snail(o + f * e[0] + r * e[1], e[2], e[3], way + 1.2, 7.3 + e[0]))
-	for i in 9:
-		snail(o + f * (2.0 + 0.9 * i) + r * (1.3 * (1 if i % 2 else -1) + 0.15 * i), 26.0 + 1.5 * i, i % 2, i * 1.3)
+	for i in 14:
+		snail(o + f * (2.0 + 0.9 * i) + r * (1.3 * (1 if i % 2 else -1) + 0.12 * i), 26.0 + 0.9 * i, i % 2, i * 1.3)
 	friend("piros", o + f * 4.6 + r * -2.1, way + 2.5, "crouch", -0.75)
 	friend("bajusz", o + f * 7.4 + r * 1.7, way + 2.9, "walk", -0.4)
 	walk("bajusz", [o + f * 9.4 + r * 3.6, o + f * 7.6 + r * 1.5], 0.7, -1.0, "walk", "crouch")
@@ -486,7 +509,8 @@ func _go_szedes(dt: float) -> void:
 	var to := s.global_position + Vector3(0, 0.17, 0)
 	eyes(to, dt, 0.13)
 	legs(to, 2.05)
-	if t > 0.25 and p.candidate == s:
+	# (another one may lie closer to the middle of the view: that will do as well)
+	if t > 0.25 and p.candidate and p.candidate.global_position.distance_to(s.global_position) < 0.8:
 		grab()
 
 ## The snail's own view: rain, a lamp in the dark, boots, and a big face that leans in.
@@ -621,20 +645,28 @@ func _set_eladas() -> void:
 	hour(0.62, 0.25)
 	hud_quiet()
 	Game.money = 12400
-	var q: Vector3 = m.world.stall(float(m._args.get("x", "0.15")), float(m._args.get("z", "-1.75")))
+	var q: Vector3 = m.world.stall(float(m._args.get("x", "0.10")), -3.35)
+	_till = m.world.stall(float(m._args.get("x", "0.10")), float(m._args.get("z", "-1.80")))
 	me(q, m.world.stall_yaw + PI + float(m._args.get("yaw", "0.0")), -0.05)
 	p.set_lamp(true)
 	into_bucket(46)
-	friend("sarga", m.world.stall(1.30, -0.62), m.world.stall_yaw + PI - 0.75, "idle", 0.0, true, 0.8)
-	talkers = {fid("sarga"): [2.2, 3.6]}
+	var hers: Vector3 = m.world.stall(1.42, -0.50)
+	var to_us := _till - hers
+	friend("sarga", hers, atan2(-to_us.x, -to_us.z) + 0.25, "idle", 0.0, true, 0.8)
+	talkers = {fid("sarga"): [0.1, 1.2]}
+
+var _till := Vector3.ZERO
 
 func _go_eladas(dt: float) -> void:
-	legs(Vector3.INF)
+	legs(_till if t > -0.55 else Vector3.INF, 0.08, false, 0.75)
 	# (the man behind his counter, and for a moment his scale)
 	var face: Vector3 = m.world.stall(0.05, 0.6) + Vector3(0, 1.22, 0)
 	var scale_: Vector3 = m.world.scale_pos + Vector3(0, 1.12, 0)
-	eyes(face if t < 0.55 or t > 2.0 else face.lerp(scale_, 0.6), dt, 0.35)
-	at(0.7, "sell", func() -> void: p.said.emit("sell", null))
+	eyes(face if t < 1.05 or t > 2.3 else face.lerp(scale_, 0.6), dt, 0.35)
+	at(1.15, "sell", func() -> void: p.said.emit("sell", null))
+	at(2.45, "hooray", func() -> void: tracks[fid("sarga")]["still"] = "wave")
+	if m._args.has("film_pass") and m.buyer._speech:
+		m.buyer.bare(true)                 # (what he says would be there in one language only)
 
 ## A whole patch with one pull of the rake.
 func _set_gereblye() -> void:
@@ -660,7 +692,7 @@ func _set_gereblye() -> void:
 		for i in 11:
 			var a := rng.randf() * TAU
 			var d := 0.62 * sqrt(rng.randf())
-			snail(o + f * (c[0] + sin(a) * d) + r * (c[1] + cos(a) * d), rng.randf_range(29.0, 41.0), 0 if rng.randf() < 0.6 else 1, rng.randf() * TAU, rng.randf() * 9.0)
+			snail(o + f * (c[0] + sin(a) * d) + r * (c[1] + cos(a) * d), rng.randf_range(29.0, 39.5), 0 if rng.randf() < 0.6 else 1, rng.randf() * TAU, rng.randf() * 9.0)
 	friend("piros", o + f * 6.2 + r * -2.2, way + 2.6, "crouch", -0.7)
 	friend("sarga", o + f * 8.5 + r * 2.4, way + 2.9, "idle", -0.3)
 
@@ -725,7 +757,8 @@ func _set_szarvas() -> void:
 	_deer_way = atan2(-come.x, -come.z)
 	_lens_way = way + PI
 	path = [[0.0, ground(o - f * 2.75 + r * 0.10, 0.66), ground(o + r * 0.22, 0.66), 42.0], [3.34, ground(o - f * 2.60 + r * 0.05, 0.62), ground(o + r * 0.12, 0.66), 41.0]]
-	night_light(path[0][1], ground(o + f * 0.2 + r * 0.2, 0.7), 0.75, 1.7)
+	night_light(path[0][1], ground(o + f * 0.2 + r * 0.2, 0.7), 0.75, 1.9)
+	light(ground(o - f * 2.0 + r * 2.5, 1.5), ground(o + r * 1.15 + f * 0.1, 0.60), 1.5, Color(1.0, 0.87, 0.70), 27.0)      # (the thief)
 	mouth("bajusz", "vigyor")
 	pose("bajusz")
 	talkers = {fid("bajusz"): [0.1, 1.5]}
@@ -867,31 +900,41 @@ func _file(who: Array, pts: Array, gap: float, speed := 1.1, pitch := -0.30) -> 
 ## At the ruined forester's house in the old wood.
 func _set_erdo() -> void:
 	gear(1, 1)
-	_place("-3.6,2.55,-81.6", "2.6,3.1,-89.4", 50.0, 0.315, 0.1)
-	friend("sarga", Vector3(0.2, 0, -85.6), -0.45, "walk", -0.05, true, 0.6)
-	walk("sarga", [Vector3(-1.0, 0, -84.1), Vector3(1.6, 0, -87.2)], 0.75, -1.6, "walk", "idle")
-	friend("bajusz", Vector3(3.6, 0, -85.8), 0.35, "idle", 0.12, true, 0.6)
-	friend("piros", Vector3(-1.9, 0, -86.6), -0.9, "walk", -0.30, true, 0.6)
-	walk("piros", [Vector3(-3.4, 0, -86.4), Vector3(0.0, 0, -88.2)], 0.65, -2.0, "walk", "idle")
-	light(Vector3(6.5, 6.0, -93.0), Vector3(0.8, 2.2, -87.0), 2.4, Color(0.56, 0.68, 1.0), 44.0)
-	light(Vector3(-5.2, 4.2, -80.4), Vector3(0.6, 2.4, -86.4), 0.55, Color(1.0, 0.80, 0.62), 36.0)
+	_place("-2.7,2.35,-82.7", "2.3,2.75,-89.2", 56.0, 0.29, 0.1)
+	friend("sarga", Vector3(1.0, 0, -85.2), 1.1, "walk", -0.10, true, 0.6)
+	walk("sarga", [Vector3(2.9, 0, -84.6), Vector3(-0.9, 0, -85.9)], 0.85, -1.3, "walk", "idle")
+	friend("bajusz", Vector3(3.5, 0, -86.0), PI - 0.85, "idle", 0.0, true, 0.6)
+	friend("piros", Vector3(-1.5, 0, -87.2), PI - 0.15, "idle", -0.12, true, 0.6)
+	talkers = {fid("bajusz"): [0.0, 2.0]}
+	light(Vector3(6.5, 6.0, -93.0), Vector3(0.8, 2.0, -87.0), 4.2, Color(0.56, 0.68, 1.0), 46.0)
+	light(Vector3(-5.6, 4.6, -81.6), Vector3(0.8, 2.0, -87.2), 1.2, Color(1.0, 0.82, 0.62), 38.0)
 
 ## Along the boardwalk through the reeds.
 func _set_nadas() -> void:
 	gear(1, 1)
-	_place("71.0,-0.05,-42.35", "79.0,-0.15,-46.9", 48.0, 0.335, 0.05)
-	_file(["bajusz", "szemuveg"], [Vector3(74.6, 0, -44.1), Vector3(77.3, 0, -45.75), Vector3(82.4, 0, -48.93)], 1.5, 1.0, -0.15)
-	light(Vector3(79.6, 2.6, -43.2), Vector3(76.0, 0.3, -45.0), 2.2, Color(0.56, 0.68, 1.0), 40.0)
+	_place("70.6,0.10,-44.0", "77.3,-0.06,-45.85", 35.0, 0.315, 0.05)
+	_file(["bajusz", "sarga", "szemuveg"], [Vector3(79.4, 0, -47.05), Vector3(77.3, 0, -45.75), Vector3(74.6, 0, -44.1)], 1.35, 1.0, -0.20)
+	talkers = {fid("sarga"): [0.0, 2.0]}
+	light(Vector3(82.6, 3.0, -43.6), Vector3(77.4, 0.1, -45.8), 3.4, Color(0.56, 0.68, 1.0), 42.0)
+	light(Vector3(70.4, 1.2, -43.0), Vector3(77.2, 0.0, -45.7), 1.1, Color(1.0, 0.84, 0.64), 34.0)
 
 ## The meadow at dusk: over to Dezső's van.
 func _set_ret() -> void:
 	gear(1, 1)
-	_place("-97.0,1.55,-27.2", "-84.4,1.45,-22.9", 46.0, 0.225, 0.0, 1.67, true)
-	_file(["sarga", "piros", "bajusz"], [Vector3(-90.6, 0, -25.6), Vector3(-85.4, 0, -23.6)], 1.15, 1.1, -0.05)
+	_place("-97.0,1.55,-27.2", "-84.8,1.40,-22.9", 46.0, 0.215, 0.0, 1.67, true)
+	_file(["sarga", "piros", "bajusz"], [Vector3(-91.6, 0, -23.3), Vector3(-86.8, 0, -24.7)], 1.25, 1.1, -0.05)
 	talkers = {fid("piros"): [0.0, 2.0]}
+	light(Vector3(-97.4, 3.0, -25.4), Vector3(-89.4, 0.7, -23.8), 0.9, Color(1.0, 0.80, 0.58), 36.0)
 
 func _set_pince() -> void:
-	_place("0.0,1.0,2.0", "0.0,0.8,-6.0", 56.0, 0.5, 0.0)
+	gear(1, 1)
+	_place("0.25,0.78,6.6", "-0.15,1.02,0.0", 52.0, 0.5, 0.0)
+	_file(["bajusz", "sarga", "piros"], [Vector3(-0.35, 0, 1.0), Vector3(-0.35, 0, 3.6)], 1.3, 1.1, -0.22)
+	walk("sarga", [Vector3(0.75, 0, -0.6), Vector3(0.62, 0, 4.0)], 1.1, -2.0)
+	talkers = {fid("sarga"): [0.0, 2.0]}
+	for q: Array in [[-0.30, 5.15, 0.6], [0.52, 4.85, 2.4], [0.98, 5.35, -0.8]]:
+		snail(Vector3(q[0], 0, q[1]), 38.0, Snail.Species.GLASS, q[2])
+	light(Vector3(1.4, 2.0, 7.0), Vector3(0.0, 0.6, 2.4), 1.5, Color(1.0, 0.84, 0.64), 40.0)
 
 ## The village comes alive again, lamp by lamp, and the four who did it stand and watch.
 func _set_falu() -> void:
@@ -907,7 +950,7 @@ func _set_falu() -> void:
 	var c := String(m._args.get("from", "-14.6,1.95,-13.0")).split_floats(",")
 	var d := String(m._args.get("to", "-6.6,4.75,-26.0")).split_floats(",")
 	var fov := float(m._args.get("fov", 66.0))
-	path = [[0.0, Vector3(c[0], c[1], c[2]), Vector3(d[0], d[1], d[2]), fov], [5.0, Vector3(c[0], c[1] + 0.25, c[2]) + (Vector3(d[0], 0, d[2]) - Vector3(c[0], 0, c[2])).normalized() * 0.9, Vector3(d[0], d[1] + 0.15, d[2]), fov - 2.0]]
+	path = [[0.0, Vector3(c[0], c[1], c[2]), Vector3(d[0], d[1], d[2]), fov], [5.0, Vector3(c[0], c[1] + 0.12, c[2]) + (Vector3(d[0], 0, d[2]) - Vector3(c[0], 0, c[2])).normalized() * 0.6, Vector3(d[0], d[1] - 0.12, d[2]), fov - 1.0]]
 	var i := 0
 	for who: String in ["sarga", "bajusz", "piros", "szemuveg"]:
 		var side: float = [-1.75, -0.75, 0.55, 1.6][i]
@@ -946,18 +989,23 @@ func _shelf(k: int) -> Vector3:
 	return sh.to_global(sh._room(Shed.PLACES[k]).get_center())
 
 func _go_feszer(dt: float) -> void:
-	var want := 8                          # Shed.PLACES: the rake
-	var from := 3
+	var sh: Shed = (m.world as WorldBase).shed
+	var out := Shed._away(Shed.PLACES[8])              # (the rake)
+	var rake := _shelf(8)
+	var him := sh.to_global((Folk.BENCH.shed_tool[0] as Vector3) + Vector3(0, 1.08, 0))
+	var all := sh.to_global(Vector3(-0.35, 1.15, -1.5))
+	var stop := Vector3(rake.x - 0.22, 0, rake.z) + out * 1.62
 	if not _done.has("stand"):
 		_done["stand"] = true
-		var c := _shelf(want)
-		var out := Shed._away(Shed.PLACES[want])
-		p.spawn_at(Vector3(c.x + out.x * 1.55 + 0.55, 0, c.z + out.z * 1.55), atan2(out.x, out.z))
+		m.folk().look("shed_tool")                     # he comes over
+		var from := sh.to_global(Vector3(0.1, 0, 2.55))
+		p.spawn_at(Vector3(from.x, 0, from.z), atan2(from.x - all.x, from.z - all.z))
 		p.pitch = 0.0
-	eyes(_shelf(from) if t < 0.15 else _shelf(want), dt, 0.22)
-	legs(_shelf(want) + Shed._away(Shed.PLACES[want]) * 1.2 if t > 0.1 else Vector3.INF, 0.06, false, 0.6)
-	at(1.45, "buy", func() -> void: Input.action_press("interact"))
-	at(1.60, "let", func() -> void: Input.action_release("interact"))
+	eyes(all if t < 0.45 else rake if t < 2.35 else him, dt, 0.26)
+	legs(stop if t > 0.0 else Vector3.INF, 0.06, true, 1.0)
+	at(1.75, "buy", func() -> void: m._shop_buy(8))
+	if m._args.has("film_pass"):
+		m.folk().mester.speech.visible = false         # (his words would be there in one language only)
 
 ## The festival, as the game itself shows it: its own film, wound on to where we want it.
 func _fest_from(at_: float, secs: float) -> void:
@@ -1000,6 +1048,7 @@ func _set_raketa() -> void:
 	_fest_from(23.35, 3.34)
 
 func _go_raketa(_dt: float) -> void:
+	m.film._attr.dof_blur_far_enabled = false           # (the rockets are far off, and they are to be seen)
 	var i := 0
 	for q: Array in [[-1.1, Vector3(3.0, 17.0, -19.0), 1], [-0.75, Vector3(-9.0, 19.5, -18.0), 3], [0.1, Vector3(8.5, 20.0, -20.0), 2], [0.75, Vector3(-4.5, 22.0, -21.0), 1], [1.25, Vector3(1.5, 18.0, -17.0), 0]]:
 		at(q[0], "r%d" % i, func() -> void: m.film._rocket(q[1], q[2]))
@@ -1007,15 +1056,34 @@ func _go_raketa(_dt: float) -> void:
 	for who: String in ["bajusz", "sarga"]:
 		at(-0.4 if who == "sarga" else 0.9, "w" + who, func() -> void: (m.remotes[fid(who)] as RemotePlayer).rig.play("wave", 0.15))
 
-## The rare ones at home, each in its own tank.
+## The rare ones at home, in their tanks: along the counter of the caravan.
+func _collection() -> void:
+	Game.tanks = 3
+	Game.aquarium = true
+	Game.collection = []
+	for i in 12:
+		var sp: int = [Snail.Species.ALBINO, Snail.Species.LEFTY, Snail.Species.GLASS][(i * 2 + i / 4) % 3]
+		var r: Array = Snail.RARE[sp]
+		Game.collection.append([sp, lerpf(float(r[3]), float(r[4]), fmod(i * 0.37, 1.0)), 1.3 + i * 2.7])
+	for i in 5:
+		var sp: int = [Snail.Species.POND, Snail.Species.RAMSHORN][i % 2]
+		var r: Array = Snail.RARE[sp]
+		Game.collection.append([sp, (float(r[3]) + float(r[4])) * 0.5, 4.1 + i * 3.3])
+	(m.world as WorldBase).refresh_home()
+
 func _set_gyujtemeny() -> void:
 	long = 1.67
 	bare()
-	var a := String(m._args.get("from", "-6.4,1.62,-3.55")).split_floats(",")
-	var b := String(m._args.get("to", "-9.6,1.18,-3.2")).split_floats(",")
-	var c := Vector3(a[0], a[1], a[2])
-	var d := Vector3(b[0], b[1], b[2])
-	path = [[0.0, c, d + Vector3(0.12, 0, 0), float(m._args.get("fov", 34.0))], [1.67, c.lerp(d, 0.10), d - Vector3(0.12, 0, 0), float(m._args.get("fov", 34.0)) * 0.96]]
+	_collection()
+	var a := String(m._args.get("from", "-9.22,1.62,-4.75")).split_floats(",")
+	var b := String(m._args.get("to", "-8.5,1.44,-3.95")).split_floats(",")
+	var c := ground(Vector3(a[0], 0, a[2]), 0.0) + Vector3(0, a[1], 0)
+	var d := ground(Vector3(b[0], 0, b[2]), 0.0) + Vector3(0, b[1], 0)
+	c.y = m.world.ground_y(a[0], a[2]) + a[1]
+	d.y = m.world.ground_y(b[0], b[2]) + b[1]
+	var on := Vector3(0, 0, 1.05)
+	var fov := float(m._args.get("fov", 44.0))
+	path = [[0.0, c, d, fov], [1.67, c + on, d + on, fov]]
 
 # --- stills for the store page: the game with its display, one picture of each -----------------------
 
@@ -1041,55 +1109,58 @@ func _repaired() -> void:
 	Game.village = ALL.duplicate()
 	m.world.things.refresh()
 
-## Home through the village with the wagon, the church lit behind them.
+## Home through the village with the wagon, everything lit that they have mended.
 func _set_k_szeker() -> void:
 	gear(3, 1, 1, 0, 1)
 	_repaired()
-	var q := _stand(Vector3(-9.6, 0, -13.2), Vector3(-12.2, 0, -26.0), 0.17, 0.10)
+	var q := _stand(Vector3(-15.0, 0, -12.6), Vector3(-7.6, 0, -26.0), 0.28, 0.10, 0.11)
 	var o: Vector3 = q[0]
 	var f: Vector3 = q[1]
 	var r: Vector3 = q[2]
 	var w: float = q[3]
 	p.set_lamp(true)
 	into_bucket(18)
-	friend("bajusz", o + f * 3.6 + r * 0.55, w + PI, "walk", -0.05)
-	walk("bajusz", [o + f * 6.4 + r * 0.75, o + f * 1.0 + r * 0.45], 1.2, -2.0)
-	friend("piros", o + f * 4.4 + r * -1.0, w + PI, "walk", -0.05)
-	walk("piros", [o + f * 6.9 + r * -1.0, o + f * 1.0 + r * -1.2], 1.2, -2.0)
-	friend("sarga", o + f * 5.4 + r * 1.9, w + PI, "walk", 0.0)
-	walk("sarga", [o + f * 8.0 + r * 2.2, o + f * 1.0 + r * 1.9], 1.2, -2.0)
+	# he crosses in front of us, so that what he pulls can be seen
+	friend("bajusz", o + f * 3.6, w + PI, "walk", -0.05)
+	walk("bajusz", [o + f * 6.6 + r * -3.3, o + f * 5.6 + r * -2.2, o + f * 3.4 + r * 0.55, o + f * 1.0 + r * 3.2], 1.1, -3.2)
+	friend("piros", o + f * 5.4 + r * 1.0, w + PI, "walk", -0.05)
+	walk("piros", [o + f * 7.4 + r * 0.6, o + f * 1.0 + r * 1.4], 1.0, -2.0)
+	friend("sarga", o + f * 3.9 + r * -2.75, w + PI - 0.5, "walk", 0.0)
+	walk("sarga", [o + f * 5.6 + r * -3.6, o + f * 1.0 + r * -1.7], 1.0, -2.0)
 	m._sync_cart()
 	if m.cart:
-		m.cart.stand(o + f * 7.8 + r * 0.8, w + PI)
+		m.cart.stand(o + f * 7.6 + r * -4.3, w + PI - 0.75)
 		m.cart_by = fid("bajusz")
 		m.cart.take(m.remotes[fid("bajusz")])
+		m.cart.set_load([[34, 0.95], [30, 0.90], [36, 1.05], [26, 0.80], [31, 0.92]])
 	talkers = {fid("piros"): [-2.0, 2.0]}
 
-## On the boardwalk, in the mist.
+## On the boardwalk.
 func _set_k_nadas() -> void:
 	gear(2, 1)
-	var q := _stand(Vector3(61.4, 0, -41.4), Vector3(72.0, 0, -52.0), 0.30, 0.10, -0.10)
-	var o: Vector3 = q[0]
-	var f: Vector3 = q[1]
-	var r: Vector3 = q[2]
+	var q := _stand(Vector3(70.6, 0, -42.1), Vector3(80.0, 0, -46.2), 0.27, 0.0, -0.10)
 	p.set_lamp(true)
 	into_bucket(20)
-	friend("sarga", o + f * 3.8 + r * 0.35, q[3] + PI - 0.5, "idle", -0.1)
-	friend("bajusz", o + f * 7.5 + r * -0.3, q[3] + 0.4, "walk", -0.4)
+	friend("sarga", Vector3(74.0, 0, -43.38), q[3] + PI + 0.10, "idle", -0.1)
+	friend("bajusz", Vector3(77.3, 0, -45.75), q[3], "walk", -0.4)
+	walk("bajusz", [Vector3(77.3, 0, -45.75), Vector3(82.4, 0, -48.93)], 0.9, -1.0, "walk")
+	talkers = {fid("sarga"): [-2.0, 2.0]}
 
-## Over the bridge in the old wood.
+## Over the bridge into the old wood.
 func _set_k_erdo() -> void:
 	gear(1, 2)
-	var q := _stand(Vector3(-11.7, 0, -61.6), Vector3(-12.0, 0, -70.0), 0.36, 0.30, -0.06)
+	var q := _stand(Vector3(-12.1, 0, -61.9), Vector3(-12.0, 0, -72.0), 0.25, 0.05, -0.06)
 	var o: Vector3 = q[0]
 	var f: Vector3 = q[1]
 	var r: Vector3 = q[2]
 	p.set_lamp(true)
 	into_bucket(14)
-	for i in 7:
-		snail(o + f * (2.0 + 0.42 * i) + r * (0.7 * sin(i * 2.4)), 30.0 + 1.3 * i, i % 2, i * 1.7)
-	friend("piros", o + f * 5.6 + r * 0.45, q[3] + PI + 0.4, "idle", -0.1)
-	friend("bajusz", o + f * 3.4 + r * -1.5, q[3] + PI - 0.9, "crouch", -0.8)
+	for i in 8:
+		snail(o + f * (2.3 + 0.36 * i) + r * (0.8 * sin(i * 2.4)), 30.0 + 1.1 * i, i % 2, i * 1.7)
+	friend("bajusz", o + f * 4.2 + r * -0.75, q[3] + PI - 0.55, "crouch", -0.75)
+	friend("piros", o + f * 6.3 + r * 0.30, q[3] + PI + 0.15, "idle", -0.1)
+	friend("sarga", o + f * 10.5 + r * -0.5, q[3] + 0.2, "walk", -0.3)
+	talkers = {fid("piros"): [-2.0, 2.0]}
 
 ## The valley from the vineyard at sunset.
 func _set_k_szolo() -> void:
@@ -1102,38 +1173,92 @@ func _set_k_szolo() -> void:
 	friend("sarga", o + f * 3.4 + r * 1.0, q[3] + 0.25, "idle", 0.02, false)
 	friend("bajusz", o + f * 4.6 + r * 2.2, q[3] + PI - 0.9, "idle", -0.05, false)
 
-## Grandad's map in the hand, at the signpost.
+## Grandad's map in the hand, on the road through the village.
 func _set_k_terkep() -> void:
 	gear(2, 2)
-	var q := _stand(Vector3(-37.0, 0, -12.6), Vector3(-30.0, 0, -13.2), 0.17, 0.05, -0.34)
+	Game.maps = ["szel", "erdo", "mocsar", "pince"]
+	var q := _stand(Vector3(-37.0, 0, -12.6), Vector3(-30.0, 0, -13.2), 0.15, 0.05, -0.33)
 	var o: Vector3 = q[0]
 	var f: Vector3 = q[1]
 	var r: Vector3 = q[2]
-	p.set_lamp(true)
 	into_bucket(10)
-	friend("piros", o + f * 2.6 + r * 1.35, q[3] + PI + 0.5, "idle", -0.1)
-	friend("bajusz", o + f * 4.4 + r * -1.5, q[3] + PI - 0.3, "walk", -0.1)
+	friend("piros", o + f * 2.7 + r * 1.30, q[3] + PI + 0.15, "idle", -0.05, false)
+	friend("bajusz", o + f * 4.2 + r * -1.4, q[3] + PI - 0.3, "idle", -0.05, false)
+	talkers = {fid("piros"): [-2.0, 2.0]}
 	at(-9.0, "map", func() -> void: p.paper.open(true))
 
 ## The yard at home with everybody in it (--roam).
 func _set_k_bazis() -> void:
-	_stand(Vector3(-1.5, 0, 6.4), Vector3(-6.0, 0, -4.0), 0.0, 0.0, -0.02)
+	var q := _stand(Vector3(2.7, 0, -1.2), Vector3(-3.6, 0, -6.2), 0.0, 0.0, 0.03)
+	var o: Vector3 = q[0]
+	var f: Vector3 = q[1]
+	var r: Vector3 = q[2]
+	friend("sarga", o + f * 3.0 + r * -0.12, q[3] + PI + 0.05, "idle", 0.0, false, 0.0)
+	friend("bajusz", o + f * 6.0 + r * -3.6, q[3] + PI - 1.0, "idle", 0.0, false, 0.0)
+	friend("piros", o + f * 6.2 + r * -2.45, q[3] + PI + 1.1, "idle", 0.0, false, 0.0)
+	talkers = {fid("piros"): [-2.0, 2.0]}
 
+func _go_k_bazis(_dt: float) -> void:
+	at(-0.55, "hello", func() -> void: tracks[fid("sarga")]["still"] = "wave")
+
+## In the caravan: the counter with the tanks, the couch behind.
 func _set_k_kocsi() -> void:
-	_stand(Vector3(-9.3, 0, -1.6), Vector3(-9.2, 0, -5.0), 0.0, 0.0, -0.06)
+	_collection()
+	_stand(Vector3(-9.55, 0, -5.35), Vector3(-8.72, 0, -2.4), 0.0, 0.0, -0.12)
+
+## And the other way: the stove and the kitchen.
+func _set_k_kocsi2() -> void:
+	_collection()
+	var q := _stand(Vector3(-9.55, 0, -2.3), Vector3(-8.62, 0, -5.5), 0.0, 0.0, -0.13)
+	friend("sarga", Vector3(-9.22, 0, -4.7), q[3] + PI + 0.12, "idle", 0.0, false, 0.0)
+
+## The shed with everything that can be had.
+func _set_k_feszer() -> void:
+	var q := _stand(Vector3(-0.5, 0, -4.7), Vector3(0.7, 0, -8.0), 0.0, 0.0, 0.0)
+	long = 3.3
+	var o: Vector3 = q[0]
+	var f: Vector3 = q[1]
+	var r: Vector3 = q[2]
+	friend("sarga", o + f * 2.7 + r * 0.75, q[3] + PI - 0.35, "idle", 0.05, false, 0.0)
+	m.folk().look("shed_tool")                         # (the keeper comes over: picture it at 3 s)
 
 ## In the cellar's cave.
 func _set_k_pince() -> void:
 	gear(2, 2)
-	var q := _stand(Vector3(-0.6, 0, 3.6), Vector3(-3.6, 0, 1.0), 0.5, 0.0, -0.10)
+	var q := _stand(Vector3(0.25, 0, 7.2), Vector3(0.0, 0, 0.0), 0.5, 0.0, -0.10)
 	var o: Vector3 = q[0]
 	var f: Vector3 = q[1]
 	var r: Vector3 = q[2]
 	p.set_lamp(true)
 	into_bucket(12)
-	friend("sarga", o + f * 3.2 + r * 0.9, q[3] + PI - 0.4, "idle", -0.2)
-	for i in 6:
-		snail(o + f * (1.9 + 0.35 * i) + r * (0.6 * sin(i * 2.2)), 34.0, Snail.Species.GLASS if i % 2 else 0, i * 1.7)
+	friend("sarga", o + f * 3.1 + r * 0.95, q[3] + PI + 0.35, "idle", -0.05)
+	friend("bajusz", o + f * 4.6 + r * -1.0, q[3] + PI - 0.5, "crouch", -0.5)
+	talkers = {fid("sarga"): [-2.0, 2.0]}
+	for i in 5:
+		snail(o + f * (1.75 + 0.42 * i) + r * (0.62 * sin(i * 2.2) - 0.2), 38.0, Snail.Species.GLASS if i % 2 == 0 else 0, i * 1.7)
+
+## The night of the festival: the golden snail in the hand, the stage ahead (--fest=kut).
+func _set_k_unnep() -> void:
+	gear(3, 1)
+	_repaired()
+	m.world.things.stage_lights(true, 0.8)
+	var q := _stand(Vector3(0.6, 0, -13.2), Vector3(2.75, 0, -21.5), 0.30, 0.0, 0.10)
+	var o: Vector3 = q[0]
+	var f: Vector3 = q[1]
+	var r: Vector3 = q[2]
+	p.set_lamp(false)
+	friend("sarga", o + f * 2.5 + r * -1.35, q[3] + PI - 0.45, "wave", 0.05, false, 0.0)
+	friend("piros", o + f * 3.0 + r * 1.85, q[3] + PI + 0.50, "wave", 0.05, false, 0.0)
+
+func _go_k_unnep(_dt: float) -> void:
+	at(-1.6, "gold", func() -> void:
+		var g: Snail = m.fest.snail()
+		if g == null:
+			g = snail(p.position + Vector3(0, 0, 1.0), 48.0, Snail.Species.GOLDEN, 0.4)
+		m._on_msg("held", 1, [g.id, Net.me()]))
+	if t > -1.4 and not _done.has("quiet"):
+		_done["quiet"] = true
+		hud_quiet()
 
 ## Looking for places (not a shot): one picture of each of --views="x,y,z,tx,ty,tz,fov,hour;..." (heights above the
 ## ground there), with --film_step=3 --film_warm=1.
@@ -1144,17 +1269,29 @@ func _set_nezo() -> void:
 	for q in String(m._args.get("views", "")).split(";", false):
 		_views.append(q.split_floats(","))
 	long = (_views.size() - 1) * 0.1 - 0.05
-	p.spawn_at(ground(Vector3(-40, 0, -18)), 0.0)
-	Game.village = ALL.duplicate() if m._args.has("fixed") else []
-	m.world.things.refresh()
-	clear_snails()
+	if not at_base():
+		p.spawn_at(ground(Vector3(-40, 0, -18)), 0.0)
+		Game.village = ALL.duplicate() if m._args.has("fixed") else []
+		if "things" in m.world:
+			m.world.things.refresh()
+		clear_snails()
+	if m._args.has("crew"):                # (a lamp beside the lens)
+		var l := OmniLight3D.new()
+		l.light_color = Color(1.0, 0.86, 0.68)
+		l.light_energy = 1.1
+		l.omni_range = 9.0
+		add_child(l)
+		lights.append(l)
 	if m._args.has("sharp"):
 		cam.attributes = cam.attributes.duplicate()
 		(cam.attributes as CameraAttributesPractical).dof_blur_far_enabled = false
 
 func _go_nezo(_dt: float) -> void:
 	var v: PackedFloat64Array = _views[clampi(ceili(roundf(t * 30.0) / 3.0), 0, _views.size() - 1)]
-	hour(v[7], 0.1)
+	if not at_base():
+		hour(v[7], 0.1)
+	if not lights.is_empty():
+		(lights[0] as Node3D).position = ground(Vector3(v[0], 0, v[2]), v[1] + 0.4)
 	path = [[0.0, ground(Vector3(v[0], 0, v[2]), v[1]), ground(Vector3(v[3], 0, v[5]), v[4]), v[6]], [9.0, ground(Vector3(v[0], 0, v[2]), v[1]), ground(Vector3(v[3], 0, v[5]), v[4]), v[6]]]
 
 ## How long a picture takes, and what of it (not a shot: --trailer=meres).

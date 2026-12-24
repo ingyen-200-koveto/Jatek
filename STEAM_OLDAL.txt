@@ -1,4 +1,4 @@
-CSIGASZEDŐ / SNAIL PICKERS – a Steam áruházi oldal anyagai (0.11.0)
+CSIGASZEDŐ / SNAIL PICKERS – a Steam áruházi oldal anyagai (0.11)
 ===================================================================
 
 Minden kép és a trailer a játékból készült: a borítók a játék völgyében, a
@@ -41,7 +41,7 @@ Steamworksben minden képnél és videónál megadható a nyelv.
 2) RÖVID LEÍRÁS (legfeljebb 300 karakter)
 -----------------------------------------
 HU:
-Magyarországon ezt tényleg csinálják: esős éjszakákon fejlámpával csigát szednek. Szedj te is, egyedül vagy három barátoddal! Vigyázz a vödrödre, add el a fogást Dezsőnek, és a pénzből hozd vissza az életbe nagyapád elsötétült faluját.
+Magyarországon ezt tényleg csinálják: esős éjszakákon fejlámpával csigát szednek. Szedj te is, egyedül vagy három barátoddal! Vigyázz a vödrödre, add el a fogást Dezsőnek, és a pénzből keltsd új életre nagyapád elsötétült faluját.
 
 EN:
 In Hungary, people really do this: on rainy nights they go out with headlamps to pick snails. Join them, alone or with up to three friends! Guard your bucket, sell the catch to Dezső, and use the money to bring your grandad's dark little village back to life.
@@ -72,7 +72,7 @@ Csavar Béla bácsi fészerében minden ott lóg a falon, árcédulával: zomán
 [h2]Egy egész völgy[/h2]
 Rét, szőlőhegy, öreg bükkös egy romos erdészházzal, ködös nádas pallóúttal. És valahol egy csapóajtó, ami alatt borospince és cseppkőbarlang van. Eligazodni nagyapa rajzolt térképével lehet.
 
-[h2]Hozd vissza a falut az életbe[/h2]
+[h2]Keltsd új életre a falut[/h2]
 Utcalámpák, toronyóra, bolt, színpad: amit megjavítotok, az az éjszakában is segít. A lámpafénybe a szarvas nem mer bejönni, a harang kitolja a hajnalt, Ilonka teát árul a boltban. Egymás után kigyulladnak az ablakok, és hazajönnek az emberek.
 
 [h2]Otthon, a Csigabázison[/h2]

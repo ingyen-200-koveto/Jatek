@@ -80,7 +80,7 @@ var _gear := Vector2i(-1, 0)
 var head_slot: Node3D
 var back_slot: Node3D          # on the spine, turned so +Z is the picker's back; origin at the spine bone
 var carry_back := false         # a basket on the back: straps on, the backpack accessory off
-var tag: Label3D
+var tag: NameTag
 var _lid_bone := -1
 var _lid_rest := Quaternion.IDENTITY
 var _blink_t := 2.0
@@ -235,31 +235,13 @@ func build() -> void:
 	lamp.shadow_enabled = false
 	head_slot.add_child(lamp)
 	_put_on_lamp()
-	tag = Label3D.new()
-	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	tag.no_depth_test = false
-	tag.fixed_size = false
-	tag.pixel_size = 0.0021
-	tag.font_size = 60
-	tag.outline_size = 12
-	tag.font = _tag_font()
-	tag.modulate = Color(1, 1, 1, 1)
-	tag.outline_modulate = Color(0.03, 0.03, 0.02, 0.9)
-	tag.alpha_cut = Label3D.ALPHA_CUT_OPAQUE_PREPASS
+	tag = NameTag.new()
 	tag.position = Vector3(0, 1.72, 0)
 	tag.visible = false
 	add_child(tag)
 	set_look(default_look())
 	play("idle")
 
-static var _font: FontVariation
-
-static func _tag_font() -> Font:
-	if _font == null:
-		_font = FontVariation.new()
-		_font.base_font = load("res://assets/fonts/Nunito.ttf")
-		_font.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 800}
-	return _font
 
 func _attach(bone: String) -> Node3D:
 	var ba := BoneAttachment3D.new()

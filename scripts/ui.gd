@@ -1357,7 +1357,7 @@ func _tab_team() -> void:
 		row.add_child(_label(n, 22, bold_font))
 		_lobby_list.add_child(row)
 	if Net.mode != Net.Mode.SOLO:
-		_lobby_list.add_child(_label(Game.t("players") % Net.players.size() + " / 4", 16, body_font, MUTED))
+		_lobby_list.add_child(_label(Game.tn("players", Net.players.size()) + " / 4", 16, body_font, MUTED))
 	_tab_box.add_child(_label(Game.t("places"), 16, caps_font, MUTED))
 	var host := Net.is_host()
 	for id in Maps.LIST:
@@ -2611,7 +2611,7 @@ func show_end(d: Dictionary) -> void:
 			var row := HBoxContainer.new()
 			row.add_theme_constant_override("separation", 8)
 			row.add_child(_label("★ " + Game.t("tt_" + id), 18, bold_font, Color(0.45, 0.22, 0.05)))
-			row.add_child(_label(Game.t("td_" + id) % [String(tt[1]), val], 17, body_font, Color(PAPER_INK, 0.8)))
+			row.add_child(_label(Game.one(Game.t("td_" + id) % [String(tt[1]), val], int(tt[2])), 17, body_font, Color(PAPER_INK, 0.8)))
 			_ticket.add_child(row)
 	# the night of the festival: how it went with the golden snail
 	match String(d.get("fest", "")):

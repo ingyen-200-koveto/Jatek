@@ -1,5 +1,5 @@
 class_name Speech
-extends Label3D
+extends OverHead
 ## What somebody says: the words over their head, and a mumble to go with them. Every vowel of the line
 ## is a little syllable in the speaker's own voice (tools/sounds_voices.py), so what one hears has the
 ## rhythm of what one reads, in any language: words are leaned on at their beginning, as in Hungarian,
@@ -27,19 +27,15 @@ static func on(r: CharRig, who_voice: String, who_pitch: float, up := 1.47) -> S
 	s.rig = r
 	s.voice = who_voice
 	s.pitch = who_pitch
-	s.font = load("res://assets/fonts/Nunito.ttf")
-	s.font_size = 40
-	s.pixel_size = 0.0021
-	s.outline_size = 14
-	s.outline_modulate = Color(0.08, 0.06, 0.05, 0.9)
-	s.modulate = Color(1.0, 0.96, 0.88)
-	s.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	s.no_depth_test = true
-	s.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	s.width = 620
-	s.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	s.colour = Color(1.0, 0.95, 0.84)
+	s.edge = Color(0.08, 0.05, 0.04, 0.85)
+	s.tall = 0.084
+	s.small = 21.0
+	s.large = 29.0
+	s.wide = 520.0
+	s.stand = true
+	s.gone = 16.0
 	s.position = Vector3(0, up, -0.1)
-	s.visibility_range_end = 16.0
 	s.visible = false
 	for i in 3:
 		var p := AudioStreamPlayer3D.new()
@@ -142,7 +138,7 @@ func _process(dt: float) -> void:
 	if rig:
 		rig.talk = 0.8 if _open > 0.0 else 0.0
 	_left -= dt
-	modulate.a = clampf(_left / 0.6, 0.0, 1.0)
-	outline_modulate.a = modulate.a * 0.9
+	if visible:
+		write(clampf(_left / 0.6, 0.0, 1.0) * smoothstep(16.0, 13.0, maxf(0.0, away())))
 	if _left <= 0.0:
 		visible = false

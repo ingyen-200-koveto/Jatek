@@ -50,7 +50,7 @@ var _fresh := 0.0                      # just taken: it is drawn over to us, it 
 func _exit_tree() -> void:
 	_let(puller)
 
-func _let(who: Node3D) -> void:
+func _let(who: Variant) -> void:            # (whoever pulled it may have left the game in this very frame)
 	if is_instance_valid(who) and who.has_method("hold_cart"):
 		who.call("hold_cart", null)
 

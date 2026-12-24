@@ -1063,6 +1063,17 @@ func t(key: String) -> String:
 	var pair: Array = TXT.get(key, [key, key])
 	return keys_in(pick(pair, key))
 
+## The same with a number in it.
+func tn(key: String, n: int) -> String:
+	return one(t(key) % n, n)
+
+## One is "1 snail" in English, not "1 snails".
+func one(s: String, n: int) -> String:
+	if n == 1 and String(settings.lang) != "hu":
+		for w: String in ["snail", "bucket", "player"]:
+			s = s.replace("1 %ss" % w, "1 " + w)
+	return s
+
 ## The text of a [Hungarian, English] pair in the current language. Other languages look the
 ## English text (or the key, when given) up in their file, and fall back to English.
 func pick(pair: Array, key := "") -> String:

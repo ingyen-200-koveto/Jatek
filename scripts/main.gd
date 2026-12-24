@@ -1853,7 +1853,7 @@ func _deer_grabbed(who: int, n: int) -> void:
 	if who == Net.me():
 		player.set_lost(true)
 		Game.bump("deer_robbed")
-		ui.notify("deer", Game.t("n_grab_t"), Game.t("n_grab_me") if n == 0 else Game.t("n_grab_me_n") % n)
+		ui.notify("deer", Game.t("n_grab_t"), Game.t("n_grab_me") if n == 0 else Game.tn("n_grab_me_n", n))
 		_show_hint("hint_deer", 8.0, true)
 	else:
 		if remotes.has(who):
@@ -2614,7 +2614,7 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 			if typeof(data) == TYPE_ARRAY:
 				_deer_grabbed(int(data[0]), int(data[1]))
 		"deer_knock":
-			ui.notify("deer", Game.t("n_grab_t"), Game.t("n_knock") % int(data))
+			ui.notify("deer", Game.t("n_grab_t"), Game.tn("n_knock", int(data)))
 			if cart:
 				Game.play_at("clink", cart.global_position + Vector3(0, 0.5, 0), self, 0.0, 0.7)
 		"deer_drop":
@@ -2626,7 +2626,7 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 			if host:
 				_host_spare(from)
 		"poured":
-			ui.notify("bucket", Game.t("n_back_t"), Game.t("n_poured") % int(data))
+			ui.notify("bucket", Game.t("n_back_t"), Game.tn("n_poured", int(data)))
 		"deer_fetch":
 			if host and _stray.has(from) and _dropped.has(from) and mode == Mode.PLAY:
 				_host_pour(from)
@@ -2846,7 +2846,7 @@ func _sparks(pos: Vector3) -> void:
 func _slipped(who: int, pos: Vector3, n: int) -> void:
 	if who == Net.me():
 		if n > 0:
-			ui.notify("danger", Game.t("n_slip_t"), Game.t("n_slip_me") % n)
+			ui.notify("danger", Game.t("n_slip_t"), Game.tn("n_slip_me", n))
 		else:
 			ui.notify("danger", Game.t("n_slip_t"), Game.t("n_slip_me0"))
 		return

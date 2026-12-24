@@ -252,6 +252,8 @@ func update(dt: float) -> void:
 	var p := DOWN.lerp(AT, up) + Vector3(cos(s * 0.5) * 0.004, -absf(sin(s)) * 0.007, 0) * m + Vector3(0, sin(t * 1.4) * 0.0014, 0)
 	_sheet.transform = Transform3D(Basis(Vector3.RIGHT, TILT + sin(t * 1.4) * 0.006 - (1.0 - up) * 0.5) * Basis(Vector3.BACK, sin(s * 0.5) * 0.012 * m), p)
 	_lamp.light_energy = lerpf(_lamp.light_energy, (0.62 if player.lamp_on else 0.075) * up, minf(1.0, dt * 10.0))
+	if _hands.is_empty():                    # (new gloves or a new coat came while it was open)
+		_make_hands()
 	for i in 2:
 		_hold(_hands[i], i == 1)
 
