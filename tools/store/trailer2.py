@@ -2,7 +2,7 @@
 """Cuts the told trailer: the game's own shots (film.gd), a narrator, real music (a public domain funk recording),
 the words popping up as they are said, and "coming soon" at the end. Every cut stands on a beat of the music.
 
-    python3 tools/store/trailer2.py FILM_DIR VOICE_DIR MUSIC_DIR OUT.mp4 hu|en [--quick] [--stills=S,S,...] [--sound]
+    python3 tools/store/trailer2.py FILM_DIR VOICE_DIR MUSIC_DIR OUT.mp4 hu|en [--quick] [--stills=S,S,...] [--sound] [--keep] [--only=SHOT,SHOT]
 
 FILM_DIR/NAME/kep.mkv, hang.wav     the raw shots
 VOICE_DIR/NN.wav, szavak.json       the narrator's lines, and when each word is said
@@ -48,17 +48,17 @@ SHOTS = [
     ("csiga", -14, 0.35, dict(lift=1.10, rain=0.9, lvl=1.2)),
     ("csigab", -9, 0.28, dict(lift=1.10, rain=0.8, lvl=1.2)),
     ("fejek", -5, 0.0, dict(lift=1.05, lvl=0.8, map=[(0, 0.0), (0.30, 0.30), (K - 0.03, 0.37), (K + 0.33, 0.73), (2 * K - 0.03, 0.87), (2 * K + 0.33, 1.23), (3 * K - 0.03, 1.37), (3 * K + 0.33, 1.73), (5 * K, 2.99)])),
-    ("szedes", 0, 0.70, dict(lift=1.18, zoom=(1.0, 1.05), hit=[0], lvl=1.0)),
+    ("szedes", 0, 0.30, dict(lift=1.10, zoom=(1.0, 1.05), hit=[0], lvl=1.0)),
     ("vodor", 4, 0.0, dict(lift=1.12, pre=0.17, hit=[4], shake=[4], lvl=1.3)),
-    ("lampa", 6, 0.084, dict(lift=1.08, glow=0.40, lvl=1.3)),
+    ("lampa", 6, 0.084, dict(lift=1.0, glow=0.40, skin=1.0, lvl=1.3)),
     ("kapu", 8, 1.05, dict(lift=1.04, zoom=(1.0, 1.06), hit=[8], lvl=0.7)),
-    ("csuszas", 12, 0.07, dict(lift=1.18, shake=[13], lvl=1.3, map=[(0, 0.07), (1.15, 1.22), (4 * K, 2.14)])),
-    ("eladas", 16, 0.30, dict(lift=1.0, zoom=(1.02, 1.08), hit=[16], lvl=0.9)),
-    ("gereblye", 21, 0.24, dict(lift=1.22, zoom=(1.0, 1.05), lvl=1.0)),
+    ("csuszas", 12, 0.07, dict(lift=1.32, shake=[13], lvl=1.3, map=[(0, 0.07), (1.15, 1.22), (4 * K, 2.14)])),
+    ("eladas", 16, 0.30, dict(lift=1.0, zoom=(1.02, 1.08), hit=[16], lvl=0.6)),
+    ("gereblye", 21, 0.24, dict(lift=1.25, zoom=(1.0, 1.05), lvl=0.7)),
     ("feszer", 25, 1.45, dict(lift=1.0, lvl=0.8)),
     ("futas", 28, 0.0, dict(lift=1.08, hit=[28], lvl=0.8, map=[(0, 0.0), (1.80, 1.80), (2.15, 2.12), (4 * K, 2.40)])),
     ("szarvas", 32, 0.0, dict(lift=1.15, lvl=1.2, shake=[36])),
-    ("hajsza", 37, 0.85, dict(lift=1.22, zoom=(1.0, 1.07), lvl=1.0)),
+    ("hajsza", 37, 0.85, dict(lift=1.10, zoom=(1.0, 1.07), lvl=1.0)),
     ("sun", 40, 0.95, dict(lift=1.05, zoom=(1.0, 1.06), lvl=1.3)),
     ("ret", 42, 0.3, dict(lift=1.10, zoom=(1.0, 1.05), hit=[42], lvl=0.6)),
     ("erdo", 43.5, 0.3, dict(lift=1.30, zoom=(1.05, 1.0), hit=[43.5], lvl=0.6)),
@@ -66,9 +66,9 @@ SHOTS = [
     ("pince", 46.5, 0.3, dict(lift=1.10, zoom=(1.05, 1.0), hit=[46.5], lvl=0.6)),
     ("ritka", 48, 0.03, dict(lift=1.06, hit=[48], lvl=0.5)),
     ("ritka", 48 + 4 / 3, 0.93, dict(lift=1.06, hit=[48 + 4 / 3], lvl=0.5)),
-    ("ritka", 48 + 8 / 3, 1.83, dict(lift=1.06, hit=[48 + 8 / 3], lvl=0.5)),
+    ("ritkac", 48 + 8 / 3, 0.03, dict(lift=1.06, hit=[48 + 8 / 3], lvl=0.5)),
     ("falu", 52, 0.9, dict(lift=1.14, zoom=(1.0, 1.05), lvl=0.8, map=[(0, 0.55), (5 * K, 5.05)])),
-    ("arany", 57, 0.10, dict(lift=1.08, lvl=0.6)),
+    ("arany", 57, 0.10, dict(lift=1.08, lvl=0.6, glints=[(0.52, 800, 395, 210), (0.76, 690, 520, 130), (0.98, 880, 500, 160), (1.22, 760, 420, 190), (1.46, 700, 590, 120), (1.58, 890, 430, 170)])),
     ("dobogo", 60, 0.20, dict(lift=1.05, hit=[60], lvl=0.8)),
     ("raketa", 62, 0.80, dict(lift=1.30, zoom=(1.03, 1.10), hit=[62], lvl=1.1)),
     ("vege", 64, 0.0, dict(done=True, lvl=0.0, map=[(0, 0.0), (10 * K, 4.93)])),
@@ -83,14 +83,14 @@ SAID = {
         ("03", 0, -2.02, [["Mi", 0], ["meg…", 1]], [["*csigát*", 1.14], ["szedünk.", 1.45]]),
         ("04a", 4, 0.02, [["*Vödör.*", 0]]),
         ("04b", 6.5, 0.0, [["*Fejlámpa.*", 0]]),
-        ("04c", 8, 0.10, [["Pár", 0], ["jó", 1], ["*barát.*", 2]]),
+        ("04c", 8, 0.10, [["Pár", 0.0], ["jó", 0.30], ["*barát.*", 0.44]]),
         ("05", 11.4, 0.0, [["Csak", 0], ["*óvatosan!*", 1]]),
         ("06", 14.35, 0.0, [["Mindegy.", 0]]),
         ("07", 16, 0.12, [["Dezső", 0.0], ["*kilóra*", 0.40], ["veszi.", 0.82]], [["Nem", 1.50], ["kérdez", 1.72], ["semmit.", 2.18]]),
         ("08", 21, 0.02, [["A", 0], ["pénzből", 0.10], ["*jobb*", 0.76], ["*szerszám*", 1.26], ["lesz.", 1.78]], [["Meg", 2.54], ["*nagyobb*", 2.72], ["*vödör.*", 3.16]]),
         ("09", 32.3, 0.0, [["Csak", 0], ["a", 0.24], ["*vödrödre*", 0.34], ["vigyázz!", 0.84]]),
         ("10", 37, 0.08, [["Igen.", 0]], [["A", 0.78], ["szarvas", 0.90], ["*lop.*", 1.24]]),
-        ("11", 40, -0.05, None),
+        ("11", 40, -0.05, [["A", 0.0], ["sün", 0.10], ["pedig", 0.36], ["*megeszi.*", 0.60]]),
         ("12a", 42, 0.03, [["Rét.", 0]]),
         ("12b", 43.5, 0.03, [["Erdő.", 0]]),
         ("12c", 45, 0.03, [["Nádas.", 0]]),
@@ -102,10 +102,36 @@ SAID = {
         ("17", 64, 1.42, [["Egyedül,", 0], ["vagy", 0.40], ["akár", 0.54], ["*négyen.*", 0.88]]),
         ("18", 64, 3.22, [["Hamarosan", 0], ["elérhető", 0.56], ["a", 1.10], ["*Steamen!*", 1.20]]),
     ],
+    "en": [
+        ("01", -14, 0.55, [["It’s", 0], ["midnight.", 1]], [["It’s", 2], ["*pouring.*", 3]]),
+        ("02", -8.75, 0.0, [["*Normal*", 0], ["*people*", 1], ["are", 2], ["asleep", 3], ["by", 4], ["now.", 5]]),
+        ("03", 0, -2.02, [["But", 0], ["we…", 1]], [["are", 2], ["picking", 3], ["*snails.*", 4]]),
+        ("04a", 4, 0.02, [["*Bucket.*", 0]]),
+        ("04b", 6.5, 0.0, [["*Headlamp.*", 0]]),
+        ("04c", 8, 0.10, [["A", 0.0], ["few", 0.10], ["good", 0.30], ["*friends.*", 0.50]]),
+        ("05", 11.4, 0.0, [["Watch", 0], ["your", 1], ["*step!*", 2]]),
+        ("06", 14.35, 0.0, [["Never", 0], ["mind.", 1]]),
+        ("07", 16, 0.12, [["The", 0], ["buyer", 1], ["pays", 2], ["by", 3], ["the", 4], ["*kilo.*", 5]], [["No", 6], ["questions", 7], ["asked.", 8]]),
+        ("08", 21, 0.02, [["The", 0], ["money", 1], ["gets", 2], ["you", 3], ["*better*", 4], ["*tools.*", 5]], [["And", 6], ["a", 7], ["*bigger*", 8], ["*bucket.*", 9]]),
+        ("09", 32.3, 0.0, [["Just", 0], ["watch", 1], ["your", 2], ["*bucket!*", 3]]),
+        ("10", 37, 0.08, [["Yes.", 0]], [["The", 1], ["deer", 2], ["*steals.*", 3]]),
+        ("11", 40, -0.05, [["And", 0], ["the", 1], ["hedgehog", 2], ["*eats.*", 3]]),
+        ("12a", 42, 0.03, [["Meadow.", 0]]),
+        ("12b", 43.5, 0.03, [["Forest.", 0]]),
+        ("12c", 45, 0.03, [["Marsh.", 0]]),
+        ("12d", 46.5, 0.03, [["*Wine*", 0.0], ["*cellar.*", 0.28]]),
+        ("13", 48, 0.12, [["*Rare*", 0], ["snails.", 1]]),
+        ("14", 52, 0.25, [["A", 0], ["village", 1], ["*you*", 2], ["*bring*", 3], ["back", 4], ["to", 5], ["*life.*", 6]]),
+        ("15", 57, 0.0, [["And", 0], ["somewhere…", 1]], [["the", 2], ["*Golden*", 3], ["*Snail.*", 4]]),
+        ("16", 64, 0.30, None),
+        ("17", 64, 1.42, [["Alone,", 0], ["or", 1], ["up", 2], ["to", 3], ["*four*", 4], ["*players.*", 5]]),
+        ("18", 64, 3.22, [["Coming", 0], ["soon", 1], ["to", 2], ["*Steam!*", 3]]),
+    ],
 }
 NOTE = {"hu": "A mesélő hangja gépi hang.  ·  Zene: Bryan Teoh – Hold on a Sec", "en": "The narrator is a synthetic voice.  ·  Music: Bryan Teoh – Hold on a Sec"}
-SIZE = {"04a": 150, "04b": 150, "04c": 128, "05": 116, "06": 104, "12a": 140, "12b": 140, "12c": 140, "12d": 140, "13": 124, "17": 92, "18": 110}
-STAY = {"18": 99.0}                     # (till the end)
+SIZE = {"04a": 150, "04b": 150, "04c": 128, "05": 116, "06": 104, "12a": 140, "12b": 140, "12c": 140, "12d": 140, "13": 124, "17": 90, "18": 103}
+STAY = {"03": 2.0, "18": 99.0}          # (gone as the band comes in; till the end)
+LOW = {"02": 975, "04a": 962, "04b": 985, "08": 982, "10": 970, "11": 985}                       # (there is something to see where the words would stand)
 
 
 def spans():
@@ -211,6 +237,19 @@ def rain(f, t, k):
     return f + (np.float32([0.80, 0.88, 1.0]) - f) * a
 
 
+def glint(f, x, y, size, k):
+    """A four-pointed twinkle of light on the picture (0..1)."""
+    R = int(size)
+    x0, y0, x1, y1 = max(0, int(x) - R), max(0, int(y) - R), min(W, int(x) + R), min(H, int(y) + R)
+    if k <= 0 or x1 <= x0 or y1 <= y0:
+        return
+    v, u = np.mgrid[y0:y1, x0:x1].astype(np.float32)
+    u, v = np.abs(u - x) / R, np.abs(v - y) / R
+    far = np.clip(1 - np.sqrt(u * u + v * v), 0, 1)
+    a = np.exp(-(u / 0.022) ** 2) * np.exp(-v * 4.2) + np.exp(-(v / 0.022) ** 2) * np.exp(-u * 4.2) + 0.9 * np.exp(-(u * u + v * v) / 0.0045) + 0.10 * far ** 3
+    f[y0:y1, x0:x1] += (a * far * np.float32(k))[..., None] * np.float32([1.0, 0.94, 0.72])
+
+
 def crop(f, zoom, dx, dy):
     """A little nearer, and pushed about."""
     if zoom == 1.0 and dx == 0 and dy == 0:
@@ -232,6 +271,9 @@ def one_shot(job):
     """Renders one shot of the timeline into its own nearly lossless file."""
     film, voice, lang, i, part, stills, out = job
     (name, b, src0, o), a, e = spans()[i]
+    only = opt("only", "")
+    if only and name not in only.split(",") or not stills and "--keep" in sys.argv and os.path.exists(part):
+        return i, e - a
     d = os.path.join(film, name + "_" + lang if name == "vege" else name)
     own = os.path.join(d, "kep_%s.mkv" % lang)
     own = own if os.path.exists(own) else os.path.join(d, "kep.mkv")
@@ -243,7 +285,7 @@ def one_shot(job):
     enc = None
     if not stills:
         enc = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "%dx%d" % (W, H), "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "ultrafast", "-qp", "8",
-                                "-pix_fmt", "yuv444p", part], stdin=subprocess.PIPE)
+                                "-pix_fmt", "yuv444p", part + ".fel.mkv"], stdin=subprocess.PIPE)
     wanted = [q for q in range(a, e) if not stills or q in stills]
     if not wanted:
         return i, 0
@@ -282,10 +324,17 @@ def one_shot(job):
             f = grade(f, vig, lift)
             if o.get("rain"):
                 f = rain(f, t, o["rain"])
+        if "skin" in o:                                              # a face too close to its own lamp is warm, not white
+            u = np.clip((f.max(2, keepdims=True) - np.float32(0.62)) / np.float32(0.38), 0, 1)
+            f = f * (1 - u * u * (3 - 2 * u) * np.float32(o["skin"]) * (1 - np.float32([0.96, 0.79, 0.64])))
         if "glow" in o:                                              # the headlamp shines into the lens as it comes on
             g = s + src0 - o["glow"]
             if g >= 0:
                 f = f + np.float32(0.55 * math.exp(-g * 9.0)) * np.float32([1.0, 0.94, 0.82])
+        for t0, x, y, size in o.get("glints", []):
+            u = (s - t0) / 0.42
+            if 0 < u < 1:
+                glint(f, x + 45 * (s - 0.6), y - 14 * (s - 0.6), size * (0.7 + 0.5 * u), 1.25 * math.sin(math.pi * u) ** 1.5)
         z0, z1 = o.get("zoom", (1.0, 1.0))
         z = z0 + (z1 - z0) * (q - a) / max(1, e - a - 1)
         dx = dy = 0.0
@@ -309,7 +358,7 @@ def one_shot(job):
         for from_, till, n, row in words:
             if not from_ <= t < till:
                 continue
-            cy = 948 if name == "vege" else 860
+            cy = LOW.get(n, 964 if name == "vege" else 860)
             for cap, cx, when in row:
                 if t < when:
                     continue
@@ -334,6 +383,7 @@ def one_shot(job):
     if enc:
         enc.stdin.close()
         enc.wait()
+        os.replace(part + ".fel.mkv", part)
     return i, e - a
 
 
@@ -347,7 +397,7 @@ def picture(film, voice, out, lang):
             done += k
             if k and not stills:
                 print("%6.2f  %-9s %d frames" % (spans()[i][1] / FPS, SHOTS[i][0], k), flush=True)
-    if stills:
+    if stills or opt("only"):
         return
     assert done == TOTAL, (done, TOTAL)
     ls = out[:-4] + "_lista.txt"
@@ -356,7 +406,8 @@ def picture(film, voice, out, lang):
     subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", ls, "-c:v", "libx264", "-preset", "veryfast" if quick else "slow", "-crf", "21" if quick else "16", "-maxrate", "19M", "-bufsize", "30M",
                     "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-vf", "scale=out_color_matrix=bt709:out_range=tv", "-g", "60", "-movflags", "+faststart", out[:-4] + "_kep.mp4"], check=True)
     for j in jobs:
-        os.remove(j[4])
+        if "--keep" not in sys.argv:
+            os.remove(j[4])
     os.remove(ls)
 
 
@@ -415,7 +466,7 @@ PLAYS = {
     "bass": [(-14, -99), (-9 - S, -99), (-9, -5), (-5, -3), (-1.6, -1), (-1.6 + S, -99), (0 - S, -99), (0, 0), (13, 0), (13 + S, -99), (16 - S, -99), (16, 0), (32, 0.5), (36, 0), (57, 0), (57 + S, -4), (60 - S, -3), (60, 0), (74, 0)],
     "other": [(-14, -99), (0 - S, -99), (0, 0), (13, 0), (13 + S, -99), (16 - S, -99), (16, 0), (32 - S, 0), (32, -99), (36 - S, -99), (36, 0), (57 - S, 0), (57, -9), (60 - S, -7), (60, 0), (74, 0)],
 }
-UNDER = {"drums": 7.5, "hats": 3.0, "bass": 6.5, "other": 13.0, "game": 8.0}         # how many dB each steps back while he talks
+UNDER = {"drums": 5.5, "hats": 2.5, "bass": 5.0, "other": 9.5, "game": 9.0}         # how many dB each steps back while he talks
 
 
 def band_plays(music, n):
@@ -483,6 +534,11 @@ def sound(film, voice, music, out, lang):
         x = pitched(x, pitch) if pitch != 1.0 else x
         put(fx, faded(x[:int(long * RATE)], 0.002, 0.2) if long else x, t, gain)
 
+    def under(name, b0, b1, gain, a=0.3, z=0.3, start=0.0):
+        """One of the game's loops under a stretch of the trailer."""
+        x, i, m = read(os.path.join(snd, name)), int(start * RATE), int((at(b1) - at(b0)) * RATE)
+        put(fx, faded(np.concatenate([x] * (1 + (m + i) // len(x)))[i:i + m], a, z), at(b0), gain)
+
     def whoosh(t, long=0.34, gain=0.20, lo=500, hi=7000):
         m = int(long * RATE)
         x = rnd.normal(0, 1, (m, 2)).astype(np.float32)
@@ -498,6 +554,11 @@ def sound(film, voice, music, out, lang):
         x = np.sin(2 * np.pi * np.cumsum(f) / RATE) * np.exp(-u * 5.5) * np.minimum(1, u / 0.003)
         put(fx, np.stack([x, x], 1).astype(np.float32), t, gain)
 
+    # midnight, and it pours
+    under("rain_loop.wav", -14, 0.3, 0.34, 0.4, 0.25)
+    own("bell.wav", 0.12, 0.40, 0.94)
+    own("thunder.wav", at(-14) + 2.30, 0.42, 0.9)
+    under("crickets_loop.wav", 13.75, 16, 0.42, 0.10, 0.03, 4.9)      # (nobody says a word)
     for i, b in enumerate((-5, -4, -3, -2)):
         own("pop.wav", at(b) + 0.03, 0.75, (0.80, 0.92, 1.06, 1.26)[i])
     own("switch.wav", at(-9) + 1.10 - 0.28, 0.9)
@@ -554,7 +615,7 @@ def sound(film, voice, music, out, lang):
 
 def main():
     film, voice, music, out, lang = sys.argv[1:6]
-    if opt("stills"):
+    if opt("stills") or opt("only"):
         return picture(film, voice, out, lang)
     wav = out[:-4] + "_hang.wav"
     sound(film, voice, music, wav, lang)

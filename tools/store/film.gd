@@ -1301,6 +1301,26 @@ func _go_ritka(_dt: float) -> void:
 		for l: SpotLight3D in q[3]:
 			l.visible = i == clampi(int(t / 0.9), 0, 2)
 
+## One more rare one by itself: the ramshorn, scarlet with a flat coil on its back.
+func _set_ritkac() -> void:
+	long = 0.95
+	gear(1, 0)
+	hour(_num("hour", 0.36), 0.3)
+	clear_snails()
+	bare()
+	var u := _on_mud("-50.0,-23.0", "-40")
+	var o: Vector3 = u[0]
+	var f: Vector3 = u[1]
+	var r: Vector3 = u[2]
+	var d := (r * _num("turn", 0.85) - f * 0.6).normalized()
+	_list = [snail(o, _num("big", 44.0), int(_num("rare", Snail.Species.RAMSHORN)), 0.0, 5.4), o, _heading(d)]
+	_small_light(o, f, r, 1.3, 3.6, 2.0, 22.0)
+	path = [[0.0, ground(o - f * 0.43 - r * 0.05, 0.054), ground(o + d * 0.03, 0.045), 33.0], [0.9, ground(o - f * 0.38 + r * 0.05, 0.052), ground(o + d * 0.03, 0.045), 32.0]]
+	_macro(0.0, 0.53, 0.12)
+
+func _go_ritkac(_dt: float) -> void:
+	_creep(_list[0], _list[1], _list[2], 0.022, 0.4)
+
 ## Somewhere in the dark, the golden one: a lamp's beam passes over it.
 func _set_arany() -> void:
 	long = 2.05
@@ -1350,7 +1370,7 @@ func _set_sun() -> void:
 
 ## The kit, one thing at a time. The bucket drops into the picture and its handle clatters after it.
 func _set_vodor() -> void:
-	long = 1.30
+	long = 1.48
 	gear(1, 0)
 	hour(_num("hour", 0.30), 0.3)
 	clear_snails()
