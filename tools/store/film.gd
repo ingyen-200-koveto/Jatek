@@ -72,6 +72,7 @@ func _ready() -> void:
 	if m._args.has("film_step"):
 		RenderingServer.render_loop_enabled = false
 	if m._args.has("sharp"):                       # (a test: how much the enlarged picture is sharpened, 0 the most)
+		get_tree().root.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
 		get_tree().root.fsr_sharpness = float(m._args.sharp)
 	if m._args.has("film_ido"):
 		RenderingServer.frame_post_draw.connect(func() -> void:

@@ -2183,7 +2183,8 @@ func _apply_lod() -> void:
 func apply_scale() -> void:
 	var rs := clampf(float(settings.res_scale) * (pace.k if pace else 1.0), 0.5, 1.0)
 	var vp := get_tree().root
-	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if rs < 0.99 else Viewport.SCALING_3D_MODE_BILINEAR
+	# (the sharp way of enlarging needs smoothed edges: from jagged ones it makes black and white specks)
+	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if rs < 0.99 and String(settings.aa) != "off" else Viewport.SCALING_3D_MODE_BILINEAR
 	vp.scaling_3d_scale = rs
 
 ## How far the scattered plants and trees are drawn, and how thick the grass is, for map builds.
