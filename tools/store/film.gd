@@ -92,6 +92,7 @@ func _process(dt: float) -> void:
 			seed(20261224)
 			t = -2.0
 			call("_set_" + shot)
+			long = _num("long", long)
 			_step(dt)
 		return
 	t += dt
@@ -677,7 +678,7 @@ func _go_eladas(dt: float) -> void:
 func _set_gereblye() -> void:
 	long = 3.34
 	gear(2, 3)
-	hour(0.41, 0.4)
+	hour(_num("hour", 0.41), 0.4)
 	hud_quiet()
 	clear_snails()
 	var o := _spot("-62,-24")
@@ -818,7 +819,7 @@ func _bounds(u: float) -> Vector3:
 func _set_hajsza() -> void:
 	long = 3.34
 	gear(1, 1)
-	hour(0.35, 0.25)
+	hour(_num("hour", 0.35), 0.25)
 	hud_quiet()
 	clear_snails()
 	m.running = false                      # (the deer goes where the film wants)
@@ -1089,6 +1090,344 @@ func _set_gyujtemeny() -> void:
 	var on := Vector3(0, 0, 1.05)
 	var fov := float(m._args.get("fov", 44.0))
 	path = [[0.0, c, d, fov], [1.67, c + on, d + on, fov]]
+
+# --- the told trailer (narrated): what it needs besides ------------------------------------------------
+
+## A lens for small things: sharp only between these two.
+func _macro(near_d: float, far_d: float, amount := 0.10) -> void:
+	var a: CameraAttributesPractical = m.world.cam_attr.duplicate()
+	a.dof_blur_near_enabled = near_d > 0.0
+	a.dof_blur_near_distance = maxf(near_d, 0.01)
+	a.dof_blur_near_transition = maxf(near_d * 0.6, 0.01)
+	a.dof_blur_far_enabled = true
+	a.dof_blur_far_distance = far_d
+	a.dof_blur_far_transition = far_d * 2.2
+	a.dof_blur_amount = amount
+	cam.attributes = a
+	cam.near = 0.01
+
+func _num(key: String, k: float) -> float:
+	return float(m._args.get(key, k))
+
+## A snail that goes where the film wants: at `at_` when t is t0, that way, so fast.
+func _creep(s: Snail, at_: Vector3, way: float, v: float, t0: float) -> void:
+	var q := at_ + Vector3(-sin(way), 0, -cos(way)) * v * (t - t0)
+	q.y = m.world.ground_y(q.x, q.z) - 0.013 * s._retract        # (drawn in, its house sits down on the ground)
+	s.yaw = way
+	s.position = q
+	var n: Vector3 = m.world.ground_normal(q.x, q.z)
+	var b := Basis(Vector3.UP, way)
+	var axis := Vector3.UP.cross(n)
+	if axis.length() > 0.001:
+		b = Basis(axis.normalized(), Vector3.UP.angle_to(n)) * b
+	s.basis = b.scaled(Vector3.ONE * s.mm * Snail.VIS_K / 1000.0)
+
+func _heading(d: Vector3) -> float:
+	return atan2(-d.x, -d.z)
+
+## Where the close-ups are taken: the wet mud in the village's meadow. [middle, away from the lens, to its right]
+func _on_mud(where: String, yaw := "-68") -> Array:
+	var o := ground(_spot(where))
+	var way := _yaw(yaw)
+	var f := Vector3(-sin(way), 0, -cos(way))
+	p.spawn_at(ground(o - f * 30.0), way)
+	return [o, f, Vector3(cos(way), 0, -sin(way)), way]
+
+## Light for something small: a lamp from the front, the moon and somebody's window from behind.
+func _small_light(o: Vector3, f: Vector3, r: Vector3, front := 1.5, moon := 3.4, warm := 1.6, wide := 28.0) -> Array:
+	return [light(ground(o - f * 0.55 - r * 0.60, 0.42), ground(o, 0.03), front, Color(1.0, 0.86, 0.66), wide, 0.05, true),
+		light(ground(o + f * 0.75 + r * 0.45, 0.38), ground(o, 0.04), moon, Color(0.56, 0.70, 1.0), wide + 2.0, 0.05),
+		light(ground(o + f * 0.55 - r * 0.75, 0.30), ground(o, 0.04), warm, Color(1.0, 0.72, 0.42), wide + 2.0, 0.05)]
+
+## The one it is all about, so near that it fills the picture. Far behind it the lamps are coming.
+func _set_csiga() -> void:
+	long = 4.0
+	gear(1, 0)
+	hour(_num("hour", 0.36), 0.5)
+	clear_snails()
+	bare()
+	var q := _on_mud("-50.0,-23.0")
+	var o: Vector3 = q[0]
+	var f: Vector3 = q[1]
+	var r: Vector3 = q[2]
+	var way: float = q[3]
+	_list = [snail(o, 47.0, 0, way, 3.3), o, _heading(r * 0.86 - f * 0.50)]
+	friend("bajusz", o + f * 9.0 - r * 1.2, way + PI, "walk", -0.12, true, 0.0)
+	walk("bajusz", [o + f * 9.6 - r * 1.9, o + f * 3.0 - r * 0.95], 0.85, -2.0)
+	friend("sarga", o + f * 10.0 + r * 1.4, way + PI, "walk", -0.12, true, 0.0)
+	walk("sarga", [o + f * 10.8 + r * 2.2, o + f * 3.0 + r * 1.55], 0.85, -2.0)
+	path = [[0.0, ground(o - f * 0.50 + r * 0.05, 0.060), ground(o + r * 0.01, 0.046), 34.0], [2.0, ground(o - f * 0.44 + r * 0.03, 0.058), ground(o + r * 0.02, 0.046), 33.5], [4.0, ground(o - f * 0.38 + r * 0.01, 0.056), ground(o + r * 0.035, 0.046), 33.0]]
+	_macro(0.0, 0.54, 0.12)
+	_small_light(o, f, r)
+
+func _go_csiga(_dt: float) -> void:
+	_creep(_list[0], _list[1], _list[2], 0.026, 2.0)
+
+## Face to face with it; a lamp comes on, and it draws in its eyes.
+func _set_csigab() -> void:
+	long = 2.84
+	gear(1, 0)
+	hour(_num("hour", 0.36), 0.5)
+	clear_snails()
+	bare()
+	var q := _on_mud("-50.0,-23.0", "-40")
+	var o: Vector3 = q[0]
+	var f: Vector3 = q[1]
+	var r: Vector3 = q[2]
+	_list = [snail(o, 47.0, 0, 0.0, 3.3), o, _heading(r * 0.26 - f * 0.96), null]
+	path = [[0.0, ground(o - f * 0.45 + r * 0.03, 0.048), ground(o - f * 0.06 + r * 0.01, 0.054), 34.0], [1.5, ground(o - f * 0.42 + r * 0.03, 0.048), ground(o - f * 0.07 + r * 0.01, 0.054), 33.0], [3.0, ground(o - f * 0.39 + r * 0.02, 0.048), ground(o - f * 0.08 + r * 0.01, 0.052), 32.0]]
+	_macro(0.0, 0.56, 0.12)
+	_small_light(o, f, r, 0.55, 3.0, 1.0)
+	_list[3] = light(ground(o - f * 1.2 + r * 0.55, 1.1), ground(o, 0.05), 0.0, Color(1.0, 0.95, 0.84), 24.0, 0.05, true)
+
+func _go_csigab(_dt: float) -> void:
+	_creep(_list[0], _list[1], _list[2], 0.022 if t < 1.6 else 0.0, 1.0)
+	if t >= 1.6:
+		_creep(_list[0], (_list[1] as Vector3) + Vector3(-sin(_list[2]), 0, -cos(_list[2])) * 0.022 * 0.6, _list[2], 0.0, 0.0)
+	(_list[3] as SpotLight3D).light_energy = 3.6 * (ease_in(1.10, 1.22) - 0.5 * ease_in(1.22, 1.30) + 0.5 * ease_in(1.34, 1.42))      # (it flickers once)
+	if t > 1.55:
+		(_list[0] as Snail).scare(1.0)
+
+## What it sees next: one after the other they bend over it, the last one upside down.
+var _heads: Array = []
+
+func _set_fejek() -> void:
+	long = 3.4
+	gear(0, 0)
+	hour(_num("hour", 0.33), 0.45)
+	clear_snails()
+	bare()
+	var u := _on_mud("-50.0,-23.0")
+	var o: Vector3 = u[0]
+	var f: Vector3 = u[1]
+	var r: Vector3 = u[2]
+	path = [[0.0, ground(o, 0.09), ground(o + f * 0.62, 0.97), 74.0], [1.7, ground(o + f * 0.01, 0.10), ground(o + f * 0.60, 0.99), 71.0], [3.4, ground(o + f * 0.02, 0.11), ground(o + f * 0.57, 1.0), 68.0]]
+	cam.near = 0.02
+	# who, from where (its place seen from the lens), when, how far he bends, to the side
+	_heads = [["bajusz", f * 0.98, 0.0, 0.62, 0.0], ["sarga", f * 0.72 + r * 0.74, 0.5, 0.66, 0.10], ["piros", f * 0.72 - r * 0.74, 1.0, 0.66, -0.10], ["szemuveg", f * -0.44 + r * 0.06, 1.5, 1.22, 0.0]]
+	for q: Array in _heads:
+		var d := q[1] as Vector3
+		friend(q[0], o + d * 2.1, atan2(d.x, d.z), "idle", -0.75, true, 0.0)
+		pose(q[0])
+	mouth("bajusz", "vigyor")
+	mouth("sarga", "o")
+	light(ground(o - f * 0.15 - r * 0.25, 0.16), ground(o + f * 0.6, 0.95), 1.25, Color(1.0, 0.85, 0.64), 62.0)
+	light(ground(o + f * 2.4 + r * 1.6, 2.5), ground(o + f * 0.6, 0.95), 3.0, Color(0.55, 0.68, 1.0), 40.0)
+	light(ground(o + f * 2.0 - r * 2.0, 2.4), ground(o + f * 0.6, 0.95), 2.0, Color(0.55, 0.68, 1.0), 40.0)
+
+func _go_fejek(_dt: float) -> void:
+	for i in _heads.size():
+		var q: Array = _heads[i]
+		var d := q[1] as Vector3
+		var x := clampf((t - float(q[2]) + 0.10) / 0.30, 0.0, 1.0)
+		var k := 1.0 + 2.2 * pow(x - 1.0, 3.0) + 1.2 * pow(x - 1.0, 2.0)        # a little too far, and back
+		var o: Vector3 = path[0][1]
+		tracks[fid(q[0])].pts = [Vector3(o.x, 0, o.z) + d * lerpf(2.0, 1.0, k)]
+		(m.remotes[fid(q[0])] as RemotePlayer).visible = x > 0.0
+		var nod := 0.05 * sin((t + i * 0.7) * 2.6)
+		(pose(q[0])[0]).turn = {"spine": Vector3(float(q[3]) * k, 0, float(q[4]) * k), "head": Vector3(0.12 * k + nod, 0.06 * sin(t * 1.9 + i), 0.05 * sin(t * 1.3 + i * 2.0))}
+		look_at_(q[0], 0.0, _num("gaze", 0.5))
+
+## Home with a full load, at a run.
+func _set_futas() -> void:
+	long = 2.6
+	gear(3, 1, 1, 0, 1)
+	_repaired()
+	hour(_num("hour", 0.20), 0.12)
+	clear_snails()
+	bare()
+	var a := _spot("-17.0,-14.6")
+	var way := _yaw("-90")
+	var f := Vector3(-sin(way), 0, -cos(way))
+	var r := Vector3(cos(way), 0, -sin(way))
+	p.spawn_at(ground(a - f * 30.0), way)
+	var v := _num("v", 3.0)
+	var on := f * v
+	for q: Array in [["bajusz", 0.0, 0.55], ["piros", -0.95, -0.95], ["sarga", 1.45, -0.25], ["szemuveg", -3.1, 0.35]]:
+		var from: Vector3 = a + f * float(q[1]) + r * float(q[2])
+		friend(q[0], from - on * 2.0, way, "run", 0.0, true, 0.0 if q[0] == "bajusz" else 0.7)
+		walk(q[0], [from - on * 2.0, from + on * 6.0], v, -2.0, "run", "idle")
+	m._sync_cart()
+	if m.cart:
+		m.cart.stand(ground(a - on * 2.0 - f * 1.2 + r * 0.55), way)
+		m.cart_by = fid("bajusz")
+		m.cart.take(m.remotes[fid("bajusz")])
+		m.cart.set_load([[34, 0.95], [30, 0.90], [36, 1.05], [26, 0.80], [31, 0.92]])
+	var far_ := _num("far", 3.1)
+	var up := _num("h", 0.72)
+	path = []
+	for i in 4:
+		var u := i * 0.9
+		path.append([u, ground(a + on * u + f * (3.7 - 0.35 * i) + r * far_, 0.0) + Vector3(0, up, 0), ground(a + on * u - f * 0.55 - r * 0.1, 0.70), _num("fov", 42.0)])
+	talkers = {fid("piros"): [0.0, 2.6], fid("sarga"): [0.6, 2.2]}
+
+func _go_sun(_dt: float) -> void:
+	if m.hog and is_instance_valid(_list[0]):
+		var b: Basis = m.hog.global_basis.orthonormalized()
+		var q: Vector3 = m.hog.global_position - b.z * _num("nose", 0.27)
+		if m.hog.state == Hedgehog.S.EAT:
+			_creep(_list[0], Vector3(q.x, 0, q.z), _yaw("-68") + 1.9, 0.0, 0.0)
+			(_list[0] as Snail).scare(1.0)
+
+## The rare ones, one after the other.
+func _set_ritka() -> void:
+	long = 2.7
+	gear(1, 0)
+	hour(_num("hour", 0.36), 0.3)
+	clear_snails()
+	bare()
+	var u := _on_mud("-50.0,-23.0", "-40")
+	var o: Vector3 = u[0]
+	var f: Vector3 = u[1]
+	var r: Vector3 = u[2]
+	_list = []
+	path = []
+	var i := 0
+	for q: Array in [[Snail.Species.LEFTY, 47.0, 0.80, -1.0], [Snail.Species.ALBINO, 47.0, 0.62, 1.0], [Snail.Species.GLASS, 46.0, 0.85, 1.0]]:
+		var c := ground(o + r * 0.62 * (i - 1) + f * 0.10 * (i % 2))
+		var side := float(q[3])
+		var d := (r * float(q[2]) * side - f * 0.6).normalized()
+		_list.append([snail(c, float(q[1]), int(q[0]), 0.0, 2.0 + i * 1.7), c, _heading(d), _small_light(c, f, r, 1.3, 3.6, 2.0, 22.0)])
+		var g := r * 0.05 * side
+		path.append([0.9 * i + (0.0001 if i else 0.0), ground(c - f * 0.43 - g, 0.054), ground(c + d * 0.03, 0.045), 33.0])
+		path.append([0.9 * (i + 1), ground(c - f * 0.38 + g, 0.052), ground(c + d * 0.03, 0.045), 32.0])
+		i += 1
+	_macro(0.0, 0.53, 0.12)
+
+func _go_ritka(_dt: float) -> void:
+	for i in 3:
+		var q: Array = _list[i]
+		_creep(q[0], q[1], q[2], 0.022, 0.9 * i + 0.4)
+		for l: SpotLight3D in q[3]:
+			l.visible = i == clampi(int(t / 0.9), 0, 2)
+
+## Somewhere in the dark, the golden one: a lamp's beam passes over it.
+func _set_arany() -> void:
+	long = 2.05
+	gear(1, 0)
+	hour(_num("hour", 0.40), 0.2)
+	clear_snails()
+	bare()
+	var u := _on_mud("-50.0,-23.0", "-100")
+	var o: Vector3 = u[0]
+	var f: Vector3 = u[1]
+	var r: Vector3 = u[2]
+	_list = [snail(o, 49.0, Snail.Species.GOLDEN, 0.0, 5.1), o, _heading(r * 0.84 - f * 0.54), null, o, f, r]
+	path = [[0.0, ground(o - f * 0.50 + r * 0.05, 0.058), ground(o + r * 0.02, 0.047), 34.0], [1.5, ground(o - f * 0.43 + r * 0.03, 0.056), ground(o + r * 0.02, 0.047), 33.0], [3.0, ground(o - f * 0.36, 0.054), ground(o + r * 0.02, 0.047), 32.0]]
+	_macro(0.0, 0.56, 0.12)
+	light(ground(o + f * 0.75 + r * 0.45, 0.38), ground(o, 0.04), 2.4, Color(0.56, 0.70, 1.0), 30.0, 0.05)
+	light(ground(o + f * 0.55 - r * 0.75, 0.30), ground(o, 0.04), 1.8, Color(1.0, 0.70, 0.36), 30.0, 0.05)
+	_list[3] = light(ground(o - f * 0.75 - r * 0.7, 0.55), ground(o, 0.05), 2.6, Color(1.0, 0.90, 0.70), 17.0, 0.05, true)
+
+func _go_arany(_dt: float) -> void:
+	_creep(_list[0], _list[1], _list[2], 0.022, 1.5)
+	var l: SpotLight3D = _list[3]
+	var o: Vector3 = _list[4]
+	l.look_at(ground(o - (_list[6] as Vector3) * lerpf(0.95, 0.0, ease_in(0.05, 1.0)), 0.05), Vector3.UP)
+
+## The hedgehog at supper, face to face.
+func _set_sun() -> void:
+	long = 2.4
+	gear(1, 1)
+	hour(_num("hour", 0.36), 0.25)
+	clear_snails()
+	bare()
+	var o := ground(_spot("-50.6,-22.4"))
+	var way := _yaw("-68")
+	var f := Vector3(-sin(way), 0, -cos(way))
+	var r := Vector3(cos(way), 0, -sin(way))
+	p.spawn_at(ground(o - f * 40.0), way)
+	_list = [snail(o, 40.0, 0, way + 1.9, 2.2)]
+	_list[0].speed = 0.001
+	m._make_hog(o + f * 0.95 + r * 0.30)
+	m.hog._snail_id = (_list[0] as Snail).id
+	m.hog._set_state(Hedgehog.S.SEEK, 20.0)
+	path = [[0.0, ground(o - f * 0.56 - r * 0.20, _num("h", 0.115)), ground(o + f * 0.10, 0.085), 40.0], [2.4, ground(o - f * 0.48 - r * 0.16, _num("h", 0.115) * 0.95), ground(o + f * 0.10, 0.085), 38.0]]
+	_macro(0.0, 0.95, 0.10)
+	light(ground(o - f * 0.9 - r * 0.8, 0.75), ground(o + f * 0.12, 0.08), 1.7, Color(1.0, 0.86, 0.66), 28.0, 0.06, true)
+	light(ground(o + f * 1.5 + r * 0.8, 0.9), ground(o + f * 0.15, 0.10), 3.6, Color(0.56, 0.70, 1.0), 30.0)
+	light(ground(o + f * 1.2 - r * 1.2, 0.7), ground(o + f * 0.15, 0.10), 1.8, Color(1.0, 0.74, 0.44), 30.0)
+
+## The kit, one thing at a time. The bucket drops into the picture and its handle clatters after it.
+func _set_vodor() -> void:
+	long = 1.30
+	gear(1, 0)
+	hour(_num("hour", 0.30), 0.3)
+	clear_snails()
+	bare()
+	var u := _on_mud("-50.0,-23.0")
+	var o: Vector3 = u[0]
+	var f: Vector3 = u[1]
+	var r: Vector3 = u[2]
+	var b := Gear.container_model(1, true)
+	add_child(b)
+	lights.append(b)                                             # (goes when the lamps go)
+	Gear.set_fill(b, 0.72, 40)
+	b.rotation.y = _num("turn", 0.35) + atan2(f.x, f.z)
+	_list = [b, ground(o), false]
+	b.position = _list[1] + Vector3(0, 1.2, 0)
+	path = [[0.0, ground(o - f * 0.98 + r * 0.10, 0.27), ground(o, 0.165), 36.0], [1.5, ground(o - f * 0.86 + r * 0.05, 0.25), ground(o, 0.165), 35.0]]
+	_macro(0.0, 1.5, 0.10)
+	light(ground(o - f * 0.9 - r * 0.8, 0.9), ground(o, 0.15), 2.0, Color(1.0, 0.88, 0.70), 32.0, 0.06, true)
+	light(ground(o + f * 1.3 + r * 0.9, 1.0), ground(o, 0.15), 4.2, Color(0.56, 0.70, 1.0), 30.0)
+	light(ground(o + f * 1.1 - r * 1.2, 0.7), ground(o, 0.15), 2.4, Color(1.0, 0.74, 0.44), 30.0)
+
+func _go_vodor(_dt: float) -> void:
+	const HIT := 0.17
+	var b: Node3D = _list[0]
+	var o: Vector3 = _list[1]
+	var s := t - HIT
+	if s < 0.0:
+		b.position = o + Vector3(0, 0.5 * 9.8 * 3.0 * s * s + 2.4 * -s, 0)
+		b.scale = Vector3(0.96, 1.06, 0.96)
+		return
+	at(HIT, "clank", func() -> void:
+		Game.play_at("clink", o, m, 6.0, 0.62)
+		Game.play_at("step_mud2", o, m, 6.0, 0.7))
+	var hop := 0.040 * sin(PI * s / 0.16) if s < 0.16 else 0.010 * sin(PI * (s - 0.16) / 0.09) if s < 0.25 else 0.0
+	var sq := exp(-s * 13.0) * cos(s * 46.0)
+	b.position = o + Vector3(0, hop - 0.006, 0)
+	b.scale = Vector3(1.0 + 0.055 * sq, 1.0 - 0.10 * sq, 1.0 + 0.055 * sq)
+	b.rotation.z = 0.07 * sin(s * 26.0) * exp(-s * 8.0)
+	# the handle: up, over, and on the rim with a bounce
+	var h := clampf((s - 0.10) / 0.24, 0.0, 1.0)
+	var back := 0.16 * sin(PI * clampf((s - 0.34) / 0.14, 0.0, 1.0))
+	if b.has_meta("handle"):
+		(b.get_meta("handle") as Node3D).rotation.x = 1.62 * h * h - back
+	at(HIT + 0.34, "ring", func() -> void: Game.play_at("clink", o, m, 0.0, 1.25))
+
+## The headlamp: a click in the dark, and there is a face under it.
+func _set_lampa() -> void:
+	long = 1.38
+	gear(1, 0)
+	hour(_num("hour", 0.33), 0.3)
+	clear_snails()
+	bare()
+	var u := _on_mud("-50.0,-23.0")
+	var o: Vector3 = u[0]
+	var f: Vector3 = u[1]
+	var r: Vector3 = u[2]
+	var way: float = u[3]
+	friend("piros", o, way + PI + 0.10, "idle", -0.10, false, 0.0)
+	mouth("piros", "vigyor")
+	pose("piros")
+	var h := _num("h", 1.02)
+	path = [[0.0, ground(o - f * _num("far", 0.95) + r * 0.06, h), ground(o, h), 40.0], [1.5, ground(o - f * (_num("far", 0.95) - 0.12) + r * 0.03, h), ground(o, h), 39.0]]
+	_macro(0.0, 1.6, 0.10)
+	light(ground(o + f * 1.6 + r * 1.2, 1.9), ground(o, 0.95), 3.6, Color(0.55, 0.68, 1.0), 38.0)
+	light(ground(o + f * 1.5 - r * 1.4, 1.7), ground(o, 0.95), 2.6, Color(0.55, 0.68, 1.0), 38.0)
+	_list = [light(ground(o - f * 0.75 - r * 0.45, 1.25), ground(o, 0.98), 0.0, Color(1.0, 0.86, 0.66), 48.0)]
+
+func _go_lampa(_dt: float) -> void:
+	const ON := 0.40
+	var id := fid("piros")
+	var on := t >= ON and not (t > ON + 0.07 and t < ON + 0.13)
+	if tracks[id]["lamp"] != on:
+		tracks[id]["lamp"] = on
+		Game.play_at("switch", (m.remotes[id] as RemotePlayer).global_position + Vector3(0, 1, 0), m, 8.0, 0.95)
+	(_list[0] as SpotLight3D).light_energy = 1.35 if on else 0.0
+	(pose("piros")[0]).turn = {"spine": Vector3(0.10 + 0.05 * ease_in(0.1, 0.5), 0, 0), "head": Vector3(-0.04 - 0.10 * ease_in(ON, ON + 0.2), 0.05 * sin(t * 3.0), 0.10 * ease_in(ON + 0.1, ON + 0.35))}
+	look_at_("piros", 0.0, 0.0)
 
 # --- stills for the store page: the game with its display, one picture of each -----------------------
 

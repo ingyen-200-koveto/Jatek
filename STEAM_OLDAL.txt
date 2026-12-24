@@ -146,9 +146,15 @@ Indie, Singleplayer, Story Rich
      "The game was made with the help of an AI assistant. It wrote the code
      and the scripts that build the models, textures and sounds, composed the
      music note by note, and wrote the texts and translations, all directed
-     and tested by the developer. No image, music or voice generators were
-     used. Nothing is generated while the game is running."
+     and tested by the developer. No image or music generators were used.
+     The narrator of the trailer is a synthetic voice (text to speech).
+     Nothing is generated while the game is running."
    (Élőben generált tartalom: NINCS.)
+ * Az előzetes hangja: a mesélő gépi hang (Supertonic 3, OpenRAIL-M licenc).
+   A licence kéri, hogy ez ki legyen írva: ott van kicsiben a záróképen, ne
+   vágd le. Ha saját hangra cseréled, a felirat és a fenti mondat is mehet.
+   A zene: Bryan Teoh – Hold on a Sec (FreePD, közkincs / CC0), eladásra
+   szánt játékhoz is szabadon használható.
  * Steam App ID kell a Steam-meghívókhoz és a Steam-hanghoz (scripts/net.gd,
    STEAM_APP_ID), és a GodotSteam bővítmény az addons/ mappába.
  * Korhatár-kérdőív a Steamworksben: vér, erőszak nincs. Hangchat VAN: jelöld
