@@ -162,7 +162,7 @@
 "goal_reward": "Nagroda: %s",
 "goal_title": "NOCNE ZADANIE",
 "grass": "Gęstość trawy",
-"hint_cart": "Wózek czeka przy domu: naciśnij [{cart}], żeby ciągnąć go za sobą. Gdy twoje wiadro się zapełni, samo zamieni się na puste, dopóki jakieś zostało.",
+"hint_cart": "Wózek czeka w pobliżu: naciśnij [{cart}], żeby ciągnąć go za sobą. Gdy twoje wiadro się zapełni, samo zamieni się na puste, dopóki jakieś zostało.",
 "hint_crouch": "[{crouch}] Ostrożne kroki: na nic nie nadepniesz.",
 "hint_deer": "Nie masz wiadra – zabrała je sarna! Gdy je upuści, ekran pokaże gdzie.",
 "hint_full": "Wiadro pełne! Zanieś je do furgonetki skupującego.",

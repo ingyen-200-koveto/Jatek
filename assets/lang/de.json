@@ -162,7 +162,7 @@
 "goal_reward": "Belohnung: %s",
 "goal_title": "NACHTAUFTRAG",
 "grass": "Grasdichte",
-"hint_cart": "Der Handwagen wartet beim Haus: Mit [{cart}] ziehst du ihn hinter dir her. Ist dein Eimer voll, wird er von selbst gegen einen leeren getauscht, solange einer da ist.",
+"hint_cart": "Der Handwagen wartet in der Nähe: Mit [{cart}] ziehst du ihn hinter dir her. Ist dein Eimer voll, wird er von selbst gegen einen leeren getauscht, solange einer da ist.",
 "hint_crouch": "[{crouch}] Vorsichtig gehen: Du trittst auf nichts.",
 "hint_deer": "Kein Eimer – das Reh hat ihn! Sobald es ihn fallen lässt, zeigt der Bildschirm, wo.",
 "hint_full": "Eimer voll! Bring ihn zum Lieferwagen des Händlers.",

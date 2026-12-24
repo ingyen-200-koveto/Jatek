@@ -162,7 +162,7 @@
 "goal_reward": "Recompensa: %s",
 "goal_title": "ENCARGO NOCTURNO",
 "grass": "Densidad de hierba",
-"hint_cart": "El carrito espera junto a la casa: pulsa [{cart}] para llevarlo detrás. Cuando tu cubo se llena, se cambia solo por uno vacío mientras quede alguno.",
+"hint_cart": "El carrito espera cerca: pulsa [{cart}] para llevarlo detrás. Cuando tu cubo se llena, se cambia solo por uno vacío mientras quede alguno.",
 "hint_crouch": "[{crouch}] Pasos con cuidado: no pisarás nada.",
 "hint_deer": "Sin cubo: ¡se lo ha llevado el corzo! Cuando lo suelte, verás en pantalla dónde está.",
 "hint_full": "¡Cubo lleno! Llévalo a la furgoneta del comprador.",

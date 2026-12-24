@@ -668,7 +668,7 @@ const TXT := {
 	"sign_spare": ["KÖLCSÖNVÖDÖR\nszarvas esetére", "LOAN BUCKETS\nin case of deer"],
 	"your_bucket": ["Vödröd", "Your bucket"],
 	"prompt_rake": ["[{interact}] Gereblyézés", "[{interact}] Rake them in"],
-	"hint_cart": ["A kiskocsi itt vár a ház mellett: [{cart}] és húzod magad után. Ha megtelik a vödröd, magától kicserélődik egy üresre, amíg van rajta.", "The handcart is waiting by the house: press [{cart}] to pull it behind you. When your bucket is full it swaps for an empty one by itself, as long as there is one."],
+	"hint_cart": ["A kiskocsi itt vár a közelben: [{cart}], és húzod magad után. Ha megtelik a vödröd, magától kicserélődik egy üresre, amíg van rajta.", "The handcart is waiting nearby: press [{cart}] to pull it behind you. When your bucket is full it swaps for an empty one by itself, as long as there is one."],
 	"up_lamp": ["Erősebb fejlámpa", "Brighter headlamp"],
 	"up_lamp_d": ["Szélesebb és messzebb világít", "Wider and longer beam"],
 	"up_boots": ["Gumicsizma", "Rubber boots"],

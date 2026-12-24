@@ -162,7 +162,7 @@
 "goal_reward": "Récompense : %s",
 "goal_title": "MISSION DE NUIT",
 "grass": "Densité de l'herbe",
-"hint_cart": "La charrette attend près de la maison : [{cart}] pour la tirer derrière toi. Quand ton seau est plein, il est échangé tout seul contre un vide tant qu'il en reste.",
+"hint_cart": "La charrette attend tout près : [{cart}] pour la tirer derrière toi. Quand ton seau est plein, il est échangé tout seul contre un vide tant qu'il en reste.",
 "hint_crouch": "[{crouch}] Pas prudents : tu ne marcheras sur rien.",
 "hint_deer": "Plus de seau – le chevreuil l'a pris ! Dès qu'il le lâche, l'écran t'indique où.",
 "hint_full": "Seau plein ! Apporte-le à la camionnette de l'acheteur.",

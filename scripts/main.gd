@@ -112,6 +112,8 @@ func _ready() -> void:
 		if _args.has(k):
 			Game.no_save = true
 			Game.reset_game()
+	if _args.has("nan"):
+		NanGuard.tally_on = true
 	if _args.has("no_guard"):
 		Game.nan_guard_off = true
 	if _args.has("lang"):
@@ -3533,6 +3535,8 @@ func _test_hooks() -> void:
 	if _args.has("blind"):
 		# test: no 3D is drawn until that frame, so a picture of a later moment comes quickly
 		get_tree().root.disable_3d = _frames < int(_args.blind)
+	if _args.has("nan") and not _args.has("tour") and _frames % 100 == 99:
+		print("[nan] frame %d: %d pixels repaired since the last line" % [_frames, _nan_new()])
 	if _args.has("perf"):
 		_perf.append(Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0)
 	if _args.has("perf") and _perf.size() == 120:
@@ -3596,8 +3600,17 @@ func _goto_step() -> void:
 			Game.quit()
 
 ## Test: visit several poses (--tour=x,z,yaw,pitch;x,z,yaw,pitch;...) and save a shot of each.
-## With --nan, an overlay paints every NaN or infinite pixel magenta and the shots are counted.
-var _nan_quad: MeshInstance3D
+## With --nan, the pixels NanGuard had to repair are counted: how many at each pose, all its frames together.
+var _nan_probed := false
+var _nan_was := 0
+func _nan_new() -> int:
+	var now := NanGuard.live.tally() if NanGuard.live else PackedInt32Array()
+	if now.is_empty():
+		return -1                                # nothing was counted
+	var fresh := now[0] + now[1] - _nan_was
+	_nan_was = now[0] + now[1]
+	return fresh
+
 func _tour_step() -> void:
 	if player == null or not player.camera.current:
 		return
@@ -3607,51 +3620,20 @@ func _tour_step() -> void:
 	var f := _frames - start
 	if f < 0:
 		return
-	if _args.has("nan") and _nan_quad == null:
-		_nan_quad = MeshInstance3D.new()
-		var q := QuadMesh.new()
-		q.size = Vector2(2, 2)
-		var sm := ShaderMaterial.new()
-		var sh := Shader.new()
-		sh.code = """shader_type spatial;
-render_mode unshaded, depth_test_disabled, cull_disabled, shadows_disabled;
-uniform sampler2D scr : hint_screen_texture, filter_nearest;
-void vertex() { POSITION = vec4(VERTEX.xy, 0.5, 1.0); }
-void fragment() {
-	vec2 px = 1.0 / VIEWPORT_SIZE;
-	float bad = 0.0;
-	for (int y = -3; y <= 3; y++) {
-		for (int x = -3; x <= 3; x++) {
-			vec3 c = textureLod(scr, SCREEN_UV + vec2(float(x), float(y)) * px, 0.0).rgb;
-			// exponent bits all ones = NaN or infinity (isnan() can be optimised away)
-			uvec3 e = floatBitsToUint(c) & uvec3(0x7f800000u);
-			if (e.x == 0x7f800000u || e.y == 0x7f800000u || e.z == 0x7f800000u || max(c.r, max(c.g, c.b)) > 60000.0) { bad = 1.0; }
-		}
-	}
-	ALBEDO = vec3(1.0, 0.0, 1.0);
-	ALPHA = bad;
-}"""
-		sm.shader = sh
-		q.material = sm
-		_nan_quad.mesh = q
-		_nan_quad.extra_cull_margin = 16384.0
-		_nan_quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		player.camera.add_child(_nan_quad)
-		_nan_quad.position = Vector3(0, 0, -0.5)
-		if _args.has("nan_probe"):
-			# positive control: a little box whose colour is 0/0, low in the corner of the view
-			var probe := MeshInstance3D.new()
-			var bm := BoxMesh.new()
-			var ps_k := 0.05 if String(_args.nan_probe) == "1" else float(_args.nan_probe)
-			bm.size = Vector3.ONE * ps_k
-			var pm := ShaderMaterial.new()
-			var ps := Shader.new()
-			ps.code = "shader_type spatial;\nuniform float z = 0.0;\nvoid fragment() { ALBEDO = vec3(z / z); }"
-			pm.shader = ps
-			bm.material = pm
-			probe.mesh = bm
-			player.camera.add_child(probe)
-			probe.position = Vector3(0.18, 0.1, -0.6)
+	if _args.has("nan_probe") and not _nan_probed:
+		# positive control: a little box whose colour is 0/0, high on the right of the view
+		_nan_probed = true
+		var probe := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3.ONE * (0.05 if String(_args.nan_probe) == "1" else float(_args.nan_probe))
+		var pm := ShaderMaterial.new()
+		var ps := Shader.new()
+		ps.code = "shader_type spatial;\nuniform float z = 0.0;\nvoid fragment() { ALBEDO = vec3(z / z); }"
+		pm.shader = ps
+		bm.material = pm
+		probe.mesh = bm
+		player.camera.add_child(probe)
+		probe.position = Vector3(0.18, 0.1, -0.6)
 	var i := f / every
 	if i >= poses.size():
 		Game.quit()
@@ -3669,14 +3651,7 @@ void fragment() {
 		var base := String(_args.get("shot", "user://tour.png")).get_basename()
 		var path := "%s_%d.png" % [base, i]
 		img.save_png(path)
-		var bad := 0
-		if _args.has("nan"):
-			for y in range(0, img.get_height(), 3):
-				for x in range(0, img.get_width(), 3):
-					var c := img.get_pixel(x, y)
-					if c.r > 0.45 and c.b > 0.45 and c.g < 0.5 * minf(c.r, c.b):
-						bad += 1
-		print("[tour] %d %s  bad %d  at %s" % [i, path, bad, poses[i]])
+		print("[tour] %d %s  bad %d  at %s" % [i, path, _nan_new(), poses[i]])
 
 ## Test render: six pickers on the meadow, one with each container (and the tools), seen from aside or behind.
 func _gear_show(view: String) -> void:
