@@ -2067,7 +2067,28 @@ func quit() -> void:
 		scene.queue_free()
 	for i in 3:                              # (the sound thread lets go of what it played a moment later)
 		await get_tree().process_frame
+	await _settle()
 	get_tree().quit()
+
+## What still runs in the background is let through before the program ends: the router being asked about our
+## port, and the engine's own jobs (shaders being prepared). If any of those were still waiting, the engine
+## would get stuck at its very end and the window would never close. A job of our own goes to the back of the
+## queue; once that is done, so is everything before it.
+const SETTLE := 6.0
+func _settle() -> void:
+	var t0 := Time.get_ticks_msec()
+	var last := WorkerThreadPool.add_task(func() -> void: pass, false, "leaving")
+	var away := false
+	while Net.asking_router() or not WorkerThreadPool.is_task_completed(last):
+		var t := (Time.get_ticks_msec() - t0) / 1000.0
+		if t > SETTLE:                       # everything is saved by now: end it, whatever still hangs there
+			OS.kill(OS.get_process_id())
+			return
+		if t > 0.3 and not away:             # nobody should have to look at an empty window
+			away = true
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MINIMIZED)
+		await get_tree().process_frame
+	WorkerThreadPool.wait_for_task_completion(last)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:

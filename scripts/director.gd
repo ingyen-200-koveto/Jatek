@@ -43,7 +43,7 @@ func _process(dt: float) -> void:
 			print("[director] t=%.2f hog state %d -> %d" % [t, was, m.hog.state])
 	if t >= length and not m._args.has("still"):
 		print("[director] done ", shot, " frames=", _frame)
-		get_tree().quit()
+		Game.quit()
 
 func _start() -> void:
 	started = true

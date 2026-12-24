@@ -128,7 +128,7 @@ func tick() -> void:
 			finished.emit()
 			queue_free()
 			if not _shots.is_empty() or _shot_to != "" and OS.get_cmdline_user_args().has("--splash"):
-				get_tree().quit()
+				Game.quit()
 	if not _shots.is_empty() and t * 1000.0 >= float(_shots[0]):
 		var ms: int = _shots.pop_front()
 		var img := get_viewport().get_texture().get_image()

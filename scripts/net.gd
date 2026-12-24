@@ -187,6 +187,10 @@ func _open_port() -> void:
 	_upnp_thread = Thread.new()
 	_upnp_thread.start(_upnp_work.bind(u))
 
+## The router has not answered yet (the game waits for that before it ends).
+func asking_router() -> bool:
+	return _upnp_thread != null
+
 func _upnp_work(u: UPNP) -> void:
 	var ip := ""
 	if u.discover(2500, 2) == UPNP.UPNP_RESULT_SUCCESS and u.get_gateway() and u.get_gateway().is_valid_gateway():

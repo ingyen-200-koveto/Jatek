@@ -63,7 +63,10 @@ def locsolo():
         for r0, r1 in ((c, m), (m, b)):
             for i in range(16):
                 q = (r0[i], r1[i], r1[i + 1], r0[i + 1])
-                g.face(q if f > 0 else q[::-1], [(0, 0), (0, 0.05), (0.02, 0.05), (0.02, 0)])
+                q = q if f > 0 else q[::-1]
+                g.face(q, [(g.v[k][2], g.v[k][0]) for k in q])
+    # its edge is rolled over a wire
+    tube(g, [(0.0, 0.173 - 0.008 * abs(z_) / 0.09, z_ * 0.96) for z_ in np.linspace(-0.0915, 0.0915, 17)], 0.0030, 7, lambda i, j, p: coat(j, 0, p))
     P = spline([(0.086, 0.034, 0), (0.150, 0.066, 0), (0.222, 0.146, 0), (0.286, 0.232, 0)], 18)
     tube(g, P, np.linspace(0.022, 0.0105, 18), 14, lambda i, j, p: coat(j, 0, p))
     tip, d = np.array([0.286, 0.232, 0]), unit((0.075, 0.10, 0))
