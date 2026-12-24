@@ -1,132 +1,296 @@
-"""Cuts the trailer from the movie-maker renders of each shot (see scripts/director.gd):
-captions in the game's lettering, fades between shots, the menu song under the game's own sound,
-and an end card with the logo. Makes a Hungarian and an English version.
-python3 tools/store/trailer.py <renders dir> <key art png> <out dir>
-Each shot's renders live in <renders dir>/<shot>/f########.png with f.wav, and <shot>.log holds
-the director's "start <shot> at frame N" line."""
-import os, re, subprocess, sys
-from PIL import Image, ImageDraw, ImageEnhance, ImageFilter
-sys.path.insert(0, os.path.dirname(__file__))
-from logo import logo, font, INK
+#!/usr/bin/env python3
+"""Cuts the trailer: the game's own shots (film.gd), its display in Hungarian or English laid over them, captions,
+the csárdás (zene.py) and the sounds of the game under it. Every cut falls on a beat.
 
-FPS = 30
-W, H = 1920, 1080
-MUSIC = "assets/music/menu.ogg"
-SHOTS = [  # name, seconds used, caption hu, caption en
-    ("dusk", 6.0, "Esik az eső. Előjönnek a csigák.", "It's raining. The snails are out."),
-    ("lamps", 5.5, "Fejlámpa, vödör, vizes rét.", "Headlamp, bucket, wet meadow."),
-    ("fp", 7.6, "Mind mehet a vödörbe. Csak rá ne lépj!", "They all go in the bucket. Just don't step on one!"),
-    ("hog", 8.6, "A süni is éhes.", "The hedgehog is hungry too."),
-    ("team", 4.8, "Legfeljebb 4 fős co-op, közelségi hangchattel.", "Up to 4-player co-op with proximity voice chat."),
-    ("gear", 4.8, "Nagyobb vödör, jobb szerszám…", "Bigger buckets, better tools…"),
-    ("cart", 5.2, "…több csiga, több pénz.", "…more snails, more money."),
+    python3 tools/store/trailer.py FILM_DIR ZENE.wav OUT.mp4 hu|en [--from=S --to=S] [--quick]
+
+FILM_DIR/NAME/kep.mkv    the picture without the display        (nyers.sh makes these from the PNG frames)
+FILM_DIR/NAME/hud_hu_0.mkv, _1.mkv    the display alone, on black and on white
+FILM_DIR/NAME/hang.wav   what could be heard
+All of them begin at the shot's first frame.
+"""
+import math
+import os
+import subprocess
+import sys
+import wave
+
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+FPS, W, H = 30, 1920, 1080
+RATE = 48000
+CREAM, HONEY, INK = (255, 243, 219), (255, 190, 74), (43, 24, 12)
+
+# name, frames, has the display on it, sound level, [hu, en], caption from-till (s in the shot; a word between * is honey yellow)
+SHOTS = [
+    ("szem", 126, 0, 1.0, ("Magyarországon ezt *tényleg* csinálják.", "In Hungary, people *really* do this."), (0.35, 4.2)),
+    ("szedes", 180, 1, 0.9, ("Esős éjszaka. Fejlámpa. *Vödör.*", "Rainy night. Headlamp. *Bucket.*"), (0.25, 3.7)),
+    ("kapu", 120, 0, 0.8, ("*1–4 játékos*, közelségi hangchattel", "*1–4 players*, proximity voice chat"), (0.2, 4.0)),
+    ("csuszas", 60, 0, 1.2, None, None),
+    ("eladas", 120, 1, 1.0, ("Add el *Dezsőnek*…", "Sell them to *Dezső*…"), (0.2, 3.9)),
+    ("feszer", 100, 1, 1.0, ("…és vegyél *jobb szerszámot!*", "…and buy *better gear!*"), (0.1, 3.3)),
+    ("gereblye", 100, 1, 1.0, None, None),
+    ("szarvas", 100, 0, 1.0, ("Vigyázz a *vödrödre!*", "Watch your *bucket!*"), (0.2, 3.3)),
+    ("hajsza", 100, 1, 1.1, None, None),
+    ("suni", 50, 0, 1.2, None, None),
+    ("kilato", 50, 0, 0.6, ("Rét,", "Meadow,"), (0.0, 1.7)),
+    ("erdo", 50, 0, 0.6, ("Rét, erdő,", "Meadow, forest,"), (0.0, 1.7)),
+    ("nadas", 50, 0, 0.6, ("Rét, erdő, nádas,", "Meadow, forest, marsh,"), (0.0, 1.7)),
+    ("pince", 50, 0, 0.6, ("Rét, erdő, nádas, *borospince*", "Meadow, forest, marsh, *wine cellar*"), (0.0, 1.7)),
+    ("gyujtemeny", 50, 0, 0.8, ("*Ritka csigák*", "*Rare snails*"), (0.0, 1.7)),
+    ("falu", 150, 0, 0.8, ("Hozd vissza a falut *az életbe!*", "Bring the village *back to life!*"), (0.3, 4.9)),
+    ("dobogo", 50, 0, 0.8, None, None),
+    ("raketa", 100, 0, 1.0, ("…és találd meg az *Aranycsigát!*", "…and find the *Golden Snail!*"), (0.1, 3.3)),
+    ("vege", 150, 0, 0.6, ("Kívánságlistára a *Steamen!*", "Wishlist now on *Steam!*"), (1.25, 9.0)),
 ]
-END = {"hu": ("Csigaszedő", "Kívánságlistára a Steamen!"), "en": ("Snail Pickers", "Wishlist it on Steam!")}
-END_SECS = 4.5
-FADE = 0.35
 
 
-def run(cmd):
-    r = subprocess.run(cmd, capture_output=True, text=True)
-    if r.returncode != 0:
-        print(" ".join(cmd))
-        print(r.stderr[-2000:])
-        raise SystemExit(1)
+def opt(name, default=None):
+    for a in sys.argv:
+        if a.startswith("--" + name + "="):
+            return a.split("=", 1)[1]
+    return default
 
 
-def caption(text, path, size=58):
-    im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    f = font(size, 640)
-    d = ImageDraw.Draw(im)
-    x, y = 110, H - 170
-    sh = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    ImageDraw.Draw(sh).text((x, y + 5), text, font=f, fill=(0, 0, 0, 170), stroke_width=7, stroke_fill=(0, 0, 0, 170))
-    im = Image.alpha_composite(im, sh.filter(ImageFilter.GaussianBlur(6)))
-    d = ImageDraw.Draw(im)
-    d.text((x, y), text, font=f, fill=(255, 241, 214), stroke_width=6, stroke_fill=INK)
-    im.save(path)
+def font(size, weight=700):
+    f = ImageFont.truetype(os.path.join(ROOT, "assets", "fonts", "Fredoka.ttf"), size)
+    f.set_variation_by_axes([weight, 100] if len(f.get_variation_axes()) > 1 else [weight])
+    return f
 
 
-def end_card(key_art, lang, path):
-    bg = Image.open(key_art).convert("RGB").resize((W, H), Image.LANCZOS)
-    bg = ImageEnhance.Brightness(bg.filter(ImageFilter.GaussianBlur(10))).enhance(0.45)
-    im = bg.convert("RGBA")
-    lg = logo(END[lang][0], 900)
-    lw = 1100
-    lg = lg.resize((lw, int(lg.height * lw / lg.width)), Image.LANCZOS)
-    im.alpha_composite(lg, ((W - lw) // 2, int(H * 0.47 - lg.height / 2)))
-    f = font(64, 600)
-    d = ImageDraw.Draw(im)
-    t = END[lang][1]
-    tw = d.textlength(t, font=f)
-    d.text(((W - tw) / 2, H * 0.47 + lg.height / 2 + 40), t, font=f, fill=(246, 196, 104), stroke_width=5, stroke_fill=INK)
-    im.convert("RGB").save(path)
+def caption(text, size=92):
+    """The words cut out of one sheet: cream letters, a thick ink edge, each a little off the line. Premultiplied."""
+    ss = 2
+    f = font(size * ss)
+    words = []
+    gold = False
+    for w in text.split(" "):
+        if w.startswith("*"):
+            gold = True
+            w = w[1:]
+        end = "*" in w
+        words.append((w.replace("*", ""), gold))
+        if end:
+            gold = False
+    gap = f.getlength(" ") * 1.02
+    total = sum(f.getlength(w) for w, _ in words) + gap * (len(words) - 1)
+    pad = 60 * ss
+    im = Image.new("RGBA", (int(total) + pad * 2, int(size * ss * 1.5) + pad), (0, 0, 0, 0))
+    edge = Image.new("L", im.size, 0)
+    fill = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    x = float(pad)
+    i = 0
+    for w, g in words:
+        for ch in w:
+            dy = math.sin(i * 1.9 + 0.6) * 2.6 * ss                 # a hand set these, not a ruler
+            a = math.sin(i * 2.7) * 1.6
+            lw = f.getlength(ch)
+            box = Image.new("L", (int(lw) + 80 * ss, int(size * ss * 1.7)), 0)
+            ImageDraw.Draw(box).text((40 * ss, 10 * ss), ch, font=f, fill=255)
+            fat = Image.new("L", box.size, 0)
+            ImageDraw.Draw(fat).text((40 * ss, 10 * ss), ch, font=f, fill=255, stroke_width=9 * ss, stroke_fill=255)
+            box, fat = (q.rotate(a, Image.BICUBIC) for q in (box, fat))
+            at = (int(x - 40 * ss), int(8 * ss + dy))
+            edge.paste(255, at, fat)
+            fill.paste((HONEY if g else CREAM) + (255,), at, box)
+            x += lw
+            i += 1
+        x += gap
+    sheet = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    shade = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    shade.paste((8, 5, 14, 150), (0, 9 * ss), edge)
+    sheet = Image.alpha_composite(sheet, shade.filter(ImageFilter.GaussianBlur(7 * ss)))
+    ink = Image.new("RGBA", im.size, INK + (0,))
+    ink.putalpha(edge)
+    sheet = Image.alpha_composite(sheet, ink)
+    low = Image.new("RGBA", im.size, INK + (0,))                    # the sheet is as thick as a beer mat
+    low.putalpha(edge)
+    thick = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    thick.alpha_composite(low, (0, 5 * ss)) if sheet.height > 5 * ss else None
+    sheet = Image.alpha_composite(Image.alpha_composite(sheet, thick), ink)
+    sheet = Image.alpha_composite(sheet, fill)
+    sheet = sheet.resize((sheet.width // ss, sheet.height // ss), Image.LANCZOS)
+    sheet = sheet.crop(sheet.getbbox())
+    if sheet.width > W - 160:
+        k = (W - 160) / sheet.width
+        sheet = sheet.resize((int(sheet.width * k), int(sheet.height * k)), Image.LANCZOS)
+    a = np.asarray(sheet).astype(np.float32)
+    a[..., :3] *= a[..., 3:] / 255
+    return a
 
 
-# Frames to skip after a shot starts. The night sky takes about ten frames to settle after the
-# world switches from its default time, so the night shots start a little later.
-LEAD = {"lamps": 13, "hog": 12, "team": 13, "gear": 13, "cart": 13}
+def pop(t):
+    """How big it is t seconds after it came: it jumps up, a little too far, and settles."""
+    if t >= 0.36:
+        return 1.0
+    x = t / 0.36
+    return max(0.05, 1.0 + 2.4 * (x - 1) ** 3 + 1.4 * (x - 1) ** 2)
 
 
-def start_frame(log):
-    shot = os.path.basename(log)[:-4].removesuffix("_en")
-    m = re.search(r"start \w+ at frame (\d+)", open(log, encoding="utf-8", errors="ignore").read())
-    return int(m.group(1)) + LEAD.get(shot, 3) if m else 6
+def lay(frame, cap, cx, cy, k, alpha=1.0):
+    if k != 1.0:
+        w, h = max(1, int(cap.shape[1] * k)), max(1, int(cap.shape[0] * k))
+        cap = np.dstack([np.asarray(Image.fromarray(cap[..., c]).resize((w, h), Image.BILINEAR)) for c in range(4)])
+    h, w = cap.shape[:2]
+    x, y = int(round(cx - w / 2)), int(round(cy - h / 2))
+    x0, y0, x1, y1 = max(0, x), max(0, y), min(W, x + w), min(H, y + h)
+    if x1 <= x0 or y1 <= y0:
+        return
+    q = cap[y0 - y:y1 - y, x0 - x:x1 - x] * alpha
+    p = frame[y0:y1, x0:x1]
+    p *= 1 - q[..., 3:] / 255
+    p += q[..., :3]
+
+
+class Reel:
+    """Frames of a video, one after the other, as W x H x 3 floats."""
+
+    def __init__(self, path, flags="lanczos"):
+        self.p = subprocess.Popen(["ffmpeg", "-v", "error", "-i", path, "-vf", "scale=%d:%d:flags=%s" % (W, H, flags), "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+                                  stdout=subprocess.PIPE, bufsize=W * H * 3 * 2)
+        self.last = None
+
+    def next(self):
+        b = self.p.stdout.read(W * H * 3)
+        if len(b) == W * H * 3:
+            self.last = np.frombuffer(b, np.uint8).reshape(H, W, 3).astype(np.float32)
+        return self.last
+
+    def close(self):
+        self.p.stdout.close()
+        self.p.kill()
+        self.p.wait()
+
+
+def vignette():
+    y, x = np.mgrid[0:H, 0:W].astype(np.float32)
+    d = ((x / W - 0.5) ** 2 * 1.35 + (y / H - 0.5) ** 2) * 2.0
+    return (1.0 - 0.34 * np.clip(d - 0.12, 0, 1))[..., None]
+
+
+def tone(f, vig):
+    """What the store pictures get too, only less of it: a little more colour and depth."""
+    f = f * (1 / 255)
+    g = (f * (0.2126, 0.7152, 0.0722)).sum(2, keepdims=True)
+    f = g + (f - g) * 1.12
+    f = np.clip(f, 0, 1)
+    f = f + 0.16 * (f * f * (3 - 2 * f) - f)
+    return np.clip(f * vig, 0, 1).astype(np.float32) * 255
+
+
+def picture(film, out, lang):
+    quick = "--quick" in sys.argv
+    lo, hi = float(opt("from", 0)), float(opt("to", 1e9))
+    enc = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "%dx%d" % (W, H), "-r", str(FPS), "-i", "-",
+                            "-c:v", "libx264", "-preset", "veryfast" if quick else "slow", "-crf", "20" if quick else "14", "-maxrate", "26M", "-bufsize", "40M",
+                            "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
+                            "-vf", "scale=out_color_matrix=bt709:out_range=tv", "-g", "60", "-movflags", "+faststart", out], stdin=subprocess.PIPE)
+    vig = vignette()
+    at = 0
+    grain = np.random.default_rng(4)
+    for name, n, hud, _lvl, text, when in SHOTS:
+        t0 = at / FPS
+        at += n
+        if t0 >= hi or at / FPS <= lo:
+            continue
+        d = os.path.join(film, name)
+        src = Reel(os.path.join(d, "kep.mkv")) if os.path.exists(os.path.join(d, "kep.mkv")) else None
+        over = None
+        if hud and os.path.exists(os.path.join(d, "hud_%s_0.mkv" % lang)):
+            over = [Reel(os.path.join(d, "hud_%s_%d.mkv" % (lang, k))) for k in (0, 1)]
+        cap = caption(text[0 if lang == "hu" else 1]) if text else None
+        still = cap is not None and when[0] <= 0.0                  # it goes on from the shot before
+        cy = 806 if hud else 884
+        if name == "vege":
+            cy = 930
+        for i in range(n):
+            t = i / FPS
+            f = src.next() if src else None
+            f = tone(f, vig) if f is not None else np.full((H, W, 3), 40, np.float32)
+            if over:
+                b, w = over[0].next(), over[1].next()
+                if b is not None and w is not None:
+                    f = b + f * np.clip(1 - (w - b) / 255, 0, 1)
+            if name == "szem" and t < 0.5:
+                f = f * (t / 0.5)
+            if name == "vege" and t < 0.25:
+                f = f + (255 - f) * (1 - t / 0.25) * 0.7                 # the last rocket's flash
+            if cap is not None and when[0] <= t < when[1]:
+                s = t - when[0]
+                out_ = when[1] - t
+                k = 1.0 if still else pop(s)
+                a = 1.0 if still else min(1.0, s / 0.07 + 0.2) * min(1.0, out_ / 0.10 + (0.0 if when[1] < n / FPS - 0.02 else 1.0))
+                lay(f, cap, W / 2, cy + math.sin(t * 1.3) * 1.5, k * (1.0 + 0.004 * s), a)
+            if name == "vege" and t > n / FPS - 0.5:
+                f = f * max(0.0, (n / FPS - t) / 0.5)
+            if not quick:
+                f = f + grain.normal(0, 1.3, (H // 2, W // 2, 1)).astype(np.float32).repeat(2, 0).repeat(2, 1)
+            enc.stdin.write(np.clip(f + 0.5, 0, 255).astype(np.uint8).tobytes())
+        for r in ([src] if src else []) + (over or []):
+            r.close()
+        print("%6.2f  %s" % (t0, name), flush=True)
+    enc.stdin.close()
+    enc.wait()
+
+
+def read(path):
+    r = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-f", "f32le", "-ac", "2", "-ar", str(RATE), "-"], capture_output=True)
+    return np.frombuffer(r.stdout, np.float32).reshape(-1, 2).copy()
+
+
+def sound(film, zene, out):
+    total = sum(s[1] for s in SHOTS) / FPS
+    n = int(total * RATE)
+    game = np.zeros((n + RATE, 2), np.float32)
+    at = 0
+    for name, frames, _hud, lvl, _t, _w in SHOTS:
+        p = os.path.join(film, name, "hang.wav")
+        i = int(at / FPS * RATE)
+        k = int(frames / FPS * RATE)
+        at += frames
+        if not os.path.exists(p):
+            continue
+        s = read(p)[:k + int(0.12 * RATE)]                          # it runs a little under the next picture
+        env = np.ones(len(s), np.float32)
+        a, b = int(0.03 * RATE), int(0.15 * RATE)
+        env[:a] = np.linspace(0, 1, a)
+        env[-b:] *= np.linspace(1, 0, b)
+        s = s * env[:, None] * lvl
+        game[i:i + len(s)] += s[:max(0, len(game) - i)]
+    m = read(zene)
+    music = np.zeros_like(game)
+    music[:min(len(m), len(game))] = m[:len(game)]
+    # the tune steps back a little whenever the game has something to say
+    win = int(0.05 * RATE)
+    loud = np.sqrt(np.convolve((game ** 2).mean(1), np.ones(win) / win, "same"))
+    duck = 1 - 0.30 * np.clip((loud - 0.05) / 0.12, 0, 1)
+    ker = np.hanning(int(0.25 * RATE))
+    duck = np.convolve(np.pad(duck, len(ker) // 2, mode="edge"), ker / ker.sum(), "same")[len(ker) // 2:len(ker) // 2 + len(game)]
+    mix = game * float(opt("game", 1.0)) + music * duck[:, None] * float(opt("music", 0.80))
+    mix = mix[:n]
+    mix[-int(0.4 * RATE):] *= np.linspace(1, 0, int(0.4 * RATE))[:, None]
+    peak = float(np.abs(mix).max())
+    print("sound: game rms %.3f, music rms %.3f, peak %.2f" % (np.sqrt((game ** 2).mean()), np.sqrt((music ** 2).mean()), peak))
+    with wave.open(out, "wb") as w:
+        w.setnchannels(2)
+        w.setsampwidth(2)
+        w.setframerate(RATE)
+        w.writeframes((np.tanh(np.clip(mix, -2, 2) * 1.0) * 32000).astype(np.int16).tobytes())
 
 
 def main():
-    src, key_art, out = sys.argv[1], sys.argv[2], sys.argv[3]
-    tmp = os.path.join(out, "tmp")
-    os.makedirs(tmp, exist_ok=True)
-    for lang in ("hu", "en"):
-        parts = []
-        for i, (name, secs, hu, en) in enumerate(SHOTS):
-            d = os.path.join(src, name)
-            if lang == "en" and os.path.isdir(d + "_en"):
-                d, name = d + "_en", name + "_en"      # shots with the HUD showing have an English take
-            if not os.path.isdir(d):
-                print("missing shot", name)
-                continue
-            s0 = start_frame(os.path.join(src, name + ".log"))
-            cap = os.path.join(tmp, f"cap_{lang}_{name}.png")
-            caption(hu if lang == "hu" else en, cap)
-            clip = os.path.join(tmp, f"{lang}_{i}_{name}.mp4")
-            wav = os.path.join(d, "f.wav")
-            audio_in = ["-ss", f"{s0 / FPS:.3f}", "-t", f"{secs:.3f}", "-i", wav] if os.path.exists(wav) else \
-                ["-f", "lavfi", "-t", f"{secs:.3f}", "-i", "anullsrc=r=48000:cl=stereo"]
-            run(["ffmpeg", "-y", "-v", "error", "-framerate", str(FPS), "-start_number", str(s0), "-i", os.path.join(d, "f%08d.png"),
-                 "-loop", "1", "-t", f"{secs:.3f}", "-i", cap] + audio_in + [
-                 "-filter_complex",
-                 f"[0:v]scale={W}:{H},trim=duration={secs:.3f},setpts=PTS-STARTPTS[v];"
-                 f"[1:v]format=rgba,fade=in:st=0.5:d=0.4:alpha=1,fade=out:st={secs - 0.9:.2f}:d=0.4:alpha=1[c];"
-                 f"[v][c]overlay=0:0,fade=in:st=0:d={FADE},fade=out:st={secs - FADE:.2f}:d={FADE},format=yuv420p[vo];"
-                 f"[2:a]aresample=48000,aformat=channel_layouts=stereo,apad,atrim=duration={secs:.3f},"
-                 f"afade=in:st=0:d={FADE},afade=out:st={secs - FADE:.2f}:d={FADE}[ao]",
-                 "-map", "[vo]", "-map", "[ao]", "-r", str(FPS), "-c:v", "libx264", "-crf", "17", "-preset", "medium",
-                 "-c:a", "aac", "-b:a", "192k", clip])
-            parts.append(clip)
-        card = os.path.join(tmp, f"end_{lang}.png")
-        end_card(key_art, lang, card)
-        endc = os.path.join(tmp, f"{lang}_end.mp4")
-        run(["ffmpeg", "-y", "-v", "error", "-loop", "1", "-t", str(END_SECS), "-i", card, "-f", "lavfi", "-t", str(END_SECS),
-             "-i", "anullsrc=r=48000:cl=stereo", "-filter_complex",
-             f"[0:v]scale={W}:{H},fade=in:st=0:d=0.6,fade=out:st={END_SECS - 0.8}:d=0.8,format=yuv420p[vo]",
-             "-map", "[vo]", "-map", "1:a", "-r", str(FPS), "-c:v", "libx264", "-crf", "17", "-c:a", "aac", "-b:a", "192k", endc])
-        parts.append(endc)
-        lst = os.path.join(tmp, f"list_{lang}.txt")
-        with open(lst, "w") as f:
-            for p in parts:
-                f.write(f"file '{os.path.abspath(p)}'\n")
-        joined = os.path.join(tmp, f"joined_{lang}.mp4")
-        run(["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", joined])
-        total = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", joined],
-                                     capture_output=True, text=True).stdout.strip())
-        final = os.path.join(out, f"Csigaszedo_trailer_{lang}.mp4")
-        run(["ffmpeg", "-y", "-v", "error", "-i", joined, "-i", MUSIC, "-filter_complex",
-             f"[1:a]atrim=duration={total:.3f},volume=0.75,afade=in:st=0:d=1.0,afade=out:st={total - 3.0:.2f}:d=3.0[m];"
-             f"[0:a]volume=0.9[g];[g][m]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95[a]",
-             "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", final])
-        print(final, f"{total:.1f}s")
+    film, zene, out, lang = sys.argv[1:5]
+    tmp = out[:-4]
+    sound(film, zene, tmp + "_hang.wav")
+    picture(film, tmp + "_kep.mp4", lang)
+    cut = ["-ss", opt("from"), "-to", opt("to", "999")] if opt("from") else []
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", tmp + "_kep.mp4"] + cut + ["-i", tmp + "_hang.wav", "-map", "0:v", "-map", "1:a", "-c:v", "copy",
+                    "-af", "loudnorm=I=-15:TP=-1.2:LRA=9,aresample=48000", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", out], check=True)
+    os.remove(tmp + "_kep.mp4")
+    os.remove(tmp + "_hang.wav")
+    print(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration,bit_rate:stream=codec_name,width,height,r_frame_rate", "-of", "compact", out], capture_output=True, text=True).stdout)
 
 
 if __name__ == "__main__":

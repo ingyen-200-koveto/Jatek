@@ -298,10 +298,11 @@ func _ready() -> void:
 		Net.join_ip.call_deferred(String(_args.join))
 	if _args.has("screen"):
 		_test_screen.call_deferred(String(_args.screen))
-	if _args.has("trailer"):
-		var dir := Director.new()
-		dir.setup(self, String(_args.trailer))
-		add_child(dir)
+	# the trailer's shots are played from a script that stays at home (tools/ is not shipped)
+	if _args.has("trailer") and ResourceLoader.exists("res://tools/store/film.gd"):
+		var reel: Node = (load("res://tools/store/film.gd") as GDScript).new()
+		reel.setup(self, String(_args.trailer))
+		add_child(reel)
 	if splash:
 		Game.build_tick = Callable()
 		set_process(true)

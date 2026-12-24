@@ -14,7 +14,7 @@ from scipy.spatial import cKDTree
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import betuk  # noqa: E402
 
-CREAM, HONEY, CARAMEL, BROWN, MUD = [np.array(c, float) / 255 for c in ((255, 240, 200), (255, 204, 112), (240, 152, 58), (138, 62, 20), (70, 48, 28))]
+CREAM, HONEY, CARAMEL, BROWN, MUD = [np.array(c, float) / 255 for c in ((255, 229, 160), (255, 187, 74), (232, 130, 34), (124, 49, 12), (70, 46, 26))]
 
 
 def noise(shape, sx, sy, seed):
@@ -108,6 +108,9 @@ def paint(title, K=300):
     col = mix / total[..., None]
     col[total < 1e-9] = HONEY
     h = ridge / total + 0.25 * noise((H, W), 2, 2, 15)
+    # lighter where the sky falls on them, deeper towards the ground
+    deep = smooth(1.05, 0.0, py)
+    col = col * (1 - 0.26 * deep[..., None] * (1 - np.array([1.0, 0.72, 0.38])))
     # they have stood in the wet: earth has splashed up on their feet
     splash = noise((H, W), 9, 11, 11) * 0.6 + noise((H, W), 3, 3, 12) * 0.5 + noise((H, W), 40, 26, 13) * 0.5
     mud = np.clip(smooth(0.13, -0.16, py + 0.07 * splash) * 0.6 + smooth(0.0, 0.25, splash - 2.3 - 1.1 * np.clip(py, 0, 2)) * 0.7, 0, 0.8)

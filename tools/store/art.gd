@@ -27,6 +27,7 @@ var sky := {}                          # the title's outline from above (cim_szi
 var tk := 0.30                         # the title's size and how high its baseline is
 var tl := 0.15
 var animals: Array = []
+var furs: Array = []
 
 func arg(k: String, d: Variant) -> Variant:
 	if not args.has(k):
@@ -74,6 +75,7 @@ func _ready() -> void:
 	at.y = ground(at.x, at.z)
 	if w:
 		_tidy()
+		w.rain_fx.visible = false          # a drop right before the lens is a stripe across a face; compose.py lets it rain
 	cam = Camera3D.new()
 	cam.near = 0.05
 	cam.far = 600.0
@@ -100,7 +102,8 @@ func _ready() -> void:
 	_lights()
 	cam.cull_mask = 0
 
-var _moon := Vector3(10.5, 9.6, 3.6)
+var _moon := Vector3(10.5, 7.4, 3.6)
+var _key_at := Vector3(-1.2, 2.0, 4.9)
 var _cam := [Vector3(0, 0.85, 5.6), Vector3(0, 0.72, 0), 27.0]
 
 func ground(x: float, z: float) -> float:
@@ -115,12 +118,10 @@ func _tidy() -> void:
 	for n in things.find_children("*", "GeometryInstance3D", true, false):
 		if n is MultiMeshInstance3D and n.multimesh and n.multimesh.mesh == stake:
 			n.visible = false
-			print("[stage] hidden stakes ", n.multimesh.instance_count)
 		elif n is MeshInstance3D and n.mesh:
 			var b: AABB = n.global_transform * n.mesh.get_aabb()
 			if b.position.x > 30.0 and b.size.x > 90.0 and b.size.y < 40.0:
 				n.visible = false
-				print("[stage] hidden ropes ", b)
 
 ## Strings of warm bulbs between poles behind the group: the village is getting ready for its festival.
 func bulbs(from: Vector3, to: Vector3, n: int, sag: float, size := 0.055, energy := 5.0) -> void:
@@ -174,6 +175,22 @@ func _bare() -> void:
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
+	if args.has("clear"):
+		# nothing behind it: rendered once on black and once on white, kivag.py works out what is see-through
+		env.background_color = Color.WHITE if String(args.clear) == "1" else Color.BLACK
+		var sm := ProceduralSkyMaterial.new()
+		sm.sky_top_color = Color(0.42, 0.52, 0.86)
+		sm.sky_horizon_color = Color(1.0, 0.86, 0.68)
+		sm.ground_horizon_color = Color(0.42, 0.30, 0.20)
+		sm.ground_bottom_color = Color(0.10, 0.07, 0.05)
+		sm.sun_angle_max = 0.0
+		env.sky = Sky.new()
+		env.sky.sky_material = sm
+		env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+		env.ambient_light_energy = arg("amb", 0.55)
+		at = Vector3.ZERO
+		return
 	var fl := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(40, 40)
@@ -206,6 +223,8 @@ func picker(name: String, p: Vector3, turn_y: float, cont: int, tool: int, pose 
 	var l := CharRig.default_look()
 	for k in LOOKS[name]:
 		l[k] = LOOKS[name][k]
+	for k in pose.get("look", {}):
+		l[k] = pose.look[k]
 	r.wear({"bucket": 0, "tool": 0, "lamp": int(pose.get("lamp", 0)), "boots": 0, "coat": 0})
 	r.set_look(l)
 	r.equip(cont, tool)
@@ -222,7 +241,8 @@ func picker(name: String, p: Vector3, turn_y: float, cont: int, tool: int, pose 
 	r._blink_t = 9999.0
 	r._blink_age = 9.0
 	r.mouth_force = float(pose.get("mouth", 0.0))
-	r.set_lamp(bool(pose.get("lit", true)), float(pose.get("lamp_e", 2.2)), 30.0, 12.0, false)
+	r.set_lamp(bool(pose.get("lit", true)), float(pose.get("lamp_e", 1.2)), float(pose.get("lamp_a", 24.0)), 14.0, bool(pose.get("beam", false)))
+	r.lamp.light_volumetric_fog_energy = arg("beam", 5.0) if pose.has("beam") else 1.0
 	var ps := Pose.on(r)
 	ps[0].turn = pose.get("turn", {})
 	people[name] = [r, ps[0], ps[1]]
@@ -256,6 +276,12 @@ func title(scale_k: float, lift: float) -> Node3D:
 	t.global_transform = Transform3D(basis_of().scaled(Vector3.ONE * scale_k), out_of(Vector3(0, lift, 0)))
 	for m: VisualInstance3D in t.find_children("*", "VisualInstance3D", true, false):
 		m.layers = 3                       # it has a light of its own besides the others
+		if String(args.get("pic", "")) == "tall":
+			# the lamp is nearer here: the letters would be paler than on the other pictures
+			for i in (m as MeshInstance3D).mesh.get_surface_count():
+				var q := (m as MeshInstance3D).get_active_material(i) as StandardMaterial3D
+				if q and q.albedo_texture:
+					q.albedo_color = Color(0.90, 0.80, 0.66)
 	tk = scale_k
 	tl = lift
 	return t
@@ -289,6 +315,7 @@ func deer(p: Vector3, turn_y: float, to: Vector3, buck := false, tier := 0) -> D
 	d._flick_t = 9999.0
 	d._flick = 0.0
 	animals.append(d)
+	furs.append(d._fur)
 	return d
 
 func hog(p: Vector3, turn_y: float) -> Hedgehog:
@@ -303,6 +330,20 @@ func hog(p: Vector3, turn_y: float) -> Hedgehog:
 	animals.append(h)
 	return h
 
+## One more lamp from somewhere out of the picture.
+func spot(from: Vector3, to: Vector3, angle: float, energy: float, col := Color(1.0, 0.90, 0.74)) -> SpotLight3D:
+	var l := SpotLight3D.new()
+	l.light_color = col
+	l.light_energy = energy
+	l.spot_range = 14.0
+	l.spot_angle = angle
+	l.spot_attenuation = 0.7
+	l.spot_angle_attenuation = 1.2
+	l.light_specular = 0.3
+	add_child(l)
+	l.look_at_from_position(out_of(from), out_of(to), Vector3.UP)
+	return l
+
 # --- light ---------------------------------------------------------------------------------------
 
 func _lights() -> void:
@@ -310,16 +351,18 @@ func _lights() -> void:
 	# the headlamp of whoever takes the picture
 	var key := SpotLight3D.new()
 	key.light_color = Color(1.0, 0.90, 0.74)
-	key.light_energy = arg("key", 3.4)
+	key.light_energy = arg("key", 2.7)
+	key.light_size = arg("key_size", 0.18)
 	key.spot_range = 16.0
 	key.spot_angle = arg("key_a", 34.0)
 	key.spot_angle_attenuation = 0.9
 	key.spot_attenuation = 0.7
 	key.shadow_enabled = true
 	key.shadow_blur = 1.6
-	key.light_specular = 0.6
+	key.shadow_opacity = arg("key_dark", 0.82)
+	key.light_specular = 0.35
 	add_child(key)
-	key.look_at_from_position(out_of(vec("key_at", Vector3(-2.1, 2.0, 4.6))), out_of(vec("key_to", Vector3(0.1, 0.55, 0))), Vector3.UP)
+	key.look_at_from_position(out_of(vec("key_at", _key_at)), out_of(vec("key_to", Vector3(0.1, 0.55, 0))), Vector3.UP)
 	RenderingServer.global_shader_parameter_set("lamp_pos", Vector4(key.position.x, key.position.y, key.position.z, 1.0))
 	RenderingServer.global_shader_parameter_set("lamp_dir", -key.global_basis.z)
 	# moonlight from behind, on hats, shoulders and shells
@@ -348,7 +391,7 @@ func _lights() -> void:
 	# the letters are what must be read first
 	var own := SpotLight3D.new()
 	own.light_color = Color(1.0, 0.86, 0.60)
-	own.light_energy = arg("own", 2.6)
+	own.light_energy = arg("own", 1.9)
 	own.light_cull_mask = 2
 	own.spot_range = 14.0
 	own.spot_angle = 36.0
@@ -372,7 +415,7 @@ func moon(az: float, el: float, size: float, bright := 1.05) -> void:
 		return
 	var c := cam.global_basis.get_euler().y
 	var way := Vector3(-sin(c - deg_to_rad(az)) * cos(deg_to_rad(el)), sin(deg_to_rad(el)), -cos(c - deg_to_rad(az)) * cos(deg_to_rad(el)))
-	for q in [["udvar.png", 5.9, 0.55, 300.0], ["hold.png", 1.0, bright, 299.0]]:
+	for q in [["udvar.png", 5.9, 0.72, 300.0], ["hold.png", 1.0, bright, 299.0]]:
 		var m := StandardMaterial3D.new()
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -397,7 +440,16 @@ func moon(az: float, el: float, size: float, bright := 1.05) -> void:
 ## The wide one: main capsule, headers.
 func _wide() -> void:
 	title(0.30, 0.15)
-	_cam = [Vector3(0.0, 0.92, 5.6), Vector3(0.0, 0.66, 0), 21.5]
+	var wide := 3.06 if sky.is_empty() else (float(sky.hi[0]) - float(sky.lo[0]) + 0.18) * tk        # the letters with their board
+	match String(args.get("crop", "main")):
+		"main":                              # 1232 x 706
+			_cam = [Vector3(0.0, 0.95, 5.6), Vector3(0.0, 0.80, 0), 22.5]
+		"header":                            # 920 x 430
+			_cam = [Vector3(0.0, 0.92, 5.6), Vector3(0.0, 0.74, 0), rad_to_deg(2.0 * atan(maxf(wide / 0.87 / 2.14, 1.66) / 11.2))]
+			_moon = Vector3(0, -30, 1)           # it would only peep in at the top
+		"small":                             # 462 x 174: the title fills it
+			_cam = [Vector3(0.0, 0.80, 5.6), Vector3(0.0, 0.52, 0), rad_to_deg(2.0 * atan(wide / 0.94 / 2.655 / 11.2))]
+			_moon = Vector3(0, -30, 1)
 	# grins into the lens with the one he has
 	picker("piros", Vector3(-1.30, 0, -0.40), 0.06, -1, 0, {"turn": {"spine": Vector3(0.10, 0.0, 0.06), "head": Vector3(0.02, 0.04, 0.10)}, "gaze": Vector2(0.03, 0.02), "mouth": 1.0})
 	hand("piros", 1, Vector3(-1.66, 0.98, -0.12), Vector3(-0.10, 0.95, 0.20), Vector3(0.0, 0.1, -1.0), "pinch", Vector3(-0.7, -0.8, 0.0))
@@ -412,10 +464,11 @@ func _wide() -> void:
 	hand("bajusz", 1, Vector3(0.31, top(0.05) + 0.16, 0.10), Vector3(-0.90, -0.30, 0.32), Vector3(-0.2, 0.95, 0.1), "reach", Vector3(0.2, 0.3, -1.0))
 	on_top(0.05, 0.25, 1.0, 0, 0.31, 0.04)
 	# and the last one sees where the bucket goes
-	picker("szemuveg", Vector3(1.12, 0, -0.42), 0.20, -1, 0, {"turn": {"spine": Vector3(-0.02, 0.0, 0.0), "head": Vector3(-0.02, 0.26, 0.06)}, "gaze": Vector2(0.34, -0.04), "mouth": 1.6})
+	picker("szemuveg", Vector3(1.17, 0, -0.42), 0.20, -1, 0, {"turn": {"spine": Vector3(-0.02, 0.0, 0.0), "head": Vector3(-0.02, 0.26, 0.06)}, "gaze": Vector2(0.34, -0.04), "mouth": 1.6})
 	hand("szemuveg", 1, Vector3(0.93, top(0.93) + 0.02, -0.03), Vector3(0.0, -0.25, 1.0), Vector3(0.0, 1.0, 0.25), "rest")
 	hand("szemuveg", 0, Vector3(1.40, 0.92, -0.20), Vector3(0.25, 0.92, -0.10), Vector3(0.5, 0.0, 0.8), "rest", Vector3(0.9, -0.7, 0.2))
 	deer(Vector3(2.18, 0, -1.10), -0.85, Vector3(0.2, 1.0, 5.6))
+	spot(Vector3(0.6, 1.9, 3.6), Vector3(2.35, 0.75, -1.1), 13.0, 2.2)
 	on_top(-1.38, 0.12, -1.0, 0, 0.77, 0.03)
 	bulbs(Vector3(-13.0, 4.6, -27.0), Vector3(-1.5, 5.4, -30.0), 17, 0.9)
 	bulbs(Vector3(-1.5, 5.4, -30.0), Vector3(12.0, 4.4, -26.0), 19, 1.0)
@@ -426,44 +479,79 @@ func _wide() -> void:
 
 ## The tall one: one big face, a snail held out to you, his friends behind him, the moon over his hat.
 func _tall() -> void:
-	title(arg("tk", 0.133), arg("tl", 0.13))
-	_cam = [Vector3(0.0, 0.98, 2.75), Vector3(0.0, 0.90, 0), 41.0]
+	var lines := 1 if sky.is_empty() or float(sky.hi[0]) > 4.0 else 2
+	match String(args.get("crop", "library")):
+		"library":                           # 600 x 900
+			title(arg("tk", 0.127 if lines == 1 else 0.180), arg("tl", 0.13 if lines == 1 else 0.03))
+		"vertical":                          # 748 x 896
+			title(arg("tk", 0.158 if lines == 1 else 0.195), arg("tl", 0.13 if lines == 1 else 0.02))
+	_cam = [Vector3(0.0, 0.98, 2.75), Vector3(0.0, 0.90 if lines == 1 else 0.885, 0), 41.0]
 	_moon = Vector3(1.5, 11.5, 13.0)
+	_key_at = Vector3(-0.9, 1.7, 3.2)
+	var up := 0.0 if lines == 1 else 0.075          # two lines of letters: he holds it higher
 	picker("bajusz", Vector3(0.0, 0, -0.35), 0.0, -1, 0, {"turn": {"spine": Vector3(0.12, 0.0, 0.04), "head": Vector3(-0.04, 0.0, 0.07)}, "gaze": Vector2(0.0, 0.03), "mouth": 1.7})
-	hand("bajusz", 1, Vector3(-0.10, 0.575, 0.15), Vector3(0.80, 0.10, 0.60), Vector3(0.05, -1.0, 0.15), "palm", Vector3(-0.8, -0.8, 0.0))
-	hand("bajusz", 0, Vector3(0.14, 0.555, 0.13), Vector3(-0.80, 0.10, 0.60), Vector3(-0.05, -1.0, 0.15), "palm", Vector3(0.8, -0.8, 0.0))
-	snail(Vector3(0.0, 0.60, 0.16), 0.22, 0, 0.55, Vector3(0.0, 1, 0.10), 0.31)
-	picker("piros", Vector3(-0.60, 0, -0.80), 0.22, -1, 0, {"turn": {"spine": Vector3(0.10, 0.0, -0.16), "head": Vector3(0.04, 0.0, -0.10)}, "gaze": Vector2(0.18, 0.12), "mouth": 1.0})
+	hand("bajusz", 1, Vector3(-0.10, 0.575 + up, 0.15), Vector3(0.80, 0.10, 0.60), Vector3(0.05, -1.0, 0.15), "palm", Vector3(-0.8, -0.8, 0.0))
+	hand("bajusz", 0, Vector3(0.14, 0.555 + up, 0.13), Vector3(-0.80, 0.10, 0.60), Vector3(-0.05, -1.0, 0.15), "palm", Vector3(0.8, -0.8, 0.0))
+	snail(Vector3(0.0, 0.60 + up, 0.16), 0.22, 0, 0.55, Vector3(0.0, 1, 0.10), 0.31)
+	picker("piros", Vector3(-0.58, 0, -0.80), 0.22, -1, 0, {"turn": {"spine": Vector3(0.10, 0.0, -0.16), "head": Vector3(0.04, 0.0, -0.10)}, "gaze": Vector2(0.18, 0.12), "mouth": 1.0})
 	hand("piros", 0, Vector3(-0.29, 0.80, -0.40), Vector3(0.70, -0.10, 0.70), Vector3(-0.3, 0.95, 0.2), "rest", Vector3(-0.4, -0.6, -0.6))
-	picker("sarga", Vector3(0.58, 0, -0.84), -0.22, -1, 0, {"turn": {"spine": Vector3(0.10, 0.0, 0.16), "head": Vector3(0.04, 0.0, 0.10)}, "gaze": Vector2(-0.18, 0.12), "mouth": 1.8})
+	picker("sarga", Vector3(0.56, 0, -0.84), -0.22, -1, 0, {"look": {"mouth": "vigyor"}, "turn": {"spine": Vector3(0.10, 0.0, 0.16), "head": Vector3(0.04, 0.0, 0.10)}, "gaze": Vector2(-0.18, 0.12), "mouth": 1.5})
 	hand("sarga", 1, Vector3(0.29, 0.80, -0.42), Vector3(-0.70, -0.10, 0.70), Vector3(0.3, 0.95, 0.2), "rest", Vector3(0.4, -0.6, -0.6))
-	deer(Vector3(1.30, 0, -2.6), -0.75, Vector3(0.0, 1.0, 2.7))
+
+## The icon: one big snail before the moon.
+func _icon() -> void:
+	_cam = [Vector3(0.0, 0.42, 3.0), Vector3(0.0, 0.26, 0), 20.0]
+	_moon = Vector3(0.0, -60, 1)
+	_key_at = Vector3(-0.8, 1.9, 2.6)
+	snail(Vector3(arg("ix", -0.03), arg("iy", 0.0), 0.0), arg("isize", 0.55), int(arg("isp", 1)), arg("ihead", 0.92), Vector3(0.0, 1, 0.06), arg("iseed", 0.55), arg("iret", 0.10))
+
+## The letters alone.
+func _logo() -> void:
+	title(0.30, 0.0)
+	var w2 := (float(sky.hi[0]) - float(sky.lo[0]) + 0.26) * tk
+	var h2 := (float(sky.hi[1]) - float(sky.lo[1]) + 0.26) * tk
+	var mid := Vector3((float(sky.hi[0]) + float(sky.lo[0])) * 0.5, (float(sky.hi[1]) + float(sky.lo[1])) * 0.5, 0) * tk
+	var ratio := float(get_viewport().get_visible_rect().size.aspect())
+	_cam = [mid + Vector3(0, 0.12, 7.6), mid, rad_to_deg(2.0 * atan(maxf(h2, w2 / ratio) * 0.5 / 7.5))]
+	_moon = Vector3(0.0, -60, 1)
+	_key_at = mid + Vector3(-1.2, 1.9, 4.9)
+
+## Nobody in it, only the night: behind the store page's text.
+func _land() -> void:
+	_cam = [Vector3(0.0, 0.62, 6.5), Vector3(0.0, 1.05, 0), 27.0]
+	_moon = Vector3(-9.0, 10.0, 4.2)
+	bulbs(Vector3(-24.0, 4.8, -27.0), Vector3(-1.5, 5.4, -30.0), 32, 1.0)
+	bulbs(Vector3(-1.5, 5.4, -30.0), Vector3(24.0, 4.4, -26.0), 36, 1.1)
+	scatter(14, Vector3(-3.0, 0, 0.9), Vector3(3.0, 0, 3.9), 3, 0.08, 0.13)
+	hog(Vector3(1.9, 0, 1.6), -2.0)
 
 ## The very wide one without letters: the deer is off with the bucket, one runs after it, the rest have not noticed.
 func _hero() -> void:
-	_cam = [Vector3(0.0, 0.80, 8.2), Vector3(0.0, 0.78, 0), 14.6]
-	_moon = Vector3(-9.5, 5.6, 3.4)
-	picker("piros", Vector3(-1.55, 0, 0.10), 0.55, 0, 0, {"anim": "crouch", "seek": 0.2, "turn": {"head": Vector3(0.10, 0.10, 0.0)}, "gaze": Vector2(0.10, 0.14), "mouth": 1.0, "fill": 0.9})
-	hand("piros", 1, Vector3(-1.38, 0.22, 0.56), Vector3(0.15, -0.55, 0.80), Vector3(0.0, 0.85, 0.5), "reach", Vector3(-0.6, 0.2, 0.0))
-	snail(Vector3(-1.34, 0.10, 0.70), 0.15, 0, 1.3, Vector3(0.0, 1, 0.1), 0.31)
-	picker("sarga", Vector3(-0.62, 0, -0.45), 0.10, 2, 1, {"turn": {"spine": Vector3(0.05, 0.0, 0.0), "head": Vector3(0.0, 0.10, 0.05)}, "gaze": Vector2(0.10, -0.05), "mouth": 1.0, "fill": 0.8})
-	picker("bajusz", Vector3(0.18, 0, 0.05), -0.18, -1, 0, {"turn": {"spine": Vector3(0.02, 0.0, 0.0), "head": Vector3(-0.10, -0.10, 0.06)}, "gaze": Vector2(-0.24, -0.12), "mouth": 1.4})
-	hand("bajusz", 1, Vector3(-0.16, 1.02, 0.28), Vector3(-0.10, 0.92, 0.10), Vector3(0.0, 0.1, -1.0), "pinch", Vector3(-0.7, -0.8, 0.0))
-	snail(Vector3(-0.16, 1.055, 0.30), 0.14, 0, 0.6, Vector3(-0.05, 1, 0.15), 0.62)
-	picker("szemuveg", Vector3(1.35, 0, -0.35), 1.15, -1, 0, {"anim": "run", "seek": 0.16, "turn": {"spine": Vector3(0.14, 0.0, 0.0), "head": Vector3(-0.08, -0.35, 0.0)}, "gaze": Vector2(0.10, 0.0), "mouth": 1.8})
-	hand("szemuveg", 0, Vector3(1.80, 0.86, -0.28), Vector3(0.95, 0.15, 0.10), Vector3(0.0, 0.9, 0.3), "reach", Vector3(-0.2, -1.0, 0.0))
-	hand("szemuveg", 1, Vector3(1.74, 0.80, 0.02), Vector3(0.95, 0.10, 0.10), Vector3(0.0, 0.9, 0.3), "reach", Vector3(-0.2, -1.0, 0.0))
-	var d := deer(Vector3(2.72, 0, -0.75), 1.45, Vector3(2.0, 1.0, 6.0))
+	_cam = [Vector3(0.0, 0.80, 8.2), Vector3(0.0, 0.86, 0), 16.4]
+	_moon = Vector3(-13.0, 5.4, 3.6)
+	picker("piros", Vector3(-1.72, 0, 0.10), 0.55, 0, 0, {"anim": "crouch", "seek": 0.2, "turn": {"head": Vector3(0.10, 0.10, 0.0)}, "gaze": Vector2(0.10, 0.14), "mouth": 1.0, "fill": 0.9})
+	hand("piros", 1, Vector3(-1.55, 0.22, 0.56), Vector3(0.15, -0.55, 0.80), Vector3(0.0, 0.85, 0.5), "reach", Vector3(-0.6, 0.2, 0.0))
+	snail(Vector3(-1.51, 0.10, 0.70), 0.15, 0, 1.3, Vector3(0.0, 1, 0.1), 0.31)
+	picker("sarga", Vector3(-0.72, 0, -0.45), 0.12, 2, 1, {"turn": {"spine": Vector3(0.05, 0.0, 0.0), "head": Vector3(0.0, 0.12, 0.05)}, "gaze": Vector2(0.14, -0.05), "mouth": 1.0, "fill": 0.8})
+	picker("bajusz", Vector3(0.05, 0, 0.0), -0.20, -1, 0, {"turn": {"spine": Vector3(0.02, 0.0, 0.0), "head": Vector3(-0.08, -0.10, 0.06)}, "gaze": Vector2(-0.24, -0.10), "mouth": 1.4})
+	hand("bajusz", 1, Vector3(-0.29, 0.98, 0.24), Vector3(-0.10, 0.92, 0.10), Vector3(0.0, 0.1, -1.0), "pinch", Vector3(-0.7, -0.8, 0.0))
+	hand("bajusz", 0, Vector3(0.36, 0.60, 0.10), Vector3(-0.20, 0.50, 0.70), Vector3(0.5, -0.6, 0.3), "palm", Vector3(0.8, -0.8, 0.0))
+	snail(Vector3(-0.29, 1.015, 0.26), 0.14, 0, 0.6, Vector3(-0.05, 1, 0.15), 0.62)
+	picker("szemuveg", Vector3(1.22, 0, -0.30), 1.05, -1, 0, {"anim": "run", "seek": 0.16, "turn": {"spine": Vector3(0.16, 0.0, 0.0), "head": Vector3(-0.10, -0.40, 0.0)}, "gaze": Vector2(0.12, 0.0), "mouth": 1.8, "beam": true})
+	hand("szemuveg", 0, Vector3(1.66, 0.92, -0.36), Vector3(0.92, 0.30, 0.0), Vector3(-0.2, 0.9, 0.3), "reach", Vector3(-0.2, -1.0, 0.0))
+	hand("szemuveg", 1, Vector3(1.62, 0.78, 0.06), Vector3(0.92, 0.22, 0.10), Vector3(-0.2, 0.9, 0.3), "reach", Vector3(-0.2, -1.0, 0.0))
+	var d := deer(Vector3(2.55, 0, -0.70), 1.30, Vector3(2.0, 1.0, 6.0))
 	d.state = Deer.S.BOLT
 	d._speed = 5.5
 	d._gait = 0.02
 	for i in 14:
 		d.animate(0.02)
 	animals.erase(d)
-	bulbs(Vector3(-22.0, 4.8, -27.0), Vector3(-1.5, 5.4, -30.0), 30, 1.0)
-	bulbs(Vector3(-1.5, 5.4, -30.0), Vector3(22.0, 4.4, -26.0), 34, 1.1)
-	scatter(16, Vector3(-3.1, 0, 0.7), Vector3(3.0, 0, 2.2), 8, 0.07, 0.11)
-	hog(Vector3(0.95, 0, 0.95), 1.9)
+	spot(Vector3(1.2, 1.4, 1.6), Vector3(2.75, 0.62, -0.7), 20.0, 2.4)
+	bulbs(Vector3(-24.0, 4.8, -27.0), Vector3(-1.5, 5.4, -30.0), 32, 1.0)
+	bulbs(Vector3(-1.5, 5.4, -30.0), Vector3(24.0, 4.4, -26.0), 36, 1.1)
+	scatter(16, Vector3(-3.4, 0, 0.75), Vector3(3.4, 0, 2.2), 8, 0.07, 0.11)
+	hog(Vector3(0.78, 0, 0.90), 1.9)
 
 # --- frames --------------------------------------------------------------------------------------
 
@@ -471,11 +559,23 @@ func _process(_dt: float) -> void:
 	frame += 1
 	for a in animals:
 		a.animate(0.001)
+	for f: Fur in furs:
+		f.seen_from(0.5)
 	if frame == settle:
 		cam.cull_mask = 0xFFFFF
 	if frame == settle + draw:
 		var im := get_viewport().get_texture().get_image()
 		im.convert(Image.FORMAT_RGB8)
 		im.save_png(String(args.out))
+		var beams := {}
+		for who in people:
+			var l: SpotLight3D = people[who][0].lamp
+			var a := l.global_position
+			var b := a - l.global_basis.z * 2.2
+			if not cam.is_position_behind(b):
+				var p := cam.unproject_position(a)
+				var q := cam.unproject_position(b)
+				beams[who] = [p.x / im.get_width(), p.y / im.get_height(), q.x / im.get_width(), q.y / im.get_height(), cam.global_position.distance_to(a), cam.global_position.distance_to(b)]
+		FileAccess.open(String(args.out).get_basename() + ".json", FileAccess.WRITE).store_string(JSON.stringify({"beams": beams}))
 		print("[stage] saved ", args.out, " at ", Time.get_ticks_msec(), " ms")
 		get_tree().quit()
