@@ -7,17 +7,17 @@ extends Node
 
 ## Where one sits or stands (in the vehicle's space), which way one looks, and what one does there.
 const SEATS := {
-	"boat": [[Vector3(0, 0.229, 0.06), 0.0, "row"], [Vector3(0, 0.229, -0.98), 0.0, "sit"], [Vector3(-0.21, 0.285, 1.27), 0.0, "sit"], [Vector3(0.21, 0.285, 1.27), 0.0, "sit"]],
+	"boat": [[Vector3(0, 0.229, 0.12), 0.0, "row"], [Vector3(-0.21, 0.285, 1.27), 0.0, "sit"], [Vector3(0.21, 0.285, 1.27), 0.0, "sit"], [Vector3(0, 0.229, -0.98), 0.0, "sit"]],
 	"car": [[Vector3(0, 0.46, 0.96), 0.0, "pump"], [Vector3(0, 0.46, -0.96), PI, "pump"], [Vector3(-0.46, 0.46, 0.40), PI / 2, "sit"], [Vector3(0.46, 0.46, -0.40), -PI / 2, "sit"]],
 }
 ## And where their bucket stands meanwhile: both hands are needed.
 const PAILS := {
-	"boat": [Vector3(-0.20, 0.022, -0.46), Vector3(0.20, 0.022, -0.56), Vector3(-0.22, 0.022, 0.80), Vector3(0.03, 0.022, 0.62)],
+	"boat": [Vector3(-0.20, 0.022, -0.52), Vector3(-0.22, 0.022, 0.66), Vector3(0.20, 0.022, 0.66), Vector3(0.20, 0.022, -0.56)],
 	"car": [Vector3(0.44, 0.462, 0.98), Vector3(-0.44, 0.462, -0.98), Vector3(-0.42, 0.462, -0.36), Vector3(0.42, 0.462, 0.36)],
 }
 const STROKE := 1.5                    # one pull at the oars (s), and how much of it the blades are in the water
 const POWER := 0.44
-const SWEEP := 0.46                    # how far an oar swings to either side of straight out (rad)
+const SWEEP := [-0.13, 0.50]           # how far an oar swings: from a little ahead of straight out to well astern (rad)
 const HULL := [Vector2(0, -1.75), Vector2(0, 1.5), Vector2(-0.55, 0.2), Vector2(0.55, 0.2), Vector2(-0.4, -1.1), Vector2(0.4, -1.1)]
 const ROCK := 0.42                     # how far the handcar's beam rocks (rad)
 const PUSH_T := 0.46                   # how long one push takes
@@ -242,7 +242,7 @@ func _board(what: String, i: int, id: int) -> void:
 	p.deep = 0.0
 	var x := _seat(what, i)
 	p.yaw = x.basis.get_euler().y
-	p.pitch = -0.14
+	p.pitch = -0.34 if i == 0 and what == "boat" else -0.16
 	_was_yaw = _node(what).global_basis.get_euler().y
 	p.view.ride.begin(SEATS[what][i][2], grips.bind(what, i))
 	if what == "boat" and i == 0:
@@ -327,11 +327,11 @@ func step(dt: float) -> void:
 func _oar(i: int) -> Vector2:
 	var k := absf(_pull[i])
 	var u := stroke / POWER if stroke < POWER else 1.0 - (stroke - POWER) / (1.0 - POWER)
-	var a := lerpf(-SWEEP, SWEEP, smoothstep(0.0, 1.0, u))
 	if _pull[i] < 0.0:
-		a = -a
+		u = 1.0 - u
+	var a := lerpf(SWEEP[0], SWEEP[1], smoothstep(0.0, 1.0, u))
 	var wet := smoothstep(0.0, 0.10, stroke) * (1.0 - smoothstep(POWER - 0.08, POWER, stroke))
-	return Vector2(a * k, lerpf(0.285, lerpf(0.13, 0.325, wet), k))
+	return Vector2(lerpf(0.12, a, k), lerpf(0.285, lerpf(0.13, 0.325, wet), k))
 
 func _riders(_dt: float) -> void:
 	var me := Net.me()
@@ -349,14 +349,15 @@ func _riders(_dt: float) -> void:
 			if job == "sit":
 				for h in 2:
 					var o := float(ArmRig.OUT[h])
-					r.arms.task[h] = [ArmRig.glove(x.basis * Vector3(-o * 0.25, -0.12, -1.0), x.basis * Vector3(o * 0.15, 1.0, -0.1), x * Vector3(o * 0.135, 0.455, -0.13)), "rest", Vector3(o * 0.9, -0.5, 0.5), 1.0]
+					# hands on the knees
+					r.arms.task[h] = [ArmRig.glove(x.basis * Vector3(-o * 0.22, -0.30, -1.0), x.basis * Vector3(o * 0.12, 1.0, -0.25), x * Vector3(o * 0.125, 0.452, -0.262)), "rest", Vector3(o * 1.0, -0.35, 0.35), 1.0]
 			else:
 				var g := grips(what, i)
 				for h in 2:
 					r.arms.bars[h] = [g[h][0], g[h][1], "wood", Vector3(float(ArmRig.OUT[h]) * 0.8, -0.5, 0.45), 1.0]
 				if job == "row":
-					var k := (_oar(1).x / SWEEP * 0.5 + 0.5) if absf(_pull[1]) > absf(_pull[0]) else (_oar(0).x / SWEEP * 0.5 + 0.5)
-					r.arms.bow = lerpf(-0.04, 0.30, k)
+					var k := inverse_lerp(SWEEP[0], SWEEP[1], _oar(1).x if absf(_pull[1]) > absf(_pull[0]) else _oar(0).x)
+					r.arms.bow = lerpf(-0.08, 0.32, k)
 				else:
 					# down with the beam: the back bends, the knees give, the boots stay where they are
 					var down := 0.5 - 0.5 * cos(phase) * (1.0 if i == 0 else -1.0)
@@ -365,7 +366,7 @@ func _riders(_dt: float) -> void:
 						var o := float(ArmRig.OUT[f])
 						r.arms.step[f] = [x * Vector3(o * 0.105, 0.0, 0.05 * o), 1.0]
 					x.origin.y -= 0.055 * down
-					eye -= 0.05 * down
+					eye -= 0.10 * down
 			if id == me:
 				var p: Player = m.player
 				var y := _node(what).global_basis.get_euler().y
