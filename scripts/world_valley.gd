@@ -592,6 +592,8 @@ func _shore() -> void:
 func use(id: String) -> void:
 	if id == "hatch":
 		things.open_hatch()
+	elif id.begins_with("door:"):
+		things.homes.set_door(id.get_slice(":", 1), id.get_slice(":", 2) == "1")
 
 # --- trees and plants -------------------------------------------------------------------------------
 

@@ -2274,6 +2274,10 @@ func _host_use(id: String, from: int) -> void:
 		Game.save_game()
 		Game.base_changed.emit()
 		Net.to_all("progress", Game.progress_state())
+	elif id.begins_with("door:"):
+		# the same door for everybody: open if it was shut, shut if it was open
+		var house := id.get_slice(":", 1)
+		Net.to_all("used", ["door:%s:%d" % [house, 0 if (world as WorldValley).things.homes.is_open(house) else 1], from])
 	elif id.begins_with("sh:") and mode == Mode.PLAY and shrooms.can_eat(id):
 		shrooms.schedule_regrow(t)
 		_tal(from, "shroom")
@@ -2281,7 +2285,7 @@ func _host_use(id: String, from: int) -> void:
 
 ## What one can also find on a walk between two nights.
 static func _by_day(id: String) -> bool:
-	return id == "hatch" or id.begins_with("page:")
+	return id == "hatch" or id.begins_with("page:") or id.begins_with("door:") or id.begins_with("res:")
 
 func _used(id: String, from: int) -> void:
 	if id.begins_with("sh:"):

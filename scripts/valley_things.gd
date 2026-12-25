@@ -15,16 +15,6 @@ const HID := Gear.HID
 const TEMPLOM := Gear.TEMPLOM
 const SZINPAD := Gear.SZINPAD
 
-## The six houses: which model, what colour its woodwork is, and who lives there: "ott" somebody does,
-## "tv" they sit before the television, "ures" nobody any more, "" + a name: from when that is mended.
-const HOUSES := {
-	"haz1": ["a", Color(0.42, 0.52, 0.62), "ott"],
-	"haz2": ["b", Color(0.60, 0.42, 0.24), "ures"],
-	"haz3": ["c", Color(0.45, 0.52, 0.45), "tv"],
-	"haz4": ["a", Color(0.56, 0.28, 0.22), "bolt"],
-	"haz5": ["b", Color(0.36, 0.48, 0.37), "ott"],
-	"haz6": ["c", Color(0.72, 0.60, 0.36), "lampak"],
-}
 const ROOF := 5.46                       # what a house measures (falu.py)
 const LAMP := Color(1.0, 0.76, 0.46)     # an old bulb
 const ROOM := Color(1.0, 0.70, 0.38)
@@ -33,6 +23,7 @@ const CUSHION := 0.7637                   # and how high its cushion is
 const STAGE := Vector2(2.6, -21.5)       # the middle of the festival's stage (tools/volgy.py keeps its ground clear)
 
 var w: WorldValley
+var homes: ValleyHomes                  # the houses one can walk into
 var _homes := {}                         # house -> [its panes, its lights, its bulbs]
 var _lamps: Array = []                   # [bulb, light] of every street lamp
 var _hands: Array = []                   # [hour hand, minute hand] on each side of the tower
@@ -281,47 +272,9 @@ func home(id: String) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, h[3]), Vector3(h[0], h[1], h[2]))
 
 func _houses() -> void:
-	for id: String in HOUSES:
-		var h: Array = HOUSES[id]
-		var kind: String = h[0]
-		var xf := home(id)
-		put("haz_teto", FALU, xf, 0.0, false)
-		put("haz_" + kind, FALU, xf, 0.0, false)
-		paint(put("haz_%s_szin" % kind, FALU, xf, 90.0, false), h[1])
-		var pane := put("haz_%s_uveg" % kind, FALU, xf, 0.0, false)
-		pane.set_instance_shader_parameter("lit", 0.0)
-		_shade(xf, -4.86, 4.86, 2.66 if kind == "c" else 1.31, 2.1, Vector2(0.30, 0.38), 1.86, 4.5)
-		if kind != "c":
-			# the eaves' shadow over the porch
-			_shade(xf, -4.86, 4.86, 2.66, 0.2, Vector2(0.30, 0.38), 1.86, 4.5)
-		w.shelter(xf.origin, Vector3(10.4, 3.4, 6.2), xf.basis.get_euler().y)
-		var lights: Array = []
-		if kind == "c":
-			solid(xf, Vector3(0, 1.5, 0), Vector3(9.9, 3.4, 5.5))
-			w.deck(xf, Vector2(-0.55, 2.94), Vector2(0.52, 0.23), 0.19)
-			lights.append(glow(xf * Vector3(1.75, 1.35, 3.35), 0.35, 4.0))
-			lights.append(glow(xf * Vector3(-5.6, 1.3, -0.8), 0.30, 3.6))
-		else:
-			solid(xf, Vector3(0, 1.5, -0.70), Vector3(9.9, 3.4, 4.12))
-			# the porch: its floor, the wall with the arch at one end, what closes the other, the balustrades
-			w.deck(xf, Vector2(0.0, 2.04), Vector2(4.9, 0.70), 0.245)
-			w.deck(xf, Vector2(-1.22, 2.94), Vector2(0.58, 0.18), 0.125)
-			solid(xf, Vector3(-4.78, 1.2, 1.49), Vector3(0.26, 2.4, 0.26))
-			solid(xf, Vector3(-4.78, 1.2, 2.58), Vector3(0.26, 2.4, 0.30))
-			solid(xf, Vector3(4.78, 1.2, 2.04), Vector3(0.26, 2.4, 1.42))
-			solid(xf, Vector3(-3.66, 0.7, 2.60), Vector3(2.42, 1.3, 0.16))
-			solid(xf, Vector3(2.40, 0.7, 2.60), Vector3(4.80, 1.3, 0.16))
-			lights.append(glow(xf * Vector3(0.35, 1.35, 1.95), 0.35, 4.0))
-			lights.append(glow(xf * Vector3(-5.6, 1.3, -0.7), 0.30, 3.6))
-			if h[2] == "ott":
-				# somebody waters these
-				put("muskatli", FALU, xf * Transform3D(Basis(), Vector3(-2.62, 0.245, 1.53)), 34.0, false)
-				put("pad", FALU, xf * Transform3D(Basis(), Vector3(1.55, 0.245, 1.62)), 50.0, false)
-				put("tejeskanna", FALU, xf * Transform3D(Basis(Vector3.UP, 0.7), Vector3(3.85, 0.245, 1.62)), 50.0, false)
-		if h[2] == "tv":
-			_tv = lights
-		var smoke := _smoke(xf * Vector3(1.15, ROOF - 0.05, -0.42))
-		_homes[id] = [pane, lights, smoke]
+	homes = ValleyHomes.new(self)
+	add_child(homes)
+	homes.build()
 
 ## Wood smoke from a chimney, more seen than there is of it.
 func _smoke(p: Vector3) -> GPUParticles3D:
@@ -509,7 +462,7 @@ func _street_lamps() -> void:
 			rope(st, pa[i], pb[i], a.distance_to(b) * (0.022 + 0.003 * _hash(i + e[0] * 7.0)), 0.006, 14)
 	# and one from the nearest pole to every gable
 	var gables: Array = [home("bolt") * Vector3(-5.0, 4.3, 0.0), home("templom") * Vector3(-4.62, 5.2, 3.72)]
-	for id: String in HOUSES:
+	for id: String in ["haz1", "haz2", "haz3", "haz4", "haz5", "haz6"]:
 		gables.append(home(id) * Vector3(-4.98, 3.72, 0.55))
 	for g: Vector3 in gables:
 		var best := 0
@@ -1155,9 +1108,7 @@ func refresh() -> void:
 				who = "bolt"
 			"templom":
 				who = "ora"
-			_:
-				who = HOUSES[id][2]
-		var on := who in ["ott", "tv"] or (who != "ures" and _has(who))
+		var on := who == "ott" or _has(who)
 		var h: Array = _homes[id]
 		var pane: MeshInstance3D = h[0]
 		pane.set_instance_shader_parameter("lit", (0.55 if id == "templom" else 1.0) if on else 0.0)

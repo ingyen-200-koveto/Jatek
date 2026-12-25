@@ -44,6 +44,26 @@ const WHO := {
 	"nep7": {"voice": "f", "pitch": 1.10, "glove": "", "look": {"hat": "nincs", "top": "felolto", "bottom": "farmer", "feet": "felcipo", "hair": "oldalt",
 		"acc": "nincs", "eyes": "eber", "nose": "hosszu", "mouth": "vigyor", "brows": "vastag", "fh": "nincs",
 		"skin": "8d5a3b", "hair_color": "1d1612", "top_color": "6a4a2c", "bottom_color": "33302c"}},
+	# who else has a house in the valley: the pensioner before his television, the seamstress, the old lady
+	# at her spinning wheel, the forester, the station-master and the fisherman
+	"lako3": {"voice": "f", "pitch": 0.88, "glove": "", "look": {"hat": "nincs", "top": "melleny", "bottom": "farmer", "feet": "szandal", "hair": "oldalt",
+		"acc": "szemuveg", "eyes": "almos", "nose": "krumpli", "mouth": "mosoly", "brows": "vastag", "fh": "nincs",
+		"skin": "f2d0b4", "hair_color": "e6e2d8", "top_color": "5a6a48", "bottom_color": "6a5a48", "feet_color": "6b4b2e"}},
+	"lako8": {"voice": "n", "pitch": 1.06, "glove": "", "look": {"hat": "nincs", "top": "ing", "bottom": "rovid", "feet": "cipo", "hair": "konty",
+		"acc": "nincs", "eyes": "eber", "nose": "gomb", "mouth": "vigyor", "brows": "vekony", "fh": "nincs",
+		"skin": "d49a73", "hair_color": "b9442a", "top_color": "e8c0b8", "bottom_color": "3a4a66", "feet_color": "8e2f4f"}},
+	"lako9": {"voice": "n", "pitch": 0.82, "glove": "", "look": {"hat": "nincs", "top": "otthonka", "bottom": "rovid", "feet": "szandal", "hair": "konty",
+		"acc": "szemuveg", "eyes": "nyugodt", "nose": "hosszu", "mouth": "mosoly", "brows": "vekony", "fh": "nincs",
+		"skin": "e8b894", "hair_color": "e6e2d8", "top_color": "3a3f6a", "bottom_color": "2b2b30", "feet_color": "2b2b30"}},
+	"lako10": {"voice": "f", "pitch": 0.94, "glove": "", "look": {"hat": "kalap", "top": "felolto", "bottom": "farmer", "feet": "gumicsizma", "hair": "oldalt",
+		"acc": "nincs", "eyes": "eber", "nose": "hosszu", "mouth": "mosoly", "brows": "vastag", "fh": "szakall",
+		"skin": "f0c9a8", "hair_color": "3b2618", "hat_color": "3f4a2a", "top_color": "4a5a34", "bottom_color": "4a4032", "feet_color": "2f3f2a"}},
+	"bakter": {"voice": "f", "pitch": 1.06, "glove": "", "look": {"hat": "svajci", "top": "felolto", "bottom": "farmer", "feet": "felcipo", "hair": "oldalt",
+		"acc": "nincs", "eyes": "eber", "nose": "gomb", "mouth": "mosoly", "brows": "szigoru", "fh": "bajusz",
+		"skin": "e8b894", "hair_color": "8c8c88", "hat_color": "b0241c", "top_color": "26304a", "bottom_color": "26262b", "feet_color": "1d1a18"}},
+	"halasz": {"voice": "f", "pitch": 0.86, "glove": "", "look": {"hat": "sapka", "top": "pulcsi", "bottom": "kertesz", "feet": "gumicsizma", "hair": "gondor",
+		"acc": "nincs", "eyes": "nyugodt", "nose": "krumpli", "mouth": "vigyor", "brows": "vastag", "fh": "szakall",
+		"skin": "c08860", "hair_color": "3b2618", "hat_color": "2f4a6a", "top_color": "d8d2c2", "bottom_color": "4a5a3a", "feet_color": "b8862a"}},
 }
 const PACE := 1.05                   # metres a second
 const SEAT := -0.292                 # how far the feet are above the bench's top when somebody sits on it

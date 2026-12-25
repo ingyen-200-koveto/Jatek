@@ -511,7 +511,7 @@ def bent(kind):
         k = 0.96 + 0.06 * a
         q = mul(WHITE, k * (0.80 if h < 0.60 else 1.0))
         q = mix(q, S(0.50, 0.44, 0.36), 0.30 * smooth(0.10, 0.0, h) + 0.22 * smooth(0.5, 0.0, CEIL - p[1]) * (0.6 + 0.8 * a))
-        return worn(q, 0.10 + 0.25 * max(0.0, fbm(p, 1.6, 9)) * smooth(0.9, 0.0, h))
+        return worn(q, 0.02 + 0.15 * max(0.0, fbm(p, 1.6, 9)) * smooth(0.9, 0.0, h))
     mirror = lambda o: [(-a, b) for a, b in o[::-1]]
     front = Plane((0, 0, z1), (-1, 0, 0))
     back = Plane((0, 0, z0))
