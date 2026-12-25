@@ -1,9 +1,21 @@
-CSIGASZEDŐ – teszt verzió 0.12.0
+CSIGASZEDŐ – teszt verzió 0.12.1
 ================================
 
 Indítás: Csigaszedo.exe (Windows 10/11, 64 bit). Nem kell telepíteni.
 Ha a Windows SmartScreen szól: "További információ" -> "Futtatás mindenképp".
 (Aláíratlan teszt exe, ezért szól. Steamről indítva ilyen nem lesz.)
+
+ÚJ A 0.12.1-BEN
+---------------
+ * Az indulás nem akad be a "Paprikasss presents" képnél: a kép végig mozog,
+   a játék közben, a háttérben tölt be mindent.
+ * A zsákot a nyakánál összefogva viszitek, szedéskor kinyílik, letéve pedig
+   bekötve áll. A társad zsákját is a nyakánál fogva veszed el.
+ * Baktartás és falmászás új, emberi mozdulatokkal: a társad leguggol, és
+   összefonja az ujjait, te a vállába kapaszkodva fellépsz a kezére, ő
+   megemel, te pedig hasra, térdre, aztán fel. A vödör közben a hátadon van.
+ * A fal tetejéről a túloldalon is le lehet jönni: arra mész le, amerre nézel.
+ * Javítva: az otthon mellett az egyik fal belelógott a kerítésbe.
 
 ÚJ A 0.12.0-BAN
 ---------------

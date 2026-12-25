@@ -109,7 +109,9 @@ static func _show(a: Array) -> void:
 	if is_instance_valid(a[0]):
 		(a[0] as GeometryInstance3D).layers = a[1]
 
+## One turn of the game, with its picture drawn. (Not the signal of the drawing itself: that never comes while the
+## window is minimised, and a friend's game would wait for this one all the time.)
 func _picture() -> float:
 	var t := Time.get_ticks_usec()
-	await RenderingServer.frame_post_draw
+	await get_tree().process_frame
 	return (Time.get_ticks_usec() - t) / 1000.0
