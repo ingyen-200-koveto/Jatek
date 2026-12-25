@@ -360,9 +360,12 @@ func step(dt: float) -> void:
 	if pl.pair_lock == "up" and _things.has("haz6") and _places().bell_wall >= 0 and m.field.perch_at == _places().bell_wall:
 		pl.perch_thing = "thing:haz6"
 
-## Where the little bell lies on the castle's wall (INF: it is gone, or nobody has asked for it).
-func on_wall() -> Vector3:
-	return (_things["haz6"][0] as Node3D).global_position if _things.has("haz6") else Vector3.INF
+## Where the little bell lies on the castle's wall (INF: it is gone, or nobody has asked for it, or not on the
+## wall that is asked about).
+func on_wall(spot := -1) -> Vector3:
+	if not _things.has("haz6") or spot >= 0 and (_places() == null or _places().bell_wall != spot):
+		return Vector3.INF
+	return (_things["haz6"][0] as Node3D).global_position
 
 func _all() -> void:
 	for id: int in Net.players:
@@ -428,7 +431,7 @@ func _spot(house: String) -> Transform3D:
 			return p.tower_at * Transform3D(Basis(Vector3.UP, 0.4), Vector3(-0.55, 0.02, -0.75))
 		"haz6":
 			var x: Transform3D = w.walls[p.bell_wall].x
-			return x * Transform3D(Basis(Vector3.UP, 0.3), Vector3(-0.30, Pair.TOP, -0.16))
+			return x * Transform3D(Basis(Vector3.UP, 0.3), Vector3(-0.52, Pair.TOP, -0.30))
 		"haz7":
 			return ground.call(-124.3, 62.0, 0.9)
 		"haz10":

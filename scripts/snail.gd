@@ -271,7 +271,7 @@ func _on_wall(t: float, world: World) -> void:
 		return
 	var w: Transform3D = world.walls[perch].x
 	var u := (t - born) * 0.055 + seed_v
-	position = w * Vector3(0.20 * sin(u), Pair.TOP + 0.002, -0.12 + 0.03 * sin(u * 1.7))
+	position = w * (SnailField.ON_WALL + Vector3(0.13 * sin(u), 0.002, 0.03 * sin(u * 1.7)))
 	yaw = w.basis.get_euler().y - PI / 2 * clampf(cos(u) * 3.0, -1.0, 1.0)
 	basis = Basis(Vector3.UP, yaw).scaled(Vector3.ONE * mm * VIS_K / 1000.0)
 

@@ -82,6 +82,8 @@ var _gear := Vector2i(-1, 0)
 var head_slot: Node3D
 var back_slot: Node3D          # on the spine, turned so +Z is the picker's back; origin at the spine bone
 var carry_back := false         # a basket on the back: straps on, the backpack accessory off
+var _ties: Array = []
+var _straps := false            # the bucket hangs on the back for a moment (see ArmRig._on_shoulder): the straps alone
 var tied := ""                  # what somebody in the valley is waiting for, tied on our back (errands.gd): which part of videk.glb
 var _tied: Node3D
 var tag: NameTag
@@ -166,13 +168,13 @@ static func _mark_seat(mi: MeshInstance3D) -> void:
 	for i in v.size():
 		if i & 255 == 0:
 			Game.breathe()
-		if v[i].y > 0.435 or v[i].y < 0.29:
+		if v[i].y > 0.447 or v[i].y < 0.236:      # (between the lowest waistband and the shortest hem)
 			continue
 		var own := 0.0
 		for j in per:
 			if int(bones[i * per + j]) in under:
 				own += w[i * per + j]
-		if own > 0.9:
+		if own > 0.55:
 			raw[i * stride + off + 3] = 76
 	mesh.surface_update_attribute_region(0, 0, raw)
 
@@ -543,7 +545,7 @@ func set_look(l: Dictionary) -> void:
 						show = look.acc == "sal" and val == scarf
 						mi.position.z = 0.009 if top == "kabat2" else 0.0        # out over the storm coat's cape
 					"hev", "csat":
-						show = pack and top == val
+						show = (pack or _straps) and top == val
 		mi.visible = show
 		mi.set_instance_shader_parameter("tint", tint)
 		mi.set_instance_shader_parameter("tint2", tint2)
@@ -619,6 +621,7 @@ func equip(ct: int, tt: int) -> void:
 			arms.cont_scale = {"kosar": 0.62, "zsak": 0.68}.get(id, 0.67)
 			arms.cont_out = {"kosar": 0.135, "zsak": 0.100}.get(id, 0.115)
 			arms.cont_bar = String(container.get_meta("bar", "wood"))
+			arms.cont_deep = Gear.half_depth(container) * arms.cont_scale
 			container.top_level = true
 			add_child(container)
 			arms.cont = container
@@ -837,6 +840,42 @@ func set_carry_back(on: bool) -> void:
 	carry_back = on
 	set_look(look)
 
+## The straps the container hangs on while both hands are needed: a basket's, and from where they end on the
+## back four more pieces to its handle.
+func straps(on: bool) -> void:
+	if on == _straps:
+		return
+	_straps = on
+	set_look(look)
+	if on and _ties.is_empty():
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.026, 1.0, 0.006)
+		for i in 4:
+			var mi := MeshInstance3D.new()
+			mi.mesh = bm
+			mi.material_override = MeshLib.std(Color(0.115, 0.052, 0.024).linear_to_srgb(), 0.6)
+			mi.top_level = true
+			add_child(mi)
+			_ties.append(mi)
+	for mi: MeshInstance3D in _ties:
+		mi.visible = on
+		mi.cast_shadow = (meshes["body"] as MeshInstance3D).cast_shadow
+
+## Pulls those taut between the back and the handle (at, world; the bar goes along x).
+func pull_straps(trunk: Transform3D, hips: Transform3D, at: Vector3, bar: Vector3) -> void:
+	if not _straps:
+		return
+	var out := float(BACK_AT.get(worn_top(look, gear), 0.34)) - 0.092
+	for i in 4:
+		var o := -1.0 if i % 2 == 0 else 1.0
+		var a := trunk * Vector3(o * 0.108, 0.828, out + 0.004) if i < 2 else trunk.interpolate_with(hips, 0.6) * Vector3(o * 0.112, 0.442, out + 0.006)
+		var b := at + bar * o * (0.034 if i < 2 else 0.020)
+		(_ties[i] as MeshInstance3D).visible = i < 2 or tied == ""      # (over what is tied there already, not through it)
+		var d := b - a
+		var y := d.normalized()
+		var x := (bar - y * bar.dot(y)).normalized()
+		(_ties[i] as MeshInstance3D).global_transform = Transform3D(Basis(x, d, x.cross(y)), (a + b) * 0.5)
+
 func set_lamp(on: bool, energy := 2.2, angle := 26.0, reach := 16.0, shadows := false) -> void:
 	lamp_on = on
 	lamp.light_energy = energy if on else 0.0
@@ -868,11 +907,19 @@ func show_own(on: bool) -> void:
 	for n: String in meshes:
 		if n.get_slice("_", 0) in OWN:
 			(meshes[n] as MeshInstance3D).cast_shadow = see
+	for h: MeshInstance3D in _ties:
+		h.cast_shadow = see
 	for h in arms.hands + [container, tool]:
 		if h:
 			for m: GeometryInstance3D in (h as Node).find_children("*", "GeometryInstance3D", true, false):
 				if not Konnyu.is_shade(m):
 					m.cast_shadow = see
+
+## And climbing, only the trousers and the boots: from up here we would look down into an empty collar.
+func show_legs(on: bool) -> void:
+	for n: String in meshes:
+		if n.get_slice("_", 0) in ["bot", "botl", "feet"]:
+			(meshes[n] as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on else GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 
 func play(n: String, blend := 0.2, speed := 1.0) -> void:
 	if anim == null or not anim.has_animation(n):

@@ -137,7 +137,7 @@ def zomanc():
     foot = [(0.1140, 0.0), (0.1195, 0.0), (0.1212, 0.003), (0.1214, 0.0125), (0.1198, 0.0165), (0.1172, 0.0165), (0.1150, 0.010)]
     lathe(b, foot, 64, lambda t, k, p: worn(muddy(blue, p, 0.03, 0.6), 0.55 * smooth(0.1, 0.7, fbm(p, 24, 3))), close=True)
     b.mat("black")
-    lathe(b, [(0.117, 0.006), (0.0, 0.006)], 32, S(0.12, 0.12, 0.13), close=False)
+    lathe(b, [(0.0, 0.006), (0.117, 0.006)], 32, S(0.12, 0.12, 0.13), close=False)      # seen from below
     b.mat("glaze")
     for sx in (-1, 1):
         # a riveted plate that follows the wall, with a lug the wire turns in

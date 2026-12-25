@@ -9,6 +9,7 @@ extends SkeletonModifier3D
 const SIZE := 0.86                     # the gloves on these short, sturdy arms
 const BONES := [["upper_arm.L", "forearm.L", "hand.L"], ["upper_arm.R", "forearm.R", "hand.R"]]
 const OUT := [-1.0, 1.0]               # which way is outwards (the character faces -Z)
+const OVER := 0.72                     # so far along it is behind the shoulder, on its way onto the back (_sling)
 const SNAIL_K := 0.055                 # the snail held up: its shell this wide (m), big enough to be seen
 const SNAIL_AT := Vector3(0.012, -0.018, -0.088)   # where in the palm a picked snail sits (hand space)
 
@@ -34,6 +35,7 @@ var clap_pace := 3.6                   # claps a second, and where in the clap t
 var _clap_k := 0.0
 var _clap_t := 0.0
 var _legs := [[-1, -1], [-1, -1]]
+var _feet := [-1, -1]
 
 # two of them together (pair.gd says what)
 var task: Array = [null, null]         # per hand: [where the glove goes (world), its pose, where the elbow points (rig space), how much: 0..1]
@@ -45,9 +47,12 @@ var came: Array = [null, null]         # per hand: [where the bucket in it comes
 var second: Node3D                     # somebody else's bucket, in the right hand
 var give: Variant = null               # and it is held out: [where to (world), 0..1]
 var tool_back := 0.0                   # 0..1: the tool is on the back, both hands are needed
+var whole: Climb.Body                  # the whole body does something of its own (climb.gd): where all of it is (world)
+var letting := false                   # and it is on its way back to the animation
+var sling := false                     # both hands are needed for climbing: the container goes on the back too
+var _sling := 0.0
 var _hang2 := Swing.new()
 var _face2 := 0.0
-var _feet := [-1, -1]
 
 var cont: Node3D                       # the container in the left hand (or null)
 var cont_scale := 0.7
@@ -55,6 +60,7 @@ var cont_bar := "wire"
 var cont_yaw := PI / 2                 # the handle runs fore and aft
 var cont_out := 0.115                  # how far beside the shoulder it is carried
 var cont_full := 0.0
+var cont_deep := 0.11                  # half its depth: how far off the back it hangs there
 var tool: Node3D                       # the tool in the right hand (or null)
 var tool_bar := "tool"
 var tool_len := 0.5
@@ -64,6 +70,7 @@ var gold := false                      # it is the golden one: on the bare palm,
 
 var _b := [[-1, -1, -1], [-1, -1, -1]]
 var _spine := -1
+var _hips := -1
 var _l1 := 0.2
 var _l2 := 0.15
 var _hold := [0.0, 0.0]                # 0..1 per hand: the arm follows the animation .. what it holds
@@ -86,6 +93,7 @@ func setup(r: Node3D) -> void:
 		rig.add_child(h)
 		hands[i] = h
 	_spine = sk.find_bone("spine")
+	_hips = sk.find_bone("hips")
 	for i in 2:
 		_legs[i][0] = sk.find_bone(["thigh.L", "thigh.R"][i])
 		_legs[i][1] = sk.find_bone(["shin.L", "shin.R"][i])
@@ -124,6 +132,15 @@ func _process_modification_with_delta(dt: float) -> void:
 		can_t += dt
 		if can_t > FpGarden.POUR:
 			can_t = -1.0
+	if letting and whole:
+		whole.k -= dt / 0.28
+		for i in 2:
+			if task[i] != null:
+				task[i][3] = minf(float(task[i][3]), whole.k)
+		if whole.k <= 0.0:
+			whole = null
+			letting = false
+			task = [null, null]
 	var sk := get_skeleton()
 	var gx := sk.global_transform.orthonormalized()
 	var rb := rig.global_basis.orthonormalized()
@@ -135,6 +152,8 @@ func _process_modification_with_delta(dt: float) -> void:
 	for i in 2:
 		if step[i] != null and _fk <= 0.0:
 			_leg(sk, gx, rb, i)
+	if whole and _fk <= 0.0:
+		_whole(sk)
 	if sit:
 		_sit(sk)
 	clap = maxf(0.0, clap - dt)
@@ -159,9 +178,14 @@ func _process_modification_with_delta(dt: float) -> void:
 	if _read_k > 0.4:
 		_read(sk, gx, rb)
 		return
+	var held := cont != null and cont.visible and not pull
+	_sling = move_toward(_sling, 1.0 if sling and held else 0.0, dt * 2.6)
+	(rig as CharRig).straps(_sling > OVER + 0.1)
 	if bars[0] != null and not pull:
 		_bar(sk, gx, rb, 0)
-	elif task[0] != null and not pull and (cont == null or not cont.visible):
+	elif held and _sling > OVER:
+		_on_shoulder(sk, gx, rb)
+	elif task[0] != null and not pull and not held:
 		_do(sk, gx, rb, 0)
 	elif pull:
 		_pull(sk, gx, rb)
@@ -193,26 +217,7 @@ func _do(sk: Skeleton3D, gx: Transform3D, rb: Basis, i: int) -> void:
 	(hands[i] as FpHand).pose(String(q[1]))
 	var t: Transform3D = q[0]
 	t.basis = t.basis.orthonormalized().scaled(Vector3.ONE * SIZE)
-	_place(sk, gx, i, t, float(q[3]), rb * (q[2] as Vector3))
-
-## Closes a hand round a bar and lets the arm follow.
-func _bar(sk: Skeleton3D, gx: Transform3D, rb: Basis, i: int) -> void:
-	var q: Array = bars[i]
-	var h := hands[i] as FpHand
-	var how := String(q[2])
-	h.pose(how)
-	var s := _shoulder(sk, gx, i)
-	var pole := rb * (q[3] as Vector3)
-	var e := s + rb * Vector3(0.05 * float(OUT[i]), -0.2, 0.05)
-	for n in 3:
-		h.hold(q[0], q[1], e, how)
-		e = _elbow(s, h.global_position, pole)
-	h.hold(q[0], q[1], e, how)
-	_place(sk, gx, i, h.global_transform, float(q[4]), pole)
-
-## The glove for a hand with its fingers that way and its back that way (world), the wrist at `at`.
-static func glove(fingers: Vector3, back: Vector3, at: Vector3) -> Transform3D:
-	return _facing(fingers, back, at)
+	_place(sk, gx, i, t, float(q[3]), (q[2] as Vector3) if whole else rb * (q[2] as Vector3))
 
 ## Bends a leg so that its sole stands on step[i].
 func _leg(sk: Skeleton3D, gx: Transform3D, rb: Basis, i: int) -> void:
@@ -236,11 +241,97 @@ func _leg(sk: Skeleton3D, gx: Transform3D, rb: Basis, i: int) -> void:
 	_joint(sk, gx, th, sh, ft, knee, to)
 	sk.set_bone_global_pose(ft, Transform3D(foot.basis, gx.affine_inverse() * to))
 
+## The trunk, the legs and the boots where climb.gd has them.
+func _whole(sk: Skeleton3D) -> void:
+	var inv := rig.global_transform.orthonormalized().affine_inverse()
+	var h := inv * whole.hips
+	var w := inv * whole.waist
+	var e := inv * whole.head
+	var k := smoothstep(0.0, 1.0, whole.k)
+	fall._put(sk, "hips", h.basis, h.origin, k)
+	fall._put(sk, "spine", w.basis, w.origin, k)
+	fall._put(sk, "head", e.basis, e.origin, k)
+	for i in 2:
+		var hip := h * Vector3(float(OUT[i]) * Fall.LEG_X, 0, 0)
+		var d := inv * (whole.ankle[i] as Vector3) - hip
+		var l := clampf(d.length(), 0.07, Fall.THIGH + Fall.SHIN - 0.0015)
+		d = d.normalized()
+		var c := clampf((Fall.THIGH * Fall.THIGH + l * l - Fall.SHIN * Fall.SHIN) / (2.0 * Fall.THIGH * l), -1.0, 1.0)
+		var pole := inv.basis * (whole.knee[i] as Vector3)
+		pole = (pole - d * pole.dot(d)).normalized()
+		var knee := hip + (d * c + pole * sqrt(1.0 - c * c)) * Fall.THIGH
+		var a := hip + d * l
+		var s := ".L" if i == 0 else ".R"
+		fall._put(sk, "thigh" + s, Fall._limb(hip, knee, pole), hip, k)
+		fall._put(sk, "shin" + s, Fall._limb(knee, a, pole), knee, k)
+		fall._put(sk, "foot" + s, inv.basis * (whole.foot[i] as Basis), a, k)
+
+## Closes a hand round a bar and lets the arm follow.
+func _bar(sk: Skeleton3D, gx: Transform3D, rb: Basis, i: int) -> void:
+	var q: Array = bars[i]
+	var h := hands[i] as FpHand
+	var how := String(q[2])
+	h.pose(how)
+	var s := _shoulder(sk, gx, i)
+	var pole := rb * (q[3] as Vector3)
+	var e := s + rb * Vector3(0.05 * float(OUT[i]), -0.2, 0.05)
+	for n in 3:
+		h.hold(q[0], q[1], e, how)
+		e = _elbow(s, h.global_position, pole)
+	h.hold(q[0], q[1], e, how)
+	_place(sk, gx, i, h.global_transform, float(q[4]), pole)
+
+## The glove for a hand with its fingers that way and its back that way (world), the wrist at `at`.
+static func glove(fingers: Vector3, back: Vector3, at: Vector3) -> Transform3D:
+	return _facing(fingers, back, at)
+
+## From the character's own space, standing straight, to where its trunk is now (world).
+func _trunk(sk: Skeleton3D, gx: Transform3D) -> Transform3D:
+	return gx * sk.get_bone_global_pose(_spine) * sk.get_bone_global_rest(_spine).affine_inverse() * _to_rig(gx)
+
+func _to_rig(gx: Transform3D) -> Transform3D:
+	return gx.affine_inverse() * rig.global_transform.orthonormalized()
+
+## Where the left hand lets go of a container that goes on the back: behind the shoulder, the elbow up.
+func _behind(s: Vector3, rb: Basis) -> Vector3:
+	return s + rb * Vector3(-0.055, 0.170, 0.215)
+
+## On the back: the handle over the shoulder strap, the bottom against the back. It leans on it when they bend forwards.
+func _on_shoulder(sk: Skeleton3D, gx: Transform3D, rb: Basis) -> void:
+	var k := smoothstep(OVER, 1.0, _sling)
+	var x := _trunk(sk, gx)
+	var hang := float(cont.get_meta("grip", 0.4)) * cont_scale
+	var b := x.basis.orthonormalized()
+	var y := Vector3.UP
+	var off := y.dot(b.z)
+	if off > 0.0:
+		y = (y - b.z * off).normalized()
+	y = y.lerp(b.y, 0.35).normalized()
+	var ax := (b.x - y * b.x.dot(y)).normalized()
+	var on := Transform3D(Basis(ax, y, ax.cross(y)).scaled(Vector3.ONE * cont_scale), x * Vector3(0.0, 0.76 - 0.6 * fall.pack, 0.243 + fall.pack + cont_deep + (0.03 if tool and tool_back > 0.5 else 0.0)) - y * hang)
+	var s := _shoulder(sk, gx, 0)
+	var g := _behind(s, b)
+	var from := Transform3D(Basis(b.x, Vector3.UP, b.x.cross(Vector3.UP)).orthonormalized().scaled(Vector3.ONE * cont_scale), g - Vector3(0, hang, 0))
+	cont.global_transform = from.interpolate_with(on, k)
+	(rig as CharRig).pull_straps(x, gx * sk.get_bone_global_pose(_hips) * sk.get_bone_global_rest(_hips).affine_inverse() * _to_rig(gx), cont.global_transform * Vector3(0, float(cont.get_meta("grip", 0.4)), 0), cont.global_basis.x.normalized())
+	# and the hand comes back from there to what it has to do
+	var h := hands[0] as FpHand
+	var pole := b * Vector3(-0.9, 0.5, -0.35)
+	h.pose(cont_bar if k < 0.35 else (String(task[0][1]) if task[0] != null else "rest"))
+	var to := _free_hand(sk, gx, 0)
+	if task[0] != null:
+		var t: Transform3D = task[0][0]
+		t.basis = t.basis.orthonormalized().scaled(Vector3.ONE * SIZE)
+		var tk := smoothstep(0.0, 1.0, float(task[0][3]))
+		to = to.interpolate_with(t, tk)
+		pole = pole.lerp((task[0][2] as Vector3) if whole else rb * (task[0][2] as Vector3), k * tk)
+	h.hold(g, (-b.x if cont_bar != "neck" else Vector3.DOWN), _elbow(s, g, pole), cont_bar)
+	_place(sk, gx, 0, h.global_transform.interpolate_with(to, k), 1.0 if k < 1.0 or task[0] != null else 0.0, pole)
+
 ## The tool slung across the back.
 func _on_back(sk: Skeleton3D, gx: Transform3D) -> void:
 	var k := smoothstep(0.0, 1.0, tool_back)
-	var to_rig := rig.global_transform.orthonormalized().affine_inverse() * gx
-	var bend := gx * sk.get_bone_global_pose(_spine) * sk.get_bone_global_rest(_spine).affine_inverse() * to_rig.affine_inverse()
+	var bend := _trunk(sk, gx)
 	var u := Vector3(0.42, 0.90, 0.0).normalized()
 	var on := Transform3D(Basis(Vector3.BACK.cross(-u).normalized(), Vector3.BACK, -u), Vector3(-0.16, 0.44, 0.275 + 0.03 * (1.0 - k)))
 	var t := bend * on
@@ -412,8 +503,13 @@ func _carry(sk: Skeleton3D, gx: Transform3D, rb: Basis, dt: float) -> void:
 		Gear.open_mouth(cont, smoothstep(0.35, 1.0, meet))
 	_off[0] = want if _hang.resting() else (_off[0] as Vector3).lerp(want, 1.0 - exp(-18.0 * dt))
 	var g: Vector3 = s + rb * (_off[0] as Vector3)
+	var up := smoothstep(0.0, OVER, _sling)
+	if up > 0.0:
+		# out to the side and up over the shoulder
+		var mid := s + rb * Vector3(-0.40, 0.02, -0.10)
+		g = g.lerp(mid, up).lerp(mid.lerp(_behind(s, rb), up), up)
 	var floor_y := rig.global_position.y + 0.006
-	var pole := rb * (Vector3(-0.45, 0.0, 1.0) if not sack else Vector3(-0.55, -0.75, 0.8))
+	var pole := rb * (Vector3(-0.45, 0.0, 1.0) if not sack else Vector3(-0.55, -0.75, 0.8)).lerp(Vector3(-0.9, 0.5, -0.35), up)
 	if _fk > 0.0:
 		# it goes up with the arm, swings right over and comes down on its bottom beside them
 		var f := fall.hand(0, fall.t)

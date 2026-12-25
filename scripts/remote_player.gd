@@ -123,6 +123,10 @@ func _show_container() -> void:
 func look_dir() -> Vector3:
 	return Vector3(-sin(_yaw) * cos(_pitch), sin(_pitch), -cos(_yaw) * cos(_pitch))
 
+## Which way they look, wherever something else has turned them (see `fixed`).
+func look_yaw() -> float:
+	return _target_yaw
+
 func running() -> bool:
 	return _anim == "run"
 

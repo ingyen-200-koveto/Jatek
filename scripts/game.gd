@@ -792,6 +792,7 @@ const TXT := {
 	"prompt_bak": ["Bakot tartasz a falnál", "Give a leg up at the wall"],
 	"prompt_bak_off": ["Elég volt, leteszed a kezed", "Enough, lower your hands"],
 	"prompt_bak_down": ["Leugrasz", "Jump down"],
+	"prompt_bak_over": ["Átmászol a túloldalra", "Climb over to the other side"],
 	"prompt_mate_take": ["Elveszed: %s vödre", "Take %s's bucket"],
 	"prompt_mate_back": ["Visszaveszed a vödröd", "Take your bucket back"],
 	"prompt_mate_give": ["Visszaadod a vödrét: %s", "Give %s the bucket back"],

@@ -255,6 +255,12 @@ var second := 0                        # whose bucket is in our right hand
 var second_kg := 0.0
 var pair_lock := ""                    # "hold": our hands are a step; "up": we stand on somebody's
 var pair_eye := -1.0                   # how high our eyes are meanwhile
+var pair_say := ""                     # what E does just then (a text's key)
+var pair_near := true                  # up on a wall: we look back to where we came from, not to the other side
+var pair_body: Climb.Body              # climbing: our own body (world), our eyes hang on its head ...
+var pair_head := 1.0                   # ... so much (0..1)
+var _pair_own := false
+var _pair_k := 0.0                     # 0..1: how much they do
 var perch_thing := ""                  # up on somebody's hands: something else than a snail lies on the wall (its id for E)
 var ride_prompt := ""                  # aboard the boat or the handcar (pair_lock "row", "sit", "pump"): what it says
 
@@ -338,6 +344,9 @@ func _process(dt: float) -> void:
 	camera.rotation = Vector3(pitch, 0, sin(_bob * 0.5) * 0.004 * moving * bk)
 	if slip_t >= 0.0:
 		_go_down(dt)
+	_pair_k = move_toward(_pair_k, 1.0 if pair_body else 0.0, dt * 5.0)
+	if pair_body:
+		_by_body()
 	if zap_t >= 0.0:
 		_jump(dt)
 	_update_look()
@@ -418,6 +427,31 @@ func _go_down(dt: float) -> void:
 	var look := Basis(Vector3.UP, way.y * 0.35 * cos(way.x) + _slip_look.x) * Basis(Vector3.RIGHT, f.sight() + _slip_look.y) * Basis(Vector3.BACK, _tilt(f) * 0.4)
 	camera.position = camera.position.lerp(f.eyes(), k)
 	camera.basis = Basis(camera.basis.get_rotation_quaternion().slerp(look.get_rotation_quaternion(), k))
+
+## Climbing, we see it from where our own head is (climb.gd).
+func _by_body() -> void:
+	var k := smoothstep(0.0, 1.0, _pair_k) * pair_head
+	camera.position = camera.position.lerp(global_transform.affine_inverse() * (pair_body.eyes() + pair_body.back), k)
+	camera.rotation.z += asin(clampf(pair_body.head.basis.x.y, -0.6, 0.6)) * 0.45 * k
+
+## Both hands are needed: what we carry hangs on our own figure, where it is put down from or taken along.
+func pair_dress(on: bool) -> void:
+	rig.equip(Gear.container_tier() if on and view.visible else -1, Gear.tool_tier() if on and view.visible else 0)
+	if not on:
+		return
+	rig.arms.gone = bucket_lost
+	if rig.container:
+		rig.container.visible = not bucket_lost
+	rig.set_fill(clampf(bucket_kg / capacity(), 0.0, 1.0))
+	rig.arms.at_once()
+	_own_seen(false)
+
+## Whether we see our own legs meanwhile. (The hands are FpPair's.)
+func pair_own(on: bool) -> void:
+	if on != _pair_own:
+		_pair_own = on
+		rig.show_legs(on)
+		_own_layers(FpView.LAYER if on else 2)
 
 ## How far the head hangs over to one side.
 func _tilt(f: Fall) -> float:
@@ -573,8 +607,12 @@ func _pair_actions() -> void:
 			view.pick(candidate)
 			said.emit("bak_grab", candidate.id)
 			said.emit("pick", candidate.id)
-	elif go or Input.is_action_just_pressed("move_back") or Input.is_action_just_pressed("crouch"):
-		said.emit("bak_down", null)
+	elif pair_say == "":
+		return                             # (still on the way up, or down)
+	elif go or Input.is_action_just_pressed("move_forward") or Input.is_action_just_pressed("crouch"):
+		said.emit("bak_down", pair_near)
+	elif Input.is_action_just_pressed("move_back"):
+		said.emit("bak_down", not pair_near or pair_say == "prompt_bak_down")
 
 ## One press and the snail is on its way into the bucket. The host only says afterwards whether somebody
 ## else was quicker (pick_failed).
@@ -850,9 +888,9 @@ func _update_look() -> void:
 			candidate = null
 		prompt = ride_prompt
 	elif pair_lock == "hold":
-		prompt = Game.t("prompt_bak_off")
+		prompt = Game.t(pair_say) if pair_say != "" else ""
 	elif pair_lock == "up":
-		prompt = Game.t("use_thing") % Game.t("th_t_harang") if perch_thing != "" else (Game.t("prompt_pick") if candidate else Game.t("prompt_bak_down"))
+		prompt = Game.t("use_thing") % Game.t("th_t_harang") if perch_thing != "" else (Game.t("prompt_pick") if candidate else (Game.t(pair_say) if pair_say != "" else ""))
 	elif mate_use != "":
 		prompt = Game.t("prompt_mate_" + mate_use)
 		if prompt.contains("%s"):

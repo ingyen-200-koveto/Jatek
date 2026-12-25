@@ -482,6 +482,14 @@ static func held_model(tier: int, fine := false) -> Node3D:
 	n.set_meta("open", 0.0)
 	return n
 
+## Half of how deep it is, front to back.
+static func half_depth(n: Node3D) -> float:
+	var r := 0.0
+	for c in n.get_children():
+		if c is MeshInstance3D and (c as MeshInstance3D).mesh:
+			r = maxf(r, (c as MeshInstance3D).mesh.get_aabb().size.z * 0.5)
+	return clampf(r, 0.10, 0.19)
+
 ## A container set down somewhere. Nobody leaves a sack gaping: its neck is tied up with a cord, and it stands on what is in it.
 static func tied_model(tier: int, fine := false) -> Node3D:
 	if String(CONTAINERS[clampi(tier, 0, CONTAINERS.size() - 1)].id) != "zsak":

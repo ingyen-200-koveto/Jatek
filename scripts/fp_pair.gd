@@ -1,7 +1,8 @@
 class_name FpPair
 extends Node3D
 ## What we see of our own hands when two of us do something together: the right one goes out for a friend's
-## bucket and carries it beside our own; both make a step for somebody going up a wall, or lie on top of it.
+## bucket and carries it beside our own; both make a step for somebody going up a wall, or haul ourselves up it
+## and keep our balance on the way down (climb.gd).
 ## The tool is on our back meanwhile. Owned by FpView, which runs it every frame.
 
 const AWAY := 0.30                     # the hand comes back empty (s)
@@ -10,11 +11,12 @@ const DOWN_T := 0.34                   # it is put down on the ground
 
 var v: FpView
 var act := ""                          # reach, tug, home, have, give, away, or nothing: the friend's bucket
-var on_wall := ""                      # "cup": our hands are the step; "wall": they lie on top of it
-var spot := Transform3D()              # that wall (pair.gd)
+var on_wall := ""                      # "cup": our hands are the step; "up", "down": climbing; "body": busy, but not here
+var spot := Transform3D()              # that wall (climb.gd)
 var t := 0.0                           # and how far along it is
-var d := -1.0
+var air := 0.0                         # "down": how long we fly
 var _t := 0.0
+var _c := 0.0                          # 0..1: how much the hands are the step
 var _k := 0.0                          # 0..1: how much the hands are at the wall
 var _grip: Callable                    # -> where the handle is that we are after (world)
 var _hand: FpHand
@@ -122,6 +124,7 @@ func stop() -> void:
 	act = ""
 	on_wall = ""
 	_k = 0.0
+	_c = 0.0
 	_clear_pail()
 	for h: FpHand in [_hand, _left]:
 		if h:
@@ -138,6 +141,7 @@ func _home(off: Vector3) -> Vector3:
 
 func update(dt: float, off: Vector3) -> void:
 	_k = move_toward(_k, 1.0 if on_wall != "" else 0.0, dt * 4.0)
+	_c = move_toward(_c, 1.0 if on_wall == "cup" else 0.0, dt * 3.4)
 	if act != "":
 		_bucket(dt, off)
 	elif _hand and _k <= 0.0:
@@ -234,37 +238,61 @@ func _bucket(dt: float, off: Vector3) -> void:
 		return
 	h.hold(g, x if x.dot(yb.x) > 0.0 else -x, ex, v._bar)
 
-## Both hands where the friend's foot goes, or on top of the wall in front of us.
+## Both hands where the friend's foot goes; or, up on the wall, the bare right one that picks what sits there.
 func _at_wall() -> void:
 	var gx := v.cam.global_transform
-	var k := FpView._ease(_k)
-	var yb := spot.basis
+	var k := FpView._ease(_c)
 	for i in 2:
 		var o := float(ArmRig.OUT[i])
 		var h := _need(i == 0)
-		var x: Transform3D
-		var elbow: Vector3
-		if on_wall == "cup" or (on_wall == "" and d >= -5.0 and t < 0.0):
-			var at := Pair.holder(spot)
-			var lift := clampf(Pair.lift(t, d), 0.0, 1.04) if t >= 0.0 else 0.0
-			var dip := 0.035 * exp(-pow((t - Pair.FOOT) / 0.09, 2.0)) if t >= 0.0 and d < 0.0 else 0.0
-			var p := Vector3(o * 0.105, lerpf(Pair.LOW, Pair.HIGH, lift) - dip - 0.03, -Pair.AHEAD - 0.02 + 0.014 * o)
-			x = ArmRig.glove(at.basis * Vector3(-o * 0.90, 0.10, -0.42), at.basis * Vector3(-o * 0.12, -1.0, 0.05), at * p)
-			elbow = at * Vector3(o * 0.30, p.y - 0.10, 0.02)
-			h.pose("palm")
-		else:
-			x = ArmRig.glove(yb * Vector3(-o * 0.16, -0.10, -1.0), yb * Vector3(o * 0.05, 1.0, -0.10), spot * Vector3(o * 0.175, Pair.TOP + 0.032, 0.02 - 0.02 * i))
-			elbow = x.origin + yb * Vector3(o * 0.10, -0.16, 0.24)
-			h.pose("rest")
+		if on_wall in ["up", "down"]:
+			_climbs(i, h, gx)
+			continue
+		var picks := i == 1 and _c <= 0.0 and v._act != ""
+		h.visible = v.visible and (_c > 0.0 or picks) and not (i == 1 and act != "")
+		if not h.visible:
+			continue
+		var at := spot * Climb.friend_at()
+		var r := Climb.row(Climb.HELP, maxf(t, 0.0))
+		var p := Vector3(o * 0.105, r[6] - 0.030, -r[7] + 0.030 + 0.014 * o)
+		var x := ArmRig.glove(at.basis * Vector3(-o * 0.90, 0.10, -0.42), at.basis * Vector3(-o * 0.12, -1.0, 0.05), at * p)
+		var elbow := at * Vector3(o * 0.30, p.y - 0.10, 0.02)
+		h.pose("palm")
 		x.basis = x.basis.orthonormalized().scaled(Vector3.ONE * FpView.HAND_K)
 		var away := Transform3D(x.basis, gx * Vector3(o * 0.30, -0.62, -0.10))
 		x = away.interpolate_with(x, k)
-		if i == 1 and v._act != "":
-			x = _picks(h, x, gx)
+		if picks:
+			away.basis = gx.basis.orthonormalized().scaled(Vector3.ONE * FpView.HAND_K)
+			x = _picks(h, away, gx)
 			elbow = gx * v._elbow_at(gx.affine_inverse() * x.origin)
 		h.global_transform = x
 		h.aim(elbow)
-		h.visible = v.visible and not (i == 1 and act != "")
+
+## Our own hands climbing: on the stone, or out to the sides in the air.
+func _climbs(i: int, h: FpHand, gx: Transform3D) -> void:
+	var o := float(ArmRig.OUT[i])
+	h.visible = false
+	if on_wall == "up":
+		var q: Variant = Climb.own_hand(i, t)
+		if q == null:
+			return
+		var x: Transform3D = spot * (q[0] as Transform3D)
+		h.pose("palm")
+		h.global_transform = Transform3D(x.basis.orthonormalized().scaled(Vector3.ONE * FpView.HAND_K), x.origin)
+		h.aim(spot * (q[1] as Vector3))
+	else:
+		var u := t - Climb.HOP
+		var k := smoothstep(-0.10, 0.16, u) * (1.0 - smoothstep(air + 0.06, air + 0.34, u))
+		if k <= 0.0:
+			return
+		var yb := Transform3D(Basis(Vector3.UP, v.player.yaw) * Basis(Vector3.RIGHT, v.player.pitch * 0.6), gx.origin)
+		var land := smoothstep(air - 0.05, air + 0.12, u)
+		var p := Vector3(o * 0.36, -0.66, -0.20).lerp(Vector3(o * (0.40 - 0.07 * land), -0.25 - 0.17 * land + 0.012 * sin(u * 17.0 + i * 1.7), -0.47), k)
+		h.pose("reach")
+		var x := ArmRig.glove(yb.basis * Vector3(o * (0.55 - 0.5 * land), 0.20 - 0.35 * land, -0.80), yb.basis * Vector3(-o * 0.25, 0.95, 0.15), yb * p)
+		h.global_transform = Transform3D(x.basis.orthonormalized().scaled(Vector3.ONE * FpView.HAND_K), x.origin)
+		h.aim(yb * Vector3(o * 0.42, -0.52, 0.02))
+	h.visible = v.visible
 
 var _seen := Vector3.ZERO              # where the snail in the fingers was last
 ## The bare right hand leaves the wall for the snail, takes it down to the bucket and comes back.

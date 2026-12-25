@@ -1026,5 +1026,6 @@
 "er_more": "et encore %d",
 "er_lettuce": "salade",
 "er_paprika": "paprika",
-"er_take": "Porte-le à : %s"
+"er_take": "Porte-le à : %s",
+"prompt_bak_over": "Passer de l'autre côté"
 }

@@ -207,6 +207,7 @@ var storm := 0.0               # host: how much of a thunderstorm there is, and 
 var fog := 0.0
 var perch_at := -1             # we stand on somebody's hands at this wall: only what sits on it is in reach
 var _wall_acc := 0.0
+const ON_WALL := Vector3(0.50, Pair.TOP, -0.17)       # there on top (climb.gd's wall space): beside whoever climbs up
 const WALL_OUT := 4            # so many walls have a snail on top
 const WALL_EVERY := 55.0       # and once taken, another one comes out this much later (s)
 
@@ -228,7 +229,7 @@ func host_walls(dt: float, pickers: int) -> Array:
 			_wall_acc = 2.0
 			return []
 	var d := make_rare(w.origin)
-	d["pos"] = w * Vector3(0, Pair.TOP, -0.12)
+	d["pos"] = w * ON_WALL
 	d["perch"] = i
 	_wall_acc = 0.0 if time < 5.0 else WALL_EVERY
 	return [d]
@@ -399,6 +400,8 @@ func pick_candidate(from: Vector3, dir: Vector3, reach: float) -> Snail:
 			continue
 		var off := (to - dir * along).length()
 		var allow := 0.05 + along * 0.06 + sn.mm * Snail.VIS_K * 0.001
+		if perch_at >= 0:
+			allow = along * 0.8            # (up on the wall it is the only one, right at our knees)
 		if off > allow:
 			continue
 		var score := off / allow + along * 0.08

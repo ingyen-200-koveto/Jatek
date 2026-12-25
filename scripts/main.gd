@@ -1879,14 +1879,14 @@ func _deer_view() -> Dictionary:
 	var pk := {}
 	pk[me] = {"pos": player.global_position, "eye": player.camera.global_position, "look": -player.camera.global_basis.z,
 		"lamp": player.lamp_on, "sprint": player.sprinting, "n": _scent(me),
-		"busy": player.inspecting() or player.slip_t >= 0.0, "lost": _lost.has(me), "safe": _near_van(player.global_position) or world.lit_at(player.global_position)}
+		"busy": player.inspecting() or player.slip_t >= 0.0 or pairs.at_wall(me), "lost": _lost.has(me), "safe": _near_van(player.global_position) or world.lit_at(player.global_position)}
 	for id in remotes:
 		var rp := remotes[id] as RemotePlayer
 		if not rp.visible:
 			continue
 		pk[id] = {"pos": rp.global_position, "eye": rp.global_position + Vector3(0, 1.6, 0), "look": rp.look_dir(),
 			"lamp": rp.lamp_on, "sprint": rp.running(), "n": _scent(id),
-			"busy": rp.inspecting, "lost": _lost.has(id), "safe": _near_van(rp.global_position) or world.lit_at(rp.global_position)}
+			"busy": rp.inspecting or pairs.at_wall(id), "lost": _lost.has(id), "safe": _near_van(rp.global_position) or world.lit_at(rp.global_position)}
 	# snails left alone on the handcart smell just as good
 	if cart and cart_by == 0:
 		var n := 0
@@ -3527,9 +3527,15 @@ func _test_pairs() -> void:
 			print("[pairs] t=%.1f bell: prompt \"%s\", within reach \"%s\"" % [t, player.prompt, player.perch_thing])
 			player.said.emit("bak_grab", -1)
 			player.said.emit("use", player.perch_thing)
+		elif what == "walls":
+			for i in world.walls.size():
+				print("[pairs] wall %d: %s" % [i, pairs.wall_report(i)])
 		elif what.begins_with("wall"):
-			# wall: the first one, wall/bell: the one with the little bell on it
-			var i := (world as WorldValley).things.places.bell_wall if what.ends_with("bell") else 0
+			# wall: the first one, wall/3: that one, wall/bell: the one with the little bell on it, wall/snail: one with a snail
+			var i := (world as WorldValley).things.places.bell_wall if what.ends_with("bell") else int(what.get_slice("/", 1)) if "/" in what else 0
+			if what.ends_with("snail"):
+				for s: Snail in field.snails.values():
+					i = maxi(i, s.perch)
 			var w: Transform3D = world.walls[i].x
 			player.spawn_at(w * Vector3(0.1, 0, 0.8), w.basis.get_euler().y)
 			await get_tree().create_timer(0.35).timeout
@@ -3551,13 +3557,25 @@ func _test_pairs() -> void:
 				player.view.pick(player.candidate)
 				player.said.emit("bak_grab", player.candidate.id)
 				player.said.emit("pick", player.candidate.id)
-		elif what == "jump":
-			player.said.emit("bak_down", null)
+		elif what in ["jump", "over"]:
+			var ww: Transform3D = world.walls[field.perch_at].x if field.perch_at >= 0 else Transform3D()
+			player.yaw = ww.basis.get_euler().y + (PI if what == "jump" else 0.0)
+			await get_tree().create_timer(0.8).timeout
+			print("[pairs] t=%.1f %s: prompt \"%s\"" % [t, what, player.prompt])
+			player.said.emit("bak_down", player.pair_near)
 		elif what == "off":
 			player.said.emit("bak_off", null)
+		elif what == "cart" and cart:
+			player.spawn_at(cart.global_position + cart.global_basis.z * -1.2, cart.yaw())
+			await get_tree().create_timer(0.35).timeout
+			player.said.emit("cart_take", null)
+		elif what == "quit":
+			Game.quit()
 		await get_tree().create_timer(2.2).timeout
+		if cart:
+			print("[pairs] t=%.1f handcart pulled by %d, at %s" % [t, cart_by, str(cart.global_position.snapped(Vector3.ONE * 0.1))])
 		print("[pairs] t=%.1f after %s: my bucket %d (lost %s), second %d of %.2f kg, lock \"%s\", held %s, bak %s, at %s; friends %s" % [t, what, player.bucket.size(), str(player.bucket_lost), player.second, player.second_kg, player.pair_lock, str(pairs.held),
-			str(pairs.bak.keys()), str(player.position.snapped(Vector3.ONE * 0.01)), str(remotes.values().map(func(r): return [r.global_position.snapped(Vector3.ONE * 0.01), r.lost]))])
+			str(pairs.bak.keys()) + " up " + str(pairs.ups.keys()), str(player.position.snapped(Vector3.ONE * 0.01)), str(remotes.values().map(func(r): return [r.global_position.snapped(Vector3.ONE * 0.01), r.lost]))])
 
 ## Test runs: --errand=SECONDS:res:haz1,... stands before whoever lives there (door open) and talks, thing:haz1
 ## goes to what lies about for that house and takes it, give:N puts N Roman snails into our bucket.
@@ -4075,6 +4093,11 @@ func _nan_new() -> int:
 ## --photo_ui=1 leaves the display on; --photo=me is what the player sees.
 func _photo() -> void:
 	var from := float(_args.get("photo_t", "10"))
+	if _args.has("photo_up") and not _args.has("_photo_n"):
+		# not before somebody going up a wall is that far; with --fixed-fps this one keeps the others' pace until then
+		if not pairs.ups.values().any(func(u): return float(u.t) >= float(_args.photo_up)):
+			from = INF
+			OS.delay_msec(maxi(0, int(get_process_delta_time() * 1000.0) - 4))
 	get_tree().root.disable_3d = t < from
 	if t < from:
 		return
