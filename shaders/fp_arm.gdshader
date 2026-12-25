@@ -17,6 +17,7 @@ uniform bool folds = false;          // the vertex colours are there
 uniform float soak = 0.35;           // how much cloth darkens in the rain
 uniform vec2 span = vec2(300.0, 300.0);   // millimetres in one texture
 uniform float bead_k = 1.0;
+uniform vec2 fat = vec2(0.0);             // fuller than the mesh was made: the hand and the forearm (metres)
 uniform vec2 band = vec2(-1.0, -1.0);     // a reflecting tape round the sleeve (millimetres from its edge)
 
 varying vec4 vc;
@@ -43,6 +44,8 @@ vec3 beads(vec2 mm, float cell, float seed) {
 
 void vertex() {
 	vc = folds ? COLOR : vec4(1.0, 0.0, 0.0, 1.0);
+	// (the glove's cuff ends 66 mm behind the wrist: from there the arm swells out)
+	VERTEX += NORMAL * mix(fat.x, fat.y, smoothstep(0.066, 0.150, VERTEX.z));
 }
 
 void fragment() {

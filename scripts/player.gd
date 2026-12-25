@@ -209,7 +209,7 @@ func _loft_doors() -> void:
 			it["off"] = id.get_slice(":", 1) != loft
 
 func capacity() -> float:
-	return Gear.capacity()
+	return Net.capacity(Net.me())
 
 func is_full() -> bool:
 	return bucket_kg >= capacity() - 0.02
@@ -245,6 +245,46 @@ func set_lamp(on: bool) -> void:
 	_spill.light_energy = SPILL_LIGHT if on else 0.0
 	lamp.spot_angle = l[1]
 	lamp.spot_range = l[2]
+
+# --- two of us together (pair.gd) -----------------------------------------------------------------
+
+var mates := {}                        # the others: id -> {at, lost, second, pull, holds} (main.gd keeps it)
+var mate := 0                          # whom we look at from near by
+var mate_use := ""                     # what E does with them: take, back, give, up
+var second := 0                        # whose bucket is in our right hand
+var second_kg := 0.0
+var pair_lock := ""                    # "hold": our hands are a step; "up": we stand on somebody's
+var pair_eye := -1.0                   # how high our eyes are meanwhile
+
+func _mate_look(from: Vector3, dir: Vector3) -> void:
+	mate = 0
+	mate_use = ""
+	if not enabled or inspecting() or loft != "" or pair_lock != "" or is_down():
+		return
+	var way := Vector2(dir.x, dir.z)
+	if way.length() < 0.05:
+		return
+	var best := 1.7
+	for id: int in mates:
+		var at: Vector3 = mates[id].at
+		var to := Vector2(at.x - from.x, at.z - from.z)
+		var d := to.length()
+		var y := from.y + dir.y / way.length() * d - at.y
+		if d > best or d < 0.1 or to.dot(way) <= 0.0 or absf(to.cross(way.normalized())) > 0.40 or y < -0.35 or y > 1.65:
+			continue
+		best = d
+		mate = id
+	if mate == 0:
+		return
+	var m: Dictionary = mates[mate]
+	if bool(m.holds):
+		mate_use = "up" if second == 0 else ""
+	elif int(m.second) == Net.me():
+		mate_use = "back"
+	elif second == mate:
+		mate_use = "give"
+	elif second == 0 and not bool(m.lost) and not bool(m.pull) and view.visible:
+		mate_use = "take"
 
 ## Something sits in our hand (only the golden snail does; the others go straight into the bucket).
 func inspecting() -> bool:
@@ -289,7 +329,7 @@ func _process(dt: float) -> void:
 	rotation.y = yaw
 	_walk(dt)
 	# eye height: crouching, a soft bob while walking
-	_eye = move_toward(_eye, (EYE_CROUCH if crouching else EYE) - 0.05 * deep, dt * 2.2)
+	_eye = move_toward(_eye, pair_eye if pair_lock != "" and pair_eye > 0.0 else (EYE_CROUCH if crouching else EYE) - 0.05 * deep, dt * 2.2)
 	_bob += dt * moving * (11.0 if sprinting else 8.0) * (0.7 if crouching else 1.0)
 	var bk := 1.0 if Game.settings.bob else 0.0
 	camera.position = Vector3(sin(_bob * 0.5) * 0.012 * moving * bk, _eye + _rise + absf(sin(_bob)) * 0.028 * moving * bk, 0)
@@ -302,7 +342,7 @@ func _process(dt: float) -> void:
 	_hold(dt)
 	if paper.wanted and (sprinting or inspecting() or slip_t >= 0.0 or not enabled):
 		paper.open(false)
-	view.stow = maxf(clampf(paper.k * 3.0, 0.0, 1.0), 1.0 - smoothstep(Fall.FREE - 0.12, Fall.LEN - 0.02, slip_t) if slip_t > 0.6 else 0.0)
+	view.stow = maxf(maxf(clampf(paper.k * 3.0, 0.0, 1.0), view.pair.both()), 1.0 - smoothstep(Fall.FREE - 0.12, Fall.LEN - 0.02, slip_t) if slip_t > 0.6 else 0.0)
 	view.fling = smoothstep(0.02, 0.17, slip_t) if slip_t >= 0.0 and slip_t < 0.7 else 0.0
 	view.update(dt)
 	paper.update(dt)
@@ -409,7 +449,7 @@ func tend(what: String) -> void:
 
 ## The map can come out while nothing else keeps our hands busy.
 func can_read() -> bool:
-	return world.has_paper and not inspecting() and slip_t < 0.0 and pending_pick == 0
+	return world.has_paper and pair_lock == "" and second == 0 and not inspecting() and slip_t < 0.0 and pending_pick == 0
 
 func _actions() -> void:
 	if is_down() or hands_off:
@@ -433,6 +473,9 @@ func _actions() -> void:
 			said.emit("tend", "bait")
 		elif Input.is_action_just_pressed("water"):
 			said.emit("tend", "water")
+	if pair_lock != "":
+		_pair_actions()
+		return
 	if inspecting():
 		_carry_actions()
 		return
@@ -450,12 +493,21 @@ func _actions() -> void:
 		if paper.wanted and use_target.is_empty() and not near_van:
 			paper.open(false)              # both hands are full: the map goes away first
 			return
+		if mate_use != "":
+			if not view.busy() and _wave_cd <= 0.0:
+				_wave_cd = 0.5
+				said.emit("mate_" + mate_use, mate)
+			return
+		if second != 0 and not near_van and use_target.is_empty() and cart_aim == "":
+			if not view.busy():
+				said.emit("second_down", null)
+			return
 		if near_van:
 			if bucket_lost:
 				if _wave_cd <= 0.0:
 					_wave_cd = 1.0
 					said.emit("spare", null)
-			elif bucket.size() > 0 or load_here > 0.0:
+			elif bucket.size() > 0 or load_here > 0.0 or (second != 0 and second_kg > 0.0):
 				said.emit("sell", null)
 			elif _wave_cd <= 0.0:
 				_wave_cd = 2.5
@@ -491,6 +543,23 @@ func _actions() -> void:
 				_again = 0.45
 			else:
 				_pick(candidate)
+
+## With our hands under somebody's boot, or up on the wall ourselves.
+func _pair_actions() -> void:
+	var go := Input.is_action_just_pressed("interact")
+	if pair_lock == "hold":
+		if go or Input.is_action_just_pressed("move_forward") or Input.is_action_just_pressed("move_back") or Input.is_action_just_pressed("move_left") or Input.is_action_just_pressed("move_right"):
+			said.emit("bak_off", null)
+		return
+	if go and candidate:
+		if not view.busy() and pending_pick == 0:
+			pending_pick = candidate.id
+			_pending_t = 1.5
+			view.pick(candidate)
+			said.emit("bak_grab", candidate.id)
+			said.emit("pick", candidate.id)
+	elif go or Input.is_action_just_pressed("move_back") or Input.is_action_just_pressed("crouch"):
+		said.emit("bak_down", null)
 
 ## One press and the snail is on its way into the bucket. The host only says afterwards whether somebody
 ## else was quicker (pick_failed).
@@ -568,7 +637,7 @@ func _within_sweep(c: Snail) -> Array:
 	var near: Array = []
 	for x in field.snails.values():
 		var s := x as Snail
-		if s.state != Snail.State.CRAWL or s.species == Snail.Species.GOLDEN:
+		if s.state != Snail.State.CRAWL or s.perch >= 0 or s.species == Snail.Species.GOLDEN:
 			continue
 		var d := Vector2(s.position.x - c.position.x, s.position.z - c.position.z).length()
 		if d <= Gear.sweep_r():
@@ -593,6 +662,14 @@ func _within_sweep(c: Snail) -> Array:
 ## Every drawn frame, not every physics tick: a fast screen shows more of the first than there are of the
 ## second, and walking would come out in little jerks.
 func _walk(dt: float) -> void:
+	if pair_lock != "":
+		# (main.gd puts us where we stand)
+		velocity = Vector3.ZERO
+		moving = 0.0
+		sprinting = false
+		crouching = false
+		_rise = move_toward(_rise, 0.0, dt * 2.0)
+		return
 	var input := Vector2.ZERO
 	# a snail in the palm does not stop you: walk on while it goes into the bucket
 	if enabled and not is_down():
@@ -601,7 +678,10 @@ func _walk(dt: float) -> void:
 	deep = world.deep_mud(position.x, position.z) if loft == "" else 0.0
 	# nobody runs through deep mud: every step sucks at the boots
 	sprinting = enabled and Input.is_action_pressed("sprint") and not crouching and input.y < -0.3 and deep < 0.4
-	var speed: float = Game.SPEED[Game.gear_lv("boots")] * float(Gear.container().speed)
+	# (a strong back does not feel the weight)
+	var strong := Game.skill_lv("strong") / float(Game.SKILL_MAX)
+	var speed: float = Game.SPEED[Game.gear_lv("boots")] * lerpf(float(Gear.container().speed), 1.0, strong)
+	speed *= 1.0 + Game.FAST_K * Game.skill_lv("fast")
 	if Game.kit.has("tea"):
 		speed *= Village.TEA_K             # warm to the toes
 	if sprinting:
@@ -611,7 +691,7 @@ func _walk(dt: float) -> void:
 	if paper.wanted:
 		speed *= 0.8                       # with your nose in the map
 	if pulling():
-		speed *= Gear.PULL - Gear.PULL_FULL * cart.full()
+		speed *= lerpf(Gear.PULL - Gear.PULL_FULL * cart.full(), 1.0, strong * 0.6)
 	surface = world.surface(position.x, position.z) if loft == "" else "wood"
 	if deep > 0.02:
 		var hold := Game.mud_slow(true)
@@ -705,11 +785,12 @@ func _steps(moved: float) -> void:
 		pitch *= 1.0 - 0.25 * deep
 	if fx.has("feather"):
 		vol -= 9.0      # light as a feather
+	vol -= 3.0 * Game.skill_lv("quiet")
 	Game.play(snd, vol, pitch)
 	said.emit("step", [foot, surface, crouching])
 	if crouching or fx.has("feather") or loft != "":
 		return
-	field.scare_near(position, (1.8 if sprinting else 0.7) * (Village.QUIET_K if Village.perk(Snail.Species.GLASS) else 1.0), 1.0)
+	field.scare_near(position, (1.8 if sprinting else 0.7) * (Village.QUIET_K if Village.perk(Snail.Species.GLASS) else 1.0) * (1.0 - Game.QUIET_K * Game.skill_lv("quiet")), 1.0)
 	for s in field.under_foot(foot, 0.2 if sprinting else 0.13):
 		var sn := s as Snail
 		sn.state = Snail.State.GONE
@@ -742,7 +823,23 @@ func _update_look() -> void:
 			if cart_aim != "" and candidate:
 				candidate.set_highlight(0.0)
 				candidate = null
-	if carrying():
+	_mate_look(from, dir)
+	if second != 0 and candidate:
+		candidate.set_highlight(0.0)
+		candidate = null                   # (both hands are full)
+	if mate_use == "take" and (candidate or not use_target.is_empty() or near_van or cart_aim != ""):
+		mate_use = ""
+	if pair_lock == "hold":
+		prompt = Game.t("prompt_bak_off")
+	elif pair_lock == "up":
+		prompt = Game.t("prompt_pick") if candidate else Game.t("prompt_bak_down")
+	elif mate_use != "":
+		prompt = Game.t("prompt_mate_" + mate_use)
+		if prompt.contains("%s"):
+			prompt = prompt % Net.player_name(mate)
+	elif second != 0 and not near_van and use_target.is_empty() and cart_aim == "":
+		prompt = Game.t("prompt_mate_down") % Net.player_name(second)
+	elif carrying():
 		if fest == null:
 			prompt = ""
 		elif fest.at_podium(position):
@@ -756,7 +853,7 @@ func _update_look() -> void:
 	elif near_van and bucket_lost:
 		prompt = Game.t("prompt_spare")
 	elif near_van:
-		var all := bucket_kg + load_here
+		var all := bucket_kg + load_here + (second_kg if second != 0 else 0.0)
 		prompt = Game.t("prompt_sell") % Game.fmt_kg(all) if all > 0.0 else Game.t("prompt_sell_empty")
 	elif cart_aim != "":
 		prompt = Game.t("prompt_cart_" + cart_aim)
@@ -865,6 +962,8 @@ func end_inspect() -> void:
 	rig.play("idle", 0.25)
 
 func _update_rig() -> void:
+	if pair_lock != "":
+		return                             # (pair.gd moves it)
 	if slip_t >= 0.0 and is_down():
 		rig.play("idle", 0.2)
 		return

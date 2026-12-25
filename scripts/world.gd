@@ -58,6 +58,7 @@ var cam_views := {}                # menu camera: name -> [from, at], heights ab
 var rare: Array = []               # rare snails that live here: [species, chance for each new snail]
 var interactables: Array = []      # things to use with E: {"id", "pos", "r", "prompt"}
 var pages: LostPages               # the torn pages of the notebook hidden here
+var walls: Array = []              # where two of us get up to the top of a wall: {"x": its foot below whoever goes up, x along it, z out of it (Transform3D)}
 var lofts := {}                    # places up a ladder: id -> {"at": floor (Transform3D), "half": how far you can go on it, "foot": where the ladder stands, "yaw"}
 var damp_min := 0.0                # how damp it is even without rain (the cellar)
 var amb := {"rain": 1.0, "frogs": 1.0, "crickets": 1.0}   # how loud each night sound is here
@@ -683,11 +684,17 @@ func set_time(k: float) -> void:
 	_sky_set("sun_dir", sun.transform.basis.z.normalized())
 	_sky_set("moon_dir", moon.transform.basis.z.normalized())
 	var fog: Color = (a[8] as Color).lerp(b[8], t)
+	# a real fog: grey rather than dark, and thick enough to lose somebody in
+	fog = fog.lerp(Color(0.66, 0.68, 0.72).lerp(Color(0.235, 0.262, 0.305), night), _fog * 0.92)
 	env.fog_light_color = fog
-	env.fog_density = (0.0018 + 0.0035 * _rain + 0.002 * night) * fog_k
+	env.fog_density = (0.0018 + 0.0035 * _rain + 0.002 * night) * fog_k + 0.082 * _fog
+	env.fog_aerial_perspective = 0.35 * (1.0 - _fog)
+	var lin := fog.srgb_to_linear()
+	sky_mat.set_shader_parameter("mist", Vector4(lin.r, lin.g, lin.b, _fog * 0.97))
 	env.volumetric_fog_albedo = fog.lerp(Color(0.8, 0.82, 0.86), 0.5)
-	env.volumetric_fog_emission = fog * 0.06
-	env.volumetric_fog_density = (0.0025 + 0.004 * _rain + 0.004 * night) * fog_k
+	env.volumetric_fog_density = (0.0025 + 0.004 * _rain + 0.004 * night) * fog_k + 0.020 * _fog
+	# (in the fog it gives as much light as it takes, or whatever is far off would turn black in it)
+	env.volumetric_fog_emission = (fog * 0.06).srgb_to_linear().lerp(lin * env.volumetric_fog_density, _fog).linear_to_srgb()
 	env.tonemap_exposure = lerpf(a[10], b[10], t)
 	for wm in water_mats:
 		(wm as ShaderMaterial).set_shader_parameter("sky", Vector3(fog.r, fog.g, fog.b) * (0.08 + 0.16 * light_k) * (1.0 - 0.6 * night))
@@ -716,12 +723,23 @@ func night_factor() -> float:
 func set_rain(r: float) -> void:
 	_rain = clampf(r, 0.0, 1.0)
 	RenderingServer.global_shader_parameter_set("rain_amount", clampf(0.35 + _rain, 0.0, 1.0))
-	_wind_to = (0.30 + _rain * 0.62) * wind_k
+	_wind_to = (0.30 + _rain * 0.62 + 0.30 * _storm - 0.22 * _fog) * wind_k
 	if rain_fx:
 		rain_fx.amount_ratio = clampf(_rain * 1.1 - 0.08, 0.0, 1.0)
 		rain_fx.emitting = rain_fx.amount_ratio > 0.01
 	_sky_set("cloud_cover", 0.35 + _rain * 0.55)
 	set_time(_time_k)
+
+var _storm := 0.0
+var _fog := 0.0
+
+## A thunderstorm passing over, or fog lying on the land: how much of each there is right now (0..1).
+func set_sky(storm: float, fog: float) -> void:
+	if absf(storm - _storm) < 0.003 and absf(fog - _fog) < 0.003:
+		return
+	_storm = storm
+	_fog = fog
+	set_rain(_rain)
 
 ## The air moves on (see shaders/wind.gdshaderinc). How hard it blows changes slowly, and how far it has
 ## come is added up frame by frame: so nothing the wind moves ever jumps.

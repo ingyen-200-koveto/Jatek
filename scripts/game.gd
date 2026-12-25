@@ -228,6 +228,24 @@ const TXT := {
 	"q_empty_2": ["A levegőt nem mérem, fiam.", "I don't weigh air, my friend."],
 	"q_empty_3": ["A csigák a fűben vannak, nem nálam.", "The snails are in the grass, not here."],
 	"tab_awards": ["Kitüntetések", "Awards"],
+	"tab_skill": ["Képesség", "Skills"],
+	"sk_free": ["%d pontod van: miben leszel jobb?", "You have %d points: what will you get better at?"],
+	"sk_none": ["Most nincs elkölthető pontod.", "You have no points to spend right now."],
+	"sk_next": ["Szedéssel leszel ügyesebb. Eddig %d csigát szedtél, a következő pont %d csigánál jár.", "You get better by picking. %d snails so far, the next point comes at %d."],
+	"sk_learn": ["Fejlesztem", "Improve"],
+	"sk_full": ["Mester", "Master"],
+	"sk_strong": ["Erős", "Strong"],
+	"sk_strong_d": ["Szintenként 15 százalékkal több fér a vödrödbe, és kevésbé lassít a teher meg a kiskocsi.", "15 percent more fits in your bucket per level, and loads and the handcart slow you less."],
+	"sk_fast": ["Gyors", "Fast"],
+	"sk_fast_d": ["Szintenként 7 százalékkal gyorsabban jársz és futsz.", "You walk and run 7 percent faster per level."],
+	"sk_quiet": ["Halk", "Quiet"],
+	"sk_quiet_d": ["A csigák csak egészen közelről húzódnak be előled, és a szarvas is ritkábban szemeli ki a vödrödet.", "Snails only hide from you at very close range, and the deer goes for your bucket less often."],
+	"sk_sharp": ["Éles szemű", "Sharp-eyed"],
+	"sk_sharp_d": ["A csigák háza kiragyog a fűből, szintenként egyre messzebbről.", "Snail shells stand out from the grass, from farther away with each level."],
+	"sk_others": ["A többiek", "The others"],
+	"sk_nothing": ["Még semmit nem fejlesztett.", "Has not improved anything yet."],
+	"sk_point": ["Ügyesebb lettél!", "You got better!"],
+	"sk_point_d": ["Egy pont vár otthon, a Képesség fülön.", "A point waits at home, on the Skills tab."],
 	"award_t": ["Kitüntetés!", "Award!"],
 	"award_got": ["Megvan", "Got it"],
 	"awards_info": ["%d / %d megszerezve. Ezek a sajátjaid: ezen a gépen gyűlnek, akárkivel is szedsz.", "%d / %d earned. These are yours: they're kept on this computer, whoever you pick with."],
@@ -657,6 +675,21 @@ const TXT := {
 	"n_spot": ["%s rávilágított a szarvasra. Elinalt.", "%s caught the deer in the lamp. It's off."],
 	"hint_deer": ["Nincs vödröd – a szarvas vitte el! Ha elejti, a képernyőn látod, hol van.", "No bucket – the deer took it! Once it drops it, the screen shows where."],
 	"prompt_lost": ["Nincs vödröd!", "No bucket!"],
+	"prompt_bak": ["Bakot tartasz a falnál", "Give a leg up at the wall"],
+	"prompt_bak_off": ["Elég volt, leteszed a kezed", "Enough, lower your hands"],
+	"prompt_bak_down": ["Leugrasz", "Jump down"],
+	"prompt_mate_take": ["Elveszed: %s vödre", "Take %s's bucket"],
+	"prompt_mate_back": ["Visszaveszed a vödröd", "Take your bucket back"],
+	"prompt_mate_give": ["Visszaadod a vödrét: %s", "Give %s the bucket back"],
+	"prompt_mate_up": ["Fellépsz a kezére, fel a falra: %s", "Step on %s's hands, up the wall"],
+	"prompt_mate_down": ["Leteszed: %s vödre", "Put %s's bucket down"],
+	"n_took_t": ["Vödröt vitt!", "Bucket taken!"],
+	"n_took_me": ["%s kivette a kezedből a vödröt. Vedd vissza, ha utoléred!", "%s took the bucket out of your hand. Take it back if you can catch up!"],
+	"n_took": ["%s kivette a vödröt a kezéből: %s", "%s took the bucket from %s"],
+	"n_put_t": ["Megvan a vödröd", "There's your bucket"],
+	"n_put_me": ["%s letette a földre. Menj oda érte!", "%s put it on the ground. Go and get it!"],
+	"hint_bak": ["A magas falak tetején ritka csigák ülnek. Az egyikőtök bakot tart a falnál, a másik fellép a kezére.", "Rare snails sit on top of the high walls. One of you gives a leg up at the wall, the other steps on their hands."],
+	"hint_bak_solo": ["Ehhez ketten kellenek: egyedül nem érsz fel.", "This takes two: you can't reach it alone."],
 	"prompt_spare": ["Másik vödör kérése: [{interact}]", "Ask for another bucket: [{interact}]"],
 	"n_spare_t": ["Van másik vödör!", "There's a spare!"],
 	"n_spare_me": ["A régiben maradt csigákat még megtalálhatod, és átöntheted ebbe.", "You can still find the snails left in the old one and tip them into this."],
@@ -694,6 +727,12 @@ const TXT := {
 	"w_pour": ["Zuhog", "Pouring"],
 	"w_after": ["Eső után", "After rain"],
 	"w_damp": ["Nyirkos pince", "Damp cellar"],
+	"w_storm": ["Vihar", "Thunderstorm"],
+	"w_fog": ["Köd", "Fog"],
+	"storm_t": ["Vihar jön!", "A storm is coming!"],
+	"storm_d": ["Ilyenkor bújik elő a világító csiga. Messziről látszik, és sokat ér.", "This is when the glowing snail comes out. You can see it from afar, and it's worth a lot."],
+	"fog_t": ["Leszállt a köd", "The fog is down"],
+	"fog_d": ["Ilyenkor jár a szellemcsiga. Átlátni rajta, de sokat ér.", "This is when the ghost snail walks. You can see right through it, but it's worth a lot."],
 	"snails_few": ["kevés csiga", "few snails"],
 	"snails_some": ["sok csiga", "lots of snails"],
 	"snails_many": ["csigaözön", "snails everywhere"],
@@ -949,13 +988,17 @@ const TXT := {
 	"sp_ram": ["Vörös tányércsiga", "Red ramshorn"],
 	"sp_glass": ["Pincei üvegcsiga", "Cellar glass snail"],
 	"sp_golden": ["Aranycsiga", "Golden Snail"],
+	"sp_glow": ["Világító csiga", "Glowing snail"],
+	"sp_ghost": ["Szellemcsiga", "Ghost snail"],
+	"pk_glow": ["Csak viharban bújik elő.", "It only comes out in a storm."],
+	"pk_ghost": ["Csak ködben jár.", "It only walks in the fog."],
 	"pk_albino": ["Amíg nálatok lakik: a fejlámpák negyedével messzebb világítanak.", "While it lives with you: your headlamps reach a quarter farther."],
 	"pk_lefty": ["Amíg nálatok lakik: kétszer olyan gyakran bukkantok ritka csigára.", "While it lives with you: you come across rare snails twice as often."],
 	"pk_pond": ["Amíg nálatok lakik: a sár feleannyira sem fog vissza.", "While it lives with you: mud slows you down only half as much."],
 	"pk_ram": ["Amíg nálatok lakik: kürtszó figyelmeztet, ha a szarvas mögötted ólálkodik.", "While it lives with you: a little horn warns you when the deer sneaks up behind you."],
 	"pk_glass": ["Amíg nálatok lakik: olyan halkan jártok, hogy a csigák nem húzódnak be tőletek.", "While it lives with you: you walk so softly that the snails don't pull in."],
 	"pk_golden": ["Amíg nálatok lakik: Dezső tíz százalékkal többet fizet.", "While it lives with you: Dezső pays ten percent more."],
-	"tanks_why": ["Minden ritka fajta tud valamit. Ha eladjátok az utolsót, elfelejtitek ti is.", "Every rare kind knows a trick. Sell the last one and you forget it too."],
+	"tanks_why": ["A legtöbb ritka fajta tud valamit. Ha eladjátok az utolsót, elfelejtitek ti is.", "Most rare kinds know a trick. Sell the last one and you forget it too."],
 	# customiser
 	"c_skin": ["Bőrszín", "Skin"],
 	"c_hair": ["Haj", "Hair"],
@@ -1231,7 +1274,25 @@ func night_info(n := -1, s := -1) -> Dictionary:
 	# early in the season the price is a bit higher, the snails are bigger
 	price_mult *= 1.08 - 0.12 * float(night_offset(n)) / SEASON_DAYS
 	var price := int(round(BASE_PRICE * price_mult / 10.0)) * 10
-	return {"rain": rain, "shower": shower, "shower_at": shower_at, "price": price, "seed": rng.randi()}
+	var info := {"rain": rain, "shower": shower, "shower_at": shower_at, "price": price, "seed": rng.randi()}
+	info.merge(_sky_of(n, s))
+	return info
+
+## In every four nights from the second one on there is a thunderstorm and there is a fog, each on a night
+## of its own. sky: "", "storm" or "fog"; sky_at, sky_to: from when till when (0 dusk .. 1 midnight).
+func _sky_of(n: int, s: int) -> Dictionary:
+	if n < 2:
+		return {"sky": ""}
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(Vector2i((n - 2) / 4, s * 31 + 5))
+	var four := ["storm", "fog", "", ""]
+	for i in range(3, 0, -1):
+		var j := rng.randi_range(0, i)
+		var x: String = four[i]
+		four[i] = four[j]
+		four[j] = x
+	var at := rng.randf_range(0.20, 0.34)
+	return {"sky": four[(n - 2) % 4], "sky_at": at, "sky_to": at + 0.48}
 
 # --- money and levels --------------------------------------------------------------------------
 
@@ -1969,6 +2030,51 @@ const AWARDS := [
 ]
 const AWARDS_PATH := "user://awards.json"
 var tally := {}                      # stat -> how many so far
+
+# --- what each picker is good at -------------------------------------------------------------
+# Not bought and not shared: picking makes one better at it, and everybody chooses their own.
+const SKILLS := ["strong", "fast", "quiet", "sharp"]
+const SKILL_ICON := {"strong": "sk_strong", "fast": "sk_fast", "quiet": "sk_quiet", "sharp": "sk_sharp"}
+const SKILL_MAX := 3
+const SKILL_AT := [20, 60, 120, 200, 300, 420, 560, 720, 900, 1100, 1320, 1560]      # snails picked so far, for each point
+const STRONG_K := 0.15               # strong: so much more fits into the bucket, for each level
+const FAST_K := 0.07                 # fast: so much quicker on foot
+const QUIET_K := 0.27                # quiet: snails notice you from so much nearer
+const SHARP_R := [0.0, 5.0, 8.0, 11.0]      # sharp-eyed: snails stand out in the grass this far away (m)
+var skill: Array = [0, 0, 0, 0]
+
+signal skill_point
+
+func skill_lv(id: String) -> int:
+	return int(skill[SKILLS.find(id)])
+
+## Points earned so far, and those not spent yet.
+func skill_points() -> int:
+	var n := 0
+	for at in SKILL_AT:
+		if float(tally.get("picked", 0.0)) >= float(at):
+			n += 1
+	return n
+
+func skill_free() -> int:
+	return maxi(0, skill_points() - int(skill[0]) - int(skill[1]) - int(skill[2]) - int(skill[3]))
+
+func learn(id: String) -> bool:
+	var i := SKILLS.find(id)
+	if i < 0 or skill_free() <= 0 or int(skill[i]) >= SKILL_MAX:
+		return false
+	skill[i] = int(skill[i]) + 1
+	save_awards()
+	return true
+
+## Whatever came from a file or from another machine, as four levels.
+static func skill_list(v: Variant) -> Array:
+	var out: Array = [0, 0, 0, 0]
+	if v is Array:
+		for i in mini(4, (v as Array).size()):
+			if v[i] is float or v[i] is int:
+				out[i] = clampi(int(v[i]), 0, SKILL_MAX)
+	return out
 var awards_got: Array = []           # award ids
 
 ## Raise a best-ever stat (a record, not a running count) to v if v beats it.
@@ -1979,6 +2085,9 @@ func bump_max(stat: String, v: float) -> void:
 
 func bump(stat: String, n := 1.0) -> void:
 	tally[stat] = float(tally.get(stat, 0.0)) + n
+	if stat == "picked" and SKILL_AT.has(int(tally[stat])):
+		save_awards()
+		skill_point.emit()
 	var new_one := false
 	for a in AWARDS:
 		if a.stat == stat and not awards_got.has(a.id) and float(tally[stat]) >= float(a.n):
@@ -1993,7 +2102,7 @@ func save_awards() -> void:
 		return
 	var f := FileAccess.open(AWARDS_PATH, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"tally": tally, "got": awards_got}))
+		f.store_string(JSON.stringify({"tally": tally, "got": awards_got, "skill": skill}))
 
 func load_awards() -> void:
 	if not FileAccess.file_exists(AWARDS_PATH):
@@ -2007,6 +2116,7 @@ func load_awards() -> void:
 		for id in d.got:
 			if typeof(id) == TYPE_STRING and not awards_got.has(id):
 				awards_got.append(id)
+	skill = skill_list(d.get("skill"))
 
 func award_def(id: String) -> Dictionary:
 	for a in AWARDS:

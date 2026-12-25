@@ -15,7 +15,8 @@ instance uniform float highlight = 0.0;
 instance uniform float sense = 0.0;
 instance uniform float seed = 0.0;
 instance uniform float bands = 0.0;      // colouring: 0 Roman, 1 grove snail (yellow, bold dark bands),
-                                         // 2 albino, 3 pond snail, 4 ramshorn, 5 glass snail, 6 golden
+                                         // 2 albino, 3 pond snail, 4 ramshorn, 5 glass snail, 6 golden,
+                                         // 7 the glowing snail of the storms
 
 varying vec3 world_pos;
 varying vec3 obj_pos;
@@ -83,6 +84,7 @@ void fragment() {
 	float rough_k = 1.0;
 	float metal = 0.0;
 	vec3 lip_col = vec3(0.6, 0.49, 0.4);
+	vec3 own_light = vec3(0.0);
 	if (kind >= 2) {
 		if (kind == 2) {
 			// albino: creamy white, the bands only a ghost of themselves
@@ -108,6 +110,22 @@ void fragment() {
 			h *= 0.12;
 			rough_k = 0.35;
 			lip_col = col * 1.1;
+		} else if (kind == 7) {
+			// the glowing snail: a dark, bottle green shell, and light that runs round and round in its bands
+			col = mix(vec3(0.030, 0.075, 0.070), vec3(0.055, 0.105, 0.085), noise1(u * 70.0 + sd * 3.0));
+			h *= 0.5;
+			rough_k = 0.6;
+			lip_col = vec3(0.10, 0.24, 0.20);
+			float band = 0.0;
+			for (int i = 0; i < 4; i++) {
+				float c = 0.085 + float(i) * 0.105 + (hash(sd + float(i)) - 0.5) * 0.02;
+				band = max(band, smoothstep(0.036, 0.010, abs(vv - c)) * (0.55 + 0.45 * hash(sd * 1.9 + float(i))));
+			}
+			// it breaks up into drops along the growth lines
+			band *= 0.45 + 0.75 * smoothstep(0.25, 0.8, noise1(u * 150.0 + floor(vv * 9.5) * 13.0 + sd * 5.0));
+			float run = 0.62 + 0.38 * sin(u * 24.0 - TIME * 2.6 + sd);
+			own_light = vec3(0.16, 1.0, 0.72) * (band * run * 1.9 + 0.030);
+			own_light = mix(own_light, vec3(0.40, 1.0, 0.86) * 0.9, lipk * 0.8);
 		} else {
 			// golden: a legend among the pickers
 			col = mix(vec3(1.0, 0.74, 0.3), vec3(0.85, 0.52, 0.16), smoothstep(0.1, 0.4, abs(vv - 0.25)) * 0.6);
@@ -181,6 +199,7 @@ void fragment() {
 	CLEARCOAT = 0.25 + 0.3 * rain_amount;
 	CLEARCOAT_ROUGHNESS = 0.15;
 	EMISSION = vec3(1.0, 0.85, 0.5) * highlight * 0.35 + vec3(0.32, 0.95, 0.82) * sense * (0.5 + 0.15 * sin(TIME * 3.0));
+	EMISSION += own_light * (FRONT_FACING ? 1.0 : 0.35);
 	// a wet shell flashes back at the headlamp: this is how pickers spot them at night
 	vec3 tl = world_pos - lamp_pos.xyz;
 	float dl = max(length(tl), 0.001);

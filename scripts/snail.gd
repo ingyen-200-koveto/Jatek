@@ -8,7 +8,7 @@ enum State { CRAWL, HELD, GONE }
 ## Snails on the ground are drawn this much bigger than life so they can be spotted from standing
 ## height. Sizes and weights use the real millimetres.
 const VIS_K := 2.5
-enum Species { ROMAN, GROVE, ALBINO, LEFTY, POND, RAMSHORN, GLASS, GOLDEN }
+enum Species { ROMAN, GROVE, ALBINO, LEFTY, POND, RAMSHORN, GLASS, GOLDEN, GLOW, GHOST }
 ## Rare snails a collector wants: name, price for a mid-sized one, lives in water, shell size range (mm).
 const RARE := {
 	Species.ALBINO: ["sp_albino", 6000, false, 34.0, 44.0],
@@ -17,6 +17,8 @@ const RARE := {
 	Species.RAMSHORN: ["sp_ram", 7000, true, 24.0, 32.0],
 	Species.GLASS: ["sp_glass", 8000, false, 20.0, 27.0],
 	Species.GOLDEN: ["sp_golden", 25000, false, 36.0, 46.0],
+	Species.GLOW: ["sp_glow", 11000, false, 34.0, 44.0],        # only out in a storm
+	Species.GHOST: ["sp_ghost", 13000, false, 36.0, 48.0],      # only out in the fog
 }
 ## Shell shape (see MeshLib.SHAPES), shell colouring for the shader, and a tint for the skin.
 const LOOK := {
@@ -28,6 +30,13 @@ const LOOK := {
 	Species.RAMSHORN: ["ram", 4, Vector3(2.0, 0.6, 0.55)],
 	Species.GLASS: ["glass", 5, Vector3(0.65, 0.75, 1.0)],
 	Species.GOLDEN: ["roman", 6, Vector3(2.1, 1.7, 1.05)],
+	Species.GLOW: ["roman", 7, Vector3(0.42, 0.62, 0.62)],
+	Species.GHOST: ["roman", 2, Vector3(1, 1, 1)],
+}
+## What the glowing and the ghost snail light up round themselves: colour, energy, reach (m).
+const LIGHT := {
+	Species.GLOW: [Color(0.36, 1.0, 0.80), 0.9, 2.1],
+	Species.GHOST: [Color(0.66, 0.82, 1.0), 0.55, 1.6],
 }
 
 static func is_rare(sp: int) -> bool:
@@ -62,6 +71,7 @@ var born := 0.0
 var yaw := 0.0
 var state := State.CRAWL
 var holder := 0                 # peer holding it
+var perch := -1                 # it sits on top of a wall (World.walls): which one
 var body: MeshInstance3D
 var shell: MeshInstance3D
 var _retract := 0.0
@@ -86,6 +96,14 @@ static func init_params(body_mi: GeometryInstance3D, shell_mi: GeometryInstance3
 	body_mi.set_instance_shader_parameter("retract", 0.0)
 	body_mi.set_instance_shader_parameter("crawl", 1.0)
 	body_mi.set_instance_shader_parameter("highlight", 0.0)
+	body_mi.set_instance_shader_parameter("glow", 1.0 if sp == Species.GLOW else 0.0)
+
+## What a snail's soft parts and its shell are drawn with: the ghost snail is all of one thing.
+static func skin(sp: int) -> ShaderMaterial:
+	return MeshLib.shader_mat("res://shaders/szellemcsiga.gdshader") if sp == Species.GHOST else MeshLib.body_material()
+
+static func shell_mat(sp: int) -> ShaderMaterial:
+	return MeshLib.shader_mat("res://shaders/szellemcsiga.gdshader") if sp == Species.GHOST else MeshLib.shell_material()
 
 ## Grams for a shell size: big ones are heavy.
 static func weight_g(size_mm: float, sp: int) -> float:
@@ -98,8 +116,8 @@ static func shape_of(sp: int) -> String:
 static func make_model(size_mm: float, sp: int, seed_f: float, detail := false) -> Node3D:
 	var n := Node3D.new()
 	var shape := shape_of(sp)
-	var b := MeshLib.mi(MeshLib.body_mesh(shape), MeshLib.body_material())
-	var s := MeshLib.mi(MeshLib.shell_mesh(220, 32, shape) if detail else MeshLib.shell_mesh(90, 20, shape), MeshLib.shell_material(), MeshLib.shell_pos(shape))
+	var b := MeshLib.mi(MeshLib.body_mesh(shape), skin(sp))
+	var s := MeshLib.mi(MeshLib.shell_mesh(220, 32, shape) if detail else MeshLib.shell_mesh(90, 20, shape), shell_mat(sp), MeshLib.shell_pos(shape))
 	b.name = "Body"
 	s.name = "Shell"
 	init_params(b, s, seed_f, sp)
@@ -117,6 +135,7 @@ func setup(d: Dictionary) -> void:
 	born = float(d.born)
 	yaw = float(d.yaw)
 	position = d.pos
+	perch = int(d.get("perch", -1))
 	if bool(d.get("up", false)):
 		_up = 0.0                      # it is only just coming out of the ground
 	if d.has("from"):
@@ -125,22 +144,58 @@ func setup(d: Dictionary) -> void:
 		_air = -float(d.get("wait", 0.0))
 		visible = false
 	var shape := shape_of(species)
-	body = MeshLib.mi(MeshLib.body_mesh(shape), MeshLib.body_material())
-	shell = MeshLib.mi(MeshLib.shell_mesh(90, 20, shape), MeshLib.shell_material(), MeshLib.shell_pos(shape))
+	body = MeshLib.mi(MeshLib.body_mesh(shape), skin(species))
+	shell = MeshLib.mi(MeshLib.shell_mesh(90, 20, shape), shell_mat(species), MeshLib.shell_pos(shape))
 	init_params(body, shell, seed_v, species)
 	add_child(body)
 	add_child(shell)
 	scale = Vector3.ONE * mm * VIS_K / 1000.0
 	rotation.y = yaw
 	for mi in [body, shell]:
-		(mi as GeometryInstance3D).visibility_range_end = 24.0 if species != Species.GOLDEN else 60.0
+		(mi as GeometryInstance3D).visibility_range_end = 24.0 if species != Species.GOLDEN and not LIGHT.has(species) else 60.0
 		(mi as GeometryInstance3D).visibility_range_end_margin = 3.0
 		(mi as GeometryInstance3D).visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-	shell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	shell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if species != Species.GHOST else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if LIGHT.has(species):
+		_light_up()
+
+var _glow: Node3D
+
+## The light it sheds on the grass, and the spark it is from far away. (Not in the snail's own small scale.)
+func _light_up() -> void:
+	var q: Array = LIGHT[species]
+	_glow = Node3D.new()
+	_glow.top_level = true
+	add_child(_glow)
+	var l := OmniLight3D.new()
+	l.light_color = q[0]
+	l.light_energy = q[1]
+	l.omni_range = q[2]
+	l.omni_attenuation = 1.3
+	l.light_specular = 0.2
+	l.light_volumetric_fog_energy = 0.8
+	l.shadow_enabled = false
+	l.distance_fade_enabled = true
+	l.distance_fade_begin = 26.0
+	l.distance_fade_length = 8.0
+	_glow.add_child(l)
+	var quad := QuadMesh.new()
+	quad.size = Vector2(2, 2)
+	var far := MeshLib.mi(quad, MeshLib.shader_mat("res://shaders/csigafeny.gdshader"), Vector3.ZERO, Vector3.ZERO, false)
+	far.set_instance_shader_parameter("colour", Vector3(q[0].r, q[0].g, q[0].b))
+	far.set_instance_shader_parameter("power", 1.0 if species == Species.GLOW else 0.45)
+	far.visibility_range_end = 60.0
+	far.extra_cull_margin = 2.0
+	_glow.add_child(far)
+	_glow.position = position + Vector3(0, 0.16, 0)
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED and _glow:
+		_glow.visible = is_visible_in_tree()
 
 func data() -> Dictionary:
-	return {"id": id, "mm": mm, "sp": species, "seed": seed_v, "speed": speed, "born": born, "yaw": yaw, "pos": position}
+	return {"id": id, "mm": mm, "sp": species, "seed": seed_v, "speed": speed, "born": born, "yaw": yaw, "pos": position, "perch": perch}
 
 func weight() -> float:
 	return weight_g(mm, species)
@@ -210,8 +265,20 @@ func _tumble(dt: float, world: World) -> void:
 		_from = Vector3.INF
 		Game.play_at("pick", position, get_parent(), -9.0, 0.7)
 
+## Up on a wall it goes to and fro along the top, the same on every machine.
+func _on_wall(t: float, world: World) -> void:
+	if perch >= world.walls.size():
+		return
+	var w: Transform3D = world.walls[perch].x
+	var u := (t - born) * 0.055 + seed_v
+	position = w * Vector3(0.20 * sin(u), Pair.TOP + 0.002, -0.12 + 0.03 * sin(u * 1.7))
+	yaw = w.basis.get_euler().y - PI / 2 * clampf(cos(u) * 3.0, -1.0, 1.0)
+	basis = Basis(Vector3.UP, yaw).scaled(Vector3.ONE * mm * VIS_K / 1000.0)
+
 ## Crawling: a slow wander that steers away from the road and the edges of the field.
 func step(dt: float, t: float, world: World, lures: Array = []) -> void:
+	if _glow:
+		_glow.position = position + Vector3(0, 0.16, 0)
 	if state != State.CRAWL:
 		_from = Vector3.INF
 		return
@@ -226,6 +293,9 @@ func step(dt: float, t: float, world: World, lures: Array = []) -> void:
 	_retract = move_toward(_retract, want_retract, dt * (2.5 if want_retract > _retract else 0.9))
 	body.set_instance_shader_parameter("retract", _retract)
 	body.set_instance_shader_parameter("crawl", 1.0 - _retract)
+	if perch >= 0:
+		_on_wall(t, world)
+		return
 	if _retract > 0.05:
 		return
 	var age := t - born

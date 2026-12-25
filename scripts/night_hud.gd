@@ -283,10 +283,14 @@ func _step_night(k: float, left: float) -> void:
 	if d != _date.text:
 		_date.text = d
 
-func set_weather(rain: float, snails: int) -> void:
+func set_weather(rain: float, snails: int, sky := Vector2.ZERO) -> void:
 	var w := "w_after"
 	if rain < 0.0:
 		w = "w_damp"      # underground: no weather, just the damp
+	elif sky.x > 0.4:
+		w = "w_storm"
+	elif sky.y > 0.4:
+		w = "w_fog"
 	elif rain > 0.75:
 		w = "w_pour"
 	elif rain > 0.45:
@@ -299,7 +303,7 @@ func set_weather(rain: float, snails: int) -> void:
 	elif snails > 60:
 		n = "snails_some"
 	_sky.text = Game.t(w)
-	_sky_icon.set_kind("snail" if n == "snails_many" else "rain")
+	_sky_icon.set_kind("storm" if w == "w_storm" else "fog" if w == "w_fog" else "snail" if n == "snails_many" else "rain")
 	_sky.tooltip_text = Game.t(n)
 
 # --- the left: tonight's job, and the first night's lesson -----------------------------------------

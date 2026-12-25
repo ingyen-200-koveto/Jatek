@@ -231,7 +231,7 @@ func _find_rare(r: float) -> Snail:
 	var bd := r
 	for x in field.snails.values():
 		var sn := x as Snail
-		if sn.state != Snail.State.CRAWL or not Snail.is_rare(sn.species) or Snail.lives_in_water(sn.species):
+		if sn.state != Snail.State.CRAWL or sn.perch >= 0 or not Snail.is_rare(sn.species) or Snail.lives_in_water(sn.species):
 			continue
 		var d := _flat(sn.position)
 		if d < bd:
@@ -251,7 +251,7 @@ func _find_snail(r: float) -> Snail:
 	var bd := r
 	for x in field.snails.values():
 		var sn := x as Snail
-		if sn.state != Snail.State.CRAWL or sn.species == Snail.Species.GOLDEN:
+		if sn.state != Snail.State.CRAWL or sn.perch >= 0 or sn.species == Snail.Species.GOLDEN:
 			continue
 		var d := _flat(sn.position)
 		if d < bd:

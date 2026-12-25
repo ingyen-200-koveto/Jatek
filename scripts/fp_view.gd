@@ -92,6 +92,10 @@ var pulling := false                   # our left hand is on the handcart, the b
 var _stowed := false
 var garden: FpGarden                   # the right hand with lettuce or the watering can
 var carry: FpCarry                     # and with the golden snail
+var pair: FpPair                       # both of them, when two of us do something together
+var _tugged: Callable                  # somebody has hold of our bucket: -> where they pull it (world)
+var _tug_t := -1.0
+var _came: Array = []                  # our bucket on its way back to us: [from where (world), 1 there .. 0 here]
 
 func setup(p: Player, c: Camera3D) -> void:
 	player = p
@@ -103,6 +107,9 @@ func setup(p: Player, c: Camera3D) -> void:
 	carry = FpCarry.new()
 	carry.v = self
 	add_child(carry)
+	pair = FpPair.new()
+	pair.v = self
+	add_child(pair)
 	_make_hand()
 	refresh_gear()
 
@@ -124,6 +131,7 @@ func _make_hand() -> void:
 func refresh_look() -> void:
 	_make_hand()
 	garden.refresh_look()
+	pair.refresh_look()
 	_key = ""
 	refresh_gear()
 
@@ -198,11 +206,28 @@ func refresh_gear() -> void:
 
 ## The deer ran off with it.
 func set_lost(on: bool) -> void:
+	if not on and lhand and cont:
+		lhand.pose(_bar)
 	if cont:
 		cont.visible = not on and not _stowed and not pulling
 		_swing.reset()
 	if lhand:
 		lhand.visible = not on and cont != null and not _stowed and not pulling
+
+## Where the handle of our own bucket is (world), for a hand that is after it.
+func grip_at() -> Vector3:
+	return lhand.global_position if lhand and cont and cont.visible else cam.global_transform * Vector3(-0.22, -0.55, -0.35)
+
+## Somebody takes the bucket out of our hand: a tug towards them, then the fist is empty and opens.
+func robbed(towards: Callable) -> void:
+	_tugged = towards
+	_tug_t = 0.0
+
+## It is ours again: from there (world) into our hand.
+func got_back(from: Vector3) -> void:
+	_tug_t = -1.0
+	_came = [from, 1.0]
+	set_lost(false)
 
 ## The left hand takes the handcart's grip or lets go of it.
 func set_pulling(on: bool) -> void:
@@ -246,9 +271,12 @@ func update(dt: float) -> void:
 				(n as Node3D).visible = not away
 	if player.crouching:
 		off.y -= 0.06
+	if _tug_t >= 0.0:
+		_tug_t += dt
 	if cont and not pulling:
 		_carry(dt, off + Vector3(-0.20, 0.46, 0.06) * fling)
-	var out := maxf(garden.aside(), carry.aside())
+		_let_go_of_it()
+	var out := maxf(maxf(garden.aside(), carry.aside()), pair.aside())
 	if tool and not _stowed:
 		tool.visible = out < 0.97
 		tool_hand.visible = tool.visible
@@ -256,6 +284,7 @@ func update(dt: float) -> void:
 	_drop(dt)
 	garden.update(dt, off)
 	carry.update(dt, off)
+	pair.update(dt, off)
 	_move_swept()
 
 # --- the left hand ---------------------------------------------------------------------------------
@@ -275,6 +304,16 @@ func _carry(dt: float, off: Vector3) -> void:
 	var g := eye + yb * (Basis(Vector3.RIGHT, player.pitch * 0.55) * _base + off + arm)
 	var ground := player.global_position.y
 	g.y = maxf(g.y, ground + _hang + 0.004)
+	if _tug_t >= 0.0 and _tugged.is_valid():
+		# a hand has closed on the handle and pulls
+		var pull := (_tugged.call() as Vector3) - g
+		g += pull.normalized() * 0.075 * _ease((_tug_t - Pair.REACH) / Pair.TUG)
+	if not _came.is_empty():
+		_came[1] = float(_came[1]) - dt / Pair.HOME
+		if float(_came[1]) <= 0.0:
+			_came = []
+		else:
+			g = g.lerp(cam.global_transform * _sight(_came[0], 0.70), _ease(float(_came[1])))
 	# setting off and stopping would throw the bucket about, this close: half of it is plenty
 	if _swing.resting():
 		_walked = eye
@@ -293,6 +332,19 @@ func _carry(dt: float, off: Vector3) -> void:
 	cont.global_transform = Transform3D(Basis(x, y, x.cross(y)).scaled(Vector3.ONE * _scale), g + dir * _hang)
 	# four fingers under the handle, the thumb over it, the little finger outwards
 	lhand.hold(g, -x if x.dot(yb.x) > 0.0 else x, eye + yb * (Basis(Vector3.RIGHT, player.pitch * 0.35) * ELBOW_L + off * 0.5), _bar)
+
+## The bucket is gone out of the left fist: it opens, and sinks out of view.
+func _let_go_of_it() -> void:
+	if _tug_t < 0.0 or lhand == null or not player.bucket_lost:
+		return
+	var u := (_tug_t - Pair.REACH - Pair.TUG) / 0.42
+	if u >= 1.0 or _stowed:
+		_tug_t = -1.0
+		lhand.visible = false
+		return
+	lhand.visible = visible
+	lhand.pose("reach")
+	lhand.global_position += cam.global_basis * Vector3(-0.05, -0.42, 0.10) * _ease(u)
 
 ## The left hand on the handcart's grip, once the cart has moved: we see it when we look down or turn round.
 func hold_cart(grip: Node3D) -> void:
@@ -408,7 +460,7 @@ func _tool_to(p: Vector3, from: Vector3, roll := 0.0) -> Transform3D:
 
 ## The right hand has something to do already.
 func busy() -> bool:
-	return not _act in ["", "back"] or garden.busy() or carry.busy()
+	return not _act in ["", "back"] or garden.busy() or carry.busy() or pair.busy()
 
 func _begin(act: String) -> void:
 	_act = act

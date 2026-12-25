@@ -105,7 +105,7 @@ var _oneshot := false
 
 static var _scene: PackedScene
 static var _mat: ShaderMaterial
-static var _tuned := {}                    # meshes that have been seen to (_mark_seat, _stiff_boots)
+static var _tuned := {}                    # meshes that have been seen to (_mark_seat, _stiff_boots, _full_arms)
 static var _cloth := {}                # rubber, felt, wool and cotton in the wearer's colour
 
 static func default_look() -> Dictionary:
@@ -198,6 +198,63 @@ static func _stiff_boots(mi: MeshInstance3D) -> void:
 					raw.encode_u16(at, to[k])
 		mesh.surface_update_skin_region(s, 0, raw)
 
+const ARM_K := 0.15                    # how much fuller the arms are than they were modelled
+
+## Fuller arms: whatever goes with the bones of the arms (skin, sleeves) moves away from the middle of the arm.
+## Not at the shoulder, where the rucksack's straps lie, nor where the glove closes on the wrist.
+static func _full_arms(mi: MeshInstance3D) -> void:
+	var mesh := mi.mesh as ArrayMesh
+	if mesh == null or mi.skin == null:
+		return
+	for side: String in ["L", "R"]:
+		var at := _binds(mi.skin, ["upper_arm." + side, "forearm." + side, "hand." + side])
+		if at.size() < 3:
+			continue
+		var joint: Array = at.map(func(i: int) -> Vector3: return mi.skin.get_bind_pose(i).affine_inverse().origin)
+		for s in mesh.get_surface_count():
+			var a := mesh.surface_get_arrays(s)
+			if a.is_empty() or a[Mesh.ARRAY_BONES] == null:
+				continue
+			var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+			var bones: Variant = a[Mesh.ARRAY_BONES]
+			var w: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]
+			var per := w.size() / v.size()
+			var d := RenderingServer.mesh_get_surface(mesh.get_rid(), s)
+			var form := mesh.surface_get_format(s)
+			var raw: PackedByteArray = d.get("vertex_data", PackedByteArray())
+			var stride := RenderingServer.mesh_surface_get_format_vertex_stride(form, v.size())
+			var packed := form & Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES != 0
+			var box: AABB = d.get("aabb", AABB())
+			var some := false
+			for i in v.size():
+				var own := 0.0
+				for j in per:
+					if int(bones[i * per + j]) in at:
+						own += w[i * per + j]
+				if own < 0.05:
+					continue
+				var p := v[i]
+				var q0 := Geometry3D.get_closest_point_to_segment(p, joint[0], joint[1])
+				var q1 := Geometry3D.get_closest_point_to_segment(p, joint[1], joint[2])
+				var low := p.distance_squared_to(q1) < p.distance_squared_to(q0)
+				var q := q1 if low else q0
+				var u: float = q.distance_to(joint[1 if low else 0]) / (joint[1 if low else 0] as Vector3).distance_to(joint[2 if low else 1])
+				var k := own * ARM_K * ((1.0 - 0.75 * smoothstep(0.62, 1.0, u)) if low else smoothstep(0.12, 0.60, u))
+				p += (p - q) * k
+				some = true
+				var o := i * stride
+				if packed:
+					var e := (p - box.position) / box.size
+					raw.encode_u16(o, int(clampf(e.x, 0.0, 1.0) * 65535.0))
+					raw.encode_u16(o + 2, int(clampf(e.y, 0.0, 1.0) * 65535.0))
+					raw.encode_u16(o + 4, int(clampf(e.z, 0.0, 1.0) * 65535.0))
+				else:
+					raw.encode_float(o, p.x)
+					raw.encode_float(o + 4, p.y)
+					raw.encode_float(o + 8, p.z)
+			if some:
+				mesh.surface_update_vertex_region(s, 0, raw)
+
 static func _binds(skin: Skin, names: Array) -> Array:
 	var out := []
 	for n: String in names:
@@ -257,12 +314,14 @@ func build() -> void:
 		var mi := m as MeshInstance3D
 		meshes[String(mi.name)] = mi
 		var kind := String(mi.name).get_slice("_", 0)
-		if kind in ["body", "feet"] and not _tuned.has(mi.name):
+		if kind in ["body", "feet", "top"] and not _tuned.has(mi.name):
 			_tuned[mi.name] = true
 			if kind == "body":
 				_mark_seat(mi)
-			else:
+			elif kind == "feet":
 				_stiff_boots(mi)
+			if kind != "feet":
+				_full_arms(mi)
 		if kind == "hev":
 			mi.material_override = Gear.mat("leather")
 		elif kind == "csat":
@@ -561,6 +620,51 @@ func set_fill(k: float) -> void:
 	arms.cont_full = fill_k
 	if container:
 		Gear.set_fill(container, fill_k, 0 if fill_k < 0.01 else maxi(1, int(fill_k * 60.0)))
+
+## Somebody else's bucket in the right hand, on its way there from `from` (world); or put away.
+func hold_second(on: bool, from := Vector3.INF, fill := 0.0) -> void:
+	if arms.second:
+		arms.second.queue_free()
+		arms.second = null
+	arms.came[1] = null
+	if not on:
+		return
+	var tier := Gear.container_tier()
+	var m := Gear.container_model(tier)
+	if String(Gear.CONTAINERS[tier].kind) == "back":
+		arms.cont_scale = 0.95
+		arms.cont_out = 0.17
+		arms.cont_bar = "wood"
+	Gear.bell_on(m)
+	Gear.set_fill(m, fill, 0 if fill < 0.01 else maxi(1, int(fill * 60.0)))
+	m.top_level = true
+	add_child(m)
+	Gear.no_shadows(m)
+	arms.second = m
+	arms._hang2.reset()
+	if from != Vector3.INF:
+		arms.came[1] = [from, 1.0]
+
+## What has just been put into our own hands only throws a shadow, like the rest of us.
+func _own_first() -> void:
+	if _first and arms.second:
+		for g: GeometryInstance3D in arms.second.find_children("*", "GeometryInstance3D", true, false):
+			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			g.layers = 2
+
+## Where a hand would take hold of the bucket this one carries (world).
+func grip_at() -> Vector3:
+	if container and container.visible:
+		if arms.cont:
+			return container.global_transform * Vector3(0, float(container.get_meta("grip", 0.4)), 0)
+		return container.global_transform * Vector3(0, 0.42, 0)
+	return global_transform * Vector3(-0.30, 0.40, -0.02)
+
+## And of the other one, in the right hand.
+func grip2_at() -> Vector3:
+	if arms.second:
+		return arms.second.global_transform * Vector3(0, float(arms.second.get_meta("grip", 0.4)), 0)
+	return global_transform * Vector3(0.30, 0.40, -0.02)
 
 var shows_gold := false                # the snail in the hand is the golden one
 

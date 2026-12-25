@@ -21,6 +21,8 @@ var reading := false             # has grandad's map open
 var lost := false
 var home := false                # walking about the base, where the gear hangs in the shed
 var _jolt_t := -1.0
+var fixed := false               # two of them together: main.gd says where they stand
+var fix := Transform3D()
 
 func setup(id: int, pname: String, look: Dictionary) -> void:
 	peer = id
@@ -76,6 +78,10 @@ func _process(dt: float) -> void:
 	position = position.lerp(_target, minf(1.0, dt * 12.0))
 	_yaw = lerp_angle(_yaw, _target_yaw, minf(1.0, dt * 12.0))
 	rotation.y = _yaw
+	if fixed:
+		position = fix.origin
+		rotation.y = fix.basis.get_euler().y
+		_yaw = rotation.y
 	if rig.fall.down():
 		rig.fall.move(rig.fall.t + dt)
 		if rig.fall.t >= Fall.LEN:
@@ -89,7 +95,7 @@ func _process(dt: float) -> void:
 			_jolt_t = -1.0
 			rig.position.y = 0.0
 			rig.rotation = Vector3.ZERO
-	if _anim != "" and _anim != rig.current_anim():
+	if _anim != "" and _anim != rig.current_anim() and not fixed:
 		rig.play(_anim, 0.2)
 	# the beam follows where they look
 	rig.lamp.rotation.x = -PI / 2 + 0.25 + clampf(_pitch, -1.2, 0.8) * 0.9
@@ -103,10 +109,15 @@ func set_lost(on: bool) -> void:
 	rig.arms.gone = on
 	_show_container()
 
+var _aside := false              # it stands on the ground: they are up on a wall
+func set_aside(on: bool) -> void:
+	_aside = on
+	_show_container()
+
 ## Not in their hand: the deer has it, or it hangs from the handcart they pull.
 func _show_container() -> void:
 	if rig.container:
-		rig.container.visible = not lost and not (rig.arms.hooked and rig.arms.cont != null)
+		rig.container.visible = not lost and not _aside and not (rig.arms.hooked and rig.arms.cont != null)
 
 ## Where they look (for the deer: is it in their lamp?).
 func look_dir() -> Vector3:

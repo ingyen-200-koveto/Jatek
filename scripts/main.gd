@@ -22,6 +22,8 @@ var t := 0.0
 var length := 300.0
 var running := false
 var rain := 0.3
+var sky := Vector2.ZERO                  # how much of a thunderstorm (x) and of a fog (y) there is
+var _sky_told := false
 var stats := {}
 var buckets := {}               # host only: peer -> [[mm, species], ...]
 var cart: Cart                  # the team's handcart, while it is out
@@ -42,6 +44,7 @@ var _stray := {}                # host: peer -> what is left in the old bucket o
 var _place := "szel"            # tonight's place (one world can hold several)
 var _far_t := 0.0
 var _dropped := {}              # peer -> their bucket, lying where the deer dropped it
+var pairs: Pairs                # what two of us do together
 var _fetch_t := 0.0
 var _deer_zoo: Array = []
 ## host: what each picker did tonight (peer -> {"keep", "combo", "kg", "squash", "slip", ...}) for the night's titles
@@ -220,6 +223,10 @@ func _ready() -> void:
 	player.fest = fest
 	player.enabled = false
 	player.said.connect(_on_player)
+	pairs = Pairs.new()
+	pairs.process_mode = Node.PROCESS_MODE_PAUSABLE
+	pairs.m = self
+	add_child(pairs)
 	player.rig.fall.knock.connect(_knocked.bind(player))
 	menu_cam = Camera3D.new()
 	menu_cam.fov = 50.0
@@ -283,6 +290,9 @@ func _ready() -> void:
 		ui.banner(String(Game.award_def(id).get("icon", "trophy")), Game.t("award_t") + "  " + Game.t("aw_" + id), Game.t("aw_" + id + "_d"))
 		Game.play("goal", -4.0, 1.1))
 	Game.chapter_done.connect(func(i): ui.story_card(i))
+	Game.skill_point.connect(func():
+		ui.notify("star", Game.t("sk_point"), Game.t("sk_point_d"))
+		Game.play("levelup", -6.0, 1.15))
 	Game.level_up.connect(func(l):
 		ui.banner("star", Game.t("level_up"), Game.t("level_up_sub") % [l, Game.rank_name(l), int(round((Game.bonus_mult() - 1.0) * 100.0))])
 		Game.play("levelup", -2.0))
@@ -660,9 +670,14 @@ func _host_start_night() -> void:
 		# the sky is clearing: everybody wants to see it
 		info.rain = minf(float(info.rain), 0.26)
 		info.shower = false
+		info.sky = ""
 		print("[fest] it is at ", plan.where, " (", plan.x, ", ", plan.z, "), track of ", (plan.way as PackedVector2Array).size())
 	if _args.has("rain"):
 		info.rain = float(_args.rain)
+	if _args.has("sky"):
+		info.sky = String(_args.sky)
+		info.sky_at = float(_args.get("sky_at", "0.25"))
+		info.sky_to = float(info.sky_at) + 0.5
 	var goal := Game.goal_for_night(Game.night, Net.players.size())
 	if not plan.is_empty():
 		goal = {"kind": "fest", "target": 1, "reward": 0}
@@ -745,6 +760,7 @@ func _begin_night(d: Dictionary) -> void:
 	_warned_of = 0
 	player.refresh_gear()                # (tonight's cowbells)
 	_rain_boost = Vector2(-1.0, 0.0)
+	_sky_told = false
 	_lures.clear()
 	field.lure_pts = []
 	field.sense(Vector3.ZERO, 0.0, 0.0)
@@ -821,7 +837,20 @@ func _rain_at(k: float) -> float:
 		var at := float(info.get("shower_at", 0.5))
 		if k > at and k < at + 0.2:
 			r += 0.6 * sin((k - at) / 0.2 * PI)
+	var sky := _sky_at(k)
+	r = lerpf(lerpf(r, 1.0, sky.x), minf(r, 0.16), sky.y)
 	return clampf(r, 0.0, 1.0)
+
+## How much of a thunderstorm (x) and how much fog (y) there is at this point of the night, 0..1.
+func _sky_at(k: float) -> Vector2:
+	var info: Dictionary = night.get("info", {})
+	var what := String(info.get("sky", ""))
+	if what == "" or not world.outdoors:
+		return Vector2.ZERO
+	var at := float(info.get("sky_at", 0.3))
+	var to := float(info.get("sky_to", 0.8))
+	var v := smoothstep(at, at + 0.07, k) * (1.0 - smoothstep(to - 0.07, to, k))
+	return Vector2(v, 0.0) if what == "storm" else Vector2(0.0, v)
 
 ## Lobby: leave the team panel and walk about the base, into the caravan and round the garden.
 func _hook_world() -> void:
@@ -1061,6 +1090,15 @@ func _process(dt: float) -> void:
 	if absf(r - rain) > 0.004:
 		rain = r
 		world.set_rain(rain)
+	sky = _sky_at(k) if film == null else Vector2.ZERO
+	world.set_sky(sky.x, sky.y)
+	if not _sky_told and maxf(sky.x, sky.y) > 0.25 and running:
+		_sky_told = true
+		var w := "storm" if sky.x > sky.y else "fog"
+		ui.banner(w, Game.t(w + "_t"), Game.t(w + "_d"))
+		if w == "storm":
+			world.lightning()
+			get_tree().create_timer(0.9).timeout.connect(func(): Game.play("thunder", -1.0, 0.8))
 	if film:
 		film.step(dt)
 	world.follow(film.cam.global_position if film else player.camera.global_position)
@@ -1091,13 +1129,18 @@ func _process(dt: float) -> void:
 			var ry: float = (rp as Node3D).rotation.y
 			fwd.append(Vector3(-sin(ry), 0, -cos(ry)))
 		field.near_fwd = fwd
+		field.storm = sky.x
+		field.fog = sky.y
 		var add := field.host_spawn(dt)
+		add.append_array(field.host_sky(dt))
+		add.append_array(field.host_walls(dt, Net.players.size()))
 		if add.size() > 0:
 			Net.to_all("snail_add", add)
 		_far_t += dt
 		if _far_t > 1.5:
 			_far_t = 0.0
 			var lone := field.host_left_behind()
+			lone.append_array(field.host_sky_over())
 			if not lone.is_empty():
 				Net.to_all("snail_far", lone)
 			_beasts_left_behind(pos)
@@ -1120,14 +1163,15 @@ func _process(dt: float) -> void:
 			Net.to_all("rush", RUSH_SECS)
 		field.rush = 1.0 if t < _rush_until else 0.0
 		_flash_cd -= dt
-		if rain > 0.7 and world.outdoors and _flash_cd <= 0.0 and randf() < dt * 0.08:
-			_flash_cd = 14.0
+		if rain > 0.7 and world.outdoors and _flash_cd <= 0.0 and randf() < dt * (0.08 + 0.32 * sky.x):
+			_flash_cd = lerpf(14.0, 4.5, sky.x)
 			Net.to_all("flash", randf_range(1.2, 3.8))
 		if t >= length and not fest.holds_midnight(dt):
 			_host_end_night()
 	_fest_step(dt)
 	_hedgehog(dt, pos)
 	_deer_step(dt, pos)
+	pairs.step(dt)
 	_cart_step()
 	_send_t += dt
 	if _send_t > 1.0 / 15.0:
@@ -1137,7 +1181,7 @@ func _process(dt: float) -> void:
 	if _team_t <= 0.0:
 		_team_t = 0.25
 		_update_team()
-		ui.set_weather(rain if world.outdoors else -1.0, field.snails.size())
+		ui.set_weather(rain if world.outdoors else -1.0, field.snails.size(), sky)
 	_hints(dt)
 	_tutorial(dt)
 	_scribble()
@@ -1200,7 +1244,11 @@ func _mushrooms(dt: float) -> void:
 	_sense_t -= dt
 	if _sense_t <= 0.0:
 		_sense_t = 0.2
-		field.sense(player.global_position, 18.0, 1.0 if player.fx.has("eye") else 0.0)
+		var keen := Game.skill_lv("sharp")
+		if player.fx.has("eye"):
+			field.sense(player.global_position, 18.0, 1.0)
+		else:
+			field.sense(player.global_position, Game.SHARP_R[keen], 0.0 if keen == 0 else 0.42)
 
 ## What the garden, the shop and the church clock are good for at night (see NightAid).
 func _from_home(dt: float, k: float) -> void:
@@ -1317,6 +1365,7 @@ func _sale(b: Array, price: int) -> Dictionary:
 
 func _host_end_night(how := "") -> void:
 	running = false
+	pairs.host_over()
 	var price := int(night.info.price)
 	for id in buckets:
 		var b: Array = buckets[id]
@@ -1682,6 +1731,7 @@ func _hedgehog(dt: float, pickers: Array) -> void:
 # --- the deer ----------------------------------------------------------------------------------
 
 func _clear_deer() -> void:
+	pairs.clear()
 	if deer:
 		deer.queue_free()
 		deer = null
@@ -1732,19 +1782,23 @@ func _beasts_left_behind(pickers: Array) -> void:
 		_deer_at = t + randf_range(15.0, 40.0)
 		Net.to_all("beast_gone", "deer")
 
+## Host: how much of a picker's bucket the deer notices: a quiet one goes past it more easily.
+func _scent(id: int) -> int:
+	return int(round((buckets.get(id, []) as Array).size() * (1.0 - Game.QUIET_K * Net.skill(id, "quiet"))))
+
 ## Host: what the deer can tell about each picker.
 func _deer_view() -> Dictionary:
 	var me := Net.me()
 	var pk := {}
 	pk[me] = {"pos": player.global_position, "eye": player.camera.global_position, "look": -player.camera.global_basis.z,
-		"lamp": player.lamp_on, "sprint": player.sprinting, "n": (buckets.get(me, []) as Array).size(),
+		"lamp": player.lamp_on, "sprint": player.sprinting, "n": _scent(me),
 		"busy": player.inspecting() or player.slip_t >= 0.0, "lost": _lost.has(me), "safe": _near_van(player.global_position) or world.lit_at(player.global_position)}
 	for id in remotes:
 		var rp := remotes[id] as RemotePlayer
 		if not rp.visible:
 			continue
 		pk[id] = {"pos": rp.global_position, "eye": rp.global_position + Vector3(0, 1.6, 0), "look": rp.look_dir(),
-			"lamp": rp.lamp_on, "sprint": rp.running(), "n": (buckets.get(id, []) as Array).size(),
+			"lamp": rp.lamp_on, "sprint": rp.running(), "n": _scent(id),
 			"busy": rp.inspecting, "lost": _lost.has(id), "safe": _near_van(rp.global_position) or world.lit_at(rp.global_position)}
 	# snails left alone on the handcart smell just as good
 	if cart and cart_by == 0:
@@ -1863,7 +1917,8 @@ func _deer_grabbed(who: int, n: int) -> void:
 		ui.notify("deer", Game.t("n_grab_t"), Game.t("n_grab") % Net.player_name(who))
 
 ## The deer let go: the bucket lies on its side out in the field, where its owner can pick it up.
-func _deer_dropped(who: int, p: Vector3) -> void:
+## (Or `by`, one of us who had taken it, has put it down: then it stands there.)
+func _deer_dropped(who: int, p: Vector3, by := 0) -> void:
 	if not Net.players.has(who):
 		return                                   # they have gone home without it
 	p.y = world.ground_y(p.x, p.z)
@@ -1883,9 +1938,17 @@ func _deer_dropped(who: int, p: Vector3) -> void:
 		r = maxf(r, maxf(ab.size.x, ab.size.z) * 0.5 * absf((c as Node3D).scale.x))
 	b.rotation.z = 1.42
 	b.position.y = minf(r, 0.35) * 0.92
+	if by != 0:
+		b.rotation.z = 0.0
+		b.position.y = 0.0
+		b.scale *= 0.67
 	holder.add_child(b)
 	_dropped[who] = holder
 	Game.play_at("clink", p + Vector3(0, 0.2, 0), self, 0.0, 0.75)
+	if by != 0:
+		if who == Net.me():
+			ui.notify("bucket", Game.t("n_put_t"), Game.t("n_put_me") % Net.player_name(by))
+		return
 	if who == Net.me():
 		var dist := int(player.global_position.distance_to(p))
 		ui.notify("deer", Game.t("n_drop_t"), Game.t("n_drop_me") % dist)
@@ -1929,7 +1992,7 @@ func _host_pour(from: int) -> void:
 	var n := 0
 	while not rest.is_empty():
 		var w := Snail.weight_g(float(rest[-1][0]), int(rest[-1][1])) / 1000.0
-		if kg + w > Gear.capacity() + 0.001:
+		if kg + w > Net.capacity(from) + 0.001:
 			break
 		kg += w
 		b.append(rest.pop_back())
@@ -2289,6 +2352,8 @@ func _ate(id: String, from: int) -> void:
 
 ## Things the local player did.
 func _on_player(kind: String, data: Variant) -> void:
+	if pairs.said(kind, data):
+		return
 	match kind:
 		"pick":
 			Net.to_host("pick", data)
@@ -2311,6 +2376,8 @@ func _on_player(kind: String, data: Variant) -> void:
 		"use":
 			if String(data).begins_with("shed:"):
 				_shop_buy(int(String(data).get_slice(":", 1)))
+			elif pairs.use(String(data)):
+				pass
 			elif mode == Mode.LOBBY and _roam and not _by_day(String(data)):
 				_stop_roam(_use_tab(String(data)))
 			else:
@@ -2350,6 +2417,8 @@ func _on_player(kind: String, data: Variant) -> void:
 # --- messages --------------------------------------------------------------------------------
 
 func _on_msg(kind: String, from: int, data: Variant) -> void:
+	if pairs.on_msg(kind, from, data):
+		return
 	var host := Net.is_host()
 	match kind:
 		"night":
@@ -2436,6 +2505,7 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 		"left":
 			ui.notify("people", Game.t("left_n") % String(data))
 			var left_at := _picker_pos(from)
+			pairs.left(from)
 			if remotes.has(from):
 				(remotes[from] as Node).queue_free()
 				remotes.erase(from)
@@ -2622,6 +2692,9 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 		"deer_drop":
 			if typeof(data) == TYPE_ARRAY:
 				_deer_dropped(int(data[0]), Vector3(float(data[1]), 0, float(data[2])))
+		"bucket_down":
+			if typeof(data) == TYPE_ARRAY:
+				_deer_dropped(int(data[0]), Vector3(float(data[1]), 0, float(data[2])), int(data[3]))
 		"spare":
 			_spare_given(int(data))
 		"want_spare":
@@ -2707,6 +2780,7 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 			Game.play("coin", -6.0)
 			var who := Net.player_name(int(data.by))
 			ui.notify("coin", Game.t("n_sold_t"), Game.t("n_sold") % [who, Game.fmt_kg(float(data.kg)), Game.fmt_money(int(data.net))])
+			pairs.emptied(int(data.by))
 			if int(data.by) == Net.me():
 				Game.bump("kg", float(data.kg))
 			buyer.say(_quip(float(data.kg), int(stats.get("squashed", 0)) if Net.is_host() else 0))
@@ -2958,7 +3032,7 @@ func _host_rake(id: int, from: int) -> void:
 	var near: Array = []
 	for x in field.snails.values():
 		var sn := x as Snail
-		if sn.state != Snail.State.CRAWL or sn.species == Snail.Species.GOLDEN:
+		if sn.state != Snail.State.CRAWL or sn.perch >= 0 or sn.species == Snail.Species.GOLDEN:
 			continue
 		var d := Vector2(sn.position.x - s.position.x, sn.position.z - s.position.z).length()
 		if d <= Gear.sweep_r():
@@ -2982,7 +3056,7 @@ func _take_in(list: Array, from: int) -> bool:
 			in_it.append(e)
 			continue
 		var w := sn.weight() / 1000.0
-		if kg + w > Gear.capacity() + 0.001:
+		if kg + w > Net.capacity(from) + 0.001:
 			if from != cart_by or not _cart_swap(from, b):
 				break
 			b = []
@@ -2996,7 +3070,7 @@ func _take_in(list: Array, from: int) -> bool:
 		if sn.species == Snail.Species.ROMAN and sn.mm >= Game.GIANT_MM:
 			stats.giants += 1
 			Net.to_all("giant", [from, int(sn.mm)])
-	if from == cart_by and kg >= Gear.capacity() - 0.02 and _cart_swap(from, b):
+	if from == cart_by and kg >= Net.capacity(from) - 0.02 and _cart_swap(from, b):
 		b = []
 	buckets[from] = b
 	Net.to_peer(from, "bucket", b)
@@ -3023,6 +3097,7 @@ func _host_sell(from: int) -> void:
 	var with_cart := _cart_at_van()
 	if with_cart:
 		b.append_array(_cart_snails())
+	b.append_array(pairs.sold(from))
 	if b.is_empty() or mode != Mode.PLAY:
 		return
 	var s := _sale(b, int(night.info.price))
@@ -3181,6 +3256,10 @@ func _test_belongings() -> void:
 		for sp in list.call("keep", ["2", "3", "4", "5", "6", "7"]):
 			var r: Array = Snail.RARE[int(sp)]
 			Game.collection.append([int(sp), (float(r[3]) + float(r[4])) * 0.5, float(int(sp)) * 3.1])
+	if _args.has("picked"):
+		Game.tally["picked"] = float(_args.picked)
+	if _args.has("sk"):
+		Game.skill = Game.skill_list(Array(String(_args.sk).split(",")).map(func(q): return int(q)))
 	if _args.has("lv"):
 		var l := String(_args.lv).split(",")
 		for i in mini(l.size(), Game.UPGRADES.size()):
@@ -3521,6 +3600,9 @@ func _test_hooks() -> void:
 			if to.length() < 6.0 and to.normalized().dot(fwd) > 0.85:
 				lamp += 1
 		print("[snails] total=", field.snails.size(), " r8=", field.count_near(p, 8.0), " r4=", field.count_near(p, 4.0), " in_lamp=", lamp, " want=", field.local_want())
+		var odd := field.snails.values().filter(func(x): return (x as Snail).species in Snail.LIGHT)
+		print("[sky] storm %.2f fog %.2f, out %s, holds %.2f kg, others %s" % [sky.x, sky.y, str(odd.map(func(x): return [(x as Snail).species, (x as Snail).position.distance_to(p) as int])),
+			player.capacity(), str(Net.players.keys().map(func(k): return [k, Net.players[k].skill, Net.capacity(k)]))])
 	if _args.has("read") and mode == Mode.PLAY and not player.paper.used and t > float(_args.read):
 		player.paper.open(true)          # test runs: --read=SECS takes the map out, that far into the night
 		print("[map] opened at %.1f s" % t)

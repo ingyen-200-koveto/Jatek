@@ -9,6 +9,8 @@ render_mode use_half_res_pass;
 
 #include "res://shaders/sky.gdshaderinc"
 
+uniform vec4 mist = vec4(0.0);        // a fog on the land: its colour (linear), and how much it hides of the sky
+
 void sky() {
 	vec3 d = EYEDIR;
 	if (AT_HALF_RES_PASS) {
@@ -46,6 +48,8 @@ void sky() {
 		float halo = pow(mdot, 18.0) * night * cl.a * (1.0 - cl.a) * 1.6;
 		col = mix(col, cl.rgb, cl.a) + vec3(0.6, 0.66, 0.85) * halo;
 		col += vec3(0.7, 0.75, 1.0) * flash * smoothstep(-0.05, 0.3, h) * 0.6;
+		// lying on the land it is thickest towards the horizon; overhead the moon still shows through
+		col = mix(col, mist.rgb, mist.a * mix(1.0, 0.72, smoothstep(0.05, 0.85, h)));
 		COLOR = max(col, vec3(0.0));
 	}
 }

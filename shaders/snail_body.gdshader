@@ -11,6 +11,7 @@ instance uniform float crawl = 1.0;     // crawl animation strength
 instance uniform float highlight = 0.0;
 instance uniform float sense = 0.0;
 instance uniform vec3 skin_tint = vec3(1.0);   // albino, red-blooded ramshorn, golden ...
+instance uniform float glow = 0.0;             // the snail of the storms shines from within
 
 varying float eye;
 varying float sole;
@@ -121,4 +122,6 @@ void fragment() {
 	// light shines through the thin parts
 	BACKLIGHT = vec3(0.16, 0.13, 0.1) * (0.5 + tent_k * 0.8);
 	EMISSION = vec3(1.0, 0.85, 0.5) * highlight * 0.2 + vec3(0.32, 0.95, 0.82) * sense * 0.3;
+	EMISSION += vec3(0.16, 1.0, 0.72) * glow * (1.0 - eye_k)
+		* (0.035 + 0.30 * (1.0 - tub) * (1.0 - smooth_k) + 0.38 * tent_k + 0.22 * sole_k + 0.16 * mantle) * (0.8 + 0.2 * sin(TIME * 2.6 + lpos.z * 5.0));
 }

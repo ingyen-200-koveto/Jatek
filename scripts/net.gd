@@ -156,7 +156,7 @@ func start_solo() -> void:
 	leave()
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	mode = Mode.SOLO
-	players = {1: {"name": my_name(), "look": CharRig.sanitize(Game.settings.look)}}
+	players = {1: {"name": my_name(), "look": CharRig.sanitize(Game.settings.look), "skill": Game.skill.duplicate()}}
 	roster_changed.emit()
 	session_started.emit(true)
 
@@ -234,7 +234,7 @@ func _close_port() -> void:
 
 func _begin_host() -> void:
 	mode = Mode.HOST
-	players = {1: {"name": my_name(), "look": CharRig.sanitize(Game.settings.look)}}
+	players = {1: {"name": my_name(), "look": CharRig.sanitize(Game.settings.look), "skill": Game.skill.duplicate()}}
 	roster_changed.emit()
 	session_started.emit(true)
 
@@ -493,11 +493,11 @@ func _on_connected() -> void:
 	_join_t = -1.0
 	_let_in = true
 	print("[net] let in after %.1f s" % ((Time.get_ticks_msec() - _knock_t) / 1000.0))
-	_hello.rpc_id(1, my_name(), Game.settings.look)
+	_hello.rpc_id(1, my_name(), Game.settings.look, Game.skill)
 	session_started.emit(false)
 
 @rpc("any_peer", "call_remote", "reliable")
-func _hello(pname: String, look: Dictionary) -> void:
+func _hello(pname: String, look: Dictionary, skill: Array) -> void:
 	if not is_host():
 		return
 	var id := multiplayer.get_remote_sender_id()
@@ -506,7 +506,7 @@ func _hello(pname: String, look: Dictionary) -> void:
 		n = "Csigász"
 	if not players.has(id):
 		print("[net] %d came in, %d in the team" % [id, players.size() + 1])
-	players[id] = {"name": n, "look": CharRig.sanitize(look)}
+	players[id] = {"name": n, "look": CharRig.sanitize(look), "skill": Game.skill_list(skill)}
 	_roster.rpc(players)
 	roster_changed.emit()
 	message.emit("joined", id, n)
@@ -515,22 +515,33 @@ func _hello(pname: String, look: Dictionary) -> void:
 func _roster(p: Dictionary) -> void:
 	var fixed := {}
 	for k in p:
-		fixed[int(k)] = {"name": String(p[k].get("name", "?")).left(16), "look": CharRig.sanitize(p[k].get("look", {}))}
+		fixed[int(k)] = {"name": String(p[k].get("name", "?")).left(16), "look": CharRig.sanitize(p[k].get("look", {})), "skill": Game.skill_list(p[k].get("skill"))}
 	players = fixed
 	roster_changed.emit()
 
-## The local player changed their look in the lobby.
+## How good that picker is at something (Game.SKILLS): 0..3.
+func skill(id: int, what: String) -> int:
+	if id == me():
+		return Game.skill_lv(what)
+	return int((players.get(id, {}).get("skill", [0, 0, 0, 0]) as Array)[Game.SKILLS.find(what)])
+
+## What fits into that picker's bucket (kg).
+func capacity(id: int) -> float:
+	return Gear.capacity() * (1.0 + Game.STRONG_K * skill(id, "strong"))
+
+## The local player changed their look in the lobby, or got better at something.
 func update_look() -> void:
 	var look := CharRig.sanitize(Game.settings.look)
 	if is_host():
 		if players.has(1):
 			players[1].look = look
 			players[1].name = my_name()
+			players[1].skill = Game.skill.duplicate()
 		if is_online():
 			_roster.rpc(players)
 		roster_changed.emit()
 	elif mode == Mode.CLIENT:
-		_hello.rpc_id(1, my_name(), look)
+		_hello.rpc_id(1, my_name(), look, Game.skill)
 
 # --- messages ------------------------------------------------------------------------------
 

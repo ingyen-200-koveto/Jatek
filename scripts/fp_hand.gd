@@ -13,6 +13,7 @@ const JOINTS := ["index_1", "index_2", "index_3", "middle_1", "middle_2", "middl
 const LONG_SLEEVES := {"esokabat": "coat", "pulcsi": "knit", "kabat1": "coat", "kabat2": "coat2"}
 const DARK_CLOTH := Color(0.135, 0.165, 0.215)     # the long raincoat's sleeves (worn.py: NAVY)
 const BAND := Vector2(66.0, 92.0)      # and its tape, millimetres from the cuff
+const FAT := Vector2(0.0022, 0.0070)   # how much fuller than modelled: all round the hand, and the forearm (m)
 # how far a wrist goes (radians): up and down, towards the little finger, towards the thumb
 const BEND_UP := 1.0
 const BEND_LITTLE := 0.72
@@ -59,6 +60,8 @@ func bare(skin: Color) -> void:
 			var key := "bare|" + skin.to_html()
 			if not _mats.has(key):
 				var s := StandardMaterial3D.new()
+				s.grow = true
+				s.grow_amount = FAT.x
 				s.albedo_color = skin
 				s.roughness = 0.62
 				s.rim_enabled = true
@@ -93,6 +96,7 @@ static func _mat(kind: String, tint: Color) -> ShaderMaterial:
 	m.set_shader_parameter("soak", spec[4])
 	m.set_shader_parameter("bead_k", spec[5])
 	m.set_shader_parameter("span", Vector2(300, 300) if spec[0] == "glove" else Vector2(300, 480))
+	m.set_shader_parameter("fat", Vector2(0.0, FAT.y) if kind == "arm" else FAT)      # (the arm stays inside the glove's cuff)
 	if kind == "coat2":
 		m.set_shader_parameter("band", BAND)
 	_mats[key] = m

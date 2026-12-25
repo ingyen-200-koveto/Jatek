@@ -991,15 +991,15 @@ func _build_lobby() -> void:
 	tabs.add_theme_constant_override("separation", 4)
 	book.add_child(tabs)
 	_tab_btns.clear()
-	for id in ["story", "team", "village", "garden", "tanks", "shop", "awards"]:
+	for id in ["story", "team", "skill", "village", "garden", "tanks", "shop", "awards"]:
 		var b := Button.new()
 		b.text = Game.t("tab_" + id)
 		b.custom_minimum_size = Vector2(0, 46)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		# as wide as its word needs
-		b.size_flags_stretch_ratio = 2.6 + bold_font.get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x / 20.0
+		b.size_flags_stretch_ratio = 2.6 + bold_font.get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x / 16.0
 		b.clip_text = true
-		b.add_theme_font_size_override("font_size", 17)
+		b.add_theme_font_size_override("font_size", 16)
 		b.pressed.connect(func():
 			Game.play("click", -8.0)
 			set_base_tab(id))
@@ -1112,7 +1112,7 @@ func _tick_say(dt: float) -> void:
 
 func set_base_tab(id: String) -> void:
 	_base_tab = id
-	base_view.emit({"story": "caravan", "team": "team", "village": "village", "garden": "garden", "tanks": "caravan", "shop": "shed", "awards": "team"}[id])
+	base_view.emit({"story": "caravan", "team": "team", "village": "village", "garden": "garden", "tanks": "caravan", "shop": "shed", "awards": "team", "skill": "team"}[id])
 	refresh_lobby()
 
 ## The host's addresses, each with a copy button: the home-network one for friends on the same
@@ -1212,6 +1212,8 @@ func refresh_lobby() -> void:
 			_fill_upgrades(_tab_box)
 		"awards":
 			_tab_awards()
+		"skill":
+			_tab_skill()
 
 ## Grandad's debt, over the tabs: when the bailiff comes, or what he wants now that he is here.
 func _fill_debt() -> void:
@@ -1811,6 +1813,51 @@ func _next_story_card() -> void:
 	Game.play("slide", -6.0, 1.3)
 	Game.play("chime", -6.0)
 	b.grab_focus.call_deferred()
+
+## What each of us is good at: everybody learns for themselves, by picking.
+func _tab_skill() -> void:
+	var free := Game.skill_free()
+	var got := Game.skill_points()
+	var head := _label(Game.t("sk_free") % free if free > 0 else Game.t("sk_none"), 22, bold_font, GOLD if free > 0 else MUTED)
+	_tab_box.add_child(head)
+	if got < Game.SKILL_AT.size():
+		var next := _label(Game.t("sk_next") % [int(Game.tally.get("picked", 0.0)), int(Game.SKILL_AT[got])], 17, body_font, MUTED)
+		_tab_box.add_child(next)
+	for id: String in Game.SKILLS:
+		var lv := Game.skill_lv(id)
+		var full := lv >= Game.SKILL_MAX
+		var row := _info_row(Game.SKILL_ICON[id], Game.t("sk_" + id), Game.t("sk_" + id + "_d"), "" if full else Game.t("sk_learn"), free > 0 and not full,
+			func():
+				if Game.learn(id):
+					Game.play("levelup", -5.0, 1.0 + 0.08 * Game.skill_lv(id))
+					Net.update_look()
+					refresh_lobby(), Game.t("sk_full"))
+		# (the levels: filled and empty dots under the name)
+		var dots := Control.new()
+		dots.custom_minimum_size = Vector2(120, 18)
+		dots.draw.connect(func():
+			for i in Game.SKILL_MAX:
+				var c := Vector2(9 + i * 24, 9)
+				dots.draw_circle(c, 7.5, GOLD if i < lv else Color(1, 1, 1, 0.14))
+				dots.draw_arc(c, 7.5, 0, TAU, 24, Color(0, 0, 0, 0.45), 1.5, true))
+		var info := (row.get_child(0) as Container).get_child(1) as VBoxContainer
+		info.add_child(dots)
+		info.move_child(dots, 1)
+		_tab_box.add_child(row)
+	if Net.players.size() < 2:
+		return
+	# what the others are good at
+	_tab_box.add_child(_gap(4))
+	_tab_box.add_child(_label(Game.t("sk_others"), 16, caps_font, MUTED))
+	for who in Net.players:
+		if who == Net.me():
+			continue
+		var words: Array = []
+		for id: String in Game.SKILLS:
+			var n := Net.skill(who, id)
+			if n > 0:
+				words.append("%s %d" % [Game.t("sk_" + id), n])
+		_tab_box.add_child(_info_row("people", Net.player_name(who), " · ".join(words) if not words.is_empty() else Game.t("sk_nothing"), "", false, Callable()))
 
 func _tab_awards() -> void:
 	var head := _label(Game.t("awards_info") % [Game.awards_got.size(), Game.AWARDS.size()], 18, body_font, MUTED)
@@ -3003,8 +3050,8 @@ func update_hud(k: float, time_left: float, player: Player, hint: String) -> voi
 	hud.update(k, time_left, player, hint, get_process_delta_time())
 	_update_tut_mark()
 
-func set_weather(rain: float, snails: int) -> void:
-	hud.set_weather(rain, snails)
+func set_weather(rain: float, snails: int, sky := Vector2.ZERO) -> void:
+	hud.set_weather(rain, snails, sky)
 
 func set_mic(on: bool, level: float) -> void:
 	hud.set_mic(on, level)

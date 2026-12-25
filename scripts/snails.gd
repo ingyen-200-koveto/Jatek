@@ -158,8 +158,8 @@ func host_left_behind() -> Array:
 	var far := pow(world.snail_reach + 16.0, 2.0)
 	for s in snails.values():
 		var sn := s as Snail
-		if sn.state != Snail.State.CRAWL or sn.species == Snail.Species.GOLDEN:
-			continue                   # (that one is waited for wherever it is)
+		if sn.state != Snail.State.CRAWL or sn.species == Snail.Species.GOLDEN or sn.perch >= 0:
+			continue                   # (those are waited for wherever they are)
 		var lone := true
 		for p in near:
 			if sn.position.distance_squared_to(p) < far:
@@ -201,6 +201,79 @@ func host_spawn(dt: float, initial := false) -> Array:
 	while _spawn_acc >= 1.0 and snails.size() + out.size() < want:
 		_spawn_acc -= 1.0
 		_push(out, make_snail())
+	return out
+
+var storm := 0.0               # host: how much of a thunderstorm there is, and how much fog (0..1)
+var fog := 0.0
+var perch_at := -1             # we stand on somebody's hands at this wall: only what sits on it is in reach
+var _wall_acc := 0.0
+const WALL_OUT := 4            # so many walls have a snail on top
+const WALL_EVERY := 55.0       # and once taken, another one comes out this much later (s)
+
+## Host: the rare ones that sit on top of the walls, where nobody gets to alone.
+func host_walls(dt: float, pickers: int) -> Array:
+	_wall_acc -= dt
+	if world.walls.is_empty() or pickers < 2 or _wall_acc > 0.0:
+		return []
+	var free: Array = range(world.walls.size())
+	for s in snails.values():
+		free.erase((s as Snail).perch)
+	if free.size() <= world.walls.size() - mini(WALL_OUT, world.walls.size()):
+		_wall_acc = 4.0
+		return []
+	var i: int = free[rng.randi() % free.size()]
+	var w: Transform3D = world.walls[i].x
+	for p in near:
+		if time > 5.0 and (p as Vector3).distance_to(w.origin) < 9.0:
+			_wall_acc = 2.0
+			return []
+	var d := make_rare(w.origin)
+	d["pos"] = w * Vector3(0, Pair.TOP, -0.12)
+	d["perch"] = i
+	_wall_acc = 0.0 if time < 5.0 else WALL_EVERY
+	return [d]
+
+var _sky_acc := 0.7
+const SKY_EVERY := 42.0        # one glowing or ghost snail so often (seconds), while it lasts
+const SKY_OUT := 3             # and no more than so many waiting to be found
+
+## Host: the snails that only come out in a thunderstorm or in the fog. They are there some way off, where
+## nobody is looking, and shine: whoever looks round finds them.
+func host_sky(dt: float) -> Array:
+	if maxf(storm, fog) < 0.5 or near.is_empty():
+		_sky_acc = 0.7
+		return []
+	_sky_acc += dt / SKY_EVERY * (0.8 + 0.2 * near.size()) * (Village.LUCK_K if Village.perk(Snail.Species.LEFTY) else 1.0)
+	if _sky_acc < 1.0:
+		return []
+	_sky_acc -= 1.0
+	var sp: int = Snail.Species.GLOW if storm >= fog else Snail.Species.GHOST
+	var n := 0
+	for s in snails.values():
+		n += 1 if (s as Snail).species == sp else 0
+	if n >= SKY_OUT:
+		return []
+	var i := rng.randi() % near.size()
+	var fwd: Vector3 = near_fwd[i] if i < near_fwd.size() else Vector3.ZERO
+	var d := make_snail(world.snail_spot_near(rng, near[i], 9.0, 20.0 if sp == Snail.Species.GHOST else 30.0, fwd, 0.55))
+	var r: Array = Snail.RARE[sp]
+	d["sp"] = sp
+	d["mm"] = snappedf(rng.randf_range(float(r[3]), float(r[4])), 0.1)
+	d["up"] = true
+	return [d]
+
+## Host: once it is over they are gone again, as soon as nobody is near enough to see them go.
+func host_sky_over() -> Array:
+	var out: Array = []
+	for s in snails.values():
+		var sn := s as Snail
+		if sn.state != Snail.State.CRAWL or (storm if sn.species == Snail.Species.GLOW else fog if sn.species == Snail.Species.GHOST else 1.0) > 0.05:
+			continue
+		var lone := true
+		for p in near:
+			lone = lone and sn.position.distance_squared_to(p) > 200.0
+		if lone:
+			out.append(sn.id)
 	return out
 
 ## Adds a snail, and sometimes a neighbour or two on the same damp patch.
@@ -267,7 +340,7 @@ func corrections() -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	for s in snails.values():
 		var sn := s as Snail
-		if sn.state == Snail.State.CRAWL and not sn.flying():
+		if sn.state == Snail.State.CRAWL and not sn.flying() and sn.perch < 0:
 			out.append_array([float(sn.id), sn.position.x, sn.position.z, sn.yaw])
 	return out
 
@@ -317,7 +390,7 @@ func pick_candidate(from: Vector3, dir: Vector3, reach: float) -> Snail:
 	var best_score := INF
 	for s in snails.values():
 		var sn := s as Snail
-		if sn.state != Snail.State.CRAWL:
+		if sn.state != Snail.State.CRAWL or sn.perch != perch_at:
 			continue
 		var c := sn.global_position + Vector3(0, sn.mm * Snail.VIS_K * 0.0006, 0)
 		var to := c - from
