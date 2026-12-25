@@ -255,6 +255,7 @@ var second := 0                        # whose bucket is in our right hand
 var second_kg := 0.0
 var pair_lock := ""                    # "hold": our hands are a step; "up": we stand on somebody's
 var pair_eye := -1.0                   # how high our eyes are meanwhile
+var ride_prompt := ""                  # aboard the boat or the handcar (pair_lock "row", "sit", "pump"): what it says
 
 func _mate_look(from: Vector3, dir: Vector3) -> void:
 	mate = 0
@@ -342,7 +343,7 @@ func _process(dt: float) -> void:
 	_hold(dt)
 	if paper.wanted and (sprinting or inspecting() or slip_t >= 0.0 or not enabled):
 		paper.open(false)
-	view.stow = maxf(maxf(clampf(paper.k * 3.0, 0.0, 1.0), view.pair.both()), 1.0 - smoothstep(Fall.FREE - 0.12, Fall.LEN - 0.02, slip_t) if slip_t > 0.6 else 0.0)
+	view.stow = maxf(maxf(clampf(paper.k * 3.0, 0.0, 1.0), maxf(view.pair.both(), view.ride.both())), 1.0 - smoothstep(Fall.FREE - 0.12, Fall.LEN - 0.02, slip_t) if slip_t > 0.6 else 0.0)
 	view.fling = smoothstep(0.02, 0.17, slip_t) if slip_t >= 0.0 and slip_t < 0.7 else 0.0
 	view.update(dt)
 	paper.update(dt)
@@ -544,9 +545,17 @@ func _actions() -> void:
 			else:
 				_pick(candidate)
 
+## In the boat or on the handcar (see rides.gd).
+func riding() -> bool:
+	return pair_lock in ["row", "sit", "pump"]
+
 ## With our hands under somebody's boot, or up on the wall ourselves.
 func _pair_actions() -> void:
 	var go := Input.is_action_just_pressed("interact")
+	if riding():
+		if go:
+			said.emit("ride_off", null)
+		return
 	if pair_lock == "hold":
 		if go or Input.is_action_just_pressed("move_forward") or Input.is_action_just_pressed("move_back") or Input.is_action_just_pressed("move_left") or Input.is_action_just_pressed("move_right"):
 			said.emit("bak_off", null)
@@ -829,7 +838,12 @@ func _update_look() -> void:
 		candidate = null                   # (both hands are full)
 	if mate_use == "take" and (candidate or not use_target.is_empty() or near_van or cart_aim != ""):
 		mate_use = ""
-	if pair_lock == "hold":
+	if riding():
+		if candidate:
+			candidate.set_highlight(0.0)
+			candidate = null
+		prompt = ride_prompt
+	elif pair_lock == "hold":
 		prompt = Game.t("prompt_bak_off")
 	elif pair_lock == "up":
 		prompt = Game.t("prompt_pick") if candidate else Game.t("prompt_bak_down")

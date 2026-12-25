@@ -24,6 +24,7 @@ const STAGE := Vector2(2.6, -21.5)       # the middle of the festival's stage (t
 
 var w: WorldValley
 var homes: ValleyHomes                  # the houses one can walk into
+var places: ValleyPlaces                # castle, mill, railway, lake
 var _homes := {}                         # house -> [its panes, its lights, its bulbs]
 var _lamps: Array = []                   # [bulb, light] of every street lamp
 var _hands: Array = []                   # [hour hand, minute hand] on each side of the tower
@@ -54,6 +55,9 @@ func _init(world: WorldValley) -> void:
 
 func build() -> void:
 	_houses()
+	places = ValleyPlaces.new(self)
+	add_child(places)
+	places.build()
 	_shop()
 	_church()
 	_street_lamps()

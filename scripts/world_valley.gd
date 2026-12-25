@@ -586,8 +586,18 @@ func _shore() -> void:
 		for i in ring.size():
 			var a := Vector2(ring[i][0], ring[i][1])
 			var b := Vector2(ring[(i + 1) % ring.size()][0], ring[(i + 1) % ring.size()][1])
-			var m := (a + b) * 0.5
-			MeshLib.static_box(self, Vector3(a.distance_to(b) + 0.3, 5.0, 0.3), Vector3(m.x, y, m.y), atan2(-(b.y - a.y), b.x - a.x))
+			# in short lengths, and none where the landing stage goes out
+			var n := maxi(1, int(ceil(a.distance_to(b) / 1.2)))
+			var open := false
+			for k in n:
+				open = open or ValleyPlaces.through(a.lerp(b, (k + 0.5) / n))
+			if not open:
+				n = 1
+			for k in n:
+				var c := a.lerp(b, (k + 0.5) / n)
+				if open and ValleyPlaces.through(c):
+					continue
+				MeshLib.static_box(self, Vector3(a.distance_to(b) / n + 0.3, 5.0, 0.3), Vector3(c.x, y, c.y), atan2(-(b.y - a.y), b.x - a.x))
 
 func use(id: String) -> void:
 	if id == "hatch":

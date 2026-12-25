@@ -929,5 +929,15 @@
 "who_lako10": "Vince, el guardabosques",
 "who_bakter": "Kálmán, el jefe de estación",
 "who_halasz": "Mihály, el pescador",
-"who_nep6": "Benedek, el molinero"
+"who_nep6": "Benedek, el molinero",
+"use_boat": "[{interact}] Subir a la barca",
+"use_car": "[{interact}] Subir a la dresina",
+"ride_off": "[{interact}] Bajar",
+"ride_row": "[{move_forward}] Remar   [{move_left}] [{move_right}] Girar",
+"ride_push": "[{move_forward}] ¡Empuja!   [{move_back}] Freno   [{interact}] Bajar",
+"ride_wait": "Le toca a tu compañero…   [{move_back}] Freno   [{interact}] Bajar",
+"ride_alone": "¡Hace falta alguien al otro lado!   [{interact}] Bajar",
+"hint_row": "Adelante y atrás para remar, izquierda y derecha para girar. Puedes bajar en el embarcadero o junto a la orilla.",
+"hint_pump": "La dresina necesita a dos: cuando la palanca esté arriba en tu lado, ¡empújala! Parada, la tecla de freno cambia el sentido.",
+"hint_ashore": "Aquí el agua es muy profunda. ¡Rema más cerca de la orilla o del embarcadero!"
 }

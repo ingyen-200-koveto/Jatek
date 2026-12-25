@@ -739,7 +739,7 @@ def palya():
 # ------------------------------------------------------------------ the boat
 
 def csonak():
-    """Clinker built: five planks a side, thwarts, rowlocks. The rower sits on the middle thwart facing the stern (+z)."""
+    """Clinker built: five planks a side, thwarts, rowlocks. The rower sits on the middle thwart facing the bow (-z) and pushes the oars, as fishermen do who want to see where they go."""
     g = Geo()
     # stations: z, half beam at the gunwale, half width of the floor, keel, sheer
     St = [(-1.72, 0.030, 0.012, 0.10, 0.500), (-1.45, 0.215, 0.090, -0.015, 0.445), (-1.0, 0.420, 0.225, -0.085, 0.385), (-0.4, 0.560, 0.320, -0.110, 0.345), (0.2, 0.600, 0.350, -0.112, 0.335), (0.8, 0.575, 0.330, -0.105, 0.350), (1.25, 0.500, 0.270, -0.080, 0.375), (1.55, 0.430, 0.215, -0.050, 0.400)]
@@ -819,10 +819,10 @@ def csonak():
         beam(g, (-ww, 0.225, zz), (ww, 0.225, zz), 0.132, 0.026, (0, 0, 1), zz, S(0.62, 0.45, 0.28), 4, mat="wood")
     # rowlocks, a ring at the bow with the painter
     for s in (-1, 1):
-        x, y = s * 0.600, 0.350
-        box(g.mat("wood"), (x, y + 0.012, 0.42), (0.048, 0.030, 0.17), 0.006, None, mul(OAK, 1.3))
-        rod(g.mat("iron"), (x, y + 0.02, 0.42), (x, y + 0.055, 0.42), 0.0085, None, 8, S(0.34, 0.32, 0.30))
-        tube(g, spline([(x, y + 0.115, 0.382), (x, y + 0.075, 0.386), (x, y + 0.055, 0.42), (x, y + 0.075, 0.454), (x, y + 0.115, 0.458)], 14), 0.0070, 7, S(0.36, 0.34, 0.31))
+        x, y, zr = s * 0.578, 0.352, -0.30
+        box(g.mat("wood"), (x, y + 0.012, zr), (0.048, 0.030, 0.17), 0.006, None, mul(OAK, 1.3))
+        rod(g.mat("iron"), (x, y + 0.02, zr), (x, y + 0.055, zr), 0.0085, None, 8, S(0.34, 0.32, 0.30))
+        tube(g, spline([(x, y + 0.115, zr - 0.038), (x, y + 0.075, zr - 0.034), (x, y + 0.055, zr), (x, y + 0.075, zr + 0.034), (x, y + 0.115, zr + 0.038)], 14), 0.0070, 7, S(0.36, 0.34, 0.31))
     tube(g.mat("iron"), [(math.cos(t) * 0.030, 0.36 + math.sin(t) * 0.030, -1.815) for t in np.linspace(0, TAU, 16, endpoint=False)], 0.0055, 6, IRON, closed=True)
     tube(g.mat("canvas"), [(0.10 * math.cos(t) * (1 - t / 40), 0.036 + 0.004 * t / TAU, -1.15 + 0.10 * math.sin(t) * (1 - t / 40)) for t in np.linspace(0, TAU * 3, 60)], 0.0095, 6, lambda i, j, p: mul(S(0.70, 0.60, 0.42), 0.82 + 0.25 * ((i + j) % 2)))
     # a tin for bailing, a cushion on the stern bench

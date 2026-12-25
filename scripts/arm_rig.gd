@@ -38,6 +38,7 @@ var _legs := [[-1, -1], [-1, -1]]
 # two of them together (pair.gd says what)
 var task: Array = [null, null]         # per hand: [where the glove goes (world), its pose, where the elbow points (rig space), how much: 0..1]
 var step: Array = [null, null]         # per foot: [where its sole goes (world), how much: 0..1]
+var bars: Array = [null, null]         # per hand: a bar to hold (an oar, a handcar's beam): [where (world), which way it goes outwards, how the hand closes, where the elbow points (rig space), 0..1]
 var bow := 0.0                         # bent forward at the waist, on top of the animation (radians)
 var tug := Vector3.ZERO                # somebody pulls at the bucket in the left hand (world)
 var came: Array = [null, null]         # per hand: [where the bucket in it comes from (world), 1 there .. 0 here]
@@ -158,13 +159,15 @@ func _process_modification_with_delta(dt: float) -> void:
 	if _read_k > 0.4:
 		_read(sk, gx, rb)
 		return
-	if task[0] != null and not pull and (cont == null or not cont.visible):
+	if bars[0] != null and not pull:
+		_bar(sk, gx, rb, 0)
+	elif task[0] != null and not pull and (cont == null or not cont.visible):
 		_do(sk, gx, rb, 0)
 	elif pull:
 		_pull(sk, gx, rb)
 	else:
 		_carry(sk, gx, rb, dt)
-	var away := 1.0 if (task[1] != null or second) and _fk <= 0.0 else 0.0
+	var away := 1.0 if (task[1] != null or bars[1] != null or second) and _fk <= 0.0 else 0.0
 	tool_back = move_toward(tool_back, away, dt * 5.0)
 	if away > 0.0 or (tool and tool_back > 0.45):
 		if tool:
@@ -172,6 +175,8 @@ func _process_modification_with_delta(dt: float) -> void:
 			_on_back(sk, gx)
 		if second:
 			_second(sk, gx, rb, dt)
+		elif bars[1] != null:
+			_bar(sk, gx, rb, 1)
 		elif task[1] != null:
 			_do(sk, gx, rb, 1)
 		else:
@@ -189,6 +194,21 @@ func _do(sk: Skeleton3D, gx: Transform3D, rb: Basis, i: int) -> void:
 	var t: Transform3D = q[0]
 	t.basis = t.basis.orthonormalized().scaled(Vector3.ONE * SIZE)
 	_place(sk, gx, i, t, float(q[3]), rb * (q[2] as Vector3))
+
+## Closes a hand round a bar and lets the arm follow.
+func _bar(sk: Skeleton3D, gx: Transform3D, rb: Basis, i: int) -> void:
+	var q: Array = bars[i]
+	var h := hands[i] as FpHand
+	var how := String(q[2])
+	h.pose(how)
+	var s := _shoulder(sk, gx, i)
+	var pole := rb * (q[3] as Vector3)
+	var e := s + rb * Vector3(0.05 * float(OUT[i]), -0.2, 0.05)
+	for n in 3:
+		h.hold(q[0], q[1], e, how)
+		e = _elbow(s, h.global_position, pole)
+	h.hold(q[0], q[1], e, how)
+	_place(sk, gx, i, h.global_transform, float(q[4]), pole)
 
 ## The glove for a hand with its fingers that way and its back that way (world), the wrist at `at`.
 static func glove(fingers: Vector3, back: Vector3, at: Vector3) -> Transform3D:

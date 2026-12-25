@@ -93,6 +93,7 @@ var _stowed := false
 var garden: FpGarden                   # the right hand with lettuce or the watering can
 var carry: FpCarry                     # and with the golden snail
 var pair: FpPair                       # both of them, when two of us do something together
+var ride: FpRide                       # and at the oars or the handcar's beam
 var _tugged: Callable                  # somebody has hold of our bucket: -> where they pull it (world)
 var _tug_t := -1.0
 var _came: Array = []                  # our bucket on its way back to us: [from where (world), 1 there .. 0 here]
@@ -110,6 +111,9 @@ func setup(p: Player, c: Camera3D) -> void:
 	pair = FpPair.new()
 	pair.v = self
 	add_child(pair)
+	ride = FpRide.new()
+	ride.v = self
+	add_child(ride)
 	_make_hand()
 	refresh_gear()
 
@@ -132,6 +136,7 @@ func refresh_look() -> void:
 	_make_hand()
 	garden.refresh_look()
 	pair.refresh_look()
+	ride.refresh_look()
 	_key = ""
 	refresh_gear()
 
@@ -285,6 +290,7 @@ func update(dt: float) -> void:
 	garden.update(dt, off)
 	carry.update(dt, off)
 	pair.update(dt, off)
+	ride.update(dt)
 	_move_swept()
 
 # --- the left hand ---------------------------------------------------------------------------------

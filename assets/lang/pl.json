@@ -929,5 +929,15 @@
 "who_lako10": "Vince, leśniczy",
 "who_bakter": "Kálmán, zawiadowca",
 "who_halasz": "Mihály, rybak",
-"who_nep6": "Benedek, młynarz"
+"who_nep6": "Benedek, młynarz",
+"use_boat": "[{interact}] Wsiądź do łódki",
+"use_car": "[{interact}] Wejdź na drezynę",
+"ride_off": "[{interact}] Wysiądź",
+"ride_row": "[{move_forward}] Wiosłuj   [{move_left}] [{move_right}] Skręć",
+"ride_push": "[{move_forward}] Naciskaj!   [{move_back}] Hamulec   [{interact}] Zejdź",
+"ride_wait": "Teraz twój partner…   [{move_back}] Hamulec   [{interact}] Zejdź",
+"ride_alone": "Ktoś musi stanąć po drugiej stronie!   [{interact}] Zejdź",
+"hint_row": "Przód i tył to wiosłowanie, lewo i prawo to skręt. Wysiądziesz przy pomoście albo blisko brzegu.",
+"hint_pump": "Drezyna wymaga dwojga: gdy dźwignia jest u ciebie w górze, naciśnij ją! Na postoju hamulec zmienia kierunek.",
+"hint_ashore": "Tu jest za głęboko. Podpłyń bliżej brzegu albo pomostu!"
 }

@@ -45,6 +45,7 @@ var _place := "szel"            # tonight's place (one world can hold several)
 var _far_t := 0.0
 var _dropped := {}              # peer -> their bucket, lying where the deer dropped it
 var pairs: Pairs                # what two of us do together
+var rides: Rides                # the boat on the lake, the handcar on the railway
 var _fetch_t := 0.0
 var _deer_zoo: Array = []
 ## host: what each picker did tonight (peer -> {"keep", "combo", "kg", "squash", "slip", ...}) for the night's titles
@@ -226,6 +227,10 @@ func _ready() -> void:
 	pairs = Pairs.new()
 	pairs.process_mode = Node.PROCESS_MODE_PAUSABLE
 	pairs.m = self
+	rides = Rides.new()
+	rides.process_mode = Node.PROCESS_MODE_PAUSABLE
+	rides.m = self
+	add_child(rides)
 	add_child(pairs)
 	player.rig.fall.knock.connect(_knocked.bind(player))
 	menu_cam = Camera3D.new()
@@ -774,6 +779,10 @@ func _begin_night(d: Dictionary) -> void:
 	_sync_cart()
 	if d.has("cart"):
 		_on_cart(d.cart)
+	if d.has("rides"):
+		rides.load_state(d.rides)
+	for h in d.get("doors", []):
+		world.use("door:%s:1" % String(h))
 	_roam = false
 	_roam_at.clear()
 	_roamers.clear()
@@ -912,6 +921,7 @@ func _use_tab(id: String) -> String:
 
 ## Back to the team panel, on the tab of whatever was used (or the one shown before).
 func _stop_roam(tab: String) -> void:
+	rides.bail()
 	_roam = false
 	_shop(0.0)
 	_shop_told.clear()
@@ -1066,6 +1076,7 @@ func _process(dt: float) -> void:
 	_ambience(dt)
 	if mode == Mode.MENU or mode == Mode.LOBBY:
 		if mode == Mode.LOBBY:
+			rides.step(dt)
 			_lobby_walk(dt)
 			if _roam:
 				_keep_apart()
@@ -1172,6 +1183,7 @@ func _process(dt: float) -> void:
 	_hedgehog(dt, pos)
 	_deer_step(dt, pos)
 	pairs.step(dt)
+	rides.step(dt)
 	_cart_step()
 	_send_t += dt
 	if _send_t > 1.0 / 15.0:
@@ -1732,6 +1744,7 @@ func _hedgehog(dt: float, pickers: Array) -> void:
 
 func _clear_deer() -> void:
 	pairs.clear()
+	rides.clear()
 	if deer:
 		deer.queue_free()
 		deer = null
@@ -2356,6 +2369,8 @@ func _ate(id: String, from: int) -> void:
 
 ## Things the local player did.
 func _on_player(kind: String, data: Variant) -> void:
+	if rides.said(kind, data):
+		return
 	if pairs.said(kind, data):
 		return
 	match kind:
@@ -2380,6 +2395,8 @@ func _on_player(kind: String, data: Variant) -> void:
 		"use":
 			if String(data).begins_with("shed:"):
 				_shop_buy(int(String(data).get_slice(":", 1)))
+			elif rides.use(String(data)):
+				pass
 			elif pairs.use(String(data)):
 				pass
 			elif mode == Mode.LOBBY and _roam and not _by_day(String(data)):
@@ -2421,6 +2438,8 @@ func _on_player(kind: String, data: Variant) -> void:
 # --- messages --------------------------------------------------------------------------------
 
 func _on_msg(kind: String, from: int, data: Variant) -> void:
+	if rides.on_msg(kind, from, data):
+		return
 	if pairs.on_msg(kind, from, data):
 		return
 	var host := Net.is_host()
@@ -2492,6 +2511,9 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 				n["baits"] = aid.snapshot()
 				if cart:
 					n["cart"] = _cart_state()
+				n["rides"] = rides.snapshot()
+				if world is WorldValley:
+					n["doors"] = (world as WorldValley).things.homes.open_doors()
 				n["fest_known"] = fest.known
 				n["fest_looked"] = fest.looked.keys()
 				Net.to_peer(from, "sync", {"night": n, "snails": field.snapshot()})
@@ -2510,6 +2532,7 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 			ui.notify("people", Game.t("left_n") % String(data))
 			var left_at := _picker_pos(from)
 			pairs.left(from)
+			rides.left(from)
 			if remotes.has(from):
 				(remotes[from] as Node).queue_free()
 				remotes.erase(from)
@@ -3446,6 +3469,47 @@ func _test_pairs() -> void:
 		print("[pairs] t=%.1f after %s: my bucket %d (lost %s), second %d of %.2f kg, lock \"%s\", held %s, bak %s, at %s; friends %s" % [t, what, player.bucket.size(), str(player.bucket_lost), player.second, player.second_kg, player.pair_lock, str(pairs.held),
 			str(pairs.bak.keys()), str(player.position.snapped(Vector3.ONE * 0.01)), str(remotes.values().map(func(r): return [r.global_position.snapped(Vector3.ONE * 0.01), r.lost]))])
 
+## Test runs: --ride=SECONDS:what,... boat or car gets in, row/X/Y rows (stick to the right, astern), pump pumps
+## when it can, stop, brake, out; says every two seconds where everything is.
+func _test_rides() -> void:
+	if not _args.has("ride") or mode != Mode.PLAY:
+		return
+	if t > float(_args.get("_rt", 0.0)):
+		_args["_rt"] = t + float(_args.get("ride_dbg", "2"))
+		print("[ride] t=%.1f boat %s yaw %.2f v %.2f %s; car s %.1f v %.2f way %d push %d %s; me %s lock \"%s\" prompt \"%s\"; friends %s" % [t, str(rides.at.snapped(Vector2.ONE * 0.1)), rides.yaw, rides.v, str(rides.who.boat), rides.s, rides.fast, rides.way,
+			int(roundf(rides.phase_to / PI)), str(rides.who.car), str(player.position.snapped(Vector3.ONE * 0.1)), player.pair_lock, player.prompt, str(remotes.values().map(func(r): return r.global_position.snapped(Vector3.ONE * 0.1)))])
+	for e in String(_args.ride).split(","):
+		var at := float(e.get_slice(":", 0))
+		if t < at or t > at + 1.0 or _args.has("_r" + e):
+			continue
+		_args["_r" + e] = 1
+		var what := e.get_slice(":", 1)
+		var p := rides.places()
+		if what == "boat" or what == "car":
+			var n := p.boat if what == "boat" else p.car
+			var to := n.global_transform * Vector3(1.4 if what == "boat" else -1.5, 0, 0.5 if Net.is_host() else -0.7)
+			if what == "boat":
+				to = p.stage_end - Vector3(ValleyPlaces.STAGE_TO.x, 0, ValleyPlaces.STAGE_TO.y) * (1.4 if Net.is_host() else 2.6)
+			var d := n.global_position - to
+			player.spawn_at(Vector3(to.x, world.floor_y(to.x, to.z), to.z), atan2(-d.x, -d.z))
+			player.pitch = -0.4
+			await get_tree().create_timer(0.4).timeout
+			print("[ride] t=%.1f at the %s: prompt \"%s\" target %s" % [t, what, player.prompt, str(player.use_target.get("id", ""))])
+			player.said.emit("use", "ride:" + what)
+		elif what.begins_with("row"):
+			rides._ai = Vector2(float(what.get_slice("/", 1)), float(what.get_slice("/", 2)))
+		elif what == "stop":
+			rides._ai = Vector2.INF
+			rides._ai_pump = false
+		elif what == "pump":
+			rides._ai_pump = true
+		elif what == "brake":
+			Net.to_host("brake", true)
+			await get_tree().create_timer(1.6).timeout
+			Net.to_host("brake", false)
+		elif what == "out":
+			player.said.emit("ride_off", null)
+
 ## Test runs: --tend=bait,water,... does these one after the other, --tend_every seconds apart from
 ## --tend_at on; --aid_dbg says what came of it.
 func _test_tend() -> void:
@@ -3475,6 +3539,7 @@ func _test_hooks() -> void:
 	_test_fest()
 	_test_use()
 	_test_pairs()
+	_test_rides()
 	if _args.has("slip") and mode == Mode.PLAY:
 		# test: --slip=N seconds into the night: a few snails in the bucket (the host's), then down in the mud
 		var was := t - get_process_delta_time()

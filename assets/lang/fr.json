@@ -929,5 +929,15 @@
 "who_lako10": "Vince, le garde forestier",
 "who_bakter": "Kálmán, le chef de gare",
 "who_halasz": "Mihály, le pêcheur",
-"who_nep6": "Benedek, le meunier"
+"who_nep6": "Benedek, le meunier",
+"use_boat": "[{interact}] Monter dans la barque",
+"use_car": "[{interact}] Monter sur la draisine",
+"ride_off": "[{interact}] Descendre",
+"ride_row": "[{move_forward}] Ramer   [{move_left}] [{move_right}] Tourner",
+"ride_push": "[{move_forward}] Pousse !   [{move_back}] Frein   [{interact}] Descendre",
+"ride_wait": "Au tour de ton partenaire…   [{move_back}] Frein   [{interact}] Descendre",
+"ride_alone": "Il faut quelqu'un à l'autre bout !   [{interact}] Descendre",
+"hint_row": "Avant et arrière pour ramer, gauche et droite pour tourner. On descend au ponton ou près de la rive.",
+"hint_pump": "La draisine se conduit à deux : quand le levier est en haut de ton côté, pousse ! À l'arrêt, le frein change de sens.",
+"hint_ashore": "L'eau est trop profonde ici. Rapproche-toi de la rive ou du ponton !"
 }

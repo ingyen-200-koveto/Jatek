@@ -929,5 +929,15 @@
 "who_lako10": "Vince, dem Förster",
 "who_bakter": "Kálmán, dem Bahnhofsvorsteher",
 "who_halasz": "Mihály, dem Fischer",
-"who_nep6": "Benedek, dem Müller"
+"who_nep6": "Benedek, dem Müller",
+"use_boat": "[{interact}] Ins Boot steigen",
+"use_car": "[{interact}] Auf die Draisine steigen",
+"ride_off": "[{interact}] Aussteigen",
+"ride_row": "[{move_forward}] Rudern   [{move_left}] [{move_right}] Lenken",
+"ride_push": "[{move_forward}] Drück runter!   [{move_back}] Bremse   [{interact}] Absteigen",
+"ride_wait": "Jetzt ist dein Partner dran…   [{move_back}] Bremse   [{interact}] Absteigen",
+"ride_alone": "Ans andere Ende muss auch jemand!   [{interact}] Absteigen",
+"hint_row": "Vor und zurück rudern, links und rechts lenken. Aussteigen kannst du am Steg oder nah am Ufer.",
+"hint_pump": "Die Draisine braucht zwei: Ist der Hebel auf deiner Seite oben, drück ihn runter! Im Stand wechselt die Bremstaste die Richtung.",
+"hint_ashore": "Hier ist das Wasser zu tief. Rudere näher ans Ufer oder an den Steg!"
 }
