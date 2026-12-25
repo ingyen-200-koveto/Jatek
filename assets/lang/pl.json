@@ -912,5 +912,7 @@
 "n_put_t": "Jest twoje wiadro",
 "n_put_me": "%s stawia je na ziemi. Idź po nie!",
 "hint_bak": "Na szczytach wysokich murów siedzą rzadkie ślimaki. Jedno podsadza, drugie wchodzi.",
-"hint_bak_solo": "Do tego trzeba dwojga: samemu nie dosięgniesz."
+"hint_bak_solo": "Do tego trzeba dwojga: samemu nie dosięgniesz.",
+"map_to": "Dolna dolina, nad jeziorem",
+"map_to_d": "Jezioro z łodzią, młyn wodny, ruiny zamku i stara kolej z drezyną."
 }

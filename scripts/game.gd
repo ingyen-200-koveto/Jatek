@@ -110,7 +110,7 @@ const RUN_FLAG := "user://running.flag"
 
 var no_save := false              # test runs never touch the player's save
 # places, the base and the collection
-var maps: Array = ["szel"]         # places the team can go
+var maps: Array = ["szel", "to"]         # places the team can go
 var map := "szel"                  # where the next night is
 var garden := {}                   # garden upgrades: id -> true
 var lettuce := 0                   # heads of lettuce in the shed
@@ -919,6 +919,8 @@ const TXT := {
 	"open_for": ["Megnyitás · %s", "Open · %s"],
 	"map_szel": ["Bükkös-dűlő, erdőszél", "Bükkös field, forest edge"],
 	"map_szel_d": ["Kaszáló az erdő szélén, árokkal, kúttal és a felvásárló furgonjával.", "A meadow at the forest edge with a ditch, a well and the buyer's van."],
+	"map_to": ["Alsóvölgy, tópart", "Lower valley, lakeside"],
+	"map_to_d": ["Tó csónakkal, vízimalom, kastélyrom és a régi vasút, rajta a hajtány.", "A lake with a boat, a watermill, a castle ruin and the old railway with its handcar."],
 	"map_erdo": ["Öreg bükkös", "Old beech wood"],
 	"map_erdo_d": ["Hatalmas bükkök, patak, mohás rönkök. Sötétebb, de több itt a csiga, és csigakirály is akadhat.", "Huge beeches, a stream and mossy logs. Darker, but more snails, and maybe a snail king."],
 	"map_mocsar": ["Nádas-mocsár", "Reed marsh"],
@@ -1704,7 +1706,7 @@ func reset_game() -> void:
 	xp = 0
 	for k in lv.keys():
 		lv[k] = 0
-	maps = ["szel"]
+	maps = ["szel", "to"]
 	map = "szel"
 	garden = {}
 	lettuce = 0
@@ -1754,7 +1756,7 @@ func apply_progress(d: Dictionary) -> void:
 func _read_home(d: Dictionary) -> void:
 	var m = d.get("maps", null)
 	if typeof(m) == TYPE_ARRAY:
-		maps = ["szel"]
+		maps = ["szel", "to"]
 		for id in m:
 			if Maps.LIST.has(str(id)) and not maps.has(str(id)):
 				maps.append(str(id))

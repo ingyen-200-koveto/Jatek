@@ -5,10 +5,10 @@ class_name Maps
 const VALLEY := "volgy"
 static var apart := false            # test runs: the places as the separate worlds they once were (--old)
 
-const LIST := ["szel", "erdo", "mocsar", "pince"]
+const LIST := ["szel", "to", "erdo", "mocsar", "pince"]
 ## What it costs to open a place up for the team (-1: it has to be found).
-const COST := {"szel": 0, "erdo": 6000, "mocsar": 14000, "pince": -1}
-const ICON := {"szel": "moon", "erdo": "tree", "mocsar": "reed", "pince": "lamp", "bazis": "people"}
+const COST := {"szel": 0, "to": 0, "erdo": 6000, "mocsar": 14000, "pince": -1}
+const ICON := {"szel": "moon", "to": "water", "erdo": "tree", "mocsar": "reed", "pince": "lamp", "bazis": "people"}
 
 ## The world a place is in.
 static func world_id(place: String) -> String:
@@ -40,4 +40,4 @@ static func desc(id: String) -> String:
 	return Game.t("map_" + id + "_d")
 
 static func unlocked(id: String) -> bool:
-	return Game.maps.has(id)
+	return COST.get(id, -1) == 0 or Game.maps.has(id)

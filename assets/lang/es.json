@@ -912,5 +912,7 @@
 "n_put_t": "Ahí está tu cubo",
 "n_put_me": "%s lo ha dejado en el suelo. ¡Ve a por él!",
 "hint_bak": "En lo alto de los muros hay caracoles raros. Uno hace estribo y el otro sube.",
-"hint_bak_solo": "Hacen falta dos: solo no llegas."
+"hint_bak_solo": "Hacen falta dos: solo no llegas.",
+"map_to": "Valle bajo, orilla del lago",
+"map_to_d": "Un lago con barca, un molino de agua, las ruinas de un castillo y la vieja vía con su vagoneta."
 }

@@ -4,8 +4,11 @@
 
   hazak    haz_teto the tiled roof they all share (with its chimney and gutters), and under it
            haz_a a long house with a wooden porch, haz_b one with whitewashed columns and a boarded
-           gable, haz_c an old one nobody has limed for years; haz_x_szin what is painted on each
+           gable, haz_c an old one nobody has limed for years, haz_d the railway station, haz_e the
+           fisherman's cottage under its own roof of reed (haz_nad); haz_x_szin what is painted on each
            (white here: the game gives every house its own colours), haz_x_uveg its window panes
+  bent     the inside of them: haz_bent_p with a porch before it, haz_bent_c without; _szin the walls,
+           which the game paints; haz_ajto the leaf of the door that opens, its hinge at the origin
   bolt     the village shop: bolt, bolt_teto, bolt_uveg, bolt_cegtabla the board over its door
   oszlop   villanyoszlop the wooden pole with its lamp arm, lampa_bura the shade, lampa_ego the bulb
   utca     what stands along the street: kereszt the roadside cross, pad the bench at a gate, kut the
@@ -40,6 +43,9 @@ RIDGE = PLATE + HZ * PITCH
 OVER = 0.30                          # the roof past the gables
 ROOM = 1.35                          # the front wall of the rooms, behind the porch
 FLOOR = 0.24
+LOW = 0.20                           # the floor of a house without a porch
+THICK = 0.24                         # its walls
+CEIL = 2.17                          # and its ceiling
 WHITE = S(0.93, 0.93, 0.92)          # what the game paints
 
 
@@ -206,16 +212,17 @@ def gable(g, x, sgn, openings, col, seed, z1=HZ, h1=None):
     r = 0.055
     ap = RIDGE - 0.13
     out = [(-HZ + r, -0.42), (HZ - r, -0.42), (HZ - r, PLATE - 0.10), (0.0, ap), (-HZ + r, PLATE - 0.10)]
-    wall(g, P, out, [[(a * k, b) for a, b in (o if k > 0 else o[::-1])] for o in openings], col, seed=seed)
+    wall(g, P, out, [[(a * k, b) for a, b in (o if k > 0 else o[::-1])] for o in openings], col, seed=seed, depth=0.21)
     return P, k
 
 
 def haz(kind):
     g, c, glass = Geo(), Geo(), Geo()
-    old = {"a": 0.22, "b": 0.12, "c": 0.62}[kind]
-    seed = {"a": 1.0, "b": 2.0, "c": 3.0}[kind]
-    col = lime(LIME if kind != "c" else S(0.86, 0.83, 0.75), seed, 0.0, old, 0.6 if kind != "c" else 1.0, PLATE)
-    porch = kind != "c"
+    old = {"a": 0.22, "b": 0.12, "c": 0.62, "d": 0.18, "e": 0.34}[kind]
+    seed = {"a": 1.0, "b": 2.0, "c": 3.0, "d": 4.0, "e": 5.0}[kind]
+    col = lime({"c": S(0.86, 0.83, 0.75), "d": S(0.84, 0.66, 0.34), "e": S(0.90, 0.88, 0.82)}.get(kind, LIME), seed, 0.0, old, 0.6 if kind != "c" else 1.0, PLATE)
+    porch = kind in "ab"
+    deep = 0.21                          # how far the openings are dressed from outside; the rest from within
     r = 0.055
     # --- the street gable
     zs = (-1.42, 0.06) if porch else (-0.80, 0.80)
@@ -223,21 +230,24 @@ def haz(kind):
     holes = list(wins)
     if kind == "a":
         holes += [circle(0.0, 3.30, 0.15, 20)]
-    elif kind == "c":
+    elif kind == "d":
+        holes += [circle(0.0, 3.05, 0.26, 28)]
+    elif not porch:
         holes += [circle(-0.24, 3.02, 0.10, 14), circle(0.24, 3.02, 0.10, 14)]
     if porch:
         door_end = arch(1.62, FLOOR, 2.42, 1.86, 14)
         holes += [door_end]
     if kind == "b":
         P = Plane((-HX, 0, 0), (0, 0, 1))
-        wall(g, P, [(-HZ + r, -0.42), (HZ - r, -0.42), (HZ - r, 2.12), (-HZ + r, 2.12)], holes, col, seed=seed)
+        wall(g, P, [(-HZ + r, -0.42), (HZ - r, -0.42), (HZ - r, 2.12), (-HZ + r, 2.12)], holes, col, seed=seed, depth=deep)
     else:
         P, _ = gable(g, -HX, -1, holes, col, seed)
     for i, o in enumerate(wins):
         Q = P.at(o[0][0], o[0][1])
-        window(g, glass, Q, WW, WH, seed=seed * 3 + i, wear=0.25 + old, style=(0.15, 0.55, 0.9)["abc".index(kind)])
+        window(g, glass, Q, WW, WH, seed=seed * 3 + i, wear=0.25 + old, style=(0.15, 0.55, 0.9, 0.2, 0.5)["abcde".index(kind)])
         frame_band(c, P, o, 0.075, 0.016, white(seed + i, old + 0.1, -9), seed)
-        shutters(c, P, o, seed + i * 3, 0.35 + old, (2.98 - 0.25 * (i % 2) * (kind == "c"), 2.90))
+        if kind != "d":
+            shutters(c, P, o, seed + i * 3, 0.35 + old, (2.98 - 0.25 * (i % 2) * (kind == "c"), 2.90))
         # a lintel board on the sill
         band(c, P, o[0][0] - 0.11, o[1][0] + 0.11, [(0.0, SILL - 0.105), (0.045, SILL - 0.100), (0.050, SILL - 0.060), (0.020, SILL - 0.045), (-0.002, SILL - 0.035)], white(seed + 5, old, -9), 0.3)
     if porch:
@@ -260,8 +270,13 @@ def haz(kind):
         ap = RIDGE - 0.10
         band(c, P, -HZ - 0.05, HZ + 0.05, [(0.0, 2.02), (0.060, 2.05), (0.085, 2.09), (0.085, 2.14), (0.030, 2.17), (-0.03, 2.175)], white(6, 0.25, -9))
         sunrise(g, c, Plane((-HX - 0.020, 2.15, 0), (0, 0, 1)), HZ - 0.02, ap - 2.15)
+    if kind == "d":
+        # the round window under the gable, a clock's face in it from the platform's end
+        frame_band(c, P, circle(0.0, 3.05, 0.26, 28), 0.060, 0.016, white(8, 0.2, -9), 3.0)
+        window(g, glass, P.at(-0.26, 2.79), 0.52, 0.52, bars=2, seed=33, wear=0.3, style=0.9, sill=False)
+        band(c, P, -HZ - 0.02, HZ + 0.02, [(0.0, 2.02), (0.030, 2.045), (0.045, 2.085), (0.045, 2.12), (0.018, 2.145), (-0.002, 2.16)], white(6, 0.2, -9))
     black = S(0.02, 0.02, 0.02)
-    if kind in "ac":
+    if kind in "ace":
         q = [g.mat("wood").vert(P(a, b, -0.23), black) for a, b in rect(-0.45, 2.85, 0.45, 3.5)]
         s0 = len(g.f)
         g.face(q)
@@ -276,7 +291,7 @@ def haz(kind):
     # --- the back
     P3 = Plane((0, 0, -HZ), (-1, 0, 0))
     b1, b2 = opening(-2.6, SILL + 0.12, 0.48, 0.58), opening(2.2, SILL + 0.12, 0.48, 0.58)
-    wall(g, P3, rect(-HX + r, -0.42, HX - r, PLATE - 0.08), [b1, b2], col, seed=seed + 3)
+    wall(g, P3, rect(-HX + r, -0.42, HX - r, PLATE - 0.08), [b1, b2], col, seed=seed + 3, depth=deep)
     for i, o in enumerate((b1, b2)):
         window(g, glass, P3.at(*o[0]), 0.48, 0.58, bars=2, seed=seed * 7 + i, wear=0.3 + old, style=0.5)
     plinth(c, P3, -HX, HX, seed + 4, old + 0.25)
@@ -285,14 +300,14 @@ def haz(kind):
         P4 = Plane((0, 0, ROOM))
         doors = [opening(-1.75, FLOOR, DW, DH), opening(2.55, FLOOR, DW, DH)]
         wins4 = [opening(-3.55, SILL + 0.05, WW, WH), opening(0.35, SILL + 0.05, WW, WH)]
-        wall(g, P4, rect(-HX + 0.02, 0.10, HX - 0.02, roof_y(ROOM) - 0.10), doors + wins4, col, seed=seed + 5)
+        wall(g, P4, rect(-HX + 0.02, 0.10, HX - 0.02, roof_y(ROOM) - 0.10), doors + wins4, col, seed=seed + 5, depth=deep)
         for i, o in enumerate(wins4):
             window(g, glass, P4.at(*o[0]), WW, WH, seed=seed * 9 + i, wear=0.25 + old, style=0.2 + 0.4 * i)
             frame_band(c, P4, o, 0.065, 0.014, white(seed + i, old, -9), seed)
             if kind == "b":
                 shutters(c, P4, o, seed + 20 + i, 0.3)
         for i, o in enumerate(doors):
-            panel_door(c, glass, P4.at(*o[0]), DW, DH, -0.12, WHITE, seed + i, pane=i == 0, wear=0.06 + old * 0.5, style=0.35)
+            panel_door(c, glass, P4.at(*o[0]), DW, DH, -0.12, WHITE, seed + i, pane=False, wear=0.06 + old * 0.5, style=0.35, what="both" if i else "frame")
             frame_band(c, P4, o, 0.075, 0.014, white(seed + 3 + i, old, 0.24), seed, open_foot=True)
         x = -HX + 0.02
         for o in sorted(doors, key=lambda o: o[0][0]) + [None]:
@@ -321,16 +336,24 @@ def haz(kind):
                 parapet(g, c, x0 + 0.13 * (x0 > -HX + 0.1), x1 - 0.13, HZ - 0.16, FLOOR, col, seed + x0)
     else:
         P4 = Plane((0, 0, HZ))
-        door = opening(-0.55, 0.20, DW, DH)
+        door = opening(-0.55, LOW, DW, DH)
         w4 = [opening(1.75, SILL, WW, WH), opening(-3.0, SILL, WW, WH)]
-        wall(g, P4, rect(-HX + r, -0.42, HX - r, PLATE - 0.08), [door] + w4, col, seed=seed + 5)
-        panel_door(c, glass, P4.at(*door[0]), DW, DH, -0.12, WHITE, seed, pane=False, wear=0.34, style=0.35)
+        wall(g, P4, rect(-HX + r, -0.42, HX - r, PLATE - 0.08), [door] + w4, col, seed=seed + 5, depth=deep)
+        panel_door(c, glass, P4.at(*door[0]), DW, DH, -0.12, WHITE, seed, pane=False, wear=0.34, style=0.35, what="frame")
         frame_band(c, P4, door, 0.075, 0.014, white(seed + 3, old, 0.2), seed, open_foot=True)
-        window(g, glass, P4.at(*w4[0][0]), WW, WH, seed=seed * 9, wear=0.8, style=0.9)
-        shutters(c, P4, w4[0], seed + 21, 0.8, (2.95, 2.30))
-        window(g, glass, P4.at(*w4[1][0]), WW, WH, seed=seed * 9 + 1, wear=0.8, style=0.9)
+        window(g, glass, P4.at(*w4[0][0]), WW, WH, seed=seed * 9, wear=0.8 if kind == "c" else 0.3, style=0.9 if kind == "c" else 0.4)
+        if kind != "d":
+            shutters(c, P4, w4[0], seed + 21, 0.8 if kind == "c" else 0.5, (2.95, 2.30 if kind == "c" else 2.9))
+        window(g, glass, P4.at(*w4[1][0]), WW, WH, seed=seed * 9 + 1, wear=0.8 if kind == "c" else 0.3, style=0.9 if kind == "c" else 0.4)
+        if kind != "c":
+            for i, o in enumerate(w4):
+                frame_band(c, P4, o, 0.075, 0.016, white(seed + i, old + 0.1, -9), seed)
+        if kind == "e":
+            shutters(c, P4, w4[1], seed + 23, 0.5, (2.9, 2.95))
+        if kind == "d":
+            station(g, c, col, seed)
         # boards nailed across the other window
-        for i, (y, a) in enumerate(((SILL + 0.14, 0.05), (SILL + 0.42, -0.09), (SILL + 0.70, 0.03))):
+        for i, (y, a) in enumerate(((SILL + 0.14, 0.05), (SILL + 0.42, -0.09), (SILL + 0.70, 0.03)) if kind == "c" else ()):
             p, q = P4(-3.0 - 0.50, y - a * 0.5, 0.022 + 0.004 * i), P4(-3.0 + 0.50, y + a * 0.5, 0.022 + 0.004 * i)
             board(g.mat("beam"), p, q, 0.13, 0.022, (0, 1, 0), lambda t, x, p: mul(S(0.50, 0.43, 0.35), 0.85 + 0.2 * fbm(p, 6)), 0.003, 1, 0.004, i)
             for e in (-0.42, 0.42):
@@ -352,12 +375,243 @@ def haz(kind):
             if sg < 0:
                 out = out[::-1]
                 hole = [h[::-1] for h in hole]
-            wall(g, Q, out, hole, col, r=0.02, depth=0.02, seed=seed + 8 + s)
+            wall(g, Q, out, hole, col, r=0.02, depth=0.03, seed=seed + 8 + s)
             if s < 0 or True:
                 e = Plane((x + (0.0 if s > 0 else -0.24), 0, HZ), (1, 0, 0))
                 wall(g, e, rect(0.055 if s > 0 else 0.0, -0.42, 0.24 if s > 0 else 0.185, PLATE - 0.08), (), col, seed=seed + 12 + s)
     out = [build("haz_%s" % kind, g, 48.0), build("haz_%s_szin" % kind, c, 48.0), build("haz_%s_uveg" % kind, glass, 30.0, recalc=False)]
     return out
+
+
+def station(g, c, col, seed):
+    """What makes a station of a house: brick quoins at its corners and doors, a moulding under the
+    eaves and a roof over the platform on four posts."""
+    from epulet import stone
+    rnd = np.random.default_rng(12)
+    brick = lambda k: mul(mix(CLAY, S(0.42, 0.20, 0.15), 0.4 * rnd.random()), k)
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            for i in range(17):
+                y = 0.36 + i * 0.105
+                l, w = (0.30, 0.17) if i % 2 else (0.17, 0.30)
+                k = rnd.uniform(0.82, 1.08)
+                box(g.mat("cserep"), (sx * (HX - l / 2 + 0.016), y, sz * (HZ + 0.004)), (l, 0.094, 0.026), 0.004, None, lambda q, p, k=k: brick(k))
+                box(g, (sx * (HX + 0.004), y, sz * (HZ - w / 2 + 0.016)), (0.026, 0.094, w), 0.004, None, lambda q, p, k=k: brick(k))
+    P4 = Plane((0, 0, HZ))
+    band(c, P4, -HX - 0.02, HX + 0.02, [(0.0, 1.985), (0.022, 2.0), (0.036, 2.03), (0.036, 2.06), (0.012, 2.08), (-0.002, 2.09)], white(6, 0.2, -9))
+    # the platform's roof
+    y0, y1, z1 = 1.86, 1.70, HZ + 2.35
+    xs = (-4.55, -1.62, 1.62, 4.55)
+    for i, x in enumerate(xs):
+        post_wood(g, x, z1 - 0.22, 0.02, y1 - 0.055, seed + i)
+        beam(g, (x, y0 - 0.02, HZ + 0.03), (x, y1 - 0.02, z1), 0.075, 0.10, (1, 0, 0), i, LARCH)
+        for s in (-1, 1):
+            if abs(x + s * 0.4) < HX:
+                brace(g, (x + s * 0.04, y1 - 0.50, z1 - 0.22), (x + s * 0.40, y1 - 0.12, z1 - 0.22), 0.12 * -s, seed + s + x)
+        brace(g, (x, y1 - 0.48, z1 - 0.26), (x, y1 - 0.06, z1 - 0.66), 0.0, seed + x)
+    beam(g, (-HX, y1 - 0.075, z1 - 0.22), (HX, y1 - 0.075, z1 - 0.22), 0.10, 0.10, (0, 0, 1), 7, LARCH, n=6, warp=0.008)
+    n = 52
+    for i in range(n):
+        x = -HX + 2 * HX * (i + 0.5) / n
+        tone = mul(S(0.50, 0.42, 0.32), rnd.uniform(0.84, 1.1))
+        board(g.mat("beam"), (x, y0 + 0.030, HZ + 0.01), (x, y1 + 0.030, z1 + 0.10), 2 * HX / n - 0.004, 0.020, (1, 0, 0), lambda q, a, p, t=tone: mul(t, 0.9 + 0.2 * fbm((p[0] * 9, p[1], p[2] * 1.4), 1.6, seed)), 0.002, 3, 0.002, i)
+    # its valance, sawn to points like on every little station
+    for i in range(98):
+        x = -HX + 0.05 + i * 0.10
+        s0 = len(c.f)
+        q = [(x - 0.048, y1 + 0.036), (x + 0.048, y1 + 0.036), (x + 0.048, y1 - 0.085), (x, y1 - 0.150), (x - 0.048, y1 - 0.085)]
+        cc = white(3, 0.3, -9)
+        for z, n_ in ((z1 + 0.118, 1), (z1 + 0.100, -1)):
+            f0 = len(c.f)
+            c.mat("painted").face([c.vert((a, b, z), cc((a, b, z))) for a, b in q], [(a, b) for a, b in q])
+            c.turn(f0, (0, 0, n_))
+        loft(c, [[(a, b, z) for a, b in q] for z in (z1 + 0.100, z1 + 0.118)], lambda p, i_, k_: mul(cc(p), 0.8))
+        c.turn(len(c.f) - 5, lambda m, x=x: m - np.array([x, y1 - 0.03, z1 + 0.109]))
+    band(c, Plane((0, 0, z1 + 0.118)), -HX, HX, [(0.0, y1 + 0.012), (0.012, y1 + 0.016), (0.014, y1 + 0.040), (0.0, y1 + 0.046)], white(5, 0.3, -9), 1.0, mat="painted")
+
+
+def haz_nad():
+    """The fisherman's roof: a thick coat of reed, combed smooth, its ridge tied down with laths."""
+    g = Geo()
+    rnd = np.random.default_rng(5)
+    F, B = slopes(sag=0.10)
+    reed = S(0.56, 0.47, 0.32)
+
+    def tone(p, a, b, L):
+        k = 0.80 + 0.22 * fbm((p[0] * 7, p[1] * 1.3, p[2] * 1.3), 2.0, 3) + 0.08 * fbm((a * 40, b * 2, 1), 1.0, 5)
+        c = mul(mix(reed, S(0.36, 0.33, 0.28), 0.55 * smooth(-0.1, 0.5, fbm(p, 0.7, 8))), k)
+        return mix(c, MOSS, 0.55 * smooth(0.10, 0.5, fbm(p, 0.9, 21)) * smooth(1.0, 0.2, b / L))
+    TH = 0.20
+    for P in (F, B):
+        na, nb = 64, 18
+        g.mat("szalma")
+        rows = []
+        for i in range(na + 1):
+            row = []
+            for j in range(nb + 1):
+                a, b = P.W * i / na, P.L * j / nb
+                e = min(a, P.W - a)
+                lift = TH * (0.72 + 0.28 * smooth(0.0, 0.5, e)) + 0.020 * fbm((a * 2.2, b * 2.6, 0), 1.0, 13) - 0.10 * smooth(0.16, 0.0, b)
+                p = P(a, b, lift)
+                row.append(g.vert(p, tone(p, a, b, P.L)))
+            rows.append(row)
+        s0 = len(g.f)
+        for i in range(na):
+            for j in range(nb):
+                g.face((rows[i][j], rows[i + 1][j], rows[i + 1][j + 1], rows[i][j + 1]), [(P.L * (j + dj) / nb, P.W * (i + di) / na) for di, dj in ((0, 0), (1, 0), (1, 1), (0, 1))])
+        g.turn(s0, P.n)
+        # the cut edge along the eave: thousands of reed ends
+        s0 = len(g.f)
+        for i in range(na):
+            a0, a1 = P.W * i / na, P.W * (i + 1) / na
+            q = [P(a0, -0.10, -0.02), P(a1, -0.10, -0.02), P(a1, 0, 0) * 0 + g.v[rows[i + 1][0]], P(a0, 0, 0) * 0 + g.v[rows[i][0]]]
+            g.face([g.vert(p, mul(mix(reed, S(0.30, 0.26, 0.20), 0.4 * rnd.random()), 0.72)) for p in q], [(a0, 0), (a1, 0), (a1, 0.2), (a0, 0.2)])
+        g.turn(s0, -P.y)
+        for i, sg in ((0, -1), (na, 1)):
+            s0 = len(g.f)
+            for j in range(nb):
+                b0, b1 = P.L * j / nb, P.L * (j + 1) / nb
+                a = P.W * i / na
+                q = [P(a, b0 - (0.10 if j == 0 else 0), -0.02), P(a, b1, -0.02), g.v[rows[i][j + 1]], g.v[rows[i][j]]]
+                g.face([g.vert(p, mul(reed, 0.70 + 0.1 * rnd.random())) for p in q], [(b0, 0), (b1, 0), (b1, 0.2), (b0, 0.2)])
+            g.turn(s0, P.x * sg)
+        under(g, P, 0.0, P.W, -0.018, lambda p: mul(LARCH, 0.55 + 0.25 * fbm((p[0] * 7, p[1], p[2]), 1.5, 3)), "beam", down=True, n=26, m=2)
+        rafters(g, P, 40, lo=0.04, hi=1.2)
+        # laths over the ridge's cover, pegged down
+        for k, b in enumerate((P.L - 0.62, P.L - 0.40)):
+            tube(g.mat("beam"), [P(a, b + 0.02 * math.sin(a * 1.7 + k), TH + 0.020) for a in np.linspace(0.10, P.W - 0.10, 24)], 0.016, 6, mul(LARCH, 0.95), caps="flat")
+        for a in np.arange(0.35, P.W - 0.2, 0.46):
+            tube(g.mat("beam"), [P(a - 0.10, P.L - 0.68, TH + 0.028), P(a + 0.16, P.L - 0.02, TH + 0.045)], 0.013, 6, mul(LARCH, 0.85), caps="flat")
+    # the ridge's own roll of reed
+    top = [F(a, F.L, TH - 0.01) for a in np.linspace(-0.04, F.W + 0.04, 30)]
+    tube(g.mat("szalma"), top, 0.115, 12, lambda i, k, p: mul(reed, 0.82 + 0.2 * fbm((p[0] * 9, p[1] * 9, k), 1.0, 4)), caps="round", ry=0.085, up=(0, 1, 0))
+    for x, s in ((-HX - 0.24, 1), (HX + 0.24, -1)):
+        for z, y in ((0, RIDGE - 0.24), (HZ - 0.02, PLATE - 0.13), (-HZ + 0.02, PLATE - 0.13)):
+            beam(g, (x, y, z), (x + s * 0.5, y, z), 0.12, 0.13, (0, 0, 1), x + z, LARCH)
+    chimney(g, (1.15, -0.42), 0.46, 0.46, RIDGE - 0.85, RIDGE + 0.72, 4.0)
+    return [build("haz_nad", g, 50.0)]
+
+
+# ------------------------------------------------------------------ inside
+
+def bent(kind):
+    """The rooms: "p" behind a porch, "c" in a house without one. The street room on the left, the kitchen
+    in the middle where one comes in, and on the right a store room whose door stays shut."""
+    g, c = Geo(), Geo()
+    porch = kind == "p"
+    y0 = FLOOR if porch else LOW
+    x0, x1, z0, z1 = -HX + THICK, HX - THICK, -HZ + THICK, (ROOM if porch else HZ) - THICK
+    p1, p2 = ((-2.70, -2.54), (1.62, 1.78)) if porch else ((-2.60, -2.44), (2.95, 3.11))
+    r = 0.030
+
+    def col(p):
+        # limewash, a darker foot as high as a table with a line drawn over it, soot under the ceiling
+        a = fbm(p, 0.9, 4)
+        h = p[1] - y0
+        k = 0.96 + 0.06 * a
+        q = mul(WHITE, k * (0.80 if h < 0.60 else 1.0))
+        q = mix(q, S(0.50, 0.44, 0.36), 0.30 * smooth(0.10, 0.0, h) + 0.22 * smooth(0.5, 0.0, CEIL - p[1]) * (0.6 + 0.8 * a))
+        return worn(q, 0.10 + 0.25 * max(0.0, fbm(p, 1.6, 9)) * smooth(0.9, 0.0, h))
+    mirror = lambda o: [(-a, b) for a, b in o[::-1]]
+    front = Plane((0, 0, z1), (-1, 0, 0))
+    back = Plane((0, 0, z0))
+    street = Plane((x0, 0, 0), (0, 0, -1))
+    if porch:
+        fo = [opening(-1.75, FLOOR, DW, DH), opening(-3.55, SILL + 0.05, WW, WH), opening(0.35, SILL + 0.05, WW, WH)]
+        so = [opening(z, SILL, WW, WH) for z in (-1.42, 0.06)]
+    else:
+        fo = [opening(-0.55, LOW, DW, DH), opening(1.75, SILL, WW, WH), opening(-3.0, SILL, WW, WH)]
+        so = [opening(z, SILL, WW, WH) for z in (-0.80, 0.80)]
+    bo = [opening(-2.2, SILL + 0.12, 0.48, 0.58)] + ([] if porch else [opening(2.6, SILL + 0.12, 0.48, 0.58)])
+    top = CEIL + 0.02
+    # a wall is cut where a partition meets it, so that each room has its own
+    cuts = lambda o, a, b: [q for q in o if a < (q[0][0] + q[1][0]) / 2 < b]
+    for a, b in ((x0, p1[0]), (p1[1], p2[0])):
+        wall(c, front, rect(-b, y0, -a, top), [mirror(q) for q in cuts(fo, a, b)], col, 0.010, 0.40, r, r, seed=2 + a)
+        wall(c, back, rect(a, y0, b, top), cuts(bo, a, b), col, 0.010, 0.40, r, r, seed=5 + a)
+    wall(c, street, rect(-z1, y0, -z0, top), [mirror(q) for q in so], col, 0.010, 0.40, r, r, seed=8)
+    # the doorway between the two rooms, without a leaf
+    way = rect(-0.98 if porch else -0.42, y0, -0.18 if porch else 0.38, y0 + 1.66)
+    A, B = Plane((p1[0], 0, 0), (0, 0, 1)), Plane((p1[1], 0, 0), (0, 0, -1))
+    wall(c, A, rect(z0, y0, z1, top), [way], col, 0.010, 0.40, r, p1[1] - p1[0] - r, seed=11)
+    wall(c, B, rect(-z1, y0, -z0, top), [mirror(way)], col, 0.010, 0.40, r, r, seed=12)
+    C = Plane((p2[0], 0, 0), (0, 0, 1))
+    store = rect(-2.12, y0, -1.46, y0 + 1.50) if porch else rect(1.30, y0, 1.96, y0 + 1.50)
+    wall(c, C, rect(z0, y0, z1, top), [store], col, 0.010, 0.40, r, 0.10, seed=13)
+    plank_door(g, C.at(store[0][0], store[0][1]), 0.66, 1.50, -0.05, seed=4, n=5)
+    # architraves of the doorways, thresholds
+    wd = S(0.52, 0.40, 0.28)
+    for P, o in ((A, way), (B, mirror(way)), (C, store)):
+        a0, a1, h1 = o[0][0], o[1][0], o[2][1]
+        for a in (a0 - 0.045, a1 + 0.045):
+            beam(g, P(a, y0, 0.010), P(a, h1 + 0.09, 0.010), 0.085, 0.026, P.x, a, wd)
+        beam(g, P(a0 - 0.10, h1 + 0.045, 0.012), P(a1 + 0.10, h1 + 0.045, 0.012), 0.090, 0.030, P.y, h1, wd)
+    for z, w in ((0, 0),):
+        box(g.mat("beam"), ((p1[0] + p1[1]) / 2, y0 + 0.006, (way[0][0] + way[1][0]) / 2), (p1[1] - p1[0] + 0.03, 0.016, way[1][0] - way[0][0]), 0.004, None, mul(wd, 0.9))
+    d = fo[0]
+    box(g, ((d[0][0] + d[1][0]) / 2, y0 + 0.004, z1 + THICK / 2), (DW, 0.016, THICK), 0.004, None, mul(wd, 0.8))
+    # skirting, the drawn line over the dark foot
+    def rail_(P, a, b, holes):
+        s = a
+        for h in sorted(holes) + [(b, b)]:
+            if h[0] - s > 0.04:
+                board(g.mat("beam"), P(s, y0 + 0.045, 0.012), P(h[0], y0 + 0.045, 0.012), 0.090, 0.018, P.y, lambda q, x, p: mul(wd, 0.85 + 0.2 * fbm(p, 5, 2)), 0.003, 3, 0.0, s)
+            s = h[1]
+    gap = lambda q: (q[0][0] - 0.09, q[1][0] + 0.09)
+    rail_(front, -p1[0], -x0, [])
+    rail_(front, -p2[0], -p1[1], [gap(mirror(fo[0]))])
+    rail_(back, x0, p1[0], [])
+    rail_(back, p1[1], p2[0], [])
+    rail_(street, -z1, -z0, [])
+    rail_(A, z0, z1, [gap(way)])
+    rail_(B, -z1, -z0, [gap(mirror(way))])
+    rail_(C, z0, z1, [gap(store)])
+    # the floor: wide boards, trodden pale where one walks
+    n = int(round((z1 - z0) / 0.165))
+    rnd = np.random.default_rng(6)
+    dw = (z1 - z0) / n
+    for i in range(n):
+        z = z0 + dw * (i + 0.5)
+        tone = mul(S(0.50, 0.37, 0.25), rnd.uniform(0.82, 1.08))
+        s = x0 + rnd.uniform(-1.2, 0.0)
+        while s < p2[0]:
+            e = min(s + rnd.uniform(2.4, 3.6), p2[0])
+            if e - max(s, x0) > 0.1:
+                worn_ = lambda q, x, p, t=tone: mul(mix(t, S(0.66, 0.55, 0.42), 0.35 * math.exp(-((p[0] - (d[0][0] + d[1][0]) / 2) / 0.9) ** 2)), 0.88 + 0.2 * fbm((p[0] * 1.5, p[2] * 12, 0), 1.5, 3))
+                board(g.mat("wood"), (max(s, x0) + 0.001, y0 - 0.014, z), (e - 0.002, y0 - 0.014, z), dw - 0.004, 0.028, (0, 0, 1), worn_, 0.0025, 2, 0.0, i)
+            s = e
+    # the ceiling: boards on beams, and the big one the others lie on
+    n = 46
+    for i in range(n):
+        x = x0 + (p2[0] - x0) * (i + 0.5) / n
+        tone = mul(S(0.46, 0.34, 0.22), rnd.uniform(0.80, 1.05))
+        s0 = len(g.f)
+        w = (p2[0] - x0) / n / 2 - 0.002
+        q = [(x - w, CEIL, z0), (x + w, CEIL, z0), (x + w, CEIL, z1), (x - w, CEIL, z1)]
+        g.mat("beam").face([g.vert(p, mul(tone, 0.9 + 0.2 * fbm(p, 3, 2))) for p in q], [(p[2], p[0]) for p in q])
+        g.turn(s0, (0, -1, 0))
+    s0 = len(g.f)
+    q = [(x0, CEIL + 0.012, z0), (p2[0], CEIL + 0.012, z0), (p2[0], CEIL + 0.012, z1), (x0, CEIL + 0.012, z1)]
+    g.face([g.vert(p, S(0.05, 0.04, 0.03)) for p in q], [(p[2], p[0]) for p in q])
+    g.turn(s0, (0, -1, 0))
+    for i, x in enumerate(np.arange(x0 + 0.45, p2[0] - 0.1, 0.92)):
+        if min(abs(x - p1[0]), abs(x - p1[1])) > 0.10:
+            beam(g, (x, CEIL - 0.05, z0), (x, CEIL - 0.05, z1), 0.085, 0.10, (1, 0, 0), i, S(0.40, 0.29, 0.19), n=3, warp=0.004)
+    zm = -0.62 if porch else -0.30
+    for a, b in ((x0, p1[0]), (p1[1], p2[0])):
+        beam(g, (a, CEIL - 0.165, zm), (b, CEIL - 0.165, zm), 0.15, 0.13, (0, 0, 1), a, S(0.40, 0.29, 0.19), n=6, warp=0.006)
+    return [build("haz_bent_" + kind, g, 45.0), build("haz_bent_%s_szin" % kind, c, 48.0)]
+
+
+def haz_ajto():
+    """The leaf of a front door, white for the game to paint. It turns round the origin, inwards by +y."""
+    g = Geo()
+    panel_door(g, None, Plane((-0.066, 0, 0.124)), DW, DH, -0.12, WHITE, 3, pane=False, wear=0.16, what="leaf")
+    return [build("haz_ajto", g, 45.0)]
+
+
+def belul():
+    return bent("p") + bent("c") + haz_ajto()
 
 
 def porch_floor(g, seed):
@@ -513,8 +767,8 @@ def half_disc(g, P, out, z, col, t, mat="painted"):
 
 
 def hazak():
-    out = haz_teto()
-    for k in "abc":
+    out = haz_teto() + haz_nad()
+    for k in "abcde":
         out += haz(k)
     return out
 
@@ -923,7 +1177,7 @@ def muskatli():
     return build("muskatli", g, 60.0)
 
 
-ALL = [hazak, bolt, oszlop, utca]
+ALL = [hazak, belul, bolt, oszlop, utca]
 
 
 def main():
@@ -933,15 +1187,18 @@ def main():
         if not ONLY or fn.__name__ in ONLY:
             done += fn()
     by = {o.name: o for o in done}
-    roofs = [o for o in done if o.name.endswith("_teto")]
+    roofs = [o for o in done if o.name.endswith(("_teto", "_nad"))]
     for o in done:
-        if o.name.endswith(("_uveg", "_teto", "_szin", "_felirat", "lampa_ego", "lampa_bura")):
+        if o.name.endswith(("_uveg", "_teto", "_nad", "_szin", "_felirat", "lampa_ego", "lampa_bura")):
             continue
-        if not o.name.startswith(("haz_", "bolt")):
+        if o.name == "haz_ajto" or not o.name.startswith(("haz_", "bolt")):
             bake_ao([o], 0.8, 24, 0.25, 0.2)
             continue
         group = [o] + [by[n] for n in (o.name + "_szin",) if n in by]
-        t = by.get("haz_teto") if o.name.startswith("haz_") else by.get(o.name + "_teto")
+        if o.name.startswith("haz_bent"):
+            bake_ao(group, 0.85, 24, 0.55, 0.25)
+            continue
+        t = by.get("haz_nad" if o.name == "haz_e" else "haz_teto") if o.name.startswith("haz_") else by.get(o.name + "_teto")
         # under the eaves it is dark: the roof stands in while the walls are baked
         bake_ao(group, 0.8, 24, 0.7, 0.25, [t] if t else [])
     for o in roofs:

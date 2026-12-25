@@ -439,18 +439,22 @@ def shutter(g, w, h, col, seed=0.0, wear=0.45, slats=True):
         rod(g, (0.0, y - 0.022, t + 0.004), (0.0, y + 0.022, t + 0.004), 0.008, None, 8, S(0.16, 0.15, 0.15))
 
 
-def panel_door(g, glass, P, w, h, d=-0.14, col=S(0.30, 0.42, 0.34), seed=0.0, pane=True, wear=0.4, style=0.0, hand=1, posts=(True, True)):
+def panel_door(g, glass, P, w, h, d=-0.14, col=S(0.30, 0.42, 0.34), seed=0.0, pane=True, wear=0.4, style=0.0, hand=1, posts=(True, True), what="both"):
     """A joiner's door in an opening w by h: frame, leaf with panels, a pane at head height, a latch.
     hand: the handle is on the right (1), on the left (-1), or there is none (0: the leaf that stays
-    shut). posts: on which sides the frame has a post; none where two leaves meet."""
+    shut). posts: on which sides the frame has a post; none where two leaves meet. what: only its
+    "frame", or only its "leaf" (which then has a back to it as well, for it opens)."""
     old = paint_on(col, seed, wear)
     c = lambda l, p: worn(old(l, p), 1.0 - old(l, p)[3] + 0.10 * smooth(0.22, 0.0, p[1] - P.o[1]))
     M = P.M
     f = 0.062
     fl, fr = f * posts[0], f * posts[1]
-    for a, b, W, H in ((f / 2, h / 2, f, h), (w - f / 2, h / 2, f, h), ((fl + w - fr) / 2, h - f / 2, w - fl - fr, f)):
+    for a, b, W, H in () if what == "leaf" else ((f / 2, h / 2, f, h), (w - f / 2, h / 2, f, h), ((fl + w - fr) / 2, h - f / 2, w - fl - fr, f)):
         if W != f or (posts[0] if a < w / 2 else posts[1]):
             box(g.mat("painted"), P(a, b, d), (W, H, 0.10), 0.006, M, c)
+    if what == "frame":
+        return
+    g.mat("painted")
     x0, x1, y1 = fl + (0.004 if posts[0] else 0.0015), w - fr - (0.004 if posts[1] else 0.0015), h - f - 0.004
     lw, xm = x1 - x0, (x0 + x1) / 2
     z = d - 0.004
@@ -464,6 +468,8 @@ def panel_door(g, glass, P, w, h, d=-0.14, col=S(0.30, 0.42, 0.34), seed=0.0, pa
     # each panel lies a finger deep between the stiles and rises in its middle
     fields = [(lo0, lo1)] + ([] if pane else [(hi0, hi1)])
     for a0, a1 in fields:
+        if what == "leaf":
+            box(g, P(xm, (a0 + a1) / 2, z - 0.006), (pw + 0.006, a1 - a0 + 0.006, 0.010), 0.002, M, c)
         rows = []
         for inset, dz in ((-0.003, 0.004), (0.014, 0.004), (0.030, 0.010), (0.052, 0.016), (0.060, 0.0165)):
             q = rect(xm - pw / 2 + inset, a0 + inset, xm + pw / 2 - inset, a1 - inset)
@@ -482,6 +488,9 @@ def panel_door(g, glass, P, w, h, d=-0.14, col=S(0.30, 0.42, 0.34), seed=0.0, pa
     if hand == 0:
         return
     ax = x1 - st * 0.45 if hand > 0 else x0 + st * 0.55
+    if what == "leaf":
+        box(g.mat("iron"), P(ax, mid + 0.02, z - 0.024), (0.040, 0.22, 0.004), 0.0015, M, S(0.20, 0.18, 0.16))
+        tube(g, [P(ax, mid + 0.05, z - 0.024), P(ax, mid + 0.05, z - 0.062), P(ax - 0.03 * hand, mid + 0.05, z - 0.070), P(ax - 0.11 * hand, mid + 0.046, z - 0.068)], [0.008, 0.008, 0.008, 0.0065], 8, S(0.36, 0.30, 0.20))
     box(g.mat("iron"), P(ax, mid + 0.02, z + 0.024), (0.040, 0.22, 0.004), 0.0015, M, S(0.20, 0.18, 0.16))
     tube(g, [P(ax, mid + 0.05, z + 0.024), P(ax, mid + 0.05, z + 0.062), P(ax - 0.03 * hand, mid + 0.05, z + 0.070), P(ax - 0.11 * hand, mid + 0.046, z + 0.068)], [0.008, 0.008, 0.008, 0.0065], 8, S(0.36, 0.30, 0.20))
     lathe(g, [(0.0, 0.0), (0.009, 0.0), (0.009, 0.003), (0.0, 0.003)], 10, S(0.05, 0.05, 0.05), P(ax, mid - 0.05, z + 0.026), P.M @ rot((1, 0, 0), math.pi / 2), close=False)

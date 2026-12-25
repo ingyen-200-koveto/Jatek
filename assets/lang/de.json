@@ -912,5 +912,7 @@
 "n_put_t": "Da ist dein Eimer",
 "n_put_me": "%s hat ihn abgestellt. Hol ihn dir!",
 "hint_bak": "Oben auf den hohen Mauern sitzen seltene Schnecken. Einer macht Räuberleiter, der andere steigt hinauf.",
-"hint_bak_solo": "Dafür braucht es zwei: Allein kommst du nicht hinauf."
+"hint_bak_solo": "Dafür braucht es zwei: Allein kommst du nicht hinauf.",
+"map_to": "Untertal, Seeufer",
+"map_to_d": "Ein See mit Boot, eine Wassermühle, eine Burgruine und die alte Bahn mit der Draisine."
 }

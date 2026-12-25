@@ -912,5 +912,7 @@
 "n_put_t": "Voilà ton seau",
 "n_put_me": "%s l'a posé par terre. Va le chercher !",
 "hint_bak": "Des escargots rares se tiennent en haut des murs. L'un fait la courte échelle, l'autre monte.",
-"hint_bak_solo": "Il faut être deux : seul, tu n'y arrives pas."
+"hint_bak_solo": "Il faut être deux : seul, tu n'y arrives pas.",
+"map_to": "Vallée basse, bord du lac",
+"map_to_d": "Un lac avec sa barque, un moulin à eau, les ruines d'un château et la vieille voie ferrée avec sa draisine."
 }

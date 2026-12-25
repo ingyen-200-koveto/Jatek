@@ -1,8 +1,9 @@
 class_name WorldValley
 extends WorldBase
-## The whole valley of grandad's map, one place to walk about in from end to end: our yard on the
-## south side, the village in front of its gate, the meadow with the sweep well in the west, the old
-## wood beyond the brook, the marsh in the east and the vineyard hill above it.
+## The whole valley of grandad's map, one place to walk about in from end to end: our yard in its
+## middle, the village in front of its gate, the meadow with the sweep well in the west, the old
+## wood beyond the brook, the marsh in the east and the vineyard hill above it; behind the yard the
+## old railway, the lower village, the lake, the mill and the castle on its hill.
 ##
 ## The land was surveyed beforehand by tools/volgy.py, from the same lines the map is drawn with:
 ## assets/maps/volgy.bin has its shape, what it is made of, where the water stands and every tree and
@@ -80,7 +81,7 @@ func _layout() -> void:
 	set_place("szel")
 	snail_reach = 42.0
 	has_paper = true
-	shroom_n = 44
+	shroom_n = 80
 	hog_ok = true
 	deer_ok = true
 	gate_at = Vector2(-6.3, -10.0)
@@ -103,7 +104,7 @@ func _layout() -> void:
 	_br_l = pa.distance_to(pb) * 0.5
 	_br_y = Vector2(a[2], b[2])
 
-## The buyer has three places to park: by the meadow, at the bridge and at the marsh gate.
+## The buyer has four places to park: by the meadow, at the bridge, at the marsh gate and in the lower village.
 func set_place(id: String) -> bool:
 	if not (J.vans as Dictionary).has(id):
 		id = "szel"
@@ -118,6 +119,15 @@ func set_place(id: String) -> bool:
 	return true
 
 const PLACE_OF := ["szel", "erdo", "mocsar"]        # the parts of the valley by part_at()
+const LOWER := 30.0                                  # south of this it is the lower valley
+
+## The night's place that this spot belongs to.
+func place_of(p: Vector3) -> String:
+	var k := part_at(p.x, p.z)
+	return "to" if k == 0 and p.z > LOWER else PLACE_OF[k]
+
+func _in_yard(x: float, z: float) -> bool:
+	return absf(x) < 14.0 and z > -12.0 and z < 11.0
 
 # --- the land ----------------------------------------------------------------------------------
 
@@ -395,7 +405,7 @@ func village_spots() -> Dictionary:
 # --- floors above the ground ----------------------------------------------------------------------
 
 func floor_y(x: float, z: float) -> float:
-	if absf(x) < 14.0 and z > -12.0:
+	if _in_yard(x, z):
 		return super(x, z)
 	var gy := ground_y(x, z)
 	var key := Vector2i(floori(x / 4.0), floori(z / 4.0))
@@ -440,7 +450,7 @@ func deck_shown(i: int, on: bool) -> void:
 
 ## Is the floor here planks (the shed, the caravan, the boardwalk, the hide), not stone or brick?
 func _on_planks(x: float, z: float) -> bool:
-	if absf(x) < 14.0 and z > -12.0 or walk_q(x, z).x < WALK_HW:
+	if _in_yard(x, z) or walk_q(x, z).x < WALK_HW:
 		return true
 	for i: int in _deck_in.get(Vector2i(floori(x / 4.0), floori(z / 4.0)), []):
 		var d: Array = _decks[i]
@@ -503,10 +513,28 @@ func _mirrors_sky(m: ShaderMaterial) -> void:
 	water_mats.append(m)
 
 func _waters() -> void:
-	# the brook: a ribbon along its middle, a little wider than the water so it runs into the banks
+	for pts: Array in [J.brook, J.stream]:
+		_run(pts, _water(0.35, Vector3(0.02, 0.032, 0.026), 0.85, 0.34))
+	var marsh := _water(0.0, Vector3(0.024, 0.036, 0.026), 1.0, 0.12)
+	marsh.set_shader_parameter("duck", 1.0)
+	_still(float(J.water), marsh)
+	_still(float(J.lake.y), _water(0.0, Vector3(0.018, 0.034, 0.034), 1.0, 0.09))
+	_shore()
+
+func _water(flow: float, murk: Vector3, open: float, banks: float) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/water.gdshader")
+	m.set_shader_parameter("flow", flow)
+	m.set_shader_parameter("murk", murk)
+	m.set_shader_parameter("open", open)
+	m.set_shader_parameter("banks", banks)
+	_mirrors_sky(m)
+	return m
+
+## Running water: a ribbon along its middle, a little wider than the water so it runs into the banks.
+func _run(pts: Array, mat: Material) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var pts: Array = J.brook
 	var along := 0.0
 	var row := 0
 	for i in pts.size():
@@ -527,18 +555,12 @@ func _waters() -> void:
 				for n in [k, k + 3, k + 1, k + 1, k + 3, k + 4]:
 					st.add_index(n)
 		row += 3
-	var run := ShaderMaterial.new()
-	run.shader = load("res://shaders/water.gdshader")
-	run.set_shader_parameter("flow", 0.35)
-	run.set_shader_parameter("murk", Vector3(0.02, 0.032, 0.026))
-	run.set_shader_parameter("open", 0.85)
-	run.set_shader_parameter("banks", 0.34)
-	_mirrors_sky(run)
-	add_child(MeshLib.mi(MeshLib.agree_winding(st.commit()), run, Vector3.ZERO, Vector3.ZERO, false))
-	# the marsh: one still sheet, only where it shows
-	st = SurfaceTool.new()
+	add_child(MeshLib.mi(MeshLib.agree_winding(st.commit()), mat, Vector3.ZERO, Vector3.ZERO, false))
+
+## Standing water at one height: a still sheet, only where it shows.
+func _still(wy: float, mat: Material) -> void:
+	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var wy := float(J.water)
 	var c := 4
 	for j in range(0, _hd - 1, c * 2):
 		for i in range(0, _hw - 1, c * 2):
@@ -555,15 +577,17 @@ func _waters() -> void:
 				st.set_normal(Vector3.UP)
 				st.set_uv(Vector2(x + q.x, z + q.y))
 				st.add_vertex(Vector3(x + q.x, wy, z + q.y))
-	var still := ShaderMaterial.new()
-	still.shader = load("res://shaders/water.gdshader")
-	still.set_shader_parameter("flow", 0.0)
-	still.set_shader_parameter("murk", Vector3(0.024, 0.036, 0.026))
-	still.set_shader_parameter("open", 1.0)
-	still.set_shader_parameter("banks", 0.12)
-	still.set_shader_parameter("duck", 1.0)
-	_mirrors_sky(still)
-	add_child(MeshLib.mi(MeshLib.agree_winding(st.commit()), still, Vector3.ZERO, Vector3.ZERO, false))
+	add_child(MeshLib.mi(MeshLib.agree_winding(st.commit()), mat, Vector3.ZERO, Vector3.ZERO, false))
+
+## Where the lake gets deep nobody wades on, from the shore or from the island.
+func _shore() -> void:
+	var y := float(J.lake.y) + 0.6
+	for ring: Array in [J.lake.shore, J.lake.isle]:
+		for i in ring.size():
+			var a := Vector2(ring[i][0], ring[i][1])
+			var b := Vector2(ring[(i + 1) % ring.size()][0], ring[(i + 1) % ring.size()][1])
+			var m := (a + b) * 0.5
+			MeshLib.static_box(self, Vector3(a.distance_to(b) + 0.3, 5.0, 0.3), Vector3(m.x, y, m.y), atan2(-(b.y - a.y), b.x - a.x))
 
 func use(id: String) -> void:
 	if id == "hatch":
@@ -704,7 +728,7 @@ func snail_k_at(p: Vector3) -> float:
 	var k := (1.0 + 0.10 * z.x + 0.18 * z.y) * lerpf(1.0, 0.62 if Village.has("lampak") else 0.16, z.z)
 	if place_id == FestNight.VAN_AT:
 		return k * 0.9                 # the night of the festival: it is good everywhere
-	return k * (1.0 if PLACE_OF[part_at(p.x, p.z)] == place_id else 0.6)
+	return k * (1.0 if place_of(p) == place_id else 0.6)
 
 func lit_at(p: Vector3) -> bool:
 	return Village.has("lampak") and zone_at(p.x, p.z).z > 0.3

@@ -24,9 +24,11 @@ from scipy.spatial import cKDTree
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 K, MX, MY = 0.2, 890.0, 815.0
-X0, Z0, NX, NZ, ST = -184.0, -164.0, 705, 385, 0.5          # 352 x 192 m, every half metre
-PLAY = (-168.0, -152.0, 152.0, 17.4)                         # where one can walk: x0, z0, x1, z1
+X0, Z0, NX, NZ, ST = -184.0, -164.0, 705, 769, 0.5          # 352 x 384 m, every half metre
+PLAY = (-168.0, -152.0, 152.0, 187.0)                        # where one can walk: x0, z0, x1, z1
+NORTH = (28.0, 17.4)                                         # the old half on grandad's first sheet: where its land and its paths ended
 WATER = -1.60                                                # the marsh
+LAKE = -1.25                                                 # and the lake
 rng = np.random.default_rng(87)
 T0 = time.time()
 
@@ -37,6 +39,11 @@ def P(x, y):
 
 def W(pts):
     return np.array([P(*p) for p in pts], float)
+
+
+def D(*pts):
+    """The other way round, for what was surveyed on the ground: metres to the drawing's millimetres."""
+    return [(x / K + MX, z / K + MY) for x, z in pts]
 
 
 xs = X0 + np.arange(NX) * ST
@@ -242,6 +249,62 @@ THINGS = {
     "szolopres": [], "nevtabla": [(700, 770, -1.60, 0.8), (1010, 742, 2.02, 0.8)],
 }
 
+# ------------------------------------------------------------------ the lower valley, south of our yard (metres)
+
+LAKE_AT = (-98.0, 104.0, 48.0, 33.0)        # its middle and its reach
+ISLE = (-106.0, 108.0, 7.6)
+CASTLE = (92.0, 122.0, 15.0, 15.5, 43.0)    # the hill's middle, its flat top's radius and height, and where its foot is
+RAIL = [(-126, 61), (-112, 53), (-90, 48), (-50, 43.5), (-10, 44.5), (30, 47), (72, 50), (106, 58), (130, 76), (140, 99), (137, 124)]
+STREAM = [(44, 222), (38, 200), (30, 184), (20, 168), (5, 152), (-8, 141), (-17, 133.4), (-26, 126), (-37, 119.5), (-50, 114), (-60, 111)]
+STREAM_Y = [7.2, 5.9, 4.4, 2.9, 1.5, 0.62, None, -1.02, -1.16, -1.25, -1.25]                  # (at the wheel it falls)
+WHEEL = (-17.0, 133.4)                      # where the mill's wheel turns
+ROADS.update({
+    "also": D((-20.5, -12.5), (-21.5, -4), (-20.5, 8), (-15.5, 20), (-6, 32), (3.4, 41), (6.4, 47), (8.2, 58), (9.4, 72), (8.6, 86), (3, 99), (-4, 110), (-8.5, 119)),
+    "varalja": D((9.4, 77), (24, 79.5), (38, 85), (49, 92.5)),
+})
+
+
+def spiral():
+    """The castle's road: once round the hill and up to its gate."""
+    x, z, top, _, foot = CASTLE
+    out = []
+    for t in np.linspace(0, 1, 20):
+        a = math.radians(215 - 300 * t)
+        r = foot - 1.0 + (top - 1.0 - foot) * t ** 1.05
+        out.append((x + math.cos(a) * r, z + math.sin(a) * r))
+    return [(49, 92.5)] + out
+
+
+PATHS.update({
+    "varut": D(*spiral()),
+    "banya": D((136, 126), (128, 124.5), (118.5, 122.5)),
+    "to_k": D((-9, 117), (-20, 112), (-33, 105), (-43, 96), (-50, 86), (-56, 81)),                                   # along the eastern shore
+    "to_e": D((-19, 47.6), (-30, 53), (-42, 62), (-55, 69), (-74, 66), (-98, 62), (-118, 62.5), (-140, 74), (-152, 94)),      # the northern one
+    "to_d": D((-9, 117), (-21, 114.5), (-30.5, 118), (-34.5, 126), (-44, 137), (-62, 143), (-92, 145.5), (-122, 142), (-146, 126), (-152, 94)),      # and right round
+})
+HOUSES.update({k: (*D((x, z))[0], a, hw, hd) for k, (x, z, a, hw, hd) in {
+    "haz7": (-3.4, 60.5, math.pi / 2 + 0.06, 5.2, 3.0),
+    "haz8": (20.6, 62.5, -math.pi / 2 + 0.08, 5.2, 3.0),
+    "haz9": (-3.2, 81.0, math.pi / 2 - 0.10, 5.2, 3.0),
+    "haz10": (21.0, 95.5, -math.pi / 2 - 0.16, 5.2, 3.0),
+    "allomas": (-22.0, 37.6, -0.02, 5.2, 3.0),
+    "halaszhaz": (-46.0, 76.0, -math.pi / 4 - 0.1, 5.2, 3.0),
+    "malom": (-14.1, 129.8, math.pi - 0.694, 5.0, 3.4),
+}.items()})
+FIELDS.update({"szantas2": D((44, 14), (92, 18), (90, 37), (42, 34)), "tarlo": D((100, 16), (142, 14), (146, 44), (112, 42))})
+WOODS2 = [[(-190, 128), (-160, 132), (-146, 146), (-120, 158), (-84, 160), (-50, 158), (-22, 164), (0, 172), (16, 184), (24, 230), (-190, 230)],
+          [(48, 230), (52, 186), (62, 170), (80, 168), (104, 166), (124, 152), (134, 138), (172, 128), (172, 230)],
+          [(150, 40), (172, 40), (172, 128), (148, 118), (150, 84), (142, 66)]]
+VANS["to"] = (*D((-17.0, 58.5))[0], 0.05, -6.2, 7.8)
+PLACES.update({"to_part": (-60.5, 83.0), "malom": (-14.1, 129.8), "var": (CASTLE[0], CASTLE[1]), "allomas": (-22.0, 37.6), "sorompo": (5.9, 45.6), "gyumolcsos": (38.0, 64.0),
+               "kazal4": (-70.0, 26.0), "kazal5": (-58.0, 20.5), "banya": (143.0, 134.0)})
+LOW = [(-164, 24, 3.0), (-132, 26, 1.4), (-92, 24, 0.6), (-50, 24, 0.15), (-12, 24, 0.0), (30, 24, 0.05), (70, 24, 0.2), (112, 26, 0.6), (150, 26, 2.2),
+       (-164, 48, 2.6), (-126, 56, 0.1), (-90, 48, 0.1), (-50, 44, 0.15), (-10, 45, 0.25), (30, 47, 0.4), (72, 50, 0.7), (106, 58, 1.3), (150, 60, 3.4),
+       (-164, 78, 1.8), (-120, 68, -0.55), (-90, 62, -0.5), (-60, 70, -0.45), (-46, 76, 0.0), (-20, 64, 0.2), (8, 64, 0.5), (34, 66, 0.7), (66, 72, 1.2), (110, 72, 2.0), (138, 92, 2.6),
+       (-160, 104, 0.4), (-44, 100, -0.35), (-18, 100, 0.35), (4, 96, 0.7), (34, 98, 1.5), (52, 92, 1.8), (-14, 118, 0.55), (-14, 129, 0.62), (12, 124, 1.5), (40, 122, 3.0), (137, 124, 3.0), (152, 130, 5.0),
+       (-160, 140, 2.2), (-120, 150, 0.7), (-90, 152, 0.4), (-60, 150, 0.4), (-34, 142, 0.7), (-6, 156, 2.6), (30, 150, 3.4), (50, 170, 5.4), (92, 172, 6.0), (130, 170, 7.0),
+       (-160, 180, 6.5), (-100, 184, 3.8), (-40, 184, 4.2), (10, 192, 5.6), (60, 200, 8.0), (140, 200, 11.0), (-160, 218, 12.0), (-60, 218, 9.0), (30, 222, 8.4), (140, 218, 14.0)]
+
 # height of the open land, metres
 LEVELS = [
     (822, 760, 0.02), (960, 760, 0), (822, 866, 0), (960, 866, 0), (890, 815, 0), (890, 768, 0), (890, 862, 0), (858, 750, 0.02),
@@ -258,7 +321,7 @@ LEVELS = [
     (1120, 560, -0.9), (1250, 480, -1.1), (1400, 420, -1.05), (1500, 396, -0.8), (1620, 420, -0.8), (1690, 560, -0.6), (1600, 720, -0.8), (1450, 740, -0.8), (1300, 710, -1.0), (1180, 640, -1.05),
     (1160, 306, 4.4), (1160, 250, 8.6), (1230, 320, 2.7), (1290, 290, 5.6), (1290, 246, 9.6), (1390, 310, 3.6), (1480, 296, 5.0), (1480, 250, 9.8), (1560, 292, 5.6), (1560, 240, 10.8), (1650, 300, 5.5), (1690, 250, 9.5),
     (1080, 220, 9.5), (1250, 170, 14.5), (1400, 160, 17), (1548, 172, 17.5), (1660, 90, 23), (1300, 70, 21), (1100, 90, 13),
-]
+] + [(*D((x, z))[0], y) for x, z, y in LOW]
 
 
 def polygon(name):
@@ -271,10 +334,10 @@ def land():
     L = {}
     pts = np.array([P(a, b) for a, b, _ in LEVELS])
     f = RBFInterpolator(pts, np.array([c for _, _, c in LEVELS]), kernel="thin_plate_spline", smoothing=0.4)
-    cx, cz = np.meshgrid(np.linspace(xs[0], xs[-1], 118), np.linspace(zs[0], zs[-1], 65))
-    H = zoom(f(np.stack([cx.ravel(), cz.ravel()], 1)).reshape(cx.shape), (NZ / 65, NX / 118), order=3)[:NZ, :NX]
+    cx, cz = np.meshgrid(np.linspace(xs[0], xs[-1], 118), np.linspace(zs[0], zs[-1], 129))
+    H = zoom(f(np.stack([cx.ravel(), cz.ravel()], 1)).reshape(cx.shape), (NZ / 129, NX / 118), order=3)[:NZ, :NX]
 
-    wood = area(W(WOOD))
+    wood = np.maximum.reduce([area(W(WOOD))] + [area(np.array(w, float)) for w in WOODS2])
     L["wood_d"] = wood
     L["wood"] = smooth(-2.5, 3.0, wood + 2.2 * fbm(0.07, 2, 21))
     marsh = area(W(MARSH))
@@ -282,13 +345,14 @@ def land():
     yard = np.maximum(np.abs(X) - 12.6, np.maximum(-10.6 - Z, Z - 9.6))
     L["yard_d"] = yard                                                       # how far outside our fence
     vx, vz = P(850, 660)
-    L["village"] = smooth(1.25, 0.80, np.hypot((X - vx) / 44, (Z - vz) / 26))
+    L["village"] = np.maximum(smooth(1.25, 0.80, np.hypot((X - vx) / 44, (Z - vz) / 26)), smooth(1.25, 0.80, np.hypot((X - 8) / 27, (Z - 76) / 30)))
     hills = smooth(2.0, 5.0, H) * smooth(P(1000, 0)[0], P(1090, 0)[0], X)
     L["hills"] = hills
     calm = np.maximum(smooth(9.0, 1.0, yard), np.maximum(L["village"] * 0.8, L["marsh"] * 0.6))
     n1, n2 = fbm(0.028, 3, 11), fbm(0.11, 2, 23)
     H = H + (1 - calm) * ((0.34 + 0.25 * L["wood"] + 0.5 * hills) * n1 + (0.08 + 0.09 * L["wood"]) * n2) + 0.03 * fbm(0.16, 2, 5) * (1 - smooth(9, 1, yard) * 0.5)
     H = H + L["wood"] * 0.17 * fbm(0.045, 1, 77)                             # old root plates and mounds
+    H = lower(L, H, n1, n2)
 
     roads = {k: Line(W(v)) for k, v in ROADS.items()}
     paths = {k: Line(W(v)) for k, v in PATHS.items()}
@@ -343,6 +407,9 @@ def land():
     L["ditch"] = dk
     H = H - 0.50 * dk
 
+    H = stream(L, H)
+    H = rail(L, H)
+
     # roads keep an even slope; two ruts where carts go
     trk = np.zeros(X.shape + (4,), np.float32)
     trk[..., 0], trk[..., 2] = 99.0, 1.0
@@ -372,14 +439,17 @@ def land():
         trk[take] = np.stack([lat, al, r.d[i][..., 0], r.d[i][..., 1]], -1)[take]
         road_d = np.minimum(road_d, d)
         # metalled through the village, by the van and on the bridge
-        for (gx, gz), gr in ((P(838, 690), 17.0), (P(832, 620), 9.0), (PLACES["furgon"], 9.0), (P(834, 522), 8.0), (P(1046, 694), 8.0), (P(831, 466), 8.0), (P(*CROSSING), 9.0)):
+        for (gx, gz), gr in ((PLACES["sorompo"], 13.0), (PLACES["allomas"], 12.0), (P(838, 690), 17.0), (P(832, 620), 9.0), (PLACES["furgon"], 9.0), (P(834, 522), 8.0), (P(1046, 694), 8.0), (P(831, 466), 8.0), (P(*CROSSING), 9.0)):
             grav = np.maximum(grav, smooth(gr, gr * 0.72, np.hypot(X - gx, Z - gz)) * smooth(2.7, 1.7, d))
         L.setdefault("prof", {})[name] = prof
     L["road_d"] = road_d
     path_d = np.full(X.shape, 99.0)
     for name, r in paths.items():
         path_d = np.minimum(path_d, r.grid()[0])
+    H = castle_road(L, H)
     H = H - 0.05 * smooth(1.1, 0.2, path_d)
+    k = smooth(2.3, 1.45, L["rail_d"])                       # and the line lies as it lay
+    H = H * (1 - k) + (L["rail_y"] - 0.02) * k
     # the square in front of the church
     sx, sz = PLACES["ter"]
     square = smooth(1.12, 0.86, np.hypot((X - sx) / 8.5, (Z - sz) / 10.0))
@@ -387,6 +457,8 @@ def land():
     H = H * (1 - square * 0.8) + y * square * 0.8
     grav = np.maximum(grav, square)
     grav = np.maximum(grav, L["pad"])
+    grav = np.maximum(grav, 0.97 * smooth(1.55, 1.05, L["rail_d"] + 0.18 * fbm(0.5, 1, 151)))
+    grav = np.maximum(grav, platform(L))
     L["grav"] = grav
     td = np.where((np.abs(trk[..., 0]) < 50) & (grav < 0.55), np.abs(trk[..., 0]), 99.0)
     H = H - np.where(td < 2.0, 0.05 * (1 - td / 2) + 0.03 * np.exp(-((td - 0.65) / 0.18) ** 2), 0)
@@ -428,6 +500,102 @@ def land():
     H = H - 0.07 * mud
     L.update(H=H, trk=trk, path_d=path_d, square=square, n1=n1, n2=n2, ruin_y=ruin_y)
     return L
+
+
+# ------------------------------------------------------------------ the lower valley: the lake, the castle hill, the mill stream, the line
+
+def lake_q(x=None, z=None):
+    """How far out of the lake's middle: 1 at its shore."""
+    x, z = X if x is None else x, Z if z is None else z
+    cx, cz, rx, rz = LAKE_AT
+    u, v = (x - cx) / rx, (z - cz) / rz
+    a = np.arctan2(v, u)
+    return np.hypot(u, v) / (1 + 0.10 * np.sin(2 * a + 0.6) + 0.075 * np.sin(3 * a + 2.0) + 0.045 * np.sin(5 * a + 1.0) + 0.02 * np.sin(9 * a))
+
+
+def lower(L, H, n1, n2):
+    q = lake_q()
+    L["lake_q"] = q
+    k = smooth(1.75, 1.04, q)
+    H = H * (1 - k) + np.minimum(H, LAKE + 0.10 + 1.25 * np.maximum(q - 1, 0)) * k
+    bed = LAKE + 0.03 - 2.1 * smooth(1.03, 0.60, q + 0.03 * n2)
+    H = np.where(q < 1.03, np.minimum(H, bed), H)
+    x, z, r = ISLE
+    k = smooth(1.30, 0.52, np.hypot(X - x, (Z - z) * 1.15) / r + 0.16 * fbm(0.16, 2, 141))
+    L["isle"] = k
+    H = np.maximum(H, H * (1 - k) + (LAKE + 0.80) * k)
+    x, z, top, high, foot = CASTLE
+    d = np.hypot(X - x, Z - z) + 1.6 * fbm(0.05, 2, 143)
+    t = np.clip((foot + 4 - d) / (foot + 4 - top), 0, 1)
+    k = t ** 1.35 * (1 - 0.35 * t ** 6) / 0.65
+    L["hill_d"] = d
+    up = np.where(d < top, 1.0, np.clip(k, 0, 1))
+    rough = 0.5 * n1 * smooth(top + 1, top + 8, d)
+    return H * (1 - up) + (high + rough) * up
+
+
+def stream(L, H):
+    """The mill stream: down from the southern hills, over the wheel and into the lake."""
+    ln = Line(np.array(STREAM, float))
+    d, lat, al, i = ln.grid()
+    at = [ln.s[np.argmin(np.hypot(*(ln.p - q).T))] for q in np.array(STREAM, float)]
+    s, y = [], []
+    for a, b in zip(at, STREAM_Y):
+        if b is None:                                        # kept back before the wheel, let go after it
+            s += [a - 2.2, a - 0.35, a + 0.45, a + 3.0]
+            y += [0.46, 0.45, -0.93, -0.96]
+        else:
+            s.append(a)
+            y.append(b)
+    wl = PchipInterpolator(s, y)(ln.s)
+    hw = np.interp(ln.s, [0, ln.s[-1]], [0.75, 1.25]) * (1 + 0.12 * np.sin(ln.s * 0.41) + 0.07 * np.sin(ln.s * 0.9 + 2))
+    w = np.hypot(ln.p[:, 0] - WHEEL[0], ln.p[:, 1] - WHEEL[1])
+    hw = np.where(w < 9, hw * smooth(4.5, 9, w) + 0.92 * (1 - smooth(4.5, 9, w)), hw)         # walled in at the mill
+    W_, D_ = hw[i], wl[i]
+    chan = D_ - 0.36 + 0.58 * smooth(0.10, 1.0, d / (W_ + 0.45)) + 0.10 * np.maximum(d - W_ - 0.45, 0)
+    past = (i >= len(ln.p) - 1) & (d > 2.0)
+    sw = smooth(9.0, 2.0, d) * (~past)
+    # by the mill the banks are walls: the ground beside them stays as it is
+    wall = smooth(7.5, 5.0, np.hypot(X - WHEEL[0], Z - WHEEL[1]))
+    sw = sw * (1 - wall) + wall * smooth(1.75, 1.05, d)
+    H = H * (1 - sw) + np.minimum(chan, H + 0.20) * sw
+    L.update(stream=ln, stream_d=np.where(past, 99.0, d), stream_hw=hw, stream_wl=wl)
+    return H
+
+
+def rail(L, H):
+    ln = Line(np.array(RAIL, float))
+    d, lat, al, i = ln.grid()
+    prof = gaussian_filter1d(at_grid(H, ln.p[:, 0], ln.p[:, 1]), 44, mode="nearest") + 0.12
+    k = smooth(4.6, 1.5, d)
+    y = prof[i]
+    L.update(rail=ln, rail_d=d, rail_y=y, rail_prof=prof)
+    return H * (1 - k) + (y - 0.02) * k
+
+
+def castle_road(L, H):
+    """The way up is cut into the hill, as even as it can be."""
+    r = L["paths"]["varut"]
+    d, lat, al, i = r.grid()
+    prof = at_grid(H, r.p[:, 0], r.p[:, 1])
+    n = len(prof)
+    t = np.linspace(0, 1, n)
+    a, b = prof[:20].mean(), CASTLE[3]
+    e = np.clip((t - 0.12) / 0.80, 0, 1)
+    even = a + (b - a) * e
+    even[:int(n * 0.12)] = prof[:int(n * 0.12)] * 0.5 + a * 0.5
+    prof = gaussian_filter1d(even, 30, mode="nearest")
+    k = smooth(3.4, 1.35, d)
+    return H * (1 - k) + prof[i] * k
+
+
+def platform(L):
+    """The gravel between the station and the rails."""
+    h = L["houses"]["allomas"]
+    c, s = math.cos(h["a"]), math.sin(h["a"])
+    dx, dz = X - h["x"], Z - h["z"]
+    lx, lz = dx * c - dz * s, dx * s + dz * c
+    return 0.9 * smooth(0.8, 0.0, np.maximum(np.abs(lx - 1.0) - 7.5, np.abs(lz - 4.4) - 1.9))
 
 
 # ------------------------------------------------------------------ our yard (the same ground as scripts/world_base.gd)
@@ -528,6 +696,32 @@ def ground_mix(L):
     puddle = np.maximum(puddle, wet * smooth(-0.1, 0.4, fbm(0.28, 1, 87)) * 0.7)
     under = (e < 0) & (marsh > 0.3)
     puddle[under], grass[under] = 1.0, 0.0
+    # the lake's shore, trodden sand and mud, and the island
+    e = H - LAKE
+    q = L["lake_q"]
+    lake = q < 1.35
+    wet = np.where(lake, smooth(0.20, 0.0, e), 0)
+    mud += wet * 0.9
+    grass *= 1 - 0.75 * wet
+    leaves *= 1 - wet
+    puddle = np.maximum(puddle, np.where(lake, smooth(0.07, 0.0, e), 0))
+    under = lake & (e < 0)
+    puddle[under], grass[under] = 1.0, 0.0
+    # the mill stream's banks
+    d, hw = L["stream_d"], L["stream_hw"][L["stream"].grid()[3]]
+    q = d - hw
+    bank = smooth(-0.1, 0.5, q) * smooth(2.4, 0.9, q)
+    mud += smooth(0.7, -0.1, q) * 1.3
+    grass += bank * 0.8
+    leaves *= 0.35 + 0.65 * smooth(0.1, 1.8, q)
+    puddle = np.maximum(puddle, smooth(0.2, -0.1, q) * 0.65)
+    # the castle's court: worn grass between stones
+    d = L["hill_d"]
+    k = smooth(CASTLE[2] + 1.5, CASTLE[2] - 2.5, d)
+    mud += k * (0.25 + 0.5 * smooth(0.2, 0.6, n))
+    road += k * 0.35 * smooth(0.0, 0.5, n3)
+    grass = grass * (1 - k) + k * (0.55 + 0.3 * n)
+    leaves *= 1 - 0.7 * k
     # banks of the brook
     d, hw = L["brook_d"], L["brook_hw"][L["brook"].grid()[3]]
     q = d - hw
@@ -579,11 +773,11 @@ def ground_mix(L):
         a = area(polygon(name))
         k = smooth(-0.4, 0.5, a + 0.3 * fbm(0.4, 1, 101))
         crop[name] = a
-        bare = {"buza": 0.75, "napraforgo": 0.95, "szantas": 1.0, "ugar": 0.8, "veteny": 0.95}[name]
+        bare = {"buza": 0.75, "napraforgo": 0.95, "szantas": 1.0, "szantas2": 1.0, "tarlo": 0.45, "ugar": 0.8, "veteny": 0.95}[name]
         mud = mud * (1 - k) + k * bare
-        grass = grass * (1 - k) + k * {"buza": 0.18, "ugar": 0.55}.get(name, 0.02)
+        grass = grass * (1 - k) + k * {"buza": 0.18, "ugar": 0.55, "tarlo": 0.75}.get(name, 0.02)
         leaves *= 1 - k
-    L["plough"] = smooth(0.1, 1.2, crop["szantas"])          # the furrows are drawn by the ground's shader
+    L["plough"] = smooth(0.1, 1.2, np.maximum(crop["szantas"], crop["szantas2"]))          # the furrows are drawn by the ground's shader
     crop["szolo"] = area(W(VINES))
     k = smooth(-0.4, 0.8, crop["szolo"]) * 0.6
     mud += k * 0.4
@@ -662,8 +856,8 @@ class Spread:
         self.c.setdefault((int(math.floor(x / self.k)), int(math.floor(z / self.k))), []).append((x, z))
 
 
-def inside(x, z, grow=0.0):
-    return PLAY[0] - grow < x < PLAY[2] + grow and PLAY[1] - grow < z < PLAY[3] + grow
+def inside(x, z, grow=0.0, north=False):
+    return PLAY[0] - grow < x < PLAY[2] + grow and PLAY[1] - grow < z < (NORTH[1] if north else PLAY[3]) + grow
 
 
 def plant(L):
@@ -832,12 +1026,12 @@ def plant(L):
             put("snag", x, z, u(0.5, 0.8))
             room.add(x, z, 1.2, True)
     # the wooded hills in the north-east and all the land round about
-    for x, z in np.vstack([r.uniform((P(1040, 0)[0], Z0), (X0 + (NX - 1) * ST, P(0, 330)[1]), (5200, 2)), r.uniform((X0 - 170, Z0 - 170), (X0 + (NX - 1) * ST + 170, Z0 + (NZ - 1) * ST + 170), (30000, 2))]):
-        ing = X0 < x < X0 + (NX - 1) * ST and Z0 < z < Z0 + (NZ - 1) * ST
+    for x, z in np.vstack([r.uniform((P(1040, 0)[0], Z0), (X0 + (NX - 1) * ST, P(0, 330)[1]), (5200, 2)), r.uniform((X0 - 170, Z0 - 170), (X0 + (NX - 1) * ST + 170, NORTH[0] + 170), (30000, 2))]):
+        ing = X0 < x < X0 + (NX - 1) * ST and Z0 < z < NORTH[0]
         if ing:
             my = z / K + MY
             top = smooth(262, 190, my) * smooth(1000, 1060, x / K + MX)
-            edge = inside(x, z, -1.5)
+            edge = inside(x, z, -1.5, True)
             if edge and u(0, 1) > top * 0.85:
                 continue
             if not edge and my > 470 and x < 0 and u(0, 1) < 0.35:
@@ -849,8 +1043,8 @@ def plant(L):
                 continue
             gap = 5.4
         else:
-            out = max(X0 - x, x - X0 - (NX - 1) * ST, Z0 - z, z - Z0 - (NZ - 1) * ST)
-            south = z > Z0 + (NZ - 1) * ST
+            out = max(X0 - x, x - X0 - (NX - 1) * ST, Z0 - z, z - NORTH[0])
+            south = z > NORTH[0]
             if x < P(1060, 0)[0] and z < P(0, 440)[1] and out < 150:
                 continue                                    # the big wood has its own
             if perlin(np.array([x * 0.012]), np.array([z * 0.012]), 9)[0] < (0.10 if south else -0.16):
@@ -869,14 +1063,14 @@ def plant(L):
 
     # --- bushes: the edge of the wood, hedges at the border, by the water, in the village gardens
     n_b = 0
-    for x, z in r.uniform((X0 + 2, Z0 + 2), (X0 + (NX - 5) * ST, Z0 + (NZ - 5) * ST), (15000, 2)):
+    for x, z in r.uniform((X0 + 2, Z0 + 2), (X0 + (NX - 5) * ST, NORTH[0] - 2.0), (15000, 2)):
         wd, w_ = val("wood", x, z), val("wood_d", x, z)
         e = val(H, x, z) - WATER
         m = val("marsh", x, z)
         edge = max(0, 1 - abs(w_ - 0.5) / 3.2)
         g = val(glade, x, z)
         rim = 1.0 if (0.05 < g < 0.6 and wd > 0.3) else 0.0
-        border = not inside(x, z, -1.2)
+        border = not inside(x, z, -1.2, True)
         c = max(0.55 * edge, 0.6 * rim, 0.80 * border, 0.10 * (wd > 0.7), 0.09 * (m > 0.6 and e > 0.14), 0.030 * (wd < 0.1 and m < 0.1), 0.28 * float(val(di, x, z) > 0.03), 0.16 * val("hills", x, z))
         if u(0, 1) > c or val(way, x, z) < 2.0 or val(dry, x, z) < 2.4 or val("grav", x, z) > 0.05 or val(crops, x, z) > -1.2 or e < 0.12 or val("yard_d", x, z) < 2.2:
             continue
@@ -900,7 +1094,7 @@ def plant(L):
                 put("nettle", x, z, u(0.6, 1.2) * (1 - 0.3 * d / rad))
         spots.append((cx, cz, rad + 1, 1.6))
     k = 0
-    for x, z in r.uniform((PLAY[0], PLAY[1]), (PLAY[2], PLAY[3]), (2500, 2)):
+    for x, z in r.uniform((PLAY[0], PLAY[1]), (PLAY[2], NORTH[1]), (2500, 2)):
         if k >= 62:
             break
         near = min(abs(h["out"][int((z - Z0) / ST), int((x - X0) / ST)] - 1.2) for h in L["houses"].values())
@@ -918,7 +1112,7 @@ def plant(L):
         if val(way, x, z) > 1.2:
             put("nettle", x, z, u(0.6, 1.2))
     k = 0
-    for x, z in r.uniform((PLAY[0], PLAY[1]), (PLAY[2], PLAY[3]), (12000, 2)):
+    for x, z in r.uniform((PLAY[0], PLAY[1]), (PLAY[2], NORTH[1]), (12000, 2)):
         if k >= 560:
             break
         w_ = val("wood_d", x, z)
@@ -1041,6 +1235,250 @@ def plant(L):
     L.update(S=S, room=room, spots=spots, litter=litter, n_in=n_in)
 
 
+def plant_south(L):
+    """The same for the lower valley; whatever stood along the old border goes."""
+    r = np.random.default_rng(2026)
+    u = lambda a, b: float(r.uniform(a, b))
+    S, H = L["S"], L["H"]
+    x1, z1, end = X0 + (NX - 1) * ST, Z0 + (NZ - 1) * ST, 13.5
+    for kind in S:
+        S[kind] = [q for q in S[kind] if q[1] <= end or not X0 < q[0] < x1 and q[1] <= 150]
+    spots = L["spots"] = [q for q in L["spots"] if q[1] <= end or min(math.hypot(q[0] - h["x"], q[1] - h["z"]) for h in L["houses"].values()) < 9]
+    litter = L["litter"] = [q for q in L["litter"] if q[1] <= end]
+    room = Room()
+    for q in L["room"].all:
+        if q[1] <= end or not q[3]:
+            room.add(*q)
+    L["room"] = room
+
+    def put(kind, x, z, s, a=None):
+        S.setdefault(kind, []).append((x, z, u(0, 2 * math.pi) if a is None else a, s))
+
+    def val(A, x, z):
+        A = L[A] if isinstance(A, str) else A
+        return float(A[min(NZ - 1, max(0, int(round((z - Z0) / ST)))), min(NX - 1, max(0, int(round((x - X0) / ST))))])
+    ing = lambda x, z: X0 < x < x1 and end < z < z1
+    way = np.minimum(L["road_d"], L["path_d"])
+    crops = np.max(np.stack(list(L["crop"].values())), 0)
+    sd, rd, hill, lq = L["stream_d"], L["rail_d"], L["hill_d"], L["lake_q"]
+    cx, cz, top, _, foot = CASTLE
+    wet = lambda x, z: val(lq, x, z) < 1.6 and val(H, x, z) < LAKE + 0.22
+    # taken
+    for p in L["rail"].p[::4]:
+        room.add(p[0], p[1], 1.7)
+    for x, z, q in ((*WHEEL, 4.2), (PLACES["to_part"][0] - 2.0, PLACES["to_part"][1] + 2.0, 4.5), (*PLACES["kazal4"], 2.6), (*PLACES["kazal5"], 2.6), (*PLACES["sorompo"], 5.0), (L["rail"].p[0][0] - 1.5, L["rail"].p[0][1] + 0.5, 3.0), (L["rail"].p[-1][0], L["rail"].p[-1][1] + 4, 9.0)):
+        room.add(x, z, q)
+    h = L["houses"]["allomas"]
+    for o in np.arange(-7.5, 10, 2.5):
+        room.add(h["x"] + o, h["z"] + 4.6, 1.8)
+    # --- woods
+    grid = Spread()
+    for kind in ("tree0", "tree1", "tree2", "tree3", "tree4", "tree5"):
+        for x, z, _, _ in S.get(kind, ()):
+            grid.add(x, z)
+    for x, z in np.vstack([r.uniform((X0, 30), (x1, z1), (15000, 2)), r.uniform((X0 - 170, 60), (x1 + 170, z1 + 170), (26000, 2))]):
+        if ing(x, z):
+            d = val(hill, x, z)
+            slope = top + 4 < d < foot + 3 and (z > cz + 4 or x > cx + 16)         # the castle is seen from the village
+            strip = not inside(x, z, -1.5)
+            w_ = val("wood", x, z)
+            if w_ < 0.55 and not slope and not strip:
+                continue
+            if val(way, x, z) < 2.6 or val(sd, x, z) < 2.9 or val(rd, x, z) < 3.4 or val(crops, x, z) > -2.0 or wet(x, z) or d < top + 3 or not room.free(x, z, 1.4):
+                continue
+            gap = 5.6 + 2.2 * max(0.0, float(perlin(np.array([x * 0.05]), np.array([z * 0.05]), 7)[0])) + (2.5 if slope else 0)
+        elif X0 < x < x1 and z <= end:
+            continue
+        else:
+            out = max(X0 - x, x - x1, z - z1)
+            if z < 150 and not X0 < x < x1:
+                continue                                    # (these are there already)
+            if perlin(np.array([x * 0.012]), np.array([z * 0.012]), 9)[0] < 0.0:
+                continue
+            gap = 6.0 + 0.045 * out
+        if not grid.ok(x, z, gap):
+            continue
+        grid.add(x, z)
+        q = u(0, 1)
+        kind = 2 if q < 0.35 else 1 if q < 0.65 else 0 if q < 0.86 else 3
+        put("tree%d" % kind, x, z, (u(0.95, 1.3), u(0.95, 1.25), u(1.0, 1.4), u(0.9, 1.3))[kind])
+        if ing(x, z):
+            room.add(x, z, 1.3, True)
+            litter.append((x, z, 3.2, 0.95))
+            spots.append((x, z, 2.4, 0.55))
+    for x, z in r.uniform((X0, 100), (x1, PLAY[3]), (2600, 2)):
+        if val("wood", x, z) < 0.4 or val(way, x, z) < 1.8 or val(sd, x, z) < 2.5 or val(rd, x, z) < 3 or wet(x, z) or val(hill, x, z) < foot or not grid.ok(x, z, 2.7) or not room.free(x, z, 1.0):
+            continue
+        grid.add(x, z)
+        put("tree3", x, z, u(0.55, 1.0))
+        room.add(x, z, 0.8, True)
+        litter.append((x, z, 1.8, 0.7))
+    # --- the orchard, trees between the fields, willows by the water, poplars at the line
+    ox, oz = PLACES["gyumolcsos"]
+    for i in range(5):
+        for j in range(4):
+            x, z = ox + (i - 2) * 4.9 + u(-0.3, 0.3), oz + (j - 1.5) * 5.1 + u(-0.3, 0.3)
+            if val(way, x, z) > 2.2 and room.free(x, z, 1.0) and u(0, 1) > 0.08:
+                put("tree1", x, z, u(0.36, 0.46))
+                room.add(x, z, 1.1, True)
+                litter.append((x, z, 1.9, 0.45))
+                spots.append((x, z, 1.9, 1.0))
+    for x, z, kind, s_ in ((-141, 33, 0, 1.3), (-101, 33, 1, 1.15), (-33, 25, 0, 1.25), (-28, 27.5, 3, 1.0), (62, 62, 0, 1.3), (57, 74, 1, 1.0), (96.3, 20, 1, 1.0), (96.8, 29, 1, 1.1), (97.5, 38, 1, 0.95), (28, 27, 0, 1.2), (35, 112, 0, 1.3), (30, 131, 1, 1.15), (-24, 88, 0, 1.3), (-30, 80, 1, 0.9),
+                           (13.5, 45 - 7, 3, 1.2), (-6.5, 118 - 30, 3, 0.9), (118, 88, 1, 1.1), (112, 80, 3, 1.2), (-160, 60, 1, 1.2), (-6.5, 103.5, 0, 1.1), (18, 113, 3, 1.2)):
+        if room.free(x, z, 0.6) and val(way, x, z) > 1.8 and val(rd, x, z) > 3:
+            put("tree%d" % kind, x, z, s_)
+            room.add(x, z, 1.6 if kind != 3 else 0.9, True)
+            litter.append((x, z, 5.0 if kind != 3 else 2.0, 0.8))
+            spots.append((x, z, 3.6, 0.9))
+        else:
+            print("  no room for a tree at", x, z, "(south)")
+    for i in range(0, 200):
+        a = i / 200 * 2 * math.pi
+        R = LAKE_AT[2] * 1.25
+        t = np.linspace(0.5, 1.6, 80)
+        px, pz = LAKE_AT[0] + np.cos(a) * R * t, LAKE_AT[1] + np.sin(a) * R * t
+        q = lake_q(px, pz)
+        k = int(np.argmin(np.abs(q - u(1.05, 1.16))))
+        x, z = px[k], pz[k]
+        if i % 3 == 0 and val(way, x, z) > 2.2 and val(rd, x, z) > 4 and room.free(x, z, 1.7) and grid.ok(x, z, 9.0) and math.hypot(x - PLACES["to_part"][0], z - PLACES["to_part"][1]) > 10:
+            grid.add(x, z)
+            put("tree5", x, z, u(0.95, 1.4))
+            room.add(x, z, 1.4, True)
+            litter.append((x, z, 3.0, 0.5))
+            spots.append((x, z, 2.6, 1.2))
+        if i % 2 == 0:
+            spots.append((x, z, 1.4, 1.25))
+    ln = L["stream"]
+    for q in range(40, len(ln.p) - 60, int(6.0 / 0.25)):
+        for s_ in (-1, 1):
+            p, d = ln.p[q], ln.d[q]
+            o = u(3.0, 4.4)
+            x, z = p[0] - s_ * d[1] * o, p[1] + s_ * d[0] * o
+            spots.append((p[0] - s_ * d[1] * 2.3, p[1] + s_ * d[0] * 2.3, 1.3, 1.3))
+            if val("wood", x, z) > 0.3 or val(way, x, z) < 3.4 or u(0, 1) < 0.45 or not room.free(x, z, 1.6) or not grid.ok(x, z, 5):
+                continue
+            grid.add(x, z)
+            put("tree5", x, z, u(0.9, 1.3))
+            room.add(x, z, 1.4, True)
+            spots.append((x, z, 2.4, 1.1))
+    rl = L["rail"]
+    for q in range(int(18 / 0.25), int(88 / 0.25), int(9 / 0.25)):
+        p, d = rl.p[q], rl.d[q]
+        x, z = p[0] + d[1] * 5.2, p[1] - d[0] * 5.2
+        if room.free(x, z, 0.7) and val(way, x, z) > 2.4:
+            put("tree4", x, z, u(0.80, 1.05))
+            room.add(x, z, 0.9, True)
+            spots.append((x, z, 1.8, 0.9))
+    x, z, _ = ISLE
+    put("tree5", x + 1.4, z - 0.8, 1.35)
+    room.add(x + 1.4, z - 0.8, 1.4, True)
+    put("tree3", x - 3.0, z + 1.6, 0.8)
+    room.add(x - 3.0, z + 1.6, 0.8, True)
+    spots.append((x, z, 6.0, 1.6))
+    # --- bushes
+    for x, z in r.uniform((X0 + 2, end), (X0 + (NX - 5) * ST, z1 - 2.0), (15000, 2)):
+        wd, w_ = val("wood", x, z), val("wood_d", x, z)
+        d = val(hill, x, z)
+        border = not inside(x, z, -1.2)
+        shore = 1.02 < val(lq, x, z) < 1.22
+        on_hill = top + 1.5 < d < foot
+        c = max(0.5 * max(0, 1 - abs(w_ - 0.5) / 3.2), 0.80 * border, 0.09 * (wd > 0.7), 0.030 * (wd < 0.1), 0.10 * shore, 0.10 * on_hill, 0.16 * (2.4 < val(rd, x, z) < 5.5), 0.10 * (2.2 < val(sd, x, z) < 4.5))
+        if u(0, 1) > c or val(way, x, z) < 2.0 or val(sd, x, z) < 2.3 or val(rd, x, z) < 2.4 or val("grav", x, z) > 0.05 or val(crops, x, z) > -1.2 or wet(x, z) or val("yard_d", x, z) < 2.2 or d < top + 1:
+            continue
+        if not room.free(x, z, 1.4 if not border else 0.9):
+            continue
+        room.add(x, z, 1.05, True)
+        kind = 0 if (shore or wd > 0.7) and u(0, 1) < 0.8 else int(r.integers(0, 3))
+        put("bush%d" % kind, x, z, u(0.8, 1.35) * (1.12 if border else 1))
+        spots.append((x, z, 2.1, 1.0))
+    for a, d in ((0.4, 3.0), (2.2, 4.6), (3.6, 4.2), (5.2, 4.8)):
+        x, z = ISLE[0] + math.cos(a) * d, ISLE[1] + math.sin(a) * d
+        put("bush%d" % int(r.integers(0, 3)), x, z, u(0.75, 1.05))
+        room.add(x, z, 1.0, True)
+
+    # --- nettles, burdock, ferns, wild garlic
+    def patch(cx_, cz_, rad, n):
+        for _ in range(n):
+            a, d = u(0, 2 * math.pi), math.sqrt(u(0, 1)) * rad
+            x, z = cx_ + math.cos(a) * d, cz_ + math.sin(a) * d
+            if val(way, x, z) > 1.0 and val("grav", x, z) < 0.1 and val(crops, x, z) < -0.3 and val(rd, x, z) > 1.7 and not wet(x, z):
+                put("nettle", x, z, u(0.6, 1.2) * (1 - 0.3 * d / rad))
+        spots.append((cx_, cz_, rad + 1, 1.6))
+    k = 0
+    south = [h for h in L["houses"].values() if h["z"] > 20]
+    for x, z in r.uniform((PLAY[0], end), (PLAY[2], PLAY[3]), (3000, 2)):
+        if k >= 60:
+            break
+        near = min(abs(h["out"][int((z - Z0) / ST), int((x - X0) / ST)] - 1.2) for h in south)
+        d = val(hill, x, z)
+        c = max(0.9 * (near < 0.8), 0.45 * (abs(val("wood_d", x, z) + 1.5) < 2), 0.25 * (2.2 < val(rd, x, z) < 4), 0.30 * (top + 1 < d < top + 8), 0.05)
+        if u(0, 1) > c or val(way, x, z) < 2.2 or val("grav", x, z) > 0.02 or val(crops, x, z) > -1.5 or wet(x, z) or val(sd, x, z) < 2.2 or not room.free(x, z, 0.8):
+            continue
+        q = u(0.9, 2.0)
+        room.add(x, z, q * 0.5, True)
+        patch(x, z, q, int(q * q * 9))
+        k += 1
+    for _ in range(9):                                          # in the castle's corners
+        a, d = u(0, 2 * math.pi), u(8.5, 11.5)
+        patch(cx + math.cos(a) * d, cz + math.sin(a) * d, u(0.7, 1.2), 9)
+    k = 0
+    for x, z in r.uniform((PLAY[0], end), (PLAY[2], PLAY[3]), (12000, 2)):
+        if k >= 480:
+            break
+        w_ = val("wood_d", x, z)
+        c = max(0.6 * (-5 < w_ < 0), 0.5 * (1.4 < val(way, x, z) < 3.4), 0.6 * (1.9 < val(sd, x, z) < 4.0), 0.5 * (1.02 < val(lq, x, z) < 1.2), 0.45 * (1.8 < val(rd, x, z) < 3.4), 0.02)
+        if u(0, 1) > c or val(way, x, z) < 1.4 or val("wood", x, z) > 0.8 or val("grav", x, z) > 0.02 or val(crops, x, z) > -0.6 or wet(x, z) or val(sd, x, z) < 1.8 or not room.free(x, z, 0.55):
+            continue
+        room.add(x, z, 0.45, True)
+        put("burdock", x, z, u(0.8, 1.3))
+        spots.append((x, z, 1.0, 1.4))
+        k += 1
+    for x, z in r.uniform((X0 + 2, 100), (x1 - 2, z1 - 20), (22000, 2)):
+        if val("wood", x, z) < 0.5 or val(way, x, z) < 1.0 or val(sd, x, z) < 1.7 or not room.free(x, z, 0.3) or val(hill, x, z) < foot - 6:
+            continue
+        n = val("fern_n", x, z)
+        if n > 0.16:
+            put("garlic", x, z, u(0.8, 1.35))
+            if u(0, 1) < 0.12:
+                spots.append((x, z, 0.9, 1.0))
+        elif n < -0.10 and u(0, 1) < 0.55:
+            put("fern", x, z, u(0.8, 1.45))
+    # --- the lake's plants: reeds round the western and southern shore and the island, open water at the pier
+    px, pz = PLACES["to_part"]
+    for x in np.arange(LAKE_AT[0] - 62, LAKE_AT[0] + 60, 1.05):
+        for z in np.arange(LAKE_AT[1] - 46, LAKE_AT[1] + 46, 1.05):
+            a, b = x + u(-0.45, 0.45), z + u(-0.45, 0.45)
+            if val(lq, a, b) > 1.25:
+                continue
+            e = val(H, a, b) - LAKE
+            west = smooth(-0.1, 0.5, val("reed_n", a, b) + 0.35 * smooth(-90, -130, a) + 0.25 * smooth(112, 132, b) - 0.9 * smooth(26, 12, math.hypot(a - px, b - pz)))
+            if -0.42 < e < 0.05 and u(0, 1) < 0.85 * west and val(way, a, b) > 1.2 and val(sd, a, b) > 2.0:
+                put("reed%d" % int(r.integers(0, 2)), a, b, u(0.85, 1.2))
+                if e > -0.05 and u(0, 1) < 0.2:
+                    spots.append((a, b, 0.9, 1.0))
+            n = val("cat_n", a, b)
+            if -0.55 < e < -0.08 and n > 0.12 and u(0, 1) < 0.5 and math.hypot(a - px, b - pz) > 12:
+                put("cattail", a, b, u(0.8, 1.15))
+            elif -1.5 < e < -0.40 and n < -0.10 and u(0, 1) < 0.22 and math.hypot(a - px, b - pz) > 14 and len([1 for _ in ()]) == 0:
+                put("lily%d" % (1 if u(0, 1) < 0.3 else 0), a, b, u(0.8, 1.3))
+            elif 0.02 < e < 0.16 and u(0, 1) < 0.06 and room.free(a, b, 0.5):
+                put("tussock", a, b, u(0.8, 1.2))
+                room.add(a, b, 0.35, True)
+                spots.append((a, b, 0.9, 1.6))
+    # snails along the line, the castle's walls and the way up to it
+    for q in range(20, len(rl.p) - 10, 14):
+        for s_ in (-1, 1):
+            p, d = rl.p[q], rl.d[q]
+            spots.append((p[0] - s_ * d[1] * 2.4, p[1] + s_ * d[0] * 2.4, 1.2, 1.0))
+    for a in np.linspace(0, 2 * math.pi, 26, endpoint=False):
+        spots.append((cx + math.cos(a) * (top - 0.6), cz + math.sin(a) * (top - 0.6), 1.6, 1.6))
+    for name in ("kazal4", "kazal5", "sorompo", "banya"):
+        spots.append((*PLACES[name], 3.2, 1.4))
+    vp = L["paths"]["varut"]
+    for q in range(30, len(vp.p), 20):
+        spots.append((vp.p[q][0] + vp.d[q][1] * 1.9, vp.p[q][1] - vp.d[q][0] * 1.9, 1.1, 1.1))
+
+
 STAGE = (2.6, -21.5, 3.5, 2.2, 5.4)          # the festival's stage by the church: middle, half its width and depth, how deep the lawn before it is
 
 
@@ -1088,7 +1526,7 @@ def cover(L):
     s = np.maximum(m.sum(-1), 0.01)
     g = m[..., 1] / s
     free = (1 - L["puddle"]) * (1 - L["deep"])
-    crop = np.max(np.stack([L["crop"][k] for k in ("buza", "napraforgo", "szantas", "veteny")]), 0)
+    crop = np.max(np.stack([L["crop"][k] for k in ("buza", "napraforgo", "szantas", "szantas2", "veteny")]), 0)
     carpet = (1 - np.maximum(L["pad"], np.maximum(L["ypath"] * smooth(1.0, 0.0, L["yard_d"]), L["plot"]))) * smooth(0.55, -0.1, crop) * smooth(0.55, 0.95, L["walk_d"])
     grass = np.where((g > 0.12) & (free > 0.02), smooth(0.12, 0.72, g) * free * np.clip(carpet, 0, 1), 0)
     # long grass: along the edge of the wood, the ditch, banks, fences, the marsh, and where nobody mows
@@ -1103,7 +1541,12 @@ def cover(L):
         smooth(0.24, 0.04, L["H"] - WATER) * smooth(0.1, 0.5, L["marsh"]), 0.55 * smooth(0.12, 0.45, n) * (1 - L["wood"]) * (1 - L["village"]), 0.8 * smooth(-1.4, -0.4, crop) * smooth(0.6, 0.0, crop),
         0.6 * smooth(0.6, 0.2, np.abs(L["glade"] - 0.5)) * L["wood"], 0.75 * smooth(1.0, 0.2, L["fence_d"]) * smooth(1.4, 2.2, np.minimum(L["road_d"], L["path_d"])), 0.8 * smooth(1.8, 0.8, np.minimum.reduce([h["out"] for h in L["houses"].values()])), 0.7 * smooth(0.9, 1.7, np.minimum(L["road_d"], 9)) * smooth(3.4, 2.2, L["road_d"])]), 0))
     # the hay round the stacks is mown
-    for name in ("kazal1", "kazal2", "kazal3"):
+    q = L["lake_q"]
+    tall = np.maximum(tall, np.where(q < 1.4, smooth(0.34, 0.08, L["H"] - LAKE) * smooth(1.35, 1.15, q) * 0.85, 0))
+    q = L["stream_d"]
+    tall = np.maximum(tall, 0.9 * smooth(1.5, 2.0, q) * smooth(4.0, 2.7, q))
+    tall = np.maximum(tall, 0.8 * smooth(1.7, 2.3, L["rail_d"]) * smooth(5.0, 3.4, L["rail_d"]))
+    for name in ("kazal1", "kazal2", "kazal3", "kazal4", "kazal5"):
         x, z = PLACES[name]
         tall *= smooth(5.0, 11.0, np.hypot(X - x, Z - z))
     tall = np.where(grass > 0.02, np.clip(tall, 0, 1), 0)
@@ -1134,7 +1577,8 @@ def cover(L):
         ls[j0:j1, i0:i1] = np.maximum(ls[j0:j1, i0:i1], np.where(d < r + 0.6, k / 1.8, 0))
     bad = np.maximum(zoomed(L["mix"][..., 3]) > 0.3, zoomed(L["puddle"]) > 0.6)
     ls = np.where(bad, 0, ls)
-    L["zones"] = np.stack([zoomed(L["wood"] * (1 - 0.7 * L["glade"])), zoomed(L["marsh"]), zoomed(np.maximum(L["village"], smooth(3, 0, L["yard_d"]))), np.clip(ls, 0, 1)], -1)
+    ls = np.where(zoomed(((L["lake_q"] < 1.02) & (L["H"] < LAKE - 0.04)).astype(float)) > 0.5, 0, ls)
+    L["zones"] = np.stack([zoomed(L["wood"] * (1 - 0.7 * L["glade"])), zoomed(np.maximum(L["marsh"], 0.55 * smooth(1.45, 1.0, L["lake_q"]))), zoomed(np.maximum(L["village"], smooth(3, 0, L["yard_d"]))), np.clip(ls, 0, 1)], -1)
 
 
 def zoomed(A):
@@ -1150,6 +1594,11 @@ def water(L):
     wl[on] = L["brook_wl"][i][on]
     m = (L["marsh"] > 0.15) & ((L["H"] < WATER + 0.02) | (gaussian_filter((L["H"] < WATER).astype(float), 2) > 0.02))
     wl[m] = np.maximum(wl[m], WATER)
+    i = L["stream"].grid()[3]
+    on = L["stream_d"] < L["stream_hw"][i] + 0.35
+    wl[on] = L["stream_wl"][i][on]
+    m = (L["lake_q"] < 1.12) & (L["H"] < LAKE + 0.02)
+    wl[m] = LAKE
     L["wl"] = wl
 
 
@@ -1157,7 +1606,7 @@ def far_land(L):
     """The land round about on an 8 m grid, up to where the mist takes it; ours runs into it at the border."""
     n = 157                                                 # its lines run along our borders
     fx = X0 + (np.arange(n) - 56) * 8.0
-    fz = Z0 + (np.arange(n) - 66) * 8.0
+    fz = Z0 + (np.arange(n) - 56) * 8.0
     A, B = np.meshgrid(fx, fz)
     ix, iz = np.clip(A, xs[0], xs[-1]), np.clip(B, zs[0], zs[-1])
     h = at_grid(gaussian_filter(L["H"], 5), ix, iz)
@@ -1171,7 +1620,7 @@ def far_land(L):
     mix = np.stack([0.28 * field * (1 - wood) * (B > zs[-1]), 1 - 0.55 * wood, 0.75 * wood, 0 * A], -1)
     L["far"] = (fx[0], fz[0], n, 8.0, h, mix)
     edge = np.minimum(np.minimum(X - xs[0], xs[-1] - X), np.minimum(Z - zs[0], zs[-1] - Z))
-    k = smooth(11.0, 0.5, edge) * smooth(1.5, 6.0, L["brook_d"])
+    k = smooth(11.0, 0.5, edge) * smooth(1.5, 6.0, np.minimum(L["brook_d"], L["stream_d"]))
     L["H"] = L["H"] * (1 - k) + far_y(L, X, Z) * k
 
 
@@ -1302,6 +1751,9 @@ def write(L, preview):
          "pickets": {k: {"line": [list(q) for q in v[0]], "gate": v[1], "gone": v[2]} for k, v in PICKETS.items()},
          "gates": {k: [round(float(c), 3) for q in v for c in P(*q)] for k, v in GATES.items()},
          "walk": pl(L["walk"], 2), "ruin_y": round(L["ruin_y"], 3),
+         "stream": [[round(float(v), 3) for v in (*L["stream"].p[i], L["stream_wl"][i], L["stream_hw"][i])] for i in range(0, len(L["stream"].p), e)],
+         "rail": [[round(float(v), 3) for v in (L["rail"].p[i][0], L["rail_prof"][i], L["rail"].p[i][1])] for i in range(0, len(L["rail"].p), e)],
+         "lake": shores(L), "castle": [CASTLE[0], CASTLE[1], CASTLE[2], round(float(at_grid(L["H"], CASTLE[0], CASTLE[1])), 3)], "wheel": [*WHEEL, *[round(float(v), 4) for v in L["stream"].d[int(np.argmin(np.hypot(*(L["stream"].p - np.array(WHEEL)).T)))]]],
          "bridge": {"a": [round(float(v), 3) for v in (*r.p[a], L["prof"]["falu"][a])], "b": [round(float(v), 3) for v in (*r.p[b], L["prof"]["falu"][b])]},
          "brook": [[round(float(br.p[i][0]), 3), round(float(br.p[i][1]), 3), round(float(L["brook_wl"][i]), 3), round(float(L["brook_hw"][i]), 3)] for i in range(0, len(br.p), e)],
          "gate": list(P(*GATE)), "fields": {k: [[round(float(q), 2) for q in p] for p in polygon(k)] for k in FIELDS}, "vines": [[round(float(q), 2) for q in p] for p in W(VINES)],
@@ -1312,6 +1764,21 @@ def write(L, preview):
     print("trees inside", L["n_in"], "colliders", len(cols), "snail spots", len(L["spots"]))
     if preview:
         picture(L, preview)
+
+
+def shores(L):
+    """Where the lake gets too deep to wade in, going round it, and the same round the island."""
+    H, out = L["H"], {"y": LAKE, "at": list(LAKE_AT), "isle_at": list(ISLE)}
+    for name, (x, z), a, b in (("shore", LAKE_AT[:2], 75.0, 12.0), ("isle", ISLE[:2], 0.5, 22.0)):
+        pts = []
+        for t in np.linspace(0, 2 * math.pi, 90 if name == "shore" else 26, endpoint=False):
+            r = np.arange(a, b, -0.1 if a > b else 0.1)
+            px, pz = x + np.cos(t) * r, z + np.sin(t) * r
+            deep = np.nonzero((LAKE - at_grid(H, px, pz) > 0.42) & (lake_q(px, pz) < 1.05))[0]
+            k = int(deep[0]) if len(deep) else 0
+            pts.append([round(float(px[k]), 2), round(float(pz[k]), 2)])
+        out[name] = pts
+    return out
 
 
 def far_y(L, x, z):
@@ -1389,6 +1856,7 @@ def main():
     fences(L)
     print("ground %.1f s" % (time.time() - T0))
     plant(L)
+    plant_south(L)
     clear_stage(L)
     clear_view(L)
     print("plants %.1f s" % (time.time() - T0))

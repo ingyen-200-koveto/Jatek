@@ -149,7 +149,7 @@ func _ready() -> void:
 		Game.tanks = 3
 		Game.aquarium = true
 		Game.lettuce = 23
-		Game.maps = ["szel", "erdo", "mocsar", "pince"]
+		Game.maps = Maps.LIST.duplicate()
 		Game.collection = []
 		for sp in [2, 3, 6, 7, 2, 4, 5, 4]:
 			var r: Array = Snail.RARE[sp]
@@ -3273,7 +3273,7 @@ func _test_belongings() -> void:
 		Game.story.ch = Game.CHAPTERS.size() - 1
 		Game.village = ["lampak", "ora", "bolt", "szinpad"]
 		Game.pages = Village.PAGES.duplicate()
-		Game.maps = ["szel", "erdo", "mocsar", "pince"]
+		Game.maps = Maps.LIST.duplicate()
 		Game.debt.paid = Village.DEBT.size()
 	if _args.has("due") or _args.has("seized"):
 		Game.debt.due = true
