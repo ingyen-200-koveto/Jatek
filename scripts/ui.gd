@@ -3053,6 +3053,22 @@ func update_hud(k: float, time_left: float, player: Player, hint: String) -> voi
 func set_weather(rain: float, snails: int, sky := Vector2.ZERO) -> void:
 	hud.set_weather(rain, snails, sky)
 
+## The errands under way (Errands.lines), on whichever display is up.
+func set_errands(all: Array) -> void:
+	if hud == null:
+		return
+	if hud.visible:
+		hud.errands.show_lines(all)
+	elif home.visible:
+		home.errands.show_lines(all)
+
+## A lost thing not far from us (INF: none).
+func set_errand_mark(at: Vector3, what: String, me: Vector3) -> void:
+	if hud == null:
+		return
+	hud.set_thing_mark(at, what, me)
+	home.set_thing_mark(at, what, me)
+
 func set_mic(on: bool, level: float) -> void:
 	hud.set_mic(on, level)
 

@@ -127,6 +127,7 @@ var story := {"ch": 0, "nights": 0, "goals": 0, "best": 0.0}
 ## The pages grandad tore out of it, as they are found (see Village.PAGES), and the festival: how often it
 ## has been held, how often the golden snail was sold instead, and which of the two was last.
 var pages: Array = []
+var errands := {}                   # what the people in the houses have asked for, see Errands and _read_errands
 var fest := {"held": 0, "sold": 0, "last": ""}
 var _sounds := {}
 var _pool: Array[AudioStreamPlayer] = []
@@ -510,6 +511,93 @@ const TXT := {
 	"use_door_open": ["[{interact}] Ajtó kinyitása", "[{interact}] Open the door"],
 	"use_door_shut": ["[{interact}] Ajtó becsukása", "[{interact}] Close the door"],
 	"use_talk": ["[{interact}] Beszélgetés: %s", "[{interact}] Talk to %s"],
+	"er_haz1_ask": ["Jó, hogy jöttök! A füstölőmet kint felejtettem a kaptárokon. Nélküle a méhek füstölnek ki engem. Visszahoznátok?", "Good that you're here! I left my smoker out on the hives. Without it the bees smoke me out. Would you bring it back?"],
+	"er_haz1_rem": ["A füstölő ott lesz valamelyik kaptár tetején, a falutól nyugatra.", "The smoker will be on top of one of the hives, west of the village."],
+	"er_haz1_thx": ["Ez az, az én öreg füstölőm! Tessék, ez a tiétek.", "That's it, my old smoker! Here, this is yours."],
+	"er_haz1_job": ["Hozd vissza a füstölőt a kaptárokról", "Bring the smoker back from the hives"],
+	"er_haz2_ask": ["Olyan képet festek, amelyik sötétben is világít. Keressetek viharban három világító csigát!", "I'm painting a picture that shines in the dark. Find me three glowing snails in a storm!"],
+	"er_haz2_rem": ["Csak viharban jönnek elő. Három kell, hogy eltaláljam a színét.", "They only come out in a storm. I need three to get the colour right."],
+	"er_haz2_thx": ["Hát ilyen a fényük! Most már tudom, mit keverjek. Köszönöm!", "So that's what their light is like! Now I know what to mix. Thank you!"],
+	"er_haz2_job": ["Szedj viharban világító csigát", "Pick glowing snails in a storm"],
+	"er_haz3_ask": ["A szél elvitte a tévéantennámat, pedig ma van a meccs! Azt mondják, a kilátó tetején akadt fenn.", "The wind took my TV aerial, and the match is on today! They say it got caught on top of the lookout."],
+	"er_haz3_rem": ["Siessetek azzal az antennával, mindjárt kezdődik a második félidő!", "Hurry with that aerial, the second half is about to start!"],
+	"er_haz3_thx": ["Na végre, van kép! Egy–null… oda. Tessék, ezt megérdemeltétek.", "At last, a picture! One–nil… to them. Here, you've earned this."],
+	"er_haz3_job": ["Hozd le az antennát a kilátó tetejéről", "Fetch the aerial from the top of the lookout"],
+	"er_haz4_ask": ["Ez a csomag az állomásfőnöké. Vigyétek el neki, de ne rázzátok, tojás van benne!", "This parcel is for the station-master. Take it to him, but don't shake it, there are eggs in it!"],
+	"er_haz4_rem": ["A csomag az állomásra megy, Kálmánnak. A sínek mellett lakik, a falutól délre.", "The parcel goes to the station, to Kálmán. He lives by the tracks, south of the village."],
+	"er_haz4_thx": ["Á, a tojásom! És csak egy tört el. Köszönöm, ez a tiétek.", "Ah, my eggs! And only one is broken. Thank you, this is yours."],
+	"er_haz4_job": ["Vidd el a csomagot az állomásra, Kálmánnak", "Take the parcel to Kálmán at the station"],
+	"er_haz5_ask": ["Kirándulni voltunk a várnál, és az iskola könyve ott maradt a toronyban. Elhoznátok?", "We went on an outing to the castle, and the school's book was left in the tower. Would you fetch it?"],
+	"er_haz5_rem": ["A könyv a romvár tornyában maradt, a délkeleti dombon.", "The book is in the tower of the ruined castle, on the hill to the south-east."],
+	"er_haz5_thx": ["Megvan! Holnap ebből tanulunk. Köszönöm szépen!", "Here it is! Tomorrow we'll learn from it. Thank you so much!"],
+	"er_haz5_job": ["Hozd el a könyvet a vár tornyából", "Fetch the book from the castle tower"],
+	"er_haz6_ask": ["A nagyapáink a kisharangot a vár falának tetejére dugták el. Egyedül nem érem fel: ehhez ketten kelltek, egyikőtök bakot tart!", "Our grandfathers hid the little bell on top of the castle wall. I can't reach it alone: it takes two, one gives the other a leg up!"],
+	"er_haz6_rem": ["A kisharang a romvár falán van. Egyikőtök tartson bakot, a másik eléri.", "The little bell is on the ruined castle's wall. One of you gives a leg up, the other can reach it."],
+	"er_haz6_thx": ["Hallgasd csak, milyen tiszta a hangja! Vasárnap már ez szól. Köszönöm!", "Just listen how clear it sounds! On Sunday it will ring. Thank you!"],
+	"er_haz6_job": ["Hozd le a kisharangot a vár faláról (ketten, bakkal)", "Get the little bell down from the castle wall (two of you, with a leg up)"],
+	"er_haz7_ask": ["Nem indul a traktor: a mágnese ott maradt a sínek nyugati végén, a régi rakodónál. Hajtánnyal egykettőre ott vagytok!", "The tractor won't start: its magneto was left at the west end of the tracks, by the old loading place. With the handcar you'll be there in no time!"],
+	"er_haz7_rem": ["A mágnes a sínek nyugati végén van. A hajtány az állomásnál áll, de ahhoz ketten kelltek.", "The magneto is at the west end of the tracks. The handcar stands at the station, but it takes two."],
+	"er_haz7_thx": ["Ezzel már beindul! Ha pufogást hallotok, az én vagyok. Köszi!", "This will get it going! If you hear chugging, that's me. Thanks!"],
+	"er_haz7_job": ["Hozd el a traktor mágnesét a sínek nyugati végéről", "Fetch the tractor's magneto from the west end of the tracks"],
+	"er_haz8_ask": ["Kész a halász új inge! Elvinnétek Mihálynak a tópartra? A régi már magától is megáll.", "The fisherman's new shirt is ready! Would you take it to Mihály by the lake? The old one stands up by itself by now."],
+	"er_haz8_rem": ["Az ing Mihályé, a halászé. A tó keleti partján lakik.", "The shirt is for Mihály, the fisherman. He lives on the east shore of the lake."],
+	"er_haz8_thx": ["Új ing! Ebben már vasárnap is mehetek… halászni. Köszönöm!", "A new shirt! In this I can even go out on Sundays… fishing. Thank you!"],
+	"er_haz8_job": ["Vidd el az inget a halásznak, Mihálynak", "Take the shirt to Mihály, the fisherman"],
+	"er_haz9_ask": ["Csigapörköltet főznék, ahogy a nagyanyám csinálta. Hozzatok hozzá tizenkét éti csigát!", "I'd like to cook snail stew, the way my grandmother made it. Bring me twelve Roman snails for it!"],
+	"er_haz9_rem": ["Tizenkét éti csiga kell a lábasba. Addig pirítom a hagymát.", "Twelve Roman snails for the pot. Meanwhile I'll brown the onions."],
+	"er_haz9_thx": ["Gyönyörűek! Itt a pénz, és adok hozzá egy adag paprikát is a bográcsotokba.", "They're beautiful! Here's the money, and a helping of paprika for your kettle too."],
+	"er_haz9_job": ["Vigyél 12 éti csigát Rozi néninek", "Bring Aunt Rozi 12 Roman snails"],
+	"er_haz10_ask": ["A nagy bika elhullatta az egyik agancsát, valahol a magasles környékén. Nagyon kéne a falamra. Megkeresitek?", "The big stag has shed one of his antlers, somewhere round the high seat. I'd love it for my wall. Will you look for it?"],
+	"er_haz10_rem": ["Az agancs az erdőben lesz, a magasles közelében.", "The antler will be in the wood, near the high seat."],
+	"er_haz10_thx": ["Micsoda szép darab! Már a helye is megvan a falon. Köszönöm!", "What a beauty! I've got the spot on the wall ready. Thank you!"],
+	"er_haz10_job": ["Keresd meg az agancsot a magasles körül", "Find the antler near the high seat"],
+	"er_allomas_ask": ["Baj van! A postazsák ledőlt a vonatról a kőfejtőnél, a sínek végén. Vigyétek a hajtányt, de ketten pumpáljátok!", "Trouble! The mailbag fell off the train by the quarry, at the end of the tracks. Take the handcar, but it needs two to pump!"],
+	"er_allomas_rem": ["A postazsák a kőfejtőnél van, a sínek keleti végén.", "The mailbag is by the quarry, at the east end of the tracks."],
+	"er_allomas_thx": ["Megvan a posta! A menetrend szerint csak harminckét évet késett. Köszönöm!", "The mail is here! According to the timetable it is only thirty-two years late. Thank you!"],
+	"er_allomas_job": ["Hozd el a postazsákot a kőfejtőtől, a sínek végéről", "Fetch the mailbag from the quarry at the end of the tracks"],
+	"er_halaszhaz_ask": ["A varsám ott maradt a szigeten, én meg fázós vagyok. Itt a csónakom a mólónál: áteveztek érte?", "My fish trap was left on the island, and I catch cold easily. My boat is at the landing stage: will you row over for it?"],
+	"er_halaszhaz_rem": ["A varsa a szigeten van. A csónak a mólónál áll, vigyétek csak!", "The trap is on the island. The boat is at the landing stage, just take it!"],
+	"er_halaszhaz_thx": ["Az én jó varsám! Még egy hal is van benne… na jó, csak volt. Köszönöm!", "My good old trap! There's even a fish in it… all right, there was. Thank you!"],
+	"er_halaszhaz_job": ["Evezz át a szigetre a varsáért", "Row over to the island for the fish trap"],
+	"er_malom_ask": ["Megőröltem Rozi néni lisztjét. Elvinnétek neki? A falu alsó végén lakik.", "I've ground Aunt Rozi's flour. Would you take it to her? She lives at the lower end of the village."],
+	"er_malom_rem": ["A liszt Rozi nénié, az alsó faluban. El ne ázzon!", "The flour is for Aunt Rozi, in the lower village. Don't let it get wet!"],
+	"er_malom_thx": ["Jaj, de jó, megjött a lisztem! Holnap rétes lesz. Tessék, ez jár érte.", "Oh good, my flour is here! Tomorrow there'll be strudel. Here, this is for you."],
+	"er_malom_job": ["Vidd el a lisztet Rozi néninek", "Take the flour to Aunt Rozi"],
+	"er_later_1": ["Most nincs semmi, amit rátok bíznék. Nézzetek be a következő éjszakán!", "There's nothing I need just now. Drop in the next night!"],
+	"er_later_2": ["Mindenem megvan, hála nektek. Holnap este gyertek megint!", "I have all I need, thanks to you. Come again tomorrow night!"],
+	"er_ask_0": ["Vendégek jönnek hozzám. Hoznátok nekem %d éti csigát?", "I'm having guests. Would you bring me %d Roman snails?"],
+	"er_ask_1": ["Színes csigákat szeretnék a kertembe. Hoznátok %d ligeti csigát?", "I'd like some colourful snails for my garden. Would you bring me %d grove snails?"],
+	"er_rem": ["Még várom a csigákat. Ha mind megvan a vödörben, hozzátok be!", "I'm still waiting for the snails. Bring them in once they're all in your bucket!"],
+	"er_thx_1": ["Pont ennyi kellett. Köszönöm, ez a tiétek!", "Just what I needed. Thank you, this is yours!"],
+	"er_thx_2": ["Szebbek, mint amiket Dezső árul. Tessék, megérdemlitek!", "Nicer than the ones Dezső sells. Here, you deserve it!"],
+	"er_job_0": ["Vigyél %d éti csigát: %s", "Bring %d Roman snails: %s"],
+	"er_job_1": ["Vigyél %d ligeti csigát: %s", "Bring %d grove snails: %s"],
+	"er_back": ["Vidd vissza: %s", "Take it back: %s"],
+	"er_take": ["Vidd el neki: %s", "Take it to: %s"],
+	"er_tell": ["Megvan mind! Szólj neki: %s", "That's all of them! Tell: %s"],
+	"th_t_fustolo": ["méhészfüstölő", "bee smoker"],
+	"th_t_antenna": ["tévéantenna", "TV aerial"],
+	"th_t_csomag": ["csomag", "parcel"],
+	"th_t_konyv": ["iskolai könyv", "school book"],
+	"th_t_harang": ["kisharang", "little bell"],
+	"th_t_magnes": ["traktormágnes", "tractor magneto"],
+	"th_t_ing": ["új ing", "new shirt"],
+	"th_t_agancs": ["agancs", "antler"],
+	"th_t_posta": ["postazsák", "mailbag"],
+	"th_t_varsa": ["varsa", "fish trap"],
+	"th_t_liszt": ["liszteszsák", "sack of flour"],
+	"use_thing": ["[{interact}] Felkötöd a hátadra: %s", "[{interact}] Tie it on your back: %s"],
+	"use_give": ["[{interact}] Átadod: %s", "[{interact}] Hand over: %s"],
+	"use_give_n": ["[{interact}] Átadod a csigákat", "[{interact}] Hand over the snails"],
+	"er_list": ["Megbízások", "Errands"],
+	"er_new": ["Új megbízás", "New errand"],
+	"er_done": ["Megbízás kész!", "Errand done!"],
+	"er_have": ["A hátadra kötötted", "Tied on your back"],
+	"er_has": ["Nála van: %s", "Carried by %s"],
+	"er_one": ["Egyszerre csak egy dolog fér a hátadra.", "Only one thing at a time fits on your back."],
+	"er_more": ["és még %d", "and %d more"],
+	"er_lettuce": ["saláta", "lettuce"],
+	"er_paprika": ["paprika", "paprika"],
 	"use_boat": ["[{interact}] Beszállás a csónakba", "[{interact}] Get into the boat"],
 	"use_car": ["[{interact}] Fel a hajtányra", "[{interact}] Climb onto the handcar"],
 	"ride_off": ["[{interact}] Kiszállás", "[{interact}] Get out"],
@@ -1742,6 +1830,7 @@ func reset_game() -> void:
 	village = []
 	debt = Village.fresh_debt()
 	kit = []
+	errands = {}
 	paprika = 0
 	story = {"ch": 0, "nights": 0, "goals": 0, "best": 0.0}
 	pages = []
@@ -1754,7 +1843,7 @@ func progress_state() -> Dictionary:
 	return {"money": money, "season": season, "night": night, "total_kg": total_kg, "season_kg": season_kg, "xp": xp, "lv": lv.duplicate(),
 		"maps": maps.duplicate(), "map": map, "garden": garden.duplicate(), "lettuce": lettuce,
 		"collection": collection.duplicate(true), "tanks": tanks, "aquarium": aquarium, "vehicle": vehicle, "village": village.duplicate(), "debt": debt.duplicate(), "kit": kit.duplicate(), "paprika": paprika, "story": story.duplicate(),
-		"pages": pages.duplicate(), "fest": fest.duplicate()}
+		"pages": pages.duplicate(), "fest": fest.duplicate(), "errands": errands.duplicate(true)}
 
 func apply_progress(d: Dictionary) -> void:
 	money = int(_nr(d, "money", money))
@@ -1814,6 +1903,7 @@ func _read_home(d: Dictionary) -> void:
 	var pg = d.get("pages", null)
 	pages = Village.PAGES.filter(func(p): return pg.has(p)) if typeof(pg) == TYPE_ARRAY else []
 	fest = Village.read_fest(d.get("fest", null))
+	errands = _read_errands(d.get("errands", null))
 	var sd = d.get("story", null)
 	if typeof(sd) == TYPE_DICTIONARY:
 		var old_ch := int(story.ch)
@@ -1831,6 +1921,17 @@ func _read_home(d: Dictionary) -> void:
 	paprika = maxi(0, int(_nr(d, "paprika", paprika)))
 	if held != String(debt.seized):
 		gear_changed.emit()
+
+## What the people in the houses have asked for (Errands): house -> under way?, how many so far, how often
+## they were helped, and how many nights had gone by the last time.
+func _read_errands(d: Variant) -> Dictionary:
+	var out := {}
+	if typeof(d) == TYPE_DICTIONARY:
+		for h: String in Errands.FIRST:
+			if typeof(d.get(h)) == TYPE_DICTIONARY:
+				var e: Dictionary = d[h]
+				out[h] = {"on": clampi(int(_nr(e, "on", 0)), 0, 1), "c": maxi(0, int(_nr(e, "c", 0))), "n": maxi(0, int(_nr(e, "n", 0))), "d": int(_nr(e, "d", -1))}
+	return out
 
 func save_game() -> void:
 	if no_save:

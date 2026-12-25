@@ -82,6 +82,8 @@ var _gear := Vector2i(-1, 0)
 var head_slot: Node3D
 var back_slot: Node3D          # on the spine, turned so +Z is the picker's back; origin at the spine bone
 var carry_back := false         # a basket on the back: straps on, the backpack accessory off
+var tied := ""                  # what somebody in the valley is waiting for, tied on our back (errands.gd): which part of videk.glb
+var _tied: Node3D
 var tag: NameTag
 var _lid_bone := -1
 var _lid_rest := Quaternion.IDENTITY
@@ -514,7 +516,7 @@ func set_look(l: Dictionary) -> void:
 		mi.set_instance_shader_parameter("tint", tint)
 		mi.set_instance_shader_parameter("tint2", tint2)
 		mi.set_instance_shader_parameter("pattern", pattern)
-	if carry_back and container:
+	if carry_back and container and container.get_parent() == back_slot:
 		# a thick coat pushes the basket out a little, a vest lets it lie right against the back
 		container.position = Vector3(0, -0.155, BACK_AT.get(top, 0.34))
 	_fit_lamp()
@@ -594,7 +596,7 @@ func equip(ct: int, tt: int) -> void:
 			Gear.bell_on(container)
 			container.scale = Vector3.ONE * 0.95
 			back_slot.add_child(container)
-		set_carry_back(kind == "back")
+		set_carry_back(kind == "back" or tied != "")
 		if container:
 			Gear.no_shadows(container)
 			set_fill(fill_k)
@@ -707,6 +709,74 @@ func pour() -> void:
 		add_child(arms.can)
 		Gear.no_shadows(arms.can)
 	arms.can_t = 0.0
+
+## How a thing hangs there: turned like this, its middle so high above the spine bone, so much flat side out.
+const TIE := {
+	"t_antenna": [Vector3(PI / 2, 0, 0.12), 0.10], "t_varsa": [Vector3(0, 0, 0.0), 0.10], "t_agancs": [Vector3(0, 0, 0.0), 0.12],
+	"t_csomag": [Vector3(PI / 2, 0, 0), 0.08], "t_konyv": [Vector3(PI / 2, 0, PI / 2), 0.09], "t_ing": [Vector3(PI / 2, 0, 0), 0.08],
+}
+
+## Ties something on this picker's back, or takes it off again ("").
+func tie(part: String) -> void:
+	if part == tied:
+		return
+	tied = part
+	if _tied:
+		_tied.queue_free()
+		_tied = null
+	var basket: bool = container != null and container.get_parent() == back_slot
+	if part != "":
+		var m := Gear.part(part, Vector3.ZERO, Gear.VIDEK)
+		var how: Array = TIE.get(part, [Vector3.ZERO, 0.08])
+		var b := Basis.from_euler(how[0])
+		var box := (Transform3D(b, Vector3.ZERO) * m.mesh.get_aabb()) as AABB
+		var mid := box.get_center()
+		var out := float(BACK_AT.get(String(look.get("top", "")), 0.34)) - 0.085 + (0.30 if basket else 0.0)
+		m.transform = Transform3D(b, Vector3(-mid.x, float(how[1]) - mid.y, out + box.size.z * 0.5 - mid.z))
+		_tied = Node3D.new()
+		_tied.add_child(m)
+		_cord(box.size, Vector3(0, float(how[1]), out))
+		back_slot.add_child(_tied)
+		if _first:
+			for g: GeometryInstance3D in _tied.find_children("*", "GeometryInstance3D", true, false):
+				g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+				g.layers = 2
+	set_carry_back(basket or tied != "")
+
+## Two turns of cord round what is tied there, one across and one down, drawn tight against the straps.
+func _cord(size: Vector3, at: Vector3) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var hx := minf(size.x * 0.5, 0.17) + 0.004
+	var hy := minf(size.y * 0.5, 0.17) + 0.004
+	var d := size.z + 0.004
+	for turn: Array in [[Vector3(1, 0, 0), hx], [Vector3(0, 1, 0), hy]]:
+		var side: Vector3 = turn[0]
+		var h: float = turn[1]
+		var across := Vector3(0, 0, 1).cross(side)
+		var path: Array = []
+		for i in 21:
+			var a := PI * i / 20.0
+			# from one edge round the back of it to the other
+			path.append(at + side * cos(a) * h + Vector3(0, 0, d) * pow(sin(a), 0.5))
+		for i in 20:
+			for k in 6:
+				var q: Array = []
+				for e: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)]:
+					var j: int = i + e.x
+					var way: Vector3 = (path[mini(j + 1, 20)] - path[maxi(j - 1, 0)]).normalized()
+					var up := across
+					var outw := way.cross(up).normalized()
+					var t := TAU * (k + e.y) / 6.0
+					var nrm := up * cos(t) + outw * sin(t)
+					q.append([path[j] + nrm * 0.0042, nrm])
+				for v: int in [0, 1, 2, 0, 2, 3]:
+					st.set_normal(q[v][1])
+					st.add_vertex(q[v][0])
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = Gear.mat("canvas")
+	_tied.add_child(mi)
 
 func set_carry_back(on: bool) -> void:
 	carry_back = on

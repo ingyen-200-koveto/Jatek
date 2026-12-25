@@ -44,6 +44,8 @@ var _tut_count: Label
 var _tut_foot: Label
 var _tut_shown := ""
 
+var errands: ErrandList
+
 var _ticks: VBoxContainer
 var _tick_rows: Array = []             # [{row, sp, n, g, pay, t, words, sum}]
 
@@ -367,6 +369,8 @@ func _build_left() -> void:
 	_tut_foot.custom_minimum_size.x = 284
 	tv.add_child(_tut_foot)
 	_tut.visible = false
+	errands = ErrandList.make(ui)
+	col.add_child(errands)
 
 func set_goal(g: Dictionary) -> void:
 	_goal = g
@@ -707,7 +711,7 @@ func _build_middle() -> void:
 	add_child(_aim)
 	_prompt = Flat.Prompt.new(ui)
 	add_child(_prompt)
-	for q in [["van", "scale", UI.GOLD], ["bucket", "bucket", UI.NOTE_COLORS.deer], ["stage", "stage", UI.NOTE_COLORS.stage], ["gold", "gold", UI.NOTE_COLORS.gold], ["cart", "cart", UI.INK]]:
+	for q in [["van", "scale", UI.GOLD], ["bucket", "bucket", UI.NOTE_COLORS.deer], ["stage", "stage", UI.NOTE_COLORS.stage], ["gold", "gold", UI.NOTE_COLORS.gold], ["cart", "cart", UI.INK], ["thing", "gift", UI.GOLD]]:
 		_marks[q[0]] = _far_mark(q[1], q[2])
 	# the golden snail in our hands: what it is, at the side
 	_gold = Flat.pane(14, 22, 14)
@@ -740,43 +744,23 @@ func _build_middle() -> void:
 
 ## A sign for something far away: its picture and how far it is, on a small pane.
 func _far_mark(icon: String, col: Color) -> Control:
-	var m := Flat.pane(999, 11, 4)
-	var sb := Flat.glass(999, 11, 4, Color(Flat.GLASS, 0.5))
-	m.add_theme_stylebox_override("panel", sb)
-	m.visible = false
+	var m := Flat.FarMark.new(ui, icon, col)
 	add_child(m)
-	var row := Flat.row(6)
-	m.add_child(row)
-	row.add_child(HudIcon.make(icon, 22))
-	row.add_child(ui._label("", 16, ui.bold_font, col))
 	return m
 
 ## Where it stands on the screen: over the thing, or at the edge if it is out of sight or behind us.
 func _place_mark(id: String, p: Vector3, text: String) -> void:
-	var m: PanelContainer = _marks[id]
-	if cam == null or not is_instance_valid(cam) or p == Vector3.INF:
-		m.visible = false
+	var m: Flat.FarMark = _marks[id]
+	if not m.put(cam, p, text, size):
 		return
-	m.visible = true
-	var l := m.get_child(0).get_child(1) as Label
-	if l.text != text:
-		l.text = text
-		m.reset_size()
-	var vp := get_viewport().get_visible_rect().size
-	var k := size.x / vp.x if vp.x > 0.0 else 1.0
-	var sp: Vector2
-	if cam.is_position_behind(p):
-		sp = Vector2(vp.x * (0.85 if (p - cam.global_position).dot(cam.global_basis.x) > 0.0 else 0.15), vp.y)
-	else:
-		sp = cam.unproject_position(p)
-	var at := (sp * k - m.size * 0.5).clamp(Vector2(24, 128), size - m.size - Vector2(24, 26 + SLOT + 26))
+	var at := m.spot.clamp(Vector2(24, 128), size - m.size - Vector2(24, 26 + SLOT + 26))
 	m.set_meta("at", at)
 	m.position = at + Vector2(0, float(_mark_off.get(id, 0.0)))
 
 ## Two things in the same direction: their signs stand over one another, never on top of each other.
 func _spread_marks(dt: float) -> void:
 	var taken: Array[Rect2] = []
-	for id: String in ["gold", "stage", "bucket", "cart", "van"]:
+	for id: String in ["thing", "gold", "stage", "bucket", "cart", "van"]:
 		var m: PanelContainer = _marks[id]
 		if not m.visible or not m.has_meta("at"):
 			_mark_off[id] = 0.0
@@ -806,6 +790,10 @@ func _step_marks(p: Player) -> void:
 	var d := me.distance_to(v)
 	_place_mark("van", v if d >= 9.0 else Vector3.INF, "%s  %d m" % [Game.t("van"), int(d)])
 	_place_mark("bucket", p.lost_at + Vector3(0, 0.6, 0) if p.lost_at != Vector3.INF else Vector3.INF, "%s  %d m" % [Game.t("your_bucket"), int(me.distance_to(p.lost_at)) if p.lost_at != Vector3.INF else 0])
+
+## Something somebody has lost, not far from here (INF: nothing).
+func set_thing_mark(at: Vector3, what: String, me: Vector3) -> void:
+	_place_mark("thing", at + Vector3(0, 0.35, 0) if at != Vector3.INF else Vector3.INF, "%s  %d m" % [what, int(me.distance_to(at)) if at != Vector3.INF else 0])
 
 ## Our own handcart, left standing somewhere (INF: it is with us, or there is none).
 func set_cart_mark(at: Vector3, me: Vector3) -> void:

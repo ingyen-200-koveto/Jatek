@@ -46,6 +46,7 @@ var _far_t := 0.0
 var _dropped := {}              # peer -> their bucket, lying where the deer dropped it
 var pairs: Pairs                # what two of us do together
 var rides: Rides                # the boat on the lake, the handcar on the railway
+var errands: Errands            # what the people in the houses ask for
 var _fetch_t := 0.0
 var _deer_zoo: Array = []
 ## host: what each picker did tonight (peer -> {"keep", "combo", "kg", "squash", "slip", ...}) for the night's titles
@@ -231,6 +232,10 @@ func _ready() -> void:
 	rides.process_mode = Node.PROCESS_MODE_PAUSABLE
 	rides.m = self
 	add_child(rides)
+	errands = Errands.new()
+	errands.process_mode = Node.PROCESS_MODE_PAUSABLE
+	errands.m = self
+	add_child(errands)
 	add_child(pairs)
 	player.rig.fall.knock.connect(_knocked.bind(player))
 	menu_cam = Camera3D.new()
@@ -781,6 +786,8 @@ func _begin_night(d: Dictionary) -> void:
 		_on_cart(d.cart)
 	if d.has("rides"):
 		rides.load_state(d.rides)
+	if d.has("errands"):
+		errands.on_msg("errand", 0, ["", "sync", 0, d.errands, "", 0])
 	for h in d.get("doors", []):
 		world.use("door:%s:1" % String(h))
 	_roam = false
@@ -1078,6 +1085,8 @@ func _process(dt: float) -> void:
 		if mode == Mode.LOBBY:
 			rides.step(dt)
 			_lobby_walk(dt)
+			errands.step(dt)
+			ui.set_errands(errands.lines() if _roam else [])
 			if _roam:
 				_keep_apart()
 		if not _roam:
@@ -1184,6 +1193,8 @@ func _process(dt: float) -> void:
 	_deer_step(dt, pos)
 	pairs.step(dt)
 	rides.step(dt)
+	errands.step(dt)
+	ui.set_errands(errands.lines())
 	_cart_step()
 	_send_t += dt
 	if _send_t > 1.0 / 15.0:
@@ -2267,6 +2278,9 @@ func _deer_at_cart() -> void:
 
 ## Someone used a thing in the world. Only the host checks it is there and still unused.
 func _host_use(id: String, from: int) -> void:
+	# (the people in the houses are only made where somebody has come near: not always on this machine)
+	if errands.use(id, from):
+		return
 	var there := false
 	for it in world.interactables:
 		if String(it.id) == id:
@@ -2298,7 +2312,7 @@ func _host_use(id: String, from: int) -> void:
 
 ## What one can also find on a walk between two nights.
 static func _by_day(id: String) -> bool:
-	return id == "hatch" or id.begins_with("page:") or id.begins_with("door:") or id.begins_with("res:")
+	return id == "hatch" or id.begins_with("page:") or id.begins_with("door:") or id.begins_with("res:") or id.begins_with("thing:")
 
 func _used(id: String, from: int) -> void:
 	if id.begins_with("sh:"):
@@ -2438,7 +2452,7 @@ func _on_player(kind: String, data: Variant) -> void:
 # --- messages --------------------------------------------------------------------------------
 
 func _on_msg(kind: String, from: int, data: Variant) -> void:
-	if rides.on_msg(kind, from, data):
+	if rides.on_msg(kind, from, data) or errands.on_msg(kind, from, data):
 		return
 	if pairs.on_msg(kind, from, data):
 		return
@@ -2512,6 +2526,7 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 				if cart:
 					n["cart"] = _cart_state()
 				n["rides"] = rides.snapshot()
+				n["errands"] = errands.has
 				if world is WorldValley:
 					n["doors"] = (world as WorldValley).things.homes.open_doors()
 				n["fest_known"] = fest.known
@@ -2533,6 +2548,7 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 			var left_at := _picker_pos(from)
 			pairs.left(from)
 			rides.left(from)
+			errands.left(from)
 			if remotes.has(from):
 				(remotes[from] as Node).queue_free()
 				remotes.erase(from)
@@ -2776,6 +2792,8 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 					Game.bump("picked")
 				elif String(data[1]) == "squash":
 					Game.bump("squashed")
+			if host and String(data[1]) == "keep" and not d.is_empty():
+				errands.picked(int(d.sp))
 			if String(data[1]) == "hog" and not d.is_empty() and not _hog_ate_seen:
 				if (d.pos as Vector3).distance_to(player.position) < 5.0:
 					_hog_ate_seen = true
@@ -3439,12 +3457,19 @@ func _test_pairs() -> void:
 			player.said.emit("mate_" + what, it)
 		elif what == "down":
 			player.said.emit("second_down", null)
-		elif what == "wall":
-			var w: Transform3D = world.walls[0].x
+		elif what == "bell":
+			_args["_tap"] = 3
+			print("[pairs] t=%.1f bell: prompt \"%s\", within reach \"%s\"" % [t, player.prompt, player.perch_thing])
+			player.said.emit("bak_grab", -1)
+			player.said.emit("use", player.perch_thing)
+		elif what.begins_with("wall"):
+			# wall: the first one, wall/bell: the one with the little bell on it
+			var i := (world as WorldValley).things.places.bell_wall if what.ends_with("bell") else 0
+			var w: Transform3D = world.walls[i].x
 			player.spawn_at(w * Vector3(0.1, 0, 0.8), w.basis.get_euler().y)
 			await get_tree().create_timer(0.35).timeout
 			print("[pairs] t=%.1f wall: prompt \"%s\"" % [t, player.prompt])
-			player.said.emit("use", "bak:0")
+			player.said.emit("use", "bak:%d" % i)
 		elif what == "pick":
 			var got := 0
 			for s: Snail in field.snails.values():
@@ -3468,6 +3493,45 @@ func _test_pairs() -> void:
 		await get_tree().create_timer(2.2).timeout
 		print("[pairs] t=%.1f after %s: my bucket %d (lost %s), second %d of %.2f kg, lock \"%s\", held %s, bak %s, at %s; friends %s" % [t, what, player.bucket.size(), str(player.bucket_lost), player.second, player.second_kg, player.pair_lock, str(pairs.held),
 			str(pairs.bak.keys()), str(player.position.snapped(Vector3.ONE * 0.01)), str(remotes.values().map(func(r): return [r.global_position.snapped(Vector3.ONE * 0.01), r.lost]))])
+
+## Test runs: --errand=SECONDS:res:haz1,... stands before whoever lives there (door open) and talks, thing:haz1
+## goes to what lies about for that house and takes it, give:N puts N Roman snails into our bucket.
+func _test_errands() -> void:
+	if not _args.has("errand") or mode != Mode.PLAY and not (mode == Mode.LOBBY and _roam):
+		return
+	for e in String(_args.errand).split(","):
+		var at := float(e.get_slice(":", 0))
+		var now := t if mode == Mode.PLAY else _real_t
+		if now < at or now > at + 1.0 or _args.has("_e" + e):
+			continue
+		_args["_e" + e] = 1
+		var id := e.substr(e.find(":") + 1)
+		var what := id.get_slice(":", 0)
+		if what == "give":
+			for n in int(id.get_slice(":", 1)):
+				(buckets.get_or_add(Net.me(), []) as Array).append([34.0, 0])
+			player.set_bucket(buckets[Net.me()])
+		elif what == "res":
+			var hs := (world as WorldValley).things.homes
+			hs.set_door(id.get_slice(":", 1), true, false)
+			hs._furnish(id.get_slice(":", 1))
+			var h: Dictionary = hs.homes[id.get_slice(":", 1)]
+			var v: Villager = h.who
+			var p := v.global_transform * Vector3(0.15, 0, -1.15)
+			player.spawn_at(Vector3(p.x, v.global_position.y, p.z), v.global_rotation.y + PI)
+		elif what == "thing" and errands._things.has(id.get_slice(":", 1)):
+			var q: Vector3 = errands._things[id.get_slice(":", 1)][1].pos
+			player.spawn_at(Vector3(q.x + 0.8, world.floor_y(q.x + 0.8, q.z), q.z), PI / 2)
+			player.pitch = atan2(q.y - player.position.y - 1.12, 0.8)
+		await get_tree().create_timer(0.7).timeout
+		print("[res] t=%.1f at %s: prompt \"%s\", target %s" % [now, id, player.prompt, str(player.use_target.get("id", ""))])
+		if what != "give":
+			player.said.emit("use", id)
+		await get_tree().create_timer(0.6).timeout
+		var said := ""
+		if what == "res":
+			said = (world as WorldValley).things.homes.villager(id.get_slice(":", 1)).speech.text
+		print("[res]    -> %s; on backs %s, ours \"%s\", money %d, lettuce %d; errands %s; lines %s" % [said, str(errands.has), player.rig.tied, Game.money, Game.lettuce, str(Game.errands), str(errands.lines())])
 
 ## Test runs: --ride=SECONDS:what,... boat or car gets in, row/X/Y rows (stick to the right, astern), pump pumps
 ## when it can, stop, brake, out; says every two seconds where everything is.
@@ -3540,6 +3604,7 @@ func _test_hooks() -> void:
 	_test_use()
 	_test_pairs()
 	_test_rides()
+	_test_errands()
 	if _args.has("slip") and mode == Mode.PLAY:
 		# test: --slip=N seconds into the night: a few snails in the bucket (the host's), then down in the mud
 		var was := t - get_process_delta_time()

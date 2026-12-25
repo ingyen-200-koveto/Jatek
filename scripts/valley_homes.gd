@@ -367,8 +367,8 @@ func villager(id: String) -> Villager:
 	return homes[id].who if homes.has(id) else null
 
 ## Whoever lives in this house is out just now (Ilonka stands in her shop by day).
-func out(_id: String) -> bool:
-	return false
+func out(id: String) -> bool:
+	return id == "haz4" and w.folk != null and w.folk.boltos != null and w.folk.boltos.visible
 
 func _process(dt: float) -> void:
 	_time += dt

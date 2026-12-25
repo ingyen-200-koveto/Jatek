@@ -135,8 +135,9 @@ func on_msg(kind: String, from: int, data: Variant) -> bool:
 		"bak_snail":
 			if typeof(data) == TYPE_ARRAY and bak.has(int(data[0])):
 				var s: Snail = m.field.get_snail(int(data[1]))
-				if s:
-					bak[int(data[0])].grab = s.global_position
+				var at: Vector3 = s.global_position if s else (m.errands.on_wall() if int(data[1]) < 0 else Vector3.INF)
+				if at != Vector3.INF:
+					bak[int(data[0])].grab = at
 					bak[int(data[0])].gt = 0.0
 		_:
 			return false

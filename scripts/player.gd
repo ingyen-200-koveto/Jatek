@@ -255,6 +255,7 @@ var second := 0                        # whose bucket is in our right hand
 var second_kg := 0.0
 var pair_lock := ""                    # "hold": our hands are a step; "up": we stand on somebody's
 var pair_eye := -1.0                   # how high our eyes are meanwhile
+var perch_thing := ""                  # up on somebody's hands: something else than a snail lies on the wall (its id for E)
 var ride_prompt := ""                  # aboard the boat or the handcar (pair_lock "row", "sit", "pump"): what it says
 
 func _mate_look(from: Vector3, dir: Vector3) -> void:
@@ -560,7 +561,12 @@ func _pair_actions() -> void:
 		if go or Input.is_action_just_pressed("move_forward") or Input.is_action_just_pressed("move_back") or Input.is_action_just_pressed("move_left") or Input.is_action_just_pressed("move_right"):
 			said.emit("bak_off", null)
 		return
-	if go and candidate:
+	if go and perch_thing != "":
+		if not view.busy() and pending_pick == 0 and _wave_cd <= 0.0:
+			_wave_cd = 0.6
+			said.emit("bak_grab", -1)
+			said.emit("use", perch_thing)
+	elif go and candidate:
 		if not view.busy() and pending_pick == 0:
 			pending_pick = candidate.id
 			_pending_t = 1.5
@@ -846,7 +852,7 @@ func _update_look() -> void:
 	elif pair_lock == "hold":
 		prompt = Game.t("prompt_bak_off")
 	elif pair_lock == "up":
-		prompt = Game.t("prompt_pick") if candidate else Game.t("prompt_bak_down")
+		prompt = Game.t("use_thing") % Game.t("th_t_harang") if perch_thing != "" else (Game.t("prompt_pick") if candidate else Game.t("prompt_bak_down"))
 	elif mate_use != "":
 		prompt = Game.t("prompt_mate_" + mate_use)
 		if prompt.contains("%s"):

@@ -9,6 +9,8 @@ const AT_X := 190.0                     # how far right of the middle the card s
 var ui: UI
 var _aim: Flat.Aim
 var _prompt: Flat.Prompt
+var errands: ErrandList
+var _thing: Flat.FarMark
 var _keys: HBoxContainer
 var _purse: Flat.Purse
 var _card: PanelContainer
@@ -36,6 +38,11 @@ func build(u: UI) -> void:
 	add_child(_prompt)
 	_purse = Flat.Purse.new(ui)
 	add_child(_purse)
+	_thing = Flat.FarMark.new(ui, "gift", UI.GOLD)
+	add_child(_thing)
+	errands = ErrandList.make(ui)
+	errands.position = Vector2(28, 26)
+	add_child(errands)
 	_keys = Flat.row(26)
 	_keys.alignment = BoxContainer.ALIGNMENT_CENTER
 	_keys.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
@@ -106,6 +113,11 @@ func _build_card() -> void:
 	_verb = ui._label(Game.t("hk_buy"), 20, ui.bold_font)
 	_verb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_foot.add_child(_verb)
+
+## Something somebody has lost, not far from here (INF: nothing).
+func set_thing_mark(at: Vector3, what: String, me: Vector3) -> void:
+	if _thing.put(get_viewport().get_camera_3d() if visible else null, at, "%s  %d m" % [what, int(me.distance_to(at)) if at != Vector3.INF else 0], size):
+		_thing.position = _thing.spot.clamp(Vector2(24, 60), size - _thing.size - Vector2(24, 90))
 
 func set_prompt(text: String) -> void:
 	_prompt.put(text)

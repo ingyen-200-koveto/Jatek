@@ -31,6 +31,7 @@ var station_s := 0.0                     # how far along it the station is, and 
 var moor := Transform3D()                # where the boat is tied up
 var stage_end := Vector3.ZERO            # the end of the landing stage
 var bell_wall := -1                      # the castle's wall on top of which the little bell stands (see World.walls)
+var tower_at := Transform3D()            # the castle's tower: its middle, the doorway towards +z
 var boat: Node3D                         # and what moves on them: rides.gd moves it
 var oars: Array = []                     # left and right, as whoever rows sees them
 var car: Node3D
@@ -103,7 +104,9 @@ func _castle() -> void:
 			"palota":
 				_palace(xf)
 			"var_fal_c":
-				_climb_wall(xf)
+				var i := _climb_wall(xf)
+				if i % 2 == 1 and bell_wall < 0:
+					bell_wall = i
 			_:
 				_wall_at(q[0], xf)
 				t.solid(xf, Vector3(0, 1.9, 0), Vector3(4.2, 4.2, 0.86))
@@ -127,6 +130,7 @@ func _old_wall(px: float, pz: float, yaw: float) -> void:
 	t.put("var_ko_b", VIDEK, t.spot(p.x, p.z, h * TAU, -0.05), 90.0)
 
 func _tower(xf: Transform3D) -> void:
+	tower_at = xf
 	_wall_at("var_torony", xf)
 	# a ring of walls with the doorway left open
 	var n := 12

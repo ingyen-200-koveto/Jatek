@@ -60,6 +60,39 @@ static func split_key(t: String) -> Array:
 		return [t.substr(1, close - 1), t.substr(close + 1).strip_edges()]
 	return ["", t]
 
+## A sign for something far away: its picture, what it is and how far, on a small pane. put() says whether it
+## shows, and `spot` where on a display of that size: over the thing, or at the edge if it is behind us.
+class FarMark extends PanelContainer:
+	var spot := Vector2.ZERO
+	var _l: Label
+
+	func _init(ui: UI, icon: String, col: Color) -> void:
+		add_theme_stylebox_override("panel", Flat.glass(999, 11, 4, Color(Flat.GLASS, 0.5)))
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		visible = false
+		var r := Flat.row(6)
+		add_child(r)
+		r.add_child(HudIcon.make(icon, 22))
+		_l = ui._label("", 16, ui.bold_font, col)
+		r.add_child(_l)
+
+	func put(cam: Camera3D, p: Vector3, text: String, on: Vector2) -> bool:
+		visible = cam != null and is_instance_valid(cam) and p != Vector3.INF
+		if not visible:
+			return false
+		if _l.text != text:
+			_l.text = text
+			reset_size()
+		var vp := get_viewport().get_visible_rect().size
+		var k := on.x / vp.x if vp.x > 0.0 else 1.0
+		var at: Vector2
+		if cam.is_position_behind(p):
+			at = Vector2(vp.x * (0.85 if (p - cam.global_position).dot(cam.global_basis.x) > 0.0 else 0.15), vp.y)
+		else:
+			at = cam.unproject_position(p)
+		spot = at * k - size * 0.5
+		return true
+
 ## A key on its cap, for a row.
 class KeyCap extends PanelContainer:
 	var lbl: Label
