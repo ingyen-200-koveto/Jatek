@@ -5,6 +5,7 @@ extends Node3D
 ## The tool is on our back meanwhile. Owned by FpView, which runs it every frame.
 
 const AWAY := 0.30                     # the hand comes back empty (s)
+const REACH := 0.64                    # how far out an arm goes: any farther, and we would see where it ends
 const DOWN_T := 0.34                   # it is put down on the ground
 
 var v: FpView
@@ -156,7 +157,7 @@ func _bucket(dt: float, off: Vector3) -> void:
 	var hip := gx * Vector3(0.30, -0.52, -0.24)
 	var far: Vector3 = hip
 	if act in ["reach", "tug", "home", "give"] and _grip.is_valid():
-		far = gx * v._sight(_grip.call(), 0.70)
+		far = gx * v._sight(_grip.call(), REACH)
 	var home := _home(off)
 	var g := home
 	match act:
@@ -170,8 +171,8 @@ func _bucket(dt: float, off: Vector3) -> void:
 			g = far + (home - far) * 0.16 * sin(clampf(_t / Pair.TUG, 0.0, 1.0) * PI * 0.5)
 			if _t >= Pair.TUG:
 				_make_pail()
-				var real := (gx.affine_inverse() * (_grip.call() as Vector3)).length() if _grip.is_valid() else 0.7
-				_s0 = clampf(0.70 / maxf(0.35, real), 0.45, 1.0)
+				var real := (gx.affine_inverse() * (_grip.call() as Vector3)).length() if _grip.is_valid() else REACH
+				_s0 = clampf(REACH / maxf(0.35, real), 0.45, 1.0)
 				_was = Transform3D(Basis(), gx.affine_inverse() * g)
 				_begin("home")
 		"home":
@@ -220,8 +221,16 @@ func _bucket(dt: float, off: Vector3) -> void:
 	if v._bar == "neck":
 		# a sack: round its gathered neck, the thumb on top
 		var down := -_pail.global_basis.y.normalized() if _pail else Vector3.DOWN
-		var es := FpView.ELBOW_SACK * Vector3(-1, 1, 1)
-		h.hold(g, down, v.cam.global_position + yb * (Basis(Vector3.RIGHT, v.player.pitch * 0.45) * es + off * 0.5), v._bar)
+		var es: Vector3 = v.cam.global_position + yb * (Basis(Vector3.RIGHT, v.player.pitch * 0.45) * (FpView.ELBOW_SACK * Vector3(-1, 1, 1)) + off * 0.5)
+		var near := 1.0
+		match act:
+			"reach", "tug":
+				near = 0.0                 # the arm is out straight
+			"home":
+				near = FpView._ease(_t / Pair.HOME)
+			"give":
+				near = 1.0 - FpView._ease(_t / Pair.REACH)
+		h.hold(g, down, (ex + Vector3(0, -0.14, 0)).lerp(es, near), v._bar)
 		return
 	h.hold(g, x if x.dot(yb.x) > 0.0 else -x, ex, v._bar)
 

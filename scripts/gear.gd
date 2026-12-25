@@ -482,6 +482,17 @@ static func held_model(tier: int, fine := false) -> Node3D:
 	n.set_meta("open", 0.0)
 	return n
 
+## A container set down somewhere. Nobody leaves a sack gaping: its neck is tied up with a cord, and it stands on what is in it.
+static func tied_model(tier: int, fine := false) -> Node3D:
+	if String(CONTAINERS[clampi(tier, 0, CONTAINERS.size() - 1)].id) != "zsak":
+		return container_model(tier, fine)
+	var n := held_model(tier, fine)
+	var c := part("zsak_kotes", Vector3.ZERO, ZSAK)
+	n.add_child(c)
+	n.set_meta("cord", c)
+	_sack_shape(n)
+	return n
+
 ## The mouth of a sack held by its neck falls open towards its +x, 0..1; the fist keeps the other side.
 static func open_mouth(n: Node3D, o: float) -> void:
 	if not n.has_meta("open") or float(n.get_meta("open")) == o:
@@ -493,6 +504,10 @@ static func _sack_shape(n: Node3D) -> void:
 	var b := n.get_meta("body") as MeshInstance3D
 	var f := float(n.get_meta("full", 0.0))
 	var o := float(n.get_meta("open"))
+	if n.has_meta("cord"):
+		f = maxf(f, 0.55)
+		b.position.y = -0.079 * f          # the fuller it is, the higher its bottom lies in the net
+		(n.get_meta("cord") as Node3D).position.y = float(n.get_meta("grip")) + b.position.y
 	b.set_blend_shape_value(0, f)
 	b.set_blend_shape_value(1, o * (1.0 - f))
 	b.set_blend_shape_value(2, o * f)
@@ -594,7 +609,7 @@ static func in_cart(tier: int, up := false) -> Node3D:
 	var h := Node3D.new()
 	var id: String = CONTAINERS[clampi(tier, 0, CONTAINERS.size() - 1)].id
 	var how: Array = IN_CART[id]
-	var c := held_model(tier) if up else container_model(tier)
+	var c := held_model(tier) if up else tied_model(tier)
 	var k: float = how[2] if up else how[0]
 	c.scale = Vector3.ONE * k
 	if up:

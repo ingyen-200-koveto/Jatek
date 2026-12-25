@@ -25,7 +25,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
 import numpy as np
 
-from shapes import TAU, Geo, S as srgb, bake_ao, build, export, fbm, smooth, tris, tube
+from shapes import TAU, Geo, S as srgb, bake_ao, build, export, fbm, mul, smooth, spline, tris, tube
 
 NU, NV = 96, 64
 LEN, ROUND = 0.70, 0.94          # from the rim to the seam; all the way round
@@ -416,8 +416,31 @@ def model(name, light):
     return ob
 
 
+def cord():
+    """What ties the neck when no hand holds it: a cord twice round it, a knot and its two ends."""
+    g = Geo().mat("canvas")
+    col = srgb(0.80, 0.72, 0.55)
+    n = 60
+    pts = []
+    for i in range(n + 1):
+        a = TAU * 2.3 * i / n + 0.9
+        r = 0.0318 + 0.0012 * math.sin(3 * a)
+        pts.append([r * math.sin(a), 0.004 - 0.0085 * i / n + 0.0015 * math.sin(2 * a), r * math.cos(a)])
+    tube(g, pts, 0.0036, 6, col)
+    k = np.array([0.0, 0.0, 0.0375])
+    tube(g, [k + [-0.006, 0.002, 0], k, k + [0.006, -0.001, 0]], [0.0058, 0.0075, 0.0056], 8, mul(col, 0.92))
+    for s, l in ((-1, 0.085), (1, 0.112)):
+        end = [k, k + [s * 0.012, -0.012, 0.006], k + [s * 0.020, -0.045, 0.012], k + [s * 0.024, -l, 0.022]]
+        tube(g, spline(end, 14), 0.0032, 6, mul(col, 0.96))
+        e = np.array(end[-1])
+        tube(g, [e + [0, 0.004, 0], e, e + [0, -0.006, 0]], [0.0042, 0.0058, 0.0040], 7, mul(col, 0.88))
+    ob = build("zsak_kotes", g, weighted=False, smooth_angle=80)
+    print("zsak_kotes: %d tris" % tris(ob))
+    return ob
+
+
 def glb(out):
-    export(out, [model("zsak_kez", False), model("zsak_kez_b", True)])
+    export(out, [model("zsak_kez", False), model("zsak_kez_b", True), cord()])
     print("exported", out)
 
 

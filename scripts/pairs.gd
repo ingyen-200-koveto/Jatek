@@ -300,6 +300,9 @@ func _hand_over(q: Dictionary, _dt: float) -> void:
 		_takes.erase(q)
 		return
 	var grip := _grip(of)
+	var sack := r.arms.cont_bar == "neck"
+	if sack:
+		grip.y -= 0.05                     # round the sack's neck, under their fist
 	var me := who == Net.me()
 	# out to it and back, a step nearer if it is too far for these arms
 	var out := Pair.ease_(t / Pair.REACH) * (1.0 - Pair.ease_((t - Pair.REACH - Pair.TUG) / Pair.HOME))
@@ -330,7 +333,7 @@ func _hand_over(q: Dictionary, _dt: float) -> void:
 			Game.play_at("clink", from, self, -6.0, 1.15)
 	else:
 		if t < Pair.REACH + Pair.TUG:
-			r.arms.task[1] = [ArmRig.glove(dir, Vector3.UP, grip - dir * 0.10), "reach" if t < Pair.REACH * 0.7 else "wire", Vector3(0.6, -0.8, 0.5), Pair.ease_(t / Pair.REACH)]
+			r.arms.task[1] = [ArmRig.glove(dir, Vector3.UP, grip - dir * 0.10), "reach" if t < Pair.REACH * 0.7 else ("neck" if sack else "wire"), Vector3(0.6, -0.8, 0.5), Pair.ease_(t / Pair.REACH)]
 			o.arms.tug = (s - grip).normalized() * 0.07 * Pair.ease_((t - Pair.REACH) / Pair.TUG)
 		elif not bool(q.get("got", false)):
 			q["got"] = true
@@ -404,7 +407,7 @@ func _stand_down(id: int, w: Transform3D, at: Vector3) -> void:
 	var r := _rig(id)
 	if r == null or (r.container and not r.container.visible and id != Net.me()):
 		return
-	var b := Gear.container_model(Gear.container_tier())
+	var b := Gear.tied_model(Gear.container_tier())
 	var fill: float = m.player.bucket_kg / m.player.capacity() if id == Net.me() else (m.remotes[id] as RemotePlayer).fill_k
 	Gear.set_fill(b, fill, int(fill * 60.0))
 	Gear.lay_handle(b)

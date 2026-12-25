@@ -295,7 +295,7 @@ func _pail(id: int, what: String, i: int) -> void:
 	var gone: bool = m.player.bucket_lost if id == Net.me() else (not m.remotes.has(id) or (m.remotes[id] as RemotePlayer).lost)
 	if gone:
 		return
-	var b := Gear.container_model(Gear.container_tier())
+	var b := Gear.tied_model(Gear.container_tier())
 	var fill: float = m.player.bucket_kg / m.player.capacity() if id == Net.me() else (m.remotes[id] as RemotePlayer).fill_k
 	Gear.set_fill(b, fill, int(fill * 60.0))
 	Gear.lay_handle(b)

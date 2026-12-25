@@ -2015,7 +2015,7 @@ func _deer_dropped(who: int, p: Vector3, by := 0) -> void:
 	holder.position = p
 	holder.rotation.y = randf() * TAU
 	add_child(holder)
-	var b := Gear.container_model(Gear.container_tier())
+	var b := Gear.tied_model(Gear.container_tier())
 	Gear.set_fill(b, 0.35, 6)
 	Gear.lay_handle(b)
 	Gear.bell_on(b)
