@@ -519,6 +519,11 @@ static func _sack_shape(n: Node3D) -> void:
 	b.set_blend_shape_value(0, f)
 	b.set_blend_shape_value(1, o * (1.0 - f))
 	b.set_blend_shape_value(2, o * f)
+	if n.has_meta("bell"):
+		# it lies on the cloth, which leans out the more the fuller it is
+		var t := n.get_meta("bell") as Node3D
+		t.position = Vector3(0.012, float(n.get_meta("grip")) - 0.052 + b.position.y, 0.040 + f * (0.015 + 0.010 * f))
+		t.basis = Basis(Vector3.RIGHT, -deg_to_rad(18.0 + f * (4.5 + 15.0 * f))) * Basis(Vector3.UP, 0.25)
 
 ## Ilonka's cowbell on a bucket, beside where the hand goes: only on nights it was bought for.
 static func bell_on(n: Node3D) -> void:
@@ -527,9 +532,10 @@ static func bell_on(n: Node3D) -> void:
 		return
 	if n.has_meta("open"):
 		# tied round the sack's neck, under the fist
-		var t := part("kolomp", Vector3(0.012, float(n.get_meta("grip")) - 0.078, 0.036), KIS)
-		t.rotation.y = 0.25
+		var t := part("kolomp", Vector3.ZERO, KIS)
 		n.add_child(t)
+		n.set_meta("bell", t)
+		_sack_shape(n)
 		return
 	var on: Node3D = n.get_meta("handle") if n.has_meta("handle") else n
 	var holder: MeshInstance3D = on if on is MeshInstance3D else n.get_child(0)
