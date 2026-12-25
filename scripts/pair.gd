@@ -96,13 +96,13 @@ static func pose_climber(r: CharRig, w: Transform3D, t: float, d := -1.0, grab :
 		# first one hand on the wall and one on the shoulder of the friend, then both on top of the wall
 		var early := Vector3(-0.21, 0.80, 0.075) if i == 0 else Vector3(HOLD_AT.x - 0.13, 0.56 + 0.20 * up, HOLD_AT.z + 0.02)
 		var e := ArmRig.glove(w.basis * (Vector3(0.05, 0.85, -0.52) if i == 0 else Vector3(0.75, -0.1, -0.5)), w.basis * (Vector3(-0.1, 0.45, 0.9) if i == 0 else Vector3.UP), w * early)
-		var over := ArmRig.glove(w.basis * Vector3(-o * 0.12, -0.08, -1.0), w.basis * Vector3(o * 0.06, 1.0, -0.10), w * Vector3(o * 0.185, TOP + 0.030, 0.045))
+		var over := ArmRig.glove(w.basis * Vector3(-o * 0.12, -0.08, -1.0), w.basis * Vector3(o * 0.06, 1.0, -0.10), w * Vector3(o * 0.235, TOP + 0.030, 0.015))
 		var k := ease_((t - FOOT - 0.18 - 0.10 * i) / 0.34)
 		var x := e.interpolate_with(over, k)
 		var pose := "rest"
 		if i == 1 and grab_k > 0.0 and grab != Vector3.INF:
 			var to := grab + Vector3(0, 0.05, 0)
-			x = x.interpolate_with(ArmRig.glove((to - (w * Vector3(0.185, TOP + 0.16, 0.10))).normalized(), Vector3.UP, to - (to - w * Vector3(0.185, TOP + 0.16, 0.10)).normalized() * 0.10), ease_(grab_k))
+			x = x.interpolate_with(ArmRig.glove((to - (w * Vector3(0.235, TOP + 0.16, 0.10))).normalized(), Vector3.UP, to - (to - w * Vector3(0.235, TOP + 0.16, 0.10)).normalized() * 0.10), ease_(grab_k))
 			pose = "pinch" if grab_k > 0.9 else "reach"
 		a.task[i] = [x, pose, Vector3(o * 0.8, -1.0, 0.4), ease_((t - 0.15) / 0.30) * (1.0 - let)]
 	r.play("idle", 0.25)

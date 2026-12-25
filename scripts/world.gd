@@ -267,6 +267,11 @@ func interactable(from: Vector3, dir: Vector3) -> Dictionary:
 		best_d = d
 	return best
 
+## Here one of us can help the other up to the top of a wall. x: see `walls`; the top has to be Pair.TOP above the ground.
+func add_wall(x: Transform3D) -> void:
+	interactables.append({"id": "bak:%d" % walls.size(), "pos": x * Vector3(0.10, 0.85, 0.06), "prompt": "prompt_bak"})
+	walls.append({"x": x})
+
 ## The buyer comes to where the red pin is on the map. True if his pitch has to be set up again.
 func set_place(_id: String) -> bool:
 	return false

@@ -221,8 +221,8 @@ func _on_back(sk: Skeleton3D, gx: Transform3D) -> void:
 	var k := smoothstep(0.0, 1.0, tool_back)
 	var to_rig := rig.global_transform.orthonormalized().affine_inverse() * gx
 	var bend := gx * sk.get_bone_global_pose(_spine) * sk.get_bone_global_rest(_spine).affine_inverse() * to_rig.affine_inverse()
-	var u := Vector3(-0.42, 0.90, 0.0).normalized()
-	var on := Transform3D(Basis(Vector3.BACK.cross(-u).normalized(), Vector3.BACK, -u), Vector3(0.16, 0.44, 0.275 + 0.03 * (1.0 - k)))
+	var u := Vector3(0.42, 0.90, 0.0).normalized()
+	var on := Transform3D(Basis(Vector3.BACK.cross(-u).normalized(), Vector3.BACK, -u), Vector3(-0.16, 0.44, 0.275 + 0.03 * (1.0 - k)))
 	var t := bend * on
 	tool.global_transform = Transform3D(t.basis.orthonormalized().scaled(tool.scale), t.origin)
 

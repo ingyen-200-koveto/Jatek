@@ -242,7 +242,23 @@ func _at_wall() -> void:
 			h.pose("rest")
 		x.basis = x.basis.orthonormalized().scaled(Vector3.ONE * FpView.HAND_K)
 		var away := Transform3D(x.basis, gx * Vector3(o * 0.30, -0.62, -0.10))
-		h.global_transform = away.interpolate_with(x, k)
+		x = away.interpolate_with(x, k)
+		if i == 1 and v._act != "":
+			x = _picks(h, x, gx)
+			elbow = gx * v._elbow_at(gx.affine_inverse() * x.origin)
+		h.global_transform = x
 		h.aim(elbow)
-		# the right one is busy with a snail
-		h.visible = v.visible and not (i == 1 and (v._act != "" or act != ""))
+		h.visible = v.visible and not (i == 1 and act != "")
+
+var _seen := Vector3.ZERO              # where the snail in the fingers was last
+## The bare right hand leaves the wall for the snail, takes it down to the bucket and comes back.
+func _picks(h: FpHand, rest: Transform3D, gx: Transform3D) -> Transform3D:
+	if v._act == "pick":
+		if v.snail:
+			_seen = gx.affine_inverse() * v.snail.global_position
+		var at := gx * v._arm_to(_seen, 0.10)
+		var u := v._t / FpView.OUT
+		h.pose("reach" if u < 0.75 or v._fall >= 0.0 else "pinch")
+		return rest.interpolate_with(at, FpView._ease(u))
+	h.pose("reach" if v._t < FpView.BACK * 0.5 else "rest")
+	return (gx * v._arm_to(_seen, 0.10)).interpolate_with(rest, FpView._ease(v._t / FpView.BACK))

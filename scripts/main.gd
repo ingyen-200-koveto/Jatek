@@ -3380,6 +3380,68 @@ func _test_use() -> void:
 	print("[use] %s: at %s (%.2f m off), prompt \"%s\"" % [ids[i], str(player.position.snapped(Vector3.ONE * 0.1)), eye.distance_to(p), player.prompt])
 	_args["_tap"] = 3
 
+## Test runs with two: --pairs=12:take,16:give,20:wall ... at these seconds of the night we go to our friend (or to the
+## wall) and do that; --wall=x,z,yaw stands one there. take, give, back, down: buckets; wall: our hands are the step;
+## up, pick, jump: on somebody's; off: enough.
+func _test_pairs() -> void:
+	if not _args.has("pairs") and not _args.has("wall") or mode != Mode.PLAY:
+		return
+	if _args.has("wall") and not _args.has("_wall"):
+		_args["_wall"] = 1
+		var q := String(_args.wall).split(",")
+		var at := Vector3(float(q[0]), 0, float(q[1]))
+		at.y = world.floor_y(at.x, at.z)
+		world.add_wall(Transform3D(Basis(Vector3.UP, float(q[2])), at))
+	if not _args.has("pairs"):
+		return
+	for e in String(_args.pairs).split(","):
+		var at := float(e.get_slice(":", 0))
+		if t < at or t > at + 1.0 or _args.has("_p" + e):
+			continue
+		_args["_p" + e] = 1
+		var what := e.get_slice(":", 1)
+		var it := 0
+		for id: int in remotes:
+			it = id
+		if what in ["take", "give", "back", "up"] and it != 0:
+			var rp := remotes[it] as RemotePlayer
+			var p := rp.global_position + Vector3(0.75, 0, 0.55)
+			player.spawn_at(Vector3(p.x, world.floor_y(p.x, p.z), p.z), atan2(p.x - rp.position.x, p.z - rp.position.z))
+			await get_tree().create_timer(0.35).timeout
+			print("[pairs] t=%.1f %s: looks at %d, %s, prompt \"%s\"" % [t, what, player.mate, player.mate_use, player.prompt])
+			player.said.emit("mate_" + what, it)
+		elif what == "down":
+			player.said.emit("second_down", null)
+		elif what == "wall":
+			var w: Transform3D = world.walls[0].x
+			player.spawn_at(w * Vector3(0.1, 0, 0.8), w.basis.get_euler().y)
+			await get_tree().create_timer(0.35).timeout
+			print("[pairs] t=%.1f wall: prompt \"%s\"" % [t, player.prompt])
+			player.said.emit("use", "bak:0")
+		elif what == "pick":
+			var got := 0
+			for s: Snail in field.snails.values():
+				if s.perch == field.perch_at and s.state == Snail.State.CRAWL:
+					got = s.id
+					var d := s.global_position + Vector3(0, 0.02, 0) - player.camera.global_position
+					player.yaw = atan2(-d.x, -d.z)
+					player.pitch = atan2(d.y, Vector2(d.x, d.z).length())
+			await get_tree().create_timer(0.2).timeout
+			print("[pairs] t=%.1f pick: %d on the wall, aimed at %s, prompt \"%s\", eyes %.2f above the ground" % [t, got, str(player.candidate), player.prompt, player.camera.global_position.y - world.ground_y(player.position.x, player.position.z)])
+			_args["_tap"] = 3
+			if player.candidate:
+				player.pending_pick = player.candidate.id
+				player.view.pick(player.candidate)
+				player.said.emit("bak_grab", player.candidate.id)
+				player.said.emit("pick", player.candidate.id)
+		elif what == "jump":
+			player.said.emit("bak_down", null)
+		elif what == "off":
+			player.said.emit("bak_off", null)
+		await get_tree().create_timer(2.2).timeout
+		print("[pairs] t=%.1f after %s: my bucket %d (lost %s), second %d of %.2f kg, lock \"%s\", held %s, bak %s, at %s; friends %s" % [t, what, player.bucket.size(), str(player.bucket_lost), player.second, player.second_kg, player.pair_lock, str(pairs.held),
+			str(pairs.bak.keys()), str(player.position.snapped(Vector3.ONE * 0.01)), str(remotes.values().map(func(r): return [r.global_position.snapped(Vector3.ONE * 0.01), r.lost]))])
+
 ## Test runs: --tend=bait,water,... does these one after the other, --tend_every seconds apart from
 ## --tend_at on; --aid_dbg says what came of it.
 func _test_tend() -> void:
@@ -3408,6 +3470,7 @@ func _test_hooks() -> void:
 	_test_tend()
 	_test_fest()
 	_test_use()
+	_test_pairs()
 	if _args.has("slip") and mode == Mode.PLAY:
 		# test: --slip=N seconds into the night: a few snails in the bucket (the host's), then down in the mud
 		var was := t - get_process_delta_time()

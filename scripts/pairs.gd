@@ -369,6 +369,7 @@ func _bak(who: int, spot: int, by: int) -> void:
 	var w: Transform3D = m.world.walls[spot].x
 	if not bak.has(who):
 		bak[who] = {"spot": spot, "by": 0, "t": -1.0, "d": -1.0, "from": Vector3.ZERO, "grab": Vector3.INF, "gt": -1.0}
+		_stand_down(who, w, Vector3(0.95, 0, 0.62))
 		if who == Net.me():
 			var p: Player = m.player
 			p.pair_lock = "hold"
@@ -393,10 +394,10 @@ func _bak(who: int, spot: int, by: int) -> void:
 			p.pair_lock = "up"
 			p.view.pair.spot = w
 			p.paper.open(false)
-		_stand_down(by, w)
+		_stand_down(by, w, Vector3(-0.52, 0, 0.62))
 
 ## Their bucket waits on the ground (one on the back stays where it is).
-func _stand_down(id: int, w: Transform3D) -> void:
+func _stand_down(id: int, w: Transform3D, at: Vector3) -> void:
 	if String(Gear.container().kind) == "back":
 		return
 	var r := _rig(id)
@@ -408,7 +409,7 @@ func _stand_down(id: int, w: Transform3D) -> void:
 	Gear.lay_handle(b)
 	b.scale = Vector3.ONE * 0.67
 	add_child(b)
-	var p := w * Vector3(-0.52, 0, 0.62)
+	var p := w * at
 	p.y = m.world.floor_y(p.x, p.z)
 	b.global_position = p
 	b.rotation.y = w.basis.get_euler().y + 0.4
@@ -416,14 +417,20 @@ func _stand_down(id: int, w: Transform3D) -> void:
 	if id != Net.me():
 		(m.remotes[id] as RemotePlayer).set_aside(true)
 
+## And they take it up again.
+func _take_up(id: int) -> void:
+	if _stands.has(id):
+		(_stands[id] as Node).queue_free()
+		_stands.erase(id)
+	if m.remotes.has(id):
+		(m.remotes[id] as RemotePlayer).set_aside(false)
+
 func _end_climb(b: Dictionary) -> void:
 	var id := int(b.by)
 	b.by = 0
 	b.t = -1.0
 	b.d = -1.0
-	if _stands.has(id):
-		(_stands[id] as Node).queue_free()
-		_stands.erase(id)
+	_take_up(id)
 	var r := _rig(id)
 	if r:
 		Pair.clear(r)
@@ -436,13 +443,13 @@ func _end_climb(b: Dictionary) -> void:
 		m.field.perch_at = -1
 	elif m.remotes.has(id):
 		(m.remotes[id] as RemotePlayer).fixed = false
-		(m.remotes[id] as RemotePlayer).set_aside(false)
 
 func _end_bak(who: int) -> void:
 	if not bak.has(who):
 		return
 	if int(bak[who].by) != 0:
 		_end_climb(bak[who])
+	_take_up(who)
 	var r := _rig(who)
 	if r:
 		Pair.clear(r)
