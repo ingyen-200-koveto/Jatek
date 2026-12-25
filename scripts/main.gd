@@ -47,6 +47,7 @@ var _dropped := {}              # peer -> their bucket, lying where the deer dro
 var pairs: Pairs                # what two of us do together
 var rides: Rides                # the boat on the lake, the handcar on the railway
 var errands: Errands            # what the people in the houses ask for
+var _door_t := 0.0
 var _fetch_t := 0.0
 var _deer_zoo: Array = []
 ## host: what each picker did tonight (peer -> {"keep", "combo", "kg", "squash", "slip", ...}) for the night's titles
@@ -1086,6 +1087,7 @@ func _process(dt: float) -> void:
 			rides.step(dt)
 			_lobby_walk(dt)
 			errands.step(dt)
+			_shut_doors(dt)
 			ui.set_errands(errands.lines() if _roam else [])
 			if _roam:
 				_keep_apart()
@@ -1194,6 +1196,7 @@ func _process(dt: float) -> void:
 	pairs.step(dt)
 	rides.step(dt)
 	errands.step(dt)
+	_shut_doors(dt)
 	ui.set_errands(errands.lines())
 	_cart_step()
 	_send_t += dt
@@ -1223,6 +1226,21 @@ func _process(dt: float) -> void:
 	ui.update_hud(k, length - t, player, _hint)
 	ui.set_mic(voice.talking, voice.level)
 
+## House doors everybody has walked away from fall shut: the host sees to it, for all.
+func _shut_doors(dt: float) -> void:
+	_door_t -= dt
+	if _door_t > 0.0 or not Net.is_host() or not world is WorldValley:
+		return
+	_door_t = 2.0
+	var hs := (world as WorldValley).things.homes
+	if hs.open_doors().is_empty():
+		return
+	var people: Array = [player.position]
+	for id in remotes:
+		people.append((remotes[id] as RemotePlayer).position)
+	for house: String in hs.forgotten(people):
+		Net.to_all("used", ["door:%s:0" % house, 0])
+
 ## Where everybody is, for the map in our hands.
 func _scribble() -> void:
 	if not player.paper.wanted:
@@ -1248,6 +1266,7 @@ func _scribble() -> void:
 		if Game.pages_wanted() and world.pages and world.pages.waiting(id) != Vector3.INF:
 			var p := world.pages.waiting(id)
 			out.append([p.x, p.z, 0.0, PaperMap.ASK, Color(0.70, 0.06, 0.05), ""])
+	out.append_array(errands.marks(PaperMap.MARKS - 1 - out.size()))
 	out.append([player.position.x, player.position.z, -player.yaw, PaperMap.ME, Color(0.42, 0.06, 0.62), ""])
 	player.paper.scribble(out)
 
@@ -3519,19 +3538,26 @@ func _test_errands() -> void:
 			var v: Villager = h.who
 			var p := v.global_transform * Vector3(0.15, 0, -1.15)
 			player.spawn_at(Vector3(p.x, v.global_position.y, p.z), v.global_rotation.y + PI)
+		elif what == "door":
+			var h: Dictionary = (world as WorldValley).things.homes.homes[id.get_slice(":", 1)]
+			var o: Vector3 = (h.inv as Transform3D).affine_inverse().basis.z.normalized()
+			var p: Vector3 = h.door + o * 1.1
+			player.spawn_at(Vector3(p.x, world.floor_y(p.x, p.z), p.z), atan2(o.x, o.z))
+		elif what == "far":
+			player.spawn_at(world.spawn, 0.0)
 		elif what == "thing" and errands._things.has(id.get_slice(":", 1)):
 			var q: Vector3 = errands._things[id.get_slice(":", 1)][1].pos
 			player.spawn_at(Vector3(q.x + 0.8, world.floor_y(q.x + 0.8, q.z), q.z), PI / 2)
 			player.pitch = atan2(q.y - player.position.y - 1.12, 0.8)
 		await get_tree().create_timer(0.7).timeout
 		print("[res] t=%.1f at %s: prompt \"%s\", target %s" % [now, id, player.prompt, str(player.use_target.get("id", ""))])
-		if what != "give":
+		if what != "give" and what != "far":
 			player.said.emit("use", id)
 		await get_tree().create_timer(0.6).timeout
 		var said := ""
 		if what == "res":
 			said = (world as WorldValley).things.homes.villager(id.get_slice(":", 1)).speech.text
-		print("[res]    -> %s; on backs %s, ours \"%s\", money %d, lettuce %d; errands %s; lines %s" % [said, str(errands.has), player.rig.tied, Game.money, Game.lettuce, str(Game.errands), str(errands.lines())])
+		print("[res]    -> %s; doors %s; on backs %s, ours \"%s\", money %d, lettuce %d; errands %s; lines %s" % [said, str((world as WorldValley).things.homes.open_doors()), str(errands.has), player.rig.tied, Game.money, Game.lettuce, str(Game.errands), str(errands.lines())])
 
 ## Test runs: --ride=SECONDS:what,... boat or car gets in, row/X/Y rows (stick to the right, astern), pump pumps
 ## when it can, stop, brake, out; says every two seconds where everything is.

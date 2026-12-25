@@ -5,8 +5,8 @@ shader_type spatial;
 uniform vec2 opened = vec2(1.0);
 uniform float cols = 4.0;                      // how many panels it folds into
 uniform vec2 sheet = vec2(0.50, 0.28);         // metres
-uniform vec4 mark[10];                         // where on the drawing (its millimetres), turn, what
-uniform vec4 mark_col[10];
+uniform vec4 mark[16];                         // where on the drawing (its millimetres), turn, what
+uniform vec4 mark_col[16];
 uniform int marks = 0;
 const vec2 MM = vec2(1700.0, 950.0);
 const float ME = 1.0;

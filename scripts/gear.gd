@@ -97,7 +97,7 @@ const STORED := ["pince_krumpli", "pince_zsak1", "pince_zsak2", "pince_polc", "p
 const OUT_THERE := ["feszer_kint", "cegtabla", "ladak", "farakas", "tonk", "talicska",     # parts of these two the rain gets to
 	"haz", "ajto", "csapo", "csipke", "alvaz", "parkany", "teto", "kakas_allo", "kakas", "lepcso", "labtorlo", "felirat", "falilampa",
 	"agyas", "salata_a", "salata_b", "salata_c", "hordo", "hordo_cso", "komposzt", "uveghaz", "uveghaz_ajto", "telek",
-	"terkep_allvany", "kapufelfa", "kapu", "karo", "postalada", "pad_dio", "lampaoszlop", "cserep", "muskatli_a", "muskatli_b", "kocsi_alvaz", "kocsi_teto", "kocsi_csapo", "kreta", "ladak_felv", "zsak", "allvany",
+	"terkep_allvany", "terkep_szarny", "kapufelfa", "kapu", "karo", "postalada", "pad_dio", "lampaoszlop", "cserep", "muskatli_a", "muskatli_b", "kocsi_alvaz", "kocsi_teto", "kocsi_csapo", "kreta", "ladak_felv", "zsak", "allvany",
 	"busz", "busz_alvaz", "busz_kepek", "busz_ajto", "busz_csapo", "busz_csipke", "busz_udvar"]
 static var _meshes := {}                           # file -> {name: Mesh}
 static var _shades := {}                           # file -> {name: Mesh that throws its shadow}
@@ -306,6 +306,13 @@ static func mat(n: String, dry := false) -> Material:
 			m.set_shader_parameter("painted", load("res://assets/textures/terkep.png"))
 			m.set_shader_parameter("sketch", load("res://assets/textures/terkep_vazlat.png"))
 			m.set_shader_parameter("places", load("res://assets/textures/terkep_maszk.png"))
+			out = m
+		"terkep2":
+			# its second sheet, the lower valley: that has been open from the start
+			var m := StandardMaterial3D.new()
+			m.albedo_texture = load("res://assets/textures/terkep2.png")
+			m.roughness = 0.92
+			m.metallic_specular = 0.25
 			out = m
 		"erny":
 			# a lampshade with the light on behind the cloth

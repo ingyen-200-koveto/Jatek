@@ -550,7 +550,7 @@
 "act_map": "Mapa",
 "map_buyer": "comprador",
 "map_bucket": "¡cubo!",
-"hint_map": "[{map}] El mapa del abuelo: muestra dónde estás y dónde espera el comprador.",
+"hint_map": "[{map}] El mapa del abuelo: muestra dónde estás y dónde espera el comprador. Otra vez [{map}]: la otra hoja.",
 "tut_map": "Saca el mapa del abuelo: [{map}]. La flecha morada eres tú y la furgoneta rodeada en rojo es el comprador.",
 "use_mester": "[{interact}] El tío Béla, el maestro",
 "use_vegh": "[{interact}] El señor Végh, el embargador",

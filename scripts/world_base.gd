@@ -227,6 +227,7 @@ func _plants() -> void:
 func _props() -> void:
 	_block(Vector2(0, SHED_Z), 4.0)
 	_block(Vector2(BOARD.x, BOARD.z), 1.2)
+	_block(Vector2(BOARD.x - 1.6, BOARD.z - 0.3), 1.0)
 	_block(Vector2(CARAVAN.x, CARAVAN.z), 3.0)
 	# and the bus's length beyond it, so a trade-up never lands on a nettle
 	_block(Vector2(BUS_AT.x, -7.7), 1.5)
@@ -323,6 +324,8 @@ func _board_stand() -> void:
 	board = MapBoard.new()
 	_on_ground(board, BOARD.x, BOARD.z, BOARD_YAW)
 	MeshLib.static_box(self, Vector3(2.2, 2.4, 0.3), Vector3(BOARD.x, ground_y(BOARD.x, BOARD.z) + 1.2, BOARD.z), BOARD_YAW)
+	var wing := board.transform * MapBoard.WING
+	MeshLib.static_box(self, Vector3(1.40, 2.1, 0.12), wing * Vector3(-0.70, 1.05, 0.0), wing.basis.get_euler().y)
 
 func _bench() -> void:
 	_on_ground(Gear.part("pad_dio", Vector3.ZERO, Gear.YARD), WALNUT.x + 0.6, WALNUT.y + 1.5, 0.35)

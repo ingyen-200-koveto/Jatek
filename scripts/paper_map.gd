@@ -2,6 +2,8 @@ class_name PaperMap
 extends Node3D
 ## Grandad's map in our own two hands (M): it unfolds like an accordion, the headlamp shines on it,
 ## and it is scribbled over with where everybody is (shaders/terkep_kez.gdshader). Hangs on the camera.
+## It has two sheets, the valley round our yard and the one below it: first comes the one we stand on,
+## M once more takes out the other, and then it goes away.
 
 const LAYER := 16                      # lit by a lamp of its own: the headlamp would bleach it this close
 const W := 0.56
@@ -10,8 +12,11 @@ const COLS := 4                        # it folds into this many panels
 const IN_PANEL := 6
 const ROWS := 8
 const MM := Vector2(1700.0, 950.0)     # the drawing
-const HOME_MM := Vector2(890.0, 815.0) # where the yard is on it, and how many metres a millimetre is
-const MM_M := 0.2
+const HOME_MM: Array[Vector2] = [Vector2(890.0, 815.0), Vector2(890.0, -40.0)]  # where the yard is on each sheet,
+const MM_M := 0.2                      # and how many metres a millimetre is
+const PAINTED: Array[String] = ["terkep", "terkep2"]
+const PART: Array[float] = [0.7771739, 1.0]    # how much of the texture is the sheet (scraps of paper are below the first)
+const SPLIT := 17.5                    # the second one begins so far south of the yard
 const AT := Vector3(0.0, -0.095, -0.385)
 const DOWN := Vector3(0.02, -0.52, -0.30)
 const TILT := -0.42
@@ -21,14 +26,19 @@ const ALONG := Vector3(0.0, -0.7071, -0.7071)    # the "sheet" pose), the way th
 const FRONT := Vector3(0.0, -0.7071, 0.7071)     # and the side of it the thumb is on
 const ELBOW := Vector3(0.33, -0.56, 0.02)
 const GRIP_V := 0.74                   # how far down the edges the hands are
-## The names in the ribbons: middle and width, millimetres on the drawing.
-const NAMES := {"szel": [Vector2(334, 806), 245.0], "erdo": [Vector2(416, 420), 245.0], "mocsar": [Vector2(1372, 706), 245.0], "bazis": [Vector2(880, 872), 215.0]}
+## The names in the ribbons: middle and width, millimetres on the drawing, and which sheet.
+const NAMES := {"szel": [Vector2(334, 806), 245.0, 0], "erdo": [Vector2(416, 420), 245.0, 0], "mocsar": [Vector2(1372, 706), 245.0, 0], "bazis": [Vector2(880, 872), 215.0, 0],
+	"to": [Vector2(400, 706), 245.0, 1]}
+const MARKS := 16                      # so many the shader can draw
 enum { ME = 1, FRIEND, VAN, BUCKET, GOAL, ASK }
 
 var player: Player
 var used := false                 # has been taken out at all (nobody needs telling about it then)
 var wanted := false                    # we want to read it
 var k := 0.0                           # 0 put away .. 1 held up
+var sheet := 0                         # the one in our hands,
+var _next := 0                         # the one that is to be there,
+var _both := false                     # and we have looked at the other one too
 var _sheet: MeshInstance3D
 var _mat: ShaderMaterial
 var _back: StandardMaterial3D
@@ -38,8 +48,12 @@ var _names := Node3D.new()
 var _built := -1.0
 var _tags: Array = []
 
-static func on_map(x: float, z: float) -> Vector2:
-	return Vector2(x, z) / MM_M + HOME_MM
+static func on_map(x: float, z: float, on := 0) -> Vector2:
+	return Vector2(x, z) / MM_M + HOME_MM[on]
+
+## The sheet we stand on.
+func here() -> int:
+	return 1 if player.position.z > SPLIT else 0
 
 func setup(p: Player) -> void:
 	player = p
@@ -53,7 +67,6 @@ func _notification(what: int) -> void:
 func _make() -> void:
 	_mat = ShaderMaterial.new()
 	_mat.shader = load("res://shaders/terkep_kez.gdshader")
-	_mat.set_shader_parameter("painted", load("res://assets/textures/terkep.png"))
 	_mat.set_shader_parameter("sketch", load("res://assets/textures/terkep_vazlat.png"))
 	_mat.set_shader_parameter("places", load("res://assets/textures/terkep_maszk.png"))
 	_mat.set_shader_parameter("cols", float(COLS))
@@ -95,18 +108,41 @@ func _make_hands() -> void:
 		_hands.append(h)
 	Gear.no_shadows(self, LAYER)
 
+## The key for it: out comes the sheet we stand on, then the other one, then away with it.
+func key() -> void:
+	if not wanted:
+		open(true)
+	elif _both:
+		open(false)
+	else:
+		_both = true
+		_next = 1 - sheet
+		Game.play("paper_shut", -9.0, 1.1)
+
+func _put(i: int) -> void:
+	sheet = i
+	_mat.set_shader_parameter("painted", load("res://assets/textures/%s.png" % PAINTED[i]))
+	_mat.set_shader_parameter("map_rows", PART[i])
+	# (what has not been opened yet is all on the first sheet)
+	_mat.set_shader_parameter("opened", Vector2.ONE if i == 1 else Vector2(1.0 if Maps.unlocked("erdo") else 0.0, 1.0 if Maps.unlocked("mocsar") else 0.0))
+	_built = -1.0
+	for l: Node3D in _names.get_children():
+		if NAMES.has(String(l.name)):
+			l.visible = int(NAMES[String(l.name)][2]) == i
+
 func open(on: bool) -> void:
 	if on == wanted:
 		return
 	wanted = on
 	used = true
 	if on:
+		_both = false
+		_next = here()
 		if _sheet == null:
 			_make()
 		if _hands.is_empty():
 			_make_hands()
-		var v := Vector2(1.0 if Maps.unlocked("erdo") else 0.0, 1.0 if Maps.unlocked("mocsar") else 0.0)
-		_mat.set_shader_parameter("opened", v)
+		_put(_next)
 		for id: String in NAMES:
 			var l: Label3D = _names.get_node(id)
 			var here := id == "bazis" or Maps.unlocked(id)
@@ -119,7 +155,8 @@ func open(on: bool) -> void:
 		visible = true
 	Game.play("paper_open" if on else "paper_shut", -7.0, randf_range(0.94, 1.06))
 
-## What is scribbled on it: [x, z, turn, what, colour, name] each, in the world.
+## What is scribbled on it: [x, z, turn, what, colour, name] each, in the world. Whoever is on the other sheet
+## stands at the edge of this one; what is to be found there is not on it.
 func scribble(list: Array) -> void:
 	if _mat == null or not visible:
 		return
@@ -127,31 +164,40 @@ func scribble(list: Array) -> void:
 	var col := PackedVector4Array()
 	var tags := 0
 	for m: Array in list:
-		if at.size() >= 10:
+		if at.size() >= MARKS:
 			break
-		var p := on_map(m[0], m[1])
+		var p := on_map(m[0], m[1], sheet)
+		if not Rect2(Vector2(44, 44), MM - Vector2(88, 88)).has_point(p):
+			if int(m[3]) == ASK or int(m[3]) == GOAL:
+				continue
+			p = p.clamp(Vector2(74, 74), MM - Vector2(74, 74))
 		at.append(Vector4(p.x, p.y, m[2], m[3]))
 		var c: Color = m[4]
 		c = c.srgb_to_linear()
 		col.append(Vector4(c.r, c.g, c.b, 1.0))
 		if String(m[5]) != "":
 			if tags >= _tags.size():
-				var l := ValleyThings.words("", 0.2, 27.0 / MM.x * W, Color(0.13, 0.08, 0.05), "Nunito", 4)
+				var l := ValleyThings.words("", 0.2, 29.0 / MM.x * W, Color(0.13, 0.08, 0.05), "Nunito", 22)
+				var bold := FontVariation.new()     # (written over the drawing: thick, with the paper left clear round it)
+				bold.base_font = l.font
+				bold.variation_embolden = 0.9
+				l.font = bold
+				l.outline_modulate = Color(0.86, 0.78, 0.60)
 				l.visibility_range_end = 0.0
 				l.layers = LAYER
 				_names.add_child(l)
 				_tags.append(l)
 			var tag: Label3D = _tags[tags]
 			tag.text = String(m[5]).left(14)
-			tag.set_meta("mm", p + Vector2(0, -62 if int(m[3]) == VAN else -34))
+			tag.set_meta("mm", p + Vector2(0, (-62 if int(m[3]) in [VAN, ASK] else -34) if p.y > 130 else 54))
 			_lay(tag, tag.get_meta("mm"))
 			tag.visible = true
 			tags += 1
 	for i in range(tags, _tags.size()):
 		(_tags[i] as Label3D).visible = false
 	_mat.set_shader_parameter("marks", at.size())
-	at.resize(10)
-	col.resize(10)
+	at.resize(MARKS)
+	col.resize(MARKS)
 	_mat.set_shader_parameter("mark", at)
 	_mat.set_shader_parameter("mark_col", col)
 
@@ -211,7 +257,7 @@ func _build() -> void:
 					var n := du.cross(dv).normalized() * (1.0 if (i < IN_PANEL) != (j * 2 < ROWS) else -1.0)
 					ps.append(p - (n * 0.0006 if back else Vector3.ZERO))
 					ns.append(-n if back else n)
-					uv.append(Vector2(u, v * 0.7771739))
+					uv.append(Vector2(u, v * PART[sheet]))
 			for j in ROWS:
 				for i in IN_PANEL:
 					var q := first + j * (IN_PANEL + 1) + i
@@ -235,7 +281,16 @@ func _build() -> void:
 	_names.visible = _fold < 0.4
 
 func update(dt: float) -> void:
-	k = move_toward(k, 1.0 if wanted else 0.0, dt / (0.62 if wanted else 0.42))
+	# (somebody who walks over the edge of the sheet they are reading turns to the other)
+	if wanted and not _both and _next == sheet and sheet != here() and absf(player.position.z - SPLIT) > 3.0:
+		_next = here()
+	var to := 1.0 if wanted else 0.0
+	if wanted and _next != sheet:
+		to = 0.32                          # folded up first, then the other is unfolded
+		if k <= 0.33:
+			_put(_next)
+			Game.play("paper_open", -9.0, 1.05)
+	k = move_toward(k, to, dt / (0.62 if to > k else 0.42))
 	if k <= 0.0:
 		visible = false
 	if not visible:

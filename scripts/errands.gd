@@ -79,29 +79,62 @@ func load_of(id: int) -> String:
 			return h
 	return ""
 
-## Everything under way, for the list: [words, how far, finished?], the nearest to done first.
+## Everything under way, for the list: [words, how far, finished?].
 func lines() -> Array:
+	return lines_of().map(func(q: Array) -> Array: return q.slice(1))
+
+func _line(h: String) -> Array:
+	var q := task(h)
+	var full := false
+	var more := ""
+	if has.has(h):
+		full = true
+		var who := int(has[h])
+		var to := String(q.get("to", h))
+		more = Game.t("er_take" if q.kind == "carry" else "er_back") % name_of(to) if who == Net.me() else Game.t("er_has") % Net.player_name(who)
+	elif q.kind == "count":
+		full = int(state(h).c) >= int(q.n)
+		more = Game.t("er_tell") % name_of(h) if full else "%d / %d" % [int(state(h).c), int(q.n)]
+	elif q.kind == "order":
+		var got := _mine(q)
+		full = got >= int(q.n)
+		more = "%d / %d" % [mini(got, int(q.n)), int(q.n)]
+	return [words(h), more, full]
+
+## Where to go next with each of them, for grandad's map (PaperMap.scribble): "?" where something is to be found,
+## a star where somebody waits for it. The one on our own back first; `most` at the most.
+func marks(most: int) -> Array:
+	var out: Array = []
+	var seen := {}
+	for l: Array in lines_of():
+		var h: String = l[0]
+		var q := task(h)
+		var to := ""
+		if has.has(h):
+			if int(has[h]) != Net.me():
+				continue
+			to = String(q.get("to", h))
+		elif q.kind == "fetch":
+			if out.size() < most and _homes() != null:
+				var p := _spot(h).origin
+				out.append([p.x, p.z, 0.0, PaperMap.ASK, Color(0.70, 0.30, 0.02), _cap(Game.t("th_" + String(q.thing)))])
+			continue
+		else:
+			to = h
+		if out.size() < most and not seen.has(to) and _homes() != null:
+			seen[to] = 1
+			var at: Array = _homes().w.J.houses[to]
+			out.append([at[0], at[2], 0.0, PaperMap.GOAL, Color(0.10, 0.42, 0.16), name_of(to).get_slice(",", 0)])
+	return out
+
+## [house, words, how far, finished?] of everything under way, the nearest to done first.
+func lines_of() -> Array:
 	var out: Array = []
 	for h: String in FIRST:
-		if not on(h):
-			continue
-		var q := task(h)
-		var full := false
-		var more := ""
-		if has.has(h):
-			full = true
-			var who := int(has[h])
-			var to := String(q.get("to", h))
-			more = Game.t("er_take" if q.kind == "carry" else "er_back") % name_of(to) if who == Net.me() else Game.t("er_has") % Net.player_name(who)
-		elif q.kind == "count":
-			full = int(state(h).c) >= int(q.n)
-			more = Game.t("er_tell") % name_of(h) if full else "%d / %d" % [int(state(h).c), int(q.n)]
-		elif q.kind == "order":
-			var got := _mine(q)
-			full = got >= int(q.n)
-			more = "%d / %d" % [mini(got, int(q.n)), int(q.n)]
-		out.append([words(h), more, full])
-	out.sort_custom(func(a, b): return a[2] and not b[2])
+		if on(h):
+			var q := _line(h)
+			out.append([h] + q)
+	out.sort_custom(func(a, b): return a[3] and not b[3])
 	return out
 
 ## How many of those one has in one's own bucket.

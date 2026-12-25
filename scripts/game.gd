@@ -664,7 +664,7 @@ const TXT := {
 	"hint_crouch": ["[{crouch}] Óvatos lépés: így nem taposol rá semmire.", "[{crouch}] Careful steps: you won't tread on anything."],
 	"hint_full": ["Tele a vödör! Vidd a felvásárló kocsijához.", "Bucket full! Take it to the buyer's van."],
 	"hint_some": ["%s a vödörben. Szedj még, vagy add le a felvásárlónál.", "%s in the bucket. Pick more or hand it in at the van."],
-	"hint_map": ["[{map}] Nagyapa térképe: megmutatja, hol jársz, és merre van a felvásárló.", "[{map}] Grandad's map: it shows where you are and where the buyer is."],
+	"hint_map": ["[{map}] Nagyapa térképe: megmutatja, hol jársz, és merre van a felvásárló. Még egyszer [{map}]: a másik lap.", "[{map}] Grandad's map: it shows where you are and where the buyer is. [{map}] again: the other sheet."],
 	"act_bait": ["Saláta letétele", "Put down lettuce"],
 	"act_water": ["Locsolókanna", "Watering can"],
 	"hint_bait": ["Előmásznak a saláta szagára. És a szarvasnak is jobban tetszik, mint a vödröd!", "They crawl out after the smell of lettuce. And the deer likes it better than your bucket!"],

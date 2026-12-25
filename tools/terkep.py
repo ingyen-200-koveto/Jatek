@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Grandad's map of the snail country, pen and watercolours on one big sheet, for the board in the yard.
+"""Grandad's map of the snail country, pen and watercolours on two big sheets, for the board in the yard.
 
   python3 tools/terkep.py [quality 1..3]
 
@@ -7,6 +7,7 @@ writes assets/textures/terkep.png         the finished map, and under it the scr
        assets/textures/terkep_vazlat.png  the same only in pencil: what the places not yet opened look like
        assets/textures/terkep_maszk.png   red: the beech wood, green: the marsh; brightest in the middle,
                                           so that the paint can spread outwards when a place is opened
+       assets/textures/terkep2.png        the second sheet: the lower valley, south of our yard
        tools/blender/terkep.json          where each scrap is on the sheet
 
 Everything is in millimetres on the 1700 x 950 paper, y downwards."""
@@ -14,6 +15,7 @@ import json
 import math
 import os
 import sys
+import zlib
 
 import numpy as np
 from PIL import Image, ImageDraw
@@ -1004,6 +1006,398 @@ def draw_map(quality):
     return s
 
 
+# ------------------------------------------------------------------ the second sheet: the lower valley
+# The first sheet was drawn first and the land made after it; here the land was there first (tools/volgy.py),
+# and grandad walked round it with his pencil.
+
+LOW = (890.0, -40.0)                                          # our yard's middle on it: 17.4 m south of that it begins
+
+
+def survey():
+    A = os.path.join(ROOT, "assets/maps/")
+    J = json.load(open(A + "volgy.json"))
+    B = zlib.decompress(open(A + "volgy.bin", "rb").read())
+    o, n = J["arrays"]["trunks"]
+    return J, np.frombuffer(B[o:o + n], np.float32).reshape(-1, 3)
+
+
+def low(x, z):
+    return x / 0.2 + LOW[0], z / 0.2 + LOW[1]
+
+
+def lows(P, every=8):
+    P = [p for p in P]
+    Q = P[::every] + ([P[-1]] if (len(P) - 1) % every else [])
+    return np.array([low(p[0], p[-1] if len(p) == 3 else p[1]) for p in Q])
+
+
+def rails(s, Q):
+    """Sleepers first, then the two rails over them, the way one draws a railway."""
+    Q, L = way(Q, 420)
+    a, b = flanks(Q, 4.2)
+    n = int(L / 8.5)
+    for i in range(n):
+        j = int((i + 0.5) / n * 419)
+        d = (b[j] - a[j]) * 0.42
+        s.pen([a[j] - d, b[j] + d], 1.7, (0.9, 0.9), 0.2, 225)
+    s.pen(a, 1.7, (0.8, 0.8), 0.25, curve=False)
+    s.pen(b, 1.7, (0.8, 0.8), 0.25, curve=False)
+
+
+def rowing_boat(s, x, y, k=1.0):
+    P = np.array([(-34, -7), (-20, -2), (0, 0), (20, -2), (36, -9), (30, 5), (18, 10), (-18, 10), (-28, 5)], float) * k + (x, y)
+    hull = np.vstack([spline(P[:5], 24), spline(P[4:], 24), spline(np.vstack([P[-1:], P[:1]]), 4)])
+    s.body(hull, (0.72, 0.50, 0.32))
+    s.shade(np.array([(-26, 3), (0, 6), (28, 2), (18, 10), (-18, 10)], float) * k + (x, y), 90)
+    s.ring(hull, 1.9)
+    s.pen(np.array([(-30, -2), (-16, 3), (0, 4.5), (18, 3), (32, -3)], float) * k + (x, y), 1.1)
+    for a in (-10, 8):
+        s.pen(np.array([(a - 5, -2), (a + 6, -2.2)], float) * k + (x, y), 1.8, (0.9, 0.9), 0.1)
+    for q in (-1, 1):                                          # the oars, dipping
+        s.pen(np.array([(2, -4), (q * 24 + 4, 14)], float) * k + (x, y), 1.8, (0.9, 0.9), 0.2)
+        e = np.array([(q * 23 + 4, 12), (q * 30 + 4, 16), (q * 32 + 4, 21), (q * 26 + 4, 18)], float) * k + (x, y)
+        s.body(e, (0.88, 0.70, 0.46))
+        s.ring(e, 1.3)
+    s.pen(np.array([(-44, 13), (-30, 15), (-12, 14)], float) * k + (x, y), 1.1, (0.2, 0.2), 0.2, 205)
+    s.pen(np.array([(40, 10), (52, 11), (62, 9.5)], float) * k + (x, y), 1.1, (0.2, 0.2), 0.2, 205)
+
+
+def mill_wheel(s, x, y, R):
+    P = np.array([(x + math.cos(a) * R * 0.86, y + math.sin(a) * R) for a in np.linspace(0, TAU, 40)[:-1]])
+    s.body(P, (0.62, 0.46, 0.32))
+    s.ring(P, 2.1)
+    s.ring((P - (x, y)) * 0.80 + (x, y), 1.4)
+    for i in range(12):
+        a = i * TAU / 12 + 0.1
+        d = np.array([math.cos(a) * 0.86, math.sin(a)])
+        s.pen([np.array([x, y]) + d * R * 0.16, np.array([x, y]) + d * R * 1.10], 1.5 if i % 2 else 2.0, (0.9, 0.9), 0.1)
+    e = [(x + math.cos(a) * R * 0.16, y + math.sin(a) * R * 0.17) for a in np.linspace(0, TAU, 14)[:-1]]
+    s.body(e, (0.45, 0.34, 0.24))
+    s.ring(np.array(e), 1.5)
+
+
+def castle(s, x, y, k=1.0):
+    """What is left of the castle: one tower with a tooth missing, and the wall round it in three pieces."""
+    stone = (0.86, 0.82, 0.73)
+
+    def wall(P, courses=5):
+        P = np.array(P, float) * k + (x, y)
+        s.body(P, stone)
+        s.ring(P, 2.1)
+        lo, hi = P[:, 1].min(), P[:, 1].max()
+        l, r = P[:, 0].min(), P[:, 0].max()
+        for i in range(1, courses):
+            yy = lo + (hi - lo) * (0.28 + 0.72 * i / courses)
+            q = l + s.r.uniform(2, 6)
+            while q < r - 6:
+                w = s.r.uniform(6, 13)
+                s.pen([(q, yy), (min(r - 2, q + w), yy + s.r.normal(0, 0.4))], 1.0, (0.4, 0.4), 0.1, 190)
+                if s.r.uniform() < 0.6:
+                    s.pen([(q + w * 0.5, yy), (q + w * 0.5, yy - (hi - lo) * 0.72 / courses)], 0.9, (0.6, 0.6), 0.1, 170)
+                q += w + s.r.uniform(2, 7)
+    # the far side of the ring
+    wall([(-96, 6), (-94, -26), (-82, -28), (-80, -20), (-70, -22), (-66, -31), (-54, -30), (-50, -12), (-44, 4)], 4)
+    wall([(52, 4), (55, -20), (66, -30), (78, -28), (82, -16), (92, -18), (98, 6)], 4)
+    # the tower
+    T = [(-34, 12), (-32, -74), (-37, -78), (-37, -93), (-27, -94), (-26, -84), (-16, -84), (-15, -95), (-4, -95), (-3, -84), (6, -80), (10, -70), (18, -66), (24, -56), (29, -54), (31, 12)]
+    wall(T, 13)
+    P = np.array([(8, 12), (9, -78), (12, -70), (18, -66), (24, -56), (29, -54), (31, 12)], float) * k + (x, y)
+    s.shade(P, 95)
+    s.hatch(np.array([12, 10]) * k + (x, y), np.array([12, -62]) * k + (x, y), 13, 15 * k, -0.35, 1.1, 190)
+    for a, b in ((-14, -50), (-4, -22)):                        # its windows
+        e = spline([(a - 4, b + 9), (a - 4, b - 2), (a, b - 7), (a + 4, b - 2), (a + 4, b + 9)], 14) * k + (x, y)
+        s.body(e, (0.30, 0.27, 0.27))
+        s.ring(e, 1.5)
+    d = spline([(-18, 12), (-18, -4), (-10, -13), (-2, -4), (-2, 12)], 18) * k + (x, y + 1)
+    s.body(d, (0.26, 0.22, 0.21))
+    s.ring(d, 1.8)
+    # and the near side, with its gateway
+    wall([(-108, 34), (-106, 6), (-98, 2), (-92, 9), (-80, 6), (-72, 15), (-62, 14), (-58, 36)], 4)
+    wall([(26, 40), (27, 16), (38, 12), (42, 18), (54, 15), (64, 7), (74, 8), (77, 36)], 4)
+    for a, b in ((-44, 38), (-34, 42), (8, 44), (86, 34), (100, 26)):
+        e = np.array([(a - 6, b + 2), (a - 4, b - 4), (a + 3, b - 5), (a + 7, b), (a + 5, b + 3)], float) * k + (x, y)
+        s.body(e, stone)
+        s.ring(e, 1.4)
+    # a flag of ivy, and the crow that lives there
+    s.pen(np.array([(30, 10), (27, -4), (31, -18), (26, -32)], float) * k + (x, y), 1.6)
+    for i in range(16):
+        a, b = 28 + s.r.normal(0, 3.4), 10 - i * 2.8
+        e = np.array([(a - 3, b), (a, b - 3), (a + 3, b), (a, b + 2.4)], float) * k + (x, y)
+        s.body(e, (0.42, 0.56, 0.28))
+        s.ring(e, 0.9, v=200)
+    c = np.array([(-34, -100), (-30, -104), (-24, -103), (-17, -98), (-24, -97), (-29, -97)], float) * k + (x, y)
+    s.body(c, (0.22, 0.22, 0.26))
+    s.ring(c, 1.2)
+
+
+def station(s, x, y, k=1.0):
+    """The station: a long house with a canopy on posts, its bell, and a clock that stopped."""
+    house(s, x, y, 58 * k, 44 * k, 23 * k, 19 * k, (0.70, 0.36, 0.28), (0.98, 0.90, 0.68))
+    s.pen([(x - 66 * k, y + 22 * k), (x + 40 * k, y + 27 * k)], 1.6, (0.4, 0.4), 0.4)
+    # the signal beside the track
+    a, b = x - 92 * k, y + 27 * k
+    s.pen([(a, b), (a, b - 58 * k)], 2.6, (0.9, 0.9), 0.1)
+    e = np.array([(a, b - 57 * k), (a + 27 * k, b - 66 * k), (a + 28.5 * k, b - 59 * k), (a + 1, b - 50 * k)])
+    s.body(e, (0.86, 0.28, 0.20))
+    s.ring(e, 1.6)
+    e = [(a + math.cos(t) * 3.6 * k, b - 45 * k + math.sin(t) * 3.6 * k) for t in np.linspace(0, TAU, 12)[:-1]]
+    s.body(e, (0.98, 0.80, 0.30))
+    s.ring(np.array(e), 1.3)
+
+
+def handcar(s, x, y, tilt=0.0, k=1.0):
+    """Two snails would not get it going, two pickers do."""
+    c, sn = math.cos(tilt), math.sin(tilt)
+    M = lambda P: np.array([(x + (a * c - b * sn) * k, y + (a * sn + b * c) * k) for a, b in P])
+    deck = M([(-25, -11), (25, -11), (25, -6), (-25, -6)])
+    s.body(deck, (0.74, 0.52, 0.32))
+    s.ring(deck, 1.8)
+    for a in (-15, 15):
+        e = M([(a + math.cos(t) * 6.4, -2 + math.sin(t) * 6.4) for t in np.linspace(0, TAU, 18)[:-1]])
+        s.body(e, (0.50, 0.45, 0.42))
+        s.ring(e, 1.9)
+        e = M([(a + math.cos(t) * 2, -2 + math.sin(t) * 2) for t in np.linspace(0, TAU, 9)[:-1]])
+        s.ring(e, 1.2)
+    s.pen(M([(-5, -11), (0, -30), (5, -11)]), 2.0, (0.9, 0.9), 0.1, curve=False)
+    s.pen(M([(-23, -36), (23, -25)]), 2.8, (0.9, 0.9), 0.1)
+    for a, b in ((-23, -36), (23, -25)):
+        s.pen(M([(a, b - 1), (a, b + 7)]), 2.0, (0.9, 0.9), 0.1)
+
+
+def quarry(s, x, y, k=1.0):
+    """The old quarry: a bite out of the hill, its steps and what fell off them."""
+    top = np.array([(-70, -34), (-52, -52), (-28, -60), (2, -62), (32, -56), (54, -42), (64, -20)], float) * k + (x, y)
+    low_ = np.array([(66, 18), (40, 30), (0, 33), (-44, 26), (-74, 6)], float) * k + (x, y)
+    s.body(np.vstack([spline(top, 40), spline(low_, 30)]), (0.90, 0.84, 0.70))
+    s.pen(top, 2.3, wob=0.9)
+    s.pen(np.array([(-60, -14), (-34, -30), (0, -34), (32, -28), (50, -10)], float) * k + (x, y), 1.6, wob=0.9)
+    s.pen(np.array([(-54, 6), (-26, -7), (4, -10), (34, -4), (46, 8)], float) * k + (x, y), 1.4, wob=0.9)
+    Q, _ = way(top, 34)
+    for i, p in enumerate(Q[1:-1]):
+        s.pen([p, p + np.array([s.r.normal(0, 1), s.r.uniform(12, 21) * k])], 1.1, (0.9, 0.2), 0.3, 205)
+    Q, _ = way(np.array([(-60, -14), (-34, -30), (0, -34), (32, -28), (50, -10)], float) * k + (x, y), 26)
+    for p in Q[1:-1]:
+        s.pen([p, p + np.array([s.r.normal(0, 1), s.r.uniform(9, 16) * k])], 1.0, (0.9, 0.2), 0.3, 195)
+    for a, b, r in ((-24, 15, 7), (-10, 21, 5), (22, 14, 8), (36, 19, 5), (4, 13, 4.5), (-40, 18, 5)):
+        e = np.array([(a - r, b + r * 0.4), (a - r * 0.7, b - r * 0.5), (a + r * 0.2, b - r * 0.8), (a + r, b - r * 0.1), (a + r * 0.8, b + r * 0.5)]) * k + (x, y)
+        s.body(e, (0.84, 0.79, 0.69))
+        s.ring(e, 1.5)
+
+
+def fruit_tree(s, x, y, R, tone, fruit):
+    s.pen([(x, y + 1), (x + 0.4, y - R * 0.9)], 2.4, (1, 0.8), 0.2)
+    P = cloud(x, y - R * 1.35, R, R * 0.86, 9, 0.22, s.r)
+    s.body(P, tone)
+    s.shade([p for p in P if p[0] > x + R * 0.15 or p[1] > y - R * 1.0], 60)
+    s.ring(P, 1.5, press=lee(x, y - R * 1.35, R, R))
+    for i in range(5):
+        a, q = s.r.uniform(0, TAU), s.r.uniform(0.15, 0.62)
+        p = (x + math.cos(a) * R * q, y - R * 1.35 + math.sin(a) * R * 0.8 * q)
+        e = [(p[0] + math.cos(t) * 1.9, p[1] + math.sin(t) * 1.9) for t in np.linspace(0, TAU, 9)[:-1]]
+        s.body(e, fruit)
+        s.ring(np.array(e), 0.9)
+
+
+def draw_lower(quality):
+    J, trunks = survey()
+    s = Sheet(W, H, OUT * quality, 17)
+    s.red = Image.new("L", s.ink.size, 0)
+    s.dr = ImageDraw.Draw(s.red)
+    r = s.r
+    at = lambda name: low(*J["places"][name]) if name in J["places"] else low(J["houses"][name][0], J["houses"][name][2])
+    # ground colours: meadows by the water, the fields, the woods round the edges, the castle's hill
+    s.wash([(48, 48), (W - 48, 48), (W - 48, H - 48), (48, H - 48)], (0.94, 0.925, 0.78))
+    s.wash(spline([(48, 210), (260, 250), (520, 250), (720, 330), (760, 500), (700, 640), (560, 720), (300, 730), (48, 690)], 90), (0.86, 0.90, 0.66))
+    s.wash(spline([(48, 640), (300, 700), (620, 690), (820, 700), (1000, 780), (1020, 902), (48, 902)], 90), (0.78, 0.84, 0.58))
+    s.wash(spline([(1010, 48), (1652, 48), (1652, 260), (1400, 250), (1180, 220), (1010, 180)], 90), (0.95, 0.90, 0.66))
+    s.wash(spline([(1080, 420), (1240, 380), (1480, 380), (1652, 420), (1652, 902), (1300, 902), (1120, 820), (1050, 600)], 90), (0.85, 0.88, 0.64))
+    s.wash(spline([(1180, 760), (1400, 700), (1652, 690), (1652, 902), (1010, 902), (1080, 820)], 90), (0.77, 0.83, 0.58))
+    # ploughland and stubble in the north-east
+    f = [low(*p) for p in J["fields"]["szantas2"]]
+    field(s, f, 9, (0.80, 0.68, 0.50))
+    f = [low(*p) for p in J["fields"]["tarlo"]]
+    field(s, f, 7, (0.95, 0.83, 0.50))
+    for q in ("kazal4", "kazal5"):
+        x, y = at(q)
+        stack(s, x, max(y, 118), 0.95)
+    stack(s, 1500, 132, 0.8)
+    # the castle's hill: the shape of it in hatching, terrace by terrace
+    cx, cy = at("var")
+    for w, h, dy, c in ((268, 128, 128, (0.79, 0.85, 0.59)), (206, 96, 88, (0.83, 0.87, 0.62)), (158, 66, 56, (0.88, 0.89, 0.69))):
+        t = np.linspace(0, TAU, 90)
+        P = np.stack([cx + 6 + np.cos(t) * w * (1 + 0.03 * np.sin(3 * t + w)), cy + dy * 0.55 + np.sin(t) * h * (1 + 0.04 * np.cos(2 * t + w))], 1)
+        s.wash(P, c)
+        for a in np.arange(0.05, TAU, 0.052):                   # strokes down the slope, thick on the shaded side
+            d = np.array([math.cos(a), math.sin(a)])
+            if r.uniform() < 0.16 or d[1] < -0.2 and r.uniform() < 0.5:
+                continue
+            p = np.array([cx + 6, cy + dy * 0.55]) + d * (w, h) * r.uniform(0.985, 1.015)
+            s.pen([p, p + d * (1.0, 0.72) * r.uniform(9, 19)], 1.15 if d[0] < 0 else 1.6, (0.9, 0.15), 0.3, 195)
+    # the lake and its island
+    L = np.array([low(*p) for p in J["lake"]["shore"]])
+    s.body(L, (0.55, 0.74, 0.83))
+    lx, ly = low(*J["lake"]["at"][:2])
+    top = [p for p in L if p[1] < ly]
+    s.shade(np.vstack([top, [(p[0] + (lx - p[0]) * 0.10, p[1] + 22) for p in top[::-1]]]), 80)
+    s.pen(np.vstack([L, L[:1]]), 2.3, (0.9, 0.9), 0.5, curve=False, press=lambda Q: 0.6 + 0.6 * smooth(40, -120, Q[:, 1] - ly))
+    for i in range(110):
+        a, q = r.uniform(0, TAU), math.sqrt(r.uniform(0, 0.80))
+        x, y, w = lx + math.cos(a) * 236 * q, ly + math.sin(a) * 160 * q, r.uniform(10, 26)
+        s.pen([(x - w / 2, y), (x - w / 6, y - 1.5), (x + w / 6, y + 0.8), (x + w / 2, y - 0.6)], 1.1, (0.15, 0.15), 0.1, 200)
+    ix, iy = low(*J["lake"]["isle_at"][:2])
+    P = np.array([(ix + math.cos(a) * 44 * (1 + 0.06 * math.sin(a * 3)), iy + 4 + math.sin(a) * 22) for a in np.linspace(0, TAU, 40)[:-1]])
+    s.body(P, (0.82, 0.86, 0.60))
+    s.ring(P, 2.0)
+    s.pen([(ix - 52, iy + 16), (ix - 20, iy + 32), (ix + 26, iy + 32), (ix + 54, iy + 14)], 1.1, (0.2, 0.2), 0.3, 200)
+    beech(s, ix - 14, iy + 8, 30)
+    bush(s, ix + 22, iy + 12, 13)
+    for x, y in ((ix - 34, iy + 12), (ix + 6, iy + 18), (ix + 36, iy + 8)):
+        tuft(s, x, y)
+    # the mill stream comes down from the south-east, and its old wheel race
+    P = lows([p for p in J["stream"] if low(p[0], p[1])[1] < 930], 7)
+    stream(s, P, 9, 11)
+    # the railway: from the loading place in the west to the quarry
+    rails(s, lows(J["rail"], 14))
+    # roads and footpaths
+    road(s, lows([p for p in J["roads"]["also"] if p[1] > 14], 12), 7)
+    road(s, lows(J["roads"]["varalja"], 9), 6)
+    road(s, lows(J["paths"]["varut"], 9), 4.5)
+    for q in ("to_e", "to_k", "to_d", "banya"):
+        P, n = way(lows(J["paths"][q], 9), 200)
+        a, b = flanks(P, 2.4)
+        s.pen(a, 1.1, (0.5, 0.5), 0.5, 190, curve=False, skip=0.30)
+        s.pen(b, 1.2, (0.5, 0.5), 0.5, 200, curve=False, skip=0.24)
+    # the level crossing
+    x, y = at("sorompo")
+    for q in (-1, 1):
+        a, b = x + q * 17, y + q * 13 + 3
+        s.pen([(a, b), (a, b - 24)], 2.4, (0.9, 0.9), 0.1)
+        for i in range(5):
+            e = np.array([(a - q * (2 + i * 8), b - 20 - i * 3.2), (a - q * (10 + i * 8), b - 23.2 - i * 3.2), (a - q * (10 + i * 8), b - 19.6 - i * 3.2), (a - q * (2 + i * 8), b - 16.4 - i * 3.2)])
+            s.body(e, (0.86, 0.26, 0.18) if i % 2 == 0 else (0.99, 0.97, 0.90))
+            s.ring(e, 1.1)
+    # the trees really stand there: the thick of them drawn
+    taken = [at("var"), at("malom"), at("banya"), at("halaszhaz"), at("allomas"), at("to_part")] + [low(J["houses"][h][0], J["houses"][h][2]) for h in ("haz7", "haz8", "haz9", "haz10")]
+    lines = np.vstack([way(lows(q, 9), 160)[0] for q in (J["rail"], J["roads"]["also"], J["roads"]["varalja"], J["paths"]["varut"], [p[:2] for p in J["stream"] if p[1] < 190])])
+    big = []
+    for x, z, q in sorted(trunks.tolist(), key=lambda q: -q[2]):
+        x, y = low(x, z)
+        if not (70 < x < W - 70 and 96 < y < H - 58):
+            continue
+        if min((math.hypot(x - a, (y - b) * 1.2) for a, b, _ in big), default=99) < 40 or min(math.hypot(x - a, y + 18 - b) for a, b in taken) < 62:
+            continue
+        if np.min(np.hypot(lines[:, 0] - x, (lines[:, 1] - y) * 1.15)) < 25 or math.hypot((x - cx) / 215, (y - cy - 46) / 122) < 1 or math.hypot((x - lx) / 262, (y - ly) / 176) < 1:
+            continue
+        if any(abs(x - a) < 62 and -20 < y - b < 92 for a, b in taken):
+            continue                                           # (nothing in front of a house)
+        if any(a < x < c and b < y < d for a, b, c, d in ((1108, 206, 1380, 372), (60, 772, 640, 950), (1040, 752, 1700, 950), (235, 655, 565, 740), (370, 60, 660, 190), (1210, 330, 1450, 470), (150, 560, 250, 640))):
+            continue                                           # (left free for the orchard, the title, the compass, the names)
+        big.append((x, y, 26 + 0.012 * y + r.normal(0, 2)))
+    # the lower village and what stands round it, drawn from the back to the front with the trees
+    draw = [(y, lambda x=x, y=y, q=q: beech(s, x, y, q)) for x, y, q in big]
+    for h, roof, smoke in (("haz7", (0.80, 0.42, 0.28), False), ("haz8", (0.72, 0.44, 0.30), True), ("haz9", (0.82, 0.46, 0.30), True), ("haz10", (0.66, 0.42, 0.30), False)):
+        x, y = at(h)
+        draw.append((y + 20, lambda x=x, y=y, roof=roof, smoke=smoke: house(s, x, y + 14, 34, 40, 19, 17, roof, smoke=smoke)))
+    x, y = at("allomas")
+    draw.append((y + 10, lambda x=x, y=y: station(s, x - 12, y - 4, 0.9)))
+    x, y = at("halaszhaz")
+    draw.append((y + 20, lambda x=x, y=y: house(s, x + 6, y + 6, 32, 34, 16, 17, (0.80, 0.72, 0.48), (0.90, 0.80, 0.62), smoke=True)))
+    mx, my = at("malom")
+    def mill():
+        house(s, mx + 14, my + 10, 42, 44, 30, 20, (0.70, 0.42, 0.30), (0.92, 0.88, 0.78))
+        mill_wheel(s, mx - 26, my + 4, 25)
+    draw.append((my + 24, mill))
+    draw.append((cy + 40, lambda: castle(s, cx, cy + 34, 1.36)))
+    x, y = at("banya")
+    draw.append((y + 30, lambda x=x, y=y: quarry(s, x - 26, y + 10, 0.84)))
+    # the orchard in its rows
+    gx, gy = at("gyumolcsos")
+    for j in range(3):
+        for i in range(6):
+            x, y = gx + 62 + i * 37 + j * 9, gy - 26 + j * 40
+            draw.append((y, lambda x=x + r.normal(0, 2.5), y=y + r.normal(0, 2), k=(i + j) % 3: fruit_tree(s, x, y, 13.5, GREENS[(k * 2) % 6], ((0.88, 0.26, 0.18), (0.95, 0.72, 0.22), (0.52, 0.26, 0.42))[k])))
+    for _, fn in sorted(draw, key=lambda q: q[0]):
+        fn()
+    # the water's edge: reeds, lilies, the landing stage with the boat, somebody long-legged
+    px, py = at("to_part")
+    way_out = np.array([lx - px, ly - py]) / math.hypot(lx - px, ly - py)
+    boardwalk(s, [np.array([px, py]) - way_out * 12, np.array([px, py]) + way_out * 16, np.array([px, py]) + way_out * 44], 7.5)
+    rowing_boat(s, px - 78, py + 62, 1.0)
+    for i in range(0, len(L), 3):
+        x, y = L[i]
+        if math.hypot(x - px, y - py) < 70 or math.hypot(x - 640, y - 528) < 44 or r.uniform() < 0.30:
+            continue
+        reeds(s, x + (lx - x) * 0.03, y + (3 if y > ly else 8), r.uniform(0.62, 0.92))
+    for x, y, q in ((lx - 150, ly - 52, 1), (lx - 128, ly - 40, 0), (lx + 128, ly + 62, 1), (lx + 154, ly + 50, 0), (lx - 60, ly + 104, 0), (lx - 34, ly + 116, 1)):
+        lily(s, x, y, 1.0, bool(q))
+    heron(s, lx + 176, ly + 18, 0.72)
+    frog(s, lx - 176, ly + 66, 0.80)
+    f = np.array([(-30, 0), (-18, -9), (2, -11), (18, -4), (30, -11), (27, 0), (31, 10), (18, 4), (0, 9), (-18, 8)], float) + (lx + 92, ly - 84)
+    s.body(spline(np.vstack([f, f[:1]]), 60), (0.78, 0.72, 0.48))   # a carp that has got away once more
+    s.ring(spline(np.vstack([f, f[:1]]), 60), 1.6)
+    s.pen([(lx + 68, ly - 87), (lx + 69.5, ly - 87)], 2.6, (1, 1), 0)
+    s.pen([(lx + 75, ly - 92), (lx + 78, ly - 84), (lx + 75, ly - 77)], 1.2)
+    for i in range(7):
+        x = lx + 84 + (i % 4) * 6
+        s.pen([(x, ly - 88 + (i // 4) * 6), (x + 2.6, ly - 85 + (i // 4) * 6), (x, ly - 82 + (i // 4) * 6)], 0.9, (0.6, 0.6), 0.1, 190)
+    # the handcar on its way
+    R_ = lows(J["rail"], 1)
+    j = int(np.argmin(np.abs(R_[:, 0] - 560)))
+    d = R_[j + 6] - R_[j - 6]
+    handcar(s, R_[j][0], R_[j][1] - 3, math.atan2(d[1], d[0]), 0.92)
+    # meadow grass and flowers where nothing else is
+    for i in range(90):
+        x, y = r.uniform(76, W - 76), r.uniform(80, 690)
+        if min(math.hypot(x - a, y - b) for a, b in taken) < 78 or np.min(np.hypot(lines[:, 0] - x, lines[:, 1] - y)) < 20 or math.hypot((x - lx) / 268, (y - ly) / 186) < 1 or math.hypot((x - cx) / 240, (y - cy - 40) / 130) < 1 or min((math.hypot(x - a, y - 20 - b) for a, b, _ in big), default=99) < 42 or (1108 < x < 1400 and 200 < y < 380) or (x > 1090 and y < 200):
+            continue
+        tuft(s, x, y, r.uniform(0.8, 1.1))
+    s.figure("suni.png", 1236, 832, 84, 1.9, 11, 0.9, 0.9)
+    for x, y in ((1190, 834), (1210, 838), (1268, 836), (1290, 832), (1120, 800), (1160, 860), (1330, 850), (1060, 862), (1390, 800)):
+        tuft(s, x, y, r.uniform(0.9, 1.1))
+    for x, y, k in ((1330, 806, 1.0), (1342, 810, 0.7), (1104, 846, 0.85)):
+        s.body([(x - 1.8 * k, y), (x - 1.5 * k, y - 8 * k), (x + 1.5 * k, y - 8 * k), (x + 2 * k, y)], (0.98, 0.95, 0.86))
+        s.ring(np.array([(x - 1.8 * k, y), (x - 1.5 * k, y - 8 * k), (x + 1.5 * k, y - 8 * k), (x + 2 * k, y)]), 1.1)
+        cap = spline([(x - 8 * k, y - 7 * k), (x - 6 * k, y - 12.5 * k), (x, y - 15 * k), (x + 6 * k, y - 12.5 * k), (x + 8 * k, y - 7 * k)], 18)
+        s.body(cap, (0.82, 0.36, 0.22))
+        s.ring(cap, 1.4)
+    # the way there
+    steps(s, lows([p for p in J["roads"]["also"] if 15 < p[1] < 113], 10))
+    steps(s, lows(J["paths"]["to_k"], 9))
+    steps(s, np.vstack([lows(J["roads"]["varalja"], 9), lows(J["paths"]["varut"][:128], 9)]))
+    # the name of it all, the rose, the title
+    ribbon(s, 400, 706, 300)
+    compass(s, 1566, 812, 52)
+    title(s, 344, 838, 470, 92)
+    s.words(344, 827, "MÁSODIK LAP", 46, font=dr.SERIF_B, spacing=2.5, ink=True)
+    s.words(344, 866, "az alsó völgy, a tótól a várig", 22, font=dr.SERIF_I, ink=True)
+    frame(s)
+    s.words(520, 136, "ketten hajtsátok!", 27, -4)
+    s.words(958, 640, "őröl még", 27, 4)
+    s.words(1322, 398, "bakot kell tartani", 27, -3)
+    s.words(330, 404, "ide csak csónakkal", 26, 4)
+    s.words(746, 78, "föl, haza", 27, -4)
+    s.mark = Image.new("L", s.ink.size, 0)
+    keep_ink, s.ink = s.ink, s.mark
+    s.di = ImageDraw.Draw(s.ink)
+
+    def arrow(P, h=8):
+        s.pen(P, 1.7, (0.8, 0.8))
+        a, b = np.array(P[-2], float), np.array(P[-1], float)
+        d = (b - a) / np.linalg.norm(b - a)
+        for q in (-1, 1):
+            c, sn = math.cos(q * 0.55), math.sin(q * 0.55)
+            s.pen([b, b - h * np.array([d[0] * c - d[1] * sn, d[0] * sn + d[1] * c])], 1.7, (0.9, 0.4))
+    arrow([(1330, 414), (1326, 434), (1310, 470)])
+    arrow([(300, 424), (306, 444), (322, 462)])
+    arrow([(530, 150), (544, 160), (552, 170)])
+    arrow([(780, 72), (792, 66), (802, 58)])
+    arrow([(908, 636), (888, 630), (872, 622)])
+    s.note = Image.fromarray(np.maximum(np.asarray(s.note), np.asarray(s.mark)))
+    s.ink = keep_ink
+    s.di = ImageDraw.Draw(s.ink)
+    return s
+
+
 # ------------------------------------------------------------------ from the layers to paper
 
 def small(im, size):
@@ -1174,6 +1568,10 @@ def scrap(name, quality):
 
 def work(job):
     what, quality = job
+    if what == "low":
+        s = draw_lower(quality)
+        a, _ = finish(s, folds=[("v", 0.25), ("v", 0.5), ("v", 0.75), ("h", 0.5)], seed=161)
+        return what, a
     if what == "map":
         s = draw_map(quality)
         a, b = finish(s, folds=[("v", 0.25), ("v", 0.5), ("v", 0.75), ("h", 0.5)], seed=61)
@@ -1181,10 +1579,14 @@ def work(job):
     return scrap(what, quality)
 
 
-def main(quality=3.0):
+def main(quality=3.0, only=""):
     from concurrent.futures import ProcessPoolExecutor
+    if only == "low":                                          # just the second sheet
+        dr.img(work(("low", quality))[1]).save(os.path.join(TEX, "terkep2.png"), optimize=True)
+        return
     with ProcessPoolExecutor(4) as pool:
-        done = {q[0]: q[1:] for q in pool.map(work, [(n, quality) for n in ["map"] + list(SCRAPS)])}
+        done = {q[0]: q[1:] for q in pool.map(work, [(n, quality) for n in ["map", "low"] + list(SCRAPS)])}
+    dr.img(done["low"][0]).save(os.path.join(TEX, "terkep2.png"), optimize=True)
     a, b = done["map"]
     h, w = a.shape[:2]
     full = np.ones((h + STRIP, w, 3)) * np.array([0.86, 0.80, 0.66])
@@ -1212,4 +1614,4 @@ def main(quality=3.0):
 
 
 if __name__ == "__main__":
-    main(float(sys.argv[1]) if len(sys.argv) > 1 else 3.0)
+    main(float(sys.argv[1]) if len(sys.argv) > 1 else 3.0, sys.argv[2] if len(sys.argv) > 2 else "")

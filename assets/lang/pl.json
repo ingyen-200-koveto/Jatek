@@ -550,7 +550,7 @@
 "act_map": "Mapa",
 "map_buyer": "skup",
 "map_bucket": "wiadro!",
-"hint_map": "[{map}] Mapa dziadka: pokazuje, gdzie jesteś i gdzie stoi skupujący.",
+"hint_map": "[{map}] Mapa dziadka: pokazuje, gdzie jesteś i gdzie stoi skupujący. Jeszcze raz [{map}]: drugi arkusz.",
 "tut_map": "Wyjmij mapę dziadka: [{map}]. Fioletowa strzałka to ty, a furgonetka w czerwonym kółku to skupujący.",
 "use_mester": "[{interact}] Wujek Béla, majster",
 "use_vegh": "[{interact}] Pan Végh, komornik",

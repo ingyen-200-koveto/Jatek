@@ -469,7 +469,7 @@ func _actions() -> void:
 		elif cart.puller == null and cart.gap(position) < Cart.USE_R and loft == "":
 			said.emit("cart_take", null)
 	if Input.is_action_just_pressed("map") and (paper.wanted or can_read()) and not view.garden.busy():
-		paper.open(not paper.wanted)
+		paper.key()
 	if not inspecting() and pending_pick == 0 and not paper.wanted and not view.busy():
 		if Input.is_action_just_pressed("bait"):
 			said.emit("tend", "bait")

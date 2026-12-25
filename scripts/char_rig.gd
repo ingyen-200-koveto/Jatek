@@ -710,9 +710,10 @@ func pour() -> void:
 		Gear.no_shadows(arms.can)
 	arms.can_t = 0.0
 
-## How a thing hangs there: turned like this, its middle so high above the spine bone, so much flat side out.
+## How a thing hangs there: turned like this, its middle so high above the spine bone. What is longer than the
+## back is wide goes across it aslant.
 const TIE := {
-	"t_antenna": [Vector3(PI / 2, 0, 0.12), 0.10], "t_varsa": [Vector3(0, 0, 0.0), 0.10], "t_agancs": [Vector3(0, 0, 0.0), 0.12],
+	"t_antenna": [Vector3(PI / 2, 0, 0.35), 0.10], "t_varsa": [Vector3(0, 0, 1.15), 0.12], "t_agancs": [Vector3(0, 0, 0.75), 0.12],
 	"t_csomag": [Vector3(PI / 2, 0, 0), 0.08], "t_konyv": [Vector3(PI / 2, 0, PI / 2), 0.09], "t_ing": [Vector3(PI / 2, 0, 0), 0.08],
 }
 
@@ -729,53 +730,75 @@ func tie(part: String) -> void:
 		var m := Gear.part(part, Vector3.ZERO, Gear.VIDEK)
 		var how: Array = TIE.get(part, [Vector3.ZERO, 0.08])
 		var b := Basis.from_euler(how[0])
-		var box := (Transform3D(b, Vector3.ZERO) * m.mesh.get_aabb()) as AABB
+		var box := Transform3D(b, Vector3.ZERO) * m.mesh.get_aabb()
 		var mid := box.get_center()
-		var out := float(BACK_AT.get(String(look.get("top", "")), 0.34)) - 0.085 + (0.30 if basket else 0.0)
+		var out := float(BACK_AT.get(worn_top(look, gear), 0.34)) - 0.092 + (0.205 if basket else 0.0)
 		m.transform = Transform3D(b, Vector3(-mid.x, float(how[1]) - mid.y, out + box.size.z * 0.5 - mid.z))
 		_tied = Node3D.new()
 		_tied.add_child(m)
-		_cord(box.size, Vector3(0, float(how[1]), out))
+		_cords(m, Vector3(0, float(how[1]), out), box.size)
 		back_slot.add_child(_tied)
 		if _first:
 			for g: GeometryInstance3D in _tied.find_children("*", "GeometryInstance3D", true, false):
 				g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-				g.layers = 2
 	set_carry_back(basket or tied != "")
 
-## Two turns of cord round what is tied there, one across and one down, drawn tight against the straps.
-func _cord(size: Vector3, at: Vector3) -> void:
+## The cords round what is tied there: pulled taut over it from the back on one side to the back on the other,
+## one across and one down, or two down where it is wider than we are.
+func _cords(m: MeshInstance3D, at: Vector3, size: Vector3) -> void:
+	var all := PackedVector3Array()
+	for s in m.mesh.get_surface_count():
+		all.append_array(m.transform * (m.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX] as PackedVector3Array))
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var hx := minf(size.x * 0.5, 0.17) + 0.004
-	var hy := minf(size.y * 0.5, 0.17) + 0.004
-	var d := size.z + 0.004
-	for turn: Array in [[Vector3(1, 0, 0), hx], [Vector3(0, 1, 0), hy]]:
-		var side: Vector3 = turn[0]
-		var h: float = turn[1]
-		var across := Vector3(0, 0, 1).cross(side)
+	var wide := size.x > 0.36
+	var loops: Array = [[1, 0, -0.085], [1, 0, 0.085]] if wide else [[0, 1, 0.0], [1, 0, 0.0]]
+	for q: Array in loops:
+		# in the plane of this loop: how far along (x for the one across, y for the one down), how far out
+		var a: int = q[0]
+		var o: int = q[1]
+		var pts := PackedVector2Array()
+		var reach := 0.05
+		for v in all:
+			if absf(v[o] - at[o] - float(q[2])) < 0.03:
+				pts.append(Vector2(v[a] - at[a], v.z - at.z))
+				reach = maxf(reach, absf(v[a] - at[a]))
+		reach = minf(reach + 0.035, 0.21)
+		var in_ := 0.27 - sqrt(0.27 * 0.27 - reach * reach) if a == 0 else 0.012
+		var kept := PackedVector2Array()
+		for p in pts:
+			if absf(p.x) < reach:
+				kept.append(p)
+		kept.append(Vector2(-reach, -in_))
+		kept.append(Vector2(reach, -in_))
+		var hull := Geometry2D.convex_hull(kept)
 		var path: Array = []
-		for i in 21:
-			var a := PI * i / 20.0
-			# from one edge round the back of it to the other
-			path.append(at + side * cos(a) * h + Vector3(0, 0, d) * pow(sin(a), 0.5))
-		for i in 20:
+		for p in hull:
+			if p.y > -in_ + 0.0005 or absf(absf(p.x) - reach) < 0.0005:
+				var w := at
+				w[a] += p.x
+				w[o] += float(q[2])
+				w.z += p.y + 0.002
+				if path.is_empty() or w.distance_to(path[-1]) > 0.006:
+					path.append(w)
+		# from one end to the other, not across the back
+		path.sort_custom(func(g: Vector3, h: Vector3) -> bool: return atan2(g.z - at.z + in_ + 0.001, g[a] - at[a]) < atan2(h.z - at.z + in_ + 0.001, h[a] - at[a]))
+		var side := Vector3.ZERO
+		side[o] = 1.0
+		for i in path.size() - 1:
+			var e: Vector3 = (path[i + 1] - path[i]).normalized()
+			var up := e.cross(side).normalized()
 			for k in 6:
-				var q: Array = []
-				for e: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)]:
-					var j: int = i + e.x
-					var way: Vector3 = (path[mini(j + 1, 20)] - path[maxi(j - 1, 0)]).normalized()
-					var up := across
-					var outw := way.cross(up).normalized()
-					var t := TAU * (k + e.y) / 6.0
-					var nrm := up * cos(t) + outw * sin(t)
-					q.append([path[j] + nrm * 0.0042, nrm])
+				var n0 := side * cos(TAU * k / 6.0) + up * sin(TAU * k / 6.0)
+				var n1 := side * cos(TAU * (k + 1) / 6.0) + up * sin(TAU * (k + 1) / 6.0)
+				var c: Array = [[path[i], n0], [path[i], n1], [path[i + 1], n1], [path[i + 1], n0]]
 				for v: int in [0, 1, 2, 0, 2, 3]:
-					st.set_normal(q[v][1])
-					st.add_vertex(q[v][0])
+					st.set_normal(c[v][1])
+					st.add_vertex(c[v][0] + (c[v][1] as Vector3) * 0.0042)
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
-	mi.material_override = Gear.mat("canvas")
+	mi.material_override = MeshLib.std(Color(0.52, 0.40, 0.25), 0.95)
+	(mi.material_override as StandardMaterial3D).cull_mode = BaseMaterial3D.CULL_DISABLED
 	_tied.add_child(mi)
 
 func set_carry_back(on: bool) -> void:

@@ -550,7 +550,7 @@
 "act_map": "Carte",
 "map_buyer": "acheteur",
 "map_bucket": "seau !",
-"hint_map": "[{map}] La carte de grand-père : elle montre où tu es et où se trouve l'acheteur.",
+"hint_map": "[{map}] La carte de grand-père : elle montre où tu es et où se trouve l'acheteur. Encore [{map}] : l'autre feuille.",
 "tut_map": "Sors la carte de grand-père : [{map}]. La flèche violette, c'est toi ; la camionnette entourée de rouge, c'est l'acheteur.",
 "use_mester": "[{interact}] Tonton Béla, le bricoleur",
 "use_vegh": "[{interact}] M. Végh, l'huissier",

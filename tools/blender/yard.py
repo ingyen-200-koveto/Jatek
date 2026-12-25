@@ -2,6 +2,7 @@
 
   blender -b --factory-startup --python tools/blender/yard.py -- assets/props/yard.glb [part ...]
 
+  terkep2      terkep_szarny the wing on its left post, terkep_lap2 the second sheet, terkep_szeg2 its tacks, zsinor_to;
   terkep       terkep_allvany the stand under its shingle roof, terkep_lap the map (drawn by tools/terkep.py),
                terkep_cetlik the papers and pins on it, cetli_pince the page that turns up later;
                gombostu_piros and gombostu_kek, zsinor_szel, _erdo, _mocsar, _pince the thread to each place
@@ -513,7 +514,85 @@ def cserepek():
     return out
 
 
-ALL = [terkep, kapu, pad_dio, lampaoszlop, cserepek]
+# --- the wing beside the map: the second sheet, the lower valley (assets/textures/terkep2.png)
+WING_K = 0.68                                                 # smaller than the first
+WING_W, WING_X = 1.30, -0.665                                 # the panel, and where its middle is from the hinge
+
+
+def on_low(x, y, lift=0.0):
+    """The place of a point of the second drawing on the wing, before it is turned towards us."""
+    u, v = x / 1000 / PW, 1 - y / 1000 / PH
+    return np.array([WING_X + (u - 0.5) * PW * WING_K, MID + (v - 0.5) * PH * WING_K, FRONT + relief(u, v) * 0.7 + lift])
+
+
+def terkep2():
+    """A smaller board hinged to the map's left post, with a post of its own and two boards over it for a roof.
+    The hinge is the origin; it reaches to the left."""
+    out, rnd = [], random.Random(77)
+    g = Geo()
+    x1 = WING_X - WING_W / 2 - 0.045                          # its own post
+    beam(g.mat("beam"), (x1, -0.06, 0), (x1, 2.02, 0), 0.090, 0.090, (1, 0, 0), 5.3, OAK, 9, 0.004)
+    for i in range(5):
+        a = i * 1.27 + 0.6
+        blob(g.mat("clay"), (x1 + math.cos(a) * 0.095, 0.010, math.sin(a) * 0.095), (rnd.uniform(0.042, 0.068), rnd.uniform(0.032, 0.050), rnd.uniform(0.042, 0.064)), lambda p, d, k=rnd.uniform(0.75, 1.1): mix(mul(S(0.52, 0.49, 0.43), k * (1 + 0.15 * fbm(p, 14, 3))), MOSS, 0.5 * smooth(0.0, 0.5, fbm(p, 11, 6))), ry(a), 12, 8, 0.24, seed=i + 0.4)
+    # the boards, their frame
+    y0, y1 = 0.925, 1.835
+    a, b = WING_X - WING_W / 2, WING_X + WING_W / 2
+    for i in range(6):
+        w = (y1 - y0) / 6
+        y = y0 + w * i
+        beam(g.mat("beam"), (a, y + w / 2, 0), (b, y + w / 2, 0), w - 0.003, 0.0255, (0, 1, 0), i * 2.7 + 21.3, mul(S(0.56, 0.45, 0.32), rnd.uniform(0.92, 1.06)), 9, 0.0008)
+        for x in (a + 0.03, b - 0.03):
+            screw(g.mat("iron"), (x, y + w * 0.3, -0.0135), (0, 0, -1), 0.0045, iron((x, i, 0), 2))
+    g.mat("beam")
+    for x in (a + 0.20, b - 0.20):
+        beam(g, (x, y0 + 0.02, -0.025), (x, y1 - 0.02, -0.025), 0.070, 0.024, (1, 0, 0), x * 5 + 2, OAK, 4)
+    dark = S(0.33, 0.245, 0.165)
+    for up, p, q in ((1, (a, y1 - 0.022, 0.0235), (b, y1 - 0.022, 0.0235)), (1, (a, y0 + 0.022, 0.0235), (b, y0 + 0.022, 0.0235)), (0, (a + 0.024, y0 + 0.045, 0.0235), (a + 0.024, y1 - 0.045, 0.0235)), (0, (b - 0.024, y0 + 0.045, 0.0235), (b - 0.024, y1 - 0.045, 0.0235))):
+        beam(g, p, q, 0.047, 0.022, (0, 1, 0) if up else (1, 0, 0), p[1] * 3 + p[0], dark, 7, 0.0010)
+    for x in (a + 0.024, b - 0.024):
+        for y in (y0 + 0.022, y1 - 0.022):
+            screw(g.mat("iron"), (x, y, 0.0345), (0, 0, 1), 0.0050, iron((x, y, 0), 3))
+    # the brackets that hold it to its post, the strap hinges on the other side
+    for y in (y0 + 0.17, y1 - 0.17):
+        beam(g.mat("beam"), (x1, y, 0.0), (a + 0.10, y, -0.030), 0.045, 0.034, (0, 1, 0), y * 7, OAK, 2)
+        p = np.array([b - 0.15, y, 0.0365])
+        for k in range(2):
+            screw(g.mat("iron"), (p[0] + 0.03 + k * 0.055, y, 0.0385), (0, 0, 1), 0.0048, iron((k, y, 0), 2))
+        beam(g.mat("iron"), p, (0.012, y, 0.0365), 0.030, 0.0035, (0, 1, 0), y, S(0.17, 0.16, 0.155), 5, 0.0004)
+        turned(g, (0.012, y - 0.024, 0.030), (0.012, y + 0.024, 0.030), [(0, 0.0075), (1, 0.0075)], 12, S(0.16, 0.15, 0.145))
+    # two boards over it, leaning on a rail
+    beam(g.mat("beam"), (x1 - 0.04, 2.010, 0), (-0.03, 2.010, 0), 0.052, 0.060, (0, 0, 1), 2.2, OAK, 6, 0.003)
+    for q in (-1, 1):
+        d = unit((0, -0.52, q * 0.86))
+        for k in range(2):
+            c = np.array([0, 2.060, 0]) + d * (0.075 + k * 0.118) + np.array([0, 0.007 - k * 0.013, 0])
+            beam(g, c + (x1 - 0.075, 0, 0), c + (0.015, 0, 0), 0.135, 0.017, d, 4.7 * q + k * 2.9, mul(SHINGLE, 0.92 + 0.1 * k), 9, 0.003)
+    out.append(build("terkep_szarny", g, 45.0))
+    # the sheet, its tacks, and the thread's own little nail where the road comes down from home
+    m = Geo().mat("terkep2")
+    sticker(m, lambda u, v: tuple(on_low(u * 1700, (1 - v) * 950)), 60, 34, (0.0, 0.0, 1.0, 1.0))
+    out.append(build("terkep_lap2", m, 80.0))
+    n = Geo()
+    for x, y in ((14, 14), (850, 12), (1686, 14), (14, 936), (850, 938), (1686, 936), LOW_PINS["ut"]):
+        p = on_low(x, y)
+        s = len(n.v)
+        lathe(n.mat("steel"), [(0.0, 0.0), (0.0052, 0.0004), (0.0056, 0.0012), (0.0046, 0.0026), (0.0022, 0.0033), (0.0, 0.0035)], 14, S(0.72, 0.56, 0.24), close=False)
+        n.move(FACE_Z, p, s)
+    out.append(build("terkep_szeg2", n, 60.0))
+    q = Geo()
+    thread(q, on_low(*LOW_PINS["ut"], -0.006), on_low(*LOW_PINS["to"]), 0.012, 9.0)
+    out.append(build("zsinor_to", q, 70.0))
+    for name in LOW_PINS:
+        p = on_low(*LOW_PINS[name])
+        print("low pin", name, [round(float(c), 4) for c in p])
+    p = on_low(400, 706)
+    print("low ribbon", [round(float(c), 4) for c in p])
+    return out
+
+
+LOW_PINS = {"ut": (812, 50), "to": (800, 246)}
+ALL = [terkep, terkep2, kapu, pad_dio, lampaoszlop, cserepek]
 
 
 def main():
@@ -522,11 +601,11 @@ def main():
     for fn in ALL:
         if not ONLY or fn.__name__ in ONLY:
             done += fn()
-    plain = ("terkep_lap", "terkep_uveg", "terkep_cetlik", "cetli_pince", "gombostu_piros", "gombostu_kek")
+    plain = ("terkep_lap", "terkep_uveg", "terkep_cetlik", "cetli_pince", "gombostu_piros", "gombostu_kek", "terkep_lap2", "terkep_szeg2")
     for o in done:
         if o.name in plain or o.name.startswith("zsinor") or o.name.endswith(("_izzo", "_parazs")):
             continue
-        bake_ao([o], 0.85, 20, {"terkep_allvany": 0.30}.get(o.name, 0.2), 0.14)
+        bake_ao([o], 0.85, 20, {"terkep_allvany": 0.30, "terkep_szarny": 0.30}.get(o.name, 0.2), 0.14)
     for o in done:
         print("part %-18s %6d tris  %s" % (o.name, tris(o), [m.name for m in o.data.materials]))
     export(OUT, done)
