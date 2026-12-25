@@ -44,7 +44,7 @@ var way := 1
 var phase := 0.0                       # half a turn of its crank for every push
 var phase_to := 0.0
 var _car_net: Array = []
-var _brake := false
+var _brake := 0                        # who is braking the handcar
 var _held := 0.0
 
 var _send := [0.0, 0.0]
@@ -204,8 +204,11 @@ func on_msg(kind: String, from: int, data: Variant) -> bool:
 		"brake":
 			var q := on(from)
 			if host and not q.is_empty() and q[0] == "car" and int(q[1]) < 2:
-				_brake = bool(data)
-				if _brake and fast < 0.15:
+				if not bool(data):
+					_brake = 0 if _brake == from else _brake
+					return true
+				_brake = from
+				if fast < 0.15:
 					way = -way
 					fast = 0.0
 					_tell_car()
@@ -257,6 +260,8 @@ func _leave(what: String, i: int, to: Vector3) -> void:
 	who[what][i] = 0
 	if id == 0:
 		return
+	if _brake == id:
+		_brake = 0
 	if _pails.has(id):
 		(_pails[id] as Node).queue_free()
 		_pails.erase(id)
@@ -616,9 +621,9 @@ func _pushed(from: int) -> void:
 	if q.is_empty() or q[0] != "car" or int(q[1]) > 1 or not _up(q[1]):
 		return
 	phase_to += PI
-	_brake = false
 	var two := int(who.car[0]) != 0 and int(who.car[1]) != 0
-	fast += (0.98 if two else 0.35) * clampf(1.0 - fast / FAST, 0.0, 1.0)
+	if _brake == 0:
+		fast += (0.98 if two else 0.35) * clampf(1.0 - fast / FAST, 0.0, 1.0)
 	_creak()
 	_tell_car()
 
@@ -648,7 +653,7 @@ func _car(dt: float) -> void:
 	_wait -= dt
 	phase = move_toward(phase, phase_to, dt * PI / PUSH_T)
 	if Net.is_host():
-		if _brake:
+		if _brake != 0:
 			fast = move_toward(fast, 0.0, dt * 3.2)
 		fast = move_toward(fast, 0.0, dt * (0.17 + 0.035 * fast))
 		if fast > 0.05:

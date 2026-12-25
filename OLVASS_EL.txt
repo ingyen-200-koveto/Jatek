@@ -1,19 +1,35 @@
-CSIGASZEDŐ – teszt verzió 0.11.2
+CSIGASZEDŐ – teszt verzió 0.12.0
 ================================
 
 Indítás: Csigaszedo.exe (Windows 10/11, 64 bit). Nem kell telepíteni.
 Ha a Windows SmartScreen szól: "További információ" -> "Futtatás mindenképp".
 (Aláíratlan teszt exe, ezért szól. Steamről indítva ilyen nem lesz.)
 
-ÚJ A 0.11.2-BEN
+ÚJ A 0.12.0-BAN
 ---------------
- * Emberi esés: ha a sárban kiszalad alólad a csizma, a karakter hadonászva
-   fenékre huppan, elterül, aztán feltápászkodik. Kívülről és a saját
-   szemeddel is látod, közben fröccsen a sár, és repülnek a csigák.
- * Négy új hang az eséshez.
+ * Kétszer akkora völgy: a falutól délre ott az Alsóvölgy. Összesen 13 ház
+   áll a völgyben, és mindegyikbe be lehet menni (E az ajtónál).
+ * Minden házban lakik valaki, aki feladatot és jutalmat ad (lásd lentebb).
+ * Új helyek: tó csónakkal, vízimalom, kastélyrom és a régi vasút a
+   hajtánnyal, amit ketten kell pumpálni.
+ * Képességek: mindenki mást fejleszt magán: erős, gyors, halk vagy éles
+   szemű. Szedésből jönnek a pontok, a csapat-képernyő "Képesség" fülén
+   költöd el őket.
+ * Baktartás: a magas falak tetején ritka csigák ülnek. Az egyikőtök a falnál
+   bakot tart (E), a másik fellép a kezére, és eléri a fal tetejét.
+ * A másik vödrét is el lehet venni (E a társadnál), aztán visszaadni,
+   letenni vagy elvinni.
+ * Viharban világító csiga, ködben szellemcsiga jön elő. Ezek sokkal többet
+   érnek.
+ * A játékos keze és karja vastagabb.
+ * Nagyapa térképének lett egy második lapja: M-re az jön elő, amelyiken
+   jársz, még egy M a másik lap, a harmadik elteszi.
+ * Javítva: a szakáll alól nem üt át a gallér.
 
 MI VÁLTOZOTT A 0.10.0 ÓTA
 -------------------------
+ * Emberi esés: ha a sárban kiszalad alólad a csizma, a karakter hadonászva
+   fenékre huppan, elterül, aztán feltápászkodik.
  * Egy E elég: a csiga egyből a vödörbe megy, és jobb oldalt egy kis sor írja
    ki, mi volt az, és mennyit ér. A kép közepén nincs többé számláló.
  * Új kijelző éjszakára: fent az este útja hajnalig, balra a feladat, jobbra a
@@ -98,7 +114,8 @@ IRÁNYÍTÁS
  E / bal klikk / A ......... csiga felvétele, gomba, ajtó, létra, lapok, a
                              vödör leadása és a tartalék vödör a felvásárlónál
  F / Y ..................... fejlámpa
- M ......................... nagyapa térképe a kezedben (újra M: elteszed)
+ M ......................... nagyapa térképe a kezedben (újra M: a másik lap,
+                             harmadszorra elteszed)
  Q ......................... saláta letétele csalinak
  R ......................... locsolás: a csiga azt hiszi, esik
  Ctrl / C / bal kar nyomás . óvatos lépés (így nem lépsz rá csigára)
@@ -163,6 +180,8 @@ csapat pénzéből lehet megnyitni, egyet pedig meg kell találni.
  * Öreg bükkös: hatalmas bükkök, patak hídon át, mohás rönkök és egy romos
    erdészház. Sötétebb, de több a csiga.
  * Nádas-mocsár: pallóút a nád között egy madárlesig, köd, békakoncert.
+ * Alsóvölgy, a felvásárló a tó felé vezető úton áll: tó, vízimalom,
+   kastélyrom, régi vasút és kőfejtő.
  * Titkos pince: az erdészház romjai között keressétek a csapóajtót!
    Boltíves folyosók, régi boroshordók, forrás, vájt alagút, és a végén egy
    igazi cseppkőbarlang. Nincs eső, csak a fejlámpád.
@@ -273,6 +292,29 @@ BEÁLLÍTÁSOK
    lefagyott), a következő indításkor egy fokkal alacsonyabb grafikával indul,
    és ezt kiírja. A Beállításokban visszaállíthatod.
 
+MEGBÍZÁSOK A HÁZAKBAN
+---------------------
+Kopogni nem kell: nyisd ki az ajtót (E), menj be, és beszélj azzal, aki ott
+lakik (E). Mindenki kér valamit, és fizet érte, van, aki salátát is ad.
+ * Van, aki elhagyott valamit: hozd el neki. E-vel a hátadra kötöd, egyszerre
+   egy dolog fér oda. Ha a közelében jársz, egy jel mutatja, hol van.
+ * Van, aki elküld valamit valakinek a völgy másik végébe.
+ * Van, aki csigát kér: a szedés magától beleszámít.
+ * A kisharang a vár falának tetején van, ahhoz bakot kell tartani. A
+   postazsák a sínek végén, a kőfejtőnél: oda a hajtány visz el. A varsa a
+   tó szigetén, oda csónakkal lehet átevezni.
+A megbízások bal oldalt látszanak, és a térképre is felkerülnek. Ha kész egy,
+másnap éjjel új kérése lesz az illetőnek.
+
+CSÓNAK ÉS HAJTÁNY
+-----------------
+ * Csónak: a stégnél E-vel ülsz be. W evez, A és D kanyarodik, E kiszáll a
+   part közelében. Négyen is elfértek benne. Ha valaki a szigeten reked, a
+   csónak egy idő után odasodródik hozzá.
+ * Hajtány: az állomásnál áll. Ketten kelltek hozzá: amikor a te oldaladon
+   van fent a kar, W-vel nyomd le. S a fék, és ha áll, irányt vált. Még
+   ketten felülhetnek mellé.
+
 A FALU LAKÓI
 ------------
  * Csigás Dezső, a felvásárló a furgonjából árul, és minden leadásnál beszól
@@ -299,7 +341,8 @@ a karaktere szája mozog (fogak, nyelv is látszik), a hangerő szerint.
 
 MENTÉS
 ------
-A játék magától ment minden éjszaka végén (a 0.9-es és 0.10-es mentés is jó):
+A játék magától ment minden éjszaka végén (a 0.9-es, a 0.10-es és a 0.11-es
+mentés is jó):
  %APPDATA%\Godot\app_userdata\Csigaszedő\save.json
 A díjak és a beállítások ugyanitt vannak (awards.json, settings.json).
 Az előző mentés is megmarad mellette (save.json.bak): ha áramszünet vagy

@@ -3532,7 +3532,7 @@ func _test_errands() -> void:
 		var what := id.get_slice(":", 0)
 		if what == "give":
 			for n in int(id.get_slice(":", 1)):
-				(buckets.get_or_add(Net.me(), []) as Array).append([34.0, 0])
+				(buckets.get_or_add(Net.me(), []) as Array).append([34.0, int(id.get_slice(":", 2)) if id.count(":") > 1 else 0])
 			player.set_bucket(buckets[Net.me()])
 		elif what == "res":
 			var hs := (world as WorldValley).things.homes
@@ -3555,7 +3555,9 @@ func _test_errands() -> void:
 			player.pitch = atan2(q.y - player.position.y - 1.12, 0.8)
 		await get_tree().create_timer(0.7).timeout
 		print("[res] t=%.1f at %s: prompt \"%s\", target %s" % [now, id, player.prompt, str(player.use_target.get("id", ""))])
-		if what != "give" and what != "far":
+		if what == "sell":
+			player.said.emit("sell", null)
+		elif what != "give" and what != "far":
 			player.said.emit("use", id)
 		await get_tree().create_timer(0.6).timeout
 		var said := ""
@@ -3692,6 +3694,16 @@ func _test_hooks() -> void:
 	_test_rides()
 	_test_errands()
 	_test_indoors()
+	if _args.has("press"):
+		# test: --press=FRAME:text_key,... presses the first button that says so
+		for e in String(_args.press).split(","):
+			if _frames == int(e.get_slice(":", 0)):
+				var says := Game.t(e.get_slice(":", 1))
+				for b: Button in ui.find_children("*", "Button", true, false):
+					if b.is_visible_in_tree() and not b.disabled and b.text == says:
+						b.pressed.emit()
+						print("[press] %s: skills %s, %d points left, holds %.2f kg" % [says, str(Game.skill), Game.skill_free(), Net.capacity(Net.me())])
+						break
 	if _args.has("slip") and mode == Mode.PLAY:
 		# test: --slip=N seconds into the night: a few snails in the bucket (the host's), then down in the mud
 		var was := t - get_process_delta_time()
@@ -3975,6 +3987,10 @@ func _goto_step() -> void:
 	if _goto_at >= pts.size():
 		return
 	var q := pts[_goto_at].split(",")
+	if q[0] == "tower":
+		# (so many metres before the doorway of the castle's tower, less than nothing: inside it)
+		var at: Vector3 = (world as WorldValley).things.places.tower_at * Vector3(0, 0, float(q[1]))
+		q = PackedStringArray([str(at.x), str(at.z)])
 	var to := Vector2(float(q[0]) - player.position.x, float(q[1]) - player.position.z)
 	if to.length() < 0.35:
 		print("[goto] at %s after %.1f s  y %.2f  ground %.2f" % [pts[_goto_at], t if mode == Mode.PLAY else _real_t, player.position.y, world.ground_y(player.position.x, player.position.z)])
