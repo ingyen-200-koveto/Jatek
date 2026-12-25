@@ -25,6 +25,9 @@ Ha a Windows SmartScreen szól: "További információ" -> "Futtatás mindenkép
  * Nagyapa térképének lett egy második lapja: M-re az jön elő, amelyiken
    jársz, még egy M a másik lap, a harmadik elteszi.
  * Javítva: a szakáll alól nem üt át a gallér.
+ * Javítva: ha valakinek a gépe 5 másodpercnél tovább töltött, kidobta a
+   csapatból. Most megvárják egymást a gépek.
+ * Javítva: a hajtány féke akkor is fog, ha a társad még pumpál.
 
 MI VÁLTOZOTT A 0.10.0 ÓTA
 -------------------------

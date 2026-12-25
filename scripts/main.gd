@@ -83,6 +83,7 @@ var _custom_cam := false
 var _turned := 0.0                # how far the picker has been turned round on the Karakter screen ...
 var _turn_now := 0.0              # ... and how far they have come round by now
 var _args := {}
+var _photo_from := Vector3.INF          # test pictures: where the camera of --photo stands
 var _cam_override: Array = []          # test renders: [from, at] for the menu camera
 var _zoo_model: Node3D                  # --zoo=orbit: the turning snail
 var _art_lamps: Array = []
@@ -125,12 +126,21 @@ func _ready() -> void:
 		NanGuard.tally_on = true
 	if _args.has("no_guard"):
 		Game.nan_guard_off = true
+	if _args.has("photo"):
+		get_tree().root.disable_3d = true
+	if _args.has("who"):
+		# test pictures: --who=bajusz, one of the four from the store pictures
+		var four: Script = load("res://tools/store/film.gd")
+		Game.settings.look = (four.get_script_constant_map().LOOKS[String(_args.who)] as Dictionary).duplicate()
+		Game.settings.name = four.get_script_constant_map().NAMES[String(_args.who)]
 	if _args.has("lang"):
 		Game.settings.lang = String(_args.lang)
 	if _args.has("set"):
 		# graphics settings for a test run: --set=res_scale:0.5,shadows:1
 		for kv in String(_args.set).split(","):
 			var pair := kv.split(":")
+			if pair[0] == "quality" and Game.PRESETS.has(pair[1]):
+				Game.settings.merge(Game.PRESETS[pair[1]], true)
 			if pair.size() == 2 and Game.settings.has(pair[0]):
 				Game.settings[pair[0]] = str_to_var(pair[1]) if typeof(Game.settings[pair[0]]) != TYPE_STRING else pair[1]
 		Game.apply_graphics()
@@ -1127,7 +1137,7 @@ func _process(dt: float) -> void:
 			get_tree().create_timer(0.9).timeout.connect(func(): Game.play("thunder", -1.0, 0.8))
 	if film:
 		film.step(dt)
-	world.follow(film.cam.global_position if film else player.camera.global_position)
+	world.follow(film.cam.global_position if film else player.camera.global_position if _photo_from == Vector3.INF else _photo_from)
 	_keep_apart()
 	var pos: Array = [player.global_position]
 	for rp in remotes.values():
@@ -3471,11 +3481,13 @@ func _test_pairs() -> void:
 		var it := 0
 		for id: int in remotes:
 			it = id
+		if _args.has("pal"):
+			it = int(_args.pal)
 		if what in ["take", "give", "back", "up"] and it != 0:
 			var rp := remotes[it] as RemotePlayer
 			var p := rp.global_position + Vector3(0.75, 0, 0.55)
 			player.spawn_at(Vector3(p.x, world.floor_y(p.x, p.z), p.z), atan2(p.x - rp.position.x, p.z - rp.position.z))
-			await get_tree().create_timer(0.35).timeout
+			await get_tree().create_timer(float(_args.get("pal_wait", "0.35"))).timeout
 			print("[pairs] t=%.1f %s: looks at %d, %s, prompt \"%s\"" % [t, what, player.mate, player.mate_use, player.prompt])
 			player.said.emit("mate_" + what, it)
 		elif what == "down":
@@ -3649,7 +3661,7 @@ func _test_rides() -> void:
 			player.said.emit("use", "ride:" + what.get_slice("/", 1))
 		elif what.begins_with("at/"):
 			var q := Vector2(float(what.get_slice("/", 1)), float(what.get_slice("/", 2)))
-			player.spawn_at(Vector3(q.x, world.floor_y(q.x, q.y), q.y), 0.0)
+			player.spawn_at(Vector3(q.x, world.floor_y(q.x, q.y), q.y), float(what.get_slice("/", 3)))
 		elif what == "stop":
 			rides._ai = Vector2.INF
 			rides._ai_pump = false
@@ -3694,6 +3706,10 @@ func _test_hooks() -> void:
 	_test_rides()
 	_test_errands()
 	_test_indoors()
+	if _args.has("still") and mode == Mode.PLAY:
+		t = minf(t, float(_args.still))          # test: the night stands still from there on
+	if _args.has("photo") and mode == Mode.PLAY:
+		_photo()
 	if _args.has("press"):
 		# test: --press=FRAME:text_key,... presses the first button that says so
 		for e in String(_args.press).split(","):
@@ -4025,6 +4041,63 @@ func _nan_new() -> int:
 	var fresh := all - _nan_was
 	_nan_was = all
 	return fresh
+
+## Test pictures: --photo=x,z,height,tx,tz,theight[,fov] looks from there to there (or car/..., boat/..., pal/...: x, y, z
+## in that thing's own space) at --photo_t seconds of the night; nothing 3D is drawn until then, then --photo_n frames.
+## --photo_ui=1 leaves the display on; --photo=me is what the player sees.
+func _photo() -> void:
+	var from := float(_args.get("photo_t", "10"))
+	get_tree().root.disable_3d = t < from
+	if t < from:
+		return
+	var n := int(_args.get("_photo_n", 0)) + 1
+	_args["_photo_n"] = n
+	var what := String(_args.photo)
+	if what != "me":
+		var c := what.get_slice("/", what.get_slice_count("/") - 1).split(",")
+		var a := Vector3(float(c[0]), float(c[1]), float(c[2]))
+		var b := Vector3(float(c[3]), float(c[4]), float(c[5]))
+		var on: Node3D = null
+		if what.begins_with("car/"):
+			on = rides.places().car
+		elif what.begins_with("boat/"):
+			on = rides.places().boat
+		elif what.begins_with("pal/"):
+			for id: int in remotes:
+				if id == int(_args.get("pal", id)):
+					on = remotes[id]
+		var x := on.global_transform if on else Transform3D()
+		if what.begins_with("wall/"):
+			x = world.walls[(world as WorldValley).things.places.bell_wall].x
+		elif what.begins_with("home:"):
+			x = (world as WorldValley).things.home(what.get_slice("/", 0).substr(5))
+		elif what.begins_with("snail/"):
+			# the nearest one of the rarest kind that is out
+			var best := -1.0
+			for sn: Snail in field.snails.values():
+				var v := sn.species * 1000.0 - sn.global_position.distance_to(player.position)
+				if v > best:
+					best = v
+					x = Transform3D(Basis(Vector3.UP, sn.global_rotation.y), sn.global_position)
+		if x != Transform3D():
+			a = x * a
+			b = x * b
+		else:
+			a = Vector3(a.x, world.floor_y(a.x, a.y) + a.z, a.y)
+			b = Vector3(b.x, world.floor_y(b.x, b.y) + b.z, b.y)
+		menu_cam.fov = float(c[6]) if c.size() > 6 else 50.0
+		menu_cam.look_at_from_position(a, b, Vector3.UP)
+		menu_cam.current = true
+		_photo_from = a
+		player.view.visible = false
+	ui.visible = _args.has("photo_ui")
+	if _args.has("photo_all") and n > int(_args.photo_all):
+		get_viewport().get_texture().get_image().save_png(String(_args.photo_to).replace(".png", "_%02d.png" % n))
+	if n > int(_args.get("photo_n", "8")):
+		var img := get_viewport().get_texture().get_image()
+		img.save_png(String(_args.photo_to))
+		print("[photo] %s t=%.1f of %.0f" % [_args.photo_to, t, length])
+		Game.quit()
 
 func _tour_step() -> void:
 	if player == null or not player.camera.current:

@@ -15,6 +15,8 @@ signal voice(from: int, data: PackedByteArray)
 signal public_address(addr: String)      # the router opened the port (UPnP): friends anywhere can join here
 
 const PORT := 24567
+const SILENT_MIN := 25000            # a friend who says nothing for so long (ms) is gone: the net between us is good,
+const SILENT_MAX := 45000            # or bad
 const MAX_PLAYERS := 4
 const STEAM_APP_ID := 0          # 0 = read steam_appid.txt / the Steam launch; set to your App ID
 
@@ -474,10 +476,21 @@ func _on_turned_away(id: int) -> void:
 # --- roster --------------------------------------------------------------------------------
 
 func _on_peer_connected(id: int) -> void:
+	if is_host() or id == 1:
+		_be_patient(id)
 	if not is_host():
 		return
 	if players.size() >= MAX_PLAYERS:
 		multiplayer.multiplayer_peer.disconnect_peer(id)
+
+## A machine that is busy loading says nothing for a while. Left alone, ENet would throw it out of the team after
+## five seconds of silence; somebody who leaves says so, that is still seen at once.
+func _be_patient(id: int) -> void:
+	var e := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	var p := e.get_peer(id) if e else null
+	if p:
+		var ms := 900000 if _arg("patient") != "" else 0
+		p.set_timeout(32, maxi(ms, SILENT_MIN), maxi(ms, SILENT_MAX))
 
 func _on_peer_disconnected(id: int) -> void:
 	if players.has(id):
