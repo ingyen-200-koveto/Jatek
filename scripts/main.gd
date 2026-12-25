@@ -3530,6 +3530,9 @@ func _test_pairs() -> void:
 		elif what == "walls":
 			for i in world.walls.size():
 				print("[pairs] wall %d: %s" % [i, pairs.wall_report(i)])
+		elif what.begins_with("room"):
+			# room/18/2/12: where a wall would have room, so far round there
+			pairs.wall_room(float(what.get_slice("/", 1)), float(what.get_slice("/", 2)), float(what.get_slice("/", 3)))
 		elif what.begins_with("wall"):
 			# wall: the first one, wall/3: that one, wall/bell: the one with the little bell on it, wall/snail: one with a snail
 			var i := (world as WorldValley).things.places.bell_wall if what.ends_with("bell") else int(what.get_slice("/", 1)) if "/" in what else 0

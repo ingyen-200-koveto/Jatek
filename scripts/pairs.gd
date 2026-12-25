@@ -701,7 +701,7 @@ func _kneels(id: int, u: Dictionary, w: Transform3D, dt: float) -> Climb.Body:
 		var what := _prize(int(u.spot))
 		if what != Vector3.INF:
 			var to := w.affine_inverse() * what - Climb.MID
-			_look(w, atan2(-to.x, -to.z), -0.92, 8.0, dt)
+			_look(w, atan2(-to.x, -to.z), -1.12, 8.0, dt)
 	var look := wrapf(_look_of(id) - w.basis.get_euler().y, -PI, PI)
 	if way >= 0:
 		look = PI if way == 0 else 0.0
@@ -792,3 +792,38 @@ func wall_report(i: int) -> String:
 			if space.intersect_shape(q, 1).is_empty():
 				open.append(to)
 	return out + "; back on foot: NO (%d)" % n
+
+## Test runs: places round (x, z) where such a wall would stand free, with room on both sides of it.
+func wall_room(x: float, z: float, r: float) -> void:
+	var space := (m.player as Player).get_world_3d().direct_space_state
+	var q := PhysicsShapeQueryParameters3D.new()
+	var c := BoxShape3D.new()
+	c.size = Vector3(4.6, 1.9, 4.6)
+	q.shape = c
+	q.collision_mask = 1
+	var found: Array = []
+	var px := x - r
+	while px <= x + r:
+		var pz := z - r
+		while pz <= z + r:
+			for a in 6:
+				var yaw := a * PI / 6.0
+				var b := Basis(Vector3.UP, yaw)
+				var lo := INF
+				var hi := -INF
+				var grass := true
+				for d: Vector3 in [Vector3(-2, 0, 0), Vector3(2, 0, 0), Vector3(0, 0, 2.2), Vector3(0, 0, -2.2), Vector3(-1.7, 0, 0.4), Vector3(1.7, 0, 0.4), Vector3.ZERO]:
+					var p := Vector3(px, 0, pz) + b * d
+					var y: float = m.world.floor_y(p.x, p.z)
+					lo = minf(lo, y)
+					hi = maxf(hi, y)
+					grass = grass and String(m.world.surface(p.x, p.z)) == "grass"
+				if not grass or hi - lo > 0.35:
+					continue
+				q.transform = Transform3D(b, Vector3(px, hi + 1.05, pz))
+				if space.intersect_shape(q, 1).is_empty():
+					found.append([snappedf(hi - lo, 0.01), snappedf(px, 0.1), snappedf(pz, 0.1), snappedf(yaw, 0.01)])
+			pz += 1.0
+		px += 1.0
+	found.sort_custom(func(f, g): return f[0] < g[0])
+	print("[pairs] room for a wall at %d places: %s" % [found.size(), str(found.slice(0, 40))])
