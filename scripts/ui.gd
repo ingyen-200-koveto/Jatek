@@ -122,6 +122,7 @@ var _loading_lbl: Label
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	layer = 10
+	Game.breathe()
 	_fonts()
 	_build()
 	Game.xp_changed.connect(func():
@@ -364,6 +365,7 @@ func _stitch_tex(bg: Color, small := false) -> ImageTexture:
 	var stitch := Color(0.96, 0.9, 0.78, 0.26)
 	var hole := Color(0, 0, 0, 0.3)
 	for y in n:
+		Game.breathe()
 		for x in n:
 			var p := Vector2(x + 0.5, y + 0.5)
 			var d := _rr_sdf(p, half, rad * k)
@@ -438,6 +440,7 @@ func _knob_tex(hot: bool) -> ImageTexture:
 	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
 	var c := Vector2(n, n) * 0.5
 	for y in n:
+		Game.breathe()
 		for x in n:
 			var d := Vector2(x + 0.5, y + 0.5).distance_to(c)
 			var col := Color(0, 0, 0, 0)
@@ -462,6 +465,7 @@ func _sb(c: Color, r := 12, pad := 14, vpad := -1) -> StyleBoxFlat:
 	return s
 
 func _label(text: String, size := 24, font: Font = null, color := INK) -> Label:
+	Game.breathe()
 	var l := Label.new()
 	l.text = text
 	l.add_theme_font_size_override("font_size", size)
@@ -623,29 +627,44 @@ func _build() -> void:
 	add_child(root)
 	hud = NightHud.new()
 	root.add_child(hud)
+	Game.breathe()
 	hud.build(self)
+	Game.breathe()
 	_build_tut_mark()
 	home = HomeHud.new()
 	root.add_child(home)
+	Game.breathe()
 	home.build(self)
+	Game.breathe()
 	_build_menu()
+	Game.breathe()
 	_build_join()
+	Game.breathe()
 	_build_lobby()
+	Game.breathe()
 	_build_custom()
+	Game.breathe()
 	_build_settings()
+	Game.breathe()
 	_build_pause()
+	Game.breathe()
 	_build_end()
 	news = News.new()
 	root.add_child(news)
+	Game.breathe()
 	news.build(self)
+	Game.breathe()
 	_build_say_card()
+	Game.breathe()
 	_build_loading()
+	Game.breathe()
 	_build_film()
 	fade = ColorRect.new()
 	fade.color = Color(0.01, 0.015, 0.02, 0.0)
 	fade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(fade)
+	Game.breathe()
 	show_screen(screen)
 
 func rebuild() -> void:

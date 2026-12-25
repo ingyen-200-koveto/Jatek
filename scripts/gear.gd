@@ -72,6 +72,7 @@ static func sweeps() -> bool:
 #   that folds down on its hinges, or null), body (a MeshInstance3D with the blend shape "tele").
 
 const GLB := "res://assets/props/gear.glb"
+const ZSAK := "res://assets/props/zsak_kez.glb"    # the jute sack in a hand (tools/blender/zsak_kez.py)
 const WEAR := "res://assets/props/wear.glb"        # lamps, boots, coats (tools/blender/wear.py)
 const SHED := "res://assets/props/shed.glb"        # the shed and what is always in it (shed.py)
 const VAN := "res://assets/props/caravan.glb"      # the caravan from outside (tools/blender/caravan.py)
@@ -105,6 +106,7 @@ static var _mats := {}
 
 ## A mesh from one of the model files with the game's materials on it.
 static func part(n: String, pos := Vector3.ZERO, glb := GLB) -> MeshInstance3D:
+	Game.breathe()
 	_open(glb)
 	var mi := MeshInstance3D.new()
 	mi.name = n
@@ -465,10 +467,46 @@ static func container_model(tier: int, fine := false) -> Node3D:
 			_heap(n, "back", 0.03, 0.43, Vector2(0.624, 0.624), fine)
 	return n
 
+## A container the way a hand carries it. That is how it stands, but for the sack: nobody holds that by its open rim.
+## Its neck is gathered in the fist (`grip` over its bottom, the origin), the mouth is a frill above it, and it hangs.
+static func held_model(tier: int, fine := false) -> Node3D:
+	if String(CONTAINERS[clampi(tier, 0, CONTAINERS.size() - 1)].id) != "zsak":
+		return container_model(tier, fine)
+	var n := Node3D.new()
+	var b := part("zsak_kez" if fine else "zsak_kez_b", Vector3.ZERO, ZSAK)
+	n.add_child(b)
+	n.set_meta("id", "zsak")
+	n.set_meta("bar", "neck")
+	n.set_meta("body", b)
+	n.set_meta("grip", 0.519)
+	n.set_meta("open", 0.0)
+	return n
+
+## The mouth of a sack held by its neck falls open towards its +x, 0..1; the fist keeps the other side.
+static func open_mouth(n: Node3D, o: float) -> void:
+	if not n.has_meta("open") or float(n.get_meta("open")) == o:
+		return
+	n.set_meta("open", o)
+	_sack_shape(n)
+
+static func _sack_shape(n: Node3D) -> void:
+	var b := n.get_meta("body") as MeshInstance3D
+	var f := float(n.get_meta("full", 0.0))
+	var o := float(n.get_meta("open"))
+	b.set_blend_shape_value(0, f)
+	b.set_blend_shape_value(1, o * (1.0 - f))
+	b.set_blend_shape_value(2, o * f)
+
 ## Ilonka's cowbell on a bucket, beside where the hand goes: only on nights it was bought for.
 static func bell_on(n: Node3D) -> void:
 	var id := String(n.get_meta("id"))
 	if not Game.kit.has("kolomp"):
+		return
+	if n.has_meta("open"):
+		# tied round the sack's neck, under the fist
+		var t := part("kolomp", Vector3(0.012, float(n.get_meta("grip")) - 0.078, 0.036), KIS)
+		t.rotation.y = 0.25
+		n.add_child(t)
 		return
 	var on: Node3D = n.get_meta("handle") if n.has_meta("handle") else n
 	var holder: MeshInstance3D = on if on is MeshInstance3D else n.get_child(0)
@@ -556,7 +594,7 @@ static func in_cart(tier: int, up := false) -> Node3D:
 	var h := Node3D.new()
 	var id: String = CONTAINERS[clampi(tier, 0, CONTAINERS.size() - 1)].id
 	var how: Array = IN_CART[id]
-	var c := container_model(tier)
+	var c := held_model(tier) if up else container_model(tier)
 	var k: float = how[2] if up else how[0]
 	c.scale = Vector3.ONE * k
 	if up:
@@ -572,6 +610,11 @@ static func in_cart(tier: int, up := false) -> Node3D:
 ## Shows how full a container is: k = 0..1 of what it holds, count = how many snails are in it.
 static func set_fill(n: Node3D, k: float, count: int) -> void:
 	k = clampf(k, 0.0, 1.0)
+	if n.has_meta("open"):
+		# nobody sees into this one: it swells
+		n.set_meta("full", sqrt(k))
+		_sack_shape(n)
+		return
 	var f: Node3D = n.get_meta("fill")
 	var h: MultiMeshInstance3D = n.get_meta("heap")
 	var all := h.multimesh.instance_count

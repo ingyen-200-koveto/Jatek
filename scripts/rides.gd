@@ -253,7 +253,7 @@ func _board(what: String, i: int, id: int) -> void:
 		m._show_hint("hint_row", 8.0)
 	elif what == "car" and i < 2:
 		m._show_hint("hint_pump", 9.0)
-	Game.play_at("step_wood1" if Game._sounds.has("step_wood1") else "step_road1", x.origin, self, -4.0, 0.9)
+	Game.play_at("step_wood1" if Game.sound("step_wood1") else "step_road1", x.origin, self, -4.0, 0.9)
 
 func _leave(what: String, i: int, to: Vector3) -> void:
 	var id := int(who[what][i])

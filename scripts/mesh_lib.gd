@@ -169,6 +169,7 @@ static func reach(roots: AABB, mesh: Mesh, big: float) -> AABB:
 	return AABB(roots.position - Vector3(side, down + side * 0.3, side), roots.size + Vector3(side * 2.0, up + down + side * 0.6, side * 2.0))
 
 static func mi(mesh: Mesh, mat: Material, pos := Vector3.ZERO, rot := Vector3.ZERO, shadows := true) -> MeshInstance3D:
+	Game.breathe()
 	var n := MeshInstance3D.new()
 	n.mesh = mesh
 	if mat:

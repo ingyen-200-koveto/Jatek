@@ -54,28 +54,47 @@ func _init(world: WorldValley) -> void:
 	name = "Things"
 
 func build() -> void:
+	Game.stage = "_houses"
 	_houses()
 	places = ValleyPlaces.new(self)
 	add_child(places)
+	Game.stage = "places"
 	places.build()
+	Game.stage = "_shop"
 	_shop()
+	Game.stage = "_church"
 	_church()
+	Game.stage = "_street_lamps"
 	_street_lamps()
+	Game.stage = "_pickets"
 	_pickets()
+	Game.stage = "_square"
 	_square()
+	Game.stage = "_festival"
 	_festival()
+	Game.stage = "_meadow"
 	_meadow()
+	Game.stage = "_fences"
 	_fences()
+	Game.stage = "_bridge"
 	_bridge()
+	Game.stage = "_ruin"
 	_ruin()
+	Game.stage = "_walkway"
 	_walkway()
+	Game.stage = "_marsh"
 	_marsh()
+	Game.stage = "_wood"
 	_wood()
+	Game.stage = "_hill"
 	_hill()
+	Game.stage = "_signs"
 	_signs()
+	Game.stage = "_pages"
 	_pages()
 	_far = MultiMeshInstance3D.new()
 	add_child(_far)
+	Game.stage = "refresh"
 	refresh()
 	Game.base_changed.connect(refresh)
 
@@ -985,6 +1004,7 @@ func _hill() -> void:
 	solid(xf, Vector3(0, 1.5, 0), Vector3(6.3, 3.4, 4.3))
 	w.deck(xf, Vector2(-0.35, 2.30), Vector2(0.95, 0.20), 0.06)
 	put("lugas", HEGY, xf * Transform3D(Basis(), Vector3(0, 0, 2.1)), 100.0)
+	Game.elsewhere(func() -> void: Crops.arbour(2.38, 1.65))       # (it is kept)
 	var leaves := MeshLib.mi(Crops.arbour(2.38, 1.65), VegLib.veined_mat("vine"))
 	leaves.transform = xf * Transform3D(Basis(), Vector3(2.11, 2.19, 3.025))
 	far(leaves, 70.0)

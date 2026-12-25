@@ -164,6 +164,8 @@ static func _mark_seat(mi: MeshInstance3D) -> void:
 	if under.is_empty() or raw.size() < stride * v.size():
 		return
 	for i in v.size():
+		if i & 255 == 0:
+			Game.breathe()
 		if v[i].y > 0.435 or v[i].y < 0.29:
 			continue
 		var own := 0.0
@@ -211,6 +213,8 @@ static func _stiff_boots(mi: MeshInstance3D) -> void:
 		var stride := RenderingServer.mesh_surface_get_format_skin_stride(form, count)
 		var per := 8 if form & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS else 4
 		for i in count:
+			if i & 255 == 0:
+				Game.breathe()
 			for j in per:
 				var at := i * stride + j * 2
 				var k := from.find(raw.decode_u16(at))
@@ -247,6 +251,8 @@ static func _full_arms(mi: MeshInstance3D) -> void:
 			var box: AABB = d.get("aabb", AABB())
 			var some := false
 			for i in v.size():
+				if i & 255 == 0:
+					Game.breathe()
 				var own := 0.0
 				for j in per:
 					if int(bones[i * per + j]) in at:
@@ -297,6 +303,7 @@ static func sanitize(l: Dictionary, villager := false) -> Dictionary:
 	return d
 
 func build() -> void:
+	Game.breathe()
 	if _scene == null:
 		_scene = load(GLB)
 	if _mat == null:
@@ -320,6 +327,7 @@ func build() -> void:
 		hm.shader = load("res://shaders/haj.gdshader")
 		hm.set_shader_parameter("nrm_tex", load("res://assets/textures/wood_fine_nrm.png"))
 		_cloth["haj"] = hm
+	Game.breathe()
 	var inst := _scene.instantiate()
 	inst.rotation.y = PI       # the export faces +Z, the game's forward is -Z
 	add_child(inst)
@@ -331,6 +339,7 @@ func build() -> void:
 			anim.get_animation(n).loop_mode = Animation.LOOP_LINEAR
 	anim.animation_finished.connect(func(_n): _oneshot = false)
 	for m in skeleton.find_children("*", "MeshInstance3D", true, false):
+		Game.breathe()
 		var mi := m as MeshInstance3D
 		meshes[String(mi.name)] = mi
 		var kind := String(mi.name).get_slice("_", 0)
@@ -604,11 +613,11 @@ func equip(ct: int, tt: int) -> void:
 		arms.reset()
 		var kind := String(Gear.CONTAINERS[ct].kind) if ct >= 0 else ""
 		if kind == "hand" or kind == "sack":
-			container = Gear.container_model(ct)
+			container = Gear.held_model(ct)
 			Gear.bell_on(container)
 			var id := String(Gear.CONTAINERS[ct].id)
-			arms.cont_scale = {"kosar": 0.62, "zsak": 0.6}.get(id, 0.67)
-			arms.cont_out = {"kosar": 0.135, "zsak": 0.14}.get(id, 0.115)
+			arms.cont_scale = {"kosar": 0.62, "zsak": 0.68}.get(id, 0.67)
+			arms.cont_out = {"kosar": 0.135, "zsak": 0.100}.get(id, 0.115)
 			arms.cont_bar = String(container.get_meta("bar", "wood"))
 			container.top_level = true
 			add_child(container)
@@ -655,7 +664,7 @@ func hold_second(on: bool, from := Vector3.INF, fill := 0.0) -> void:
 	if not on:
 		return
 	var tier := Gear.container_tier()
-	var m := Gear.container_model(tier)
+	var m := Gear.held_model(tier)
 	if String(Gear.CONTAINERS[tier].kind) == "back":
 		arms.cont_scale = 0.95
 		arms.cont_out = 0.17

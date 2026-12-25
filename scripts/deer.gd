@@ -555,7 +555,7 @@ func _update_carried(dt: float, run: float) -> void:
 		if _carried:
 			_carried.queue_free()
 		_carried_tier = Gear.container_tier()
-		_carried = Gear.container_model(_carried_tier)
+		_carried = Gear.held_model(_carried_tier)
 		Gear.bell_on(_carried)
 		_carried.scale = Vector3.ONE * 0.78
 		_carried_grip = float(_carried.get_meta("grip", 0.4)) * 0.78

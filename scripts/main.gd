@@ -171,16 +171,17 @@ func _ready() -> void:
 			var r: Array = Snail.RARE[sp]
 			Game.collection.append([sp, (float(r[3]) + float(r[4])) * 0.5, float(sp) * 3.1])
 	_test_belongings()
-	# the studio card first, so there's something to look at while the base is built
-	var splash: Splash = null
-	if DisplayServer.get_name() != "headless" and (_args.is_empty() or _args.has("splash")):
+	# the studio card is up already (see start.gd); it moves on while the base is built
+	var splash := Splash.card
+	var warm: WarmUp
+	if splash:
 		set_process(false)
 		set_process_unhandled_input(false)
-		splash = Splash.new()
-		add_child(splash)
-		Game.build_tick = func(_f: float): splash.tick()
-		await get_tree().process_frame
-		await get_tree().process_frame
+		warm = WarmUp.new()
+		add_child(warm)
+		Game.build_tick = func(_f: float):
+			splash.tick()
+			warm.look()
 	# the menu is at home; test renders of the old menu scene start at the forest edge
 	Maps.apart = _args.has("old")
 	var first := Maps.world_id("bazis")
@@ -196,10 +197,13 @@ func _ready() -> void:
 		Game.map = String(_args.map)
 		if not Game.maps.has(Game.map):
 			Game.maps.append(Game.map)
+	Game.trace("card up")
 	world = Maps.make(first)
 	world.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(world)
+	Game.trace("world script")
 	world.build(2026)
+	Game.trace("world built")
 	_hook_world()
 	Game.place_changed.connect(func():
 		if mode == Mode.LOBBY:
@@ -228,10 +232,12 @@ func _ready() -> void:
 	add_child(fest)
 	fest.setup(world, field, _snail_in_hand)
 	fest.said.connect(_on_fest)
+	Game.trace("field, shrooms, aid, fest")
 	buyer = Buyer.new()
 	buyer.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(buyer)
 	buyer.build(world)
+	Game.trace("buyer")
 	player = Player.new()
 	player.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(player)
@@ -252,6 +258,7 @@ func _ready() -> void:
 	add_child(errands)
 	add_child(pairs)
 	player.rig.fall.knock.connect(_knocked.bind(player))
+	Game.trace("player")
 	menu_cam = Camera3D.new()
 	menu_cam.fov = 50.0
 	menu_cam.far = 900.0
@@ -262,9 +269,11 @@ func _ready() -> void:
 		add_child(r)
 		r.build()
 		lineup.append(r)
+	Game.trace("lineup")
 	ui = UI.new()
 	ui.main_ref = self
 	add_child(ui)
+	Game.trace("ui")
 	ui.solo.connect(func(): Net.start_solo())
 	# "Base" on the main menu: straight home, on foot
 	ui.go_home.connect(func():
@@ -321,7 +330,9 @@ func _ready() -> void:
 		ui.banner("star", Game.t("level_up"), Game.t("level_up_sub") % [l, Game.rank_name(l), int(round((Game.bonus_mult() - 1.0) * 100.0))])
 		Game.play("levelup", -2.0))
 	_setup_ambience()
+	Game.trace("ambience")
 	_go_menu()
+	Game.trace("menu")
 	var lobby_id := Net.pending_steam_join()
 	if lobby_id != 0:
 		Net.join_steam.call_deferred(lobby_id)
@@ -340,6 +351,8 @@ func _ready() -> void:
 		add_child(reel)
 	if splash:
 		Game.build_tick = Callable()
+		await warm.appear(self)
+		warm.queue_free()
 		set_process(true)
 		set_process_unhandled_input(true)
 		splash.game_ready()
@@ -591,11 +604,26 @@ func _go_world(id: String) -> void:
 		return
 	_switching = id
 	ui.show_loading(Maps.title("bazis" if id == Maps.VALLEY else id))
+	var blind := get_tree().root.disable_3d
+	get_tree().root.disable_3d = true          # (nothing to be seen behind the card)
+	var warm := WarmUp.new()
+	add_child(warm)
+	Game.build_tick = func(f: float):
+		ui._loading_progress(f)
+		warm.look()
 	await get_tree().process_frame
 	await get_tree().process_frame
+	var ahead := Ahead.new(id)
+	while not ahead.here():
+		ui._loading_progress(ahead.share() * 0.1)
+		await get_tree().process_frame
 	if world.map_id != id:
 		_switch_world(id)
 		ui.cards_held = false      # a bus show cut short by leaving the base
+	Game.build_tick = Callable()
+	if not blind:
+		await warm.appear(self)
+	warm.queue_free()
 	ui.hide_loading()
 	_switching = ""
 

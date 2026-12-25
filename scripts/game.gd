@@ -130,6 +130,7 @@ var pages: Array = []
 var errands := {}                   # what the people in the houses have asked for, see Errands and _read_errands
 var fest := {"held": 0, "sold": 0, "last": ""}
 var _sounds := {}
+var _coming := {}                      # those still being read from the disk: name -> file
 var _pool: Array[AudioStreamPlayer] = []
 var _music: Array[AudioStreamPlayer] = []
 var _music_on := 0
@@ -1156,6 +1157,9 @@ const RANKS := [
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	if OS.get_cmdline_user_args().has("--trace_start"):
+		_trace_at = 0
+		trace("engine up")
 	get_tree().auto_accept_quit = false          # the window's cross goes through quit() as well
 	_setup_input()
 	load_settings()
@@ -1184,23 +1188,15 @@ func _ready() -> void:
 		for v in ["a", "aa", "e", "ee", "i", "o", "oe", "u", "ue"]:
 			names.append("hang_%s_%s1" % [who, v])
 			names.append("hang_%s_%s2" % [who, v])
-	for n in names:
-		var path := "res://assets/sounds/%s.wav" % n
-		if not ResourceLoader.exists(path):
-			continue
-		var s: AudioStream = load(path)
-		if n.ends_with("_loop") and s is AudioStreamWAV:
-			var w := s as AudioStreamWAV
-			w.loop_mode = AudioStreamWAV.LOOP_FORWARD
-			w.loop_begin = 0
-			w.loop_end = int(w.get_length() * w.mix_rate)
-		_sounds[n] = s
-	for n in ["levelup", "goal", "sold", "arany_loop", "arany_vege", "taps_loop"]:
-		var p2 := "res://assets/sounds/%s.ogg" % n
-		if ResourceLoader.exists(p2):
-			_sounds[n] = load(p2)
-			if n.ends_with("_loop"):
-				(_sounds[n] as AudioStreamOggVorbis).loop = true
+	for n: String in names + ["levelup", "goal", "sold", "arany_loop", "arany_vege", "taps_loop"]:
+		for ext in ["wav", "ogg"]:
+			var path := "res://assets/sounds/%s.%s" % [n, ext]
+			if ResourceLoader.exists(path) and ResourceLoader.load_threaded_request(path) == OK:
+				_coming[n] = path
+				break
+	# the studio card's own two are wanted at once
+	for n in ["pop", "sizzle"]:
+		sound(n)
 	for i in 14:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
@@ -1217,6 +1213,11 @@ func _ready() -> void:
 	pace = Pace.new()
 	add_child(pace)
 	apply_settings()
+	trace("Game ready")
+
+func _process(_dt: float) -> void:
+	_sounds_in()
+	set_process(not _coming.is_empty())
 
 func t(key: String) -> String:
 	var pair: Array = TXT.get(key, [key, key])
@@ -2362,19 +2363,48 @@ var pace: Pace
 var build_tick := Callable()
 var nan_guard_off := false       # test switch --no_guard: see NaN pixels as the player would without it
 var _last_draw := 0
+var stage := ""                 # test switch --trace_start: what is being put together, and how long the picture
+var _trace_at := -1             # stood still for it
 
-func build_step(frac: float) -> void:
-	if not build_tick.is_valid():
-		return
-	build_tick.call(frac)
-	if DisplayServer.get_name() == "headless":
+func trace(what: String) -> void:
+	if _trace_at < 0:
 		return
 	var now := Time.get_ticks_msec()
-	if now - _last_draw < 30:
+	print("[start] %6d  +%5d ms  %s" % [now, now - _trace_at, what])
+	_trace_at = now
+
+func build_step(frac: float) -> void:
+	_built = frac
+	if build_tick.is_valid():
+		if DisplayServer.get_name() == "headless":
+			build_tick.call(frac)
+		else:
+			breathe()
+
+## Every little thing that is made on the way calls this: when the last picture is SLICE ms old, there comes a
+## new one before the work goes on. So whatever moves on the card keeps moving.
+const SLICE := 20
+var _built := 0.0
+
+func breathe() -> void:
+	if not build_tick.is_valid() or Time.get_ticks_msec() - _last_draw < SLICE or DisplayServer.get_name() == "headless":
 		return
-	_last_draw = now
+	build_tick.call(_built)
 	DisplayServer.process_events()
 	RenderingServer.force_draw(true, 0.0)
+	_last_draw = Time.get_ticks_msec()
+
+## A long piece of work that touches nothing on the screen goes to another thread while the card moves on.
+func elsewhere(work: Callable) -> void:
+	if not build_tick.is_valid() or DisplayServer.get_name() == "headless":
+		work.call()
+		return
+	var id := WorkerThreadPool.add_task(work, true)
+	while not WorkerThreadPool.is_task_completed(id):
+		RenderingServer.force_sync()
+		breathe()
+		OS.delay_msec(1)
+	WorkerThreadPool.wait_for_task_completion(id)
 
 func apply_graphics() -> void:
 	var headless := DisplayServer.get_name() == "headless"
@@ -2392,6 +2422,9 @@ func apply_graphics() -> void:
 			vp.msaa_3d = Viewport.MSAA_4X
 		"taa":
 			vp.use_taa = true
+	# (the renderer gets every material ready for this many samples; for any other number it would have to do it all over
+	# again in the middle of the picture, each time something new comes into sight)
+	ProjectSettings.set_setting("rendering/anti_aliasing/quality/msaa_3d", vp.msaa_3d)
 	var q := clampi(int(settings.shadows), 0, 4)
 	if q != _shadow_q:
 		# only when it changes: a new atlas is a big allocation on the graphics card
@@ -2517,10 +2550,29 @@ func apply_audio() -> void:
 # --- sound -----------------------------------------------------------------------------------
 
 func sound(n: String) -> AudioStream:
+	if _coming.has(n):
+		var s := ResourceLoader.load_threaded_get(_coming[n]) as AudioStream
+		_coming.erase(n)
+		if s:
+			if n.ends_with("_loop"):
+				if s is AudioStreamWAV:
+					var w := s as AudioStreamWAV
+					w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+					w.loop_begin = 0
+					w.loop_end = int(w.get_length() * w.mix_rate)
+				elif s is AudioStreamOggVorbis:
+					(s as AudioStreamOggVorbis).loop = true
+			_sounds[n] = s
 	return _sounds.get(n)
 
+## The sounds are read from the disk on other threads; here they come in.
+func _sounds_in() -> void:
+	for n: String in _coming.keys():
+		if ResourceLoader.load_threaded_get_status(_coming[n]) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			sound(n)
+
 func play(n: String, vol_db := 0.0, pitch := 1.0) -> void:
-	var s: AudioStream = _sounds.get(n)
+	var s := sound(n)
 	if s == null:
 		return
 	for p in _pool:
@@ -2533,7 +2585,7 @@ func play(n: String, vol_db := 0.0, pitch := 1.0) -> void:
 
 ## A sound placed in the world (other players' steps, crunches, the van).
 func play_at(n: String, pos: Vector3, parent: Node, vol_db := 0.0, pitch := 1.0) -> void:
-	var s: AudioStream = _sounds.get(n)
+	var s := sound(n)
 	if s == null or parent == null or not parent.is_inside_tree():
 		return
 	var p := AudioStreamPlayer3D.new()

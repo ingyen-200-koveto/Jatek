@@ -19,6 +19,9 @@ const LETTER_GAP := 0.075
 const MIN_TIME := 3.3              # the card stays at least this long, even if the game is ready
 const FADE := 0.55
 
+static var card: Splash            # the one on the screen (null: none)
+
+var ahead: Ahead                   # what has been read for the first place: kept until that stands
 var _t0 := 0
 var _root: Control
 var _black: ColorRect
@@ -113,6 +116,13 @@ func _input(e: InputEvent) -> void:
 func tick() -> void:
 	if _done:
 		return
+	if Game._trace_at >= 0:
+		var ms := Time.get_ticks_msec()
+		if _last_ms >= 0 and ms - _last_ms > 40:
+			var c := []
+			for i in range(RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_CANVAS, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SPECIALIZATION + 1):
+				c.append(RenderingServer.get_rendering_info(i))
+			print("[gap] %5d ms at %.2f s of the card  (%s)  pipelines canvas/mesh/surface/draw/special %s" % [ms - _last_ms, _clock, Game.stage, c])
 	var t := _now()
 	_black.modulate.a = clampf(1.0 - t / 0.3, 0.0, 1.0)
 	_animate_chili(t)
@@ -125,6 +135,7 @@ func tick() -> void:
 		_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		if k >= 1.0:
 			_done = true
+			card = null
 			finished.emit()
 			queue_free()
 			if not _shots.is_empty() or _shot_to != "" and OS.get_cmdline_user_args().has("--splash"):

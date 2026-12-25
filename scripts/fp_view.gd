@@ -16,6 +16,7 @@ const PALM_POS := Vector3(0.03, -0.135, -0.30)     # the palm held up with the s
 const HIP_POS := Vector3(0.26, -0.50, -0.22)       # where the empty right hand comes from, out of view
 const ELBOW_L := Vector3(-0.34, -0.56, 0.02)       # the elbows, from the eyes
 const ELBOW_R := Vector3(0.34, -0.52, 0.04)
+const ELBOW_SACK := Vector3(-0.42, -0.42, -0.02)    # a sack is held up by its neck, thumb on top: the forearm nearly level
 const POUR_ELBOW := Vector3(0.52, -0.34, -0.06)     # out to the side to turn the scoop over
 const SHOULDER_R := Vector3(0.23, -0.30, 0.06)
 const ELBOW_POLE := Vector3(0.30, -1.0, 0.25)
@@ -54,6 +55,7 @@ var _face := 0.0                       # the way the handle points, a little beh
 var _walked := Vector3.ZERO            # where we were
 var _drift := Vector3.ZERO             # how far we have come, slowed down for the swinging
 var _dip := 0.0                        # the bucket is held out lower for the rake
+var _open := 0.0                       # the sack's mouth: 0 shut in the fist .. 1 open for what goes in
 
 # the right hand
 var hand: FpHand                       # the bare hand
@@ -163,20 +165,22 @@ func refresh_gear() -> void:
 	var c := Gear.container()
 	var kind := String(c.kind)
 	if kind == "hand" or kind == "sack":
-		cont = Gear.container_model(Gear.container_tier(), true)
+		cont = Gear.held_model(Gear.container_tier(), true)
 		Gear.bell_on(cont)
 		_bar = String(cont.get_meta("bar"))
 		_yaw = 0.12
+		_open = 0.0
 		match String(c.id):
 			"kosar":
 				_scale = 0.62
 				_base = Vector3(-0.25, -0.15, -0.55)
 				_mouth = Vector3(0, 0.2, 0)
 			"zsak":
+				# by its gathered neck, hanging; the mouth falls open towards the other hand and a little towards us
 				_scale = 0.62
-				_base = Vector3(-0.24, -0.15, -0.5)
-				_mouth = Vector3(0, 0.38, -0.11)
-				_yaw = PI + 0.3            # held by the far rim, so we look down into it
+				_base = Vector3(-0.23, -0.17, -0.50)
+				_mouth = Vector3(0.15, float(cont.get_meta("grip")) + 0.04, 0)
+				_yaw = -0.40
 			_:
 				_scale = 0.72
 				_base = Vector3(-0.23, -0.16, -0.5)
@@ -185,8 +189,8 @@ func refresh_gear() -> void:
 		cont.top_level = true
 		add_child(cont)
 		_swing.reset()
-		_swing.damp = 1.5
-		_swing.limit = 0.42
+		_swing.damp = 1.5 if _bar != "neck" else 2.6
+		_swing.limit = 0.42 if _bar != "neck" else 0.26
 	# with a basket on the back the left hand is empty, until it takes the handcart
 	lhand = FpHand.make(true, _look())
 	lhand.size = HAND_K
@@ -278,6 +282,8 @@ func update(dt: float) -> void:
 		off.y -= 0.06
 	if _tug_t >= 0.0:
 		_tug_t += dt
+	if cont and _bar == "neck":
+		_mouth_opens(dt)
 	if cont and not pulling:
 		_carry(dt, off + Vector3(-0.20, 0.46, 0.06) * fling)
 		_let_go_of_it()
@@ -307,6 +313,10 @@ func _carry(dt: float, off: Vector3) -> void:
 	var arm := Vector3(cos(step) * 0.006, -absf(sin(step)) * 0.012, sin(step) * 0.017) * m * fast
 	_dip = move_toward(_dip, 1.0 if _act == "rake" and _t > 0.4 and _t < 0.86 else 0.0, dt * 6.0)
 	arm += Vector3(0.05, -0.12, -0.04) * smoothstep(0.0, 1.0, _dip)
+	var sack := _bar == "neck"
+	if sack:
+		# held up a little to what goes in
+		arm += Vector3(0.03, 0.03, 0.0) * _ease(_open)
 	var g := eye + yb * (Basis(Vector3.RIGHT, player.pitch * 0.55) * _base + off + arm)
 	var ground := player.global_position.y
 	g.y = maxf(g.y, ground + _hang + 0.004)
@@ -336,8 +346,26 @@ func _carry(dt: float, off: Vector3) -> void:
 	var x := Basis(Vector3.UP, _face + _yaw) * Vector3.RIGHT
 	x = (x - y * x.dot(y)).normalized()
 	cont.global_transform = Transform3D(Basis(x, y, x.cross(y)).scaled(Vector3.ONE * _scale), g + dir * _hang)
+	if sack:
+		# all of them round the gathered neck, the thumb on top
+		lhand.hold(g, -y, eye + yb * (Basis(Vector3.RIGHT, player.pitch * 0.45) * ELBOW_SACK + off * 0.5), _bar)
+		return
 	# four fingers under the handle, the thumb over it, the little finger outwards
 	lhand.hold(g, -x if x.dot(yb.x) > 0.0 else x, eye + yb * (Basis(Vector3.RIGHT, player.pitch * 0.35) * ELBOW_L + off * 0.5), _bar)
+
+## The fist lets half of the sack's neck go for whatever is on its way in, and gathers it again.
+func _mouth_opens(dt: float) -> void:
+	var on := false
+	match _act:
+		"pick":
+			on = _t > OUT * 0.6
+		"scoop":
+			on = _t > 0.24
+		"rake":
+			on = _t > 0.52
+	on = on or (snail != null and _fall >= 0.0)
+	_open = move_toward(_open, 1.0 if on else 0.0, dt / (0.20 if on else 0.28) * (Gear.pace() if _act == "pick" else 1.0))
+	Gear.open_mouth(cont, _ease(_open))
 
 ## The bucket is gone out of the left fist: it opens, and sinks out of view.
 func _let_go_of_it() -> void:
@@ -383,6 +411,8 @@ func _mouth_at() -> Vector3:
 
 ## The part of the opening we can see, on our right hand's side: the left fist hangs over its middle.
 func _rim_at() -> Vector3:
+	if cont and cont.visible and _bar == "neck":
+		return _mouth_at()                 # beside the fist already
 	return _mouth_at() + (Vector3(0.055, 0.0, 0.05) if cont and cont.visible else Vector3.ZERO)
 
 # --- the right hand --------------------------------------------------------------------------------

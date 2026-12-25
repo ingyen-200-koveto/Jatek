@@ -980,6 +980,7 @@ class Stream:
 				turns.append(buf)
 			var from := 0.0
 			for e in levels.size():
+				Game.breathe()
 				var ready: Array = []
 				for mesh: Mesh in levels[e]:
 					for buf: PackedFloat32Array in turns:

@@ -194,10 +194,15 @@ func build(u: UI) -> void:
 	vig.set_anchors_preset(Control.PRESET_FULL_RECT)
 	vig.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(vig)
+	Game.breathe()
 	_build_night()
+	Game.breathe()
 	_build_left()
+	Game.breathe()
 	_build_right()
+	Game.breathe()
 	_build_bottom()
+	Game.breathe()
 	_build_middle()
 
 # --- the night, from dusk to dawn ----------------------------------------------------------------

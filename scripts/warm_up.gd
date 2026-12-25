@@ -1,0 +1,115 @@
+class_name WarmUp
+extends SubViewport
+## Whatever the graphics card sees for the first time it has to get ready for, and for a whole land at once that
+## stops the picture for seconds. So while the land is put together behind a card, look() draws this window on it now
+## and then, too small to see anything in: what has been added since gets its turn with the card's driver there, on
+## other threads, while the work goes on. When it stands, appear() lets it come into the real picture a few kinds of
+## things at a time.
+
+const EVERY := 90                      # ms at least between two looks
+const PATIENCE := 9000                 # ms: whatever has not appeared by then comes at once
+
+var _next := 0
+var _cam: Camera3D
+
+func _init() -> void:
+	size = Vector2i(32, 18)
+	render_target_update_mode = SubViewport.UPDATE_DISABLED
+	gui_disable_input = true
+	audio_listener_enable_3d = false
+	_cam = Camera3D.new()
+	_cam.position = Vector3(0, -300, 0)
+	_cam.rotation.x = -PI / 2
+	_cam.far = 0.2
+	add_child(_cam)
+
+func _ready() -> void:
+	_cam.make_current()
+	_cam.force_update_transform()          # (else it would stay in the middle of everything until the next frame)
+	like(get_tree().root)
+
+## The same kind of picture as the real one: the card gets ready for that and no other.
+func like(vp: Viewport) -> void:
+	msaa_3d = vp.msaa_3d
+	use_taa = vp.use_taa
+	screen_space_aa = vp.screen_space_aa
+	positional_shadow_atlas_size = 256
+	var e := Environment.new()
+	e.background_mode = Environment.BG_COLOR
+	e.ssao_enabled = bool(Game.settings.ssao)
+	_cam.environment = e
+
+func look() -> void:
+	var now := Time.get_ticks_msec()
+	if now >= _next:
+		render_target_update_mode = SubViewport.UPDATE_ONCE
+		_next = now + EVERY
+
+## What makes one thing different from another for the graphics card: its materials, the make-up of its mesh, and
+## whether it is mirrored.
+static func _kind(g: GeometryInstance3D) -> String:
+	var over: Variant = g.material_override
+	var mesh: Mesh
+	var more := ""
+	if g is MeshInstance3D:
+		mesh = (g as MeshInstance3D).mesh
+	elif g is MultiMeshInstance3D:
+		var mm := (g as MultiMeshInstance3D).multimesh
+		if mm:
+			mesh = mm.mesh
+			more = "m%d%d" % [int(mm.use_colors), int(mm.use_custom_data)]
+	else:
+		return "%s %s" % [g.get_class(), over.get_instance_id() if over else 0]
+	if mesh == null:
+		return ""
+	var k := PackedStringArray([more, "-" if g.global_transform.basis.determinant() < 0.0 else "+", str(g.cast_shadow)])
+	for s in mesh.get_surface_count():
+		var mat: Material = over
+		if mat == null and g is MeshInstance3D:
+			mat = (g as MeshInstance3D).get_surface_override_material(s)
+		if mat == null:
+			mat = mesh.surface_get_material(s)
+		k.append("%d:%d" % [mat.get_instance_id() if mat else 0, (mesh as ArrayMesh).surface_get_format(s) if mesh is ArrayMesh else 0])
+	return " ".join(k)
+
+## Lets everything under `top` that is to be seen appear bit by bit. The card on the screen goes on meanwhile.
+## (By the layers, not by `visible`: that belongs to the game, which may hide something in the meantime.)
+func appear(top: Node) -> void:
+	var first := []                    # one of each kind: [thing, its layers]
+	var rest := []                     # and all the others like them
+	var seen := {}
+	for g: GeometryInstance3D in top.find_children("*", "GeometryInstance3D", true, false):
+		if g.layers == 0 or not g.is_visible_in_tree():
+			continue
+		var k := _kind(g)
+		if k == "":
+			continue
+		(rest if seen.has(k) else first).append([g, g.layers])
+		seen[k] = true
+		g.layers = 0
+	Game.trace("%d kinds of things, %d more like them" % [first.size(), rest.size()])
+	get_tree().root.disable_3d = false
+	var t0 := Time.get_ticks_msec()
+	await _picture()
+	await _picture()
+	var lot := 4
+	while not first.is_empty() and Time.get_ticks_msec() - t0 < PATIENCE:
+		for i in mini(lot, first.size()):
+			_show(first.pop_back())
+		# what a picture with something new in it takes longer than the next one, which has nothing new
+		var extra: float = await _picture() - await _picture()
+		lot = clampi(lot * 2 if extra < 10.0 else (lot if extra < 30.0 else lot / 2), 2, 64)
+	for a: Array in first + rest:
+		_show(a)
+	await _picture()
+	await _picture()
+	Game.trace("everything is there")
+
+static func _show(a: Array) -> void:
+	if is_instance_valid(a[0]):
+		(a[0] as GeometryInstance3D).layers = a[1]
+
+func _picture() -> float:
+	var t := Time.get_ticks_usec()
+	await RenderingServer.frame_post_draw
+	return (Time.get_ticks_usec() - t) / 1000.0

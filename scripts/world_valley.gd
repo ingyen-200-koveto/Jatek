@@ -55,9 +55,10 @@ func place(what: String) -> Vector2:
 
 func _layout() -> void:
 	super()
-	J = JSON.parse_string(FileAccess.get_file_as_string(INDEX))
+	Game.elsewhere(func() -> void:
+		J = JSON.parse_string(FileAccess.get_file_as_string(INDEX))
+		_raw = FileAccess.get_file_as_bytes(BIN).decompress(int(J.size), FileAccess.COMPRESSION_DEFLATE))
 	J.vans[FestNight.VAN_AT] = [-10.8, -12.35, 0.05]       # on the night of the festival he comes to the village
-	_raw = FileAccess.get_file_as_bytes(BIN).decompress(int(J.size), FileAccess.COMPRESSION_DEFLATE)
 	var q: Array = J.play
 	play = Rect2(q[0], q[1], q[2], q[3])
 	_hw = int(J.nx)
@@ -559,6 +560,11 @@ func _run(pts: Array, mat: Material) -> void:
 
 ## Standing water at one height: a still sheet, only where it shows.
 func _still(wy: float, mat: Material) -> void:
+	var made: Array = [null]
+	Game.elsewhere(func() -> void: made[0] = _still_mesh(wy))
+	add_child(MeshLib.mi(made[0], mat, Vector3.ZERO, Vector3.ZERO, false))
+
+func _still_mesh(wy: float) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var c := 4
@@ -577,7 +583,7 @@ func _still(wy: float, mat: Material) -> void:
 				st.set_normal(Vector3.UP)
 				st.set_uv(Vector2(x + q.x, z + q.y))
 				st.add_vertex(Vector3(x + q.x, wy, z + q.y))
-	add_child(MeshLib.mi(MeshLib.agree_winding(st.commit()), mat, Vector3.ZERO, Vector3.ZERO, false))
+	return MeshLib.agree_winding(st.commit())
 
 ## Where the lake gets deep nobody wades on, from the shore or from the island.
 func _shore() -> void:
@@ -611,6 +617,7 @@ func use(id: String) -> void:
 func _grow(kind: String, mesh: Mesh, mat: Material, vis_end: float, shadows := false, lod: Mesh = null, lod_from := 35.0) -> void:
 	if not J.kinds.has(kind) or mesh == null:
 		return
+	Game.breathe()
 	if not _slices.has(kind):
 		var buf := _floats("i_" + kind)
 		var starts: Array = J.kinds[kind].chunks
@@ -637,6 +644,7 @@ func _grow(kind: String, mesh: Mesh, mat: Material, vis_end: float, shadows := f
 		if shadows:
 			versions.append([lod, 0.0, lod_from, only])
 	for slice: Array in _slices[kind]:
+		Game.breathe()
 		var buf: PackedFloat32Array = slice[0]
 		var made := {}
 		for v: Array in versions:
@@ -666,6 +674,7 @@ func _grow(kind: String, mesh: Mesh, mat: Material, vis_end: float, shadows := f
 			add_child(inst)
 
 func _trees() -> void:
+	Game.elsewhere(_grown)
 	for kind in 6:
 		var parts := VegLib.tree(kind)
 		var n := "tree%d" % kind
@@ -676,8 +685,20 @@ func _trees() -> void:
 	# trunks to bump into, and the sedge tussocks (knee high)
 	var t := _floats("trunks")
 	for i in range(0, t.size(), 3):
+		Game.breathe()
 		var low := t[i + 2] < 0.0
 		MeshLib.static_cyl(self, absf(t[i + 2]), 1.0 if low else 4.0, Vector3(t[i], ground_y(t[i], t[i + 1]) + (0.4 if low else 2.0), t[i + 1]))
+
+## Every plant's shape is worked out beforehand (they are kept): that part needs nothing of the scene.
+func _grown() -> void:
+	VegLib.snag()
+	for far in [false, true]:
+		for make: Callable in [VegLib.burdock, VegLib.fern, VegLib.nettle, VegLib.wild_garlic, MarshVeg.cattail, MarshVeg.tussock, Crops.wheat, Crops.sunflower, Crops.cabbage, Crops.vine]:
+			make.call(far)
+		for v in 2:
+			MarshVeg.reed(v, far)
+			MarshVeg.lily(v, far)
+	Cover._layers()
 
 func _plants() -> void:
 	for kind in 3:

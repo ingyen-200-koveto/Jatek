@@ -253,14 +253,15 @@ func _second(sk: Skeleton3D, gx: Transform3D, rb: Basis, dt: float) -> void:
 	var s := _shoulder(sk, gx, 1)
 	var hang := float(second.get_meta("grip", 0.4)) * cont_scale
 	var arm := rb.inverse() * (gx * sk.get_bone_global_pose(_b[1][2]).origin - s)
-	var g := s + rb * Vector3(cont_out, -0.405, clampf(arm.z * 0.42, -0.09, 0.09) - 0.012)
+	var sack := cont_bar == "neck"
+	var g := s + rb * (Vector3(cont_out, -0.405, clampf(arm.z * 0.42, -0.09, 0.09) - 0.012) if not sack else _held_up(1.0, arm.z))
 	var floor_y := rig.global_position.y + 0.006
 	g.y = maxf(g.y, floor_y + hang)
 	g = _coming(1, g)
 	if give != null:
 		g = g.lerp(give[0], float(give[1]))
 	var t := _swing(g, hang, rb, dt, floor_y if came[1] == null else -INF, true)
-	_fist(sk, gx, rb, 1, g, t, hang, second, rb * Vector3(0.45, 0.0, 1.0))
+	_fist(sk, gx, rb, 1, g, t, hang, second, rb * (Vector3(0.45, 0.0, 1.0) if not sack else Vector3(0.55, -0.75, 0.8)))
 
 ## On its way from another hand into this one.
 func _coming(i: int, g: Vector3) -> Vector3:
@@ -273,7 +274,7 @@ func _coming(i: int, g: Vector3) -> Vector3:
 func _fist(sk: Skeleton3D, gx: Transform3D, rb: Basis, i: int, g: Vector3, t: Transform3D, hang: float, what: Node3D, pole: Vector3) -> void:
 	var h := hands[i] as FpHand
 	var s := _shoulder(sk, gx, i)
-	var axis := -t.basis.x.normalized()
+	var axis := -t.basis.x.normalized() if cont_bar != "neck" else -t.basis.y.normalized()
 	var e := s + rb * Vector3(0.04 * float(OUT[i]), -0.2, 0.05)
 	for n in 3:
 		h.hold(g, axis, e, cont_bar)
@@ -403,10 +404,16 @@ func _carry(sk: Skeleton3D, gx: Transform3D, rb: Basis, dt: float) -> void:
 	# the arm hangs nearly straight; with a weight in the hand it swings much less than an empty one
 	var arm := rb.inverse() * (gx * sk.get_bone_global_pose(_b[0][2]).origin - s)
 	var want := Vector3(-cont_out, -0.405, clampf(arm.z * 0.42, -0.09, 0.09) - 0.012)
+	var sack := cont_bar == "neck"
+	if sack:
+		# a sack: by its neck, the elbow bent; its mouth comes round to the other hand when something goes in
+		var meet := _meets()
+		want = _held_up(-1.0, arm.z).lerp(_bent(sk, gx, rb) * Vector3(0.050, -0.190, -0.255), meet)
+		Gear.open_mouth(cont, smoothstep(0.35, 1.0, meet))
 	_off[0] = want if _hang.resting() else (_off[0] as Vector3).lerp(want, 1.0 - exp(-18.0 * dt))
 	var g: Vector3 = s + rb * (_off[0] as Vector3)
 	var floor_y := rig.global_position.y + 0.006
-	var pole := rb * Vector3(-0.45, 0.0, 1.0)
+	var pole := rb * (Vector3(-0.45, 0.0, 1.0) if not sack else Vector3(-0.55, -0.75, 0.8))
 	if _fk > 0.0:
 		# it goes up with the arm, swings right over and comes down on its bottom beside them
 		var f := fall.hand(0, fall.t)
@@ -416,7 +423,7 @@ func _carry(sk: Skeleton3D, gx: Transform3D, rb: Basis, dt: float) -> void:
 	g.y = maxf(g.y, floor_y + hang)
 	g = _coming(0, g + tug)
 	var t := _swing(g, hang, rb, dt, floor_y)
-	var axis := -t.basis.x.normalized()
+	var axis := -t.basis.x.normalized() if not sack else -t.basis.y.normalized()
 	var e := s + rb * Vector3(-0.04, -0.2, 0.05)
 	for n in 3:
 		h.hold(g, axis, e, cont_bar)
@@ -428,6 +435,22 @@ func _carry(sk: Skeleton3D, gx: Transform3D, rb: Basis, dt: float) -> void:
 	t.origin = g - t.basis.y.normalized() * hang
 	cont.global_transform = t
 	_place(sk, gx, 0, h.global_transform, k, pole)
+
+## Where a fist holds a sack up beside the belly, from its shoulder (o: which side; swing: how far the arm swings fore and aft).
+func _held_up(o: float, swing: float) -> Vector3:
+	return Vector3(o * cont_out, -0.170, -0.165 + clampf(swing * 0.22, -0.04, 0.04))
+
+## 0..1: a snail is on its way from the grass into the sack, the two hands come together in front of the belly.
+func _meets() -> float:
+	if action != "pick" or cont == null or not cont.visible or cont_bar != "neck":
+		return 0.0
+	return smoothstep(0.46, 0.70, action_t) * (1.0 - smoothstep(0.86, 1.04, action_t))
+
+## How the trunk leans now, in the character's own space: what is before the belly stays before it when they bend down.
+func _bent(sk: Skeleton3D, gx: Transform3D, rb: Basis) -> Basis:
+	if _spine < 0:
+		return Basis()
+	return (rb.inverse() * gx.basis * sk.get_bone_global_pose(_spine).basis * sk.get_bone_global_rest(_spine).basis.inverse() * gx.basis.inverse() * rb).orthonormalized()
 
 ## How the container hangs from the fist now.
 func _swing(g: Vector3, hang: float, rb: Basis, dt: float, floor_y: float, other := false) -> Transform3D:
@@ -442,7 +465,10 @@ func _swing(g: Vector3, hang: float, rb: Basis, dt: float, floor_y: float, other
 	else:
 		_face = face
 	var y := -dir
-	var f := Vector3(sin(face), 0, cos(face)).rotated(Vector3.UP, cont_yaw - PI / 2)
+	var turn := cont_yaw
+	if cont_bar == "neck":
+		turn = PI - 0.5 if other else 0.5      # the side of the mouth that opens: towards the other hand
+	var f := Vector3(sin(face), 0, cos(face)).rotated(Vector3.UP, turn - PI / 2)
 	var x := (f - y * f.dot(y)).normalized()
 	return Transform3D(Basis(x, y, x.cross(y)).scaled(Vector3.ONE * cont_scale), g + dir * hang)
 
@@ -536,7 +562,16 @@ func _tool(sk: Skeleton3D, gx: Transform3D, rb: Basis, dt: float) -> void:
 			return
 		if _show_k <= 0.0:
 			var picking := action == "pick"
-			h.pose("reach" if picking and action_t < 0.35 else ("pinch" if picking else "rest"))
+			var meet := _meets()
+			h.pose("reach" if picking and (action_t < 0.35 or action_t > 0.80) else ("pinch" if picking else "rest"))
+			if meet > 0.0:
+				# over the open mouth, and let go
+				var m := cont.global_transform * Vector3(0.15, float(cont.get_meta("grip")) + 0.04, 0.0)
+				var b := rb * _bent(sk, gx, rb)
+				var x := _facing(b * Vector3(-0.72, -0.42, -0.45), b * Vector3(0.15, 0.75, -0.62), Vector3.ZERO)
+				x.origin = m + b * Vector3(0.01, 0.045, -0.02) - x.basis * Vector3(-0.022, -0.052, -0.135)
+				_place(sk, gx, 1, x, meet, b * Vector3(0.9, -0.5, -0.1))
+				return
 			_place(sk, gx, 1, Transform3D.IDENTITY, 0.0, Vector3.ZERO)
 			return
 		# the palm up in front of the chest, the snail on it

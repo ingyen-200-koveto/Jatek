@@ -84,7 +84,7 @@ func take(grip: Callable, fill: float, count: int) -> void:
 
 func _make_pail() -> void:
 	_clear_pail()
-	_pail = Gear.container_model(Gear.container_tier(), true)
+	_pail = Gear.held_model(Gear.container_tier(), true)
 	Gear.bell_on(_pail)
 	Gear.set_fill(_pail, _fill[0], _fill[1])
 	_pail.top_level = true
@@ -194,7 +194,8 @@ func _bucket(dt: float, off: Vector3) -> void:
 				h.visible = false
 				return
 	var hang := v._hang
-	var x := yb * Basis(Vector3.UP, -0.12) * Vector3.RIGHT
+	var turn := PI + 0.40 if v._bar == "neck" else -0.12       # the sack's own side of the mouth lies in this palm too
+	var x := yb * Basis(Vector3.UP, turn) * Vector3.RIGHT
 	if _pail:
 		var eye := v.cam.global_position
 		if _swing.resting():
@@ -212,10 +213,16 @@ func _bucket(dt: float, off: Vector3) -> void:
 		_face = lerp_angle(_face, v.player.yaw, 1.0 - exp(-10.0 * dt))
 		_face = v.player.yaw + clampf(angle_difference(v.player.yaw, _face), -0.45, 0.45)
 		var y := -dir
-		x = Basis(Vector3.UP, _face - 0.12) * Vector3.RIGHT
+		x = Basis(Vector3.UP, _face + turn) * Vector3.RIGHT
 		x = (x - y * x.dot(y)).normalized()
 		var s := v._scale * (lerpf(_s0, 1.0, FpView._ease(_t / Pair.HOME)) if act == "home" else 1.0)
 		_pail.global_transform = Transform3D(Basis(x, y, x.cross(y)).scaled(Vector3.ONE * s), g + dir * hang * s / v._scale)
+	if v._bar == "neck":
+		# a sack: round its gathered neck, the thumb on top
+		var down := -_pail.global_basis.y.normalized() if _pail else Vector3.DOWN
+		var es := FpView.ELBOW_SACK * Vector3(-1, 1, 1)
+		h.hold(g, down, v.cam.global_position + yb * (Basis(Vector3.RIGHT, v.player.pitch * 0.45) * es + off * 0.5), v._bar)
+		return
 	h.hold(g, x if x.dot(yb.x) > 0.0 else -x, ex, v._bar)
 
 ## Both hands where the friend's foot goes, or on top of the wall in front of us.

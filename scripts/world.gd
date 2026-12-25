@@ -127,6 +127,7 @@ func build(seed_v := 2026) -> void:
 		var ts := Time.get_ticks_msec()
 		_step_span = Vector2(float(i) / steps.size(), (i + 1.0) / steps.size())
 		_planting = step.get_method() in ["_trees", "_plants"]
+		Game.stage = "world" + step.get_method()
 		step.call()
 		times.append("%s %d" % [step.get_method().trim_prefix("_"), Time.get_ticks_msec() - ts])
 		Game.build_step((i + 1.0) / steps.size())
@@ -547,6 +548,7 @@ func _environment() -> void:
 	var sky := Sky.new()
 	sky_mat = ShaderMaterial.new()
 	sky_mat.shader = load("res://shaders/sky.gdshader")
+	Game.breathe()
 	sky_mat.set_shader_parameter("shape_tex", _cloud_tex(false))
 	sky_mat.set_shader_parameter("detail_tex", _cloud_tex(true))
 	sky.sky_material = sky_mat
@@ -588,18 +590,21 @@ func _environment() -> void:
 	env.adjustment_enabled = true
 	env.adjustment_saturation = 1.22
 	env.adjustment_contrast = 1.06
+	Game.breathe()
 	var we := WorldEnvironment.new()
 	we.environment = env
 	if not Game.nan_guard_off:
 		var comp := Compositor.new()
 		comp.compositor_effects = [NanGuard.new()]
 		we.compositor = comp
+	Game.breathe()
 	cam_attr = CameraAttributesPractical.new()
 	cam_attr.dof_blur_far_enabled = true
 	cam_attr.dof_blur_far_distance = 32.0
 	cam_attr.dof_blur_far_transition = 40.0
 	cam_attr.dof_blur_amount = 0.07
 	we.camera_attributes = cam_attr
+	Game.breathe()
 	add_child(we)
 	sun = DirectionalLight3D.new()
 	sun.shadow_enabled = true
