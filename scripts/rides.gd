@@ -48,6 +48,7 @@ var _brake := false
 var _held := 0.0
 
 var _send := [0.0, 0.0]
+var _still := [9.0, 9.0]               # how long each has been standing: the others are told of that too, for a second
 var _idle := [0.0, 0.0]
 var _shown: ValleyPlaces
 var _was_yaw := 0.0
@@ -490,7 +491,11 @@ func _boat(dt: float) -> void:
 		if rower == 0:
 			_drift(dt)
 		_send[0] += dt
-		if _send[0] > 1.0 / 15.0 and (rower != 0 or absf(v) > 0.01 or absf(turn) > 0.01 or _adrift):
+		if rower == 0 and absf(v) < 0.01 and absf(turn) < 0.01:
+			v = 0.0
+			turn = 0.0
+		_still[0] = 0.0 if rower != 0 or v != 0.0 or turn != 0.0 or _adrift else _still[0] + dt
+		if _send[0] > 1.0 / 15.0 and _still[0] < 1.0:
 			_send[0] = 0.0
 			Net.stream("boat", [at.x, at.y, yaw, v, turn, stroke, pull[0], pull[1]])
 	else:
@@ -663,7 +668,8 @@ func _car(dt: float) -> void:
 			fast = 0.0
 			_tell_car()
 		_send[1] += dt
-		if _send[1] > 1.0 / 15.0 and (fast > 0.0 or phase != phase_to):
+		_still[1] = 0.0 if fast > 0.0 or phase != phase_to else _still[1] + dt
+		if _send[1] > 1.0 / 15.0 and _still[1] < 1.0:
 			_send[1] = 0.0
 			_tell_car()
 		# left at the far end: after a while it is back at the station

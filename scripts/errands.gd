@@ -303,7 +303,7 @@ func on_msg(kind: String, _from: int, data: Variant) -> bool:
 				got += " · +%d %s" % [int(q.lettuce), Game.t("er_lettuce")]
 			if q.has("paprika"):
 				got += " · +%d %s" % [int(q.paprika), Game.t("er_paprika")]
-			m.ui.banner("gift", Game.t("er_done"), got)
+			m.ui.notify("gift", Game.t("er_done"), got)     # (at the side: the middle belongs to who thanks us)
 			Game.play("coin", -4.0)
 			Game.play("chime", -4.0, 1.1)
 	_refresh()
@@ -353,7 +353,7 @@ func step(dt: float) -> void:
 	for h: String in _things:
 		var p: Vector3 = _things[h][1].pos
 		var d := p.distance_to(pl.global_position)
-		if d < NEAR and (best == Vector3.INF or d < best.distance_to(pl.global_position)):
+		if d < NEAR and d > 2.4 and (best == Vector3.INF or d < best.distance_to(pl.global_position)):
 			best = p
 			what = _cap(Game.t("th_" + String(task(h).thing)))
 	m.ui.set_errand_mark(best, what, pl.global_position)

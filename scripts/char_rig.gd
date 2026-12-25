@@ -174,6 +174,24 @@ static func _mark_seat(mi: MeshInstance3D) -> void:
 			raw[i * stride + off + 3] = 76
 	mesh.surface_update_attribute_region(0, 0, raw)
 
+## A beard is drawn over the collar under it (character.gdshader, `ahead`); the moustache above it stays under the
+## nose. Its vertices are told apart by their colour too.
+static func _mark_tash(mi: MeshInstance3D) -> void:
+	var mesh := mi.mesh as ArrayMesh
+	if mesh == null:
+		return
+	var v: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var form := mesh.surface_get_format(0)
+	var stride := RenderingServer.mesh_surface_get_format_attribute_stride(form, v.size())
+	var off := RenderingServer.mesh_surface_get_format_offset(form, v.size(), Mesh.ARRAY_COLOR)
+	var raw: PackedByteArray = RenderingServer.mesh_get_surface(mesh.get_rid(), 0).get("attribute_data", PackedByteArray())
+	if raw.size() < stride * v.size():
+		return
+	for i in v.size():
+		if v[i].y > 0.905:
+			raw[i * stride + off + 3] = 230
+	mesh.surface_update_attribute_region(0, 0, raw)
+
 ## The shaft of a boot goes with the shin alone: what it had of the thigh pulled a corner of it up in a deep squat.
 static func _stiff_boots(mi: MeshInstance3D) -> void:
 	var mesh := mi.mesh as ArrayMesh
@@ -339,6 +357,11 @@ func build() -> void:
 		mi.set_instance_shader_parameter("tint2", Vector3(0.2, 0.2, 0.2))
 		mi.set_instance_shader_parameter("pattern", 0.0)
 		mi.set_instance_shader_parameter("wet", 0.0)
+		if String(mi.name) in ["fh_szakall", "fh_kecske"]:
+			mi.set_instance_shader_parameter("ahead", 0.075)
+			if not _tuned.has(mi.name):
+				_tuned[mi.name] = true
+				_mark_tash(mi)
 	_lid_bone = skeleton.find_bone("lid")
 	if _lid_bone >= 0:
 		_lid_rest = skeleton.get_bone_rest(_lid_bone).basis.get_rotation_quaternion()

@@ -6,6 +6,7 @@ instance uniform vec3 tint = vec3(1.0);
 instance uniform vec3 tint2 = vec3(0.2);
 instance uniform float pattern = 0.0;   // 0 plain, 1 check, 2 denim, 3 knit, 4 rubber, 5 skin, 6 hair
 instance uniform float wet = 0.0;       // rain darkens and polishes cloth
+instance uniform float ahead = 0.0;     // metres: a beard lies over whatever collar there is under it, so it is drawn that much nearer
 
 varying vec4 vcol;
 
@@ -19,6 +20,11 @@ float vnoise(vec2 p) {
 
 void vertex() {
 	vcol = COLOR;
+	vec4 seen = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+	if (ahead > 0.0 && !IN_SHADOW_PASS) {
+		seen.xyz *= 1.0 - min(ahead * smoothstep(0.92, 0.98, COLOR.a) / max(length(seen.xyz), 0.01), 0.5);
+	}
+	POSITION = PROJECTION_MATRIX * seen;
 }
 
 void fragment() {

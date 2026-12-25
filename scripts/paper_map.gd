@@ -177,12 +177,15 @@ func scribble(list: Array) -> void:
 		col.append(Vector4(c.r, c.g, c.b, 1.0))
 		if String(m[5]) != "":
 			if tags >= _tags.size():
-				var l := ValleyThings.words("", 0.2, 29.0 / MM.x * W, Color(0.13, 0.08, 0.05), "Nunito", 22)
+				var l := ValleyThings.words("", 0.2, 29.0 / MM.x * W, Color(0.13, 0.08, 0.05), "Nunito", 18)
 				var bold := FontVariation.new()     # (written over the drawing: thick, with the paper left clear round it)
 				bold.base_font = l.font
 				bold.variation_embolden = 0.9
 				l.font = bold
-				l.outline_modulate = Color(0.86, 0.78, 0.60)
+				l.outline_modulate = Color(0.80, 0.72, 0.54)
+				l.alpha_cut = Label3D.ALPHA_CUT_DISABLED        # (letters over their own edges, not into them)
+				l.render_priority = 2
+				l.outline_render_priority = 1
 				l.visibility_range_end = 0.0
 				l.layers = LAYER
 				_names.add_child(l)

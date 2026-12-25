@@ -118,6 +118,9 @@ func _ready() -> void:
 		if _args.has(k):
 			Game.no_save = true
 			Game.reset_game()
+	if _args.has("saves"):
+		Game.no_save = false             # test runs: goes on from the save in a data folder of the test's own
+		Game.load_game()
 	if _args.has("nan"):
 		NanGuard.tally_on = true
 	if _args.has("no_guard"):
@@ -361,6 +364,7 @@ func _go_menu() -> void:
 	player.show_hands(true)
 	running = false
 	voice.stop()
+	errands.clear()
 	player.park()
 	_clear_remotes()
 	buyer.radio.stop()
@@ -3559,18 +3563,69 @@ func _test_errands() -> void:
 			said = (world as WorldValley).things.homes.villager(id.get_slice(":", 1)).speech.text
 		print("[res]    -> %s; doors %s; on backs %s, ours \"%s\", money %d, lettuce %d; errands %s; lines %s" % [said, str((world as WorldValley).things.homes.open_doors()), str(errands.has), player.rig.tied, Game.money, Game.lettuce, str(Game.errands), str(errands.lines())])
 
+## Test runs: --indoors[=haz1,haz2] walks into each house on foot, to whoever lives there, into the other room and
+## out again, and says where it could not get through.
+func _test_indoors() -> void:
+	if not _args.has("indoors") or mode != Mode.PLAY or t < 1.0 or _args.has("_in"):
+		return
+	_args["_in"] = 1
+	var hs := (world as WorldValley).things.homes
+	var some := String(_args.indoors).split(",", false)
+	for id: String in ValleyHomes.HOMES:
+		if String(_args.indoors) != "1" and not id in some:
+			continue
+		var h: Dictionary = hs.homes[id]
+		var p := ValleyHomes.porch(h.kind)
+		var xf: Transform3D = h.xf
+		hs._furnish(id)
+		hs.set_door(id, true, false)
+		var v: Villager = h.who
+		var to: Vector3 = xf.affine_inverse() * (v.global_transform * Vector3(0.0, 0, -0.95))
+		var dx := -1.75 if p else -0.55
+		var px := -2.62 if p else -2.52
+		var way := -0.58 if p else -0.02
+		var legs := [Vector2(-1.22, 4.4), Vector2(-1.35, 2.1), Vector2(dx, 1.75), Vector2(dx, 0.55)] if p else [Vector2(dx, 4.8), Vector2(dx, 3.2), Vector2(dx, 1.9)]
+		var back := legs.duplicate()
+		back.reverse()
+		var there := [Vector2(px + 0.7, way), Vector2(px - 0.7, way)] if to.x < px else [Vector2(to.x, to.z), Vector2(px + 0.7, way), Vector2(px - 0.7, way), Vector2(px + 0.7, way)]
+		if to.x < px:
+			there += [Vector2(to.x, to.z), Vector2(px - 0.7, way), Vector2(px + 0.7, way)]
+		var a0: Vector3 = xf * Vector3(legs[0].x, 0, legs[0].y)
+		player.spawn_at(Vector3(a0.x, world.floor_y(a0.x, a0.z), a0.z), 0.0)
+		var log_ := []
+		for q: Vector2 in legs.slice(1) + there + back:
+			var goal := xf * Vector3(q.x, 0, q.y)
+			var t0 := t
+			var ok := false
+			Input.action_press("move_forward")
+			while t - t0 < 5.0:
+				var d := Vector2(goal.x - player.position.x, goal.z - player.position.z)
+				if d.length() < 0.28:
+					ok = true
+					break
+				player.yaw = atan2(-d.x, -d.y)
+				await get_tree().process_frame
+			var l: Vector3 = h.inv * player.position
+			log_.append("%s(%.1f,%.1f) %.1fs y%.2f" % ["" if ok else "STUCK at (%.2f,%.2f) for " % [l.x, l.z], q.x, q.y, t - t0, l.y])
+			if not ok:
+				player.spawn_at(Vector3(goal.x, player.position.y, goal.z), 0.0)
+		Input.action_release("move_forward")
+		print("[in] %s (%s): %s" % [id, h.kind, "; ".join(log_)])
+	print("[in] done")
+
 ## Test runs: --ride=SECONDS:what,... boat or car gets in, row/X/Y rows (stick to the right, astern), pump pumps
 ## when it can, stop, brake, out; says every two seconds where everything is.
 func _test_rides() -> void:
-	if not _args.has("ride") or mode != Mode.PLAY:
+	if not _args.has("ride") or mode != Mode.PLAY and not (mode == Mode.LOBBY and _roam):
 		return
-	if t > float(_args.get("_rt", 0.0)):
-		_args["_rt"] = t + float(_args.get("ride_dbg", "2"))
-		print("[ride] t=%.1f boat %s yaw %.2f v %.2f %s; car s %.1f v %.2f way %d push %d %s; me %s lock \"%s\" prompt \"%s\"; friends %s" % [t, str(rides.at.snapped(Vector2.ONE * 0.1)), rides.yaw, rides.v, str(rides.who.boat), rides.s, rides.fast, rides.way,
+	var now := t if mode == Mode.PLAY else _real_t
+	if now > float(_args.get("_rt", 0.0)):
+		_args["_rt"] = now + float(_args.get("ride_dbg", "2"))
+		print("[ride] t=%.1f boat %s yaw %.2f v %.2f %s; car s %.1f v %.2f way %d push %d %s; me %s lock \"%s\" prompt \"%s\"; friends %s" % [now, str(rides.at.snapped(Vector2.ONE * 0.1)), rides.yaw, rides.v, str(rides.who.boat), rides.s, rides.fast, rides.way,
 			int(roundf(rides.phase_to / PI)), str(rides.who.car), str(player.position.snapped(Vector3.ONE * 0.1)), player.pair_lock, player.prompt, str(remotes.values().map(func(r): return r.global_position.snapped(Vector3.ONE * 0.1)))])
 	for e in String(_args.ride).split(","):
 		var at := float(e.get_slice(":", 0))
-		if t < at or t > at + 1.0 or _args.has("_r" + e):
+		if now < at or now > at + 1.0 or _args.has("_r" + e):
 			continue
 		_args["_r" + e] = 1
 		var what := e.get_slice(":", 1)
@@ -3584,10 +3639,15 @@ func _test_rides() -> void:
 			player.spawn_at(Vector3(to.x, world.floor_y(to.x, to.z), to.z), atan2(-d.x, -d.z))
 			player.pitch = -0.4
 			await get_tree().create_timer(0.4).timeout
-			print("[ride] t=%.1f at the %s: prompt \"%s\" target %s" % [t, what, player.prompt, str(player.use_target.get("id", ""))])
+			print("[ride] t=%.1f at the %s: prompt \"%s\" target %s" % [now, what, player.prompt, str(player.use_target.get("id", ""))])
 			player.said.emit("use", "ride:" + what)
 		elif what.begins_with("row"):
 			rides._ai = Vector2(float(what.get_slice("/", 1)), float(what.get_slice("/", 2)))
+		elif what.begins_with("in/"):
+			player.said.emit("use", "ride:" + what.get_slice("/", 1))
+		elif what.begins_with("at/"):
+			var q := Vector2(float(what.get_slice("/", 1)), float(what.get_slice("/", 2)))
+			player.spawn_at(Vector3(q.x, world.floor_y(q.x, q.y), q.y), 0.0)
 		elif what == "stop":
 			rides._ai = Vector2.INF
 			rides._ai_pump = false
@@ -3631,6 +3691,7 @@ func _test_hooks() -> void:
 	_test_pairs()
 	_test_rides()
 	_test_errands()
+	_test_indoors()
 	if _args.has("slip") and mode == Mode.PLAY:
 		# test: --slip=N seconds into the night: a few snails in the bucket (the host's), then down in the mud
 		var was := t - get_process_delta_time()
