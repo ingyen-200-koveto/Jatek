@@ -1212,6 +1212,8 @@ func _process(dt: float) -> void:
 	errands.step(dt)
 	_shut_doors(dt)
 	ui.set_errands(errands.lines())
+	if _args.has("photo"):
+		_photo()
 	_cart_step()
 	_send_t += dt
 	if _send_t > 1.0 / 15.0:
@@ -3708,8 +3710,6 @@ func _test_hooks() -> void:
 	_test_indoors()
 	if _args.has("still") and mode == Mode.PLAY:
 		t = minf(t, float(_args.still))          # test: the night stands still from there on
-	if _args.has("photo") and mode == Mode.PLAY:
-		_photo()
 	if _args.has("press"):
 		# test: --press=FRAME:text_key,... presses the first button that says so
 		for e in String(_args.press).split(","):
@@ -4091,6 +4091,8 @@ func _photo() -> void:
 		_photo_from = a
 		player.view.visible = false
 	ui.visible = _args.has("photo_ui")
+	# (only the last few in full: the ones before them are there to let time pass)
+	get_tree().root.scaling_3d_scale = float(Game.settings.res_scale) * (1.0 if n > int(_args.get("photo_n", "8")) - int(_args.get("photo_sharp", "99")) else 0.3)
 	if _args.has("photo_all") and n > int(_args.photo_all):
 		get_viewport().get_texture().get_image().save_png(String(_args.photo_to).replace(".png", "_%02d.png" % n))
 	if n > int(_args.get("photo_n", "8")):
