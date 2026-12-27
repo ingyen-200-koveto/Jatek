@@ -1413,7 +1413,7 @@ func _tab_team() -> void:
 			btn = Game.t("open_for") % Game.fmt_money(cost)
 			en = Game.money >= cost
 			cb = func(): buy.emit("map:" + id)
-		_tab_box.add_child(_info_row(Maps.ICON.get(id, "moon"), Maps.title(id), Maps.desc(id), btn, en, cb, note))
+		_tab_box.add_child(_info_row(Maps.ICON.get(id, "moon"), Maps.title(id), Maps.desc(id), btn, en, cb, note, OK if open else MUTED))
 
 ## Csigaháza: what can be mended, and what the shop has once it is open.
 func _tab_village() -> void:

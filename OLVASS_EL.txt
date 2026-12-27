@@ -230,9 +230,10 @@ csapat pénzéből lehet megnyitni, egyet pedig meg kell találni.
  * Nádas-mocsár: pallóút a nád között egy madárlesig, köd, békakoncert.
  * Alsóvölgy, a felvásárló a tó felé vezető úton áll: tó, vízimalom,
    kastélyrom, régi vasút és kőfejtő.
- * Titkos pince: az erdészház romjai között keressétek a csapóajtót!
-   Boltíves folyosók, régi boroshordók, forrás, vájt alagút, és a végén egy
-   igazi cseppkőbarlang. Nincs eső, csak a fejlámpád.
+ * Titkos pince: otthon, az Indulás lapon lehet megnyitni. A csapóajtó az
+   erdészház romjai között van, a lépcsőn le és fel is mehettek.
+   Boltíves termek, óriáshordók, régi pálinkafőző, oszlopos víztároló, vájt
+   járatok, két cseppkőbarlang és egy tó. Nincs eső, csak a fejlámpád.
 Minden helyen vannak mély sárfoltok is: ott beragad a csizma.
 
 GOMBÁK

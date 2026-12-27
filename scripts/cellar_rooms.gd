@@ -69,8 +69,9 @@ func _casks() -> void:
 	for x: float in CellarBrick.CASK_RIBS:
 		w._corbel(Vector3(x, 1.60, -11.5), -PI / 2)
 	# the way up to the bungs, and what was left standing about
-	_put("hordoletra", _floor(-4.98, -9.36), 0.05)
-	_solid(Vector2(-4.98, -9.55), Vector3(0.44, 1.5, 0.42))
+	# (in the corner where nobody comes by: along the other row one walks from the gallery's door straight ahead)
+	_put("hordoletra", _floor(-4.98, -4.34), PI + 0.05)
+	_solid(Vector2(-4.98, -4.15), Vector3(0.44, 1.5, 0.42))
 	var press := Vector2(-10.55, -8.0)
 	_put("szolopres", _floor(press.x, press.y), PI / 2 + 0.12, Gear.HEGY)
 	_solid(press, Vector3(1.05, 1.5, 1.25), 0.12)

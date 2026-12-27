@@ -114,6 +114,8 @@ const SZINPAD := "res://assets/props/szinpad.glb"  # the festival's stage, mende
 const BARLANG := "res://assets/props/barlang.glb"  # the cave behind the cellar (barlang_shape.py)
 const KIS := "res://assets/props/aprosag.glb"      # what goes along for one night, and the kettle at home (aprosag.py)
 const STORED := ["pince_krumpli", "pince_zsak1", "pince_zsak2", "pince_polc", "pince_polc_uveg", "pince_szarny_b", "pince_szarny_j",      # dry in the damp cellar
+	"oriashordo_a", "oriashordo_b", "oriashordo_c", "hordoletra", "palacktarto", "palack_a", "palack_b", "palack_a_tav", "palack_b_tav",
+	"ust", "ust_parazs", "kad", "korso_a", "korso_b",
 	"haz_bent_p", "haz_bent_p_szin", "haz_bent_c", "haz_bent_c_szin", "malomko"]              # and in the houses
 const OUT_THERE := ["feszer_kint", "cegtabla", "ladak", "farakas", "tonk", "talicska",     # parts of these two the rain gets to
 	"haz", "ajto", "csapo", "csipke", "alvaz", "parkany", "teto", "kakas_allo", "kakas", "lepcso", "labtorlo", "felirat", "falilampa",
