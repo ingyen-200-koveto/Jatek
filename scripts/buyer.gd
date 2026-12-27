@@ -205,7 +205,7 @@ func _counter(top: Vector3, scale_at: Vector3, gizi_at: Vector3, till_at: Vector
 	_p("gizi", g, 30.0)
 	_p("gizi_kepek", g, 25.0, false)
 	_p("gizi_uveg", g, 25.0, false)
-	_gizi = Snail.make_model(62.0, 0, 0.87)
+	_gizi = Snail.make_model(84.0, 0, 0.87)
 	_gizi_at = g + Vector3(0, 0.036, 0)
 	_gizi.position = _gizi_at
 	_van.add_child(_gizi)
@@ -347,7 +347,7 @@ func say(text: String) -> void:
 	if npc == null:
 		return
 	if _speech == null:
-		_speech = Speech.on(npc, "f", 0.92)
+		_speech = Speech.on(npc)
 	_speech.say(text)
 
 func said() -> String:
@@ -356,7 +356,7 @@ func said() -> String:
 ## Only his voice, without the words over his head (they are written somewhere else).
 func bare(on: bool) -> void:
 	if npc and _speech == null and on:
-		_speech = Speech.on(npc, "f", 0.92)
+		_speech = Speech.on(npc)
 	if _speech:
 		_speech.bare_voice = on
 

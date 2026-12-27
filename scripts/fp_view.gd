@@ -11,7 +11,7 @@ const HELD_LAYER := 8                  # the snail held up to the face has a lig
 const HAND_K := 0.9                    # the hands on the gear, a little smaller like the gear itself
 const PALM_K := 1.0                    # the bare right hand
 const SNAIL_AT := Vector3(0.012, -0.016, -0.088)   # where in the palm the snail sits (hand space)
-const PINCH_AT := Vector3(-0.022, -0.052, -0.135)  # between thumb and forefinger (hand space)
+const PINCH_AT := Vector3(-0.024, -0.060, -0.143)  # between thumb and fingers (hand space)
 const PALM_POS := Vector3(0.03, -0.135, -0.30)     # the palm held up with the snail on it
 const HIP_POS := Vector3(0.26, -0.50, -0.22)       # where the empty right hand comes from, out of view
 const ELBOW_L := Vector3(-0.34, -0.56, 0.02)       # the elbows, from the eyes
@@ -21,7 +21,7 @@ const POUR_ELBOW := Vector3(0.52, -0.34, -0.06)     # out to the side to turn th
 const SHOULDER_R := Vector3(0.23, -0.30, 0.06)
 const ELBOW_POLE := Vector3(0.30, -1.0, 0.25)
 const PALM_ZOOM := 2.7                 # the snail on the palm is drawn this much bigger
-const BUCKET_ZOOM := 1.2               # and this big when it drops in with the others
+const BUCKET_ZOOM := 1.7               # and this big when it drops in with the others
 ## The tool at rest: where the fist is, and which way it points. Upright, like a walking stick, so the wrist
 ## is straight and nothing hangs in front of what we look at.
 const REST := {
@@ -635,7 +635,7 @@ func _right(dt: float, off: Vector3) -> void:
 		if _act != "":
 			hand.transform = x
 			if _act == "pick" and _t < OUT + SHUT + OVER:
-				hand.pose("reach" if _t < OUT * 0.75 else "pinch")
+				hand.pose("reach" if _t < OUT * 0.75 else "grab")
 			else:
 				hand.pose("reach" if _t < BACK * 0.5 else "rest")
 			hand.aim(cam.global_transform * _elbow_at(x.origin))
@@ -835,7 +835,7 @@ func _move_swept() -> void:
 			var k := _ease((_t - 0.17 - 0.015 * i) / 0.1)
 			p = p.lerp(bowl, k)
 			b = b.rotated(Vector3.UP, k * float(s.r) * 0.3)
-			sz = lerpf(1.0, 0.5, k)
+			sz = lerpf(1.0, 0.40, k)
 			if _t > 0.54:
 				fly = (_t - 0.54 - 0.012 * i) / 0.13
 		elif _act == "rake":

@@ -1,11 +1,13 @@
 class_name News
 extends Control
-## News on the right, big news along the top and the night's name at its start. These are seen on
-## every screen where something can happen: out picking, on foot at home and over the team's book.
+## Big news along the top, the night's name at its start, and a line at the bottom for the rest.
+## These are seen on every screen where something can happen: out picking, on foot at home and over
+## the team's book. Nothing pops up in the corners.
 
 var ui: UI
-var _box: Control
-var _notes: Array = []
+var _line: PanelContainer
+var _words: Label
+var _line_t := 0.0
 var _holder: CenterContainer
 var _banner: PanelContainer
 var _icon: HudIcon
@@ -21,13 +23,6 @@ func build(u: UI) -> void:
 	ui = u
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_box = Control.new()
-	_box.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_box.offset_left = -28 - 360
-	_box.offset_right = -28
-	_box.offset_top = 98
-	_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_box)
 	_holder = CenterContainer.new()
 	_holder.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	_holder.offset_top = 122
@@ -62,6 +57,17 @@ func build(u: UI) -> void:
 	_intro.add_child(_intro_sub)
 	_intro.modulate.a = 0.0
 	add_child(_intro)
+	_line = Flat.pane(12, 20, 9)
+	_line.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_line.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_line.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_line.offset_top = -92
+	_line.offset_bottom = -92
+	_line.modulate.a = 0.0
+	add_child(_line)
+	_words = ui._label("", 19, ui.bold_font)
+	_words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_line.add_child(_words)
 
 ## Where the news goes on this screen: beside the book in the lobby, in the middle elsewhere.
 func place(screen: String) -> void:
@@ -72,56 +78,30 @@ func place(screen: String) -> void:
 	_holder.offset_top = 122 if screen == "play" else 60
 	_holder.offset_bottom = _holder.offset_top + 108
 	_intro.visible = screen == "play"
+	_line.offset_left = 0
+	_line.offset_right = 0
+	_line.anchor_left = 0.5
+	_line.anchor_right = 0.5
+	if screen == "play":
+		_line_t = 0.0
 
-func notify(kind: String, title: String, text := "") -> void:
-	var col: Color = UI.NOTE_COLORS.get(kind, UI.INK)
-	var p := Flat.pane(14, 14, 10, Color(Flat.GLASS, 0.72))
-	p.custom_minimum_size.x = 360
-	var h := Flat.row(12)
-	p.add_child(h)
-	h.add_child(HudIcon.make(kind, 34, ui.bold_font))
-	var v := Flat.col(0)
-	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	h.add_child(v)
-	var t := ui._label(title, 19, ui.bold_font, col.lightened(0.12))
-	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	t.custom_minimum_size.x = 280
-	v.add_child(t)
-	if text != "":
-		var b := ui._label(text, 16, ui.body_font, Color(0.86, 0.85, 0.79))
-		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		b.custom_minimum_size.x = 280
-		v.add_child(b)
-	_box.add_child(p)
-	p.position = Vector2(70, 0)
-	p.modulate.a = 0.0
-	_notes.push_front({"p": p, "t": 0.0, "new": true})
-	while _notes.size() > 3:
-		var old: Dictionary = _notes.pop_back()
-		(old.p as Control).queue_free()
+## A line at the bottom, for a few seconds; the next one takes its place.
+func tell(text: String, secs := 5.0) -> void:
+	_words.text = text
+	_words.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_words.custom_minimum_size.x = 0
+	var w := ui.bold_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x
+	if w > 860.0:
+		_words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_words.custom_minimum_size.x = minf(860.0, w * 0.58)
+	_line.reset_size()
+	_line_t = secs
 
-func _step_notes(dt: float) -> void:
-	var y := 0.0
-	for n in _notes.duplicate():
-		var p: Control = n.p
-		if not is_instance_valid(p):
-			_notes.erase(n)
-			continue
-		n.t += dt
-		p.reset_size()
-		if n.new:
-			n.new = false
-			p.position.y = y
-		p.position.y = lerpf(p.position.y, y, 1.0 - exp(-12.0 * dt))
-		p.position.x = lerpf(p.position.x, 0.0, 1.0 - exp(-14.0 * dt))
-		var out := clampf((float(n.t) - 4.5) / 0.5, 0.0, 1.0)
-		p.modulate.a = minf(1.0, float(n.t) / 0.2) * (1.0 - out)
-		if out >= 1.0:
-			p.queue_free()
-			_notes.erase(n)
-			continue
-		y += p.size.y + 8.0
+func _step_line(dt: float) -> void:
+	_line_t = maxf(0.0, _line_t - dt)
+	_line.modulate.a = move_toward(_line.modulate.a, 1.0 if _line_t > 0.0 else 0.0, dt * 5.0)
+	_line.visible = _line.modulate.a > 0.0
+	_line.offset_top = _line.offset_bottom - _line.get_combined_minimum_size().y
 
 func banner(kind: String, title: String, sub: String) -> void:
 	_queue.append([kind, title, sub])
@@ -157,6 +137,6 @@ func show_intro(title: String, sub: String) -> void:
 	tw.tween_property(_intro, "modulate:a", 0.0, 0.8)
 
 func _process(dt: float) -> void:
-	_step_notes(dt)
+	_step_line(dt)
 	if _banner.modulate.a > 0.0:
 		_banner.pivot_offset = _banner.size * 0.5

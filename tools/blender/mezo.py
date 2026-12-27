@@ -382,11 +382,7 @@ def ladik():
         for s in (-1, 1):
             beam(g, (s * (b - 0.03), y0 + 0.03, z), (s * (w - 0.035), np.interp(z, Z, f[3]) - 0.02, z), 0.045, 0.032, (0, 0, 1), z + s, S(0.42, 0.34, 0.25), 1)
         beam(g, (-b + 0.03, y0 + 0.042, z), (b - 0.03, y0 + 0.042, z), 0.045, 0.032, (0, 0, 1), z + 5, S(0.42, 0.34, 0.25), 1)
-    # rain water in the bottom, the pole it is pushed with, a sheaf of reed, the chain
-    s0 = len(g.f)
-    q = [(np.interp(z, Z, f[0]) * s * 0.92, 0.0, z) for s, zs in ((1, np.linspace(-1.2, 1.2, 7)), (-1, np.linspace(1.2, -1.2, 7))) for z in zs]
-    g.mat("jar").face([g.vert(p, (0.05, 0.06, 0.045, 0.78)) for p in q], [(p[0], p[2]) for p in q])
-    g.turn(s0, (0, 1, 0))
+    # the pole it is pushed with, a sheaf of reed, the chain
     pole(g, [(0.30, 0.20, -2.5), (0.27, 0.215, 0.0), (0.22, 0.30, 1.95)], 0.018, 0.020, PEEL, 4, 7)
     rnd = np.random.default_rng(2)
     for i in range(26):

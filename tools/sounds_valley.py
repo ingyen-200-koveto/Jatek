@@ -42,41 +42,6 @@ def crumbs(n, count, a, b, lo, hi, g=(0.2, 1.0)):
         put(x, ring(f, L / SR / 3.0, L, rng.uniform(0, 6)) * rng.uniform(*g), rng.uniform(a, b))
     return x
 
-# --- boots on the hard, stony cart road: heel, then the sole rolling over grit
-for k in range(4):
-    n = int(SR * 0.27); tt = T(n); x = np.zeros(n)
-    put(x, lp(noise(n), 0.035) * np.exp(-tt / 0.018) * 3.4 + ring(rng.uniform(105, 135), 0.022, n) * 0.55, 0.0)
-    roll = bp(noise(n), 0.10, 0.45) * np.interp(tt, [0, 0.03, 0.08, 0.15, 0.24], [0.15, 0.6, 1.0, 0.45, 0.0])
-    x += roll * (0.5 + 0.5 * np.abs(lp(noise(n), 0.01)) * 9.0) * 0.55
-    x += crumbs(n, 26, 0.012, 0.16, 40, 190, (0.05, 0.32))
-    put(x, lp(noise(n), 0.05) * np.exp(-tt / 0.012) * 1.5, 0.085 + rng.uniform(-0.01, 0.01))
-    save(f'step_road{k + 1}.wav', x, 0.55)
-
-# --- boots on planks laid over beams: a hollow, woody knock with the board giving a little
-for k in range(4):
-    n = int(SR * 0.4); tt = T(n); x = np.zeros(n)
-    f0 = [148, 171, 158, 186][k]
-    body = ring(f0, 0.055, n) * 1.0 + ring(f0 * 1.93, 0.035, n, 1.1) * 0.6 + ring(f0 * 3.4, 0.018, n, 0.4) * 0.38 + ring(f0 * 5.3, 0.009, n, 2.0) * 0.2
-    put(x, body + lp(noise(n), 0.09) * np.exp(-tt / 0.007) * 1.6, 0.0)
-    put(x, body * 0.45 + lp(noise(n), 0.12) * np.exp(-tt / 0.006) * 0.8, 0.075 + 0.008 * k)
-    if k % 2:                                       # one board in two complains
-        m = int(SR * 0.16); tm = T(m)
-        f = 420 + 160 * tm / 0.16 + 14 * np.sin(2 * np.pi * 31 * tm)
-        sq = np.tanh(3.0 * np.sin(2 * np.pi * np.cumsum(f) / SR)) * np.sin(np.pi * tm / 0.16) ** 2
-        put(x, lp(sq, 0.2) * 0.13, 0.09)
-    x += bp(noise(n), 0.2, 0.5) * np.exp(-tt / 0.03) * 0.12
-    save(f'step_wood{k + 1}.wav', x, 0.6)
-
-# --- boots through wet leaf litter: a soft crackling rush, a twig now and then
-for k in range(4):
-    n = int(SR * 0.36); tt = T(n)
-    sh = np.interp(tt, [0, 0.02, 0.07, 0.13, 0.19, 0.34], [0.1, 0.9, 0.5, 1.0, 0.5, 0.0])
-    x = bp(noise(n), 0.16, 0.6) * sh * (0.35 + np.abs(lp(noise(n), 0.03)) * 4.0)
-    x += crumbs(n, 34, 0.0, 0.24, 30, 120, (0.05, 0.28)) + lp(noise(n), 0.03) * np.exp(-tt / 0.03) * 1.6
-    if k == 2:
-        put(x, hp(noise(n), 0.5) * np.exp(-tt / 0.003) * 1.1 + ring(1500, 0.01, n) * 0.5, 0.05)
-    save(f'step_leaf{k + 1}.wav', x, 0.55)
-
 # --- the church bell: an old cast bell a little out of true (hum, prime, tierce, quint, nominal ...)
 n = int(SR * 7.0); tt = T(n); x = np.zeros(n)
 f0 = 392.0

@@ -7,7 +7,7 @@ enum State { CRAWL, HELD, GONE }
 
 ## Snails on the ground are drawn this much bigger than life so they can be spotted from standing
 ## height. Sizes and weights use the real millimetres.
-const VIS_K := 2.5
+const VIS_K := 4.4
 enum Species { ROMAN, GROVE, ALBINO, LEFTY, POND, RAMSHORN, GLASS, GOLDEN, GLOW, GHOST }
 ## Rare snails a collector wants: name, price for a mid-sized one, lives in water, shell size range (mm).
 const RARE := {
@@ -152,7 +152,7 @@ func setup(d: Dictionary) -> void:
 	scale = Vector3.ONE * mm * VIS_K / 1000.0
 	rotation.y = yaw
 	for mi in [body, shell]:
-		(mi as GeometryInstance3D).visibility_range_end = 24.0 if species != Species.GOLDEN and not LIGHT.has(species) else 60.0
+		(mi as GeometryInstance3D).visibility_range_end = 30.0 if species != Species.GOLDEN and not LIGHT.has(species) else 60.0
 		(mi as GeometryInstance3D).visibility_range_end_margin = 3.0
 		(mi as GeometryInstance3D).visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	shell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if species != Species.GHOST else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -188,7 +188,7 @@ func _light_up() -> void:
 	far.visibility_range_end = 60.0
 	far.extra_cull_margin = 2.0
 	_glow.add_child(far)
-	_glow.position = position + Vector3(0, 0.16, 0)
+	_glow.position = position + Vector3(0, 0.22, 0)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_VISIBILITY_CHANGED and _glow:
@@ -278,7 +278,7 @@ func _on_wall(t: float, world: World) -> void:
 ## Crawling: a slow wander that steers away from the road and the edges of the field.
 func step(dt: float, t: float, world: World, lures: Array = []) -> void:
 	if _glow:
-		_glow.position = position + Vector3(0, 0.16, 0)
+		_glow.position = position + Vector3(0, 0.22, 0)
 	if state != State.CRAWL:
 		_from = Vector3.INF
 		return

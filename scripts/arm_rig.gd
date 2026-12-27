@@ -10,7 +10,7 @@ const SIZE := 0.86                     # the gloves on these short, sturdy arms
 const BONES := [["upper_arm.L", "forearm.L", "hand.L"], ["upper_arm.R", "forearm.R", "hand.R"]]
 const OUT := [-1.0, 1.0]               # which way is outwards (the character faces -Z)
 const OVER := 0.72                     # so far along it is behind the shoulder, on its way onto the back (_sling)
-const SNAIL_K := 0.055                 # the snail held up: its shell this wide (m), big enough to be seen
+const SNAIL_K := 0.080                 # the snail held up: its shell this wide (m), big enough to be seen
 const SNAIL_AT := Vector3(0.012, -0.018, -0.088)   # where in the palm a picked snail sits (hand space)
 
 var rig: Node3D                        # the character: faces -Z, stands at its origin

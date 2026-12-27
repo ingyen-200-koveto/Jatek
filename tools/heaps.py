@@ -160,10 +160,10 @@ def drop(ring, level, n, size, seed):
 
 HEAPS = {
     # name: inner outline by height, the level when full, how many, shell size, seed
-    "round": (bucket, 0.105, 52, 0.050, 4),
-    "oval": (basket, 0.080, 84, 0.052, 5),
-    "back": (back, 0.430, 52, 0.052, 6),
-    "sack": (sack, 0.205, 58, 0.050, 7),
+    "round": (bucket, 0.105, 16, 0.071, 4),
+    "oval": (basket, 0.080, 31, 0.073, 5),
+    "back": (back, 0.430, 17, 0.073, 6),
+    "sack": (sack, 0.205, 17, 0.071, 7),
 }
 
 

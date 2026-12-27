@@ -1844,7 +1844,7 @@ func trail(pos: Vector3, yaw: float, size: float) -> void:
 
 func splat(pos: Vector3, yaw: float) -> void:
 	var i := _splat_i % SPLAT_MAX
-	_splat_mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, yaw), Vector3(pos.x, ground_y(pos.x, pos.z) + 0.002, pos.z)))
+	_splat_mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(1.5, 1.0, 1.5)), Vector3(pos.x, ground_y(pos.x, pos.z) + 0.002, pos.z)))
 	_splat_i += 1
 	_splat_mm.visible_instance_count = mini(_splat_i, SPLAT_MAX)
 

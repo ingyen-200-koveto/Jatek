@@ -251,6 +251,25 @@ func gear(bucket: int, tool: int, lamp := 1, coat := 0, ca := 0) -> void:
 	p.refresh_gear()
 	m._sync_cart()
 
+## The film crew moves out of the way what stands before the lens: every tree, bush or thing whose foot is so near to a place.
+func set_aside(where: Vector3, r: float, says := "") -> void:
+	for n: Node in m.world.find_children("*", "GeometryInstance3D", true, false):
+		var mi := n as MultiMeshInstance3D
+		if mi != null and mi.multimesh != null and mi.multimesh.instance_count > 0 and not String(mi.get_meta("kind", "")).begins_with("cover"):
+			var x := mi.global_transform
+			for i in mi.multimesh.instance_count:
+				var q := mi.multimesh.get_instance_transform(i)
+				var d := x * q.origin - where
+				if Vector2(d.x, d.z).length() < r and String(mi.get_meta("kind", "")).left(4) in ["bush", "tree", "snag"]:
+					print("[film] aside: ", mi.get_meta("kind"), " ", i, " at ", x * q.origin)
+					mi.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), q.origin))
+		elif mi == null and says != "":
+			var g := n as GeometryInstance3D
+			var d := g.global_position - where
+			if Vector2(d.x, d.z).length() < r and (String(g.name) + ("" if not g is MeshInstance3D or (g as MeshInstance3D).mesh == null else (g as MeshInstance3D).mesh.resource_name)).contains(says):
+				print("[film] aside: ", g.name, " at ", g.global_position)
+				g.visible = false
+
 ## A lamp of the film crew's: from where, at what, how strong, its colour, how wide.
 func light(from: Vector3, to: Vector3, power: float, col := Color(1.0, 0.86, 0.68), wide := 34.0, soft := 0.12, shadow := false) -> SpotLight3D:
 	var l := SpotLight3D.new()
@@ -700,7 +719,7 @@ func _go_eladas(dt: float) -> void:
 ## A whole patch with one pull of the rake.
 func _set_gereblye() -> void:
 	long = 3.34
-	gear(2, 3)
+	gear(int(_num("bucket", 3)), 3)          # (the sack, held by its neck)
 	hour(_num("hour", 0.41), 0.4)
 	hud_quiet()
 	clear_snails()
@@ -847,7 +866,7 @@ func _set_hajsza() -> void:
 	clear_snails()
 	m.running = false                      # (the deer goes where the film wants)
 	var o := _spot("-90.0,-30.0")
-	var way := _yaw("52")
+	var way := _yaw("80")                 # (52 before the old field wall stood there)
 	var f := Vector3(-sin(way), 0, -cos(way))
 	var r := Vector3(cos(way), 0, -sin(way))
 	me(o, way, -0.1)
@@ -976,6 +995,7 @@ func _set_falu() -> void:
 	p.spawn_at(ground(Vector3(-40, 0, -18)), 0.0)
 	Game.village = []
 	m.world.things.refresh()
+	set_aside(Vector3(-12.52, 0, -17.47), 0.5)          # (a hazel stands right where they do)
 	var c := String(m._args.get("from", "-14.6,1.95,-13.0")).split_floats(",")
 	var d := String(m._args.get("to", "-6.6,4.75,-26.0")).split_floats(",")
 	var fov := float(m._args.get("fov", 66.0))
@@ -1113,6 +1133,282 @@ func _set_gyujtemeny() -> void:
 	var on := Vector3(0, 0, 1.05)
 	var fov := float(m._args.get("fov", 44.0))
 	path = [[0.0, c, d, fov], [1.67, c + on, d + on, fov]]
+
+# --- what has come into the valley since: the leg up, each other's buckets, the handcar, the boat, who lives there,
+# and what only a storm and the fog bring out ---------------------------------------------------------------
+
+var _on := -1                          # the wall somebody is helped up
+var _rel := Transform3D()              # the snail in the hand that took it
+
+## A leg up, to the one that sits on top of the castle's wall.
+func _set_bak() -> void:
+	long = 4.2
+	gear(1, 1)
+	hour(_num("hour", 0.14), 0.0)
+	clear_snails()
+	bare()
+	_on = m.world.things.places.bell_wall
+	var w: Transform3D = m.world.walls[_on].x
+	var yaw := w.basis.get_euler().y
+	p.spawn_at(ground(w * Vector3(-5.0, 0, 16.0)), yaw)
+	friend("bajusz", w * Climb.HOLD_AT, yaw + PI / 2, "idle", 0.0, false, 0.5)
+	friend("piros", w * Vector3(-0.35, 0, 1.20), yaw - 0.3, "idle", 0.0, false, 0.0)
+	var d: Dictionary = m.field.make_snail(w.origin)
+	d.merge({"pos": w * SnailField.ON_WALL, "perch": _on, "sp": Snail.Species.ALBINO, "mm": 46.0, "yaw": yaw + 0.7, "seed": 4.2, "born": m.field.time - 60.0}, true)
+	_list = [m.field.add(d), null]
+	# first from this side of it, then (on the beat) from the other one: his face comes up over the edge
+	var q: Array = []
+	for k: Array in [["a", "0.05,1.00,3.10"], ["b", "0.34,0.78,0.20"], ["c", "-0.70,1.46,3.05"], ["d", "0.26,1.32,0.10"], ["e", "1.72,2.02,-2.50"], ["f", "0.20,1.90,-0.20"], ["g", "1.50,2.02,-2.30"], ["h", "0.18,2.00,-0.22"]]:
+		var v := String(m._args.get(k[0], k[1])).split_floats(",")
+		q.append(w * Vector3(v[0], v[1], v[2]))
+	var over := 5.0 * 14.0 / 30.0
+	path = [[0.0, q[0], q[1], _num("fov", 46.0)], [1.1, q[0].lerp(q[2], 0.25), q[1].lerp(q[3], 0.2), _num("fov", 46.0)], [over - 0.001, q[2], q[3], _num("fov", 46.0) - 1.0], [over, q[4], q[5], _num("fov2", 42.0)], [4.2, q[6], q[7], _num("fov2", 42.0) - 2.0]]
+	light(w * Vector3(-3.0, 2.2, 3.2), w * Vector3(0.3, 1.0, 0.2), _num("lamp", 1.5), Color(1.0, 0.84, 0.64), 40.0)
+	light(w * Vector3(2.6, 2.7, -2.6), w * Vector3(0.1, 1.9, -0.3), _num("lamp2", 0.9), Color(1.0, 0.86, 0.68), 34.0)
+
+const STEP_UP := 0.06                  # his boot goes into the other's hands (climb.gd: t is 0)
+
+func _go_bak(_dt: float) -> void:
+	var under := fid("bajusz")
+	var over := fid("piros")
+	var w: Transform3D = m.world.walls[_on].x
+	at(-1.9, "hands", func() -> void: m.pairs._bak(under, _on))
+	at(STEP_UP - 0.30, "up", func() -> void:
+		m.pairs._up(over, _on, under)
+		m.pairs.ups[over].walk = 0.30
+		m.pairs.ups[over].t = -0.30)
+	at(STEP_UP + Climb.UP + 0.10, "reach", func() -> void:
+		m.pairs.ups[over].grab = (_list[0] as Snail).global_position
+		m.pairs.ups[over].gt = 0.0)
+	# from then on it is in his fingers
+	var hand := rig("piros").arms.hands[1] as Node3D
+	at(STEP_UP + Climb.UP + 0.42, "got", func() -> void:
+		_rel = hand.global_transform.affine_inverse() * (_list[0] as Snail).global_transform
+		Game.play_at("pick", hand.global_position, m, 0.0, 1.05))
+	# over the shoulder, and into what hangs there
+	at(STEP_UP + Climb.UP + 0.10 + 0.60, "in", func() -> void:
+		(_list[0] as Snail).visible = false
+		Game.play_at("plop", hand.global_position, m, 2.0, 1.1))
+	if _done.has("got") and not _done.has("in") and is_instance_valid(_list[0]):
+		(_list[0] as Snail).global_transform = hand.global_transform * _rel
+		(_list[0] as Snail).scare(1.0)
+	if t > STEP_UP + Climb.FREE:
+		tracks[under].pts = [w * Climb.HOLD_AT]
+	talkers = {under: [2.4, 4.2]}
+
+## Out of somebody's hand goes a full bucket.
+func _set_elvesz() -> void:
+	long = 1.87
+	gear(1, 1)
+	hour(_num("hour", 0.15), 0.0)
+	clear_snails()
+	bare()
+	var o := _spot("-62.0,-24.0")
+	var way := _yaw("-70")
+	var f := Vector3(-sin(way), 0, -cos(way))
+	var r := Vector3(cos(way), 0, -sin(way))
+	p.spawn_at(ground(o - f * 30.0), way)
+	friend("sarga", o + r * 0.30, way + PI + 0.35, "idle", -0.05, false, 0.9)
+	friend("piros", o + r * 1.62 + f * 0.15, way + PI / 2 + 0.25, "idle", -0.15, false, 0.7)
+	_from = o
+	path = [[0.0, ground(o - f * 2.65 + r * 0.55, 0.92), ground(o + r * 0.72, 0.74), 42.0], [1.9, ground(o - f * 2.45 + r * 0.50, 0.90), ground(o + r * 0.62, 0.76), 41.0]]
+	light(ground(o - f * 2.6 - r * 0.6, 1.9), ground(o + r * 0.6, 0.8), _num("lamp", 0.9), Color(1.0, 0.84, 0.64), 40.0)
+	talkers = {fid("piros"): [1.0, 1.9]}
+	pose("sarga")
+
+func _go_elvesz(_dt: float) -> void:
+	const TAKES := 0.02
+	at(TAKES, "take", func() -> void: m.pairs._taken(fid("piros"), fid("sarga"), 0.9, 40))
+	at(TAKES + 0.40, "oh", func() -> void: mouth("sarga", "o"))
+	at(TAKES + Pair.TAKE - 0.02, "off", func() -> void:            # and off he goes with both
+		var here: Vector3 = tracks[fid("piros")].pts[0]
+		var way := _yaw("-70")
+		var f := Vector3(-sin(way), 0, -cos(way))
+		var r := Vector3(cos(way), 0, -sin(way))
+		walk("piros", [here, here + r * 1.2 + f * 0.35, here + r * 7.0 + f * 0.9], 2.9, t, "run", "idle"))
+	var see := ease_in(TAKES + 0.42, TAKES + 0.75)
+	(pose("sarga")[0]).turn = {"head": Vector3(0.0, -0.55 * see, 0.0), "spine": Vector3(-0.08 * see, -0.12 * see, 0.0)}
+	rig("sarga").mouth_force = 1.5 * see if t > TAKES + 0.4 else -1.0
+	look_at_("sarga", -0.4 * see, 0.0)
+
+## Two at the handcar's beam, and one who lets herself be taken along.
+func _set_hajtany() -> void:
+	long = 2.34
+	gear(1, 1)
+	hour(_num("hour", 0.116), 0.0)
+	clear_snails()
+	bare()
+	var x: Transform3D = m.rides.places().along(_num("s", 96.0))
+	p.spawn_at(ground(x.origin + Vector3(0, 0, 40)), 0.0)
+	for who: String in ["bajusz", "piros", "sarga"]:
+		friend(who, x.origin + Vector3(0, 0, 3), 0.0, "idle", 0.0, false, 0.6)
+	talkers = {fid("sarga"): [0.3, 2.3]}
+	path = [[0.0, x.origin + Vector3(0, 2, 6), x.origin, 46.0]]
+	_list = [light(Vector3.ZERO, Vector3.ONE, _num("lamp", 0.9), Color(1.0, 0.84, 0.64), 42.0)]
+
+func _go_hajtany(_dt: float) -> void:
+	var q: Rides = m.rides
+	at(-1.98, "aboard", func() -> void:
+		q._setup()
+		q.s = _num("s", 96.0) - 2.0 * _num("v", 4.4)
+		q.way = 1
+		q.fast = _num("v", 4.4)
+		for i in 3:
+			q._board("car", [0, 1, 3][i], fid(["bajusz", "piros", "sarga"][i])))      # (she looks at us)
+	if not _done.has("aboard"):
+		return
+	for i in 2:
+		if q._up(i):
+			q._pushed(int(q.who.car[i]))
+	q.fast = _num("v", 4.4)
+	# the lens runs along beside it, and falls back a little
+	var c: Transform3D = q.places().car.global_transform
+	c.basis = Basis(Vector3.UP, c.basis.get_euler().y)
+	var a := String(m._args.get("from", "3.05,1.30,-1.9")).split_floats(",")
+	var b := String(m._args.get("to", "0.05,1.02,-0.05")).split_floats(",")
+	var k := ease_in(-0.4, 2.4)
+	path = [[0.0, c * (Vector3(a[0], a[1], a[2]) + Vector3(0.1, 0.06, 0.9) * k), c * Vector3(b[0], b[1], b[2]), _num("fov", 46.0)]]
+	var l := _list[0] as SpotLight3D
+	l.look_at_from_position(c * Vector3(3.6, 2.4, -2.2), c * Vector3(0, 1.0, 0), Vector3.UP)
+	l.spot_range = 11.0
+
+## Out on the lake, one at the oars and three who know better.
+func _set_csonak() -> void:
+	long = 1.87
+	gear(1, 1)
+	hour(_num("hour", 0.12), 0.0)
+	clear_snails()
+	bare()
+	var at_ := _spot("-84,96")
+	p.spawn_at(ground(Vector3(-58, 0, 80)), 0.0)
+	for who: String in ["bajusz", "piros", "sarga", "szemuveg"]:
+		friend(who, Vector3(-58, 0, 82), 0.0, "idle", 0.0, false, 0.5)
+	talkers = {fid("piros"): [0.0, 1.0], fid("sarga"): [0.8, 1.9]}
+	path = [[0.0, at_ + Vector3(3, 1, 3), at_, 46.0]]
+	_list = [at_, _yaw("120"), light(Vector3.ZERO, Vector3.ONE, _num("lamp", 0.9), Color(1.0, 0.84, 0.64), 42.0)]
+
+func _go_csonak(_dt: float) -> void:
+	var q: Rides = m.rides
+	at(-1.98, "aboard", func() -> void:
+		q._setup()
+		var way := float(_list[1])
+		var o: Vector3 = _list[0]
+		q.yaw = way
+		q.at = Vector2(o.x, o.z) - Vector2(-sin(way), -cos(way)) * 2.0
+		q.v = 1.0
+		q.stroke = _num("stroke", 0.75)
+		for i in 4:
+			q._board("boat", i, fid(["bajusz", "piros", "sarga", "szemuveg"][i])))
+	if not _done.has("aboard"):
+		return
+	q.pull = [1.0, 1.0]
+	var c: Transform3D = q.places().boat.global_transform
+	c.basis = Basis(Vector3.UP, c.basis.get_euler().y)
+	c.origin.y = float(m.world.J.lake.y)
+	var a := String(m._args.get("from", "2.9,0.95,-2.9")).split_floats(",")
+	var b := String(m._args.get("to", "0,0.62,0.25")).split_floats(",")
+	var k := ease_in(-0.3, 2.0)
+	path = [[0.0, c * (Vector3(a[0], a[1], a[2]) + Vector3(0.15, 0.05, 0.5) * k), c * Vector3(b[0], b[1], b[2]), _num("fov", 43.0)]]
+	var l := _list[2] as SpotLight3D
+	l.look_at_from_position(c * Vector3(3.4, 2.2, -3.4), c * Vector3(0, 0.7, 0.2), Vector3.UP)
+	l.spot_range = 11.0
+
+## Somebody lives in every house, and has something to ask of us.
+func _set_lako() -> void:
+	long = 1.87
+	gear(1, 1)
+	hour(_num("hour", 0.26), 0.2)
+	clear_snails()
+	bare()
+	var id := String(m._args.get("house", "haz9"))
+	var x: Transform3D = m.world.things.home(id)
+	var hs: ValleyHomes = m.world.things.homes
+	hs.set_door(id, true, false)
+	p.spawn_at(ground(x * Vector3(-1.75, 0, 9.0)), x.basis.get_euler().y)
+	var a := String(m._args.get("from", "-0.26,1.33,1.07")).split_floats(",")
+	var b := String(m._args.get("to", "-0.36,0.98,0.0")).split_floats(",")
+	var g := String(m._args.get("guest", "-1.06,0.10")).split_floats(",")
+	var c := x * Vector3(a[0], a[1], a[2])
+	var e := x * Vector3(b[0], b[1], b[2])
+	var side := x.basis.x.normalized()
+	var fov := _num("fov", 60.0)
+	path = [[0.0, c - side * 0.05, e, fov], [1.9, c + side * 0.05, e + side * 0.03, fov - 2.0]]
+	friend("sarga", x * Vector3(g[0], 0, g[1]), 0.0, "idle", 0.0, false, 0.5)
+	tracks[fid("sarga")]["free"] = true
+	pose("sarga")
+	mouth("sarga", "mosoly")
+	cam.near = 0.05
+	_macro(0.0, 1.9, 0.05)
+	light(x * Vector3(-0.5, 1.75, 1.0), x * Vector3(-0.2, 1.0, 0.0), _num("lamp", 0.5), Color(1.0, 0.82, 0.60), 60.0)
+	_list = [null, x, id, x * Vector3(g[0], 0, g[1])]
+
+func _go_lako(_dt: float) -> void:
+	var v: Villager = m.world.things.homes.villager(_list[2])
+	if v == null:
+		return
+	v.minds = false
+	var at_ := Vector3(_list[3].x, v.global_position.y, _list[3].z)
+	var d := at_ - v.global_position
+	(m.remotes[fid("sarga")] as RemotePlayer).apply_state([at_, atan2(d.x, d.z), 0.0, "idle", false, 0, 0.5, false])
+	# she looks from her guest to us and back
+	var l := cam.global_position - v.global_position
+	v.rotation.y = lerp_angle(atan2(-d.x, -d.z), atan2(-l.x, -l.z), _num("us", 0.55)) - v.get_parent_node_3d().global_rotation.y
+	at(-1.0, "coats", func() -> void: set_aside(_list[1] * Vector3(-0.78, 0, 1.11), 0.35, "fogas"))      # (the room is furnished once somebody is near)
+	at(-0.25, "say", func() -> void:
+		v.speech.bare_voice = true                      # (what she says would be there in one language only)
+		v.say(Game.t("er_%s_ask" % String(_list[2]))))
+	var nod := 0.10 * maxf(0.0, sin((t - 0.7) * 9.0)) * ease_in(0.7, 0.8) * (1.0 - ease_in(1.6, 1.8))
+	(pose("sarga")[0]).turn = {"head": Vector3(nod, 0, 0.06)}
+
+## What only comes out in a thunderstorm: a green light in the wet grass. Lightning.
+func _sky_snail(sky: String, sp: int, mm: float) -> void:
+	long = 1.87
+	gear(1, 0)
+	hour(_num("hour", 0.40), 0.85 if sky == "storm" else 0.0)
+	m.night.info["sky"] = sky
+	m.night.info["sky_at"] = m.t / m.length - 0.2
+	m.night.info["sky_to"] = m.t / m.length + 0.4
+	m._sky_told = true
+	clear_snails()
+	bare()
+
+func _set_vihar() -> void:
+	_sky_snail("storm", Snail.Species.GLOW, 46.0)
+	var u := _on_mud("-50.0,-23.0", "-68")
+	var o: Vector3 = u[0]
+	var f: Vector3 = u[1]
+	var r: Vector3 = u[2]
+	_list = [snail(o, 47.0, Snail.Species.GLOW, 0.0, 3.3), o, _heading(r * 0.86 - f * 0.50)]
+	friend("piros", o + f * 5.0 + r * 1.0, _heading(-f), "run", -0.1, true, 0.4)
+	walk("piros", [o + f * 6.8 + r * 1.9, o + f * 2.2 + r * 0.75], 2.2, -0.3, "run", "idle")
+	friend("sarga", o + f * 6.0 - r * 1.2, _heading(-f), "run", -0.1, true, 0.4)
+	walk("sarga", [o + f * 8.0 - r * 2.0, o + f * 2.9 - r * 0.9], 2.2, -0.1, "run", "idle")
+	path = [[0.0, ground(o - f * 0.50 + r * 0.05, 0.062), ground(o + r * 0.01, 0.050), 38.0], [1.9, ground(o - f * 0.42 + r * 0.02, 0.060), ground(o + r * 0.02, 0.052), 37.0]]
+	_macro(0.0, 0.62, 0.10)
+	light(ground(o - f * 0.55 - r * 0.60, 0.42), ground(o, 0.03), 0.35, Color(0.70, 0.85, 1.0), 28.0, 0.05, true)
+
+func _go_vihar(_dt: float) -> void:
+	_creep(_list[0], _list[1], _list[2], 0.026, 0.9)
+	at(0.90, "flash", func() -> void: m.world.lightning())      # (on the beat)
+	at(1.02, "thunder", func() -> void: Game.play("thunder", 2.0, 0.9))
+
+## And what only the fog brings: one can see through it.
+func _set_kod() -> void:
+	_sky_snail("fog", Snail.Species.GHOST, 46.0)
+	long = 1.4
+	var u := _on_mud("-50.0,-23.0", "-40")
+	var o: Vector3 = u[0]
+	var f: Vector3 = u[1]
+	var r: Vector3 = u[2]
+	_list = [snail(o, 47.0, Snail.Species.GHOST, 0.0, 3.3), o, _heading(r * -0.80 - f * 0.55)]
+	friend("bajusz", o + f * 4.4 - r * 0.9, _heading(-f), "walk", -0.12, true, 0.4)
+	walk("bajusz", [o + f * 5.4 - r * 1.3, o + f * 2.4 - r * 0.6], 0.9, -1.0)
+	path = [[0.0, ground(o - f * 0.50 - r * 0.05, 0.062), ground(o - r * 0.01, 0.050), 38.0], [1.5, ground(o - f * 0.43 - r * 0.02, 0.060), ground(o - r * 0.02, 0.052), 37.0]]
+	_macro(0.0, 0.70, 0.09)
+	light(ground(o + f * 0.75 + r * 0.45, 0.38), ground(o, 0.04), 1.6, Color(0.62, 0.76, 1.0), 30.0, 0.05)
+
+func _go_kod(_dt: float) -> void:
+	_creep(_list[0], _list[1], _list[2], 0.024, 0.7)
 
 # --- the told trailer (narrated): what it needs besides ------------------------------------------------
 

@@ -34,7 +34,6 @@ var voice: Voice
 var _hog_at := -1.0             # host: when tonight's hedgehog comes out (seconds into the night)
 var _hog_send := 0.0
 var _hog_ouch := 0.0
-var _hog_ate_seen := false
 var _warned_of := 0             # host: who has been warned of the deer behind them
 var deer: Deer
 var _deer_at := -1.0            # host: when tonight's deer comes out of the wood
@@ -177,11 +176,15 @@ func _ready() -> void:
 	if splash:
 		set_process(false)
 		set_process_unhandled_input(false)
-		warm = WarmUp.new()
-		add_child(warm)
-		Game.build_tick = func(_f: float):
+		var from := splash.share
+		if not Game.plain:
+			warm = WarmUp.new()
+			add_child(warm)
+		Game.build_tick = func(f: float):
+			splash.share = lerpf(from, 0.8, f)
 			splash.tick()
-			warm.look()
+			if warm:
+				warm.look()
 	# the menu is at home; test renders of the old menu scene start at the forest edge
 	Maps.apart = _args.has("old")
 	var first := Maps.world_id("bazis")
@@ -310,13 +313,13 @@ func _ready() -> void:
 	Net.session_started.connect(_on_session)
 	Net.session_ended.connect(func(reason):
 		_go_menu()
-		ui.notify("danger", reason))
+		tell(reason, 9.0))
 	Net.join_failed.connect(func(reason):
 		if ui.screen == "join":
 			ui.join_error(reason)
 		else:
 			_go_menu()
-			ui.notify("danger", reason))
+			tell(reason, 9.0))
 	Net.roster_changed.connect(_on_roster)
 	Game.gear_changed.connect(_on_gear_changed)
 	Game.award.connect(func(id):
@@ -324,7 +327,7 @@ func _ready() -> void:
 		Game.play("goal", -4.0, 1.1))
 	Game.chapter_done.connect(func(i): ui.story_card(i))
 	Game.skill_point.connect(func():
-		ui.notify("star", Game.t("sk_point"), Game.t("sk_point_d"))
+		tell("%s %s" % [Game.t("sk_point"), Game.t("sk_point_d")], 7.0)
 		Game.play("levelup", -6.0, 1.15))
 	Game.level_up.connect(func(l):
 		ui.banner("star", Game.t("level_up"), Game.t("level_up_sub") % [l, Game.rank_name(l), int(round((Game.bonus_mult() - 1.0) * 100.0))])
@@ -351,15 +354,18 @@ func _ready() -> void:
 		add_child(reel)
 	if splash:
 		Game.build_tick = Callable()
-		await warm.appear(self)
-		warm.queue_free()
+		if warm:
+			await warm.prepare(func(t: float): splash.share = 0.8 + 0.19 * (1.0 - exp(-t / 6.0)))
+			await warm.appear(self)
+			warm.queue_free()
 		set_process(true)
 		set_process_unhandled_input(true)
+		splash.finished.connect(Game.started)
 		splash.game_ready()
 		if Game.safe_mode:
-			splash.finished.connect(func(): ui.notify("danger", Game.t("safe_mode_t"), Game.t("safe_mode")))
+			splash.finished.connect(func(): tell(Game.t("safe_mode"), 12.0))
 	elif Game.safe_mode:
-		ui.notify.call_deferred("danger", Game.t("safe_mode_t"), Game.t("safe_mode"))
+		tell.call_deferred(Game.t("safe_mode"), 12.0)
 
 func _parse_args() -> void:
 	for a in OS.get_cmdline_user_args():
@@ -606,24 +612,31 @@ func _go_world(id: String) -> void:
 	ui.show_loading(Maps.title("bazis" if id == Maps.VALLEY else id))
 	var blind := get_tree().root.disable_3d
 	get_tree().root.disable_3d = true          # (nothing to be seen behind the card)
-	var warm := WarmUp.new()
-	add_child(warm)
+	var warm: WarmUp
+	if not Game.plain:
+		warm = WarmUp.new()
+		add_child(warm)
 	Game.build_tick = func(f: float):
-		ui._loading_progress(f)
-		warm.look()
+		ui._loading_progress(lerpf(0.25, 0.85, f))
+		if warm:
+			warm.look()
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var ahead := Ahead.new(id)
-	while not ahead.here():
-		ui._loading_progress(ahead.share() * 0.1)
+	while not Game.plain and not ahead.here():
+		ui._loading_progress(ahead.share() * 0.25)
 		await get_tree().process_frame
 	if world.map_id != id:
 		_switch_world(id)
 		ui.cards_held = false      # a bus show cut short by leaving the base
 	Game.build_tick = Callable()
-	if not blind:
-		await warm.appear(self)
-	warm.queue_free()
+	if warm:
+		await warm.prepare(func(t: float): ui._loading_progress(0.85 + 0.14 * (1.0 - exp(-t / 5.0))))
+		if not blind:
+			await warm.appear(self)
+		warm.queue_free()
+	else:
+		get_tree().root.disable_3d = blind
 	ui.hide_loading()
 	_switching = ""
 
@@ -925,7 +938,7 @@ func _on_vehicle_show(phase: String) -> void:
 			if mode == Mode.LOBBY and not _roam:
 				_view = "caravan"
 			ui.cards_held = true
-			ui.notify("star", Game.t("bus_build"))
+			tell(Game.t("bus_build"))
 		"swap":
 			if _roam and (world as WorldBase).in_vehicle(player.position):
 				player.spawn_at((world as WorldBase).vehicle_exit(), 0.0)
@@ -1540,7 +1553,7 @@ func _fest_step(dt: float) -> void:
 func _on_fest(what: String, data: Variant) -> void:
 	match what:
 		"empty":
-			ui.notify("map", Game.t("fest_empty_t"), Game.t("fest_empty_" + String(data[0])))
+			tell(Game.t("fest_empty_" + String(data[0])))
 		"near":
 			_show_hint("hint_fest_near", 9.0, true)
 		"waits":
@@ -1649,9 +1662,7 @@ func _gold_taken(who: int, had: int) -> void:
 	elif had != 0:
 		Game.play("pick", -2.0, 1.2)
 		if had == Net.me():
-			ui.notify("gold", Game.t("fest_took_t"), Game.t("fest_took_me") % Net.player_name(who))
-		else:
-			ui.notify("gold", Game.t("fest_took_t"), Game.t("fest_took") % [Net.player_name(who), Net.player_name(had)])
+			tell(Game.t("fest_took_me") % Net.player_name(who))
 	if mine:
 		_show_hint("hint_fest_carry", 12.0, had == 0)
 	else:
@@ -1766,7 +1777,6 @@ func _clear_hog() -> void:
 	if hog:
 		hog.queue_free()
 		hog = null
-	_hog_ate_seen = false
 
 func _make_hog(p: Vector3) -> void:
 	hog = Hedgehog.new()
@@ -1812,7 +1822,6 @@ func _hedgehog(dt: float, pickers: Array) -> void:
 		if hog.curl > 0.6 and not player.crouching and _hog_ouch <= 0.0:
 			_hog_ouch = 8.0
 			Game.bump("hog")
-			ui.notify("hog", Game.t("n_hog_ouch"))
 
 # --- the deer ----------------------------------------------------------------------------------
 
@@ -1996,12 +2005,9 @@ func _deer_grabbed(who: int, n: int) -> void:
 	if who == Net.me():
 		player.set_lost(true)
 		Game.bump("deer_robbed")
-		ui.notify("deer", Game.t("n_grab_t"), Game.t("n_grab_me") if n == 0 else Game.tn("n_grab_me_n", n))
-		_show_hint("hint_deer", 8.0, true)
-	else:
-		if remotes.has(who):
-			(remotes[who] as RemotePlayer).set_lost(true)
-		ui.notify("deer", Game.t("n_grab_t"), Game.t("n_grab") % Net.player_name(who))
+		tell(Game.t("n_grab_me") if n == 0 else Game.tn("n_grab_me_n", n), 9.0)
+	elif remotes.has(who):
+		(remotes[who] as RemotePlayer).set_lost(true)
 
 ## The deer let go: the bucket lies on its side out in the field, where its owner can pick it up.
 ## (Or `by`, one of us who had taken it, has put it down: then it stands there.)
@@ -2034,13 +2040,11 @@ func _deer_dropped(who: int, p: Vector3, by := 0) -> void:
 	Game.play_at("clink", p + Vector3(0, 0.2, 0), self, 0.0, 0.75)
 	if by != 0:
 		if who == Net.me():
-			ui.notify("bucket", Game.t("n_put_t"), Game.t("n_put_me") % Net.player_name(by))
+			tell(Game.t("n_put_me") % Net.player_name(by))
 		return
 	if who == Net.me():
 		var dist := int(player.global_position.distance_to(p))
-		ui.notify("deer", Game.t("n_drop_t"), Game.t("n_drop_me") % dist)
-	elif remotes.has(who):
-		ui.notify("deer", Game.t("n_drop_t"), Game.t("n_drop") % Net.player_name(who))
+		tell(Game.t("n_drop_me") % dist, 7.0)
 
 ## Host: the buyer lends somebody robbed of their bucket another one. What was in the old one is still
 ## out there with it, and can be poured over when they find it.
@@ -2064,10 +2068,9 @@ func _spare_given(who: int) -> void:
 	if who == Net.me():
 		player.set_lost(false)
 		Game.play("clink", -3.0, 1.1)
-		ui.notify("bucket", Game.t("n_spare_t"), Game.t("n_spare_me"))
+		tell(Game.t("n_spare_me"), 7.0)
 	elif remotes.has(who):
 		(remotes[who] as RemotePlayer).set_lost(false)
-		ui.notify("bucket", Game.t("n_spare_t"), Game.t("n_spare") % Net.player_name(who))
 
 ## Host: somebody with a spare bucket found the old one: over with the snails, as many as fit.
 func _host_pour(from: int) -> void:
@@ -2101,7 +2104,6 @@ func _deer_back(who: int) -> void:
 		player.set_lost(false)
 		Game.play("pick", -2.0)
 		Game.bump("deer_back")
-		ui.notify("bucket", Game.t("n_back_t"), Game.t("n_back_me"))
 	elif remotes.has(who):
 		(remotes[who] as RemotePlayer).set_lost(false)
 
@@ -2222,18 +2224,14 @@ func _on_cart(d: Dictionary) -> void:
 	match String(d.did):
 		"take":
 			Game.play_at("clink", at, self, -10.0, 0.6)
-			if by != Net.me():
-				ui.notify("cart", Game.t("n_cart_t"), Game.t("n_cart_by") % Net.player_name(by))
 		"let":
 			Game.play_at("clink", at, self, -8.0, 0.5)
 		"put":
 			Game.play_at("clink", at, self, -2.0, 0.9)
 			var n := cart.full()
 			if n >= Gear.PLACES.size() and was < n:
-				ui.notify("cart", Game.t("n_cart_t"), Game.t("n_cart_all"))
+				tell(Game.t("n_cart_all"))
 				Game.play("chime", -8.0, 1.1)
-			elif by == Net.me():
-				ui.notify("cart", Game.t("n_cart_t"), Game.t("n_cart_put") % n)
 		"get":
 			Game.play_at("clink", at, self, -3.0, 1.1)
 			if by == Net.me():
@@ -2401,7 +2399,7 @@ func _page_found(p: String, from: int) -> void:
 		player.paper.open(false)
 		ui.open_page(p, true)
 	else:
-		ui.notify("map", Game.t("page_found_t"), Game.t("page_found") % [Net.player_name(from), Game.pages.size()])
+		tell("%s %s" % [Game.t("page_found_t"), Game.t("page_found") % [Net.player_name(from), Game.pages.size()]])
 	print("[page] ", p, " by ", from, " ", Game.pages)
 
 ## Up the ladder of the lookout or the high seat ("": down again), in the dark between two breaths.
@@ -2412,7 +2410,7 @@ func _climb(id: String) -> void:
 	player.enabled = false
 	ui.fade_to(1.0, 0.22)
 	for i in 4:
-		Game.play("step_wood%d" % (randi() % 4 + 1), -7.0, randf_range(0.9, 1.15))
+		Game.play("step_wood%d" % (randi() % 6 + 1), 0.0, randf_range(0.92, 1.08))
 		await get_tree().create_timer(0.17).timeout
 	player.climb(id)
 	await get_tree().create_timer(0.12).timeout
@@ -2436,7 +2434,7 @@ func _ate(id: String, from: int) -> void:
 		Game.play("thunder", -6.0, 0.9)
 	elif from == Net.me():
 		player.add_fx(k, secs)
-		ui.notify("sh_" + k, Game.t("sh_" + k), Game.t("shd_" + k) % int(secs))
+		tell("%s: %s" % [Game.t("sh_" + k), Game.t("shd_" + k) % int(secs)], 4.0)
 	if from == Net.me():
 		Game.bump("shrooms")
 	if k == "lure":
@@ -2576,7 +2574,7 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 			_begin_night(data.night)
 			field.load_snapshot(data.snails)
 		"joined":
-			ui.notify("people", Game.t("joined_n") % String(data))
+			tell(Game.t("joined_n") % String(data), 4.0)
 			if host and mode == Mode.PLAY:
 				buckets[from] = []
 				var n := night.duplicate()
@@ -2605,9 +2603,9 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 		"other_version":
 			if host and typeof(data) == TYPE_STRING:
 				var theirs := (data as String).left(16)
-				ui.notify("info", Game.t("n_ver_t"), Game.t("n_ver") % [theirs if theirs != "" else Game.t("n_ver_old"), Net.version()])
+				tell(Game.t("n_ver") % [theirs if theirs != "" else Game.t("n_ver_old"), Net.version()], 14.0)
 		"left":
-			ui.notify("people", Game.t("left_n") % String(data))
+			tell(Game.t("left_n") % String(data), 4.0)
 			var left_at := _picker_pos(from)
 			pairs.left(from)
 			rides.left(from)
@@ -2684,7 +2682,7 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 		"cart_near":
 			if mode == Mode.PLAY:
 				Game.play("kurt", -6.0)
-				ui.notify("danger", Game.t("n_near_t"), Game.t("n_cart_near"))
+				tell(Game.t("n_cart_near"))
 		"bait":
 			if host and mode == Mode.PLAY and typeof(data) == TYPE_VECTOR3:
 				var bd := aid.host_bait(data, _picker_pos(from), t)
@@ -2699,9 +2697,6 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 				aid.lay(data)
 				_show_hint("hint_bait", 9.0)
 		"ate":
-			for b in aid.baits:
-				if int(b.id) == int(data) and (b.p as Vector3).distance_to(player.position) < 35.0:
-					ui.notify("deer", Game.t("n_ate_t"), Game.t("n_ate"))
 			aid.eaten(int(data))
 		"water":
 			if host and mode == Mode.PLAY and typeof(data) == TYPE_VECTOR3:
@@ -2721,7 +2716,6 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 			_show_hint("hint_no_" + String(data), 5.0, true)
 		"hog_found":
 			if typeof(data) == TYPE_ARRAY and data.size() >= 3 and mode == Mode.PLAY:
-				ui.notify("hog", Game.t("n_found_t"), Game.t("n_found"))
 				_show_hint("hint_friend", 9.0)
 		"fest_grab", "fest_deal", "fest_sold", "fest_stage":
 			if kind == "fest_deal" and typeof(data) == TYPE_ARRAY:
@@ -2732,12 +2726,12 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 			if typeof(data) == TYPE_ARRAY:
 				_fest_end(String(data[0]), int(data[1]))
 		"fest_waits":
-			ui.notify("moon", Game.t("fest_waits_t"), Game.t("fest_waits"))
+			tell(Game.t("fest_waits"), 7.0)
 			Game.play("bell", -8.0)
 		"deer_near":
 			if mode == Mode.PLAY:
 				Game.play("kurt", -3.0)
-				ui.notify("danger", Game.t("n_near_t"), Game.t("n_near"))
+				tell(Game.t("n_near"))
 		"use":
 			if host and typeof(data) == TYPE_STRING and (mode == Mode.PLAY or (mode == Mode.LOBBY and _by_day(data))):
 				_host_use(String(data), from)
@@ -2778,11 +2772,11 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 		"hog_in":
 			if not host and hog == null and typeof(data) == TYPE_ARRAY:
 				_make_hog(Vector3(float(data[0]), 0, float(data[1])))
-			ui.notify("hog", Game.t("n_hog_t"), Game.t("n_hog_friend" if Game.garden.has("compost") else "n_hog"))
+			_show_hint("n_hog_friend" if Game.garden.has("compost") else "n_hog", 7.0)
 		"deer_in":
 			if not host and deer == null and typeof(data) == TYPE_ARRAY:
 				_make_deer(Vector3(float(data[0]), 0, float(data[1])), bool(data[2]))
-			ui.notify("deer", Game.t("n_deer_t"), Game.t("n_deer"))
+			_show_hint("n_deer", 8.0)
 		"deer":
 			if not host and typeof(data) == TYPE_ARRAY and data.size() >= 8 and mode == Mode.PLAY:
 				if deer == null:
@@ -2792,7 +2786,7 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 			if typeof(data) == TYPE_ARRAY:
 				_deer_grabbed(int(data[0]), int(data[1]))
 		"deer_knock":
-			ui.notify("deer", Game.t("n_grab_t"), Game.tn("n_knock", int(data)))
+			tell(Game.tn("n_knock", int(data)))
 			if cart:
 				Game.play_at("clink", cart.global_position + Vector3(0, 0.5, 0), self, 0.0, 0.7)
 		"deer_drop":
@@ -2807,7 +2801,7 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 			if host:
 				_host_spare(from)
 		"poured":
-			ui.notify("bucket", Game.t("n_back_t"), Game.tn("n_poured", int(data)))
+			tell(Game.tn("n_poured", int(data)), 7.0)
 		"deer_fetch":
 			if host and _stray.has(from) and _dropped.has(from) and mode == Mode.PLAY:
 				_host_pour(from)
@@ -2822,12 +2816,8 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 		"deer_back":
 			_deer_back(int(data))
 		"deer_spot":
-			var spotter := int(data)
-			if spotter == Net.me():
+			if int(data) == Net.me():
 				Game.bump("deer_spot")
-				ui.notify("deer", Game.t("n_spot_t"), Game.t("n_spot_me"))
-			else:
-				ui.notify("deer", Game.t("n_spot_t"), Game.t("n_spot") % Net.player_name(spotter))
 		"hog":
 			if not host and typeof(data) == TYPE_ARRAY and mode == Mode.PLAY:
 				if hog == null:
@@ -2857,28 +2847,18 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 					Game.bump("squashed")
 			if host and String(data[1]) == "keep" and not d.is_empty():
 				errands.picked(int(d.sp))
-			if String(data[1]) == "hog" and not d.is_empty() and not _hog_ate_seen:
-				if (d.pos as Vector3).distance_to(player.position) < 5.0:
-					_hog_ate_seen = true
-					ui.notify("hog", Game.t("n_hog_ate"))
-			if String(data[1]) == "squash" and not d.is_empty():
-				if by == Net.me():
-					ui.notify("danger", Game.t("n_squash_t"), Game.t("n_squash_me"))
-				else:
-					world.splat(d.pos, randf() * TAU)
-					Game.play_at("crunch", d.pos, self, -2.0)
-					ui.notify("danger", Game.t("n_squash_t"), Game.t("n_squash") % Net.player_name(by))
+			if String(data[1]) == "squash" and not d.is_empty() and by != Net.me():
+				world.splat(d.pos, randf() * TAU)
+				Game.play_at("crunch", d.pos, self, -2.0)
 		"bucket":
 			var was_full := player.is_full()
 			player.set_bucket(data)
 			if player.is_full() and not was_full:
 				Game.bump("brim")
-				ui.notify("bucket", Game.t("n_full_t"), Game.t("n_full"))
 				_show_hint("hint_full_cart" if cart and cart.spare() else "hint_full", 6.0, true)
 		"giant":
 			if int(data[0]) == Net.me():
 				Game.bump("giants")
-			ui.notify("star", Game.t("n_giant_t"), Game.t("n_giant") % Net.player_name(int(data[0])))
 			Game.play("chime", -4.0)
 		"sold":
 			if not host:
@@ -2886,10 +2866,9 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 			buyer.on_sold(float(data.kg))
 			Game.play_at("scale", world.scale_pos + Vector3(0, 1.0, 0), self, 0.0)
 			Game.play("coin", -6.0)
-			var who := Net.player_name(int(data.by))
-			ui.notify("coin", Game.t("n_sold_t"), Game.t("n_sold") % [who, Game.fmt_kg(float(data.kg)), Game.fmt_money(int(data.net))])
 			pairs.emptied(int(data.by))
 			if int(data.by) == Net.me():
+				tell("%s  ›  +%s" % [Game.fmt_kg(float(data.kg)), Game.fmt_money(int(data.net))])
 				Game.bump("kg", float(data.kg))
 			buyer.say(_quip(float(data.kg), int(stats.get("squashed", 0)) if Net.is_host() else 0))
 		"combo":
@@ -2980,7 +2959,7 @@ func _knocked(kind: String, who: Node3D) -> void:
 	var way := -who.global_basis.z
 	var near := who == player
 	var hard: float = {"slip": 0.25, "seat": 0.75, "back": 1.0, "boot": 0.3, "up": 0.15}[kind]
-	var snd := String({"slip": "fall_slip", "seat": "fall_seat", "back": "fall_back", "up": "fall_up"}.get(kind, "step_mud%d" % (randi() % 3 + 1)))
+	var snd := String({"slip": "fall_slip", "seat": "fall_seat", "back": "fall_back", "up": "fall_up"}.get(kind, "step_mud%d" % (randi() % 5 + 1)))
 	var vol: float = {"slip": -2.0, "seat": 0.0, "back": 0.0, "boot": -5.0, "up": -7.0}[kind]
 	if near:
 		Game.play(snd, vol - 2.0, randf_range(0.95, 1.06))
@@ -2999,12 +2978,10 @@ func _zapped(who: int, pos: Vector3) -> void:
 	if _args.has("goto"):
 		print("[zap] %d at %.2f %.2f" % [who, pos.x, pos.z])
 	if who == Net.me():
-		ui.notify("danger", Game.t("n_zap_t"), Game.t("n_zap_me"))
 		return
 	var rp = remotes.get(who)
 	if rp:
 		rp.jolt()
-	ui.notify("danger", Game.t("n_zap_t"), Game.t("n_zap") % Net.player_name(who))
 
 ## Blue sparks and a flash or two, gone in half a second.
 func _sparks(pos: Vector3) -> void:
@@ -3050,17 +3027,12 @@ func _sparks(pos: Vector3) -> void:
 	tw.tween_interval(0.5)
 	tw.tween_callback(g.queue_free)
 
-func _slipped(who: int, pos: Vector3, n: int) -> void:
+func _slipped(who: int, _pos: Vector3, _n: int) -> void:
 	if who == Net.me():
-		if n > 0:
-			ui.notify("danger", Game.t("n_slip_t"), Game.tn("n_slip_me", n))
-		else:
-			ui.notify("danger", Game.t("n_slip_t"), Game.t("n_slip_me0"))
 		return
 	var rp = remotes.get(who)
 	if rp:
 		rp.fall()
-	ui.notify("danger", Game.t("n_slip_t"), Game.t("n_slip") % Net.player_name(who))
 
 ## Host: count something a picker did tonight.
 func _tal(from: int, key: String, n := 1.0) -> void:
@@ -3263,6 +3235,14 @@ func _show_hint(key: String, secs: float, again := false) -> void:
 	_hint = Game.t(key)
 	_hint_t = secs
 
+## A word to the player, in the line at the bottom: nothing pops up in a corner of the picture.
+func tell(text: String, secs := 5.0) -> void:
+	if mode == Mode.PLAY:
+		_hint = text
+		_hint_t = secs
+	else:
+		ui.tell(text, secs)
+
 func _hints(dt: float) -> void:
 	_hint_t -= dt
 	if _hint_t <= 0.0:
@@ -3272,7 +3252,6 @@ func _hints(dt: float) -> void:
 		if not world.outdoors:
 			return
 		if not player.lamp_on:
-			ui.notify("moon", Game.t("n_dark_t"), Game.t("n_dark"))
 			_show_hint("hint_lamp", 6.0)
 	# the first nights: nobody has to know by heart where things are
 	if world.has_paper and Game.night <= 3 and t > 14.0 and _hint == "" and not player.paper.used and not tut.holds_back_trouble():
@@ -3282,7 +3261,7 @@ func _hints(dt: float) -> void:
 		_show_hint("hint_time", 7.0)
 	if length - t < 30.0 and not _warned:
 		_warned = true
-		ui.notify("warn", Game.t("n_time_t"), Game.t("n_time"))
+		tell(Game.t("n_time"), 6.0)
 	if player.bucket.size() > 0 and not player.is_full() and not _hints_seen.has("hint_some") and player.bucket.size() >= 6 and not tut.holds_back_trouble():
 		_hints_seen["hint_some"] = true
 		_hint = Game.t("hint_some") % Game.fmt_kg(player.bucket_kg)

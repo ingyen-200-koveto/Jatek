@@ -270,12 +270,10 @@ func on_msg(kind: String, _from: int, data: Variant) -> bool:
 	var at := String(data[4])
 	var n := int(data[5])
 	var q := task(house, n)
-	var mine := who == Net.me()
 	var first := n == 0
 	match what:
 		"ask":
 			_speak(house, Game.t("er_%s_ask" % house) if first else Game.t("er_ask_%d" % int(q.sp[0])) % int(q.n))
-			m.ui.notify("gift", Game.t("er_new"), Game.t("er_%s_job" % house) if first else words(house))
 			Game.play("paper_open", -8.0)
 			if int(has.get(house, 0)) == who:
 				_shoulder(who)
@@ -287,14 +285,13 @@ func on_msg(kind: String, _from: int, data: Variant) -> bool:
 			_speak(house, Game.t("er_later_%d" % (1 + hash(house) % 2)))
 		"take":
 			_shoulder(who)
-			if mine:
-				m.ui.notify("gift", _cap(Game.t("th_" + String(q.thing))), Game.t("er_have"))
 		"full":
-			m.ui.notify("gift", Game.t("er_one"))
+			m.tell(Game.t("er_one"))
 			Game.play("click", -8.0, 0.7)
 		"count":
 			var c := int(state(house).c)
-			m.ui.notify("gift", words(house), "%d / %d" % [c, int(q.n)] if c < int(q.n) else Game.t("er_tell") % name_of(house))
+			if c >= int(q.n):
+				m.tell(Game.t("er_tell") % name_of(house))
 			Game.play("chime", -8.0, 1.3)
 		"done":
 			_speak(at, Game.t("er_%s_thx" % house) if first else Game.t("er_thx_%d" % (1 + absi(hash(house) + n) % 2)))
@@ -303,7 +300,7 @@ func on_msg(kind: String, _from: int, data: Variant) -> bool:
 				got += " · +%d %s" % [int(q.lettuce), Game.t("er_lettuce")]
 			if q.has("paprika"):
 				got += " · +%d %s" % [int(q.paprika), Game.t("er_paprika")]
-			m.ui.notify("gift", Game.t("er_done"), got)     # (at the side: the middle belongs to who thanks us)
+			m.tell("%s  %s" % [Game.t("er_done"), got])
 			Game.play("coin", -4.0)
 			Game.play("chime", -4.0, 1.1)
 	_refresh()

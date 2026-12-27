@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The trailer's music: "Take the Ride" by Bryan Teoh (FreePD.com, 2020), given to the public domain (CC0).
-Played a little faster, like a record, so that a beat is exactly BEAT frames of the film; bars 25-120 are left out at a
-bar line, so that it still ends where it ends. The drums come in on beat 32.
+Played a little faster, like a record, so that a beat is exactly BEAT frames of the film; bars 25-32 and 41-120 are left
+out at bar lines (the tune comes back to the same phrase there), so that it still ends where it ends. The drums come in on beat 32.
 
     python3 tools/store/trailer_music.py "Take the Ride.mp3" ZENE.wav
 """
@@ -14,7 +14,7 @@ import numpy as np
 RATE = 48000
 FPS, BEAT = 30, 14
 STEP, FIRST = 0.49587, 0.038                    # of the recording: one beat, and where the first one is (s)
-PARTS = ((0, 24), (120, 128))                   # bars, from and up to
+PARTS = ((0, 24), (32, 40), (120, 128))         # bars, from and up to
 TAIL = 3.6                                      # what rings on after the last one
 
 

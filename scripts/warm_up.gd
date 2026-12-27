@@ -3,17 +3,19 @@ extends SubViewport
 ## Whatever the graphics card sees for the first time it has to get ready for, and for a whole land at once that
 ## stops the picture for seconds. So while the land is put together behind a card, look() draws this window on it now
 ## and then, too small to see anything in: what has been added since gets its turn with the card's driver there, on
-## other threads, while the work goes on. When it stands, appear() lets it come into the real picture a few kinds of
-## things at a time.
+## the engine's own threads, while the work goes on. When it stands, prepare() waits until the driver is done with all
+## of it, and appear() lets it come into the real picture a few kinds of things at a time.
 
-const EVERY := 90                      # ms at least between two looks
+const EVERY := 110                     # ms at least between two looks
 const PATIENCE := 9000                 # ms: whatever has not appeared by then comes at once
+const WAIT := 120000                   # ms: the driver should be done by then; if not, the game goes on without
+const STILL := 15000                   # ms: no job of the driver's takes as long as this
 
 var _next := 0
 var _cam: Camera3D
 
 func _init() -> void:
-	size = Vector2i(32, 18)
+	size = Vector2i(64, 36)
 	render_target_update_mode = SubViewport.UPDATE_DISABLED
 	gui_disable_input = true
 	audio_listener_enable_3d = false
@@ -44,6 +46,47 @@ func look() -> void:
 	if now >= _next:
 		render_target_update_mode = SubViewport.UPDATE_ONCE
 		_next = now + EVERY
+
+## The rest of what stands by now is got ready. `on` is called every frame with how long it has been going on (s).
+func prepare(on := Callable()) -> void:
+	for i in 2:                            # (the first look says what kind of picture it will be, the second finds the rest)
+		render_target_update_mode = SubViewport.UPDATE_ONCE
+		await _picture()
+		await _picture()
+	Game.trace("asked the driver for %d" % _asked())
+	# A job of our own goes to the end of the queue for every thread the engine has. A thread that gets to one of them
+	# is done with what it did before: once every one of them has been there, all that was asked for is ready.
+	var pool := int(ProjectSettings.get_setting("threading/worker_pool/max_threads", -1))
+	if pool <= 0:
+		pool = OS.get_processor_count()
+	var t0 := Time.get_ticks_msec()
+	var news := t0                         # when a thread was last seen for the first time
+	var seen := {}
+	var lock := Mutex.new()
+	var marks: Array[int] = []
+	while seen.size() < pool and Time.get_ticks_msec() - t0 < WAIT and Time.get_ticks_msec() - news < STILL:
+		if marks.is_empty():
+			for i in pool:
+				marks.append(WorkerThreadPool.add_task(func() -> void:
+					lock.lock()
+					seen[OS.get_thread_caller_id()] = true
+					lock.unlock()
+					OS.delay_msec(2), true))
+		var before := seen.size()
+		await get_tree().process_frame
+		if on.is_valid():
+			on.call((Time.get_ticks_msec() - t0) / 1000.0)
+		while not marks.is_empty() and WorkerThreadPool.is_task_completed(marks[0]):
+			WorkerThreadPool.wait_for_task_completion(marks.pop_front())
+		if seen.size() > before:
+			news = Time.get_ticks_msec()
+	Game.trace("the driver is done (%d of %d threads)" % [seen.size(), pool])
+
+static func _asked() -> int:
+	var n := 0
+	for i in range(RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_CANVAS, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SPECIALIZATION + 1):
+		n += RenderingServer.get_rendering_info(i)
+	return n
 
 ## What makes one thing different from another for the graphics card: its materials, the make-up of its mesh, and
 ## whether it is mirrored.

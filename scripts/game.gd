@@ -78,6 +78,8 @@ var settings := {
 	"keys": {}, "invert_y": false, "bob": true,
 	# the first night's lesson has been done (or skipped)
 	"tutorial_done": false,
+	# the version that ran last here, and the one (if any) whose usual start stood still on this machine
+	"seen": "", "plain": "",
 }
 var _tut_known := false               # the settings file already said whether the lesson was done
 
@@ -106,7 +108,11 @@ const REBIND := {
 }
 const KEY_ALT := {"move_forward": KEY_UP, "move_back": KEY_DOWN, "move_left": KEY_LEFT, "move_right": KEY_RIGHT, "crouch": KEY_C}
 var safe_mode := false              # the last run didn't end cleanly: started one notch lower
+## There as long as the game runs. In it: how far it got ("start", "plain" or "menu"), and which version it was.
 const RUN_FLAG := "user://running.flag"
+var real_start := false             # started by a player: with the studio card (test runs do without)
+var plain := false                  # the last start never got as far as the menu: this one goes the plain way
+var guard := Guard.new()            # looks after the start
 
 var no_save := false              # test runs never touch the player's save
 # places, the base and the collection
@@ -130,7 +136,8 @@ var pages: Array = []
 var errands := {}                   # what the people in the houses have asked for, see Errands and _read_errands
 var fest := {"held": 0, "sold": 0, "last": ""}
 var _sounds := {}
-var _coming := {}                      # those still being read from the disk: name -> file
+var _files := {}                       # where each of them is: name -> file
+var _unread: PackedStringArray = []    # those that have not been read from the disk yet
 var _pool: Array[AudioStreamPlayer] = []
 var _music: Array[AudioStreamPlayer] = []
 var _music_on := 0
@@ -775,8 +782,8 @@ const TXT := {
 	"n_deer_t": ["Szarvas a mező szélén!", "A deer at the edge of the field!"],
 	"n_deer": ["Nem a csiga kell neki, hanem a vödröd. Ha reccsenést hallasz, fordulj meg és világíts rá!", "It isn't after the snails. It's after your bucket. If you hear a twig snap, turn round and shine your lamp on it!"],
 	"n_grab_t": ["A szarvas elvitte a vödröt!", "The deer took the bucket!"],
-	"n_grab_me": ["Elfutott vele a sötétbe. Kergesd meg, vagy figyeld, hol ejti el!", "It ran off into the dark with it. Chase it, or watch where it drops it!"],
-	"n_grab_me_n": ["%d csiga kiborult. A többivel elfutott – kergesd meg!", "%d snails tumbled out. It ran off with the rest – chase it!"],
+	"n_grab_me": ["A szarvas elvitte a vödröd! Kergesd meg, vagy figyeld, hol ejti el!", "The deer took your bucket! Chase it, or watch where it drops it!"],
+	"n_grab_me_n": ["A szarvas elvitte a vödröd! %d csiga kiborult, a többivel elfutott – kergesd meg!", "The deer took your bucket! %d snails tumbled out, it ran off with the rest – chase it!"],
 	"n_grab": ["%s vödrével rohan el egy szarvas!", "A deer is running off with %s's bucket!"],
 	"n_knock": ["Beledugta az orrát a kiskocsiba, és kiborított %d csigát.", "It stuck its nose into the handcart and knocked out %d snails."],
 	"n_drop_t": ["Elejtette!", "It dropped it!"],
@@ -807,7 +814,7 @@ const TXT := {
 	"hint_bak_solo": ["Ehhez ketten kellenek: egyedül nem érsz fel.", "This takes two: you can't reach it alone."],
 	"prompt_spare": ["Másik vödör kérése: [{interact}]", "Ask for another bucket: [{interact}]"],
 	"n_spare_t": ["Van másik vödör!", "There's a spare!"],
-	"n_spare_me": ["A régiben maradt csigákat még megtalálhatod, és átöntheted ebbe.", "You can still find the snails left in the old one and tip them into this."],
+	"n_spare_me": ["Kaptál másik vödröt. A régit még megtalálhatod, és átöntheted belőle a csigákat.", "Here's a spare. You can still find the old one and tip its snails into this."],
 	"n_spare": ["%s másik vödröt kapott a felvásárlótól.", "%s got a spare bucket from the buyer."],
 	"n_poured": ["%d csigát öntöttél át, több nem fér bele. Add le, és gyere vissza a többiért!", "You tipped %d snails over; no more will fit. Sell them and come back for the rest!"],
 	"q_spare_1": ["Megint a szarvas? Vidd ezt, de vissza is kérem!", "The deer again? Take this one, but I want it back!"],
@@ -1158,14 +1165,19 @@ const RANKS := [
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	if OS.get_cmdline_user_args().has("--trace_start"):
+	var args := OS.get_cmdline_user_args()
+	if args.has("--trace_start"):
 		_trace_at = 0
-		trace("engine up")
+	trace("engine up")
+	real_start = DisplayServer.get_name() != "headless" and (args.is_empty() or args.has("--splash"))
 	get_tree().auto_accept_quit = false          # the window's cross goes through quit() as well
 	_setup_input()
 	load_settings()
 	_first_quality()
 	_crash_check()
+	if real_start:
+		guard.begin(plain, String(settings.quality))
+		_test_hang(args)
 	apply_keys()
 	load_lang(settings.lang)
 	# the title font has no ő, ű or Polish letters: those come from the body font
@@ -1178,22 +1190,20 @@ func _ready() -> void:
 		settings.tutorial_done = total_kg > 2.0 or night > 1 or season > 1
 		save_settings()
 	_story_live = true
-	var names := ["step_grass1", "step_grass2", "step_grass3", "step_grass4", "step_mud1", "step_mud2", "step_mud3",
-		"crunch", "pick", "plop", "clink", "slide", "click", "coin", "chime", "scale", "thunder", "owl", "switch",
+	var names := ["crunch", "pick", "plop", "clink", "slide", "click", "coin", "chime", "scale", "thunder", "owl", "switch",
 		"rain_loop", "frogs_loop", "crickets_loop", "hog_sniff", "hog_huff", "hog_munch", "deer_twig", "deer_bark", "deer_thud", "drip1", "drip2", "drip3", "pop", "sizzle", "hammer", "drill", "tarp", "horn",
-		"step_road1", "step_road2", "step_road3", "step_road4", "step_wood1", "step_wood2", "step_wood3", "step_wood4", "step_leaf1", "step_leaf2", "step_leaf3", "step_leaf4",
 		"bell", "heron", "zap", "locked", "gate", "paper_open", "paper_shut", "dog1", "dog2", "watering", "stew_loop",
 		"kolomp1", "kolomp2", "kolomp3", "salata", "ragcsal", "kurt", "szuszog", "petarda_fel", "petarda1", "petarda2", "petarda3", "fenykep",
 		"fall_slip", "fall_seat", "fall_back", "fall_up"]
-	for who in ["f", "n"]:                # the village's voices, by syllable (see Speech)
-		for v in ["a", "aa", "e", "ee", "i", "o", "oe", "u", "ue"]:
-			names.append("hang_%s_%s1" % [who, v])
-			names.append("hang_%s_%s2" % [who, v])
+	for on: String in Player.STEPS:
+		for i: int in Player.STEPS[on]:
+			names.append("step_%s%d" % [on, i + 1])
 	for n: String in names + ["levelup", "goal", "sold", "arany_loop", "arany_vege", "taps_loop"]:
 		for ext in ["wav", "ogg"]:
 			var path := "res://assets/sounds/%s.%s" % [n, ext]
-			if ResourceLoader.exists(path) and ResourceLoader.load_threaded_request(path) == OK:
-				_coming[n] = path
+			if ResourceLoader.exists(path):
+				_files[n] = path
+				_unread.append(n)
 				break
 	# the studio card's own two are wanted at once
 	for n in ["pop", "sizzle"]:
@@ -1216,9 +1226,11 @@ func _ready() -> void:
 	apply_settings()
 	trace("Game ready")
 
+## Whatever has not been read yet comes in a little at a time.
 func _process(_dt: float) -> void:
-	_sounds_in()
-	set_process(not _coming.is_empty())
+	var all_in := real_start and Splash.card != null or read_sounds(3)
+	if all_in and guard.gone() and _unread.is_empty():
+		set_process(false)
 
 func t(key: String) -> String:
 	var pair: Array = TXT.get(key, [key, key])
@@ -2277,22 +2289,57 @@ func set_preset(q: String) -> void:
 		for k in PRESETS[q]:
 			settings[k] = PRESETS[q][k]
 
-## If the game didn't get to close itself last time (it froze, or the graphics driver gave up),
-## start a notch lower so it doesn't happen again, and say so on the title screen.
+## What the last run left behind. If the game never got to close itself, it either stood still while it started
+## (then this start goes the plain way, and so does every other of this version on this machine), or it froze or
+## fell over in play: then the graphics go a notch lower, and the title screen says so.
 func _crash_check() -> void:
 	if no_save or OS.has_feature("editor"):
 		return
+	var now := String(ProjectSettings.get_setting("application/config/version", ""))
+	var was := PackedStringArray()
 	if FileAccess.file_exists(RUN_FLAG):
-		var i := QUALITY.find(String(settings.quality))
-		if i < 0:
-			i = 2
-		if i > 0:
-			set_preset(QUALITY[i - 1])
-			safe_mode = true
-		save_settings()
+		was = FileAccess.get_file_as_string(RUN_FLAG).split("\n")
+	if not was.is_empty():
+		var at := String(was[0])
+		if was.size() < 2 or was[1] != now:
+			_give_back()                     # another version of the game: that says nothing about this one
+		elif at == "start":
+			settings.plain = now
+		else:
+			var i := QUALITY.find(String(settings.quality))
+			if i < 0:
+				i = 2
+			if i > 0:
+				set_preset(QUALITY[i - 1])
+				safe_mode = at == "menu"
+	plain = String(settings.plain) == now
+	settings.seen = now
+	save_settings()
+	_mark("plain" if plain else "start")
+
+func _mark(at: String) -> void:
 	var f := FileAccess.open(RUN_FLAG, FileAccess.WRITE)
 	if f:
-		f.store_string(Time.get_datetime_string_from_system())
+		f.store_string("%s\n%s\n" % [at, ProjectSettings.get_setting("application/config/version", "")])
+
+## Starts that stood still have lowered the graphics one by one in the versions before: they go back to what suits
+## this machine (or stay higher, if the player had asked for that).
+func _give_back() -> void:
+	var own := QUALITY.find(String(settings.quality))
+	if own < 0:
+		return
+	settings.quality = ""
+	_first_quality()
+	if bool(settings.by_hand) and own > QUALITY.find(String(settings.quality)):
+		set_preset(QUALITY[own])
+
+## The menu can be used: from here on the game has started.
+func started() -> void:
+	if not real_start:
+		return
+	guard.done()
+	if not no_save and not OS.has_feature("editor"):
+		_mark("menu")
 
 ## Called on a clean exit: the next start needn't play safe.
 func clean_exit() -> void:
@@ -2344,6 +2391,10 @@ func _settle() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		if real_start and Splash.card and not Splash.card.over():
+			clean_exit()                     # nothing has been played yet, nothing to put away: it goes at once
+			OS.kill(OS.get_process_id())
+			return
 		quit()
 	elif what == NOTIFICATION_PREDELETE:
 		clean_exit()
@@ -2367,12 +2418,27 @@ var _last_draw := 0
 var stage := ""                 # test switch --trace_start: what is being put together, and how long the picture
 var _trace_at := -1             # stood still for it
 
+## One step of the start is done: it goes into the start's own log.
 func trace(what: String) -> void:
+	if real_start:
+		guard.note(what)
 	if _trace_at < 0:
 		return
 	var now := Time.get_ticks_msec()
 	print("[start] %6d  +%5d ms  %s" % [now, now - _trace_at, what])
 	_trace_at = now
+
+func trace_slow(what: String, ms: int) -> void:
+	if _trace_at >= 0:
+		print("[slow] %5d ms  %s" % [ms, what])
+
+## Test switch --hang=N: stands still N seconds after the start, as if something had got stuck.
+func _test_hang(args: PackedStringArray) -> void:
+	for a in args:
+		if a.begins_with("--hang=") and not plain:
+			_hang_at = int(float(a.trim_prefix("--hang=")) * 1000.0)
+
+var _hang_at := -1
 
 func build_step(frac: float) -> void:
 	_built = frac
@@ -2380,32 +2446,27 @@ func build_step(frac: float) -> void:
 		if DisplayServer.get_name() == "headless":
 			build_tick.call(frac)
 		else:
-			breathe()
+			_picture(SLICE)
 
 ## Every little thing that is made on the way calls this: when the last picture is SLICE ms old, there comes a
 ## new one before the work goes on. So whatever moves on the card keeps moving.
-const SLICE := 20
+const SLICE := 28
 var _built := 0.0
 
 func breathe() -> void:
-	if not build_tick.is_valid() or Time.get_ticks_msec() - _last_draw < SLICE or DisplayServer.get_name() == "headless":
+	if build_tick.is_valid() and not plain and DisplayServer.get_name() != "headless":
+		_picture(SLICE)
+
+func _picture(ms: int) -> void:
+	if Time.get_ticks_msec() - _last_draw < ms:
 		return
 	build_tick.call(_built)
 	DisplayServer.process_events()
 	RenderingServer.force_draw(true, 0.0)
 	_last_draw = Time.get_ticks_msec()
-
-## A long piece of work that touches nothing on the screen goes to another thread while the card moves on.
-func elsewhere(work: Callable) -> void:
-	if not build_tick.is_valid() or DisplayServer.get_name() == "headless":
-		work.call()
-		return
-	var id := WorkerThreadPool.add_task(work, true)
-	while not WorkerThreadPool.is_task_completed(id):
-		RenderingServer.force_sync()
-		breathe()
-		OS.delay_msec(1)
-	WorkerThreadPool.wait_for_task_completion(id)
+	guard.beat()
+	while _hang_at >= 0 and _last_draw >= _hang_at:
+		OS.delay_msec(100)
 
 func apply_graphics() -> void:
 	var headless := DisplayServer.get_name() == "headless"
@@ -2550,27 +2611,30 @@ func apply_audio() -> void:
 
 # --- sound -----------------------------------------------------------------------------------
 
+## Read from the disk when it is first wanted (most of them have been by then, see read_sounds).
 func sound(n: String) -> AudioStream:
-	if _coming.has(n):
-		var s := ResourceLoader.load_threaded_get(_coming[n]) as AudioStream
-		_coming.erase(n)
-		if s:
-			if n.ends_with("_loop"):
-				if s is AudioStreamWAV:
-					var w := s as AudioStreamWAV
-					w.loop_mode = AudioStreamWAV.LOOP_FORWARD
-					w.loop_begin = 0
-					w.loop_end = int(w.get_length() * w.mix_rate)
-				elif s is AudioStreamOggVorbis:
-					(s as AudioStreamOggVorbis).loop = true
-			_sounds[n] = s
+	if not _sounds.has(n) and _files.has(n):
+		var s := load(_files[n]) as AudioStream
+		if s and n.ends_with("_loop"):
+			if s is AudioStreamWAV:
+				var w := s as AudioStreamWAV
+				w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+				w.loop_begin = 0
+				w.loop_end = int(w.get_length() * w.mix_rate)
+			elif s is AudioStreamOggVorbis:
+				(s as AudioStreamOggVorbis).loop = true
+		_sounds[n] = s
 	return _sounds.get(n)
 
-## The sounds are read from the disk on other threads; here they come in.
-func _sounds_in() -> void:
-	for n: String in _coming.keys():
-		if ResourceLoader.load_threaded_get_status(_coming[n]) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-			sound(n)
+## Reads on in the sounds for about `ms`; true when all of them are in.
+func read_sounds(ms: int) -> bool:
+	var t0 := Time.get_ticks_msec()
+	while not _unread.is_empty():
+		sound(_unread[_unread.size() - 1])
+		_unread.remove_at(_unread.size() - 1)
+		if Time.get_ticks_msec() - t0 >= ms:
+			break
+	return _unread.is_empty()
 
 func play(n: String, vol_db := 0.0, pitch := 1.0) -> void:
 	var s := sound(n)

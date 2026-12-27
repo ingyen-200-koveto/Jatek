@@ -604,7 +604,7 @@ func _tanks() -> void:
 
 func _put_snail(parent: Node3D, e: Array, c: Vector3, half: Vector2, k: int, n := 4) -> void:
 	var sp := int(e[0])
-	var m := Snail.make_model(float(e[1]) * 3.0, sp, float(e[2]))
+	var m := Snail.make_model(float(e[1]) * 3.5, sp, float(e[2]))
 	m.position = c + Vector3(-half.x + (k + 0.5) * half.x * 2.0 / float(n), 0, sin(k * 2.1) * half.y)
 	m.rotation.y = k * 1.9
 	parent.add_child(m)

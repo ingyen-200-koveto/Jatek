@@ -3120,8 +3120,9 @@ func set_fest(fest: FestNight, player: Player) -> void:
 func got(sp: int, mm: float, pay: int) -> void:
 	hud.got(sp, mm, pay)
 
-func notify(kind: String, title: String, text := "") -> void:
-	news.notify(kind, title, text)
+## A word at the bottom of the menus and at home (out picking, the display's own line says it).
+func tell(text: String, secs := 5.0) -> void:
+	news.tell(text, secs)
 
 func banner(kind: String, title: String, sub: String) -> void:
 	news.banner(kind, title, sub)

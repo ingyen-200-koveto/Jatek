@@ -22,6 +22,9 @@ const FADE := 0.55
 static var card: Splash            # the one on the screen (null: none)
 
 var ahead: Ahead                   # what has been read for the first place: kept until that stands
+var share := 0.0                   # 0..1: how far the game behind has got (the thin line at the bottom)
+var _shown := 0.0
+var _line: ColorRect
 var _t0 := 0
 var _root: Control
 var _black: ColorRect
@@ -67,6 +70,7 @@ func _ready() -> void:
 	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(glow)
 	_center = _root.get_viewport_rect().size * 0.5
+	_build_line()
 	_build_chili()
 	_build_word()
 	_black = ColorRect.new()
@@ -105,13 +109,17 @@ func _process(_dt: float) -> void:
 	tick()
 
 func _input(e: InputEvent) -> void:
-	# a key or a click skips it, once there's a menu to skip to
-	if _done or _ready_at < 0.0:
+	# a key or a click skips it, once there's a menu to skip to; until then nothing gets past the card
+	if _done:
 		return
-	if (e is InputEventKey or e is InputEventMouseButton or e is InputEventJoypadButton) and e.is_pressed():
+	if (e is InputEventKey or e is InputEventMouseButton or e is InputEventJoypadButton):
 		get_viewport().set_input_as_handled()
-		if _fade_at < 0.0:
+		if e.is_pressed() and _ready_at >= 0.0 and _fade_at < 0.0:
 			_fade_at = _now()
+
+## Is the menu already to be seen behind it?
+func over() -> bool:
+	return _done or _fade_at >= 0.0
 
 func tick() -> void:
 	if _done:
@@ -123,8 +131,12 @@ func tick() -> void:
 			for i in range(RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_CANVAS, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SPECIALIZATION + 1):
 				c.append(RenderingServer.get_rendering_info(i))
 			print("[gap] %5d ms at %.2f s of the card  (%s)  pipelines canvas/mesh/surface/draw/special %s" % [ms - _last_ms, _clock, Game.stage, c])
+	Game.guard.beat()
 	var t := _now()
 	_black.modulate.a = clampf(1.0 - t / 0.3, 0.0, 1.0)
+	_shown = lerpf(_shown, share if _ready_at < 0.0 else 1.0, 0.12)
+	_line.scale.x = maxf(0.0001, _shown)
+	_line.modulate.a = 0.75 * clampf((t - 1.2) / 0.6, 0.0, 1.0)
 	_animate_chili(t)
 	_animate_word(t)
 	if _fade_at < 0.0 and _ready_at >= 0.0 and t >= maxf(MIN_TIME, _ready_at + 0.2):
@@ -145,6 +157,17 @@ func tick() -> void:
 		var img := get_viewport().get_texture().get_image()
 		img.save_png("%s_%d.png" % [_shot_to.trim_suffix(".png"), ms])
 		print("[splash shot] %d at %.2f s" % [ms, t])
+
+## How far it has got: a thin red line along the bottom edge.
+func _build_line() -> void:
+	_line = ColorRect.new()
+	_line.color = RED
+	_line.anchor_right = 1.0
+	_line.anchor_top = 1.0
+	_line.anchor_bottom = 1.0
+	_line.offset_top = -5.0
+	_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_line)
 
 # --- the pepper ---------------------------------------------------------------------------
 

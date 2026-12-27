@@ -44,21 +44,6 @@ def loopify(x, fade=0.3):
     f = int(fade * SR); a = x[:f].copy(); b = x[-f:].copy(); w = np.linspace(0, 1, f)
     y = x[:-f].copy(); y[:f] = a * w + b * (1 - w); return y
 
-# --- footsteps in wet grass: a soft swish and a squelch underneath
-for k in range(4):
-    n = int(SR * 0.3)
-    swish = lp(hp(rng.normal(0, 1, n), 0.12), 0.5) * env(n, 0.02, 0.06)
-    thud = lp(rng.normal(0, 1, n), 0.02) * env(n, 0.004, 0.05) * 3.0
-    drops = grains(n, 25, 0.05, 0.04, 20, 120, (0.1, 0.4))
-    save(f'step_grass{k + 1}.wav', swish + thud + lp(drops, 0.6), peak=0.6)
-# --- footsteps in mud: a suck and a wet slap
-for k in range(3):
-    n = int(SR * 0.42); tt = t(0.42)
-    slap = lp(rng.normal(0, 1, n), 0.05) * env(n, 0.002, 0.04) * 2.5
-    f = np.linspace(260, 90, n) + rng.uniform(-20, 20)
-    suck = np.sin(2 * np.pi * np.cumsum(f) / SR) * env(n, 0.05, 0.09) * (tt > 0.09)
-    bub = grains(n, 12, 0.15, 0.05, 80, 300, (0.2, 0.6))
-    save(f'step_mud{k + 1}.wav', slap + 0.6 * lp(suck, 0.3) + lp(bub, 0.2), peak=0.65)
 # --- crunch: a shell breaking under a boot
 n = int(SR * 0.35)
 cr = grains(n, 160, 0.03, 0.03, 15, 160)

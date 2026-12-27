@@ -1,33 +1,43 @@
 extends Node
 ## The very first scene. The studio card is up at once, and moves: behind it everything the game needs at home is
-## read from the disk on other threads (Ahead), and then the game is put together in small steps (Game.breathe).
+## read from the disk (Ahead), and then the game is put together in small steps (Game.breathe).
+##
+## If the last start never got as far as the menu, this one goes the plain way (Game.plain): the card, and then
+## everything in one go, with nothing prepared beside it.
 
 const MAIN := "res://scenes/main.tscn"
-## The few scenes that another thread reads ten times slower than this one: they come first, before the card is up.
+## The biggest scenes: each is one long step, so they are read before there is a card to stand still.
 const FIRST := ["res://assets/characters/csigasz.glb", "res://assets/characters/hands_light.glb", "res://assets/nature/nature.glb"]
 
 var _ahead: Ahead
 var _first: Array = []
+var _frames := 0
 
 func _ready() -> void:
-	var args := OS.get_cmdline_user_args()
-	if DisplayServer.get_name() == "headless" or not (args.is_empty() or args.has("--splash")):
+	if not Game.real_start:
 		get_tree().change_scene_to_file.call_deferred(MAIN)      # test runs go straight there
 		return
 	Game.trace("start")
-	if not Game.safe_mode:
+	if not Game.plain:
 		for f: String in FIRST:
 			_first.append(load(f))
-	Game.trace("the big scenes")
+			Game.guard.beat()
+		Game.trace("the big scenes")
+		get_tree().root.disable_3d = true
+		_ahead = Ahead.new(Maps.VALLEY, [MAIN])
 	Splash.card = Splash.new()
 	get_tree().root.add_child.call_deferred(Splash.card)         # it stays while the scenes change
-	get_tree().root.disable_3d = true
-	_ahead = Ahead.new(Maps.VALLEY, [MAIN])
 
 func _process(_dt: float) -> void:
-	if _ahead and _ahead.here():
+	_frames += 1
+	if not Game.real_start or _frames < 3:
+		return
+	if _ahead:
+		Splash.card.share = 0.32 * _ahead.share()
+		if not _ahead.here() or not Game.read_sounds(14):
+			return
 		Game.trace("read from the disk")
 		_ahead.held.append_array(_first)
 		Splash.card.ahead = _ahead
-		_ahead = null
-		get_tree().change_scene_to_packed(load(MAIN))
+	set_process(false)
+	get_tree().change_scene_to_packed(load(MAIN))

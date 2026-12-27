@@ -396,6 +396,7 @@ func _boat() -> void:
 	var m := Gear.part("csonak", Vector3.ZERO, VIDEK)
 	t.far(m, 130.0)
 	boat.add_child(m)
+	WorldValley.afloat(w.lake, moor, float(w.J.lake.y), "csonak")
 	for i in 2:
 		var o := Gear.part("evezo", Vector3.ZERO, VIDEK)
 		t.far(o, 90.0)

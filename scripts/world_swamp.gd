@@ -474,7 +474,7 @@ func _find_level(p: Vector2, radius: float, lo: float, hi: float, r: RandomNumbe
 			return c
 	return Vector2.INF
 
-## An old flat-bottomed boat, half full of rainwater, pulled up at a pool edge and forgotten.
+## An old flat-bottomed boat, pulled up at a pool edge and forgotten.
 func _boat() -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = 31
@@ -498,7 +498,6 @@ func _boat() -> void:
 	_box_into(st, Transform3D(Basis(Vector3(1, 0, 0), 0.5), Vector3(0, 0.25, -1.7)), Vector3(1.2, 0.45, 0.04), paint)
 	_box_into(st, Transform3D(Basis(), Vector3(0, 0.3, 0.2)), Vector3(1.1, 0.04, 0.26), wood)
 	root.add_child(MeshLib.mi(MeshLib.agree_winding(st.commit()), MeshLib.vc(0.85)))
-	root.add_child(MeshLib.box(Vector3(0.9, 0.01, 2.9), MeshLib.std(Color(0.04, 0.05, 0.04), 0.05, 0.3), Vector3(0, 0.1, 0)))
 	MeshLib.static_box(self, Vector3(1.3, 0.8, 3.3), root.position + Vector3(0, 0.3, 0), yaw)
 	solid_box(p, Vector2(0.7, 1.7), yaw)
 	_block(p, 2.0)

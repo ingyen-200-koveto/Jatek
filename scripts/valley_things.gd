@@ -915,6 +915,7 @@ func _marsh() -> void:
 	var c := a + Vector2(-d.y, d.x) * 1.45
 	var boat := Transform3D(Basis(Vector3.UP, atan2(d.x, d.y) + 0.10), Vector3(c.x, wy, c.y))
 	put("ladik", MEZO, boat, 90.0)
+	WorldValley.afloat(w.marsh, boat, wy, "ladik")
 	solid(boat, Vector3(0, 0.2, -0.1), Vector3(1.0, 1.6, 4.6))
 	for q: Array in w.J.things.nadkup:
 		var xf := spot(q[0], q[1], q[2])
@@ -1004,7 +1005,7 @@ func _hill() -> void:
 	solid(xf, Vector3(0, 1.5, 0), Vector3(6.3, 3.4, 4.3))
 	w.deck(xf, Vector2(-0.35, 2.30), Vector2(0.95, 0.20), 0.06)
 	put("lugas", HEGY, xf * Transform3D(Basis(), Vector3(0, 0, 2.1)), 100.0)
-	Game.elsewhere(func() -> void: Crops.arbour(2.38, 1.65))       # (it is kept)
+	Game.breathe()
 	var leaves := MeshLib.mi(Crops.arbour(2.38, 1.65), VegLib.veined_mat("vine"))
 	leaves.transform = xf * Transform3D(Basis(), Vector3(2.11, 2.19, 3.025))
 	far(leaves, 70.0)

@@ -253,7 +253,7 @@ func _board(what: String, i: int, id: int) -> void:
 		m._show_hint("hint_row", 8.0)
 	elif what == "car" and i < 2:
 		m._show_hint("hint_pump", 9.0)
-	Game.play_at("step_wood1" if Game.sound("step_wood1") else "step_road1", x.origin, self, -4.0, 0.9)
+	Game.play_at("step_wood1", x.origin, self, 3.0, 0.92)
 
 func _leave(what: String, i: int, to: Vector3) -> void:
 	var id := int(who[what][i])
@@ -286,7 +286,7 @@ func _leave(what: String, i: int, to: Vector3) -> void:
 	if to != Vector3.INF:
 		p.position = Vector3(to.x, m.world.floor_y(to.x, to.z), to.z)
 		p.velocity = Vector3.ZERO
-		Game.play_at("step_grass1", p.position, self, -4.0, 0.95)
+		Game.play_at("step_grass1", p.position, self, 3.0, 0.95)
 
 ## Their bucket stands beside them (one on the back stays there).
 func _pail(id: int, what: String, i: int) -> void:
@@ -321,6 +321,7 @@ func step(dt: float) -> void:
 	_car(dt)
 	p.boat.transform = Transform3D(Basis(Vector3.UP, yaw), Vector3(at.x, float(p.w.J.lake.y) + 0.012 * sin(m._real_t * 1.3), at.y)) \
 		* Transform3D(Basis(Vector3.BACK, 0.014 * sin(m._real_t * 0.9 + 1.0) - turn * 0.03) * Basis(Vector3.RIGHT, 0.008 * sin(m._real_t * 1.1)), Vector3.ZERO)
+	WorldValley.afloat(p.w.lake, p.boat.transform, float(p.w.J.lake.y))
 	for i in 2:
 		_pull[i] = move_toward(_pull[i], pull[i], dt * 3.0)
 		var q := _oar(i)

@@ -394,7 +394,7 @@ static func _heap(n: Node3D, shape: String, lo: float, hi: float, low: Vector2, 
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
-	mm.mesh = MeshLib.shell_mesh(56, 12) if fine else MeshLib.shell_mesh(34, 8)
+	mm.mesh = MeshLib.shell_mesh(72, 14) if fine else MeshLib.shell_mesh(40, 10)
 	mm.instance_count = at.size()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 41

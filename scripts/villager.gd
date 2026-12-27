@@ -105,7 +105,7 @@ func _ready() -> void:
 	rig.play("idle", 0.0)
 	# nobody breathes in step with anybody else
 	rig.anim.seek(fposmod(float(hash(who) % 97) * 0.13, 2.0), true)
-	speech = Speech.on(rig, String(w.voice), float(w.pitch))
+	speech = Speech.on(rig)
 
 func say(words: String) -> void:
 	if speech:

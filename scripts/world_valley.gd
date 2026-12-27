@@ -19,6 +19,8 @@ var J := {}
 var _raw := PackedByteArray()
 var _made := PackedByteArray()       # mud, grass, leaves, road at every ground point
 var _wet := PackedByteArray()        # puddle, deep mud, puddle to look at
+var lake: ShaderMaterial             # the two waters with a boat on them (see afloat)
+var marsh: ShaderMaterial
 var _wl := PackedFloat32Array()      # how high water stands there (-99 none)
 var _zone := PackedByteArray()       # by metre: how much of wood, marsh, village; how much snails like it
 var _zw := 0
@@ -55,9 +57,10 @@ func place(what: String) -> Vector2:
 
 func _layout() -> void:
 	super()
-	Game.elsewhere(func() -> void:
-		J = JSON.parse_string(FileAccess.get_file_as_string(INDEX))
-		_raw = FileAccess.get_file_as_bytes(BIN).decompress(int(J.size), FileAccess.COMPRESSION_DEFLATE))
+	J = JSON.parse_string(FileAccess.get_file_as_string(INDEX))
+	Game.breathe()
+	_raw = FileAccess.get_file_as_bytes(BIN).decompress(int(J.size), FileAccess.COMPRESSION_DEFLATE)
+	Game.breathe()
 	J.vans[FestNight.VAN_AT] = [-10.8, -12.35, 0.05]       # on the night of the festival he comes to the village
 	var q: Array = J.play
 	play = Rect2(q[0], q[1], q[2], q[3])
@@ -516,15 +519,34 @@ func _mirrors_sky(m: ShaderMaterial) -> void:
 func _waters() -> void:
 	for pts: Array in [J.brook, J.stream]:
 		_run(pts, _water(0.35, Vector3(0.02, 0.032, 0.026), 0.85, 0.34))
-	var marsh := _water(0.0, Vector3(0.024, 0.036, 0.026), 1.0, 0.12)
+	marsh = _water(0.0, Vector3(0.024, 0.036, 0.026), 1.0, 0.12, "water_hull")
 	marsh.set_shader_parameter("duck", 1.0)
 	_still(float(J.water), marsh)
-	_still(float(J.lake.y), _water(0.0, Vector3(0.018, 0.034, 0.034), 1.0, 0.09))
+	lake = _water(0.0, Vector3(0.018, 0.034, 0.034), 1.0, 0.09, "water_hull")
+	_still(float(J.lake.y), lake)
 	_shore()
 
-func _water(flow: float, murk: Vector3, open: float, banks: float) -> ShaderMaterial:
+## A boat's water line: from here to there along it, and how wide from the middle, in twelve steps
+## (measured on the hulls of videk.py's csonak and mezo.py's ladik).
+const HULLS := {
+	"csonak": [-1.44, 1.556, [0.038, 0.170, 0.274, 0.337, 0.394, 0.411, 0.429, 0.414, 0.398, 0.348, 0.283, 0.196]],
+	"ladik": [-1.125, 1.10, [0.277, 0.317, 0.345, 0.353, 0.360, 0.368, 0.369, 0.361, 0.354, 0.346, 0.319, 0.271]],
+}
+
+## A boat lies on this water: none of it inside the planks. (Again whenever it moves, kind "": the same boat.)
+static func afloat(m: ShaderMaterial, xf: Transform3D, wy: float, kind := "") -> void:
+	if m == null:
+		return
+	if kind != "":
+		var h: Array = HULLS[kind]
+		m.set_shader_parameter("hull_z", Vector2(h[0], h[1]))
+		m.set_shader_parameter("hull_x", PackedFloat32Array(h[2]))
+	m.set_shader_parameter("hull", Vector4(xf.origin.x, xf.origin.z, atan2(xf.basis.z.x, xf.basis.z.z), xf.origin.y - wy))
+	m.set_shader_parameter("hull_lean", Vector2(xf.basis.x.y, xf.basis.z.y))
+
+func _water(flow: float, murk: Vector3, open: float, banks: float, shader := "water") -> ShaderMaterial:
 	var m := ShaderMaterial.new()
-	m.shader = load("res://shaders/water.gdshader")
+	m.shader = load("res://shaders/%s.gdshader" % shader)
 	m.set_shader_parameter("flow", flow)
 	m.set_shader_parameter("murk", murk)
 	m.set_shader_parameter("open", open)
@@ -560,15 +582,14 @@ func _run(pts: Array, mat: Material) -> void:
 
 ## Standing water at one height: a still sheet, only where it shows.
 func _still(wy: float, mat: Material) -> void:
-	var made: Array = [null]
-	Game.elsewhere(func() -> void: made[0] = _still_mesh(wy))
-	add_child(MeshLib.mi(made[0], mat, Vector3.ZERO, Vector3.ZERO, false))
+	add_child(MeshLib.mi(_still_mesh(wy), mat, Vector3.ZERO, Vector3.ZERO, false))
 
 func _still_mesh(wy: float) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var c := 4
 	for j in range(0, _hd - 1, c * 2):
+		Game.breathe()
 		for i in range(0, _hw - 1, c * 2):
 			var some := false
 			for b in range(0, c * 2 + 1, 2):
@@ -674,7 +695,7 @@ func _grow(kind: String, mesh: Mesh, mat: Material, vis_end: float, shadows := f
 			add_child(inst)
 
 func _trees() -> void:
-	Game.elsewhere(_grown)
+	_grown()
 	for kind in 6:
 		var parts := VegLib.tree(kind)
 		var n := "tree%d" % kind
@@ -689,16 +710,23 @@ func _trees() -> void:
 		var low := t[i + 2] < 0.0
 		MeshLib.static_cyl(self, absf(t[i + 2]), 1.0 if low else 4.0, Vector3(t[i], ground_y(t[i], t[i + 1]) + (0.4 if low else 2.0), t[i + 1]))
 
-## Every plant's shape is worked out beforehand (they are kept): that part needs nothing of the scene.
+## Every plant's shape is worked out beforehand, one by one (they are kept).
 func _grown() -> void:
 	VegLib.snag()
 	for far in [false, true]:
 		for make: Callable in [VegLib.burdock, VegLib.fern, VegLib.nettle, VegLib.wild_garlic, MarshVeg.cattail, MarshVeg.tussock, Crops.wheat, Crops.sunflower, Crops.cabbage, Crops.vine]:
+			var t := Time.get_ticks_msec()
 			make.call(far)
+			if Time.get_ticks_msec() - t > 60:
+				Game.trace_slow("%s %s" % [make.get_method(), far], Time.get_ticks_msec() - t)
+			Game.breathe()
 		for v in 2:
 			MarshVeg.reed(v, far)
+			Game.breathe()
 			MarshVeg.lily(v, far)
+			Game.breathe()
 	Cover._layers()
+	Game.breathe()
 
 func _plants() -> void:
 	for kind in 3:

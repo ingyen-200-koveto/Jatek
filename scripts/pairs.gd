@@ -256,9 +256,7 @@ func _taken(who: int, of: int, fill: float, n: int) -> void:
 	elif of == Net.me():
 		m.player.view.robbed(func(): return _rig(who).global_transform * Vector3(0, 0.62, 0) if _rig(who) else Vector3.ZERO)
 	if of == Net.me():
-		m.ui.notify("bucket", Game.t("n_took_t"), Game.t("n_took_me") % Net.player_name(who))
-	elif who != Net.me():
-		m.ui.notify("bucket", Game.t("n_took_t"), Game.t("n_took") % [Net.player_name(who), Net.player_name(of)])
+		m.tell(Game.t("n_took_me") % Net.player_name(who), 7.0)
 
 func _going_home(who: int, of: int) -> void:
 	held.erase(who)
@@ -658,8 +656,8 @@ func _on_the_wall(id: int, dt: float) -> void:
 			var land := Climb.HOP + Climb.fall_time(deep)
 			if d >= land and d - dt < land:
 				var at := w * Climb.edge(near) * Climb.landing(deep)
-				Game.play_at("step_grass1", at, self, -3.0, 0.75)
-				Game.play_at("step_grass2", at, self, -5.0, 0.7)
+				Game.play_at("step_grass1", at, self, 4.0, 0.8)
+				Game.play_at("step_leaf2", at, self, 1.0, 0.85)
 			if d > land + 0.16:
 				r.arms.sling = false
 			if me:

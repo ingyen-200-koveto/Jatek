@@ -61,7 +61,8 @@ var _pending_t := 0.0
 var paper: PaperMap                    # grandad's map, when we take it out (M)
 var view: FpView                       # our hands, the container and the tool as we see them
 var _insp_t := 0.0                     # how long we have had the snail in hand
-var _step_acc := 0.0
+var _step_n := 0                      # how many times a foot has come down (see _bob)
+var _step_was := 0                    # which of its sounds was heard last
 var _step_side := 1.0
 var _bob := 0.0
 var _eye := EYE
@@ -806,51 +807,64 @@ func _walk(dt: float) -> void:
 			zap(away)
 	var moved := Vector2(position.x - before.x, position.z - before.z).length()
 	moving = clampf(moved / dt / 3.5, 0.0, 1.4)
-	_steps(moved)
+	_steps()
 
-func _steps(moved: float) -> void:
-	_step_acc += moved
-	var stride := 0.78 if sprinting else (0.42 if crouching else 0.62)
-	if _step_acc < stride:
+## A foot comes down whenever the eyes are at their lowest: what we hear is the walk we see.
+func _steps() -> void:
+	var n := int(floor(_bob / PI))
+	if n == _step_n:
 		return
-	_step_acc = 0.0
-	_step_side = -_step_side
+	_step_n = n
+	if moving < 0.08:
+		return
+	_step_side = 1.0 if n % 2 == 0 else -1.0
 	var fwd := Vector3(-sin(yaw), 0, -cos(yaw))
 	var side := Vector3(cos(yaw), 0, -sin(yaw))
 	var foot := position + fwd * 0.12 + side * 0.11 * _step_side
-	var vol := -12.0 if crouching else (-4.0 if sprinting else -8.0)
-	var snd := "step_grass%d" % (randi() % 4 + 1)
-	if surface == "mud" or deep > 0.2 or wade > 0.03:
-		snd = "step_mud%d" % (randi() % 3 + 1)
-	elif surface == "wood" or world.floor_y(position.x, position.z) > world.ground_y(position.x, position.z) + 0.05:
-		snd = ("step_road%d" if surface == "road" else "step_wood%d") % (randi() % 4 + 1)
-	elif surface == "road" or surface == "dirt":
-		snd = "step_road%d" % (randi() % 4 + 1)
-	elif surface == "leaves":
-		snd = "step_leaf%d" % (randi() % 4 + 1)
-	var pitch := randf_range(0.9, 1.1)
+	var vol := -9.0 if crouching else (1.0 if sprinting else -2.5)
+	var kind := "grass"
 	if wade > 0.03:
-		vol += 2.0
-		pitch *= 1.15
+		kind = "wade"
+	elif surface == "mud" or deep > 0.2:
+		kind = "mud"
+	elif surface == "wood" or world.floor_y(position.x, position.z) > world.ground_y(position.x, position.z) + 0.05:
+		kind = "road" if surface == "road" else "wood"
+	elif surface == "road" or surface == "dirt":
+		kind = "road"
+	elif surface == "leaves":
+		kind = "leaf"
+	var pitch := randf_range(0.95, 1.05)
+	vol += randf_range(-1.5, 1.0)
 	if deep > 0.2:
 		# a deep, slow squelch
-		vol += 3.0 * deep
-		pitch *= 1.0 - 0.25 * deep
+		vol += 2.0 * deep
+		pitch *= 1.0 - 0.2 * deep
 	if fx.has("feather"):
 		vol -= 9.0      # light as a feather
 	vol -= 3.0 * Game.skill_lv("quiet")
-	Game.play(snd, vol, pitch)
+	Game.play(_step_sound(kind), vol, pitch)
 	said.emit("step", [foot, surface, crouching])
 	if crouching or fx.has("feather") or loft != "":
 		return
 	field.scare_near(position, (1.8 if sprinting else 0.7) * (Village.QUIET_K if Village.perk(Snail.Species.GLASS) else 1.0) * (1.0 - Game.QUIET_K * Game.skill_lv("quiet")), 1.0)
-	for s in field.under_foot(foot, 0.2 if sprinting else 0.13):
+	for s in field.under_foot(foot, 0.24 if sprinting else 0.17):
 		var sn := s as Snail
 		sn.state = Snail.State.GONE
 		sn.visible = false
 		Game.play("crunch", -2.0, randf_range(0.9, 1.1))
 		world.splat(sn.position, randf() * TAU)
 		said.emit("squash", sn.id)
+
+const STEPS := {"grass": 6, "mud": 5, "road": 6, "wood": 6, "leaf": 6, "wade": 4}
+
+## One of the steps on this ground, never the same one twice running.
+func _step_sound(kind: String) -> String:
+	var n: int = STEPS[kind]
+	var k := randi() % (n - 1) + 1
+	if k >= _step_was:
+		k = k % n + 1
+	_step_was = k
+	return "step_%s%d" % [kind, k]
 
 # --- looking at things -----------------------------------------------------------------------
 
