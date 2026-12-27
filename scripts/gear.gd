@@ -107,6 +107,7 @@ const TEMPLOM := "res://assets/props/templom.glb"  # the church (templom.py)
 const MEZO := "res://assets/props/mezo.glb"        # out in the fields, the marsh and the wood (mezo.py)
 const HEGY := "res://assets/props/hegy.glb"        # the press house on the vineyard hill (hegy.py)
 const PINCE := "res://assets/props/pince.glb"      # the stone doorways of the old cellar (pince.py)
+const PINCE2 := "res://assets/props/pince2.glb"    # what stands in its further rooms (pince_mely.py)
 const FELV := "res://assets/props/felvasarlo.glb"   # the snail buyer's van and stall (felvasarlo.py)
 const BUSZ := "res://assets/props/busz.glb"        # the old coach the caravan is traded up for (busz.py)
 const SZINPAD := "res://assets/props/szinpad.glb"  # the festival's stage, mended and in ruins (szinpad.py)
@@ -191,6 +192,7 @@ const MATS := {
 	"lemez": ["paint", "paint", 0.78, 1.6, 0.55, 0.0, 0.4, Color(0.62, 0.63, 0.62), 0.8, 0.42, 2.2],      # car-body paint on sheet metal
 	"alu": ["paint", "paint", 0.78, 3.0, 0.52, 0.75, 0.35],
 	"arany": ["paint", "paint", 0.78, 5.0, 0.40, 0.9, 0.3],
+	"rez": ["paint", "paint", 0.78, 3.0, 0.52, 0.55, 0.35],                                   # copper
 	"lino": ["vinyl", "paint", 0.6, 1.6, 0.8, 0.0, 0.3],
 	"gyapju": ["knit", "knit", 0.46, 10.0, 1.0, 0.0, 1.0],
 	"filc": ["felt", "felt", 0.42, 9.0, 1.0, 0.0, 0.8],

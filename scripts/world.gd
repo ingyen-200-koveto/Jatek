@@ -199,6 +199,10 @@ func deep_mud(x: float, z: float) -> float:
 		best = maxf(best, smoothstep(1.0, 0.6, e))
 	return best
 
+## Would a snail come out on ground like this (see surface_mix)? Not on a road, nor in a puddle.
+func snail_ground(m: Array) -> bool:
+	return m[3] <= 0.3 and m[4] <= 0.55
+
 ## True where a snail may crawl or come out.
 func snail_ok(x: float, z: float) -> bool:
 	return play.grow(-1.0).has_point(Vector2(x, z)) and z <= field_back + 2.2 and walkable(x, z) and not is_solid(x, z)
@@ -1672,7 +1676,7 @@ func snail_spot(r: RandomNumberGenerator) -> Vector3:
 		if not snail_ok(p.x, p.y):
 			continue
 		var m := surface_mix(p.x, p.y)
-		if m[3] > 0.3 or m[4] > 0.55:
+		if not snail_ground(m):
 			continue
 		if not _free_spot(p, 0.0):
 			# inside a plant's footprint is fine for snails, but not inside props
@@ -1697,7 +1701,7 @@ func snail_spot_near(r: RandomNumberGenerator, c: Vector3, rmin: float, rmax: fl
 		if not snail_ok(p.x, p.y):
 			continue
 		var m := surface_mix(p.x, p.y)
-		if m[3] > 0.3 or m[4] > 0.55:
+		if not snail_ground(m):
 			continue
 		# prefer plants and edges, but anywhere green will do
 		var best := 0.0
@@ -1719,7 +1723,7 @@ func snail_spot_beside(r: RandomNumberGenerator, c: Vector3, rmin: float, rmax: 
 		if not snail_ok(p.x, p.y):
 			continue
 		var m := surface_mix(p.x, p.y)
-		if m[3] > 0.3 or m[4] > 0.55:
+		if not snail_ground(m):
 			continue
 		return Vector3(p.x, ground_y(p.x, p.y), p.y)
 	return c

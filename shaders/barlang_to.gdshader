@@ -10,6 +10,7 @@ uniform sampler2D ko_col : source_color, repeat_enable, filter_linear_mipmap;
 uniform vec3 hall_c = vec3(-1.0, 0.0, -28.6);
 uniform vec2 hall_r = vec2(8.4, 5.4);
 uniform float roof = 3.1;
+uniform vec2 drops_at = vec2(3.2, -30.2);
 
 varying vec3 wpos;
 
@@ -29,7 +30,7 @@ vec2 drops(vec2 p) {
 		float fi = float(i);
 		float beat = 3.1 + 1.7 * fi;
 		float t = fract(TIME / beat + fi * 0.37) * beat;
-		vec2 c = hall_c.xz + vec2(4.2, -1.6) + (vec2(hash2(vec2(fi, 1.0)), hash2(vec2(fi, 2.0))) - 0.5) * 3.0;
+		vec2 c = drops_at + (vec2(hash2(vec2(fi, 1.0)), hash2(vec2(fi, 2.0))) - 0.5) * 3.0;
 		vec2 d = p - c;
 		float l = length(d) + 1e-4;
 		float w = l - t * 0.42;
