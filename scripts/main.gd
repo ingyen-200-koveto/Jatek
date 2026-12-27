@@ -3417,6 +3417,42 @@ func _test_fest() -> void:
 		"slip":
 			player.slip()
 
+## Test runs: --hop=X,Z,TX,TZ,GO[;...] puts us at X,Z looking at TX,TZ, every 3 seconds the next one; GO: 0 a jump on
+## the spot, 1 walking, 2 running, and how long after setting off (s) the key comes. Says where it takes us.
+func _test_hop() -> void:
+	var hops := String(_args.hop).split(";")
+	var i := int((t - 1.5) / 3.0)
+	if t < 1.5 or i > hops.size():
+		return
+	var u := fmod(t - 1.5, 3.0)
+	var was := u - get_process_delta_time()
+	if was < 0.0:
+		for a in ["move_forward", "sprint"]:
+			Input.action_release(a)
+		if i == hops.size():
+			print("[hop] done")
+			return
+		var h := hops[i].split_floats(",")
+		player.spawn_at(Vector3(h[0], 0, h[1]), atan2(h[0] - h[2], h[1] - h[3]))
+		_args["_top"] = -99.0
+		print("[hop] %d from %.2f %.2f floor %.2f" % [i, h[0], h[1], player.position.y])
+	if i >= hops.size():
+		return
+	var q := hops[i].split_floats(",")
+	if u > 0.3 and was <= 0.3 and q[4] > 0.0:
+		Input.action_press("move_forward")
+		if q[4] > 1.0:
+			Input.action_press("sprint")
+	var press := 0.3 + (q[5] if q.size() > 5 else 0.5)
+	if u > press and was <= press:
+		Input.action_press("jump")
+		Input.action_release.call_deferred("jump")
+	if u > 2.4 and was <= 2.4:
+		Input.action_release("move_forward")
+	_args["_top"] = maxf(float(_args.get("_top", -99.0)), player.position.y - world.floor_y(player.position.x, player.position.z))
+	if u > 0.25 and _frames % int(_args.get("hop_every", "6")) == 0:
+		print("[hop] %.2f at %.2f %.2f, %.2f over the ground, code %.2f, perch %s, eyes %.3f, most %.2f" % [u, player.position.x, player.position.z, player.position.y - world.floor_y(player.position.x, player.position.z), player.jump.code, player._perch, player.camera.position.y, _args._top])
+
 ## Test runs: --use=up:kilato,page:kilato,down:kilato,hatch,... goes up to each of these things in the world,
 ## looks at it and taps the key, --use_every seconds apart; says what the prompt was and what came of it.
 func _test_use() -> void:
@@ -3748,6 +3784,8 @@ func _test_hooks() -> void:
 						b.pressed.emit()
 						print("[press] %s: skills %s, %d points left, holds %.2f kg" % [says, str(Game.skill), Game.skill_free(), Net.capacity(Net.me())])
 						break
+	if _args.has("hop") and mode == Mode.PLAY:
+		_test_hop()
 	if _args.has("slip") and mode == Mode.PLAY:
 		# test: --slip=N seconds into the night: a few snails in the bucket (the host's), then down in the mud
 		var was := t - get_process_delta_time()

@@ -285,13 +285,13 @@ func update(dt: float) -> void:
 	if cont and _bar == "neck":
 		_mouth_opens(dt)
 	if cont and not pulling:
-		_carry(dt, off + Vector3(-0.20, 0.46, 0.06) * fling)
+		_carry(dt, off + player.jump.hand(0) + Vector3(-0.20, 0.46, 0.06) * fling)
 		_let_go_of_it()
 	var out := maxf(maxf(garden.aside(), carry.aside()), pair.aside())
 	if tool and not _stowed:
 		tool.visible = out < 0.97
 		tool_hand.visible = tool.visible
-	_right(dt, off + Vector3(0.10, -0.62, 0.14) * out + Vector3(0.24, 0.52, 0.08) * fling)
+	_right(dt, off + player.jump.hand(1) + Vector3(0.10, -0.62, 0.14) * out + Vector3(0.24, 0.52, 0.08) * fling)
 	_drop(dt)
 	garden.update(dt, off)
 	carry.update(dt, off)
@@ -338,8 +338,8 @@ func _carry(dt: float, off: Vector3) -> void:
 	var way := eye - _walked
 	_walked = eye
 	if way.length() < 1.0:
-		_drift += Vector3(way.x, 0, way.z) * 0.6
-	var dir := _swing.step(g - _drift, _hang, dt, ground)
+		_drift += Vector3(way.x * 0.6, way.y * 0.8, way.z * 0.6)
+	var dir := _swing.step(g - _drift, _hang, dt, ground - _drift.y)
 	_face = lerp_angle(_face, player.yaw, 1.0 - exp(-10.0 * dt))
 	_face = player.yaw + clampf(angle_difference(player.yaw, _face), -0.45, 0.45)
 	var y := -dir

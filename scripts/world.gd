@@ -975,6 +975,7 @@ func _terrain() -> void:
 	shape.map_data = data
 	var body := StaticBody3D.new()
 	var cs := CollisionShape3D.new()
+	body.add_to_group("ground")
 	cs.shape = shape
 	body.add_child(cs)
 	body.position = Vector3(inner.get_center().x, 0, inner.get_center().y)

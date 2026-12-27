@@ -103,7 +103,7 @@ const FPS_CAPS := [0, 30, 60, 90, 120, 144, 165, 240]
 ## on any keyboard layout). Escape stays the pause key so nobody can lock themselves out.
 const REBIND := {
 	"move_forward": KEY_W, "move_back": KEY_S, "move_left": KEY_A, "move_right": KEY_D,
-	"interact": KEY_E, "lamp": KEY_F, "crouch": KEY_CTRL, "sprint": KEY_SHIFT, "cart": KEY_G, "talk": KEY_V,
+	"jump": KEY_SPACE, "interact": KEY_E, "lamp": KEY_F, "crouch": KEY_CTRL, "sprint": KEY_SHIFT, "cart": KEY_G, "talk": KEY_V,
 	"map": KEY_M, "bait": KEY_Q, "water": KEY_R, "wave": KEY_H,
 }
 const KEY_ALT := {"move_forward": KEY_UP, "move_back": KEY_DOWN, "move_left": KEY_LEFT, "move_right": KEY_RIGHT, "crouch": KEY_C}
@@ -210,6 +210,7 @@ const TXT := {
 	"act_move_back": ["Hátra", "Back"],
 	"act_move_left": ["Balra", "Left"],
 	"act_move_right": ["Jobbra", "Right"],
+	"act_jump": ["Ugrás", "Jump"],
 	"act_interact": ["Felvétel / használat", "Pick up / use"],
 	"act_lamp": ["Fejlámpa", "Headlamp"],
 	"act_crouch": ["Óvatos lépés", "Careful steps"],
@@ -2719,7 +2720,7 @@ func _setup_input() -> void:
 	var map := {
 		"move_forward": [KEY_W, KEY_UP], "move_back": [KEY_S, KEY_DOWN],
 		"move_left": [KEY_A, KEY_LEFT], "move_right": [KEY_D, KEY_RIGHT],
-		"interact": [KEY_E], "lamp": [KEY_F],
+		"jump": [KEY_SPACE], "interact": [KEY_E], "lamp": [KEY_F],
 		"crouch": [KEY_CTRL, KEY_C], "sprint": [KEY_SHIFT], "wave": [KEY_H], "pause": [KEY_ESCAPE], "cart": [KEY_G],
 		"talk": [KEY_V], "map": [KEY_M], "bait": [KEY_Q], "water": [KEY_R],
 	}
@@ -2734,9 +2735,9 @@ func _setup_input() -> void:
 	mb.button_index = MOUSE_BUTTON_LEFT
 	InputMap.action_add_event("interact", mb)
 	# gamepad: Steam Deck and controllers
-	var pads := {"interact": JOY_BUTTON_A, "lamp": JOY_BUTTON_Y,
+	var pads := {"jump": JOY_BUTTON_A, "interact": JOY_BUTTON_X, "lamp": JOY_BUTTON_Y,
 		"crouch": JOY_BUTTON_LEFT_STICK, "sprint": JOY_BUTTON_LEFT_SHOULDER, "wave": JOY_BUTTON_RIGHT_SHOULDER, "pause": JOY_BUTTON_START,
-		"talk": JOY_BUTTON_DPAD_DOWN, "map": JOY_BUTTON_DPAD_UP, "cart": JOY_BUTTON_DPAD_LEFT, "bait": JOY_BUTTON_X, "water": JOY_BUTTON_B}
+		"talk": JOY_BUTTON_DPAD_DOWN, "map": JOY_BUTTON_DPAD_UP, "cart": JOY_BUTTON_DPAD_LEFT, "bait": JOY_BUTTON_DPAD_RIGHT, "water": JOY_BUTTON_B}
 	for a in pads:
 		var jb := InputEventJoypadButton.new()
 		jb.button_index = pads[a]

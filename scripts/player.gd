@@ -69,6 +69,9 @@ var _eye := EYE
 var _rise := 0.0                       # how far the eyes are still behind a step up (-) or down (+)
 var _sens := 0.0022
 var _wave_cd := 0.0
+var jump := Jump.new()                 # off the ground (Space)
+var _body: CollisionShape3D
+var _perch := false                    # we stand on something we have jumped onto
 var zap_t := -1.0                      # >= 0 while the electric fence has us jumping (seconds into it)
 var _zap_v := Vector3.ZERO
 var _zap_cd := 0.0
@@ -91,6 +94,7 @@ func setup(w: World, f: SnailField) -> void:
 	cs.shape = cap
 	cs.position = Vector3(0, 0.78, 0)       # floats a little: the feet follow the drawn ground instead
 	add_child(cs)
+	_body = cs
 	floor_snap_length = 0.0
 	rig = CharRig.new()
 	add_child(rig)
@@ -339,10 +343,15 @@ func _process(dt: float) -> void:
 	_walk(dt)
 	# eye height: crouching, a soft bob while walking
 	_eye = move_toward(_eye, pair_eye if pair_lock != "" and pair_eye > 0.0 else (EYE_CROUCH if crouching else EYE) - 0.05 * deep, dt * 2.2)
-	_bob += dt * moving * (11.0 if sprinting else 8.0) * (0.7 if crouching else 1.0)
+	if not jump.up():
+		_bob += dt * moving * (11.0 if sprinting else 8.0) * (0.7 if crouching else 1.0)
 	var bk := 1.0 if Game.settings.bob else 0.0
 	camera.position = Vector3(sin(_bob * 0.5) * 0.012 * moving * bk, _eye + _rise + absf(sin(_bob)) * 0.028 * moving * bk, 0)
 	camera.rotation = Vector3(pitch, 0, sin(_bob * 0.5) * 0.004 * moving * bk)
+	if jump.busy():
+		var j := jump.eyes()
+		camera.position.y += j.x
+		camera.rotation.x += j.y
 	if slip_t >= 0.0:
 		_go_down(dt)
 	_pair_k = move_toward(_pair_k, 1.0 if pair_body else 0.0, dt * 5.0)
@@ -494,6 +503,8 @@ func _actions() -> void:
 	if Input.is_action_just_pressed("lamp"):
 		set_lamp(not lamp_on)
 		Game.play("switch", -6.0)
+	if Input.is_action_just_pressed("jump") and pair_lock == "":
+		jump.ask()
 	if Input.is_action_just_pressed("wave") and _wave_cd <= 0.0 and not inspecting():
 		_wave_cd = 1.6
 		rig.play("wave", 0.15)
@@ -718,6 +729,8 @@ func _within_sweep(c: Snail) -> Array:
 func _walk(dt: float) -> void:
 	if pair_lock != "":
 		# (main.gd puts us where we stand)
+		jump.stop()
+		_perch = false
 		velocity = Vector3.ZERO
 		moving = 0.0
 		sprinting = false
@@ -762,6 +775,8 @@ func _walk(dt: float) -> void:
 	var dir := Basis(Vector3.UP, yaw) * Vector3(input.x, 0, input.y)
 	var want := dir * speed
 	var acc := 14.0 if input.length() > 0.05 else 10.0
+	if jump.up():
+		acc = 5.0 if input.length() > 0.05 else 1.5        # nothing to push against up there
 	velocity.x = move_toward(velocity.x, want.x, acc * dt)
 	velocity.z = move_toward(velocity.z, want.z, acc * dt)
 	_slip_cd -= dt
@@ -776,13 +791,18 @@ func _walk(dt: float) -> void:
 		_slip_v = _slip_v.move_toward(Vector3.ZERO, dt * 3.5)
 		velocity.x = _slip_v.x
 		velocity.z = _slip_v.z
-	elif sprinting and moving > 0.8 and (surface == "mud" or deep > 0.08) and _slip_cd <= 0.0 and not fx.has("feather") and not Game.kit.has("talp"):
+	elif sprinting and not jump.up() and moving > 0.8 and (surface == "mud" or deep > 0.08) and _slip_cd <= 0.0 and not fx.has("feather") and not Game.kit.has("talp"):
 		# running on mud: now and then the boots go out from under you (better boots grip better)
 		var rate: float = [0.55, 0.3, 0.14][clampi(Game.gear_lv("boots"), 0, 2)]
 		if randf() < rate * dt:
 			slip()
 	velocity.y = 0.0
 	var before := position
+	if is_down():
+		jump.stop()
+	if jump.step(dt, enabled and not hands_off and not is_down() and zap_t < 0.0 and not view.busy(), _spring(), moving):
+		_push_off()
+	_body.position.y = 0.78 + Jump.TUCK * jump.tuck()
 	move_and_slide()
 	var gy := 0.0
 	if loft != "":
@@ -795,11 +815,25 @@ func _walk(dt: float) -> void:
 		gy = at.origin.y
 	else:
 		gy = world.floor_y(position.x, position.z)
-	position.y = gy - 0.07 * deep          # boots sink in
-	# a stair or the edge of the planks is taken by the legs: the eyes follow evenly
-	var up := position.y - before.y
-	if absf(up) > 0.05:
-		_rise = clampf(_rise - up, -1.2, 1.2)
+	var foot := gy - 0.07 * deep           # boots sink in
+	if jump.up():
+		_fly(dt, before.y, foot)
+	else:
+		if _perch:
+			# on top of something: until we walk off its edge
+			var on := _top(before.y)
+			if on > foot + 0.04:
+				foot = on
+			else:
+				_perch = false
+				if before.y - foot > 0.2:
+					jump.drop()
+					foot = before.y
+		position.y = foot
+		# a stair or the edge of the planks is taken by the legs: the eyes follow evenly
+		var up := position.y - before.y
+		if absf(up) > 0.05:
+			_rise = clampf(_rise - up, -1.2, 1.2)
 	_rise = move_toward(_rise, 0.0, dt * (0.5 + 5.0 * absf(_rise)))
 	if _zap_cd <= 0.0 and loft == "" and enabled:
 		var away := world.live_wire(position)
@@ -808,6 +842,77 @@ func _walk(dt: float) -> void:
 	var moved := Vector2(position.x - before.x, position.z - before.z).length()
 	moving = clampf(moved / dt / 3.5, 0.0, 1.4)
 	_steps()
+
+# --- off the ground (jump.gd) -------------------------------------------------------------------------
+
+## How much of a jump there is in us here: mud holds the boots, water the legs, and there is the wagon behind us.
+func _spring() -> float:
+	var k := 1.0 - 0.45 * deep
+	k *= 1.0 - 0.45 * clampf(wade / 0.4, 0.0, 1.0)
+	return k * (0.72 if pulling() else 1.0)
+
+func _push_off() -> void:
+	_perch = false
+	Game.play(_step_sound(_underfoot()), -7.0, randf_range(1.08, 1.18))
+
+## Up there, and down again onto whatever comes first (was: how high we were, foot: where the ground is).
+func _fly(dt: float, was: float, foot: float) -> void:
+	position.y = was + jump.rise(dt)
+	if jump.v > 0.0 and _roof():
+		jump.v = 0.0
+	if jump.v > 0.0:
+		position.y = maxf(position.y, foot)
+		return
+	var on := maxf(foot, _top(position.y))
+	if position.y > on:
+		return
+	_rise = clampf(_rise + position.y - on, -1.2, 1.2) if on - position.y > 0.05 else _rise
+	position.y = on
+	_perch = on > foot + 0.04
+	jump.land()
+	# both boots, one just after the other
+	var kind := _underfoot()
+	var vol := lerpf(-3.0, 4.0, clampf(jump.hard, 0.0, 1.0)) - 3.0 * Game.skill_lv("quiet") - (9.0 if fx.has("feather") else 0.0)
+	Game.play(_step_sound(kind), vol, randf_range(0.80, 0.86))
+	get_tree().create_timer(lerpf(0.035, 0.075, jump.run)).timeout.connect(func() -> void: Game.play(_step_sound(kind), vol - 3.0, randf_range(0.86, 0.94)))
+	var side := Vector3(cos(yaw), 0, -sin(yaw)) * 0.12
+	for s: float in [-1.0, 1.0]:
+		said.emit("step", [position + side * s, surface, false])
+	if not _perch and loft == "" and not fx.has("feather"):
+		_scare(1.4)
+		for s: float in [-1.0, 1.0]:
+			_tread(position + side * s, 0.17)
+
+## The top of something solid under our boots (-INF: only the ground, see World.floor_y).
+func _top(y: float) -> float:
+	if loft != "":
+		return -INF
+	var q := PhysicsRayQueryParameters3D.create(Vector3(position.x, y + Jump.REACH, position.z), Vector3(position.x, y - 0.5, position.z), 1)
+	q.exclude = [get_rid()]
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if hit.is_empty() or (hit.normal as Vector3).y < 0.8 or (hit.collider as Node).is_in_group("ground"):
+		return -INF
+	return (hit.position as Vector3).y
+
+## Is there something right above our head?
+func _roof() -> bool:
+	var q := PhysicsRayQueryParameters3D.create(position + Vector3(0, 1.0, 0), position + Vector3(0, 1.36, 0), 1)
+	q.exclude = [get_rid()]
+	return not get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+## What the boots stand on, as the sounds know it (see STEPS).
+func _underfoot() -> String:
+	if _perch:
+		return "wood"
+	if wade > 0.03:
+		return "wade"
+	if surface == "mud" or deep > 0.2:
+		return "mud"
+	if surface == "wood" or world.floor_y(position.x, position.z) > world.ground_y(position.x, position.z) + 0.05:
+		return "road" if surface == "road" else "wood"
+	if surface == "road" or surface == "dirt":
+		return "road"
+	return "leaf" if surface == "leaves" else "grass"
 
 ## A foot comes down whenever the eyes are at their lowest: what we hear is the walk we see.
 func _steps() -> void:
@@ -822,17 +927,7 @@ func _steps() -> void:
 	var side := Vector3(cos(yaw), 0, -sin(yaw))
 	var foot := position + fwd * 0.12 + side * 0.11 * _step_side
 	var vol := -9.0 if crouching else (1.0 if sprinting else -2.5)
-	var kind := "grass"
-	if wade > 0.03:
-		kind = "wade"
-	elif surface == "mud" or deep > 0.2:
-		kind = "mud"
-	elif surface == "wood" or world.floor_y(position.x, position.z) > world.ground_y(position.x, position.z) + 0.05:
-		kind = "road" if surface == "road" else "wood"
-	elif surface == "road" or surface == "dirt":
-		kind = "road"
-	elif surface == "leaves":
-		kind = "leaf"
+	var kind := _underfoot()
 	var pitch := randf_range(0.95, 1.05)
 	vol += randf_range(-1.5, 1.0)
 	if deep > 0.2:
@@ -844,10 +939,18 @@ func _steps() -> void:
 	vol -= 3.0 * Game.skill_lv("quiet")
 	Game.play(_step_sound(kind), vol, pitch)
 	said.emit("step", [foot, surface, crouching])
-	if crouching or fx.has("feather") or loft != "":
+	if crouching or fx.has("feather") or loft != "" or _perch:
 		return
-	field.scare_near(position, (1.8 if sprinting else 0.7) * (Village.QUIET_K if Village.perk(Snail.Species.GLASS) else 1.0) * (1.0 - Game.QUIET_K * Game.skill_lv("quiet")), 1.0)
-	for s in field.under_foot(foot, 0.24 if sprinting else 0.17):
+	_scare(1.8 if sprinting else 0.7)
+	_tread(foot, 0.24 if sprinting else 0.17)
+
+## The snails round here draw their horns in.
+func _scare(r: float) -> void:
+	field.scare_near(position, r * (Village.QUIET_K if Village.perk(Snail.Species.GLASS) else 1.0) * (1.0 - Game.QUIET_K * Game.skill_lv("quiet")), 1.0)
+
+## And those under the boot ...
+func _tread(foot: Vector3, r: float) -> void:
+	for s in field.under_foot(foot, r):
 		var sn := s as Snail
 		sn.state = Snail.State.GONE
 		sn.visible = false
@@ -1036,6 +1139,10 @@ func end_inspect() -> void:
 func _update_rig() -> void:
 	if pair_lock != "":
 		return                             # (pair.gd moves it)
+	if slip_t < 0.0:
+		jump.dress(rig)
+	if jump.up():
+		return
 	if slip_t >= 0.0 and is_down():
 		rig.play("idle", 0.2)
 		return
@@ -1054,7 +1161,7 @@ func _update_rig() -> void:
 
 ## What other players need to draw us.
 func net_state() -> Array:
-	return [position, yaw, pitch, rig.current_anim(), lamp_on, 2 if carrying() else int(inspecting()), clampf(bucket_kg / capacity(), 0.0, 1.0), crouching, paper.wanted]
+	return [position, yaw, pitch, rig.current_anim(), lamp_on, 2 if carrying() else int(inspecting()), clampf(bucket_kg / capacity(), 0.0, 1.0), crouching, paper.wanted] + jump.news()
 
 ## Graphics settings for the player's own light: no headlamp shadows when shadows are off, and
 ## the far end of the view a little nearer when the view distance is turned down.

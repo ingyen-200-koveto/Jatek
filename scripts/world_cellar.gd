@@ -374,6 +374,7 @@ func _shell() -> void:
 	coll.backface_collision = true
 	var body := StaticBody3D.new()
 	var cs := CollisionShape3D.new()
+	body.add_to_group("ground")
 	cs.shape = coll
 	body.add_child(cs)
 	add_child(body)

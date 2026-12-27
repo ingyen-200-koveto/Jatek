@@ -21,6 +21,7 @@ var reading := false             # has grandad's map open
 var lost := false
 var home := false                # walking about the base, where the gear hangs in the shed
 var _jolt_t := -1.0
+var jump := Jump.new()
 var fixed := false               # two of them together: main.gd says where they stand
 var fix := Transform3D()
 
@@ -43,7 +44,7 @@ func refresh_gear() -> void:
 	rig.wear({} if home else Game.gear_all())
 	set_lost(lost)
 
-## [position, yaw, pitch, anim, lamp, holding up a snail (2: the golden one), container fill, crouching, reading the map]
+## [position, yaw, pitch, anim, lamp, holding up a snail (2: the golden one), container fill, crouching, reading the map, and two numbers about a jump (jump.gd)]
 func apply_state(s: Array) -> void:
 	if s.size() < 8:
 		return
@@ -57,6 +58,8 @@ func apply_state(s: Array) -> void:
 	golden = int(s[5]) == 2
 	crouching = bool(s[7])
 	reading = s.size() > 8 and bool(s[8])
+	if s.size() > 10:
+		jump.hear(float(s[9]), float(s[10]))
 	var fill := clampf(float(s[6]), 0.0, 1.0)
 	if absf(fill - fill_k) > 0.001:
 		fill_k = fill
@@ -95,6 +98,11 @@ func _process(dt: float) -> void:
 			_jolt_t = -1.0
 			rig.position.y = 0.0
 			rig.rotation = Vector3.ZERO
+	if fixed or rig.fall.down():
+		jump.stop()
+	jump.follow(dt)
+	if not fixed:
+		jump.dress(rig)
 	if _anim != "" and _anim != rig.current_anim() and not fixed:
 		rig.play(_anim, 0.2)
 	# the beam follows where they look

@@ -49,6 +49,8 @@ var give: Variant = null               # and it is held out: [where to (world), 
 var tool_back := 0.0                   # 0..1: the tool is on the back, both hands are needed
 var whole: Climb.Body                  # the whole body does something of its own (climb.gd): where all of it is (world)
 var letting := false                   # and it is on its way back to the animation
+var jumping := false                   # it is a jump (jump.gd): what is in the hands stays in them,
+var fly := 0.0                         # and goes up with the arms so far (0..1)
 var sling := false                     # both hands are needed for climbing: the container goes on the back too
 var _sling := 0.0
 var _hang2 := Swing.new()
@@ -108,6 +110,12 @@ func set_action(n: String) -> void:
 	if n != action:
 		action = n
 		action_t = 0.0
+
+## Nothing in that hand, and nothing else for it to do.
+func empty_hand(i: int) -> bool:
+	if i == 0:
+		return pull == null and (cont == null or not cont.visible)
+	return tool == null and second == null and not showing and _show_k <= 0.0 and can_t < 0.0
 
 ## Forget where things were (after a jump to somewhere else).
 func reset() -> void:
@@ -501,6 +509,7 @@ func _carry(sk: Skeleton3D, gx: Transform3D, rb: Basis, dt: float) -> void:
 		var meet := _meets()
 		want = _held_up(-1.0, arm.z).lerp(_bent(sk, gx, rb) * Vector3(0.050, -0.190, -0.255), meet)
 		Gear.open_mouth(cont, smoothstep(0.35, 1.0, meet))
+	want += Vector3(-0.075, 0.105, -0.030) * fly
 	_off[0] = want if _hang.resting() else (_off[0] as Vector3).lerp(want, 1.0 - exp(-18.0 * dt))
 	var g: Vector3 = s + rb * (_off[0] as Vector3)
 	var up := smoothstep(0.0, OVER, _sling)
@@ -703,6 +712,8 @@ func _tool(sk: Skeleton3D, gx: Transform3D, rb: Basis, dt: float) -> void:
 			want += Vector3(-0.06, 0.06, -0.16) * u
 			steep = lerpf(steep, 0.75, u)
 			lift = lerpf(lift, 0.01, u)
+	want += Vector3(0.070, 0.110, -0.020) * fly
+	lift += 0.16 * maxf(0.0, fly)
 	if show > 0.0:
 		want = want.lerp(Vector3(-0.02, -0.2, -0.17), show)
 	_off[1] = (_off[1] as Vector3).lerp(want, 1.0 - exp(-(22.0 if action == "pick" else 14.0) * dt)) if _off[1] != Vector3.ZERO else want
