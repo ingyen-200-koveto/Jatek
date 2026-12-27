@@ -3453,6 +3453,13 @@ func _test_hop() -> void:
 	if u > 0.25 and _frames % int(_args.get("hop_every", "6")) == 0:
 		print("[hop] %.2f at %.2f %.2f, %.2f over the ground, code %.2f, perch %s, eyes %.3f, most %.2f" % [u, player.position.x, player.position.z, player.position.y - world.floor_y(player.position.x, player.position.z), player.jump.code, player._perch, player.camera.position.y, _args._top])
 
+## Test runs: --see_hop: what we see of the others' jumps.
+func _test_see_hop() -> void:
+	for id in remotes:
+		var r: RemotePlayer = remotes[id]
+		if r.jump.code >= 0.0 and _frames % 4 == 0:
+			print("[see_hop] %.2f: %d is %.2f over the ground, code %.2f, knees %.2f" % [t, id, r.position.y - world.floor_y(r.position.x, r.position.z), r.jump.code, r.jump.tuck()])
+
 ## Test runs: --use=up:kilato,page:kilato,down:kilato,hatch,... goes up to each of these things in the world,
 ## looks at it and taps the key, --use_every seconds apart; says what the prompt was and what came of it.
 func _test_use() -> void:
@@ -3786,6 +3793,8 @@ func _test_hooks() -> void:
 						break
 	if _args.has("hop") and mode == Mode.PLAY:
 		_test_hop()
+	if _args.has("see_hop") and mode == Mode.PLAY:
+		_test_see_hop()
 	if _args.has("slip") and mode == Mode.PLAY:
 		# test: --slip=N seconds into the night: a few snails in the bucket (the host's), then down in the mud
 		var was := t - get_process_delta_time()

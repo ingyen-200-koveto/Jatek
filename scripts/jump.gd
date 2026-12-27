@@ -9,7 +9,7 @@ const G := 9.8
 const V := 2.85                        # how fast one leaves the ground (m/s): a good 40 cm up
 const DIP := 0.10                      # how long the knees bend first (s)
 const LAND := 0.42                     # and how long they take the landing
-const REACH := 0.24                    # coming down, the boots get up onto something so much higher than themselves
+const REACH := 0.34                    # coming down, the boots get up onto something so much higher than themselves
 const TUCK := 0.12                     # and so much less of the body is in the way down there while the knees are up
 const HELD := 0.30                     # the key counts for so long after it was pressed (the hands may be busy)
 

@@ -883,16 +883,22 @@ func _fly(dt: float, was: float, foot: float) -> void:
 		for s: float in [-1.0, 1.0]:
 			_tread(position + side * s, 0.17)
 
-## The top of something solid under our boots (-INF: only the ground, see World.floor_y).
+## The top of something solid under our boots (-INF: only the ground, see World.floor_y). The toes or the heels on
+## its edge are enough.
 func _top(y: float) -> float:
 	if loft != "":
 		return -INF
-	var q := PhysicsRayQueryParameters3D.create(Vector3(position.x, y + Jump.REACH, position.z), Vector3(position.x, y - 0.5, position.z), 1)
-	q.exclude = [get_rid()]
-	var hit := get_world_3d().direct_space_state.intersect_ray(q)
-	if hit.is_empty() or (hit.normal as Vector3).y < 0.8 or (hit.collider as Node).is_in_group("ground"):
-		return -INF
-	return (hit.position as Vector3).y
+	var on := -INF
+	var way := Vector3(velocity.x, 0, velocity.z)
+	way = way.normalized() * 0.2 if way.length() > 0.3 else Vector3.ZERO
+	var space := get_world_3d().direct_space_state
+	for at: Vector3 in ([Vector3.ZERO, way, -way] if way != Vector3.ZERO else [Vector3.ZERO]):
+		var q := PhysicsRayQueryParameters3D.create(Vector3(position.x + at.x, y + Jump.REACH, position.z + at.z), Vector3(position.x + at.x, y - 0.5, position.z + at.z), 1)
+		q.exclude = [get_rid()]
+		var hit := space.intersect_ray(q)
+		if not hit.is_empty() and (hit.normal as Vector3).y >= 0.8 and not (hit.collider as Node).is_in_group("ground"):
+			on = maxf(on, (hit.position as Vector3).y)
+	return on
 
 ## Is there something right above our head?
 func _roof() -> bool:
