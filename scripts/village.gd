@@ -1,22 +1,28 @@
 class_name Village
-## What the team does it all for. Grandad left them a debt, a dark village and a last wish: one more
-## Snail Festival. Here is what the bailiff wants and when, what can be mended in Csigaháza and what
+## What the team does it all for. Grandpa left them a debt, a dark town and a last wish: one more
+## Snail Festival. Here is what the bank wants and when, what can be mended in Snail Hollow and what
 ## that is good for, what can be had for one night, what the rare snails at home are good for, and the
 ## pages missing from the notebook. The state itself is Game's: it is saved, and sent with the rest.
 
-## The bailiff's instalments, one after the other; he comes after every third night of the season.
-const DEBT := [3000, 4500, 6500, 9000, 12000, 16000, 21000]
+## The bank's instalments, one after the other; its man comes after every third night of the season.
+const DEBT := [3000, 4500, 6500, 9000, 12000, 16000, 21000, 27000, 34000, 42000]
 const EVERY := 3
 const FEE := 600                   # for coming out with the lorry to take something away
 const LATE := 300                  # and for every night it is late
 
-## What can be mended in the village.
+## What can be mended in the town.
 const REPAIRS := [
 	{"id": "lampak", "cost": 4000, "icon": "streetlamp"},    # street lamps: the deer keeps out of the light, snails come to it
 	{"id": "ora", "cost": 9000, "icon": "churchbell"},       # the church clock: the bell tells the time, and gives half a minute
-	{"id": "bolt", "cost": 16000, "icon": "shop"},           # the shop: help for one night
-	{"id": "szinpad", "cost": 30000, "icon": "stage"},       # the stage: without it there is no festival
+	{"id": "malom", "cost": 15000, "icon": "mill"},          # the mill: its bran on the fields makes the snails fat
+	{"id": "bolt", "cost": 20000, "icon": "shop"},           # the store: help for one night
+	{"id": "viztorony", "cost": 28000, "icon": "watertower"}, # the water tower: on dry nights the sprinklers run
+	{"id": "radio", "cost": 36000, "icon": "radio"},         # the radio station: it reads out the price of snails
+	{"id": "szinpad", "cost": 50000, "icon": "stage"},       # the stage: without it there is no festival
 ]
+const FAT_K := 1.05                # how much bigger the snails grow on the mill's bran (a sixth heavier)
+const WATER_MIN := 0.5             # it is never drier than this under the sprinklers
+const RADIO_K := 1.08              # what the radio does for the price
 const BELL_SECS := 30.0            # how much later the bell-ringer rings midnight, for our sake
 
 ## Help for one night: the shop sells the first three, the last is cooked at home.

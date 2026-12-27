@@ -1,23 +1,28 @@
 class_name Gear
 extends RefCounted
 ## The team's gear, bought from the night's money: what the snails go into (from a small plastic
-## bucket up to a basket on the back) and what they are picked with (from bare hands up to a snail
-## rake that sweeps in every snail around). Everyone on the team uses the same gear. And the handcart:
-## the team has one of it, with room for five of those containers (see Cart).
+## bucket up to a milk can on the back) and what they are picked with (from bare hands up to a cage of
+## wires that is rolled over them). Everyone on the team uses the same gear. And the handcart: the team
+## has one of it, with room for five of those containers (see Cart).
 
 const CONTAINERS := [
 	{"id": "vodor", "cap": 1.0, "speed": 1.0, "kind": "hand", "icon": "bucket"},
 	{"id": "zomanc", "cap": 1.6, "speed": 1.0, "kind": "hand", "icon": "enamel"},
 	{"id": "kosar", "cap": 2.4, "speed": 1.0, "kind": "hand", "icon": "basket"},
-	{"id": "zsak", "cap": 3.5, "speed": 0.97, "kind": "sack", "icon": "sack"},
-	{"id": "puttony", "cap": 5.0, "speed": 0.95, "kind": "back", "icon": "backbasket"},
+	{"id": "zsak", "cap": 3.3, "speed": 0.97, "kind": "sack", "icon": "sack"},
+	{"id": "taska", "cap": 4.2, "speed": 0.97, "kind": "front", "icon": "applebag"},
+	{"id": "puttony", "cap": 5.5, "speed": 0.95, "kind": "back", "icon": "backbasket"},
+	{"id": "kanna", "cap": 7.5, "speed": 0.94, "kind": "back", "icon": "milkcan"},
 ]
 const TOOLS := [
 	# pace: how quick one pick is (see FpView: 0.54 s at 1.0); better tools are quicker
 	{"id": "kez", "reach": 2.3, "sweep": 0.0, "icon": "glove", "pace": 0.72, "prompt": "prompt_pick"},
 	{"id": "csipesz", "reach": 2.9, "sweep": 0.0, "icon": "tongs", "pace": 1.1, "prompt": "prompt_pick"},
-	{"id": "kanal", "reach": 3.1, "sweep": 0.45, "icon": "scoop", "pace": 1.0, "prompt": "prompt_scoop"},     # takes the close neighbours too
-	{"id": "gereblye", "reach": 3.2, "sweep": 1.1, "icon": "rake", "pace": 1.0, "prompt": "prompt_rake"},     # sweeps in everything around
+	{"id": "fogo", "reach": 3.4, "sweep": 0.0, "icon": "grabber", "pace": 1.3, "prompt": "prompt_pick"},
+	{"id": "kanal", "reach": 3.4, "sweep": 0.45, "icon": "scoop", "pace": 1.0, "prompt": "prompt_scoop"},     # takes the close neighbours too
+	{"id": "gereblye", "reach": 3.4, "sweep": 1.1, "icon": "rake", "pace": 1.0, "prompt": "prompt_rake"},     # sweeps in everything around
+	{"id": "halo", "reach": 3.5, "sweep": 1.6, "icon": "net", "pace": 1.0, "prompt": "prompt_net"},           # one swing takes a whole patch
+	{"id": "gurito", "reach": 3.5, "sweep": 0.8, "icon": "roller", "pace": 1.0, "prompt": "prompt_roll", "roll": true},     # held down, it takes whatever it rolls over
 ]
 
 ## The handcart: how they stand in it, like the five on a dice (x, z), and how fast one walks with it:
@@ -28,7 +33,8 @@ const PULL := 0.94
 const PULL_FULL := 0.022
 ## How big each kind of container is in the bed, which way round, and on the hook in front.
 const IN_CART := {
-	"vodor": [0.88, 0.0, 0.90], "zomanc": [0.90, 0.0, 0.90], "kosar": [0.60, PI / 2, 0.66], "zsak": [0.84, 0.0, 0.76], "puttony": [0.66, PI / 2, 0.0],
+	"vodor": [0.88, 0.0, 0.90], "zomanc": [0.90, 0.0, 0.90], "kosar": [0.60, PI / 2, 0.66], "zsak": [0.84, 0.0, 0.76],
+	"taska": [0.82, PI / 2, 0.0], "puttony": [0.66, PI / 2, 0.0], "kanna": [0.80, PI / 2, 0.0],
 }
 
 static func container_tier() -> int:
@@ -64,14 +70,23 @@ static func sweep_r() -> float:
 static func sweeps() -> bool:
 	return sweep_r() > 0.0
 
+## The wire cage: it is not one press, one pick, but held down and pushed along.
+static func rolls() -> bool:
+	return tool().has("roll")
+
+## Better gear wants more snails about.
+static func crowd_k() -> float:
+	return 1.0 + 0.09 * container_tier() + 0.10 * tool_tier()
+
 # --- models ------------------------------------------------------------------------------------
-# Everything is modelled in tools/blender/gear.py. A container stands on its bottom at the origin and
+# Everything is modelled in tools/blender/gear.py and gear2.py. A container stands on its bottom at the origin and
 # carries metadata:
 #   heap (MultiMeshInstance3D), fill (its Node3D), fill_lo / fill_hi (heights of the snails' level),
 #   grip (height of the middle of the handle), bar (how a hand closes round it), handle (the Node3D
 #   that folds down on its hinges, or null), body (a MeshInstance3D with the blend shape "tele").
 
 const GLB := "res://assets/props/gear.glb"
+const GLB2 := "res://assets/props/gear2.glb"       # the later ones: grabber, net, cage, orchard bag, milk can, balloon tyres
 const ZSAK := "res://assets/props/zsak_kez.glb"    # the jute sack in a hand (tools/blender/zsak_kez.py)
 const WEAR := "res://assets/props/wear.glb"        # lamps, boots, coats (tools/blender/wear.py)
 const SHED := "res://assets/props/shed.glb"        # the shed and what is always in it (shed.py)
@@ -465,6 +480,12 @@ static func container_model(tier: int, fine := false) -> Node3D:
 		"puttony":
 			n.add_child(part("puttony_test"))
 			_heap(n, "back", 0.03, 0.43, Vector2(0.624, 0.624), fine)
+		"taska":
+			n.add_child(part("taska_test", Vector3.ZERO, GLB2))
+			_heap(n, "bag", 0.020, 0.215, Vector2(0.82, 0.70), fine)
+		"kanna":
+			n.add_child(part("kanna_test", Vector3.ZERO, GLB2))
+			_heap(n, "can", 0.020, 0.330, Vector2.ONE, fine)
 	return n
 
 ## A container the way a hand carries it. That is how it stands, but for the sack: nobody holds that by its open rim.
@@ -572,7 +593,7 @@ static func lay_handle(n: Node3D, side := 1.0) -> void:
 ## The hand wagon. The body stands on its back wheels; the front axle (meta front) turns under the
 ## bed and carries the drawbar (meta handle), whose cross grip is handle_len from its bolt. Where the
 ## puller's own container hangs in front is meta hook.
-static func cart_model() -> Node3D:
+static func cart_model(tier := 1) -> Node3D:
 	var n := Node3D.new()
 	n.set_meta("id", "kocsi")
 	for k in ["kocsi_test", "kocsi_festes", "kocsi_tabla"]:
@@ -585,10 +606,12 @@ static func cart_model() -> Node3D:
 	var bar := part("kocsi_rud", Vector3(0, 0.132, -0.105))
 	front.add_child(bar)
 	var wheels: Array = []
+	var tyre := "kocsi2_kerek_" if tier >= 2 else "kocsi_kerek_"
+	var of := GLB2 if tier >= 2 else GLB
 	for sx in [-1.0, 1.0]:
-		var back := part("kocsi_kerek_h", Vector3(sx * 0.329, 0.155, 0.28))
+		var back := part(tyre + "h", Vector3(sx * 0.329, 0.155, 0.28), of)
 		n.add_child(back)
-		var fore := part("kocsi_kerek_e", Vector3(sx * 0.319, 0.130, 0))
+		var fore := part(tyre + "e", Vector3(sx * 0.319, 0.130, 0), of)
 		front.add_child(fore)
 		wheels.append([back, 0.155])
 		wheels.append([fore, 0.130])
@@ -667,6 +690,12 @@ static func set_fill(n: Node3D, k: float, count: int) -> void:
 
 const TONGS_HINGE := 0.078             # the tongs' pin, behind the grip
 const TONGS_OPEN := 0.062              # how far each arm swings out when open
+const JAW := Vector3(0.0095, 0, -0.838)   # the grabber's jaws on their pins ...
+const JAW_OPEN := 0.42                 # ... and how far each stands open
+const NET_BAG := 0.265                 # how long the net's bag is, along each of its blend shapes
+const CAGE_AT := Vector3(0, -0.012, -0.965)      # the rolling cage's axle ...
+const CAGE_R := 0.122                  # ... and how high that is over the ground
+const ROLL_R := 0.42                   # how near to the middle of its track a snail has to be (m)
 
 static func tool_model(tier: int) -> Node3D:
 	var n := Node3D.new()
@@ -696,7 +725,80 @@ static func tool_model(tier: int) -> Node3D:
 		"gereblye":
 			n.add_child(part("gereblye_test"))
 			n.set_meta("tip", Vector3(0, -0.12, -0.85))
+		"fogo":
+			n.add_child(part("fogo_test", Vector3.ZERO, GLB2))
+			var jaws: Array = []
+			for sx in [1.0, -1.0]:
+				var piv := Node3D.new()
+				piv.position = Vector3(JAW.x * sx, JAW.y, JAW.z)
+				n.add_child(piv)
+				var j := part("fogo_pofa", Vector3.ZERO, GLB2)
+				j.scale.x = sx
+				piv.add_child(j)
+				jaws.append(piv)
+			var pull := part("fogo_ravasz", Vector3(0, -0.020, -0.072), GLB2)
+			n.add_child(pull)
+			n.set_meta("jaws", jaws)
+			n.set_meta("trigger", pull)
+			n.set_meta("tip", Vector3(0, 0, -0.934))
+			squeeze(n, 0.0)
+		"halo":
+			n.add_child(part("halo_test", Vector3.ZERO, GLB2))
+			var bag := part("halo_szak", Vector3.ZERO, GLB2)
+			n.add_child(bag)
+			n.set_meta("net", bag)
+			n.set_meta("tip", Vector3(0, -0.02, -0.90))
+			net_hang(n, Vector3(0, -1, 0.10))
+		"gurito":
+			n.add_child(part("gurito_nyel", Vector3.ZERO, GLB2))
+			var cage := part("gurito_kosar", CAGE_AT, GLB2)
+			n.add_child(cage)
+			n.set_meta("cage", cage)
+			n.set_meta("tip", CAGE_AT + Vector3(0, -CAGE_R, 0))
+			_cage_heap(cage)
 	return n
+
+## Which way the net's bag hangs or trails: `to` in the tool's own space, as long as the bag is full of it.
+static func net_hang(n: Node3D, to: Vector3) -> void:
+	if not n.has_meta("net"):
+		return
+	var b := n.get_meta("net") as MeshInstance3D
+	for i in 3:
+		b.set_blend_shape_value(i, to[i])
+
+## The snails in the rolling cage: they tumble in its lowest part and do not go round with it.
+static func _cage_heap(cage: Node3D) -> void:
+	var f := Node3D.new()
+	f.name = "Heap"
+	cage.add_child(f)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 23
+	var all: Array = []
+	for i in 7:
+		var s := MeshLib.mi(MeshLib.shell_mesh(40, 10), MeshLib.shell_material())
+		for q in [["tint", Vector3(1, 1, 1)], ["highlight", 0.0], ["seed", rng.randf() * 50.0], ["bands", 0.0], ["sense", 0.0]]:
+			s.set_instance_shader_parameter(q[0], q[1])
+		var r := rng.randf_range(0.060, 0.070)
+		s.basis = Basis(Vector3(rng.randfn(), rng.randfn(), rng.randfn()).normalized(), rng.randf() * TAU).scaled(Vector3.ONE * r)
+		s.position = Vector3(lerpf(-0.125, 0.125, float(i) / 6.0), -CAGE_R + 0.040 + 0.030 * float(i % 2), 0.030 * sin(i * 2.4))
+		s.visible = false
+		f.add_child(s)
+		all.append(s)
+	cage.set_meta("heap", f)
+	cage.set_meta("shells", all)
+
+## Turns the cage by `a`, with so many snails in it.
+static func cage_turn(n: Node3D, a: float, inside: int) -> void:
+	if not n.has_meta("cage"):
+		return
+	var c := n.get_meta("cage") as Node3D
+	c.rotation.x = a
+	var f := c.get_meta("heap") as Node3D
+	# (carried up the side a little and sliding back)
+	f.rotation.x = -a + 0.35 * sin(a * 1.7)
+	var all: Array = c.get_meta("shells")
+	for i in all.size():
+		(all[i] as Node3D).visible = i < inside
 
 ## How a hand closes round a tool's grip (a pose in FpPoses).
 static func tool_bar(tier: int) -> String:
@@ -707,8 +809,15 @@ static func tool_bar(tier: int) -> String:
 			return "rod"
 	return "tool"
 
-## Closes the tongs: 0 = sprung open, 1 = the tips touch.
+## Closes the tongs or the grabber: 0 = sprung open, 1 = the tips touch.
 static func squeeze(n: Node3D, k: float) -> void:
+	if n.has_meta("jaws"):
+		k = clampf(k, 0.0, 1.0)
+		var jaws: Array = n.get_meta("jaws")
+		for i in 2:
+			(jaws[i] as Node3D).rotation.y = (-1.0 if i == 0 else 1.0) * lerpf(JAW_OPEN, 0.0, k)
+		(n.get_meta("trigger") as Node3D).rotation.x = -0.30 * k
+		return
 	if not n.has_meta("arms"):
 		return
 	var arms: Array = n.get_meta("arms")
@@ -735,7 +844,7 @@ const HUNG_Y := 0.315                  # from the peg down to the lamp when it i
 ## Meta "lens" is the glass, with a material of its own so it can be lit.
 static func headlamp(tier: int, hung := false) -> Node3D:
 	var n := Node3D.new()
-	var id := "lampa%d" % clampi(tier, 0, 2)
+	var id := "lampa%d" % clampi(tier, 0, Game.LAMP.size() - 1)
 	var strap := part(id + ("_log" if hung else "_pant"), Vector3.ZERO, WEAR)
 	n.add_child(strap)
 	var at := Vector3(0, -HUNG_Y, 0.014) if hung else Vector3(0, STRAP_Y, STRAP_Z)

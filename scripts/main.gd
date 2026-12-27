@@ -54,6 +54,7 @@ var tally := {}
 var _combo := {}                  # host: peer -> [run of quick picks, time of the last one]
 var _rush_at := -1.0              # host: when tonight's snail rush starts (-1 none)
 var _rush_until := -1.0
+var _crowd := 1                   # host: the most pickers there have been tonight (Game.team_k)
 const COMBO_GAP := 5.0            # seconds between keeps that still keep a run going
 const RUSH_SECS := 45.0
 ## the night's titles: [id, tally key, least value, the most wins (false: the fewest)]; shown in this order, four at most
@@ -654,6 +655,9 @@ func _on_roster() -> void:
 		ui.refresh_lobby()
 	if mode == Mode.PLAY or mode == Mode.END:
 		_sync_remotes()
+	if Net.is_host() and mode == Mode.PLAY and running and Net.players.size() > _crowd:
+		_crowd = Net.players.size()
+		Net.to_all("price", _crowd_price())
 	if _args.has("host") and mode == Mode.LOBBY and Net.players.size() >= int(_args.get("wait", "2")):
 		_host_start_night.call_deferred()
 
@@ -704,7 +708,14 @@ func _unhandled_input(e: InputEvent) -> void:
 # --- nights ----------------------------------------------------------------------------------
 
 func _fresh_stats() -> Dictionary:
-	return {"kg": 0.0, "pay": 0, "late_cut": 0, "squashed": 0, "picked": 0, "giants": 0, "slips": 0}
+	return {"kg": 0.0, "pay": 0, "late_cut": 0, "squashed": 0, "picked": 0, "giants": 0, "slips": 0, "grove": 0, "early": 0.0}
+
+const EARLY := 0.6                # "before eleven": so much of the night
+
+## Host: what a kilogram fetches tonight. The more pickers there are the less, and it does not go up again
+## when some of them leave.
+func _crowd_price() -> int:
+	return int(round(float(night.info.full) * Game.team_k(_crowd) / 10.0)) * 10
 
 func _host_start_night() -> void:
 	if _starting:
@@ -731,6 +742,9 @@ func _host_start_night() -> void:
 	Game.save_game()
 	var info := Game.night_info()
 	info["map"] = where
+	_crowd = Net.players.size()
+	info["full"] = int(info.price)
+	info.price = int(round(float(info.full) * Game.team_k(_crowd) / 10.0)) * 10
 	var plan := FestNight.make_plan(world, int(info.seed), String(_args.get("fest", ""))) if feast else {}
 	if not plan.is_empty():
 		# the sky is clearing: everybody wants to see it
@@ -766,7 +780,7 @@ func _host_start_night() -> void:
 	Net.to_all("night", d)
 	field.set_conditions(maxf(float(info.rain), world.damp_min), Net.players.size(), 0.0)
 	field.near = [world.spawn]
-	field.gear_k = 1.0 + 0.12 * Gear.container_tier() + 0.15 * Gear.tool_tier()
+	field.gear_k = Gear.crowd_k()
 	_hog_at = float(d.len) * (randf_range(0.03, 0.06) if Game.garden.has("compost") else randf_range(0.12, 0.28))
 	if _args.has("hog"):
 		_hog_at = float(_args.hog)
@@ -1451,6 +1465,16 @@ func _goal_progress() -> Array:
 		"big":
 			var p := float(stats.giants)
 			return [p, p >= tgt, false]
+		"grove":
+			var p := float(stats.get("grove", 0))
+			return [p, p >= tgt, false]
+		"early":
+			var p := float(stats.get("early", 0.0))
+			return [p, p >= tgt - 0.005, p < tgt - 0.005 and t > length * EARLY]
+		"steady":
+			var p := float(stats.picked)
+			var failed: bool = int(stats.get("slips", 0)) > 0
+			return [p, not failed and p >= tgt, failed]
 		"fest":
 			return [1.0 if _fest_how == "stage" else 0.0, _fest_how == "stage", _fest_how == "sold"]
 	return [0.0, false, false]
@@ -1499,7 +1523,7 @@ func _host_end_night(how := "") -> void:
 	Game.season_kg += float(stats.kg)
 	Game.best_kg = maxf(Game.best_kg, float(stats.kg))
 	Game.story_night(float(stats.kg), goal_done)
-	Game.add_xp(int(float(stats.kg) * Game.XP_PER_KG) + (Game.XP_PER_GOAL if goal_done else 0))
+	Game.add_xp(int(float(stats.kg) * Game.XP_PER_KG * Game.team_k(_crowd)) + (Game.XP_PER_GOAL if goal_done else 0))
 	var date := Game.date_text()
 	var home := Game.home_night(found, int(night.info.seed) + 17)
 	var found_list: Array = []
@@ -1769,7 +1793,7 @@ func _on_gear_changed() -> void:
 	for rp in remotes.values():
 		(rp as RemotePlayer).refresh_gear()
 	_sync_cart()
-	field.gear_k = 1.0 + 0.12 * Gear.container_tier() + 0.15 * Gear.tool_tier()
+	field.gear_k = Gear.crowd_k()
 
 # --- the hedgehog ------------------------------------------------------------------------------
 
@@ -2570,6 +2594,11 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 		"stats":
 			if not host and typeof(data) == TYPE_DICTIONARY:
 				stats = data
+		"price":
+			# another picker has come: Earl pays everybody a little less
+			if from == 1 and night.has("info") and (data is int or data is float):
+				night.info.price = int(data)
+				buyer.set_price(int(data))
 		"sync":
 			_begin_night(data.night)
 			field.load_snapshot(data.snails)
@@ -2824,7 +2853,7 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 					_make_hog(Vector3(float(data[0]), 0, float(data[1])))
 				hog.apply_state(data)
 		"pick_fail":
-			player.pick_failed()
+			player.pick_failed(int(data) if data is int or data is float else 0)
 		"got":
 			if typeof(data) == TYPE_ARRAY:
 				player.got(data)
@@ -3147,6 +3176,8 @@ func _take_in(list: Array, from: int) -> bool:
 		kept += 1
 		stats.picked += 1
 		Net.to_all("gone", [sn.id, "keep", from])
+		if sn.species == Snail.Species.GROVE:
+			stats.grove = int(stats.get("grove", 0)) + 1
 		if sn.species == Snail.Species.ROMAN and sn.mm >= Game.GIANT_MM:
 			stats.giants += 1
 			Net.to_all("giant", [from, int(sn.mm)])
@@ -3183,6 +3214,8 @@ func _host_sell(from: int) -> void:
 	var s := _sale(b, int(night.info.price))
 	stats.kg += s.kg
 	stats.pay += s.pay
+	if t <= length * EARLY:
+		stats.early = float(stats.get("early", 0.0)) + float(s.kg)
 	_tal(from, "kg", float(s.kg))
 	var net := int(s.pay)
 	Game.add_money(net)

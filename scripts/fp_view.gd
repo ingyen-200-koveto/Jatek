@@ -3,7 +3,8 @@ extends Node3D
 ## What you see of yourself. The bucket hangs from the left fist and swings with every step; the
 ## right hand holds the tool upright at our side, thumb on top. A snail goes into the bucket in one
 ## move: out to it, the fingers close, over the bucket, and it drops in. The scoop digs under the
-## snails and is tipped out over the bucket, the rake drags them to your feet in two pulls.
+## snails and is tipped out over the bucket, the rake drags them to your feet in two pulls, the net takes
+## a whole patch with one swing, and the wire cage is pushed over them for as long as the key is down.
 ## Child of the camera. Positions called "camera space" are this node's own space.
 
 const LAYER := 4                       # what we carry: lit by the headlamp's spill only
@@ -28,6 +29,9 @@ const REST := {
 	"csipesz": [Vector3(0.31, -0.255, -0.45), Vector3(0.02, 0.66, -0.75)],
 	"kanal": [Vector3(0.355, -0.265, -0.47), Vector3(0.15, 0.82, -0.55)],
 	"gereblye": [Vector3(0.365, -0.265, -0.48), Vector3(0.22, 0.90, -0.38)],
+	"fogo": [Vector3(0.325, -0.262, -0.46), Vector3(0.05, 0.72, -0.69)],
+	"halo": [Vector3(0.385, -0.270, -0.49), Vector3(0.27, 0.84, -0.47)],
+	"gurito": [Vector3(0.375, -0.268, -0.48), Vector3(0.22, 0.80, -0.56)],
 }
 # one pick, in seconds at Gear.pace() 1: out to it, the fingers close, over the bucket, let go
 const OUT := 0.15
@@ -37,7 +41,20 @@ const OPEN := 0.05
 const FALL := 0.11                     # from the fingers into the bucket
 const BACK := 0.24
 const POUR_ROLL := -1.75               # the scoop turned over: as far as a wrist and an elbow go
-
+# the net: back to the right, across to the left low over the grass, up, over the bucket, turned out
+const NET_BACK := 0.20
+const NET_CUT := 0.52
+const NET_OVER := 0.76
+const NET_OUT := 1.06
+const NET_WIDE := 1.25                 # how far to either side of the snail it goes
+const NET_SPAN := 1.72                 # (not so far to the left that the arms would cross)
+const NET_ROLL := -PI * 0.5            # its opening towards the left ...
+const NET_POUR := -2.55                # ... and down
+# the wire cage
+const CAGE_FAR := 1.16                 # how far off the eye it is drawn
+const CAGE_MOST := 7                   # snails in it before it is emptied
+const CAGE_EMPTY := 0.78               # and how long that takes
+const CHEST := Vector3(0.0, -0.865, -0.215)        # where the bottom of a bag on the chest is, from the eyes
 var player: Player
 var cam: Camera3D
 
@@ -48,6 +65,7 @@ var _base := Vector3.ZERO              # the left fist, from the eyes (turns wit
 var _scale := 0.72
 var _yaw := 0.12                       # the handle runs across, under the four fingers
 var _bar := "wood"
+var _worn := false                     # it is a bag on the chest: no hand has to hold it
 var _hang := 0.3                       # from the fist to the container's bottom
 var _mouth := Vector3(0, 0.26, 0)      # the middle of its opening
 var _swing := Swing.new()
@@ -62,7 +80,7 @@ var hand: FpHand                       # the bare hand
 var tool: Node3D
 var tool_hand: FpHand
 var _tool_id := ""
-var _act := ""                         # pick, scoop, rake, back, or nothing
+var _act := ""                         # pick, scoop, rake, net, roll, empty, back, or nothing
 var _t := 0.0
 var _at := Transform3D()               # where the tool or the bare hand is now (camera space)
 var _from := Transform3D()             # and where it was when this move began
@@ -81,7 +99,13 @@ var _snail_x := Transform3D()          # where it was when it left the fingers (
 var _held := false                     # the fingers have closed on it
 var _fall := -1.0                      # >= 0 while it drops
 var _dropped := false
-var _swept: Array = []                 # snails on their way with the scoop or the rake
+var _bag := Swing.new()                # the net's bag, hanging from its hoop
+var _roll_on := false                  # the key is down: the cage goes over the grass
+var _roll_to := Vector3.INF            # where (world), a little behind the look
+var _roll_was := Vector3.INF
+var _turned := 0.0                     # how far the cage has gone round
+var _caged := 0                        # and how many are in it
+var _swept: Array = []                 # snails on their way with the scoop, the rake, the net or the cage
 var _gone_ids: Array = []              # the ones we have hidden in the grass, should the host say no
 
 var _fill := [0.0, 0]
@@ -160,10 +184,24 @@ func refresh_gear() -> void:
 	tool = null
 	tool_hand = null
 	_act = ""
+	_roll_on = false
+	_caged = 0
+	_bag.reset()
+	_bag.limit = 2.4
+	_bag.damp = 5.0
 	_drop_all()
 	hand.visible = false
 	var c := Gear.container()
 	var kind := String(c.kind)
+	_worn = kind == "front"
+	if _worn:
+		cont = Gear.container_model(Gear.container_tier(), true)
+		Gear.bell_on(cont)
+		_bar = "wood"
+		_scale = 0.86
+		_mouth = Vector3(0.0, 0.36, 0.035)
+		cont.top_level = true
+		add_child(cont)
 	if kind == "hand" or kind == "sack":
 		cont = Gear.held_model(Gear.container_tier(), true)
 		Gear.bell_on(cont)
@@ -197,7 +235,7 @@ func refresh_gear() -> void:
 	lhand.top_level = true
 	add_child(lhand)
 	lhand.pose(_bar if cont else "wood", true)
-	lhand.visible = cont != null
+	lhand.visible = cont != null and not _worn
 	if Gear.tool_tier() > 0:
 		tool = Gear.tool_model(Gear.tool_tier())
 		_tool_id = String(Gear.tool().id)
@@ -218,14 +256,14 @@ func set_lost(on: bool) -> void:
 	if not on and lhand and cont:
 		lhand.pose(_bar)
 	if cont:
-		cont.visible = not on and not _stowed and not pulling
+		cont.visible = not on and (_worn or not (_stowed or pulling))
 		_swing.reset()
 	if lhand:
-		lhand.visible = not on and cont != null and not _stowed and not pulling
+		lhand.visible = not on and cont != null and not _worn and not _stowed and not pulling
 
 ## Where the handle of our own bucket is (world), for a hand that is after it.
 func grip_at() -> Vector3:
-	return lhand.global_position if lhand and cont and cont.visible else cam.global_transform * Vector3(-0.22, -0.55, -0.35)
+	return lhand.global_position if lhand and cont and cont.visible and not _worn else cam.global_transform * Vector3(-0.22, -0.55, -0.35)
 
 ## Somebody takes the bucket out of our hand: a tug towards them, then the fist is empty and opens.
 func robbed(towards: Callable) -> void:
@@ -284,7 +322,9 @@ func update(dt: float) -> void:
 		_tug_t += dt
 	if cont and _bar == "neck":
 		_mouth_opens(dt)
-	if cont and not pulling:
+	if cont and _worn:
+		_wear(dt)
+	elif cont and not pulling:
 		_carry(dt, off + player.jump.hand(0) + Vector3(-0.20, 0.46, 0.06) * fling)
 		_let_go_of_it()
 	var out := maxf(maxf(garden.aside(), carry.aside()), pair.aside())
@@ -353,6 +393,17 @@ func _carry(dt: float, off: Vector3) -> void:
 	# four fingers under the handle, the thumb over it, the little finger outwards
 	lhand.hold(g, -x if x.dot(yb.x) > 0.0 else x, eye + yb * (Basis(Vector3.RIGHT, player.pitch * 0.35) * ELBOW_L + off * 0.5), _bar)
 
+## The orchard bag on the chest: it goes where we go, rides on the steps, and is seen when we look down.
+func _wear(_dt: float) -> void:
+	var yb := Basis(Vector3.UP, player.yaw)
+	var step := player._bob
+	var m := player.moving * (1.6 if player.sprinting else 1.0)
+	var down := clampf(-player.pitch, 0.0, 1.2)
+	# bending over what is at our feet, the chest comes forward and the bag hangs away from it
+	var at := CHEST + Vector3(sin(step) * 0.006 * m, -absf(cos(step)) * 0.010 * m, -0.06 * down)
+	var lean := Basis(Vector3.RIGHT, 0.10 + 0.012 * sin(step * 2.0) * m)
+	cont.global_transform = Transform3D((yb * Basis(Vector3.UP, PI) * lean.inverse()).scaled(Vector3.ONE * _scale), cam.global_position + yb * at)
+
 ## The fist lets half of the sack's neck go for whatever is on its way in, and gathers it again.
 func _mouth_opens(dt: float) -> void:
 	var on := false
@@ -363,6 +414,10 @@ func _mouth_opens(dt: float) -> void:
 			on = _t > 0.24
 		"rake":
 			on = _t > 0.52
+		"net":
+			on = _t > NET_CUT
+		"empty":
+			on = true
 	on = on or (snail != null and _fall >= 0.0)
 	_open = move_toward(_open, 1.0 if on else 0.0, dt / (0.20 if on else 0.28) * (Gear.pace() if _act == "pick" else 1.0))
 	Gear.open_mouth(cont, _ease(_open))
@@ -407,13 +462,15 @@ func _mouth_at() -> Vector3:
 		return cam.global_transform.affine_inverse() * (cont.global_transform * _mouth)
 	if String(Gear.container().kind) == "back":
 		return Vector3(0.30, 0.03, 0.02)
+	if _worn:
+		return Vector3(0.0, -0.52, -0.20)
 	return Vector3(0.36, -0.40, 0.08)
 
 ## The part of the opening we can see, on our right hand's side: the left fist hangs over its middle.
 func _rim_at() -> Vector3:
 	if cont and cont.visible and _bar == "neck":
 		return _mouth_at()                 # beside the fist already
-	return _mouth_at() + (Vector3(0.055, 0.0, 0.05) if cont and cont.visible else Vector3.ZERO)
+	return _mouth_at() + (Vector3(0.055, 0.0, 0.05) if cont and cont.visible and not _worn else Vector3.ZERO)
 
 # --- the right hand --------------------------------------------------------------------------------
 
@@ -549,7 +606,55 @@ func sweep(at: Vector3, list: Array) -> void:
 		_swept.append({"n": m, "p": sn.global_position, "b": sn.global_basis, "r": randf() * TAU, "in": 0.0})
 		_gone_ids.append(sn.id)
 		sn.visible = false
-	_begin("rake" if _tool_id == "gereblye" else "scoop")
+	_begin(String({"gereblye": "rake", "halo": "net"}.get(_tool_id, "scoop")))
+
+## The wire cage goes down onto the grass (on), or is lifted off it to be emptied.
+func roll(on: bool) -> void:
+	if on == _roll_on:
+		return
+	_roll_on = on
+	if on:
+		_drop_all()
+		_caged = 0
+		_dropped = true
+		_roll_was = Vector3.INF
+		_begin("roll")
+	elif _act == "roll":
+		_begin("empty" if _caged > 0 else "back")
+
+## Where the cage is on the ground now (world), INF while it is not down.
+func rolls_at() -> Vector3:
+	return _roll_was if _act == "roll" and _t > 0.17 and _roll_on else Vector3.INF
+
+func cage_full() -> bool:
+	return _caged >= CAGE_MOST
+
+## The cage has gone over this one: the wires spring apart, and it is inside.
+func roll_in(sn: Snail) -> void:
+	var m := Snail.make_model(sn.mm, sn.species, sn.seed_v)
+	m.top_level = true
+	add_child(m)
+	Gear.no_shadows(m, 1)
+	m.global_transform = sn.global_transform
+	_swept.append({"n": m, "p": sn.global_position, "b": sn.global_basis, "r": randf() * TAU, "in": 0.0, "id": sn.id})
+	_gone_ids.append(sn.id)
+	sn.visible = false
+	_dropped = false
+	_fill_waits = true
+	_caged += 1
+
+## That one was not ours after all (somebody else had it, or it does not fit).
+func roll_out(id: int, field: SnailField) -> void:
+	var s := field.get_snail(id)
+	if s and s.state == Snail.State.CRAWL:
+		s.visible = true
+	_gone_ids.erase(id)
+	for q in _swept:
+		if int(q.get("id", 0)) == id:
+			(q.n as Node).queue_free()
+			_swept.erase(q)
+			_caged = maxi(0, _caged - 1)
+			break
 
 ## The host said no: somebody was quicker, or it does not fit. What is still there lies in the grass again.
 func failed(field: SnailField) -> void:
@@ -613,6 +718,15 @@ func _right(dt: float, off: Vector3) -> void:
 		"rake":
 			x = _rake()
 			elbow = SHOULDER_R + Vector3(0.09, -0.10, -0.02)
+		"net":
+			x = _net()
+			elbow = POUR_ELBOW if _t > NET_CUT + 0.1 else SHOULDER_R + Vector3(0.12, -0.10, -0.02)
+		"roll":
+			x = _roll(dt)
+			elbow = SHOULDER_R + Vector3(0.09, -0.10, -0.02)
+		"empty":
+			x = _empty()
+			elbow = SHOULDER_R + Vector3(0.30, -0.14, -0.06)
 		_:
 			if tool:
 				var r := _tool_rest(off)
@@ -623,6 +737,8 @@ func _right(dt: float, off: Vector3) -> void:
 	if tool:
 		tool.transform = x
 		Gear.squeeze(tool, _squeeze)
+		if tool.has_meta("net"):
+			_hang_bag(dt)
 		var gx := cam.global_transform * x
 		tool_hand.hold(gx.origin, -gx.basis.z, cam.global_transform * _elbow, Gear.tool_bar(Gear.tool_tier()), gx.basis.y)
 		if _tool_id == "csipesz":
@@ -679,8 +795,10 @@ func _over_bucket() -> Transform3D:
 		return _hand_at(Vector3(0.05, 0.72, 0.66), Vector3(0.12, 0.55, -0.80), m, PINCH_AT)
 	return _hand_at(Vector3(0.10, -0.66, 0.74), Vector3(0.95, 0.10, 0.20), m, PINCH_AT)
 
-## How far the tongs close on the snail at this size.
+## How far the tongs (or the grabber's jaws) close on the snail at this size.
 func _grip_k(zoom: float) -> float:
+	if _tool_id == "fogo":
+		return clampf(1.0 - _snail_mm / 1000.0 * zoom * 0.8 / (sin(Gear.JAW_OPEN) * 0.19), 0.0, 1.0)
 	return clampf(1.0 - _snail_mm / 1000.0 * zoom * 0.8 / (Gear.TONGS_OPEN * 2.0 * 0.535), 0.0, 1.0)
 
 ## The fingers have closed on it: from here on it travels with the hand.
@@ -813,6 +931,137 @@ func _rake_at(h: float) -> Vector3:
 	var far := _aim + out.normalized() * 0.35
 	return feet.lerp(far, h)
 
+# --- the net and the cage ------------------------------------------------------------------------------
+
+## The net's bag hangs from its hoop and trails behind it.
+func _hang_bag(dt: float) -> void:
+	var g := cam.global_transform * _at
+	var hoop := g * Vector3(0, 0, -0.80)
+	var way := _bag.step(hoop, 0.30, dt)
+	Gear.net_hang(tool, g.basis.orthonormalized().inverse() * way * (1.0 if _swept.is_empty() else 1.06))
+
+## The end of the bag (world), where what is in it lies.
+func _bag_end() -> Vector3:
+	var g := tool.global_transform
+	var b := tool.get_meta("net") as MeshInstance3D
+	return g * (Vector3(0, 0, -0.80) + Vector3(b.get_blend_shape_value(0), b.get_blend_shape_value(1), b.get_blend_shape_value(2)) * Gear.NET_BAG * 0.80)
+
+## 0 = out on the right .. 1 = all the way over on the left.
+func _net_k() -> float:
+	return _ease((_t - NET_BACK) / (NET_CUT - NET_BACK))
+
+## Where the hoop is over the grass then (world).
+func _net_at(k: float) -> Vector3:
+	var yb := Basis(Vector3.UP, player.yaw)
+	var side := 1.0 - NET_SPAN * k
+	return _aim + yb * Vector3(NET_WIDE * side, 0.05 + 0.25 * side * side, 0.45 * side * side)
+
+## From in front of us up past the right shoulder and down behind it, into what is carried there.
+func _behind(first: Transform3D, q: float, roll_ := 0.0) -> Transform3D:
+	var up := _tool_along(Vector3(0.44, -0.25, -0.44), Vector3(0.42, 0.88, -0.22), roll_)
+	var back := _tool_along(Vector3(0.40, -0.12, -0.26), Vector3(0.24, 0.52, 0.82), roll_)
+	if q < 0.55:
+		return first.interpolate_with(up, _ease(q / 0.55))
+	return up.interpolate_with(back, _ease((q - 0.55) / 0.45))
+
+func _net() -> Transform3D:
+	var from := SHOULDER_R + Vector3(0.10, 0.02, 0.06)
+	var first := _tool_to(_sight(_net_at(0.0), 1.28), from, NET_ROLL)
+	if _t < NET_BACK:
+		return _from.interpolate_with(first, _ease(_t / NET_BACK))
+	var k := _net_k()
+	if _t < NET_CUT:
+		return _tool_to(_sight(_net_at(k), 1.28), from, NET_ROLL)
+	var last := _tool_to(_sight(_net_at(1.0), 1.28), from, NET_ROLL)
+	if not (cont and cont.visible):
+		var y := _behind(last, (_t - NET_CUT) / 0.42, NET_ROLL)
+		if _t > NET_CUT + 0.46:
+			_land()
+		if _t > NET_CUT + 0.62:
+			_at = y
+			_begin("back")
+		return y
+	var m := _rim_at() + Vector3(0.02, 0.21, -0.02)
+	var over := Vector3(0.50, -0.02, -0.18)
+	if _t < NET_OVER:
+		var q := _ease((_t - NET_CUT) / (NET_OVER - NET_CUT))
+		var x := last.interpolate_with(_tool_to(m, over, NET_ROLL), q)
+		x.origin.y += 0.05 * sin(q * PI)
+		return x
+	var u := _ease((_t - NET_OVER) / 0.14)
+	var shake := Vector3(0, 0.022 * sin((_t - NET_OVER) * 42.0), 0) * u * (1.0 - _ease((_t - NET_OUT + 0.08) / 0.08))
+	var out := _tool_to(m + shake, over, lerpf(NET_ROLL, NET_POUR, u))
+	if _t > NET_OVER + 0.20:
+		_land()
+	if _t > NET_OUT:
+		_at = out
+		_begin("back")
+	return out
+
+## The cage on the grass where we look, pushed out and pulled back as one does.
+func _roll(dt: float) -> Transform3D:
+	var to := _look_down()
+	_roll_to = to if _roll_to == Vector3.INF or _t < 0.02 else _roll_to.lerp(to, 1.0 - exp(-16.0 * dt))
+	var ahead := Vector3(-sin(player.yaw), 0, -cos(player.yaw))
+	var p := _roll_to + ahead * 0.30 * sin(maxf(0.0, _t - 0.16) * 6.4)
+	p.y = player.world.floor_y(p.x, p.z)
+	if _roll_was != Vector3.INF:
+		var far := maxf(1.0, cam.global_position.distance_to(p))
+		var gone := (p - _roll_was).dot(ahead)
+		_turned -= gone * CAGE_FAR / far / Gear.CAGE_R
+		if absf(gone) > 0.0004 and _t > 0.16:
+			_rattle += absf(gone)
+			if _rattle > 0.42:
+				_rattle = 0.0
+				Game.play("slide", -17.0, randf_range(1.25, 1.5))
+	_roll_was = p
+	Gear.cage_turn(tool, _turned, _caged_in())
+	var x := _tool_to(_sight(p, CAGE_FAR), SHOULDER_R)
+	return _from.interpolate_with(x, _ease(_t / 0.16)) if _t < 0.16 else x
+
+var _rattle := 0.0
+
+## So many have gone in between the wires already.
+func _caged_in() -> int:
+	var n := 0
+	for s in _swept:
+		if float(s["in"]) >= 1.0:
+			n += 1
+	return n
+
+## The spot of grass we look at, near enough to roll over (world).
+func _look_down() -> Vector3:
+	var o := cam.global_position
+	var d := -cam.global_basis.z
+	var feet := player.global_position
+	var l := 3.0
+	if d.y < -0.05:
+		l = (o.y - feet.y) / -d.y * Vector2(d.x, d.z).length()
+	var p := feet + Vector3(-sin(player.yaw), 0, -cos(player.yaw)) * clampf(l, 1.05, 2.9)
+	p.y = player.world.floor_y(p.x, p.z)
+	return p
+
+## Up over the bucket with it, and shaken until they have all dropped out.
+func _empty() -> Transform3D:
+	var m := _rim_at() + Vector3(0.0 if _worn else 0.085, 0.03, -0.02)
+	var over := _tool_to(m, Vector3(0.46, -0.10, -0.20))
+	var q := _ease(_t / 0.26)
+	var x := _from.interpolate_with(over, q)
+	x.origin.y += 0.06 * sin(q * PI)
+	if not (cont and cont.visible):
+		x = _behind(_from, _t / 0.40)
+	if _t > 0.24:
+		x.origin.y += 0.016 * sin((_t - 0.24) * 38.0) * (1.0 - _ease((_t - 0.60) / 0.12))
+	var left := int(ceil(float(_caged) * (1.0 - clampf((_t - 0.28) / 0.30, 0.0, 1.0))))
+	Gear.cage_turn(tool, _turned, mini(left, CAGE_MOST))
+	if _t > 0.42:
+		_land()
+	if _t > CAGE_EMPTY:
+		_caged = 0
+		_at = x
+		_begin("back")
+	return x
+
 func _move_swept() -> void:
 	if _swept.is_empty():
 		return
@@ -838,6 +1087,35 @@ func _move_swept() -> void:
 			sz = lerpf(1.0, 0.40, k)
 			if _t > 0.54:
 				fly = (_t - 0.54 - 0.012 * i) / 0.13
+		elif _act == "net":
+			# in at the opening when the hoop comes by, and down into the end of the bag
+			var side := (p - _aim).dot(Basis(Vector3.UP, player.yaw).x)
+			if float(s["in"]) <= 0.0 and _t > NET_BACK and _net_k() >= clampf((1.0 - side / NET_WIDE) / NET_SPAN, 0.0, 0.94):
+				s["in"] = 0.001
+				s["up0"] = p
+			if float(s["in"]) > 0.0:
+				s["in"] = minf(1.0, float(s["in"]) + get_process_delta_time() / 0.07)
+				var a := float(i) * 2.4
+				var slot := _bag_end() + gx.basis * Vector3(cos(a) * 0.034, 0.012 * float(i / 3), sin(a) * 0.034) * (0.4 if i == 0 else 1.0)
+				var k := _ease(float(s["in"]))
+				p = p.lerp(slot, k)
+				b = b.rotated(Vector3.UP, k * float(s.r))
+				sz = lerpf(1.0, 0.40, k)
+			if _t > NET_OVER + 0.09:
+				fly = (_t - NET_OVER - 0.09 - 0.012 * i) / 0.13
+		elif _act == "roll" or _act == "empty":
+			# between the wires, then it is one of those that tumble in there
+			s["in"] = minf(1.0, float(s["in"]) + get_process_delta_time() / 0.09)
+			var k := _ease(float(s["in"]))
+			p = p.lerp(tool.global_transform * (Gear.CAGE_AT + Vector3(0.05 * sin(float(s.r)), -0.06, 0.0)), k)
+			b = b.rotated(gx.basis.x, -k * 1.5)
+			sz = lerpf(1.0, 0.42, k)
+			n.visible = k < 0.98
+			if _act == "empty" and _t > 0.28:
+				n.visible = true
+				fly = (_t - 0.28 - 0.30 * float(i) / maxf(1.0, _swept.size())) / 0.12
+				if fly < 0.0:
+					n.visible = false
 		elif _act == "rake":
 			# dragged along once the tines have reached it, closer together with every pull
 			var feet := _ground_ahead(0.8)
@@ -870,7 +1148,7 @@ func _move_swept() -> void:
 				n.visible = false
 		n.global_transform = Transform3D(b.scaled(Vector3.ONE * sz), p)
 		i += 1
-	if _act != "scoop" and _act != "rake":
+	if not _act in ["scoop", "rake", "net", "roll", "empty"]:
 		for s in _swept:
 			(s.n as Node).queue_free()
 		_swept = []

@@ -72,8 +72,10 @@ func make_snail(at := Vector3.INF) -> Dictionary:
 		mm = clampf(rng.randfn(20.5, 2.2), 15.0, 25.0)
 	else:
 		mm = clampf(rng.randfn(31.0, 5.0), 18.0, 47.0)
-	# now and then one that a collector would pay for
-	var luck := Village.LUCK_K if Village.perk(Snail.Species.LEFTY) else 1.0
+	if Village.has("malom"):
+		mm *= Village.FAT_K
+	# now and then one that a collector would pay for (the more of us look, the seldomer)
+	var luck := (Village.LUCK_K if Village.perk(Snail.Species.LEFTY) else 1.0) * Game.team_k(_players)
 	for r in world.rare_at(at):
 		if rng.randf() < float(r[1]) * luck:
 			if Snail.lives_in_water(int(r[0])):

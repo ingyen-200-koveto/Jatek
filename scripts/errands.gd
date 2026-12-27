@@ -47,7 +47,7 @@ static func task(house: String, n := -1) -> Dictionary:
 	var h := absi(hash("%s %d" % [house, n]))
 	var sp := h % 2
 	var much := 6 + h / 2 % 4 * 2 + mini(n, 4)
-	return {"kind": "order", "sp": [sp], "n": much, "pay": int(roundf(much * float(EACH[sp]) / 50.0) * 50.0), "xp": 8 + much}
+	return {"kind": "order", "sp": [sp], "n": much, "pay": int(roundf(much * float(EACH[sp]) * sqrt(Game.team_k()) / 50.0) * 50.0), "xp": 8 + much}
 
 ## Is there somebody here with something to ask?
 static func wants(house: String) -> bool:

@@ -54,6 +54,10 @@ var lamp_on := false
 var fall: Fall                 # going down in the mud (its `t` is moved on by whoever this rig belongs to)
 var arms: ArmRig               # what the hands do
 var villager := false          # somebody who lives here (villager.gd): clothes of their own, no headlamp
+## How far the front of each top stands out from the spine, for the bag on the chest; how big that is and how high it hangs.
+const FRONT_AT := {"esokabat": 0.262, "pulcsi": 0.246, "ing": 0.236, "melleny": 0.238, "triko": 0.230, "kabat1": 0.262, "kabat2": 0.270}
+const BAG_K := 0.86
+const BAG_Y := -0.165
 const BACK_AT := {"esokabat": 0.350, "pulcsi": 0.334, "ing": 0.324, "melleny": 0.326, "triko": 0.318, "kabat1": 0.350, "kabat2": 0.358}
 # how the headlamp's strap goes round each hat: how much wider, how much higher, how much longer from
 # front to back (tools/blender/hats.py measures them)
@@ -82,6 +86,7 @@ var _gear := Vector2i(-1, 0)
 var head_slot: Node3D
 var back_slot: Node3D          # on the spine, turned so +Z is the picker's back; origin at the spine bone
 var carry_back := false         # a basket on the back: straps on, the backpack accessory off
+var carry_front := false        # a bag on the chest: its own straps, crossed on the back
 var _ties: Array = []
 var _straps := false            # the bucket hangs on the back for a moment (see ArmRig._on_shoulder): the straps alone
 var tied := ""                  # what somebody in the valley is waiting for, tied on our back (errands.gd): which part of videk.glb
@@ -550,9 +555,11 @@ func set_look(l: Dictionary) -> void:
 		mi.set_instance_shader_parameter("tint", tint)
 		mi.set_instance_shader_parameter("tint2", tint2)
 		mi.set_instance_shader_parameter("pattern", pattern)
-	if carry_back and container and container.get_parent() == back_slot:
+	if carry_back and not carry_front and container and container.get_parent() == back_slot:
 		# a thick coat pushes the basket out a little, a vest lets it lie right against the back
 		container.position = Vector3(0, -0.155, BACK_AT.get(top, 0.34))
+	elif carry_front and container and container.get_parent() == back_slot:
+		container.position = Vector3(0, BAG_Y, -(float(FRONT_AT.get(top, 0.25)) + 0.074 * BAG_K))
 	_fit_lamp()
 	_apply_lid()
 
@@ -631,6 +638,14 @@ func equip(ct: int, tt: int) -> void:
 			Gear.bell_on(container)
 			container.scale = Vector3.ONE * 0.95
 			back_slot.add_child(container)
+		elif kind == "front":
+			# the orchard bag, on the chest
+			container = Gear.container_model(ct)
+			Gear.bell_on(container)
+			container.scale = Vector3.ONE * BAG_K
+			container.rotation.y = PI
+			back_slot.add_child(container)
+		set_carry_front(kind == "front")
 		set_carry_back(kind == "back" or tied != "")
 		if container:
 			Gear.no_shadows(container)
@@ -650,6 +665,9 @@ func equip(ct: int, tt: int) -> void:
 			arms.tool_bar = Gear.tool_bar(tt)
 			arms.tool_len = (tool.get_meta("tip") as Vector3).length()
 			arms.tool_sweeps = float(Gear.TOOLS[tt].sweep) > 0.0
+			arms.tool_move = {"kanal": "pull", "gereblye": "pull", "halo": "swing", "gurito": "roll"}.get(String(Gear.TOOLS[tt].id), "")
+			arms.tool_low = maxf(0.0, -(tool.get_meta("tip") as Vector3).y) * 1.12 if arms.tool_move == "roll" else 0.0
+			arms._bag.reset()
 
 ## How full the container in hand or on the back is, 0..1.
 func set_fill(k: float) -> void:
@@ -760,7 +778,7 @@ func tie(part: String) -> void:
 	if _tied:
 		_tied.queue_free()
 		_tied = null
-	var basket: bool = container != null and container.get_parent() == back_slot
+	var basket: bool = container != null and container.get_parent() == back_slot and not carry_front
 	if part != "":
 		var m := Gear.part(part, Vector3.ZERO, Gear.VIDEK)
 		var how: Array = TIE.get(part, [Vector3.ZERO, 0.08])
@@ -835,6 +853,9 @@ func _cords(m: MeshInstance3D, at: Vector3, size: Vector3) -> void:
 	mi.material_override = MeshLib.std(Color(0.52, 0.40, 0.25), 0.95)
 	(mi.material_override as StandardMaterial3D).cull_mode = BaseMaterial3D.CULL_DISABLED
 	_tied.add_child(mi)
+
+func set_carry_front(on: bool) -> void:
+	carry_front = on
 
 func set_carry_back(on: bool) -> void:
 	carry_back = on

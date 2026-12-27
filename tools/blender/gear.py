@@ -775,4 +775,5 @@ def main():
     print("exported", OUT)
 
 
-main()
+if __name__ == "__main__":
+    main()

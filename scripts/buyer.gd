@@ -256,7 +256,7 @@ func _chalkboard(world: World, at: Vector3, yaw: float) -> void:
 		return l
 	put.call(Game.t("board_title"), 0.44, 0.085, 0.845, chalk, 0.02)
 	put.call(Game.t("board_price"), 0.40, 0.055, 0.655, Color(0.95, 0.80, 0.38))
-	_price_lbl = put.call("00 000 Ft / kg", 0.44, 0.085, 0.545, chalk, -0.015)
+	_price_lbl = put.call("$00.00 / kg", 0.44, 0.085, 0.545, chalk, -0.015)
 	put.call("@", 0.2, 0.17, 0.33, Color(0.93, 0.66, 0.48), 0.12)
 
 ## Old buckets, one in the other, for whoever has just been robbed by the deer.
@@ -363,7 +363,7 @@ func bare(on: bool) -> void:
 ## Tonight's price, chalked on the board.
 func set_price(price: int) -> void:
 	if _price_lbl:
-		_price_lbl.text = Game.fmt_money(price) + " / kg"
+		_price_lbl.text = Game.fmt_price(price)
 
 ## The night of the festival: the suitcase stands open on the counter, for everybody to see.
 func fest(on: bool) -> void:

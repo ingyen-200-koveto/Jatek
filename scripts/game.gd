@@ -20,36 +20,44 @@ const WALK_LEN := 130.0               # and more in the valley, where the way th
 const CLOCK_START := 20.0             # 20:00 golden dusk ...
 const CLOCK_END := 25.0               # ... to 01:00
 const GIANT_MM := 40.0
-const SPEED := [2.7, 3.3, 3.9]                        # boots, m/s: a slow start, the boots make you quicker
-const MUD_SLOW := [0.55, 0.72, 0.86]                  # speed kept in mud
-const DEEP_MUD := [0.36, 0.5, 0.64]                   # speed kept in the middle of a deep mud patch
-const LAMP := [[2.8, 30.0, 15.0], [3.8, 36.0, 20.0], [5.0, 42.0, 26.0]]   # energy, angle, reach
-const COAT := [0.0, 40.0, 80.0]                        # extra seconds
+const SPEED := [2.7, 3.2, 3.65, 4.05]                 # boots, m/s: a slow start, the boots make you quicker
+const MUD_SLOW := [0.55, 0.70, 0.82, 0.92]            # speed kept in mud
+const DEEP_MUD := [0.36, 0.48, 0.62, 0.78]            # speed kept in the middle of a deep mud patch
+const SLIPS := [0.55, 0.30, 0.14, 0.05]               # how often the boots go from under you, running on mud (a second)
+const LAMP := [[2.8, 30.0, 15.0], [3.8, 35.0, 20.0], [5.0, 40.0, 26.0], [6.2, 45.0, 33.0]]   # energy, angle, reach
+const COAT := [0.0, 35.0, 70.0, 110.0]                 # extra seconds
+## All money is in cents.
 const UPGRADES := [
-	{"id": "bucket", "cost": [2500, 6500, 14000, 26000]},            # see Gear.CONTAINERS
-	{"id": "tool", "cost": [3500, 9500, 24000]},                     # see Gear.TOOLS
-	{"id": "lamp", "cost": [1800, 6500]},
-	{"id": "boots", "cost": [1500, 5200]},
-	{"id": "coat", "cost": [3000, 9000]},
-	{"id": "cart", "cost": [9000]},                                  # one for the whole team (see Cart)
+	{"id": "bucket", "cost": [2500, 7000, 14000, 26000, 42000, 65000]},      # see Gear.CONTAINERS
+	{"id": "tool", "cost": [3000, 8000, 16000, 28000, 45000, 75000]},        # see Gear.TOOLS
+	{"id": "lamp", "cost": [1800, 6500, 15000]},
+	{"id": "boots", "cost": [1500, 5200, 13000]},
+	{"id": "coat", "cost": [3000, 9000, 20000]},
+	{"id": "cart", "cost": [9000, 18000]},                           # one for the whole team (see Cart), then its balloon tyres
 ]
+## The more of them there are, the less the snails are worth: a full team together brings in hardly more than
+## one picker alone, so it takes them as long to get on. For one, two, three and four players.
+const TEAM_K := [1.0, 0.52, 0.36, 0.28]
 ## The garden at the base: bought once each, and they show up in the yard.
 const GARDEN := [
 	{"id": "bed", "cost": 3000},         # lettuce bed: +4 heads a night
 	{"id": "barrel", "cost": 5000},      # rain barrel: +3 heads a night
 	{"id": "compost", "cost": 8000},     # compost heap: kept snails fetch a quarter more
 	{"id": "glass", "cost": 16000},      # greenhouse: +6 heads, twice the young
+	{"id": "pumpkins", "cost": 22000},   # pumpkin patch: +8 heads' worth of feed
+	{"id": "ranch", "cost": 30000},      # snail ranch: so many of our own to sell every morning
 ]
-const LETTUCE := {"bed": 4, "barrel": 3, "glass": 6}
+const LETTUCE := {"bed": 4, "barrel": 3, "glass": 6, "pumpkins": 8}
+const RANCH_KG := 1.2                  # what the ranch gives in a night
 const TANK_COST := [4000, 9000, 14000] # the second, the third and (in the bus) the fourth terrarium
-## The Csigabusz: the old coach the caravan is traded up for. Room for a fourth terrarium and a
-## bigger aquarium; it goes on sale from the sixth page of the notebook.
-const BUS_COST := 45000
-const BUS_CHAPTER := 5
+## The snail bus: the old coach the caravan is traded up for. Room for a fourth terrarium and a
+## bigger aquarium; it goes on sale from the eighth page of the notebook.
+const BUS_COST := 60000
+const BUS_CHAPTER := 7
 const AQUA_SLOTS := [4, 6]           # aquarium places: caravan, bus
 const AQUARIUM_COST := 6000
 const TANK_SLOTS := 4
-const BASE_PRICE := 2400              # Ft per kg of snails
+const BASE_PRICE := 2400              # cents for a kg of snails
 const CLEAN_BONUS := 0.12
 const LEVEL_BONUS := 0.03
 const XP_PER_KG := 25
@@ -125,7 +133,7 @@ var tanks := 1                     # terrariums on the shelf
 var aquarium := false
 var vehicle := 0                   # 0 the old caravan, 1 the Csigabusz
 var village: Array = []            # what the team has had mended in the village (see Village.REPAIRS)
-var debt := {"paid": 0, "due": false, "seized": "", "extra": 0, "next": 3}    # grandad's debt and the bailiff (see Village)
+var debt := {"paid": 0, "due": false, "seized": "", "extra": 0, "next": 3}    # grandpa's debt and the man from the bank (see Village)
 var kit: Array = []                # help bought or cooked for the next night (see Village.KIT)
 var paprika := 0                   # from the greenhouse: one makes a kettle of paprika potatoes
 ## Grandad's notebook: the page the team is on and the team's own counts for its tasks.
@@ -1161,7 +1169,10 @@ const TXT := {
 const RANKS := [
 	["Kezdő csigász", "Rookie Picker"], ["Esőjáró", "Rain Walker"], ["Fejlámpás", "Headlamp Hero"],
 	["Bokorfésű", "Bush Comber"], ["Sárdagasztó", "Mud Stomper"], ["Csigasuttogó", "Snail Whisperer"],
-	["Vödörkirály", "Bucket King"], ["A tavasz ura", "Lord of Spring"],
+	["Vödörkirály", "Bucket King"], ["Holdfényes", "Moonlighter"], ["Viharvadász", "Storm Chaser"],
+	["Házgyűjtő", "Shell Collector"], ["Nyálkamester", "Slime Master"], ["Éjféli bagoly", "Midnight Owl"],
+	["Csigacowboy", "Snail Wrangler"], ["A völgy hőse", "Hollow Hero"], ["Csigabáró", "Snail Baron"],
+	["A tavasz ura", "Lord of Spring"],
 ]
 
 func _ready() -> void:
@@ -1403,7 +1414,11 @@ func night_info(n := -1, s := -1) -> Dictionary:
 	var price_mult := rng.randf_range(0.88, 1.15) * (1.0 + 0.15 * (s - 1))
 	# early in the season the price is a bit higher, the snails are bigger
 	price_mult *= 1.08 - 0.12 * float(night_offset(n)) / SEASON_DAYS
+	if village.has("radio"):
+		price_mult *= Village.RADIO_K          # everybody hears on the radio what snails are worth
 	var price := int(round(BASE_PRICE * price_mult / 10.0)) * 10
+	if village.has("viztorony"):
+		rain = maxf(rain, Village.WATER_MIN)   # on dry nights the sprinklers run
 	var info := {"rain": rain, "shower": shower, "shower_at": shower_at, "price": price, "seed": rng.randi()}
 	info.merge(_sky_of(n, s))
 	return info
@@ -1426,8 +1441,10 @@ func _sky_of(n: int, s: int) -> Dictionary:
 
 # --- money and levels --------------------------------------------------------------------------
 
+## Money is counted in cents and told in dollars; the cents only when there are any.
 func fmt_money(n: float) -> String:
-	var s := str(int(round(absf(n))))
+	var all := int(round(absf(n)))
+	var s := str(all / 100)
 	var out := ""
 	var c := 0
 	for i in range(s.length() - 1, -1, -1):
@@ -1435,10 +1452,37 @@ func fmt_money(n: float) -> String:
 		c += 1
 		if c % 3 == 0 and i > 0:
 			out = String(_COMMA_LANGS.get(String(settings.lang), ",")) + out
-	return ("-" if n < 0 else "") + out + " Ft"
+	if all % 100 != 0:
+		out += _decimal(".%02d" % (all % 100))
+	return ("-$" if n < 0 else "$") + out
+
+const LB := 2.20462
+const FT := 3.28084
+
+## Those who play it in English think in pounds and feet, everybody else in kilograms and metres.
+func pounds() -> bool:
+	return String(settings.lang) == "en"
 
 func fmt_kg(kg: float) -> String:
-	return _decimal("%.2f" % kg) + " kg"
+	return _decimal("%.2f" % (kg * LB)) + " lb" if pounds() else _decimal("%.2f" % kg) + " kg"
+
+## A round weight, for tasks and labels: "4.5 lb", "2 kg".
+func fmt_weight(kg: float) -> String:
+	return _num(snappedf(kg * LB, 0.1)) + " lb" if pounds() else _num(snappedf(kg, 0.1)) + " kg"
+
+## What a pound (or a kilogram) costs.
+func fmt_price(per_kg: float) -> String:
+	return fmt_money(per_kg / LB) + " / lb" if pounds() else fmt_money(per_kg) + " / kg"
+
+func fmt_len(m: float, digits := 0) -> String:
+	return _decimal(("%.*f" % [digits, m * FT])) + " ft" if pounds() else _decimal("%.*f" % [digits, m]) + " m"
+
+func fmt_speed(ms: float) -> String:
+	return _decimal("%.1f" % (ms * 2.23694)) + " mph" if pounds() else _decimal("%.1f" % ms) + " m/s"
+
+## What there is for the snails with so many players about (now, if n is left out): see TEAM_K.
+func team_k(n := -1) -> float:
+	return float(TEAM_K[clampi(n if n > 0 else Net.players.size(), 1, TEAM_K.size()) - 1])
 
 func add_money(v: int) -> void:
 	money = maxi(0, money + v)
@@ -1479,31 +1523,44 @@ func add_xp(n: int) -> void:
 # --- goals ---------------------------------------------------------------------------------
 
 func goal_for_night(n: int, players: int) -> Dictionary:
-	var kinds := ["kg", "careful", "big"]
+	var kinds := ["kg", "careful", "big", "grove", "early", "steady"] if n > 3 or season > 1 else ["kg", "careful", "big"]
 	var kind: String = kinds[(n - 1 + season) % kinds.size()]
 	var p := clampi(players, 1, 4)
 	var cap: float = Gear.plain_capacity()
 	var g := {"kind": kind, "target": 0.0, "reward": 0}
 	match kind:
 		"kg":
-			g.target = snappedf(clampf(cap * 0.9 + 0.12 * n, 1.0, cap * 2.2) * (0.6 + 0.4 * p), 0.25)
+			g.target = _round_kg(clampf(cap * 0.9 + 0.12 * n, 1.0, cap * 2.2) * (0.6 + 0.4 * p))
 			g.reward = 600 + 90 * n
 		"careful":
 			g.target = (12 + n + 3 * lv.bucket) * (1 + p) / 2
 			g.reward = 650 + 80 * n
+		"grove":
+			g.target = (4 + n / 2 + lv.tool) * (1 + p) / 2
+			g.reward = 700 + 80 * n
+		"early":
+			g.target = _round_kg(clampf(cap * 0.7 + 0.08 * n, 0.9, cap * 1.5) * (0.6 + 0.4 * p))
+			g.reward = 850 + 90 * n
+		"steady":
+			g.target = (16 + n + 3 * lv.bucket) * (1 + p) / 2
+			g.reward = 700 + 80 * n
 		"big":
 			g.target = clampi(1 + n / 6 + (p - 1) / 2, 1, 5)
 			g.reward = 800 + 90 * n
 	g.reward = int(round(g.reward * (1.0 + 0.2 * (season - 1)) / 50.0)) * 50
 	return g
 
+## A weight to ask for: whole half pounds, which is what most players will read.
+static func _round_kg(kg: float) -> float:
+	return snappedf(kg * LB, 0.5) / LB
+
 func goal_text(g: Dictionary) -> String:
 	match g.get("kind", ""):
 		"fest":
 			return t("goal_fest")
-		"kg":
-			return t("goal_kg") % _num(g.target)
-		"careful", "big":
+		"kg", "early":
+			return t("goal_" + g.kind) % fmt_weight(float(g.target))
+		"careful", "big", "grove", "steady":
 			return t("goal_" + g.kind) % int(g.target)
 	return ""
 
@@ -1520,6 +1577,8 @@ func upgrade_title(id: String) -> String:
 		return t("ct_" + String(Gear.CONTAINERS[mini(l + 1, Gear.CONTAINERS.size() - 1)].id))
 	if id == "tool":
 		return t("tt_" + String(Gear.TOOLS[mini(l + 1, Gear.TOOLS.size() - 1)].id))
+	if id == "cart" and l >= 1:
+		return t("up_cart2")
 	return t("up_" + id)
 
 ## One step of an upgrade by itself, 0 being what everybody starts with: its name, its picture, its price.
@@ -1530,7 +1589,7 @@ func step_name(id: String, step: int) -> String:
 		"tool":
 			return t("tt_" + String(Gear.TOOLS[step].id))
 		"cart":
-			return t("up_cart")
+			return t("up_cart" if step < 2 else "up_cart2")
 	return t("nm_%s_%d" % [id, step])
 
 func step_icon(id: String, step: int) -> String:
@@ -1564,27 +1623,29 @@ func step_rows(id: String, step: int) -> Array:
 		"bucket":
 			var a: Dictionary = Gear.CONTAINERS[now]
 			var b: Dictionary = Gear.CONTAINERS[step]
-			out.append([t("r_holds"), _decimal("%.1f" % float(a.cap)) + " kg", _decimal("%.1f" % float(b.cap)) + " kg"])
+			out.append([t("r_holds"), fmt_weight(float(a.cap)), fmt_weight(float(b.cap))])
 			if float(b.speed) < 1.0:
 				out.append([t("r_walk"), "%d%%" % roundi(float(a.speed) * 100.0), "%d%%" % roundi(float(b.speed) * 100.0), float(b.speed) < float(a.speed)])
 		"tool":
 			var a: Dictionary = Gear.TOOLS[now]
 			var b: Dictionary = Gear.TOOLS[step]
-			var many := func(q: Dictionary) -> String: return t("r_one") if float(q.sweep) <= 0.0 else t("r_round") % _num(float(q.sweep))
-			out.append([t("r_reach"), _decimal("%.1f" % float(a.reach)) + " m", _decimal("%.1f" % float(b.reach)) + " m"])
-			out.append([t("r_pick"), t("r_secs") % _decimal("%.2f" % (0.54 / float(a.pace))), t("r_secs") % _decimal("%.2f" % (0.54 / float(b.pace))), float(b.pace) < float(a.pace)])
+			var many := func(q: Dictionary) -> String: return t("r_one") if float(q.sweep) <= 0.0 else t("r_round") % fmt_len(float(q.sweep), 1)
+			var how := func(q: Dictionary) -> String: return t("r_rolls") if q.has("roll") else t("r_secs") % _decimal("%.2f" % (0.54 / float(q.pace)))
+			out.append([t("r_reach"), fmt_len(float(a.reach), 1), fmt_len(float(b.reach), 1)])
+			out.append([t("r_pick"), how.call(a), how.call(b), float(b.pace) < float(a.pace) and not b.has("roll")])
 			out.append([t("r_sweep"), many.call(a), many.call(b)])
 		"lamp":
-			out.append([t("r_beam"), "%d m" % LAMP[now][2], "%d m" % LAMP[step][2]])
+			out.append([t("r_beam"), fmt_len(LAMP[now][2]), fmt_len(LAMP[step][2])])
 			out.append([t("r_wide"), "%d°" % (LAMP[now][1] * 2.0), "%d°" % (LAMP[step][1] * 2.0)])
 		"boots":
-			out.append([t("r_speed"), _decimal("%.1f" % SPEED[now]) + " m/s", _decimal("%.1f" % SPEED[step]) + " m/s"])
+			out.append([t("r_speed"), fmt_speed(SPEED[now]), fmt_speed(SPEED[step])])
 			out.append([t("r_mud"), "%d%%" % roundi(MUD_SLOW[now] * 100.0), "%d%%" % roundi(MUD_SLOW[step] * 100.0)])
 		"coat":
 			out.append([t("r_time"), t("r_secs") % ("+%d" % COAT[now]), t("r_secs") % ("+%d" % COAT[step])])
 		"cart":
-			out.append([t("up_cart_d"), "", ""])
-			out.append([t("r_cart_kit"), "", ""])
+			out.append([t("up_cart_d" if step < 2 else "up_cart2_d"), "", ""])
+			if step < 2:
+				out.append([t("r_cart_kit"), "", ""])
 	if step > now:
 		# what would stay as it is is not worth a line
 		out = out.filter(func(r: Array) -> bool: return r[1] != r[2] or r[1] == "")
@@ -1703,6 +1764,15 @@ func apply_buy(id: String, by_host := true) -> bool:
 func team_awards() -> void:
 	bump_max("pages", pages.size())
 	bump_max("village", village.size())
+	bump_max("debt", int(debt.paid))
+	var steps := 0
+	for k in lv:
+		steps += int(lv[k])
+	bump_max("gear", steps)
+	var helped := 0
+	for h in errands:
+		helped += int(errands[h].get("n", 0))
+	bump_max("helped", helped)
 
 func _spent() -> bool:
 	check_story()
@@ -1776,6 +1846,10 @@ func home_night(found: Array, seed_v: int) -> Dictionary:
 	if garden.has("glass"):
 		paprika += 1
 		out["paprika"] = 1
+	if garden.has("ranch"):
+		# (our own snails are worth what everybody's are)
+		out["ranch"] = int(round(RANCH_KG * float(night_info().price) * bonus_mult()))
+		money += int(out.ranch)
 	var fed := {}
 	for e in collection:
 		if lettuce > 0:
@@ -1956,6 +2030,7 @@ func save_game() -> void:
 	if f == null:
 		return
 	var d := progress_state()
+	d["v"] = SAVE_V
 	d["best_kg"] = best_kg
 	var ok := f.store_string(JSON.stringify(d))
 	f.close()
@@ -1987,6 +2062,8 @@ func load_game() -> void:
 		d = _saved(SAVE_PATH + ".bak")
 	if d.is_empty():
 		return
+	if int(_nr(d, "v", 0)) < SAVE_V:
+		_from_before(d)
 	money = int(_nr(d, "money", 0))
 	season = maxi(1, int(_nr(d, "season", 1)))
 	night = maxi(1, int(_nr(d, "night", 1)))
@@ -2000,13 +2077,25 @@ func load_game() -> void:
 		_read_lv(l, {})
 	_read_home(d)
 
+## A save from before there were new steps between the old ones: everybody keeps what they had.
+func _from_before(d: Dictionary) -> void:
+	var l = d.get("lv", null)
+	if typeof(l) == TYPE_DICTIONARY:
+		if _nr(l, "bucket", 0) >= OLD_BUCKET.size():
+			l["cart"] = 1                  # (once the handcart was the last and dearest of the containers)
+		l["bucket"] = OLD_BUCKET[clampi(int(_nr(l, "bucket", 0)), 0, OLD_BUCKET.size() - 1)]
+		l["tool"] = OLD_TOOL[clampi(int(_nr(l, "tool", 0)), 0, OLD_TOOL.size() - 1)]
+	var b = d.get("debt", null)
+	if typeof(b) == TYPE_DICTIONARY and _nr(b, "paid", 0) >= 7:
+		b["paid"] = Village.DEBT.size()    # who had paid it all back owes nobody anything
+	var s = d.get("story", null)
+	if typeof(s) == TYPE_DICTIONARY:
+		s["ch"] = OLD_PAGE[clampi(int(_nr(s, "ch", 0)), 0, OLD_PAGE.size() - 1)]
+
 ## The levels out of a save or from the host; what is missing stays as in `was`.
 func _read_lv(l: Dictionary, was: Dictionary) -> void:
 	for k in lv.keys():
 		lv[k] = clampi(int(_nr(l, k, was.get(k, 0))), 0, _max_level(k))
-	# in older saves the handcart was the last and dearest of the containers
-	if _nr(l, "bucket", 0) > _max_level("bucket"):
-		lv.cart = 1
 
 func _max_level(id: String) -> int:
 	for u in UPGRADES:
@@ -2015,22 +2104,30 @@ func _max_level(id: String) -> int:
 	return 0
 
 # --- the story: grandad's notebook ---------------------------------------------------------------
-## Seven pages of the notebook that came with the caravan: a few lines from him, two or three things to
+## Ten pages of the notebook that came with the caravan: a few lines from him, two or three things to
 ## do, money from his tin when they're done. The team works through them together (the host keeps
-## count). The way leads through the village: every page brings something in it back to life, and the
+## count). The way leads through the town: every page brings something in it back to life, and the
 ## last one is his wish, one more Snail Festival with the golden snail on the stage.
 ## A task is [kind, target]: kg handed in all told, nights out, nightly goals met, the best night's
 ## kg, upgrades bought, the team's level, rare snails kept, a garden piece, a place, the bus, a repair
-## in the village, instalments paid to the bailiff, torn pages found, the festival held.
+## in the town, instalments paid to the bank, torn pages found, people helped, the festival held.
 const CHAPTERS := [
 	{"id": "inherit", "reward": 1500, "goals": [["kg", 3.0], ["nights", 2], ["upgrades", 1]]},
 	{"id": "lights", "reward": 3000, "goals": [["repair", "lampak"], ["garden", "bed"], ["debt", 1]]},
-	{"id": "forest", "reward": 5000, "goals": [["pages", 1], ["map", "erdo"], ["best", 4.0]]},
-	{"id": "clock", "reward": 8000, "goals": [["repair", "ora"], ["kept", 2], ["goals", 5]]},
-	{"id": "swamp", "reward": 10000, "goals": [["map", "mocsar"], ["pages", 3], ["debt", 4]]},
-	{"id": "cellar", "reward": 15000, "goals": [["repair", "bolt"], ["map", "pince"], ["pages", 5]]},
-	{"id": "festival", "reward": 25000, "goals": [["repair", "szinpad"], ["debt", 7], ["fest", 1]]},
+	{"id": "folks", "reward": 4000, "goals": [["errands", 3], ["upgrades", 4], ["goals", 2]]},
+	{"id": "forest", "reward": 6000, "goals": [["pages", 1], ["map", "erdo"], ["best", 4.0]]},
+	{"id": "clock", "reward": 8000, "goals": [["repair", "ora"], ["kept", 2], ["goals", 6]]},
+	{"id": "mill", "reward": 10000, "goals": [["repair", "malom"], ["errands", 8], ["debt", 4]]},
+	{"id": "swamp", "reward": 12000, "goals": [["map", "mocsar"], ["pages", 3], ["repair", "bolt"]]},
+	{"id": "tower", "reward": 16000, "goals": [["repair", "viztorony"], ["kept", 6], ["upgrades", 12]]},
+	{"id": "cellar", "reward": 20000, "goals": [["map", "pince"], ["pages", 5], ["repair", "radio"]]},
+	{"id": "festival", "reward": 30000, "goals": [["repair", "szinpad"], ["debt", 10], ["fest", 1]]},
 ]
+## Saves from before 0.13 had seven of them, five containers and four tools: what each step is called now.
+const OLD_PAGE := [0, 1, 3, 4, 6, 8, 9, 10]
+const OLD_BUCKET := [0, 1, 2, 3, 5]
+const OLD_TOOL := [0, 1, 3, 4]
+const SAVE_V := 13
 var _story_live := false             # set once the game is running, so loading a save doesn't replay pages
 
 func story_done() -> bool:
@@ -2038,7 +2135,7 @@ func story_done() -> bool:
 
 ## Has the notebook told us about the torn pages yet? From then on the maps ask for them.
 func pages_wanted() -> bool:
-	return (int(story.ch) >= 2 or not pages.is_empty()) and pages.size() < Village.PAGES.size()
+	return (int(story.ch) >= 3 or not pages.is_empty()) and pages.size() < Village.PAGES.size()
 
 func bus_for_sale() -> bool:
 	return vehicle == 0 and int(story.ch) >= BUS_CHAPTER
@@ -2059,7 +2156,13 @@ func task_state(g: Array) -> Array:
 		"goals":
 			return [float(story.goals), float(g[1])]
 		"best":
-			return [maxf(float(story.best), best_kg), float(g[1])]
+			# (a team is asked for more of it in one night)
+			return [maxf(float(story.best), best_kg), _round_kg(float(g[1]) * (0.6 + 0.4 * clampi(Net.players.size(), 1, 4)))]
+		"errands":
+			var done := 0
+			for h in errands:
+				done += int(errands[h].get("n", 0))
+			return [float(done), float(g[1])]
 		"upgrades":
 			var n := 0
 			for k in lv:
@@ -2092,8 +2195,10 @@ func task_done(g: Array) -> bool:
 func task_text(g: Array) -> String:
 	var kind := String(g[0])
 	match kind:
-		"kg", "best":
-			return t("task_" + kind) % _num(float(g[1]))
+		"kg":
+			return t("task_kg") % fmt_weight(float(g[1]))
+		"best":
+			return t("task_best") % fmt_weight(float(task_state(g)[1]))
 		"garden":
 			return t("task_garden") % t("g_" + String(g[1]))
 		"map":
@@ -2149,12 +2254,15 @@ const AWARDS := [
 	{"id": "thousand", "stat": "picked", "n": 1000, "icon": "trophy"},
 	{"id": "kg50", "stat": "kg", "n": 50, "icon": "scale"},
 	{"id": "kg250", "stat": "kg", "n": 250, "icon": "trophy"},
+	{"id": "tenk", "stat": "picked", "n": 10000, "icon": "trophy"},
 	{"id": "nights10", "stat": "nights", "n": 10, "icon": "moon"},
 	{"id": "nights50", "stat": "nights", "n": 50, "icon": "moon"},
+	{"id": "nights100", "stat": "nights", "n": 100, "icon": "moon"},
 	{"id": "clean", "stat": "clean", "n": 1, "icon": "sh_feather"},
 	{"id": "brim", "stat": "brim", "n": 1, "icon": "bucket"},
 	{"id": "giant5", "stat": "giants", "n": 5, "icon": "star"},
 	{"id": "rare1", "stat": "rare", "n": 1, "icon": "star"},
+	{"id": "rare25", "stat": "rare", "n": 25, "icon": "star"},
 	{"id": "king", "stat": "king", "n": 1, "icon": "trophy"},
 	{"id": "slip1", "stat": "slips", "n": 1, "icon": "boot"},
 	{"id": "slip10", "stat": "slips", "n": 10, "icon": "boot"},
@@ -2168,6 +2276,11 @@ const AWARDS := [
 	{"id": "wave50", "stat": "waves", "n": 50, "icon": "people"},
 	{"id": "pages5", "stat": "pages", "n": 5, "icon": "map"},
 	{"id": "village4", "stat": "village", "n": 4, "icon": "streetlamp"},
+	{"id": "village7", "stat": "village", "n": 7, "icon": "stage"},
+	{"id": "gear21", "stat": "gear", "n": 21, "icon": "roller"},
+	{"id": "help20", "stat": "helped", "n": 20, "icon": "people"},
+	{"id": "debt0", "stat": "debt", "n": 10, "icon": "coin"},
+	{"id": "skills10", "stat": "skills", "n": 10, "icon": "sk_strong"},
 	{"id": "fest1", "stat": "fest", "n": 1, "icon": "gold"},
 	{"id": "sold1", "stat": "fest_sold", "n": 1, "icon": "coin"},
 ]
@@ -2178,12 +2291,13 @@ var tally := {}                      # stat -> how many so far
 # Not bought and not shared: picking makes one better at it, and everybody chooses their own.
 const SKILLS := ["strong", "fast", "quiet", "sharp"]
 const SKILL_ICON := {"strong": "sk_strong", "fast": "sk_fast", "quiet": "sk_quiet", "sharp": "sk_sharp"}
-const SKILL_MAX := 3
-const SKILL_AT := [20, 60, 120, 200, 300, 420, 560, 720, 900, 1100, 1320, 1560]      # snails picked so far, for each point
-const STRONG_K := 0.15               # strong: so much more fits into the bucket, for each level
-const FAST_K := 0.07                 # fast: so much quicker on foot
-const QUIET_K := 0.27                # quiet: snails notice you from so much nearer
-const SHARP_R := [0.0, 5.0, 8.0, 11.0]      # sharp-eyed: snails stand out in the grass this far away (m)
+const SKILL_MAX := 5
+## Snails picked so far, for each point.
+const SKILL_AT := [20, 60, 120, 200, 320, 480, 680, 940, 1260, 1640, 2100, 2650, 3300, 4100, 5000, 6100, 7400, 9000, 11000, 13000]
+const STRONG_K := 0.10               # strong: so much more fits into the bucket, for each level
+const FAST_K := 0.045                # fast: so much quicker on foot
+const QUIET_K := 0.17                # quiet: snails notice you from so much nearer
+const SHARP_R := [0.0, 4.0, 6.0, 8.0, 10.0, 12.0]      # sharp-eyed: snails stand out in the grass this far away (m)
 var skill: Array = [0, 0, 0, 0]
 
 signal skill_point
@@ -2207,6 +2321,7 @@ func learn(id: String) -> bool:
 	if i < 0 or skill_free() <= 0 or int(skill[i]) >= SKILL_MAX:
 		return false
 	skill[i] = int(skill[i]) + 1
+	bump_max("skills", int(skill[0]) + int(skill[1]) + int(skill[2]) + int(skill[3]))
 	save_awards()
 	return true
 

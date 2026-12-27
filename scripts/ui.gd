@@ -1554,7 +1554,7 @@ var _page_shut := -10                  # the frame it was put away in
 
 ## Five slips in a row in the notebook's tab: those found can be read again, the others say where to look.
 func _torn_pages() -> void:
-	if int(Game.story.ch) < 2 and Game.pages.is_empty():
+	if int(Game.story.ch) < 3 and Game.pages.is_empty():
 		return
 	_tab_box.add_child(_gap(4))
 	_tab_box.add_child(_shadowed(_label("%s  ·  %d / %d" % [Game.t("pages_head"), Game.pages.size(), Village.PAGES.size()], 24, title_font, GOLD)))
@@ -1732,7 +1732,7 @@ func _task_row(g: Array) -> Control:
 	elif target > 1.0:
 		var kind := String(g[0])
 		if kind == "kg" or kind == "best":
-			right = "%s / %s kg" % [Game._num(snappedf(now, 0.1)), Game._num(target)]
+			right = "%s / %s" % [Game._num(snappedf(now * (Game.LB if Game.pounds() else 1.0), 0.1)), Game.fmt_weight(target)]
 		else:
 			right = "%d / %d" % [int(now), int(target)]
 	var rl := _label(right, 17, mono_font, INK_RED if done else PAPER_MUTED)

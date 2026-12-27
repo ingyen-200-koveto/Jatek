@@ -57,6 +57,10 @@ var deal_need := FestNight.DEAL
 var _put_t := -1.0                     # >= 0 while our hand is on its way down with it
 var _put_at := Vector3.ZERO
 var _pending_t := 0.0
+var rolling := -1.0                    # >= 0: the wire cage has been on the grass for so long
+var _rolled := {}                      # the snails it has gone over: id -> true
+var _roll_on := false                  # it was full: on with it once it is empty, if the key is still down
+var _roll_beat := 0.0
 
 var paper: PaperMap                    # grandad's map, when we take it out (M)
 var view: FpView                       # our hands, the container and the tool as we see them
@@ -334,6 +338,9 @@ func _process(dt: float) -> void:
 	if _pending_t <= 0.0:
 		pending_pick = 0
 	_wave_cd -= dt
+	if rolling >= 0.0 and (not enabled or hands_off or is_down() or zap_t >= 0.0 or bucket_lost or pair_lock != ""):
+		_roll_on = false
+		_end_roll()
 	if enabled:
 		var look := Input.get_vector("look_left", "look_right", "look_up", "look_down")
 		yaw -= look.x * dt * 2.6 * float(Game.settings.sens)
@@ -527,6 +534,14 @@ func _actions() -> void:
 	if inspecting():
 		_carry_actions()
 		return
+	if rolling >= 0.0:
+		_roll(get_process_delta_time())
+		return
+	if _roll_on and not view.busy():
+		_roll_on = false
+		if Input.is_action_pressed("interact"):
+			_start_roll()
+			return
 	_again -= get_process_delta_time()
 	if _again > 0.0 and candidate and not view.busy() and pending_pick == 0:
 		_again = 0.0
@@ -591,6 +606,8 @@ func _actions() -> void:
 				_again = 0.45
 			else:
 				_pick(candidate)
+		elif Gear.rolls() and loft == "" and not bucket_lost:
+			_start_roll()
 
 ## In the boat or on the handcar (see rides.gd).
 func riding() -> bool:
@@ -632,6 +649,9 @@ func _pick(c: Snail) -> void:
 	if not Snail.is_rare(c.species) and not _fits(c):
 		said.emit("note_full", null)
 		return
+	if Gear.rolls():
+		_start_roll()
+		return
 	pending_pick = c.id
 	_pending_t = 1.5
 	paper.open(false)
@@ -643,6 +663,55 @@ func _pick(c: Snail) -> void:
 	else:
 		view.pick(c)
 		said.emit("pick", c.id)
+
+## The wire cage goes down onto the grass, and over whatever there is for as long as the key is held.
+func _start_roll() -> void:
+	if view.busy() or pending_pick != 0:
+		return
+	if no_room():
+		said.emit("note_full", null)
+		return
+	rolling = 0.0
+	_rolled = {}
+	_roll_beat = 0.0
+	paper.open(false)
+	view.roll(true)
+	Game.play("slide", -9.0, 0.8)
+
+func _roll(dt: float) -> void:
+	rolling += dt
+	_roll_beat -= dt
+	if _roll_beat <= 0.0:
+		_roll_beat = 0.95
+		rig.play("pick", 0.1)              # (what the others see)
+	var full := false
+	var at := view.rolls_at()
+	if at != Vector3.INF:
+		for x in field.snails.values():
+			var s := x as Snail
+			if s.state != Snail.State.CRAWL or s.perch >= 0 or s.species == Snail.Species.GOLDEN or _rolled.has(s.id):
+				continue
+			if Vector2(s.position.x - at.x, s.position.z - at.z).length() > Gear.ROLL_R:
+				continue
+			if not Snail.is_rare(s.species) and not _fits(s):
+				full = true
+				continue
+			_rolled[s.id] = true
+			view.roll_in(s)
+			Game.play("pick", -7.0, randf_range(0.95, 1.15))
+			said.emit("pick", s.id)
+			if view.cage_full():
+				break
+	var held := Input.is_action_pressed("interact")
+	if full:
+		said.emit("note_full", null)
+	if full or view.cage_full() or (not held and rolling > 0.5):
+		_roll_on = held and not full
+		_end_roll()
+
+func _end_roll() -> void:
+	rolling = -1.0
+	view.roll(false)
 
 func _fits(c: Snail) -> bool:
 	return bucket_kg + c.weight() / 1000.0 <= capacity() + 0.001 or (pulling() and cart.spare())
@@ -744,7 +813,7 @@ func _walk(dt: float) -> void:
 	crouching = enabled and Input.is_action_pressed("crouch")
 	deep = world.deep_mud(position.x, position.z) if loft == "" else 0.0
 	# nobody runs through deep mud: every step sucks at the boots
-	sprinting = enabled and Input.is_action_pressed("sprint") and not crouching and input.y < -0.3 and deep < 0.4
+	sprinting = enabled and Input.is_action_pressed("sprint") and not crouching and input.y < -0.3 and deep < 0.4 and rolling < 0.0
 	# (a strong back does not feel the weight)
 	var strong := Game.skill_lv("strong") / float(Game.SKILL_MAX)
 	var speed: float = Game.SPEED[Game.gear_lv("boots")] * lerpf(float(Gear.container().speed), 1.0, strong)
@@ -757,6 +826,8 @@ func _walk(dt: float) -> void:
 		speed *= 0.42
 	if paper.wanted:
 		speed *= 0.8                       # with your nose in the map
+	if rolling >= 0.0:
+		speed *= 0.88                      # pushing the cage along
 	if pulling():
 		speed *= lerpf(Gear.PULL - Gear.PULL_FULL * cart.full(), 1.0, strong * 0.6)
 	surface = world.surface(position.x, position.z) if loft == "" else "wood"
@@ -793,7 +864,7 @@ func _walk(dt: float) -> void:
 		velocity.z = _slip_v.z
 	elif sprinting and not jump.up() and moving > 0.8 and (surface == "mud" or deep > 0.08) and _slip_cd <= 0.0 and not fx.has("feather") and not Game.kit.has("talp"):
 		# running on mud: now and then the boots go out from under you (better boots grip better)
-		var rate: float = [0.55, 0.3, 0.14][clampi(Game.gear_lv("boots"), 0, 2)]
+		var rate: float = Game.SLIPS[Game.gear_lv("boots")]
 		if randf() < rate * dt:
 			slip()
 	velocity.y = 0.0
@@ -1129,7 +1200,11 @@ func begin_inspect(d: Dictionary) -> void:
 	rig.play("inspect", 0.2)
 
 ## The host said no: someone else was quicker.
-func pick_failed() -> void:
+func pick_failed(id := 0) -> void:
+	if _rolled.has(id):
+		_rolled.erase(id)
+		view.roll_out(id, field)
+		return
 	pending_pick = 0
 	view.failed(field)
 	view.carry.give_up()

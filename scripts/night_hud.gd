@@ -654,7 +654,7 @@ func _step_carried(p: Player) -> void:
 	var cap := p.capacity()
 	var k := clampf(p.bucket_kg / maxf(0.001, cap), 0.0, 1.0)
 	b.words = Game._num(snappedf(p.bucket_kg, 0.01)) if p.bucket_kg > 0.004 else "0"
-	b.small = "/ %s kg" % Game._num(snappedf(cap, 0.01))
+	b.small = "/ " + Game.fmt_weight(cap)
 	b.fill = move_toward(b.fill, k, get_process_delta_time() * 1.6) if b.fill >= 0.0 else k
 	b.fill_col = UI.ACCENT.lightened(0.10).lerp(Color(0.98, 0.26, 0.18), smoothstep(0.80, 0.98, k))
 	b.dim = p.bucket_lost

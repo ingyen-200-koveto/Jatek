@@ -67,6 +67,9 @@ var tool: Node3D                       # the tool in the right hand (or null)
 var tool_bar := "tool"
 var tool_len := 0.5
 var tool_sweeps := false
+var tool_move := ""                    # how it is used: "pull" (scoop, rake), "swing" (net), "roll" (cage), or it picks one by one
+var tool_low := 0.0                    # how far its working end hangs under its shaft
+var _bag := Swing.new()                # the net's bag
 var snail: Node3D                      # what is held up when `showing`
 var gold := false                      # it is the golden one: on the bare palm, whatever tool there is
 
@@ -121,6 +124,9 @@ func empty_hand(i: int) -> bool:
 func reset() -> void:
 	_hang.reset()
 	_hang2.reset()
+	_bag.reset()
+	_bag.limit = 2.4
+	_bag.damp = 4.0
 
 ## What has just been put into the hands is held already.
 func at_once() -> void:
@@ -696,17 +702,38 @@ func _tool(sk: Skeleton3D, gx: Transform3D, rb: Basis, dt: float) -> void:
 	# the shaft runs ahead and down out of the fist, its head a finger above the grass
 	var want := Vector3(0.095, -0.385, clampf(arm.z * 0.4, -0.08, 0.08) - 0.045)
 	var turn := 0.1
+	var roll := 0.0
+	var spin := 0.0
 	var steep := 0.95 if tool_bar == "tongs" else 0.0
 	var lift := 0.06 + 0.05 * clampf(absf(arm.z) * 4.0, 0.0, 1.0)
+	lift += tool_low
 	if action == "pick":
-		if tool_sweeps:
+		if tool_move == "swing":
+			# back to the right, across to the left low over the grass, and up to the bucket
+			var u := clampf(action_t / 1.0, 0.0, 1.0)
+			var cut := smoothstep(0.20, 0.50, u)
+			var up := smoothstep(0.52, 0.72, u) * (1.0 - smoothstep(0.88, 1.0, u))
+			turn = lerpf(lerpf(turn, -0.85, smoothstep(0.0, 0.18, u)), 0.95, cut)
+			turn = lerpf(turn, 0.1, smoothstep(0.88, 1.0, u))
+			want += Vector3(0.05 - 0.10 * cut, 0.10, -0.10) * smoothstep(0.0, 0.2, u) * (1.0 - smoothstep(0.88, 1.0, u))
+			want.y += 0.12 * up
+			lift = 0.03 + 0.42 * up
+			roll = -PI * 0.5 * smoothstep(0.0, 0.18, u) - 0.95 * smoothstep(0.70, 0.80, u)
+			roll *= 1.0 - smoothstep(0.88, 1.0, u)
+		elif tool_move == "roll":
+			# pushed out over the grass and pulled back
+			var u := clampf(action_t / 0.95, 0.0, 1.0)
+			want += Vector3(-0.05, 0.10, -0.10 - 0.10 * sin(u * TAU)) * smoothstep(0.0, 0.12, u) * (1.0 - smoothstep(0.92, 1.0, u))
+			lift = tool_low
+			spin = sin(u * TAU) * 0.9
+		elif tool_sweeps:
 			# the head goes out over the snails and comes back to the feet in two short pulls
 			var u := clampf(action_t / 0.9, 0.0, 1.0)
 			var out := smoothstep(0.0, 0.28, u) * (1.0 - smoothstep(0.32, 1.0, u))
 			var scrape := sin(clampf((u - 0.3) / 0.7, 0.0, 1.0) * TAU)
 			want += Vector3(-0.05, 0.11, -0.2) * out + Vector3(0.0, 0.05, 0.05) * smoothstep(0.35, 1.0, u) * (1.0 - smoothstep(0.92, 1.0, u))
 			turn += 0.1 * scrape
-			lift = 0.02
+			lift = 0.02 + tool_low
 		else:
 			var u := sin(clampf(action_t / 0.55, 0.0, 1.0) * PI)
 			want += Vector3(-0.06, 0.06, -0.16) * u
@@ -752,7 +779,16 @@ func _tool(sk: Skeleton3D, gx: Transform3D, rb: Basis, dt: float) -> void:
 		if action == "pick" and action_t < 0.6:
 			k = maxf(k, 0.9 * smoothstep(0.2, 0.3, action_t))
 		Gear.squeeze(tool, k)
+	elif tool.has_meta("jaws"):
+		Gear.squeeze(tool, 0.9 * smoothstep(0.2, 0.3, action_t) if action == "pick" and action_t < 0.6 else 0.0)
+	if roll != 0.0:
+		up = up.rotated(ax, roll)
 	tool.global_transform = Transform3D(Basis(ax.cross(up).normalized(), up, -ax).scaled(Vector3.ONE * sc), bar[0])
+	if tool.has_meta("net"):
+		var hoop := tool.global_transform * Vector3(0, 0, -0.80)
+		Gear.net_hang(tool, tool.global_basis.orthonormalized().inverse() * _bag.step(hoop, 0.30, dt, ground))
+	elif tool.has_meta("cage"):
+		Gear.cage_turn(tool, spin, 0)
 	if snail:
 		_set_snail(rb, tool.global_transform * (tool.get_meta("tip", Vector3(0, 0, -0.4)) as Vector3) + Vector3(0, -0.012, 0))
 

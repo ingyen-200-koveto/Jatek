@@ -38,6 +38,24 @@ def back(y):
     return m + d * (1 - 0.018 / np.linalg.norm(d, axis=1, keepdims=True))
 
 
+def bag(y):
+    """The orchard bag on the chest: taska_ring in tools/blender/gear2.py, and its lining."""
+    q = min(1.0, max(0.0, y / 0.375))
+    up = lambda e: (lambda k: k * k * (3 - 2 * k))(min(1.0, max(0.0, 1 - q / e)))
+    a = 0.150 + 0.012 * math.sin(q * math.pi) - 0.030 * up(0.18)
+    b = 0.082 + 0.040 * math.sin(q ** 0.75 * math.pi) - 0.028 * up(0.15)
+    c, s = np.cos(T), np.sin(T)
+    x = np.sign(c) * np.abs(c) ** 0.70 * a
+    z = np.where(s > 0, np.abs(s) ** 0.82 * b, -np.abs(s) ** 0.62 * 0.074 * (1 - 0.25 * up(0.15)))
+    P = np.stack([x, z], 1)
+    return P + (np.array([0, 0.012]) - P) * 0.045
+
+
+def can(y):
+    """The milk can (kanna in the same file): only as much of it as can be seen through its neck."""
+    return np.stack([np.cos(T) * 0.100, 0.075 + np.sin(T) * 0.100], 1)
+
+
 _sack = None
 
 
@@ -164,6 +182,8 @@ HEAPS = {
     "oval": (basket, 0.080, 31, 0.073, 5),
     "back": (back, 0.430, 17, 0.073, 6),
     "sack": (sack, 0.205, 17, 0.071, 7),
+    "bag": (bag, 0.215, 15, 0.073, 8),
+    "can": (can, 0.330, 8, 0.072, 9),
 }
 
 

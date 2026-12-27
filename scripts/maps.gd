@@ -7,7 +7,7 @@ static var apart := false            # test runs: the places as the separate wor
 
 const LIST := ["szel", "to", "erdo", "mocsar", "pince"]
 ## What it costs to open a place up for the team (-1: it has to be found).
-const COST := {"szel": 0, "to": 0, "erdo": 6000, "mocsar": 14000, "pince": -1}
+const COST := {"szel": 0, "to": 0, "erdo": 8000, "mocsar": 18000, "pince": -1}
 const ICON := {"szel": "moon", "to": "water", "erdo": "tree", "mocsar": "reed", "pince": "lamp", "bazis": "people"}
 
 ## The world a place is in.
