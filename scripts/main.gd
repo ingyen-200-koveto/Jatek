@@ -1225,7 +1225,7 @@ func _process(dt: float) -> void:
 	if crowd:
 		loud = 0.0 if film else minf(1.0, maxf(0.0, player.global_position.distance_to(crowd.at.origin) - 12.0) / 30.0)
 	_score_k = move_toward(_score_k, loud, dt * 0.7)
-	Game.score_fade(_score_k)
+	Game.score_fade(_score_k * (1.0 - 0.55 * voice.over))
 	field.time = t
 	_mushrooms(dt)
 	_from_home(dt, k)
@@ -3354,14 +3354,15 @@ func _setup_ambience() -> void:
 func _ambience(dt: float) -> void:
 	var nf := world.night_factor()
 	var r := rain if mode == Mode.PLAY else 0.18
+	var hush := 7.0 * voice.over              # somebody near is speaking: it all steps back a little
 	var targets := {
-		"rain_loop": linear_to_db(clampf((0.15 + r * 0.85) * float(world.amb.rain), 0.001, 1.0)) - 6.0,
-		"frogs_loop": linear_to_db(clampf((nf * 0.7 + 0.05) * float(world.amb.frogs), 0.001, 1.0)) - 10.0,
-		"crickets_loop": linear_to_db(clampf(((1.0 - nf) * 0.6 + 0.1) * float(world.amb.crickets), 0.001, 1.0)) - 14.0,
+		"rain_loop": linear_to_db(clampf((0.15 + r * 0.85) * float(world.amb.rain), 0.001, 1.0)) - 6.0 - hush,
+		"frogs_loop": linear_to_db(clampf((nf * 0.7 + 0.05) * float(world.amb.frogs), 0.001, 1.0)) - 10.0 - hush,
+		"crickets_loop": linear_to_db(clampf(((1.0 - nf) * 0.6 + 0.1) * float(world.amb.crickets), 0.001, 1.0)) - 14.0 - hush,
 	}
 	for n in _amb:
 		var p: AudioStreamPlayer = _amb[n]
-		p.volume_db = move_toward(p.volume_db, targets[n], dt * 12.0)
+		p.volume_db = move_toward(p.volume_db, targets[n], dt * 20.0)
 	_owl_t -= dt
 	if _owl_t <= 0.0:
 		_owl_t = randf_range(25.0, 60.0)
@@ -3960,7 +3961,13 @@ func _test_hooks() -> void:
 			var jaws: Array = []
 			for r in lineup:
 				jaws.append(snappedf((r as CharRig).talk, 0.01))
-			print("[voice] talking=%s rx=%d rms=%.3f heard=%s talk=%s" % [voice.talking, voice.rx_packets, voice.rx_rms, str(voice.heard.keys()), str(jaws)])
+			var vb := AudioServer.get_bus_index("Voice")
+			var far: Array = []
+			for id in remotes:
+				jaws.append(snappedf((remotes[id] as RemotePlayer).rig.talk, 0.01))
+				far.append(snappedf((remotes[id] as Node3D).position.distance_to(player.position), 0.1))
+			print("[voice] talking=%s rx=%d rms=%.3f heard=%s talk=%s far=%s over=%.2f out=%.1f dB" % [voice.talking, voice.rx_packets, voice.rx_rms, str(voice.heard.keys()), str(jaws), str(far), voice.over,
+				AudioServer.get_bus_peak_volume_left_db(vb, 0) if vb >= 0 else -99.0])
 	if _args.has("dbg_hog") and mode == Mode.PLAY and _frames % 60 == 0 and hog:
 		print("[hog] t=%.1f state=%d pos=(%.2f, %.2f) curl=%.2f snails=%d" % [t, hog.state, hog.position.x, hog.position.z, hog.curl, field.snails.size()])
 	if _args.has("hog_near") and mode == Mode.PLAY and hog and _frames == int(_args.hog_near):

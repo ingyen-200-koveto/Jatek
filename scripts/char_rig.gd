@@ -42,8 +42,9 @@ const HAIR_COLORS := [
 const LID := {"almos": 0.12, "nyugodt": -0.42, "eber": -0.85}
 const LID_SHUT := 1.0        # a shut eye: the lash line rests on the bottom of the eyeball
 const LID_CAP := 0.3         # the eyelid mesh reaches this far below its equator (see characters.py)
-# how far the jaw bone turns (radians) at full voice; the hinge sits well behind the mouth
-const JAW_MAX := {"mosoly": 0.12, "vigyor": 0.1, "o": 0.1}
+# how far down (metres) the lower lip goes with the mouth wide open; it slides on the face, which leans out a little there
+const JAW_MAX := {"mosoly": 0.040, "vigyor": 0.034, "o": 0.030, "szigoru": 0.030}
+const JAW_OUT := 0.06
 
 var look := {}
 var skeleton: Skeleton3D
@@ -101,8 +102,10 @@ var _blink_age := 9.0
 var talk := 0.0                 # voice level of this player right now, 0..1 (set by main)
 var mouth_force := -1.0         # test renders: hold the jaw this far open
 var _jaw_bone := -1
-var _jaw_rest := Quaternion.IDENTITY
+var _jaw_rest := Vector3.ZERO
 var _jaw := 0.0
+var nod := 0.0                 # how far the head is tipped back by speaking (see ArmRig): the mouth opens above the collar
+var _said := 0.0
 var _syl := 0.0
 var _syl_t := 0.0
 var _eye_bones: Array[int] = []
@@ -387,7 +390,7 @@ func build() -> void:
 		_lid_rest = skeleton.get_bone_rest(_lid_bone).basis.get_rotation_quaternion()
 	_jaw_bone = skeleton.find_bone("jaw")
 	if _jaw_bone >= 0:
-		_jaw_rest = skeleton.get_bone_rest(_jaw_bone).basis.get_rotation_quaternion()
+		_jaw_rest = skeleton.get_bone_rest(_jaw_bone).origin
 	for bn in ["eye.L", "eye.R"]:
 		var bi := skeleton.find_bone(bn)
 		if bi >= 0:
@@ -1050,8 +1053,8 @@ func _look_around(dt: float) -> void:
 		var q := Quaternion(Vector3.UP, _gaze.x) * Quaternion(Vector3.RIGHT, _gaze.y)
 		skeleton.set_bone_pose_rotation(_eye_bones[i], _eye_rest[i] * q)
 
-## The jaw follows the voice: a new "syllable" every tenth of a second or so, opening wider
-## the louder the player speaks, and closing between words.
+## The mouth follows the voice: as wide as what is just being heard of it, and a new "syllable" every tenth
+## of a second or so, so that it never stands open.
 func _talk(dt: float) -> void:
 	if _jaw_bone < 0:
 		return
@@ -1059,14 +1062,34 @@ func _talk(dt: float) -> void:
 	if mouth_force >= 0.0:
 		want = mouth_force
 	elif fall.down():
-		want = fall.gape()
+		want = fall.gape() * 0.6
 	elif talk > 0.02:
 		_syl_t -= dt
 		if _syl_t <= 0.0:
-			_syl_t = randf_range(0.07, 0.17)
-			_syl = 0.12 if randf() < 0.2 else randf_range(0.35, 1.0)
-		want = _syl * clampf(0.4 + talk * 1.3, 0.0, 1.0)
-	var rate := 22.0 if want > _jaw else 14.0
+			_syl_t = randf_range(0.08, 0.18)
+			_syl = randf_range(0.10, 0.35) if _syl > 0.6 else randf_range(0.7, 1.0)
+		want = _syl * clampf(0.35 + talk * 0.9, 0.0, 1.0)
+	var rate := 34.0 if want > _jaw else 24.0
 	_jaw = lerpf(_jaw, want, minf(1.0, dt * rate)) if mouth_force < 0.0 else want
-	var a: float = JAW_MAX.get(look.get("mouth", "mosoly"), 0.1) * _jaw
-	skeleton.set_bone_pose_rotation(_jaw_bone, _jaw_rest * Quaternion(Vector3.RIGHT, a))
+	# the head goes up with the voice: a little for as long as they speak, a little with every syllable
+	_said = move_toward(_said, 1.0 if want > 0.0 and not fall.down() else 0.0, dt * (7.0 if want > 0.0 else 3.0))
+	nod = _said * (0.05 + 0.12 * _jaw)
+	var down: float = JAW_MAX.get(look.get("mouth", "mosoly"), 0.03) * _jaw
+	skeleton.set_bone_pose_position(_jaw_bone, _jaw_rest + Vector3(0, -down, down * JAW_OUT))
+
+## The whole mouth gets bigger as it opens to speak, and goes up under the nose, where the collar does not hide
+## it. `head`: where the head has just been put (called by ArmRig).
+func mouth_wide(head: Transform3D) -> void:
+	var m: MeshInstance3D = meshes.get("mouth_" + String(look.get("mouth", "mosoly")))
+	if m == null:
+		return
+	var k := _said * _jaw
+	var beard: MeshInstance3D = meshes.get("fh_" + String(look.get("fh", "nincs")))
+	if beard and look.fh != "bajusz":
+		beard.position = head.basis.orthonormalized().y * -0.018 * k        # it goes down with the chin
+	if k < 0.01:
+		m.transform = Transform3D.IDENTITY
+		return
+	var at := head * (skeleton.get_bone_global_rest(skeleton.get_bone_parent(_jaw_bone)).affine_inverse() * m.mesh.get_aabb().get_center())
+	var big := Basis.from_scale(Vector3(1.0 + 0.30 * k, 1.0 + 0.45 * k, 1.0 + 0.30 * k))
+	m.transform = Transform3D(big, at - big * at + head.basis.orthonormalized() * Vector3(0, 0.010 * k, 0.001 * k))

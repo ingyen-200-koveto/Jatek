@@ -75,6 +75,7 @@ var gold := false                      # it is the golden one: on the bare palm,
 
 var _b := [[-1, -1, -1], [-1, -1, -1]]
 var _spine := -1
+var _head := -1
 var _hips := -1
 var _l1 := 0.2
 var _l2 := 0.15
@@ -98,6 +99,7 @@ func setup(r: Node3D) -> void:
 		rig.add_child(h)
 		hands[i] = h
 	_spine = sk.find_bone("spine")
+	_head = sk.find_bone("head")
 	_hips = sk.find_bone("hips")
 	for i in 2:
 		_legs[i][0] = sk.find_bone(["thigh.L", "thigh.R"][i])
@@ -163,6 +165,11 @@ func _process_modification_with_delta(dt: float) -> void:
 	if absf(bow) > 0.001 and _spine >= 0:
 		var sp := sk.get_bone_global_pose(_spine)
 		sk.set_bone_global_pose(_spine, Transform3D(Basis((gx.basis.inverse() * rb.x).normalized(), -bow) * sp.basis, sp.origin))
+	if rig.nod > 0.001 and _fk <= 0.0:
+		var hd := sk.get_bone_global_pose(_head)
+		hd.basis = Basis((gx.basis.inverse() * rb.x).normalized(), rig.nod) * hd.basis
+		sk.set_bone_global_pose(_head, hd)
+		rig.mouth_wide(hd)
 	for i in 2:
 		if step[i] != null and _fk <= 0.0:
 			_leg(sk, gx, rb, i)

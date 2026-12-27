@@ -2341,7 +2341,7 @@ func _settings_controls(g: GridContainer) -> void:
 	_set_note(g, "keys_hint")
 
 func _settings_audio(g: GridContainer) -> void:
-	for s in [["volume", "volume", 0.0, 1.0], ["music", "music", 0.0, 1.0], ["voice_vol", "voice_vol", 0.0, 1.5]]:
+	for s in [["volume", "volume", 0.0, 1.0], ["music", "music", 0.0, 1.0], ["voice_vol", "voice_vol", 0.0, 2.5]]:
 		var key: String = s[1]
 		_set_row(g, s[0], _set_slider(s[2], s[3], 0.01, float(Game.settings[key]), _pct, func(x):
 			Game.settings[key] = x

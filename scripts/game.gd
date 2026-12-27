@@ -2771,7 +2771,9 @@ func apply_audio() -> void:
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Master"), linear_to_db(maxf(0.0001, float(settings.volume))))
 	var vb := AudioServer.get_bus_index("Voice")
 	if vb >= 0:
-		AudioServer.set_bus_volume_db(vb, linear_to_db(maxf(0.001, float(settings.voice_vol))))
+		var v := float(settings.voice_vol)
+		AudioServer.set_bus_volume_db(vb, linear_to_db(clampf(v, 0.001, 1.0)))
+		(AudioServer.get_bus_effect(vb, 0) as AudioEffectAmplify).volume_db = linear_to_db(maxf(1.0, v))
 	if _music_bus >= 0:
 		AudioServer.set_bus_volume_db(_music_bus, _music_db())
 
@@ -2873,7 +2875,7 @@ func play_music(id: String, fade := 1.6) -> void:
 	p.play()
 	create_tween().tween_property(p, "volume_db", 0.0, fade * 0.7)
 
-## 1 = full score, lower = quieter (near the radio).
+## 1 = full score, lower = quieter (near the radio, or while somebody speaks).
 func score_fade(k: float) -> void:
 	if _score_bus >= 0:
 		AudioServer.set_bus_volume_db(_score_bus, linear_to_db(maxf(0.0001, k)))
