@@ -1843,8 +1843,8 @@ func _next_story_card() -> void:
 	tw.tween_property(over, "modulate:a", 1.0, 0.25)
 	tw.tween_property(card, "scale", Vector2.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_property(card, "rotation", 0.012, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	Game.play("slide", -6.0, 1.3)
-	Game.play("chime", -6.0)
+	Game.play("slide", -10.0, 1.3)
+	Game.play("chime", -13.0)
 	b.grab_focus.call_deferred()
 
 ## What each of us is good at: everybody learns for themselves, by picking.
@@ -1862,7 +1862,7 @@ func _tab_skill() -> void:
 		var row := _info_row(Game.SKILL_ICON[id], Game.t("sk_" + id), Game.t("sk_" + id + "_d"), "" if full else Game.t("sk_learn"), free > 0 and not full,
 			func():
 				if Game.learn(id):
-					Game.play("levelup", -5.0, 1.0 + 0.08 * Game.skill_lv(id))
+					Game.play("levelup", -14.0, 1.0 + 0.08 * Game.skill_lv(id))
 					Net.update_look()
 					refresh_lobby(), Game.t("sk_full"))
 		# (the levels: filled and empty dots under the name)
@@ -3131,8 +3131,8 @@ func tut_shown() -> bool:
 func set_fest(fest: FestNight, player: Player) -> void:
 	hud.set_fest(fest, player)
 
-func got(sp: int, mm: float, pay: int) -> void:
-	hud.got(sp, mm, pay)
+func got(sp: int, mm: float, pay: int, who := "") -> void:
+	hud.got(sp, mm, pay, who)
 
 ## A word at the bottom of the menus and at home (out picking, the display's own line says it).
 func tell(text: String, secs := 5.0) -> void:

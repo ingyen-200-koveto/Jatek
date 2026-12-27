@@ -328,14 +328,14 @@ func _ready() -> void:
 	Game.gear_changed.connect(_on_gear_changed)
 	Game.award.connect(func(id):
 		ui.banner(String(Game.award_def(id).get("icon", "trophy")), Game.t("award_t") + "  " + Game.t("aw_" + id), Game.t("aw_" + id + "_d"))
-		Game.play("goal", -4.0, 1.1))
+		Game.play("goal", -15.0, 1.1))
 	Game.chapter_done.connect(func(i): ui.story_card(i))
 	Game.skill_point.connect(func():
 		tell("%s %s" % [Game.t("sk_point"), Game.t("sk_point_d")], 7.0)
-		Game.play("levelup", -6.0, 1.15))
+		Game.play("levelup", -15.0, 1.15))
 	Game.level_up.connect(func(l):
 		ui.banner("star", Game.t("level_up"), Game.t("level_up_sub") % [l, Game.rank_name(l), int(round((Game.bonus_mult() - 1.0) * 100.0))])
-		Game.play("levelup", -2.0))
+		Game.play("levelup", -14.0))
 	Admin.start(self)
 	ui.admin_given.connect(func(): Admin.start(self))
 	_setup_ambience()
@@ -978,7 +978,7 @@ func _on_vehicle_show(phase: String) -> void:
 		"done":
 			ui.cards_held = false
 			ui.banner("star", Game.t("bus_built_t"), Game.t("bus_built"))
-			Game.play("goal", -4.0, 1.0)
+			Game.play("goal", -14.0, 1.0)
 
 func _start_roam() -> void:
 	if mode != Mode.LOBBY or _roam:
@@ -1304,7 +1304,7 @@ func _process(dt: float) -> void:
 	if gp[1] and not _goal_shown:
 		_goal_shown = true
 		ui.banner("trophy", Game.t("goal_banner"), Game.goal_text(night.goal))
-		Game.play("goal", -2.0)
+		Game.play("goal", -15.0)
 	ui.cam = player.camera
 	player.hands_off = ui.page_busy()
 	if world.outdoors:
@@ -2515,7 +2515,7 @@ func _on_player(kind: String, data: Variant) -> void:
 			Net.to_host("rake", data)
 		"in":
 			for e in data:
-				ui.got(int(e[1]), float(e[0]), 0 if Snail.is_rare(int(e[1])) else int(_sale([e], int(night.info.price)).pay))
+				ui.got(int(e[1]), float(e[0]), Snail.rare_value(int(e[1]), float(e[0])) if Snail.is_rare(int(e[1])) else int(_sale([e], int(night.info.price)).pay))
 			for i in mini((data as Array).size(), 4):
 				get_tree().create_timer(0.07 * i).timeout.connect(func(): Game.play("plop", -4.0 - 0.5 * i, randf_range(0.92, 1.12)))
 		"drop":
@@ -2592,9 +2592,10 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 					Game.bump("rare")
 					if int(data[1]) == Snail.Species.LEFTY:
 						Game.bump("king")
-				var who := Net.player_name(int(data[0]))
-				ui.banner("star", Game.t("rare_t") % Snail.species_name(int(data[1])), Game.t("rare_sub") % [who, Game.fmt_money(Snail.rare_value(int(data[1]), float(data[2])))])
-				Game.play("chime", -2.0, 1.2)
+				else:
+					# (one's own is in the list already, see _on_player)
+					ui.got(int(data[1]), float(data[2]), Snail.rare_value(int(data[1]), float(data[2])), Net.player_name(int(data[0])))
+				Game.play("chime", -9.0, 1.2)
 		"snail_add":
 			for d in data:
 				if typeof(d) == TYPE_DICTIONARY:
@@ -2973,12 +2974,12 @@ func _did(id: String, had: String) -> void:
 				ui.banner("check", Game.t("ban_free_t"), Game.t("ban_free") % Village.thing(had))
 			elif Village.debt_settled():
 				ui.banner("star", Game.t("ban_done_t"), Game.t("ban_done"))
-				Game.play("goal", -3.0)
+				Game.play("goal", -14.0)
 			else:
 				ui.banner("check", Game.t("ban_paid_t"), Game.t("ban_paid") % int(Game.debt.paid))
 		"village":
 			ui.banner(String(Village.repair(parts[1]).icon), Game.t("ban_mended_t"), Game.t("v_" + parts[1]))
-			Game.play("goal", -3.0)
+			Game.play("goal", -14.0)
 
 ## Pickers don't walk through each other: we step aside from anyone closer than a shoulder width.
 ## (Each computer moves only its own picker, so two of them part evenly.)
@@ -3869,6 +3870,11 @@ func _test_hooks() -> void:
 		for e in String(_args.adm).split(";"):
 			if _frames == int(e.get_slice(":", 0)):
 				admin.test(e.get_slice(":", 1), e.get_slice(":", 2) if e.get_slice_count(":") > 2 else "")
+	if _args.has("notes") and mode == Mode.PLAY and _frames == int(_args.notes):
+		# test: --notes=FRAME: a few snails picked, a rare one, a friend's rare one, the night's job done
+		_on_player("in", [[31.0, Snail.Species.ROMAN], [30.0, Snail.Species.ROMAN], [22.0, Snail.Species.GROVE], [28.0, Snail.Species.ALBINO]])
+		ui.got(Snail.Species.LEFTY, 33.0, Snail.rare_value(Snail.Species.LEFTY, 33.0), "Pista")
+		ui.banner("trophy", Game.t("goal_banner"), Game.goal_text(night.goal))
 	if _args.has("hop") and mode == Mode.PLAY:
 		_test_hop()
 	if _args.has("see_hop") and mode == Mode.PLAY:

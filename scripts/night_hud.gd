@@ -488,29 +488,27 @@ func refresh_level() -> void:
 		_purse.refresh()
 
 ## A snail has gone into the bucket: a small line on the right, more of the same kind on the same line.
-func got(sp: int, mm: float, pay: int) -> void:
+func got(sp: int, mm: float, pay: int, who := "") -> void:
 	var g := Snail.weight_g(mm, sp)
-	var rare := Snail.is_rare(sp)
-	if not rare:
-		for r in _tick_rows:
-			if int(r.sp) == sp and float(r.t) < TICK_SECS - 0.4:
-				r.n += 1
-				r.g += g
-				r.pay += pay
-				r.t = 0.0
-				_tick_text(r)
-				(r.row as Control).scale = Vector2.ONE * 1.12
-				return
+	for r in _tick_rows:
+		if int(r.sp) == sp and String(r.who) == who and float(r.t) < TICK_SECS - 0.4:
+			r.n += 1
+			r.g += g
+			r.pay += pay
+			r.t = 0.0
+			_tick_text(r)
+			(r.row as Control).scale = Vector2.ONE * 1.12
+			return
 	var row := Flat.row(9)
 	row.alignment = BoxContainer.ALIGNMENT_END
 	row.size_flags_horizontal = Control.SIZE_SHRINK_END
-	row.add_child(HudIcon.make("star" if rare else "snail", 28 if rare else 22, ui.bold_font))
-	var a := Flat.edged(ui._label("", 21 if rare else 18, ui.bold_font, Color(0.62, 0.95, 1.0) if rare else UI.INK), 6)
+	row.add_child(HudIcon.make("snail", 22, ui.bold_font))
+	var a := Flat.edged(ui._label("", 18, ui.bold_font, UI.INK), 6)
 	row.add_child(a)
-	var b := Flat.edged(ui._label("", 19 if rare else 17, ui.bold_font, UI.GOLD), 6)
+	var b := Flat.edged(ui._label("", 17, ui.bold_font, UI.GOLD), 6)
 	row.add_child(b)
 	_ticks.add_child(row)
-	var d := {"row": row, "sp": sp, "n": 1, "g": g, "pay": pay, "t": 0.0, "words": a, "sum": b, "rare": rare}
+	var d := {"row": row, "sp": sp, "n": 1, "g": g, "pay": pay, "t": 0.0, "words": a, "sum": b, "who": who}
 	_tick_rows.append(d)
 	_tick_text(d)
 	row.modulate.a = 0.0
@@ -522,7 +520,9 @@ func _tick_text(r: Dictionary) -> void:
 	var w := Snail.species_name(int(r.sp)).get_slice(" (", 0)      # the Latin name is for the collection
 	if int(r.n) > 1:
 		w += "  ×%d" % int(r.n)
-	if not bool(r.rare):
+	if String(r.who) != "":
+		w = "%s: %s" % [r.who, w]
+	else:
 		w += "   %d g" % int(round(float(r.g)))
 	(r.words as Label).text = w
 	(r.sum as Label).text = "+" + Game.fmt_money(int(r.pay)) if int(r.pay) > 0 else ""
@@ -531,11 +531,10 @@ func _step_ticks(dt: float) -> void:
 	for r in _tick_rows.duplicate():
 		r.t += dt
 		var row: Control = r.row
-		var life := TICK_SECS * (1.7 if bool(r.rare) else 1.0)
 		row.pivot_offset = Vector2(row.size.x, row.size.y * 0.5)
 		row.scale = row.scale.lerp(Vector2.ONE, 1.0 - exp(-12.0 * dt))
-		row.modulate.a = move_toward(row.modulate.a, 1.0 if float(r.t) < life else 0.0, dt * (7.0 if float(r.t) < life else 2.5))
-		if float(r.t) > life and row.modulate.a <= 0.0:
+		row.modulate.a = move_toward(row.modulate.a, 1.0 if float(r.t) < TICK_SECS else 0.0, dt * (7.0 if float(r.t) < TICK_SECS else 2.5))
+		if float(r.t) > TICK_SECS and row.modulate.a <= 0.0:
 			row.queue_free()
 			_tick_rows.erase(r)
 

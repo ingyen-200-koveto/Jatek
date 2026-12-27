@@ -26,21 +26,21 @@ func build(u: UI) -> void:
 	_holder = CenterContainer.new()
 	_holder.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	_holder.offset_top = 122
-	_holder.offset_bottom = 230
+	_holder.offset_bottom = 180
 	_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_holder)
-	_banner = Flat.pane(18, 26, 14, Color(Flat.GLASS, 0.82))
+	_banner = Flat.pane(12, 16, 7, Color(Flat.GLASS, 0.78))
 	_holder.add_child(_banner)
-	var h := Flat.row(18)
+	var h := Flat.row(11)
 	_banner.add_child(h)
-	_icon = HudIcon.make("star", 54, ui.title_font)
+	_icon = HudIcon.make("star", 28, ui.title_font)
 	h.add_child(_icon)
 	var v := Flat.col(0)
 	v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	h.add_child(v)
-	_title = ui._label("", 34, ui.title_font, UI.GOLD)
+	_title = ui._label("", 20, ui.title_font, UI.GOLD)
 	v.add_child(_title)
-	_sub = ui._label("", 20, ui.bold_font)
+	_sub = ui._label("", 15, ui.bold_font)
 	v.add_child(_sub)
 	_banner.modulate.a = 0.0
 	_intro = Flat.col(4)
@@ -76,7 +76,7 @@ func place(screen: String) -> void:
 	_holder.offset_left = 0
 	_holder.offset_right = 0
 	_holder.offset_top = 122 if screen == "play" else 60
-	_holder.offset_bottom = _holder.offset_top + 108
+	_holder.offset_bottom = _holder.offset_top + 58
 	_intro.visible = screen == "play"
 	_line.offset_left = 0
 	_line.offset_right = 0

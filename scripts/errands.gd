@@ -237,7 +237,9 @@ func picked(sp: int) -> void:
 
 func _save() -> void:
 	Game.save_game()
-	Net.to_all("progress", Game.progress_state())
+	var d := Game.progress_state()
+	d["hush"] = true                   # (what there is to hear of it, on_msg plays)
+	Net.to_all("progress", d)
 
 func _tell(house: String, what: String, who: int, at := "", n := -1) -> void:
 	Net.to_all("errand", [house, what, who, has, at if at != "" else house, n if n >= 0 else int(state(house).n)])
@@ -301,8 +303,7 @@ func on_msg(kind: String, _from: int, data: Variant) -> bool:
 			if q.has("paprika"):
 				got += " · +%d %s" % [int(q.paprika), Game.t("er_paprika")]
 			m.tell("%s  %s" % [Game.t("er_done"), got])
-			Game.play("coin", -4.0)
-			Game.play("chime", -4.0, 1.1)
+			Game.play("coin", -12.0)
 	_refresh()
 	return true
 
