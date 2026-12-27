@@ -11,6 +11,8 @@ uniform vec3 hall_c = vec3(-1.0, 0.0, -28.6);
 uniform vec2 hall_r = vec2(8.4, 5.4);
 uniform float roof = 3.1;
 uniform vec2 drops_at = vec2(3.2, -30.2);
+uniform vec4 lantern = vec4(0.0);                  // one that hangs over it, and how bright it is
+uniform vec3 lantern_col = vec3(1.0, 0.62, 0.30);
 
 varying vec3 wpos;
 
@@ -72,6 +74,17 @@ void fragment() {
 	float lump = side ? vnoise2(vec2((h.x + h.z) * 0.7, h.y * 2.6)) : vnoise2(h.xz * 0.9);
 	vec3 rock = grain * vec3(0.62, 0.52, 0.40) * smoothstep(0.15, 0.85, lump);
 	vec3 seen = rock * (beam * 1.5 / (1.0 + far * far * 0.045) + 0.002);
+	if (lantern.w > 0.0) {
+		vec3 tl = lantern.xyz - h;
+		float dl = length(tl) + 1e-4;
+		seen += rock * lantern_col * lantern.w * pow(max(1.0 - pow(dl / 7.0, 4.0), 0.0), 2.0) / pow(max(dl, 0.4), 1.6);
+		// and the lamp itself, standing on its head
+		vec3 on = lantern.xyz - wpos;
+		float hit = length(cross(on, r));
+		if (dot(on, r) > 0.0) {
+			seen += lantern_col * lantern.w * (smoothstep(0.10, 0.05, hit) * 14.0 + 0.10 / (1.0 + hit * hit * 60.0));
+		}
+	}
 	ALBEDO = vec3(0.012, 0.016, 0.013);
 	EMISSION = seen * fres;
 	ROUGHNESS = 0.04;

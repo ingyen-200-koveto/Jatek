@@ -23,8 +23,12 @@ const OUT_K := 0.6                            # and so many of the usual snails 
 const SPRING := Vector2(7.2, -8.75)     # the trough under it; the water comes out of the back wall
 const LAST := Vector2(-6.1, -31.2)      # the far end of the cave, where the last of the torn pages is
 const CHIMNEY := Vector3(-5.05, 4.95, -32.42)
+const CHIMNEY2 := Vector3(24.46, 4.60, -33.95)   # and the one over the lake
+## Where the water has turned to stone on its way down a wall: from (x, z), so many metres along x.
+const FROZEN := [[Vector2(-2.15, -34.45), 2.9], [Vector2(21.0, -39.0), 3.2]]
 ## Render layers of the masonry: a lantern lights its own rooms, not what is behind their walls.
 const ZONES := {"a": 1 << 11, "b": 1 << 12, "c": 1 << 13, "d": 1 << 14, "e": 1 << 15, "f": 1 << 16}
+const GLOW := 1 << 17                  # the lanterns themselves
 const ZONE_OF := {
 	CellarPlan.LANDING: "a", CellarPlan.GALLERY: "a", CellarPlan.ROOTS: "b", CellarPlan.SPRING: "c", CellarPlan.CASKS: "d", CellarPlan.CASKS2: "d",
 	CellarPlan.STILL: "c", CellarPlan.CISTERN: "f", CellarPlan.DRAIN: "f",
@@ -126,6 +130,12 @@ func _mix(x: float, z: float) -> Array:
 		puddle = maxf(puddle, smoothstep(0.15, 0.5, _noise.get_noise_2d(x * 1.7, z * 1.7)) * 0.7 * smoothstep(-20.0, -23.0, z))
 	return [mud, 0.0, leaves, road, puddle]
 
+## Round the basin one walks on stone and brick, whatever the earth does under it, and in it on its steps.
+func ground_y(x: float, z: float) -> float:
+	if CellarPlan.BASIN.grow(0.6).has_point(Vector2(x, z)):
+		return CellarPlan.basin_y(x, z)
+	return super(x, z)
+
 func _carpet_k(_x: float, _z: float) -> float:
 	return 0.0
 
@@ -135,12 +145,20 @@ func _tall_grass(_x: float, _z: float) -> float:
 func _flowers_ok(_x: float, _z: float) -> bool:
 	return false
 
+## What a boot comes down on: trodden earth in the rooms, stone on the steps and round the water, clay in the caves.
+func surface(x: float, z: float) -> String:
+	var p := Vector2(x, z)
+	if STAIRS.has_point(p) or (CellarPlan.ROOMS[CellarPlan.CISTERN][0] as Rect2).has_point(p):
+		return "road"
+	var s := super(x, z)
+	if s == "grass" or s == "mud" and not plan.is_rock(p) and float(surface_mix(x, z)[4]) < 0.5 and deep_mud(x, z) < 0.1:
+		return "dirt"
+	return s
+
 ## On the steps feet stand on the treads, in a doorway on its sill.
 func floor_y(x: float, z: float) -> float:
 	var g := ground_y(x, z)
 	var p := Vector2(x, z)
-	if CellarPlan.BASIN.has_point(p):
-		return CellarPlan.basin_y(x, z)
 	for q: Array in CellarPlan.DOORS:
 		if q[2] < 2:
 			var d := p - (q[0] as Rect2).get_center()
@@ -322,7 +340,7 @@ static func zone(room: int) -> int:
 
 ## What a lamp in this room lights: everything but the masonry of other rooms.
 static func lit(room: int) -> int:
-	var all := 0
+	var all := GLOW
 	for z: int in ZONES.values():
 		all |= z
 	return 0xFFFFF & ~all | zone(room)
@@ -582,8 +600,8 @@ func _tunnels() -> void:
 		rocks.append(Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3.ONE * k), Vector3(p.x, ground_y(p.x, p.z) + k * 0.25, p.z)))
 	_scatter(_bare(MeshLib.rock_mesh(1)), _rock, rocks, [], 12.0, 30.0, true)
 
-## The caves: rock and dripstone, a black pool in the one and a lake in the other, and a chimney with roots in
-## it that lets a little of the moon down onto grandad's crate.
+## The caves: rock and dripstone, a black pool in the one and a lake in the other, and in each a chimney with
+## roots in it that lets a little of the moon down: onto grandad's crate, and onto the lake.
 func _caves() -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = 8
@@ -599,38 +617,15 @@ func _caves() -> void:
 		solid_circle(at, e[2])
 		MeshLib.static_cyl(self, float(e[2]) * 0.85, float(e[3]) + 0.4, Vector3(at.x, g + float(e[3]) * 0.5 - 0.2, at.y))
 		_habitat.append([at, float(e[2]) + 0.6, 1.3])
-	# the way up to the open, where the roots come down
-	var night := MeshLib.cyl(0.5, 0.5, 0.02, MeshLib.std(Color(0, 0, 0), 1.0, 0.0, Color(0.12, 0.17, 0.32), 0.7), CHIMNEY + Vector3(0, 0.03, 0))
-	night.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(night)
-	var moonlight := SpotLight3D.new()
-	moonlight.light_color = Color(0.55, 0.66, 1.0)
-	moonlight.light_energy = 2.4
-	moonlight.spot_range = 8.0
-	moonlight.spot_angle = 13.0
-	moonlight.spot_attenuation = 0.6
-	moonlight.shadow_enabled = true
-	moonlight.light_volumetric_fog_energy = 3.0
-	moonlight.transform = Transform3D(Basis.looking_at(Vector3(LAST.x + 0.1, 0.0, LAST.y) - CHIMNEY, Vector3.UP), CHIMNEY - Vector3(0, 0.1, 0))
-	add_child(moonlight)
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in 9:
-		var a := TAU * i / 9.0 + r.randf_range(-0.3, 0.3)
-		var pts: Array = []
-		var out := r.randf_range(0.20, 0.30)
-		var length := r.randf_range(1.3, 2.9)
-		for k in 9:
-			var u := float(k) / 8.0
-			var c := CHIMNEY.lerp(Vector3(-5.50, CHIMNEY.y - length, -31.80), u) + Vector3(cos(a + u * 0.9), 0, sin(a + u * 0.9)) * out * (1.0 - 0.35 * u)
-			pts.append(c + Vector3(r.randfn(0, 0.025), 0, r.randfn(0, 0.025)))
-		var brown := Color(0.115, 0.075, 0.048).lightened(r.randf() * 0.08)
-		MeshLib.tube_into(st, pts, r.randf_range(0.010, 0.022), 0.002, brown, 6)
-		for b in 5:
-			var bp: Vector3 = pts[2 + b]
-			var d := Vector3(r.randf_range(-0.10, 0.10), -r.randf_range(0.12, 0.34), r.randf_range(-0.10, 0.10))
-			MeshLib.tube_into(st, [bp, bp + d * 0.5 + Vector3(r.randfn(0, 0.02), 0, r.randfn(0, 0.02)), bp + d], 0.0045, 0.001, brown.lightened(0.05), 4)
-	add_child(MeshLib.mi(MeshLib.agree_winding(st.commit()), MeshLib.vc(0.9), Vector3.ZERO, Vector3.ZERO, true))
+	for q: Array in FROZEN:
+		for i in 7:
+			var u := float(i) / 6.0
+			var at: Vector2 = (q[0] as Vector2) + Vector2(float(q[1]) * u, 0.60 * sin(PI * u))
+			solid_circle(at, 0.45)
+			MeshLib.static_cyl(self, 0.42, 2.4, Vector3(at.x, ground_y(at.x, at.y) + 1.0, at.y))
+			_block(at, 0.6)
+	_chimney(CHIMNEY, Vector3(LAST.x + 0.1, 0.0, LAST.y), Vector3(-5.50, 0.0, -31.80), 2.4, r)
+	_chimney(CHIMNEY2, Vector3(24.0, CellarPlan.LAKE_Y, -33.3), Vector3(24.12, 0.0, -33.52), 3.2, r)
 	# loose stones fallen from the roof over the floor
 	var pebbles: Array = []
 	for i in 1400:
@@ -644,17 +639,53 @@ func _caves() -> void:
 			break
 	_scatter(_bare(MeshLib.rock_mesh(2)), _rock, pebbles, [], 12.0, 25.0, false)
 	_sheet(CellarPlan.POOL, Vector2(3.0, 3.0), CellarPlan.POOL_Y, CellarPlan.CAVE_C, CellarPlan.CAVE_R * 0.92, 3.1)
-	_sheet(CellarPlan.LAKE, CellarPlan.LAKE_R * 1.2, CellarPlan.LAKE_Y, CellarPlan.CAVE2_C, CellarPlan.CAVE2_R * 0.92, 2.6)
+	_sheet(CellarPlan.LAKE, CellarPlan.LAKE_R * 1.2, CellarPlan.LAKE_Y, CellarPlan.CAVE2_C, CellarPlan.CAVE2_R * 0.92, 2.6, Vector4(20.455, 0.0, -32.693, 1.0))
+
+## The way up to the open (from: just under its top), where the moon shines down to `to` and the roots come down
+## towards `low`.
+func _chimney(from: Vector3, to: Vector3, low: Vector3, bright: float, r: RandomNumberGenerator) -> void:
+	var night := MeshLib.cyl(0.5, 0.5, 0.02, MeshLib.std(Color(0, 0, 0), 1.0, 0.0, Color(0.12, 0.17, 0.32), 0.7), from + Vector3(0, 0.03, 0))
+	night.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(night)
+	var moonlight := SpotLight3D.new()
+	moonlight.light_color = Color(0.55, 0.66, 1.0)
+	moonlight.light_energy = bright
+	moonlight.spot_range = 8.0
+	moonlight.spot_angle = 13.0
+	moonlight.spot_attenuation = 0.6
+	moonlight.shadow_enabled = true
+	moonlight.light_volumetric_fog_energy = 3.0
+	moonlight.transform = Transform3D(Basis.looking_at(to - from, Vector3.UP), from - Vector3(0, 0.1, 0))
+	add_child(moonlight)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 9:
+		var a := TAU * i / 9.0 + r.randf_range(-0.3, 0.3)
+		var pts: Array = []
+		var out := r.randf_range(0.20, 0.30)
+		var length := r.randf_range(1.3, 2.9)
+		for k in 9:
+			var u := float(k) / 8.0
+			var c := from.lerp(Vector3(low.x, from.y - length, low.z), u) + Vector3(cos(a + u * 0.9), 0, sin(a + u * 0.9)) * out * (1.0 - 0.35 * u)
+			pts.append(c + Vector3(r.randfn(0, 0.025), 0, r.randfn(0, 0.025)))
+		var brown := Color(0.115, 0.075, 0.048).lightened(r.randf() * 0.08)
+		MeshLib.tube_into(st, pts, r.randf_range(0.010, 0.022), 0.002, brown, 6)
+		for b in 5:
+			var bp: Vector3 = pts[2 + b]
+			var d := Vector3(r.randf_range(-0.10, 0.10), -r.randf_range(0.12, 0.34), r.randf_range(-0.10, 0.10))
+			MeshLib.tube_into(st, [bp, bp + d * 0.5 + Vector3(r.randfn(0, 0.02), 0, r.randfn(0, 0.02)), bp + d], 0.0045, 0.001, brown.lightened(0.05), 4)
+	add_child(MeshLib.mi(MeshLib.agree_winding(st.commit()), MeshLib.vc(0.9), Vector3.ZERO, Vector3.ZERO, true))
 
 ## Still water under the rock: shallow and clear along its edge, black further out, the roof of its hall upside
 ## down in it.
-func _sheet(c: Vector2, r: Vector2, y: float, hall: Vector2, hall_r: Vector2, roof: float) -> void:
+func _sheet(c: Vector2, r: Vector2, y: float, hall: Vector2, hall_r: Vector2, roof: float, lamp := Vector4.ZERO) -> void:
 	var wm := MeshLib.own_shader_mat("res://shaders/barlang_to.gdshader")
 	wm.set_shader_parameter("ko_col", load("res://assets/textures/ko_col.png"))
 	wm.set_shader_parameter("hall_c", Vector3(hall.x, 0.0, hall.y) + home_at)
 	wm.set_shader_parameter("hall_r", hall_r)
 	wm.set_shader_parameter("roof", roof)
 	wm.set_shader_parameter("drops_at", c + Vector2(home_at.x, home_at.z))
+	wm.set_shader_parameter("lantern", lamp + Vector4(home_at.x, home_at.y, home_at.z, 0.0))
 	var sheet := SurfaceTool.new()
 	sheet.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for ring in 12:
@@ -742,6 +773,9 @@ func lantern(p: Vector3, up: float, room: int, reach: float, bright: float) -> v
 	storm.scale = Vector3.ONE * 2.2
 	storm.rotation.y = p.z
 	storm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	storm.layers = GLOW                    # (its own light, a hand from it, would burn it white: its glass shines of itself)
+	storm.set_surface_override_material(2, MeshLib.std(Color(0.55, 0.36, 0.18), 0.25, 0.0, Color(1.0, 0.66, 0.32), 2.8))
+	storm.set_surface_override_material(3, MeshLib.std(Color(1.0, 0.9, 0.6), 0.5, 0.0, Color(1.0, 0.86, 0.55), 5.0))
 	lamp.add_child(storm)
 	if up > 0.0:
 		lamp.add_child(MeshLib.cyl(0.004, 0.004, up, MeshLib.std(Color(0.10, 0.09, 0.08), 0.6, 0.6), Vector3(0, up * 0.5, 0), Vector3.ZERO, 5))
