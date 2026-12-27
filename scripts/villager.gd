@@ -1,6 +1,6 @@
 class_name Villager
 extends Node3D
-## Somebody who lives in Csigaháza: a character in clothes of their own who stands somewhere, walks over
+## Somebody who lives in Snail Hollow: a character in clothes of their own who stands somewhere, walks over
 ## to somewhere else, looks at whoever is near and talks to them (speech.gd).
 
 ## Who they are: voice (f a man's, n a woman's) and how high it is, gloves ("" bare hands), looks.

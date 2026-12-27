@@ -32,7 +32,7 @@ const WORSE := Color(1.0, 0.72, 0.42)
 const PAPER := Color(0.95, 0.92, 0.84)
 const PAPER_INK := Color(0.16, 0.13, 0.11)
 const PAPER_MUTED := Color(0.42, 0.37, 0.3)
-const INK_BLUE := Color(0.13, 0.2, 0.45)      # grandad's fountain pen
+const INK_BLUE := Color(0.13, 0.2, 0.45)      # grandpa's fountain pen
 const INK_RED := Color(0.72, 0.16, 0.1)
 
 const NOTE_COLORS := {
@@ -57,7 +57,7 @@ var body_font: FontVariation
 var bold_font: FontVariation
 var caps_font: FontVariation
 var mono_font: FontVariation
-var hand_font: FontVariation       # grandad's hand: the body font leaning over
+var hand_font: FontVariation       # grandpa's hand: the body font leaning over
 var _grain: ImageTexture           # paper grain, tiled over the notebook pages
 var _menu_story: Label
 var _story_queue: Array = []
@@ -568,7 +568,7 @@ func _grain_tex() -> ImageTexture:
 	_grain = ImageTexture.create_from_image(img)
 	return _grain
 
-## A sheet out of grandad's notebook: cream paper with grain, faint blue rules and a red margin,
+## A sheet out of grandpa's notebook: cream paper with grain, faint blue rules and a red margin,
 ## a strip of tape at the top. Returns [panel, vbox].
 func _paper(pad := 26, ruled := true) -> Array:
 	var p := PanelContainer.new()
@@ -964,7 +964,7 @@ func _do_join() -> void:
 		# not an address: it goes nowhere, and is not kept in the box either
 		_ip_edit.text = ""
 		if Admin.give(ip):
-			_join_status.text = "Admin menü: F10"
+			_join_status.text = "Admin menu: F10"
 			_join_status.add_theme_color_override("font_color", OK)
 			admin_given.emit()
 		else:
@@ -1245,7 +1245,7 @@ func refresh_lobby() -> void:
 		"skill":
 			_tab_skill()
 
-## Grandad's debt, over the tabs: when the bailiff comes, or what he wants now that he is here.
+## Grandpa's debt, over the tabs: when the bailiff comes, or what he wants now that he is here.
 func _fill_debt() -> void:
 	for ch in _lobby_debt.get_children():
 		ch.queue_free()
@@ -1287,7 +1287,7 @@ func _fill_debt() -> void:
 			var a := TAU * i / 26.0
 			p.draw_line(c + Vector2.from_angle(a) * 28, c + Vector2.from_angle(a) * 33, ink, 2.0, true)
 		p.draw_set_transform(c, -0.3, Vector2.ONE)
-		p.draw_string(caps_font, Vector2(-30, 6), "Végh", HORIZONTAL_ALIGNMENT_CENTER, 60, 14, ink)
+		p.draw_string(caps_font, Vector2(-34, 6), "Pruitt", HORIZONTAL_ALIGNMENT_CENTER, 60, 14, ink)
 		p.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE))
 	var row2 := HBoxContainer.new()
 	row2.add_theme_constant_override("separation", 14)
@@ -1415,7 +1415,7 @@ func _tab_team() -> void:
 			cb = func(): buy.emit("map:" + id)
 		_tab_box.add_child(_info_row(Maps.ICON.get(id, "moon"), Maps.title(id), Maps.desc(id), btn, en, cb, note, OK if open else MUTED))
 
-## Csigaháza: what can be mended, and what the shop has once it is open.
+## Snail Hollow: what can be mended, and what the shop has once it is open.
 func _tab_village() -> void:
 	var head := _label(Game.t("vil_head") % [Game.village.size(), Village.on_offer().size()], 18, body_font, MUTED)
 	head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1497,7 +1497,7 @@ func _tab_tanks() -> void:
 		_tab_box.add_child(_info_row("aqua", Game.t("new_aqua"), Game.t("new_aqua_d"), Game.fmt_money(Game.AQUARIUM_COST), Game.money >= Game.AQUARIUM_COST, func(): buy.emit("aquarium")))
 	_bus_row()
 
-## One line in grandad's hand: what all this is for.
+## One line in grandpa's hand: what all this is for.
 func _why(key: String) -> Label:
 	var l := _label(Game.t(key), 21, hand_font, GOLD)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1515,7 +1515,7 @@ func _bus_row() -> void:
 		row.modulate = Color(1, 1, 1, 0.6)
 		_tab_box.add_child(row)
 
-# --- grandad's notebook ----------------------------------------------------------------------
+# --- grandpa's notebook ----------------------------------------------------------------------
 
 func _tab_story() -> void:
 	var total := Game.CHAPTERS.size()
@@ -1626,7 +1626,7 @@ func _slip(id: String) -> Control:
 func page_busy() -> bool:
 	return is_instance_valid(_page_over) or Engine.get_process_frames() - _page_shut < 3
 
-## Holds a page up to read: the drawing on top, grandad's words on the lines under it. found: just now, out there.
+## Holds a page up to read: the drawing on top, grandpa's words on the lines under it. found: just now, out there.
 func open_page(id: String, found := false) -> void:
 	close_page()
 	_page_t = 0.0
@@ -2944,7 +2944,7 @@ func fill_home() -> void:
 		if c >= 0 and (best.is_empty() or c < int(best[1])):
 			best = [Game.t("v_" + String(r.id)), c]
 	if not best.is_empty():
-		_home_list.add_child(_info_row("house", "Csigaháza", _can_or_need(best[0], best[1]), "", false, Callable()))
+		_home_list.add_child(_info_row("house", "Snail Hollow", _can_or_need(best[0], best[1]), "", false, Callable()))
 
 func _can_or_need(what: String, cost: int) -> String:
 	if Game.money >= cost:

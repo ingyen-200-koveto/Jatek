@@ -2,7 +2,7 @@ class_name FestShow
 extends Node3D
 ## How the night of the festival ends, played like a short film on every machine. "stage": the golden
 ## snail is on its cushion, the whole village claps, somebody takes a photograph, rockets go up over the
-## church, and grandad has the last word. "sold": Dezső shuts his suitcase deal, and in the village one
+## church, and grandpa has the last word. "sold": Earl shuts his suitcase deal, and in the village one
 ## light goes out after the other.
 
 signal over
@@ -10,7 +10,7 @@ signal over
 const FLOOR := 0.62                  # the stage's boards
 ## Where the pickers stand on the stage: next to the podium, facing the benches.
 const STAND := [Vector3(0.82, FLOOR, 0.42), Vector3(-0.34, FLOOR, -0.42), Vector3(1.50, FLOOR, 0.10), Vector3(0.52, FLOOR, -0.50)]
-## And at Dezső's counter (from the van).
+## And at Earl's counter (from the van).
 const DEALT := [Vector3(-0.42, 0, -2.30), Vector3(0.55, 0, -2.75), Vector3(-1.35, 0, -2.80), Vector3(-0.30, 0, -3.40)]
 const PHOTO := "user://fesztival.png"
 
@@ -279,7 +279,7 @@ func _at_dezso() -> void:
 	_do(0.9, func() -> void:
 		buyer.bare(true)
 		buyer.say(Game.t("fest_sold_1"))
-		ui.film_say("Dezső", buyer.said(), 5.4))
+		ui.film_say("Earl", buyer.said(), 5.4))
 	_do(2.0, func() -> void:
 		if _snail:
 			var b := _snail.get_node("Body") as GeometryInstance3D

@@ -1,5 +1,5 @@
 class_name Keepsakes
-## What is left at home of grandad's story: his photograph from the festival of 1987, the jar he showed the
+## What is left at home of grandpa's story: his photograph from the festival of 1987, the jar he showed the
 ## golden snail in, standing open, the golden snail beside it for as long as it stays, and next to the old
 ## photograph the one that was taken on the stage this time.
 

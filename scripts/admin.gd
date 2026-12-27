@@ -36,17 +36,17 @@ var _numbers: Label
 var _clock: Label
 var _slider: HSlider
 
-const TABS := [["gear", "Felszerelés"], ["night", "Éjszaka"], ["snails", "Csigák"], ["home", "Falu"], ["places", "Helyek"], ["view", "Kép"]]
-const GEAR := {"bucket": "Tároló", "tool": "Szedőeszköz", "lamp": "Fejlámpa", "boots": "Csizma", "coat": "Kabát", "cart": "Kiskocsi"}
+const TABS := [["gear", "Gear"], ["night", "Night"], ["snails", "Snails"], ["home", "Town"], ["places", "Places"], ["view", "View"]]
+const GEAR := {"bucket": "Container", "tool": "Picking tool", "lamp": "Headlamp", "boots": "Boots", "coat": "Coat", "cart": "Handcart"}
 const PLACES := [
-	["home", "Otthon, a kapunál"], ["van", "A felvásárló"], ["ter", "Főtér"], ["templom", "Templom"], ["bolt", "Bolt"], ["kut", "Kút"],
-	["kereszt", "Kereszt"], ["kaptarak", "Kaptárak"], ["rom", "Rom az erdőben"], ["les", "Magasles"], ["suni", "A sün vacka"], ["pince", "A pince bejárata"],
-	["kilato", "Kilátó"], ["to_part", "Tópart, csónak"], ["allomas", "Vasútállomás"], ["sorompo", "Sorompó"], ["gyumolcsos", "Gyümölcsös"],
-	["malom", "Vízimalom"], ["var", "Kastélyrom"], ["banya", "Bánya"],
+	["home", "Home, at the gate"], ["van", "The buyer"], ["ter", "Town square"], ["templom", "Church"], ["bolt", "Store"], ["kut", "Windmill"],
+	["kereszt", "Roadside cross"], ["kaptarak", "Beehives"], ["rom", "Ruined cabin"], ["les", "Deer stand"], ["suni", "The hedgehog's nest"], ["pince", "Cellar entrance"],
+	["kilato", "Lookout"], ["to_part", "Lakeside, boat"], ["allomas", "Train depot"], ["sorompo", "Railroad crossing"], ["gyumolcsos", "Orchard"],
+	["malom", "Watermill"], ["var", "Old fort"], ["banya", "Quarry"],
 ]
 const SKIES := [
-	["Száraz", {"rain": 0.0, "shower": false}, ""], ["Szemerkél", {"rain": 0.28, "shower": false}, ""], ["Eső", {"rain": 0.62, "shower": false}, ""],
-	["Vihar", {"rain": 0.85, "shower": false}, "storm"], ["Köd", {"rain": 0.12, "shower": false}, "fog"],
+	["Dry", {"rain": 0.0, "shower": false}, ""], ["Drizzle", {"rain": 0.28, "shower": false}, ""], ["Rain", {"rain": 0.62, "shower": false}, ""],
+	["Storm", {"rain": 0.85, "shower": false}, "storm"], ["Fog", {"rain": 0.12, "shower": false}, "fog"],
 ]
 
 # --- the code -------------------------------------------------------------------------------------
@@ -232,10 +232,10 @@ func _build() -> void:
 	_box.add_child(v)
 	var top := HBoxContainer.new()
 	v.add_child(top)
-	var name_l := ui._label("Admin menü", 40, ui.title_font)
+	var name_l := ui._label("Admin menu", 40, ui.title_font)
 	name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(name_l)
-	var close := _small("F10  bezár", shut, 130)
+	var close := _small("F10  close", shut, 130)
 	close.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.add_child(close)
 	var tabs := HBoxContainer.new()
@@ -318,7 +318,7 @@ func _strip(buttons: Array) -> void:
 	_list.add_child(h)
 
 func _yes(on: bool) -> String:
-	return "Van" if on else "Nincs"
+	return "Yes" if on else "No"
 
 func _fill() -> void:
 	for c in _list.get_children():
@@ -329,7 +329,7 @@ func _fill() -> void:
 	for id: String in _tabs:
 		ui._tab_style(_tabs[id], id == _tab)
 	if Net.mode == Net.Mode.CLIENT and _tab != "view":
-		_note("Most vendég vagy a csapatban. Ez az oldal csak akkor működik, ha egyedül játszol, vagy ha te indítod a csapatot.")
+		_note("You are a guest in this crew. This page only works when you play alone or host the crew yourself.")
 		return
 	match _tab:
 		"gear":
@@ -370,24 +370,24 @@ func _step(id: String, d: int) -> void:
 	_changed()
 
 func _page_gear() -> void:
-	_row("coin", "Pénz", Game.fmt_money(Game.money), [["nulla", func(): _money(-Game.money), true, 72], ["+$100", func(): _money(10000), true, 76], ["+$1000", func(): _money(100000), true, 84]])
-	_head("Felszerelés")
+	_row("coin", "Money", Game.fmt_money(Game.money), [["zero", func(): _money(-Game.money), true, 72], ["+$100", func(): _money(10000), true, 76], ["+$1000", func(): _money(100000), true, 84]])
+	_head("Gear")
 	for u: Dictionary in Game.UPGRADES:
 		var id: String = u.id
 		var l := int(Game.lv[id])
 		var top := Game.steps_of(id)
-		var what := Game.step_name(id, l) if l > 0 or id in ["bucket", "tool"] else "nincs"
+		var what := Game.step_name(id, l) if l > 0 or id in ["bucket", "tool"] else "none"
 		_row(Game.step_icon(id, l), GEAR[id], "%s  ·  %d / %d" % [what, l, top], [["−", _step.bind(id, -1), l > 0], ["+", _step.bind(id, 1), l < top]])
 	_strip([
-		["Minden a csúcsra", func():
+		["Everything to the top", func():
 			for u: Dictionary in Game.UPGRADES:
 				Game.lv[u.id] = Game.steps_of(u.id)
 			_changed()],
-		["Minden az elejére", func():
+		["Everything back to the start", func():
 			for u: Dictionary in Game.UPGRADES:
 				Game.lv[u.id] = 0
 			_changed()]])
-	_head("Képességek (csak a tiéd)")
+	_head("Skills (only yours)")
 	for i in Game.SKILLS.size():
 		var id: String = Game.SKILLS[i]
 		var l := Game.skill_lv(id)
@@ -398,8 +398,8 @@ func _page_gear() -> void:
 			ui.refresh_lobby()
 			_fill()
 		_row(Game.SKILL_ICON[id], Game.t("sk_" + id), "%d / %d" % [l, Game.SKILL_MAX], [["−", put.bind(-1), l > 0], ["+", put.bind(1), l < Game.SKILL_MAX]])
-	_head("Kert")
-	_row("lettuce", "Saláta", "%d fej" % Game.lettuce, [["+10", func():
+	_head("Garden")
+	_row("lettuce", "Lettuce", "%d heads" % Game.lettuce, [["+10", func():
 		Game.lettuce += 10
 		_changed()]])
 
@@ -426,16 +426,16 @@ func _clock_text(k: float) -> String:
 
 func _page_night() -> void:
 	if not _playing():
-		_note("Az idő, az időjárás és az állatok éjszaka állíthatók, szedés közben.")
-		_head("Melyik éjszaka következik")
+		_note("Time, weather and animals can be set at night, while you are picking.")
+		_head("Which night comes next")
 		var put := func(n: int, s: int):
 			Game.season = maxi(1, Game.season + s)
 			Game.night = clampi(Game.night + n, 1, Game.nights_in_season())
 			_changed()
-		_row("moon", "Éjszaka", "%d / %d  ·  %s" % [Game.night, Game.nights_in_season(), Game.date_text()], [["−", put.bind(-1, 0), Game.night > 1], ["+", put.bind(1, 0), Game.night < Game.nights_in_season()]])
-		_row("star", "Szezon", str(Game.season), [["−", put.bind(0, -1), Game.season > 1], ["+", put.bind(0, 1)]])
+		_row("moon", "Night", "%d / %d  ·  %s" % [Game.night, Game.nights_in_season(), Game.date_text()], [["−", put.bind(-1, 0), Game.night > 1], ["+", put.bind(1, 0), Game.night < Game.nights_in_season()]])
+		_row("star", "Season", str(Game.season), [["−", put.bind(0, -1), Game.season > 1], ["+", put.bind(0, 1)]])
 		return
-	_head("Idő")
+	_head("Time")
 	var rp: Array = ui._row_panel()
 	var row: HBoxContainer = rp[1]
 	_clock = ui._label(_clock_text(m.t / m.length), 24, ui.bold_font)
@@ -455,28 +455,28 @@ func _page_night() -> void:
 		_tell_all({"t": x * float(m.length)}))
 	row.add_child(_slider)
 	_list.add_child(rp[0])
-	_strip([["Menjen tovább az idő" if m.night_stop else "Álljon meg az idő", func():
+	_strip([["Let time run on" if m.night_stop else "Stop the time", func():
 		_tell_all({"stop": not m.night_stop})
-		_fill()], ["Éjszaka vége", func():
+		_fill()], ["End the night", func():
 			shut()
 			m._host_end_night()]])
-	_head("Időjárás")
+	_head("Weather")
 	var skies: Array = []
 	for s: Array in SKIES:
 		skies.append([s[0], _sky.bind(s[1], s[2])])
 	_strip(skies)
-	_strip([["Csigaroham", func(): Net.to_all("rush", m.RUSH_SECS)], ["Villámlás", func(): Net.to_all("flash", 1.4)]])
-	_head("Állatok")
+	_strip([["Snail rush", func(): Net.to_all("rush", m.RUSH_SECS)], ["Lightning", func(): Net.to_all("flash", 1.4)]])
+	_head("Animals")
 	var rng := RandomNumberGenerator.new()
 	var room: bool = m.world.beast_spot(rng, [m.player.global_position], 22.0) != Vector3.INF
 	if not room:
-		_note("A házak között nem jönnek elő. Menj ki a mezőre, az erdőbe vagy a tópartra.")
+		_note("They don't come out among the houses. Go out to the fields, the woods or the lakeside.")
 	_strip([
-		["Jöjjön a szarvas", func():
+		["Call the deer", func():
 			m.beasts_now = true
 			m._deer_at = m.t
 			_fill(), room and m.deer == null and m.world.deer_ok],
-		["Jöjjön a sün", func():
+		["Call the hedgehog", func():
 			m.beasts_now = true
 			m._hog_at = m.t
 			_fill(), room and m.hog == null and m.world.hog_ok]])
@@ -519,9 +519,9 @@ func _fill_bucket() -> void:
 
 func _page_snails() -> void:
 	if not _playing():
-		_note("Csigát éjszaka lehet letenni, szedés közben. Eléd kerülnek a fűbe.")
+		_note("Snails can be put down at night, while you are picking. They appear in the grass in front of you.")
 		return
-	_strip([["Tele a vödör", _fill_bucket], ["Óriáscsiga", _snails.bind(Snail.Species.ROMAN, 1, 47.0)], ["Mind tűnjön el", func():
+	_strip([["Fill the bucket", _fill_bucket], ["Giant snail", _snails.bind(Snail.Species.ROMAN, 1, 47.0)], ["Make them all vanish", func():
 		var gone: Array = []
 		for s: Snail in m.field.snails.values():
 			if s.state == Snail.State.CRAWL and s.species != Snail.Species.GOLDEN:
@@ -531,7 +531,7 @@ func _page_snails() -> void:
 		var sp: int = Snail.Species[name_]
 		if sp == Snail.Species.GOLDEN:
 			continue
-		var worth := "ennyit ér otthon: %s" % Game.fmt_money(Game.kept_value(sp, (float(Snail.RARE[sp][3]) + float(Snail.RARE[sp][4])) * 0.5)) if Snail.RARE.has(sp) else "a vödörbe megy"
+		var worth := "worth %s at home" % Game.fmt_money(Game.kept_value(sp, (float(Snail.RARE[sp][3]) + float(Snail.RARE[sp][4])) * 0.5)) if Snail.RARE.has(sp) else "goes into the bucket"
 		_row(String(Snail.RARE[sp][0]) if Snail.RARE.has(sp) else "snail", Snail.species_name(sp), worth, [["1", _snails.bind(sp, 1)], ["10", _snails.bind(sp, 10)]])
 
 # --- the town, the notebook, what is at home ---------------------------------------------------------------------
@@ -544,16 +544,16 @@ func _flip(list: Array, id: String) -> void:
 	_changed()
 
 func _page_home() -> void:
-	_head("Napló")
+	_head("Notebook")
 	var ch := int(Game.story.ch)
 	var last := Game.CHAPTERS.size()
-	_row("map", "Oldal", "kész" if Game.story_done() else "%d / %d  ·  %s" % [ch + 1, last, Game.t("ch_" + String(Game.chapter().id) + "_t")], [["Kész ez az oldal", func():
+	_row("map", "Page", "done" if Game.story_done() else "%d / %d  ·  %s" % [ch + 1, last, Game.t("ch_" + String(Game.chapter().id) + "_t")], [["Finish this page", func():
 		Game.money += int(Game.chapter().reward)
 		Game.story.ch = ch + 1
 		_changed(), ch < last, 160]])
-	_row("map", "Kitépett lapok", "%d / %d" % [Game.pages.size(), Village.PAGES.size()], [["egy se", func():
+	_row("map", "Torn pages", "%d / %d" % [Game.pages.size(), Village.PAGES.size()], [["none", func():
 		Game.pages = []
-		_changed(), true, 76], ["mind", func():
+		_changed(), true, 76], ["all", func():
 		Game.pages = Village.PAGES.duplicate()
 		_changed(), true, 76]])
 	var pay := func(d: int):
@@ -561,10 +561,10 @@ func _page_home() -> void:
 		Game.debt.paid = clampi(paid() + d, 0, Village.DEBT.size())
 		Game.debt.next = int(Game.story.nights) + Village.EVERY
 		_changed()
-	_row("coin", "Kifizetett részletek", "%d / %d%s" % [paid(), Village.DEBT.size(), "  ·  itt a végrehajtó" if bool(Game.debt.due) else ""], [["jöjjön", func():
+	_row("coin", "Payments made", "%d / %d%s" % [paid(), Village.DEBT.size(), "  ·  the repo man is here" if bool(Game.debt.due) else ""], [["call him", func():
 		Game.debt.due = true
 		_changed(), not bool(Game.debt.due) and not Village.debt_settled(), 76], ["−", pay.bind(-1), paid() > 0], ["+", pay.bind(1), not Village.debt_settled()]])
-	_strip([["Legközelebb a fesztivál éjszakája jöjjön", func():
+	_strip([["Make the next night festival night", func():
 		for r: Dictionary in Village.on_offer():
 			if not Game.village.has(r.id):
 				Game.village.append(r.id)
@@ -574,51 +574,51 @@ func _page_home() -> void:
 		Game.story.ch = maxi(int(Game.story.ch), Game.CHAPTERS.size() - 1)
 		Game.fest.last = ""
 		_changed(), not Village.fest_ready()]])
-	_head("Javítások a faluban")
+	_head("Repairs in town")
 	for r: Dictionary in Village.on_offer():
 		var on := Village.has(r.id)
-		_row(String(r.icon), Game.t("v_" + String(r.id)), "kész" if on else "még nincs kész", [["elromlik" if on else "legyen kész", _flip.bind(Game.village, r.id), true, 124]])
-	_head("Kert és otthon")
+		_row(String(r.icon), Game.t("v_" + String(r.id)), "done" if on else "not done yet", [["break" if on else "fix", _flip.bind(Game.village, r.id), true, 124]])
+	_head("Garden and home")
 	for g: Dictionary in Game.GARDEN:
 		if g.has("soon"):
 			continue
 		var id: String = g.id
-		_row(String({"bed": "lettuce", "glass": "glasshouse"}.get(id, id)), Game.t("g_" + id), _yes(Game.garden.has(id)), [["elvenni" if Game.garden.has(id) else "legyen", func():
+		_row(String({"bed": "lettuce", "glass": "glasshouse"}.get(id, id)), Game.t("g_" + id), _yes(Game.garden.has(id)), [["remove" if Game.garden.has(id) else "add", func():
 			if Game.garden.has(id):
 				Game.garden.erase(id)
 			else:
 				Game.garden[id] = true
 			_changed(), true, 124]])
-	_row("tank", "Terráriumok", "%d / %d" % [Game.tanks, Game.max_tanks()], [["−", func():
+	_row("tank", "Terrariums", "%d / %d" % [Game.tanks, Game.max_tanks()], [["−", func():
 		Game.tanks -= 1
 		_let_go()
 		_changed(), Game.tanks > 1], ["+", func():
 		Game.tanks += 1
 		_changed(), Game.tanks < Game.max_tanks()]])
-	_row("aqua", "Akvárium", _yes(Game.aquarium), [["elvenni" if Game.aquarium else "legyen", func():
+	_row("aqua", "Aquarium", _yes(Game.aquarium), [["remove" if Game.aquarium else "add", func():
 		Game.aquarium = not Game.aquarium
 		_let_go()
 		_changed(), true, 124]])
-	_row("bus", "Busz a lakókocsi helyett", _yes(Game.vehicle > 0), [["elvenni" if Game.vehicle > 0 else "legyen", func():
+	_row("bus", "Bus instead of the camper", _yes(Game.vehicle > 0), [["remove" if Game.vehicle > 0 else "add", func():
 		Game.vehicle = 0 if Game.vehicle > 0 else 1
 		Game.tanks = mini(Game.tanks, Game.max_tanks())
 		_let_go()
 		_changed(), m.mode != m.Mode.PLAY, 124]])
-	_row("star", "Ritka csigák otthon", "%d" % Game.collection.size(), [["egy se", func():
+	_row("star", "Rare snails at home", "%d" % Game.collection.size(), [["none", func():
 		Game.collection = []
-		_changed(), true, 76], ["mindből egy", func():
+		_changed(), true, 76], ["one of each", func():
 		for sp: int in Snail.RARE:
 			if sp != Snail.Species.GOLDEN and not Village.perk(sp) and Game.has_room(sp):
 				Game.collection.append([sp, (float(Snail.RARE[sp][3]) + float(Snail.RARE[sp][4])) * 0.5, randf() * 100.0])
 		_changed(), true, 124]])
-	_row("map", "Helyszínek", "%d / %d" % [Game.maps.size(), Maps.LIST.size()], [["mind", func():
+	_row("map", "Locations", "%d / %d" % [Game.maps.size(), Maps.LIST.size()], [["all", func():
 		Game.maps = Maps.LIST.duplicate()
 		_changed(), Game.maps.size() < Maps.LIST.size(), 124]])
-	_head("Elölről")
+	_head("From the beginning")
 	if m.mode == m.Mode.PLAY:
-		_note("Új játékot a főmenüből vagy otthonról kezdhetsz.")
+		_note("You can start a new game from the main menu or from home.")
 	else:
-		_strip([["Biztos? Minden elvész! Nyomd meg még egyszer" if _sure else "Minden törlése, új játék", func():
+		_strip([["Sure? Everything will be lost! Press again" if _sure else "Erase everything, new game", func():
 			if not _sure:
 				_sure = true
 				_fill()
@@ -690,14 +690,14 @@ func _go(id: String) -> void:
 
 func _page_places() -> void:
 	if not (m.mode == m.Mode.PLAY or ui.screen == "roam"):
-		_note("Helyre ugrani séta közben lehet: otthon az Esc után, vagy éjszaka.")
+		_note("You can jump to a place while walking: at home after Esc, or at night.")
 		return
 	for p: Array in PLACES:
 		if _spot(p[0]) != Vector3.INF:
-			_row("", p[1], "", [["oda", _go.bind(p[0]), true, 90]])
+			_row("", p[1], "", [["go", _go.bind(p[0]), true, 90]])
 	for id: int in m.remotes:
 		var rp: Node3D = m.remotes[id]
-		_row("people", Net.player_name(id), "", [["hozzá", func():
+		_row("people", Net.player_name(id), "", [["go", func():
 			var at := _free(rp.global_position)
 			m.player.spawn_at(at, m.player.yaw)
 			shut(), true, 90]])
@@ -705,29 +705,29 @@ func _page_places() -> void:
 # --- the picture ---------------------------------------------------------------------------------------------------------
 
 func _page_view() -> void:
-	_row("", "Kijelző", "a feliratok és ikonok játék közben", [["legyen" if _clear else "elrejt", func():
+	_row("", "Display", "the texts and icons during play", [["show" if _clear else "hide", func():
 		_clear = not _clear
 		_show_display()
 		_fill(), true, 124]])
-	_row("", "Kezek", "a saját kezed és az eszközök", [["legyenek" if _hands_off else "elrejt", func():
+	_row("", "Hands", "your own hands and the tools", [["show" if _hands_off else "hide", func():
 		_hands_off = not _hands_off
 		_show_hands()
 		_fill(), true, 124]])
 	var walking: bool = m.mode == m.Mode.PLAY or ui.screen == "roam"
-	_row("", "Szabad kamera", "WASD, Space fel, Ctrl le, Shift gyors, görgő: sebesség, Esc vissza", [["vissza" if cam else "indul", func():
+	_row("", "Free camera", "WASD, Space up, Ctrl down, Shift fast, wheel: speed, Esc back", [["back" if cam else "start", func():
 		_fly(cam == null)
 		shut(), walking, 124]])
-	_row("", "Számok", "képkocka, rajzolás, csigák", [["elrejt" if _numbers.visible else "legyen", func():
+	_row("", "Numbers", "frames, draw calls, snails", [["hide" if _numbers.visible else "show", func():
 		_numbers.visible = not _numbers.visible
 		_fill(), true, 124]])
-	_head("Séta")
+	_head("Walking")
 	var fast: Array = []
 	for k: float in [1.0, 2.0, 4.0]:
-		fast.append(["%d×" % int(k) if k > 1.0 else "rendes tempó", func():
+		fast.append(["%d×" % int(k) if k > 1.0 else "normal pace", func():
 			m.player.adm_speed = k
 			_fill(), m.player.adm_speed != k])
 	_strip(fast)
-	_row("", "Elcsúszás a sárban", "futás közben", [["legyen" if m.player.adm_sure else "ne legyen", func():
+	_row("", "Slipping in the mud", "while running", [["allow" if m.player.adm_sure else "never", func():
 		m.player.adm_sure = not m.player.adm_sure
 		_fill(), true, 124]])
 
@@ -775,7 +775,7 @@ func _process(dt: float) -> void:
 	if _hands_off or cam:
 		_show_hands()
 	if _numbers.visible:
-		_numbers.text = "%d kép/mp   %d rajzolás   %.2f M háromszög   %d csiga" % [Engine.get_frames_per_second(), int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
+		_numbers.text = "%d fps   %d draws   %.2f M triangles   %d snails" % [Engine.get_frames_per_second(), int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
 			Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000000.0, m.field.snails.size()]
 	if is_open():
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE

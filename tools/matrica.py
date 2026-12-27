@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The bailiff's sticker, LEFOGLALVA: a printed form filled in by hand, with his stamp and his name.
+"""The repo man's sticker, REPOSSESSED: a printed form filled in by hand, with his stamp and his name.
 
   python3 tools/matrica.py       writes assets/textures/matrica.png
 """
@@ -54,15 +54,15 @@ def main():
     d.rectangle([(W - 80) * K, 0, (W - 74) * K, H * K], fill=(240, 236, 222))
     rect(94, 18, W - 94, H - 18, 6, RED)
     rect(106, 30, W - 106, H - 30, 2, RED)
-    text(d, im, (W / 2, 58), "CSIGAHÁZI VÉGREHAJTÓI IRODA", 23, INK, 0.92)
-    text(d, im, (W / 2, 148), "LEFOGLALVA", 136, RED, 0.80)
+    text(d, im, (W / 2, 58), "SNAIL HOLLOW SAVINGS & LOAN", 23, INK, 0.92)
+    text(d, im, (W / 2, 148), "REPOSSESSED", 132, RED, 0.72)
     # what is filled in by hand
     y = 252
-    for x, w, s in ((130, 200, "Ügyszám:"), (378, 178, "Tárgy:")):
+    for x, w, s in ((130, 200, "Case no.:"), (378, 178, "Item:")):
         ww = text(d, im, (x, y), s, 19, INK, 0.92, PLAIN, "lm")
         d.line([((x + ww + 6) * K, (y + 11) * K), ((x + w + 20) * K, (y + 11) * K)], fill=(120, 116, 116), width=K)
-    text(d, im, (130, 306), "A matrica leszedése tilos. Megrágása is. (Csigákra is érvényes!)", 17, INK, 0.86, PLAIN, "lm")
-    text(d, im, (130, 334), "Kiváltható: Dr. Végh Elemérnél, este hét után.", 17, INK, 0.86, PLAIN, "lm")
+    text(d, im, (130, 306), "Do not remove this sticker. Do not chew on it. (This goes for snails too!)", 17, INK, 0.86, PLAIN, "lm")
+    text(d, im, (130, 334), "To buy it back, see Mr. E. Pruitt, any night after seven.", 17, INK, 0.86, PLAIN, "lm")
     pen = (34, 52, 138)
     # "87/36" and a scrawl for what it is
     for s in ([(238, 238), (232, 246), (242, 252), (233, 262), (226, 254), (240, 246), (238, 238)], [(252, 240), (268, 239), (258, 264)], [(284, 234), (274, 268)],
@@ -76,7 +76,7 @@ def main():
     for r, w in ((R, 5), (R - 10 * K, 2), (R - 32 * K, 3)):
         s.ellipse([cx - r, cy - r, cx + r, cy + r], outline=255, width=w * K)
     f = ImageFont.truetype(BOLD, 17 * K)
-    words = "DR. VÉGH ELEMÉR · VÉGREHAJTÓ · "
+    words = "ELMER PRUITT · REPO MAN · "
     for i, ch in enumerate(words):
         a = -math.pi / 2 + math.tau * i / len(words)
         t = Image.new("L", (30 * K, 30 * K), 0)

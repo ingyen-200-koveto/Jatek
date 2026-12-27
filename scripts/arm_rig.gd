@@ -21,7 +21,7 @@ var action := ""                       # the animation being played ("pick", "wa
 var action_t := 0.0                    # and for how long
 var showing := false                   # holding up a picked snail to look at it
 var pull: Node3D                       # the grip of a handcart to pull behind (or null)
-var reading := false                   # both hands on grandad's map, the gear put aside
+var reading := false                   # both hands on grandpa's map, the gear put aside
 var sheet: Node3D                      # the map itself (see CharRig.read_map)
 var can: Node3D                        # the watering can (see CharRig.pour)
 var can_t := -1.0                      # how long they have had it out (below 0: put away)

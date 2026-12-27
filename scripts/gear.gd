@@ -325,7 +325,7 @@ static func mat(n: String, dry := false) -> Material:
 			m.roughness = 0.72
 			out = m
 		"terkep":
-			# grandad's map and the papers pinned round it (tools/terkep.py)
+			# grandpa's map and the papers pinned round it (tools/terkep.py)
 			var m := ShaderMaterial.new()
 			m.shader = load("res://shaders/terkep.gdshader")
 			m.set_shader_parameter("painted", load("res://assets/textures/terkep.png"))
@@ -554,7 +554,7 @@ static func _sack_shape(n: Node3D) -> void:
 		t.position = Vector3(0.012, float(n.get_meta("grip")) - 0.052 + b.position.y, 0.040 + f * (0.015 + 0.010 * f))
 		t.basis = Basis(Vector3.RIGHT, -deg_to_rad(18.0 + f * (4.5 + 15.0 * f))) * Basis(Vector3.UP, 0.25)
 
-## Ilonka's cowbell on a bucket, beside where the hand goes: only on nights it was bought for.
+## Nell's cowbell on a bucket, beside where the hand goes: only on nights it was bought for.
 static func bell_on(n: Node3D) -> void:
 	var id := String(n.get_meta("id"))
 	if not Game.kit.has("kolomp"):

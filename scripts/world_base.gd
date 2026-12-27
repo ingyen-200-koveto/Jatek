@@ -594,7 +594,7 @@ func _tanks() -> void:
 		var n := mini(water.size(), Game.slots(true))
 		for k in n:
 			_put_snail(root, water[k], ca + Vector3(0, 0.0535, 0), Vector2(0.35, 0.13), k, maxi(4, n))
-	# grandad's jar and photograph and what came after them, once the last page is written
+	# grandpa's jar and photograph and what came after them, once the last page is written
 	if Game.story_done() or int(Game.fest.held) > 0:
 		if bus:
 			var lean := Basis(Vector3.RIGHT, -0.14)

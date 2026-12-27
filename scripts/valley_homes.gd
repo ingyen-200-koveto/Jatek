@@ -380,7 +380,7 @@ func inside(p: Vector3) -> String:
 func villager(id: String) -> Villager:
 	return homes[id].who if homes.has(id) else null
 
-## Whoever lives in this house is out just now (Ilonka stands in her shop by day).
+## Whoever lives in this house is out just now (Nell stands in her shop by day).
 func out(id: String) -> bool:
 	return id == "haz4" and w.folk != null and w.folk.boltos != null and w.folk.boltos.visible
 

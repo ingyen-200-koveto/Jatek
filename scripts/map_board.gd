@@ -1,6 +1,6 @@
 class_name MapBoard
 extends Node3D
-## Grandad's map on its stand in the yard (tools/blender/yard.py, drawn by tools/terkep.py): blue pins
+## Grandpa's map on its stand in the yard (tools/blender/yard.py, drawn by tools/terkep.py): blue pins
 ## where the team can go, the red one with its thread where the buyer waits tonight. A place that is
 ## not open yet is only pencil on the map; once it is, the watercolour runs over it. The second sheet,
 ## the lower valley, is on a wing hinged to the left post.

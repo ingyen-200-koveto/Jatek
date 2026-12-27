@@ -111,7 +111,7 @@ func _on_lobby_created(result: int, lobby_id: int) -> void:
 		return
 	steam_lobby = lobby_id
 	steam.call("setLobbyJoinable", lobby_id, true)
-	steam.call("setLobbyData", lobby_id, "game", "csigaszedo")
+	steam.call("setLobbyData", lobby_id, "game", "snailpickers")
 	steam.call("setLobbyData", lobby_id, "name", my_name())
 	var peer: MultiplayerPeer = ClassDB.instantiate("SteamMultiplayerPeer")
 	var err: int = peer.call("create_host", 0)
@@ -152,7 +152,7 @@ func my_name() -> String:
 	var n := String(Game.settings.name).strip_edges()
 	if n == "" and steam_name != "":
 		n = steam_name
-	return n.left(16) if n != "" else "Csigász"
+	return n.left(16) if n != "" else "Picker"
 
 func start_solo() -> void:
 	leave()
@@ -196,7 +196,7 @@ func asking_router() -> bool:
 func _upnp_work(u: UPNP) -> void:
 	var ip := ""
 	if u.discover(2500, 2) == UPNP.UPNP_RESULT_SUCCESS and u.get_gateway() and u.get_gateway().is_valid_gateway():
-		if u.add_port_mapping(PORT, PORT, "Csigaszedo", "UDP", 0) == UPNP.UPNP_RESULT_SUCCESS:
+		if u.add_port_mapping(PORT, PORT, "Snail Pickers", "UDP", 0) == UPNP.UPNP_RESULT_SUCCESS:
 			ip = u.query_external_address()
 	_upnp_done.call_deferred(u, ip)
 
@@ -516,7 +516,7 @@ func _hello(pname: String, look: Dictionary, skill: Array) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	var n := pname.strip_edges().left(16)
 	if n == "":
-		n = "Csigász"
+		n = "Picker"
 	if not players.has(id):
 		print("[net] %d came in, %d in the team" % [id, players.size() + 1])
 	players[id] = {"name": n, "look": CharRig.sanitize(look), "skill": Game.skill_list(skill)}

@@ -112,7 +112,7 @@ def route(w, h):
     d = ImageDraw.Draw(im)
     d.rounded_rectangle((24, 22, 150, h - 23), 12, fill=RUST + (255,))
     d.text((87, h / 2 + 1), "108", font=font("Fredoka.ttf", 64, 600), fill=CREAM + (255,), anchor="mm")
-    stops = ["Csigaháza,\nfőtér", "Vegyesbolt", "Öreghíd", "Szélerdő", "Mocsár,\ncsak esőben", "Présház", "Pince\n(lefelé)", "Csigabázis,\nvégállomás"]
+    stops = ["Main\nStreet", "General\nStore", "Old\nBridge", "Beech\nWoods", "Swamp,\nrain only", "Winery", "Cellar\n(down)", "Snail HQ,\nlast stop"]
     y = 52
     x0, x1 = 206, w - 92
     d.line((x0, y, x1, y), fill=TEAL + (255,), width=9)
@@ -134,16 +134,16 @@ def timetable(w, h):
     d = ImageDraw.Draw(im)
     d.rectangle((12, 12, w - 13, h - 13), outline=TEAL + (255,), width=3)
     d.rectangle((12, 12, w - 13, 66), fill=TEAL + (255,))
-    centred(d, w, 40, "MENETREND", font("Fredoka.ttf", 34, 600), CREAM + (255,), 1)
-    centred(d, w, 88, "108-as csigabusz", font("Nunito.ttf", 20, 800), INK + (255,))
+    centred(d, w, 40, "SCHEDULE", font("Fredoka.ttf", 34, 600), CREAM + (255,), 1)
+    centred(d, w, 88, "Snail Bus  ·  route 108", font("Nunito.ttf", 20, 800), INK + (255,))
     f, b = font("Nunito.ttf", 18, 700), font("Nunito.ttf", 18.5, 900)
-    for i, (l, r) in enumerate((("hétköznap", "este"), ("szombaton", "este"), ("vasárnap", "este"), ("ha esik", "azonnal"), ("ha süt a nap", "nem indul"))):
+    for i, (l, r) in enumerate((("weekdays", "evening"), ("Saturday", "evening"), ("Sunday", "evening"), ("if it rains", "right now"), ("if it's sunny", "not at all"))):
         y = 124 + i * 31
         d.text((30, y), l, font=f, fill=INK + (255,), anchor="lm")
         d.text((w - 30, y), r, font=b, fill=(RED if i > 2 else INK) + (255,), anchor="rm")
         d.line((28, y + 15, w - 29, y + 15), fill=(150, 130, 96, 255), width=1)
-    centred(d, w, h - 58, "Késés nincs:", f, INK + (255,))
-    centred(d, w, h - 34, "így is sietünk.", f, INK + (255,))
+    centred(d, w, h - 58, "Never late:", f, INK + (255,))
+    centred(d, w, h - 34, "this is us hurrying.", f, INK + (255,))
     return im
 
 
@@ -151,9 +151,9 @@ def ticket(w, h, no, seed):
     im = paper(w, h, seed, (226, 196, 150), 0.7)
     d = ImageDraw.Draw(im)
     d.rectangle((6, 6, w - 7, h - 7), outline=RED + (255,), width=2)
-    centred(d, w, 23, "CSIGABUSZ", font("Fredoka.ttf", 19, 600), RED + (255,))
-    centred(d, w, 45, "1 útra, lassan", font("Nunito.ttf", 14, 800), INK + (255,))
-    centred(d, w, 67, "№ " + no, font("Nunito.ttf", 17, 900), INK + (255,))
+    centred(d, w, 23, "SNAIL BUS", font("Fredoka.ttf", 20, 600), RED + (255,))
+    centred(d, w, 45, "one way, slowly", font("Nunito.ttf", 14, 800), INK + (255,))
+    centred(d, w, 67, "No. " + no, font("Nunito.ttf", 17, 900), INK + (255,))
     a = np.asarray(im).copy()
     yy, xx = np.mgrid[0:h, 0:w]
     a[np.hypot(xx - w * 0.90, yy - h * 0.52) < 6] = 0            # the conductor's punch
@@ -170,7 +170,7 @@ def stop_sign(n):
     d.ellipse((0.045 * m, 0.045 * m, 0.955 * m, 0.955 * m), fill=(242, 232, 200, 255))
     d.ellipse((0.075 * m, 0.075 * m, 0.925 * m, 0.925 * m), outline=RUST + (255,), width=int(0.018 * m))
     snail(d, 0.455 * m, 0.435 * m, 0.40 * m, False, (150, 108, 62, 255), RUST + (255,), COCOA + (255,))
-    centred(d, m, 0.775 * m, "MEGÁLLÓ", font("Fredoka.ttf", 0.115 * m, 600), COCOA + (255,))
+    centred(d, m, 0.775 * m, "BUS STOP", font("Fredoka.ttf", 0.115 * m, 600), COCOA + (255,))
     im = im.resize((n, n), Image.LANCZOS)
     a = np.asarray(im).astype(float)
     a[..., :3] *= (1 + 0.025 * noise((n, n), 16, 5))[..., None]
@@ -184,7 +184,7 @@ def destination(w, h):
     f = font("Fredoka.ttf", h * 0.74, 600)
     d.text((h * 0.95, h * 0.52), "108", font=f, fill=(255, 196, 92, 255), anchor="mm")
     d.line((h * 1.88, h * 0.18, h * 1.88, h * 0.82), fill=(255, 196, 92, 255), width=4)
-    d.text(((w + h * 1.9) / 2, h * 0.52), "CSIGABUSZ", font=f, fill=(255, 214, 130, 255), anchor="mm")
+    d.text(((w + h * 1.9) / 2, h * 0.52), "SNAIL BUS", font=f, fill=(255, 214, 130, 255), anchor="mm")
     a = np.asarray(im).astype(float)
     a[..., :3] *= (1 + 0.05 * noise((h, w), 18, 9) + 0.03 * nd.gaussian_filter1d(noise((h, w), 1, 3), 40, axis=1))[..., None]
     return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), "RGBA")
@@ -194,27 +194,27 @@ def destination(w, h):
 
 def main():
     parts = {
-        "nev": brushed("Csigabusz    ", (1440, 300), CREAM, COCOA, 170, 11, snails=[(0.905, 0.57, 0.34, False)], wght=600, tight=0.035),       # the snail goes the way the bus does
-        "nev2": brushed("    Csigabusz", (1440, 300), CREAM, COCOA, 170, 12, snails=[(0.095, 0.57, 0.34, True)], wght=600, tight=0.035),
-        "alcim": brushed("csigaszedők bázisa", (820, 100), CREAM, None, 54, 13, wght=500, tight=0.04, weather=0.5),
+        "nev": brushed("Snail Bus    ", (1440, 300), CREAM, COCOA, 170, 11, snails=[(0.905, 0.57, 0.34, False)], wght=600, tight=0.035),       # the snail goes the way the bus does
+        "nev2": brushed("    Snail Bus", (1440, 300), CREAM, COCOA, 170, 12, snails=[(0.095, 0.57, 0.34, True)], wght=600, tight=0.035),
+        "alcim": brushed("home of the snail pickers", (820, 100), CREAM, None, 45, 13, wght=500, tight=0.04, weather=0.5),
         "cel": destination(900, 116),
-        "rendszam": plate("CSG-108"),
+        "rendszam": plate("SNL-108"),
         "vonal": route(1080, 150),
-        "sebesseg": clock_face(236, "", 24, "km/h", 1, [(0, "0"), (0.25, "3"), (0.5, "6"), (0.75, "9"), (1, "12")], 0.80, needle=0.0, small=True),
-        "nyalka": clock_face(168, "", 8, "nyálka", 2, [(0.0, "E"), (0.5, "½"), (1.0, "F")], None, -70, 70, needle=0.72),
-        "eso": clock_face(168, "", 8, "eső", 3, [(0.0, "0"), (0.5, "5"), (1.0, "10")], None, -110, 110, needle=0.64),
+        "sebesseg": clock_face(236, "", 24, "mph", 1, [(0, "0"), (0.25, "2"), (0.5, "4"), (0.75, "6"), (1, "8")], 0.80, needle=0.0, small=True),
+        "nyalka": clock_face(168, "", 8, "slime", 2, [(0.0, "E"), (0.5, "½"), (1.0, "F")], None, -70, 70, needle=0.72),
+        "eso": clock_face(168, "", 8, "rain", 3, [(0.0, "0"), (0.5, "5"), (1.0, "10")], None, -110, 110, needle=0.64),
         "ora": clock_face(168, "", 60, "", 4, [(k / 4, str(k * 3 or 12)) for k in range(4)], None, 0, 360, needle=0.868),
-        "vezeto": tafli([("A VEZETŐVEL", 31, 40), ("BESZÉLGETNI", 31, 74), ("KÖTELEZŐ", 38, 112, RED)], 330, 150, 21),
-        "leszallas": tafli([("LESZÁLLÁS", 40, 44, CREAM), ("csak esőben", 31, 88, CREAM)], 320, 124, 23, TEAL, CREAM, 4),
-        "kapaszkodj": tafli([("KAPASZKODJ!", 38, 42, RED), ("10 km/h-val megyünk", 24, 84)], 330, 118, 25, WHITE, RED, 6),
-        "ulohely": tafli([("ÜLŐHELY", 28, 32), ("CSIGÁKNAK", 34, 68)], 250, 96, 27, (232, 200, 116), COCOA, 3),
-        "veszkijarat": tafli([("VÉSZKIJÁRAT", 30, 34, WHITE), ("(lassan nyílik)", 22, 68, WHITE)], 268, 96, 29, (44, 96, 58), WHITE, 4),
-        "csengo": tafli([("JELZÉS", 27, 30, RED), ("1×: megállunk", 19, 60), ("2×: visszük tovább", 19, 84), ("3×: esik!", 19, 108)], 210, 132, 31, WHITE, INK, 4),
+        "vezeto": tafli([("TALKING TO THE", 31, 40), ("DRIVER IS", 31, 74), ("MANDATORY", 38, 112, RED)], 330, 150, 21),
+        "leszallas": tafli([("EXIT", 46, 44, CREAM), ("only in the rain", 31, 88, CREAM)], 320, 124, 23, TEAL, CREAM, 4),
+        "kapaszkodj": tafli([("HOLD ON!", 42, 42, RED), ("we're doing 6 mph", 26, 84)], 330, 118, 25, WHITE, RED, 6),
+        "ulohely": tafli([("RESERVED", 28, 32), ("FOR SNAILS", 34, 68)], 250, 96, 27, (232, 200, 116), COCOA, 3),
+        "veszkijarat": tafli([("EMERGENCY EXIT", 27, 34, WHITE), ("(opens slowly)", 22, 68, WHITE)], 268, 96, 29, (44, 96, 58), WHITE, 4),
+        "csengo": tafli([("BELL", 27, 30, RED), ("1×: we stop", 19, 60), ("2×: we roll on", 19, 84), ("3×: it's raining!", 19, 108)], 210, 132, 31, WHITE, INK, 4),
         "menetrend": timetable(270, 350),
         "jegy1": ticket(170, 92, "000 042", 71), "jegy2": ticket(170, 92, "000 043", 73),
         "megallo": stop_sign(250),
-        "hatul": brushed("NE DUDÁLJ, SIETEK!", (640, 96), COCOA, None, 46, 17, wght=560, weather=0.7),
-        "elozz": brushed("előzz, ha mersz", (430, 76), COCOA, None, 36, 19, wght=520, weather=0.5),
+        "hatul": brushed("HONK IF YOU'RE SLOW", (640, 96), COCOA, None, 37, 17, wght=560, weather=0.7),
+        "elozz": brushed("pass me if you dare", (430, 76), COCOA, None, 30, 19, wght=520, weather=0.5),
     }
     sheet = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     where = {"_": [W, H]}

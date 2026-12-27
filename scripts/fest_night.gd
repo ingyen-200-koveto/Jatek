@@ -1,9 +1,9 @@
 class_name FestNight
 extends Node3D
 ## The night of the Snail Festival (Village.fest_ready). The golden snail, the only one there is, is out
-## in the valley by one of the places where grandad hid his pages, at the end of a fresh shining track. It
+## in the valley by one of the places where grandpa hid his pages, at the end of a fresh shining track. It
 ## goes into no bucket: somebody has to carry it in the hand to the stage in the village, where everybody
-## is waiting. And next to the stage stands Dezső with a suitcase full of money.
+## is waiting. And next to the stage stands Earl with a suitcase full of money.
 ##
 ## The snail is one of the field's, so finding it, picking it up, putting it down and joining late work as
 ## they do with any other. Here is what only this one has: the place it is at, its light and its chime,
@@ -11,7 +11,7 @@ extends Node3D
 
 ## Where the pages were, out in the open. It comes back to these places.
 const HAUNTS := {"kut": Vector2(-135.6, -35.8), "rom": Vector2(2.4, -88.6), "les": Vector2(139.6, -73.8), "kilato": Vector2(131.6, -128.6)}
-const VAN_AT := "falu"               # where Dezső parks that night (WorldValley.set_place)
+const VAN_AT := "falu"               # where Earl parks that night (WorldValley.set_place)
 const LOOKED := 13.0                 # so near to a haunt one would have seen it
 const GRAB := 1.9                    # from this near a friend can take it out of our hand
 const GRAB_WAIT := 3.0               # and then nobody can for a while

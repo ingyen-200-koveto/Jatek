@@ -1,6 +1,6 @@
 class_name LostPages
 extends Node3D
-## The pages grandad tore out of the notebook (Village.PAGES), each put up where that part of the story
+## The pages grandpa tore out of the notebook (Village.PAGES), each put up where that part of the story
 ## happened. Whoever finds one takes it along for the whole team; it can be read again at home. The drawings
 ## are on one sheet, made by tools/lapok.py; the words are the game's own (lap_<id>).
 

@@ -722,7 +722,7 @@ func _sign() -> void:
 	root.add_child(MeshLib.box(Vector3(1.9, 0.75, 0.06), _wood_mat(Color(0.46, 0.34, 0.22)), Vector3(0, 1.45, 0)))
 	root.add_child(MeshLib.box(Vector3(2.1, 0.06, 0.3), wood, Vector3(0, 1.88, 0)))
 	var l := Label3D.new()
-	l.text = "ÖREG BÜKKÖS\nerdei tanösvény"
+	l.text = "BEECH WOODS\nnature trail"
 	l.font = load("res://assets/fonts/Nunito.ttf")
 	l.font_size = 64
 	l.pixel_size = 0.0034

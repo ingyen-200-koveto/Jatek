@@ -683,7 +683,7 @@ def compass(s, cx, cy, R):
     s.body(disc, (0.93, 0.76, 0.50))
     s.ring(np.array(disc), 1.9)
     s.pen(spiral(cx, cy, R * 0.29, 2.7, 0.6), 1.9, (0.9, 0.4), 0.2, curve=False)
-    for t, a, k in (("É", -math.pi / 2, 1.42), ("K", 0, 1.26), ("D", math.pi / 2, 1.28), ("Ny", math.pi, 1.32)):
+    for t, a, k in (("N", -math.pi / 2, 1.42), ("E", 0, 1.26), ("S", math.pi / 2, 1.28), ("W", math.pi, 1.32)):
         s.words(cx + math.cos(a) * R * k, cy + math.sin(a) * R * k + 1, t, 25, font=dr.SERIF_B, ink=True)
 
 
@@ -772,8 +772,8 @@ def scale_bar(s, x, y, w):
         q = [(x + w * i / n, y), (x + w * (i + 1) / n, y), (x + w * (i + 1) / n, y + 9), (x + w * i / n, y + 9)]
         s.body(q, (0.72, 0.42, 0.30) if i % 2 == 0 else (0.98, 0.94, 0.82))
         s.ring(np.array(q), 1.5)
-    s.words(x + w / 2, y - 14, "gyalog 1 óra", 23)
-    s.words(x + w / 2, y + 27, "csigaháton 2 hónap", 23)
+    s.words(x + w / 2, y - 14, "1 hour on foot", 23)
+    s.words(x + w / 2, y + 27, "2 months by snail", 23)
 
 
 def title(s, cx, cy, w, h):
@@ -976,16 +976,16 @@ def draw_map(quality):
     compass(s, 1566, 808, 56)
     scale_bar(s, 1262, 846, 176)
     title(s, 1396, 128, 440, 116)
-    s.words(1396, 115, "CSIGATÉRKÉP", 52, font=dr.SERIF_B, spacing=2.5, ink=True)
-    s.words(1396, 163, "esőben, sötétben, gumicsizmában", 23, font=dr.SERIF_I, ink=True)
+    s.words(1396, 115, "SNAIL MAP", 52, font=dr.SERIF_B, spacing=2.5, ink=True)
+    s.words(1396, 163, "for rain, dark and rubber boots", 23, font=dr.SERIF_I, ink=True)
     frame(s)
     # what grandad wrote on it
-    s.words(454, 227, "vigyázz a vödörre!", 25, 3)
-    s.words(1050, 428, "kong a föld?", 26, 4)
-    s.words(150, 672, "jó víz", 25, 5)
-    s.words(1206, 408, "itt csúszik!", 27, 6)
-    s.words(486, 612, "eső után tele van", 25, 3)
-    s.words(1056, 806, "itthon", 28, -6)
+    s.words(454, 227, "watch your bucket!", 25, 3)
+    s.words(1050, 428, "hollow ground?", 26, 4)
+    s.words(150, 672, "good water", 25, 5)
+    s.words(1206, 408, "slippery here!", 27, 6)
+    s.words(486, 612, "full after rain", 25, 3)
+    s.words(1056, 806, "home", 28, -6)
     # arrows from the notes
     s.mark = Image.new("L", s.ink.size, 0)
     keep_ink, s.ink = s.ink, s.mark
@@ -1368,14 +1368,14 @@ def draw_lower(quality):
     ribbon(s, 400, 706, 300)
     compass(s, 1566, 812, 52)
     title(s, 344, 838, 470, 92)
-    s.words(344, 827, "MÁSODIK LAP", 46, font=dr.SERIF_B, spacing=2.5, ink=True)
-    s.words(344, 866, "az alsó völgy, a tótól a várig", 22, font=dr.SERIF_I, ink=True)
+    s.words(344, 827, "SECOND SHEET", 46, font=dr.SERIF_B, spacing=2.5, ink=True)
+    s.words(344, 866, "the lower valley, lake to fort", 22, font=dr.SERIF_I, ink=True)
     frame(s)
-    s.words(520, 136, "ketten hajtsátok!", 27, -4)
-    s.words(958, 640, "őröl még", 27, 4)
-    s.words(1322, 398, "bakot kell tartani", 27, -3)
-    s.words(330, 404, "ide csak csónakkal", 26, 4)
-    s.words(746, 78, "föl, haza", 27, -4)
+    s.words(520, 136, "takes two to pump!", 27, -4)
+    s.words(958, 640, "still grinding", 27, 4)
+    s.words(1322, 398, "needs a leg up", 27, -3)
+    s.words(330, 404, "only by boat", 26, 4)
+    s.words(746, 78, "up, to home", 27, -4)
     s.mark = Image.new("L", s.ink.size, 0)
     keep_ink, s.ink = s.ink, s.mark
     s.di = ImageDraw.Draw(s.ink)
@@ -1513,7 +1513,7 @@ def cellar(quality):
         s.pen([(x + 30 * k, y - 14 * k), (x + 37 * k, y - 21 * k)], 1.1)
     for x in (84, 150, 188):
         s.pen([(x, 121), (x + 1, 117), (x + 2, 121)], 1.0)
-    s.words(142, 17, "ez kongott!", 21, 2)
+    s.words(142, 17, "rang hollow!", 21, 2)
     return s, w, h
 
 
@@ -1521,8 +1521,8 @@ def lost(quality):
     """LOST: one red bucket."""
     w, h = 176, 214
     s = Sheet(w, h, OUT * quality * 1.2, 41)
-    s.words(w / 2, 24, "ELVESZETT", 26, font=dr.SERIF_B, ink=True, spacing=1)
-    s.words(w / 2, 49, "1 db piros vödör", 20, font=dr.SERIF_I, ink=True)
+    s.words(w / 2, 24, "LOST", 26, font=dr.SERIF_B, ink=True, spacing=1)
+    s.words(w / 2, 49, "1 red bucket", 20, font=dr.SERIF_I, ink=True)
     s.figure("szarvas.png", 102, 158, 104, 1.8, 3, 0.7, 1.0, dark=0.86, lift=0.30)
     # the bucket hangs from its mouth
     x, y = 52, 112
@@ -1532,8 +1532,8 @@ def lost(quality):
     s.pen([(x - 11, y + 8), (x - 8, y - 4), (x, y - 9), (x + 8, y - 4), (x + 11, y + 8)], 1.5)
     s.pen([(x - 11, y + 8), (x, y + 11), (x + 11, y + 8)], 1.2)
     s.pen([(20, 160), (90, 162), (160, 159)], 1.2, (0.2, 0.2), 0.5)
-    s.words(w / 2, 175, "Utoljára egy őz szájában látták.", 13.5, font=dr.SERIF, ink=True)
-    s.words(w / 2, 194, "A megtaláló jutalma: 3 csiga", 14.5, font=dr.SERIF_I, ink=True)
+    s.words(w / 2, 175, "Last seen in the mouth of a deer.", 13.5, font=dr.SERIF, ink=True)
+    s.words(w / 2, 194, "Reward: 3 snails", 14.5, font=dr.SERIF_I, ink=True)
     return s, w, h
 
 
@@ -1541,9 +1541,9 @@ def duty(quality):
     """Who washes the buckets this week?"""
     w, h = 150, 190
     s = Sheet(w, h, OUT * quality * 1.2, 51)
-    s.words(w / 2, 24, "Vödörmosás", 27)
+    s.words(w / 2, 24, "Bucket washing", 27)
     s.pen([(24, 40), (w / 2, 41), (w - 24, 39)], 1.4)
-    for i, (d, n) in enumerate((("H", "Pista"), ("K", "Pista"), ("Sze", "Pista"), ("Cs", "Pista (megint)"), ("P", "nem Pista!"))):
+    for i, (d, n) in enumerate((("Mon", "Rusty"), ("Tue", "Rusty"), ("Wed", "Rusty"), ("Thu", "Rusty (again)"), ("Fri", "not Rusty!"))):
         y = 62 + i * 23
         s.words(16, y, d, 19, 0, anchor="lm")
         s.words(46, y, n, 18 if len(n) < 10 else 16.5, s.r.uniform(-1, 1), anchor="lm")

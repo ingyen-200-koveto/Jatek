@@ -15,7 +15,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 from scipy import ndimage as nd
 
-from lettering import ROOT, TAU, TEX, brushed, noise, spline
+from lettering import ROOT, TAU, TEX, brushed, noise, snail, spline
 
 W, H = 2048, 1024
 RED, DARK = (152, 40, 24), (46, 27, 18)
@@ -230,7 +230,7 @@ def centred(d, w, y, text, f, fill, spacing=0):
 
 
 def dial(n=500):
-    """The scale's face: eight kilos round, a mark every fifty grams."""
+    """The scale's face: sixteen pounds round, a mark every tenth of one."""
     ss = 2
     m = n * ss
     yy, xx = np.mgrid[0:m, 0:m]
@@ -253,30 +253,36 @@ def dial(n=500):
         d.line((c + s_ * r0 * c, c - c_ * r0 * c, c + s_ * 0.895 * c, c - c_ * 0.895 * c), fill=red if k == 0 else ink, width=wd)
         if big:
             f = font("Nunito.ttf", 40 * ss, 900)
-            d.text((c + s_ * 0.655 * c, c - c_ * 0.655 * c), str(k // 20), font=f, fill=red if k == 0 else ink, anchor="mm")
+            d.text((c + s_ * 0.655 * c, c - c_ * 0.655 * c), str(k // 10), font=f, fill=red if k == 0 else ink, anchor="mm")
     d.ellipse((c - 0.915 * c, c - 0.915 * c, c + 0.915 * c, c + 0.915 * c), outline=ink, width=3 * ss)
-    centred(d, m, c - 0.36 * c, "PRECÍZ", font("Fredoka.ttf", 34 * ss, 600), red, 3 * ss)
-    centred(d, m, c + 0.33 * c, "csigamérleg", font("Fredoka.ttf", 26 * ss, 500), ink)
-    centred(d, m, c + 0.46 * c, "kg", font("Nunito.ttf", 30 * ss, 800), ink)
+    centred(d, m, c - 0.36 * c, "HONEST", font("Fredoka.ttf", 30 * ss, 600), red, 3 * ss)
+    centred(d, m, c + 0.33 * c, "snail scale", font("Fredoka.ttf", 26 * ss, 500), ink)
+    centred(d, m, c + 0.46 * c, "lb", font("Nunito.ttf", 32 * ss, 800), ink)
     im = im.resize((n, n), Image.BOX)
     return im
 
 
 def plate(text):
-    w, h = 340, 76
-    im = Image.new("RGBA", (w, h), (232, 232, 224, 255))
+    """A licence plate, twice as wide as it is high: pressed letters, a snail between them, the state's motto."""
+    w, h = 300, 150
+    green, dark = (30, 84, 62, 255), (22, 58, 46, 255)
+    im = Image.new("RGBA", (w, h), (236, 234, 220, 255))
     d = ImageDraw.Draw(im)
-    d.rounded_rectangle((2, 2, w - 3, h - 3), 9, outline=(30, 30, 32, 255), width=4)
-    d.rectangle((8, 8, 38, h - 9), fill=(34, 66, 140, 255))
-    d.text((23, h - 22), "H", font=font("Nunito.ttf", 24, 900), fill=(245, 245, 240, 255), anchor="mm")
-    for k in range(10):
-        a = TAU * k / 10
-        d.ellipse((23 + math.sin(a) * 9 - 1.5, 26 - math.cos(a) * 9 - 1.5, 23 + math.sin(a) * 9 + 1.5, 26 - math.cos(a) * 9 + 1.5), fill=(240, 205, 60, 255))
-    x = 58
-    f = font("Nunito.ttf", 55, 900)
-    for c in text:
-        d.text((x, h / 2 + 1), c, font=f, fill=(24, 24, 26, 255), anchor="lm")
-        x += f.getlength(c) + 4
+    d.rounded_rectangle((3, 3, w - 4, h - 4), 13, outline=green, width=5)
+    centred(d, w, 24, "SNAIL HOLLOW", font("Nunito.ttf", 21, 900), green, 1.5)
+    centred(d, w, h - 21, "THE SLOW STATE", font("Nunito.ttf", 17, 900), green, 1.5)
+    a, b = text.split("-")
+    f = font("Nunito.ttf", 62, 900)
+    la, lb = f.getlength(a), f.getlength(b)
+    x = (w - la - lb - 40) / 2
+    for q, col in ((2, (188, 186, 172, 255)), (0, dark)):
+        d.text((x + q, h / 2 + 2 + q), a, font=f, fill=col, anchor="lm")
+        d.text((x + la + 40 + q, h / 2 + 2 + q), b, font=f, fill=col, anchor="lm")
+    snail(d, x + la + 19, h / 2 + 7, 18, False, (150, 108, 62, 255), (190, 78, 34, 255), (84, 42, 24, 255))
+    for x in (44, w - 45):                                 # its bolts, and the tag of the year
+        d.ellipse((x - 6, 17, x + 6, 29), fill=(150, 146, 136, 255), outline=(92, 88, 80, 255), width=2)
+    d.rounded_rectangle((w - 50, h - 36, w - 16, h - 12), 3, fill=(206, 132, 34, 255))
+    d.text((w - 33, h - 24), "87", font=font("Nunito.ttf", 18, 900), fill=(40, 26, 12, 255), anchor="mm")
     a = np.asarray(im).astype(float)
     mud = noise((h, w), 9, 8) * 0.6 + noise((h, w), 2, 9) * 0.5 + np.linspace(-0.6, 1.0, h)[:, None]
     a[..., :3] = lerp(a[..., :3], np.array((120, 98, 66)), 0.75 * sstep(0.6, 1.9, mud))
@@ -290,12 +296,12 @@ def licence():
     ink, red = (52, 40, 34, 255), (150, 34, 26, 255)
     d.rectangle((14, 14, w - 15, h - 15), outline=ink, width=3)
     d.rectangle((20, 20, w - 21, h - 21), outline=ink, width=1)
-    centred(d, w, 52, "CSIGAHÁZA KÖZSÉG", font("Nunito.ttf", 20, 800), ink)
-    centred(d, w, 92, "ENGEDÉLY", font("Fredoka.ttf", 44, 600), ink, 1)
+    centred(d, w, 52, "TOWN OF SNAIL HOLLOW", font("Nunito.ttf", 18, 800), ink)
+    centred(d, w, 92, "LICENSE", font("Fredoka.ttf", 46, 600), ink, 1)
     f = font("Nunito.ttf", 17, 600)
-    for i, t in enumerate(("melynek birtokosa", "", "a község határában", "éti csigát vehet át,", "méltányos áron.", "", "Sietnie tilos.")):
-        centred(d, w, 140 + i * 25, t, f if t != "Sietnie tilos." else font("Nunito.ttf", 19, 900), ink)
-    centred(d, w, 165, "Dezső", font("Fredoka.ttf", 27, 500), (38, 52, 110, 255))
+    for i, t in enumerate(("The holder of this,", "", "may buy snails", "within town limits", "at a fair price.", "", "No hurrying.")):
+        centred(d, w, 140 + i * 25, t, f if t != "No hurrying." else font("Nunito.ttf", 19, 900), ink)
+    centred(d, w, 165, "Earl", font("Fredoka.ttf", 27, 500), (38, 52, 110, 255))
     st = Image.new("RGBA", (130, 130), (0, 0, 0, 0))
     e = ImageDraw.Draw(st)
     e.ellipse((6, 6, 123, 123), outline=red, width=4)
@@ -322,20 +328,24 @@ def label(lines, w, h, seed, edge=RED, tone=(240, 230, 200)):
     return im
 
 
-def sticker_h():
-    im = Image.new("RGBA", (150, 100), (0, 0, 0, 0))
+def sticker_oval():
+    ss = 3
+    im = Image.new("RGBA", (150 * ss, 100 * ss), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
-    d.ellipse((2, 2, 147, 97), fill=(236, 234, 224, 255), outline=(28, 28, 28, 255), width=5)
-    d.text((75, 50), "H", font=font("Nunito.ttf", 74, 900), fill=(24, 24, 24, 255), anchor="mm")
-    return im
+    d.ellipse((2 * ss, 2 * ss, 147 * ss, 97 * ss), fill=(236, 234, 224, 255), outline=(28, 28, 28, 255), width=5 * ss)
+    snail(d, 71 * ss, 52 * ss, 48 * ss, False, (60, 54, 46, 255), (190, 78, 34, 255), (84, 42, 24, 255))
+    return im.resize((150, 100), Image.LANCZOS)
 
 
 def sticker_5():
     """The van's own speed limit."""
-    im = Image.new("RGBA", (130, 130), (0, 0, 0, 0))
+    im = Image.new("RGBA", (112, 140), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
-    d.ellipse((2, 2, 127, 127), fill=(240, 238, 230, 255), outline=(176, 28, 22, 255), width=15)
-    d.text((65, 63), "5", font=font("Nunito.ttf", 84, 900), fill=(26, 26, 26, 255), anchor="mm")
+    d.rounded_rectangle((1, 1, 110, 138), 11, fill=(240, 238, 230, 255))
+    d.rounded_rectangle((6, 6, 105, 133), 8, outline=(26, 26, 26, 255), width=3)
+    for t, y in (("SPEED", 25), ("LIMIT", 47)):
+        d.text((56, y), t, font=font("Nunito.ttf", 24, 900), fill=(26, 26, 26, 255), anchor="mm")
+    d.text((56, 93), "5", font=font("Nunito.ttf", 76, 900), fill=(26, 26, 26, 255), anchor="mm")
     return im
 
 
@@ -351,7 +361,7 @@ def advert():
     im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     m = mascot(500, 3)
     im.alpha_composite(m, (0, 12))
-    for text, hl, y, sd, face, shade in (("CSIGA-", 128, 0.205, 31, RED, DARK), ("FELVÁSÁRLÁS", 72, 0.545, 37, RED, DARK), ("napi áron · készpénzért", 40, 0.825, 43, DARK, None)):
+    for text, hl, y, sd, face, shade in (("EARL'S", 118, 0.205, 31, RED, DARK), ("ESCARGOT", 88, 0.545, 37, RED, DARK), ("snails bought for cash", 40, 0.825, 43, DARK, None)):
         q = brushed(text, (720, 200), face, shade, hl, sd, wght=600 if hl > 60 else 500, tight=0.05 if hl > 60 else 0.03, weather=1.0 if hl > 60 else 0.35)
         im.alpha_composite(q, (678, int(y * h) - 100))
     return im
@@ -371,18 +381,18 @@ def fill_under(im):
 def main():
     parts = {
         "oldal": advert(),
-        "tabla": brushed("CSIGAFELVÁSÁRLÁS", (1536, 216), RED, DARK, 107, 51, wght=620),
+        "tabla": brushed("WE BUY SNAILS", (1536, 216), RED, DARK, 118, 51, wght=620),
         "szamlap": dial(460),
-        "pult": brushed("ÉTI CSIGA · NAPI ÁRON", (1000, 108), CREAM, DARK, 61, 61),
-        "lassan": brushed("LASSAN JÁRJ,", (420, 84), RED, None, 40, 71, wght=560),
-        "tovabb": brushed("TOVÁBB ÉRSZ!", (420, 84), RED, None, 40, 73, wght=560),
-        "ajto": two_lines("DEZSŐ", "csigafelvásárló", 330, 150, RED, None, 58, 27, 81, -0.17, 0.27),
-        "jelveny": brushed("Cammogó", (300, 92), CREAM, None, 42, 91, wght=520),
-        "rendszam": plate("CSG-042"),
+        "pult": brushed("FAIR PRICES · CASH", (1000, 108), CREAM, DARK, 61, 61),
+        "lassan": brushed("SLOW & STEADY", (420, 84), RED, None, 34, 71, wght=560),
+        "tovabb": brushed("GETS THE SNAIL", (420, 84), RED, None, 34, 73, wght=560),
+        "ajto": two_lines("EARL", "snail buyer", 330, 150, RED, None, 58, 27, 81, -0.17, 0.27),
+        "jelveny": brushed("Meander", (300, 92), CREAM, None, 42, 91, wght=520),
+        "rendszam": plate("SNL-042").resize((240, 120), Image.LANCZOS),
         "engedely": licence().resize((246, 336), Image.LANCZOS),
-        "gizi": label([("GIZI", 58, 48, RED, "Fredoka.ttf", 600), ("nem eladó!", 27, 98, DARK, "Nunito.ttf", 800)], 220, 130, 33),
-        "nyitva": label([("NYITVA", 62, 60, (36, 84, 48), "Fredoka.ttf", 600)], 280, 116, 35, (36, 84, 48)),
-        "h": sticker_h(), "otos": sticker_5(),
+        "gizi": label([("MABEL", 54, 48, RED, "Fredoka.ttf", 600), ("not for sale!", 27, 98, DARK, "Nunito.ttf", 800)], 220, 130, 33),
+        "nyitva": label([("OPEN", 66, 60, (36, 84, 48), "Fredoka.ttf", 600)], 280, 116, 35, (36, 84, 48)),
+        "h": sticker_oval(), "otos": sticker_5(),
     }
     sheet = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     where = {"_": [W, H]}

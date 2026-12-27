@@ -126,23 +126,33 @@ def golden(h, seed=5):
     return np.dstack([col, al * 255])
 
 
-def tulip(d, x, y, s, a, red=(178, 34, 28), white=(246, 236, 214), green=(38, 96, 52)):
-    """A tulip as they embroider and paint it: (x, y) its foot, a its lean."""
+def sunflower(d, x, y, s, a, turn=0.0):
+    """A sunflower as a sign painter does it: (x, y) its foot, a its lean, turn the way its face looks."""
     ca, sa = math.cos(a), math.sin(a)
     P = lambda u, v: ((x + (u * ca + v * sa) * s) * K, (y - (v * ca - u * sa) * s) * K)
     curve = lambda pts, n=30: [P(*p) for p in spline(pts, n)]
-    d.line(curve([(0, 0), (0.03, 0.5), (0, 1.0)]), fill=green, width=int(0.055 * s * K))
-    for m in (1, -1):
-        d.polygon(curve([(0, 0.18), (0.20 * m, 0.30), (0.40 * m, 0.62), (0.28 * m, 0.70), (0.08 * m, 0.50), (0, 0.18)], 40), fill=green)
-        d.line(curve([(0.02 * m, 0.26), (0.16 * m, 0.42), (0.31 * m, 0.64)]), fill=(120, 168, 92), width=max(1, int(0.018 * s * K)))
-    d.polygon(curve([(0, 0.92), (0.24, 1.00), (0.33, 1.26), (0.40, 1.56), (0.18, 1.42), (0, 1.66), (-0.18, 1.42), (-0.40, 1.56), (-0.33, 1.26), (-0.24, 1.00), (0, 0.92)], 90), fill=red)
-    d.polygon(curve([(0, 1.00), (0.12, 1.16), (0.10, 1.38), (0, 1.54), (-0.10, 1.38), (-0.12, 1.16), (0, 1.00)], 60), fill=white)
-    d.polygon(curve([(0, 1.08), (0.06, 1.18), (0.05, 1.32), (0, 1.42), (-0.05, 1.32), (-0.06, 1.18), (0, 1.08)], 50), fill=red)
-    for m in (1, -1):
-        for q in range(3):
-            c = P(m * (0.205 + 0.028 * q), 1.12 + 0.12 * q)
-            r = 0.022 * s * K
-            d.ellipse([c[0] - r, c[1] - r, c[0] + r, c[1] + r], fill=white)
+    green, pale = (38, 92, 46), (112, 156, 82)
+    d.line(curve([(0, 0), (0.04, 0.5), (0, 1.12)]), fill=green, width=int(0.062 * s * K))
+    for m, v0 in ((1, 0.26), (-1, 0.44), (1, 0.66)):          # heart-shaped leaves, one above the other
+        d.polygon(curve([(0.02, v0), (0.18 * m, v0 + 0.17), (0.40 * m, v0 + 0.16), (0.53 * m, v0 - 0.03), (0.32 * m, v0 - 0.06), (0.12 * m, v0 - 0.05), (0.02, v0)], 50), fill=green)
+        d.line(curve([(0.02, v0), (0.22 * m, v0 + 0.05), (0.46 * m, v0 + 0.00)]), fill=pale, width=max(1, int(0.016 * s * K)))
+    cx, cy = 0.03 * turn, 1.30
+    for ring, n, r0, r1, col in ((0, 17, 0.16, 0.46, (198, 116, 22)), (1, 17, 0.15, 0.42, (244, 182, 40)), (2, 15, 0.14, 0.31, (255, 214, 92))):
+        for i in range(n):
+            t = TAU * (i + ring * 0.5) / n
+            ux, uy = math.cos(t), math.sin(t)
+            q = r1 * (0.93 + 0.07 * math.sin(i * 2.9 + ring))
+            wd = 0.066 - 0.010 * ring
+            m_ = (r0 + q) * 0.52
+            d.polygon(curve([(cx + ux * r0, cy + uy * r0), (cx + ux * m_ - uy * wd, cy + uy * m_ + ux * wd), (cx + ux * q, cy + uy * q), (cx + ux * m_ + uy * wd, cy + uy * m_ - ux * wd), (cx + ux * r0, cy + uy * r0)], 26), fill=col)
+    for r, col in ((0.205, (70, 38, 20)), (0.150, (104, 58, 26)), (0.085, (62, 34, 18))):
+        c = P(cx, cy)
+        d.ellipse([c[0] - r * s * K, c[1] - r * s * K, c[0] + r * s * K, c[1] + r * s * K], fill=col)
+    for i in range(70):                                       # its seeds, in the spiral they grow in
+        t, r = i * 2.39996, 0.022 * math.sqrt(i) * 1.02
+        c = P(cx + math.cos(t) * r, cy + math.sin(t) * r)
+        q = 0.0085 * s * K
+        d.ellipse([c[0] - q, c[1] - q, c[0] + q, c[1] + q], fill=(206, 140, 58) if i > 24 else (150, 92, 40))
 
 
 def hills(rows, seed, base, amp, freq):
@@ -183,15 +193,15 @@ def main():
         s = rnd.uniform(5, 13) * K
         a0 = rnd.uniform(0, 1)
         d.polygon([(x + math.cos(a0 + TAU * q / 8) * s * (1 if q % 2 else 0.36), y + math.sin(a0 + TAU * q / 8) * s * (1 if q % 2 else 0.36)) for q in range(8)], fill=(255, 238, 186))
-    # hills behind hills, and Csigaháza on the second
+    # hills behind hills, and Snail Hollow on the second
     tops = [hills(0, 2, h * 0.735, h * 0.030, 1.3), hills(0, 7, h * 0.800, h * 0.022, 0.9), hills(0, 12, h * 0.885, h * 0.016, 1.6)]
     tone = [(92, 78, 104), (52, 74, 66), (36, 66, 40)]
     for k, (top, c) in enumerate(zip(tops, tone)):
         d.polygon([(0, h)] + [(x, top[x]) for x in range(0, w, 4)] + [(w, top[-1]), (w, h)], fill=c)
         if k == 1:
-            wall, roof, lit = (236, 216, 178), (150, 48, 30), (255, 214, 96)
+            lit = (255, 214, 96)
 
-            def house(x, s, flip=1):
+            def house(x, s, wall=(240, 228, 200), roof=(88, 60, 58)):
                 x *= w
                 y = top[int(x)] + 8 * K
                 q = s * K
@@ -199,16 +209,32 @@ def main():
                 d.polygon([(x - 0.12 * q, y - 0.52 * q), (x + 0.12 * q, y - 1.05 * q), (x + 1.38 * q, y - 1.05 * q), (x + 1.62 * q, y - 0.52 * q)], fill=roof)
                 for i in (0.2, 0.68, 1.12):
                     d.rectangle([x + i * q, y - 0.40 * q, x + (i + 0.20) * q, y - 0.16 * q], fill=lit)
-                d.rectangle([x + 1.0 * q, y - 1.28 * q, x + 1.14 * q, y - 0.98 * q], fill=wall)
-            for x, s in ((0.115, 34), (0.150, 40), (0.262, 38), (0.300, 32), (0.700, 36), (0.742, 42), (0.800, 34), (0.850, 38)):
-                house(x, s)
+                d.rectangle([x + 1.0 * q, y - 1.28 * q, x + 1.14 * q, y - 0.98 * q], fill=(140, 58, 42))
+                d.line([(x - 0.12 * q, y - 0.535 * q), (x + 1.62 * q, y - 0.535 * q)], fill=(250, 244, 226), width=int(1.4 * K))
+            for x, s, *c in ((0.115, 34, (222, 226, 214)), (0.150, 40, (232, 206, 150)), (0.262, 38), (0.300, 32, (176, 196, 196)), (0.700, 36), (0.800, 34, (226, 178, 150)), (0.850, 38, (222, 226, 214))):
+                house(x, s, *c)
+            # a red barn and its silo
+            x, y, q = 0.738 * w, top[int(0.738 * w)] + 8 * K, 50 * K
+            d.rectangle([x + 1.62 * q, y - 1.42 * q, x + 2.02 * q, y], fill=(196, 190, 176))
+            d.pieslice([x + 1.62 * q, y - 1.64 * q, x + 2.02 * q, y - 1.20 * q], 180, 360, fill=(120, 122, 124))
+            d.polygon([(x, y), (x, y - 0.70 * q), (x + 0.20 * q, y - 1.08 * q), (x + 0.72 * q, y - 1.34 * q), (x + 1.24 * q, y - 1.08 * q), (x + 1.44 * q, y - 0.70 * q), (x + 1.44 * q, y)], fill=(150, 36, 28))
+            d.line([(x - 0.08 * q, y - 0.62 * q), (x + 0.18 * q, y - 1.10 * q), (x + 0.72 * q, y - 1.38 * q), (x + 1.26 * q, y - 1.10 * q), (x + 1.52 * q, y - 0.62 * q)], fill=(84, 58, 56), width=5 * K)
+            cream = (250, 240, 220)
+            d.rectangle([x + 0.42 * q, y - 0.58 * q, x + 1.02 * q, y], outline=cream, width=2 * K)
+            d.line([(x + 0.42 * q, y - 0.58 * q), (x + 1.02 * q, y)], fill=cream, width=2 * K)
+            d.line([(x + 1.02 * q, y - 0.58 * q), (x + 0.42 * q, y)], fill=cream, width=2 * K)
+            d.rectangle([x + 0.60 * q, y - 1.00 * q, x + 0.84 * q, y - 0.78 * q], fill=lit)
             # the church
             x, y, q = 0.205 * w, top[int(0.205 * w)] + 8 * K, 44 * K
+            wall, roof = (250, 244, 228), (92, 84, 92)
             d.rectangle([x, y - 0.9 * q, x + 1.5 * q, y], fill=wall)
             d.polygon([(x - 0.05 * q, y - 0.88 * q), (x + 0.1 * q, y - 1.45 * q), (x + 1.4 * q, y - 1.45 * q), (x + 1.58 * q, y - 0.88 * q)], fill=roof)
-            d.rectangle([x - 0.62 * q, y - 2.1 * q, x + 0.02 * q, y], fill=wall)
-            d.polygon([(x - 0.72 * q, y - 2.06 * q), (x - 0.30 * q, y - 3.3 * q), (x + 0.12 * q, y - 2.06 * q)], fill=roof)
-            d.ellipse([x - 0.50 * q, y - 1.95 * q, x - 0.10 * q, y - 1.55 * q], fill=(250, 244, 226), outline=(60, 40, 30), width=2 * K)
+            d.rectangle([x - 0.56 * q, y - 1.75 * q, x + 0.02 * q, y], fill=wall)                       # the tower, the belfry on it, the white spire
+            d.rectangle([x - 0.62 * q, y - 1.80 * q, x + 0.08 * q, y - 1.70 * q], fill=(214, 206, 190))
+            d.rectangle([x - 0.47 * q, y - 2.24 * q, x - 0.07 * q, y - 1.78 * q], fill=wall)
+            d.polygon([(x - 0.53 * q, y - 2.22 * q), (x - 0.27 * q, y - 3.75 * q), (x - 0.01 * q, y - 2.22 * q)], fill=(236, 230, 214))
+            d.rectangle([x - 0.35 * q, y - 2.12 * q, x - 0.19 * q, y - 1.88 * q], fill=(70, 52, 60))
+            d.ellipse([x - 0.43 * q, y - 1.60 * q, x - 0.11 * q, y - 1.28 * q], fill=(252, 248, 236), outline=(60, 40, 30), width=2 * K)
             for i in (0.3, 0.75, 1.15):
                 d.pieslice([x + (i - 0.1) * q, y - 0.66 * q, x + (i + 0.1) * q, y - 0.46 * q], 180, 360, fill=lit)
                 d.rectangle([x + (i - 0.1) * q, y - 0.56 * q, x + (i + 0.1) * q, y - 0.24 * q], fill=lit)
@@ -217,17 +243,17 @@ def main():
     gi = Image.fromarray(np.clip(g, 0, 255).astype(np.uint8), "RGBA")
     im.paste(gi, (int(w * 0.5 - gi.width * 0.490), int(h * 0.962 - gi.height)), gi)
     d = ImageDraw.Draw(im)
-    # grass in front, and tulips in both corners
+    # grass in front, and sunflowers in both corners
     for i in range(520):
         x = rnd.uniform(0, w)
         y = tops[2][int(x) % w] + rnd.uniform(0.02, 0.12) * h
         s = rnd.uniform(9, 22) * K
         d.line([(x, y), (x + rnd.uniform(-6, 6) * K, y - s)], fill=[(58, 104, 52), (80, 132, 62), (28, 54, 34)][i % 3], width=int(rnd.uniform(2, 4) * K))
-    for x, y, s, a0 in ((66, 622, 172, -0.10), (150, 634, 132, 0.16), (232, 640, 104, -0.16), (W - 66, 622, 172, 0.10), (W - 150, 634, 132, -0.16), (W - 232, 640, 104, 0.16)):
-        tulip(d, x, y, s, a0)
+    for x, y, s, a0 in ((232, 640, 100, -0.14), (150, 634, 128, 0.14), (72, 626, 168, -0.08), (W - 232, 640, 100, 0.14), (W - 150, 634, 128, -0.14), (W - 72, 626, 168, 0.08)):
+        sunflower(d, x, y, s, a0, 1.0 if x < W / 2 else -1.0)
     # the ribbon over it all, with the name of the thing
     f = font("Fredoka.ttf", 100 * K, 700)
-    word = "CSIGAFESZTIVÁL"
+    word = "SNAIL FESTIVAL"
     cx, R = w * 0.5, h * 2.6
     cy = h * 0.128 + R
     span = 0.318

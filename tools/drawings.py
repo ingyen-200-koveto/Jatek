@@ -15,6 +15,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 from scipy import ndimage as nd
 
+from kocsi_kepek import plate
 from lettering import noise, sign, spline
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -24,8 +25,8 @@ SIZE = 2048
 WHERE = {
     "tabla": (0, 0, 800, 1120), "plakat": (808, 0, 480, 680), "foto": (1296, 0, 640, 480), "hazirend": (808, 688, 480, 340),
     "foto87": (1296, 488, 480, 640), "recept": (1784, 488, 256, 380), "kepeslap2": (1784, 876, 256, 170), "naptar": (0, 1136, 320, 480),
-    "kreta": (328, 1136, 480, 640), "kepeslap": (816, 1136, 384, 256), "rendszam": (816, 1400, 464, 100), "rendszam2": (816, 1508, 464, 100),
-    "festmeny": (1288, 1136, 640, 480), "cimke": (816, 1616, 464, 160),
+    "kreta": (328, 1136, 480, 640), "kepeslap": (816, 1136, 384, 256), "rendszam": (1288, 1136, 300, 150), "rendszam2": (1600, 1136, 300, 150),
+    "cimke": (816, 1616, 464, 160),
     "szallok": (0, 1784, 1024, 128), "kerti": (1032, 1784, 768, 128),
 }
 F = "/usr/share/fonts/truetype/"
@@ -193,7 +194,7 @@ def tabla():
     d.rectangle((62, 62, W - 63, H - 63), outline=255, width=2)
     d.line((250, 372, W - 250, 372), fill=255, width=2)
     lines = arr(m)
-    t = [(W / 2, 172, "AZ ÉTI CSIGA", font(SERIF_B, 128), "mm", 16), (W / 2, 300, "Helix pomatia L.", font(SERIF_I, 74), "mm")]
+    t = [(W / 2, 172, "THE ROMAN SNAIL", font(SERIF_B, 112), "mm", 10), (W / 2, 300, "Helix pomatia L.", font(SERIF_I, 74), "mm")]
     # the big figure
     c, q = figure("fig1.png", 1330)
     x0, y0 = 130, 520
@@ -230,9 +231,9 @@ def tabla():
     lm = Image.new("L", (W, H), 0)
     ld = ImageDraw.Draw(lm)
     for word, (tx, ty), (u, v), an in (
-            ("szem", (1440, 470), (0.966, 0.185), "mm"), ("tapogató", (1130, 470), (0.928, 0.36), "mm"), ("száj", (1452, 1076), (0.905, 0.93), "mm"),
-            ("a ház csúcsa", (258, 500), (0.268, 0.36), "mm"), ("csigaház", (730, 460), (0.440, 0.24), "mm"), ("köpeny", (905, 1092), (0.470, 0.765), "mm"),
-            ("talp", (640, 1118), (0.420, 0.965), "mm"), ("farok", (190, 1062), (0.055, 0.945), "mm"), ("fej", (1268, 1092), (0.862, 0.72), "mm")):
+            ("eye", (1440, 470), (0.966, 0.185), "mm"), ("feeler", (1130, 470), (0.928, 0.36), "mm"), ("mouth", (1452, 1076), (0.905, 0.93), "mm"),
+            ("apex", (258, 500), (0.268, 0.36), "mm"), ("shell", (730, 460), (0.440, 0.24), "mm"), ("mantle", (905, 1092), (0.470, 0.765), "mm"),
+            ("foot", (640, 1118), (0.420, 0.965), "mm"), ("tail", (190, 1062), (0.055, 0.945), "mm"), ("head", (1268, 1092), (0.862, 0.72), "mm")):
         t.append((tx, ty, word, f, an))
         px, py = P(u, v)
         up = 34 if ty < py else -34
@@ -274,14 +275,14 @@ def tabla():
         l = np.clip(1.0 - np.hypot(xx - px + 9, yy - py + 10) / 44, 0, 1)
         a[b] = np.array([0.95, 0.92, 0.84]) * (0.62 + 0.42 * l[b][:, None])
         a = ink(a, smooth(3.4, 1.4, np.abs(z - 26)), black, 0.9)
-    t += [(330, 1680, "így nő a háza", f, "mm"), (800, 1680, "a ház szája", f, "mm"), (1285, 1680, "peték a földben", f, "mm")]
+    t += [(330, 1680, "how its shell grows", f, "mm"), (800, 1680, "the mouth of the shell", f, "mm"), (1285, 1680, "eggs in the soil", f, "mm")]
     # its year, drawn as a ring of months would be too much: four lines tell it
     ld.line((250, 1752, W - 250, 1752), fill=255, width=2)
     a = ink(a, arr(lm), black, 0.9)
     s = font(SERIF, 47)
-    for i, row in enumerate(("Esős tavaszi éjszakákon jár. Nappal az avar alatt pihen.", "A talpa nyálkán siklik, naponta néhány métert halad.", "Télre bemászik a földbe, és mészfedővel zárja be a házát.", "Szabadon ritkán él tovább nyolc-tíz évnél.")):
+    for i, row in enumerate(("Out on rainy spring nights. By day it rests under the leaves.", "Its foot glides on slime, a few yards a day will do.", "For the winter it digs in and shuts its shell with a lid of chalk.", "In the wild it seldom lives past eight or ten years.")):
         t.append((W / 2, 1822 + i * 66, row, s, "mm"))
-    t.append((W / 2, 2128, "ISKOLAI FALITÁBLA  ·  12. SZÁM", font(SERIF, 34), "mm", 5))
+    t.append((W / 2, 2128, "CLASSROOM WALL CHART  ·  NO. 12", font(SERIF, 34), "mm", 5))
     a = ink(a, lines, black, 0.92)
     a = ink(a, text_mask(W, H, t), black, 0.95)
     # the print is worn where it was folded and handled
@@ -352,19 +353,19 @@ def naptar():
     bar = np.zeros((H, W))
     bar[34:190, 34:W - 34] = 1
     a = ink(a, bar, red, 0.88)
-    p = text_mask(W, H, [(W / 2, 112, "ÁPRILIS", font(SERIF_B, 104), "mm", 8)])
+    p = text_mask(W, H, [(W / 2, 112, "APRIL", font(SERIF_B, 112), "mm", 14)])
     a = a * (1 - p[..., None]) + np.array([0.95, 0.91, 0.82]) * p[..., None]
     f, fb = font(SERIF_B, 56), font(SERIF_B, 30)
     t, sun = [], []
     x0, y0, dx, dy = 78, 300, 80.5, 98
-    for i, n in enumerate("HKSCPSV"):
-        (sun if i == 6 else t).append((x0 + i * dx, 236, {"C": "Cs"}.get(n, "Sz" if n == "S" and i in (2, 5) else n), fb, "mm"))
+    for i, n in enumerate("SMTWTFS"):
+        (sun if i == 0 else t).append((x0 + i * dx, 236, n, fb, "mm"))
     cell = {}
     for n in range(1, 31):
-        k = n + 1
+        k = n + 2                             # (the first was a Wednesday)
         c, r = k % 7, k // 7
         cell[n] = (x0 + c * dx, y0 + r * dy)
-        (sun if c == 6 else t).append((*cell[n], str(n), f, "mm"))
+        (sun if c == 0 else t).append((*cell[n], str(n), f, "mm"))
     grid = Image.new("L", (W, H), 0)
     d = ImageDraw.Draw(grid)
     for r in range(6):
@@ -387,7 +388,7 @@ def naptar():
     pen_line(d, [(x - 26, y - 24), (x, y), (x + 28, y + 26)], 4)
     pen_line(d, [(x + 24, y - 26), (x, y + 2), (x - 24, y + 24)], 4)
     a = ink(a, nd.gaussian_filter(arr(pen), 0.6), blue, 0.9)
-    note = text_mask(W, H, [(W / 2 + 8, 848, "eső! egész héten", font(HAND, 62), "mm")])
+    note = text_mask(W, H, [(W / 2 + 8, 848, "rain! all week long", font(HAND, 62), "mm")])
     note = nd.rotate(note, 2.4, reshape=False, order=1)
     a = ink(a, note, blue, 0.88)
     a[:12] *= 0.0 + 1.0
@@ -439,9 +440,9 @@ def kepeslap():
         if i % 5 == 0:
             d.line((x + b, H * 2 - L - 10, x + b + 3, H * 2 - L + 74), fill=(104, 66, 36), width=17)
     f = font(ROUND, 190, 600)
-    d.text((W + 8, 282 + 9), "Balaton", font=f, fill=(90, 30, 22), anchor="mm")
-    d.text((W, 282), "Balaton", font=f, fill=(250, 238, 206), anchor="mm")
-    d.text((W, 142), "Üdvözlet a tópartról!", font=font(ROUND, 66, 500), fill=(250, 240, 214), anchor="mm")
+    d.text((W + 8, 282 + 9), "Loon Lake", font=f, fill=(90, 30, 22), anchor="mm")
+    d.text((W, 282), "Loon Lake", font=f, fill=(250, 238, 206), anchor="mm")
+    d.text((W, 142), "Greetings from", font=font(ROUND, 66, 500), fill=(250, 240, 214), anchor="mm")
     a = arr(im.resize((W, H), Image.LANCZOS))
     a = halftone(a, 5.0)
     p = paper(W, H, 81, (0.945, 0.925, 0.865), 0.45)
@@ -469,7 +470,7 @@ def kepeslap2():
     col = np.clip(np.where(c @ np.array([0.3, 0.59, 0.11]) > 0.60, 1.0, 0.82)[..., None] * np.array([0.98, 0.90, 0.70]), 0, 1)
     z = z * (1 - q[..., None]) + col * q[..., None]
     a[y:y + h, x:x + w] = ink(z, e, (0.25, 0.12, 0.08), 0.9)
-    p = text_mask(W, H, [(W / 2, 92, "Lassan, de biztosan!", font(ROUND, 88, 600), "mm")])
+    p = text_mask(W, H, [(W / 2, 92, "Slow but sure!", font(ROUND, 88, 600), "mm")])
     a = a * (1 - p[..., None]) + np.array([0.98, 0.93, 0.80]) * p[..., None]
     pp = paper(W, H, 85, (0.945, 0.925, 0.865), 0.45)
     pp[26:-26, 26:-26] = halftone(a, 5.0)[26:-26, 26:-26]
@@ -510,23 +511,13 @@ def hazirend():
     W, H = 960, 680
     blue = (0.10, 0.17, 0.34)
     a, e, xx, yy = enamel(W, H, (0.925, 0.915, 0.875), (blue, 12, 26, 32), 91, None)
-    t = [(W / 2, 112, "HÁZIREND", font(ROUND, 108, 600), "mm", 6)]
-    for i, row in enumerate(("Csizmát le!", "A csigákat nem ijesztgetjük.", "Eső ellen nincs panasz.", "Aki utoljára jön, az főzi a teát.")):
+    t = [(W / 2, 112, "HOUSE RULES", font(ROUND, 104, 600), "mm", 6)]
+    for i, row in enumerate(("Boots off!", "No scaring the snails.", "No complaining about the rain.", "Last one in makes the coffee.")):
         t.append((104, 246 + i * 98, "%d." % (i + 1), font(SERIF_B, 56), "lm"))
         t.append((172, 246 + i * 98, row, font(SERIF, 56), "lm"))
     a = a * (1 - (m := text_mask(W, H, t)[..., None])) + np.array(blue) * m
     holes = [(x, y) for x in (38, W - 38) for y in (38, H - 38)]
     return chipped(a, e, xx, yy, holes, 92)
-
-
-def plate(text, seed):
-    W, H = 928, 200
-    a, e, xx, yy = enamel(W, H, (0.90, 0.895, 0.86), ((0.08, 0.08, 0.08), 3, 9, 14), seed, None)
-    m = text_mask(W, H, [(W / 2, H / 2 + 6, text, font(F + "dejavu/DejaVuSansCondensed-Bold.ttf", 150), "mm", 22)])[..., None]
-    a = a * (1 - m) + np.array([0.09, 0.09, 0.10]) * m
-    k = smooth(0.6, 2.0, noise((H, W), 26, seed + 7) + 1.6 * (yy / H - 0.4))
-    a = a * (1 - 0.55 * k[..., None]) + np.array([0.36, 0.29, 0.21]) * 0.55 * k[..., None]        # road dirt
-    return chipped(a, e, xx, yy, [(250, 26), (W - 250, 26)], seed + 1, 0.55)
 
 
 def cimke():
@@ -537,11 +528,11 @@ def cimke():
     m = Image.new("L", (W, H), 0)
     d = ImageDraw.Draw(m)
     t = []
-    for i, (n, y) in enumerate((("MÉZ", "akác"), ("SÓ", ""), ("LISZT", "finom"), ("TEA", "csipkebogyó"))):
+    for i, (n, y) in enumerate((("HONEY", "clover"), ("SALT", ""), ("FLOUR", "sifted"), ("COFFEE", "dark roast"))):
         x = i * 232
         d.rounded_rectangle((x + 10, 10, x + 222, H - 11), 18, outline=255, width=6)
         d.rounded_rectangle((x + 22, 22, x + 210, H - 23), 12, outline=255, width=2)
-        t.append((x + 116, 130 if y else 160, n, font(SERIF_B, 54), "mm", 3))
+        t.append((x + 116, 130 if y else 160, n, font(SERIF_B, 54 if len(n) < 5 else 46 if len(n) < 6 else 39), "mm", 3))
         if y:
             t.append((x + 116, 214, y, font(HAND, 38), "mm"))
     a = ink(a, arr(m), red, 0.9)
@@ -588,7 +579,7 @@ def szallok():
     out = []
     cream, green, teal, red, sand, navy = (0.92, 0.88, 0.76), (0.20, 0.34, 0.16), (0.16, 0.42, 0.42), (0.68, 0.17, 0.11), (0.88, 0.68, 0.28), (0.15, 0.27, 0.45)
     star = lambda n: "\u2605" * n
-    for i, (base, top, low, n, c) in enumerate(((cream, "Erdei", "Panzió", 3, green), (teal, "Kert", "Szálló", 4, cream), (sand, "Szikla", "Motel", 2, (0.24, 0.16, 0.10)), (navy, "Csiga", "Strand", 5, cream))):
+    for i, (base, top, low, n, c) in enumerate(((cream, "Woods", "Inn", 3, green), (teal, "Garden", "Hotel", 4, cream), (sand, "Rocky", "Motel", 2, (0.24, 0.16, 0.10)), (navy, "Snail", "Beach", 5, cream))):
         W, H = 512, 256
         words = [(190, 78, top, 84, c, 1.0), (222, 166, low, 88, c, 1.0)]
         a = little_sign(W, H, base, words, 300 + i * 11, lambda W, H, c=c, i=i: [((0.80, 0.25, 0.15) if i in (0, 2) else (0.95, 0.75, 0.30), brush_snail(428, 96, 1.35, 1, 8)(W, H))])
@@ -629,7 +620,7 @@ def kerti():
     paradi = blobs([((0.80, 0.16, 0.09), [("o", 208, 88, 44, 40), ("o", 306, 96, 38, 34)]), ((0.95, 0.52, 0.42), [("o", 192, 72, 11, 7), ("o", 292, 82, 9, 6)]), ((0.24, 0.42, 0.14), [("l", [(180, 52), (208, 56), (238, 50)], 9), ("l", [(208, 56), (212, 30), (256, 22), (300, 40), (306, 66)], 7), ("l", [(284, 66), (306, 68), (330, 62)], 8)])])
     eso = blobs([((0.22, 0.45, 0.66), [("p", [(256 + dx + 26 * k * math.sin(t) * math.sin(t / 2) ** 1.4, dy - 36 * k * math.cos(t)) for t in np.linspace(0, math.tau, 40)]) for dx, dy, k in ((-70, 84, 1.0), (0, 66, 1.35), (72, 90, 0.95))]), ((0.80, 0.90, 0.95), [("l", [(244, 72), (248, 92), (258, 100)], 6)])])
     out = []
-    for i, (t, art) in enumerate((("saláta", salata), ("paradicsom", paradi), ("esővíz", eso))):
+    for i, (t, art) in enumerate((("lettuce", salata), ("tomatoes", paradi), ("rainwater", eso))):
         out.append(little_sign(512, 256, cream, [(256, 196, t, 72 if len(t) < 8 else 64, c, 0.8)], 360 + i * 9, art))
     return np.concatenate(out, axis=1)
 
@@ -677,10 +668,10 @@ def plakat():
         nonlocal a
         p = text_mask(W, H, items)[..., None]
         a = a * (1 - p) + np.array(colr) * p
-    put([(W / 2, 128, "XII. FALUSI", font(ROUND, 88, 600), "mm", 8), (W / 2, 262, "CSIGAFESZTIVÁL", font(ROUND, 92, 700), "mm", 7)], (0.40, 0.09, 0.07))
-    put([(W / 2, 1010, "1987. MÁJUS 23.", font(ROUND, 96, 600), "mm", 4)], cream)
-    put([(W / 2, 1122, "csigaszedő verseny · csigafutam", font(ROUND, 48, 500), "mm"), (W / 2, 1188, "tombola · lángos · este bál", font(ROUND, 48, 500), "mm")], (0.97, 0.80, 0.45))
-    put([(W / 2, 1284, "Fődíj: az ARANYCSIGA", font(ROUND, 60, 600), "mm")], cream)
+    put([(W / 2, 128, "12th ANNUAL", font(ROUND, 88, 600), "mm", 8), (W / 2, 262, "SNAIL FESTIVAL", font(ROUND, 88, 700), "mm", 7)], (0.40, 0.09, 0.07))
+    put([(W / 2, 1010, "JUNE 14, 1987", font(ROUND, 100, 600), "mm", 5)], cream)
+    put([(W / 2, 1122, "picking contest · snail derby", font(ROUND, 48, 500), "mm"), (W / 2, 1188, "raffle · pie · barn dance", font(ROUND, 48, 500), "mm")], (0.97, 0.80, 0.45))
+    put([(W / 2, 1284, "Grand prize: the GOLDEN SNAIL", font(ROUND, 48, 600), "mm")], cream)
     p = arr(m)[..., None]
     a = a * (1 - p) + np.array([0.40, 0.09, 0.07]) * p
     # a silk-screen print on thin paper: inks a touch uneven, sun-bleached, folded in four
@@ -703,8 +694,8 @@ def recept():
         ln += np.exp(-((yy - 236 - i * 72) / 1.6) ** 2)
     a = ink(a, ln, (0.45, 0.55, 0.68), 0.35)
     f = font(HAND, 62)
-    t = [(W / 2, 128, "Esőűző tea", font(HAND, 92), "mm")]
-    for i, r in enumerate(("1 marék csipkebogyó", "1 szál kakukkfű", "2 kanál hársméz", "fél citrom leve", "", "Forró vízzel leönteni,", "tíz percig hagyni.", "Csizma után azonnal", "meginni!", "", "Csigának nem jár.")):
+    t = [(W / 2, 128, "Rainy-Day Tea", font(HAND, 92), "mm")]
+    for i, r in enumerate(("a handful of rose hips", "1 sprig of thyme", "2 spoons of honey", "juice of half a lemon", "", "Pour hot water over it,", "wait ten minutes.", "Drink it as soon as", "the boots are off!", "", "Not for snails.")):
         t.append((74, 218 + i * 72, r, f, "lm"))
     m = text_mask(W, H, t)
     m = nd.map_coordinates(m, [yy + 2.2 * noise((H, W), 34, 3), xx + 2.2 * noise((H, W), 34, 4)], order=1)
@@ -737,9 +728,9 @@ def kreta():
             m = nd.rotate(m, rot, reshape=False, order=1)
         yy, xx = np.mgrid[0:H, 0:W]
         put(nd.map_coordinates(m, [yy + 1.8 * noise((H, W), 26, s + 5), xx + 1.8 * noise((H, W), 26, s + 6)], order=1), c, s)
-    words([(W / 2, 170, "Ma éjjel", font(ROUND, 150, 500), "mm")], white, 1, 1.5)
-    words([(W / 2, 360, "eső: 90%", font(ROUND, 128, 500), "mm")], blue, 2, -1.0)
-    words([(W / 2, 1130, "hajrá, csigák!", font(ROUND, 104, 500), "mm")], yellow, 3, 1.2)
+    words([(W / 2, 170, "Tonight", font(ROUND, 150, 500), "mm")], white, 1, 1.5)
+    words([(W / 2, 360, "rain: 90%", font(ROUND, 128, 500), "mm")], blue, 2, -1.0)
+    words([(W / 2, 1130, "go, snails, go!", font(ROUND, 104, 500), "mm")], yellow, 3, 1.2)
     m = Image.new("L", (W, H), 0)
     d = ImageDraw.Draw(m)
     # a snail in one go, drops falling round it
@@ -764,50 +755,12 @@ def kreta():
     return a
 
 
-def festmeny():
-    """A small oil sketch of the yard at dusk, laid on in strokes from a picture of it."""
-    src = os.path.join(SRC, "udvar.png")
-    W, H = 960, 720
-    im = Image.open(src).convert("RGB")
-    k = max(W / im.width, H / im.height)
-    im = im.resize((int(im.width * k), int(im.height * k)), Image.LANCZOS)
-    x, y = (im.width - W) // 2, (im.height - H) // 2
-    a = arr(im.crop((x, y, x + W, y + H)))
-    a = np.clip((a - 0.02) * 1.35, 0, 1) ** 0.80
-    q = np.random.default_rng(121)
-    can = Image.new("RGB", (W, H), (92, 74, 54))
-    L = a.mean(axis=2)
-    gx, gy = nd.gaussian_filter(L, 5, order=(0, 1)), nd.gaussian_filter(L, 5, order=(1, 0))
-    for size, n in ((26, 2600), (13, 7000), (6, 15000)):
-        b = nd.gaussian_filter(a, (size * 0.35, size * 0.35, 0))
-        cur = arr(can)
-        err = np.abs(nd.gaussian_filter(cur - b, (size * 0.5, size * 0.5, 0))).sum(axis=2)
-        d = ImageDraw.Draw(can)
-        for i in range(n):
-            px, py = int(q.uniform(0, W)), int(q.uniform(0, H))
-            if size < 26 and err[py, px] < (0.10 if size == 13 else 0.13):
-                continue
-            g = np.array([-gy[py, px], gx[py, px]])
-            m = np.linalg.norm(g)
-            t = g / m if m > 0.0015 else np.array([math.cos(0.3 + q.normal(0, 0.5)), math.sin(0.3 + q.normal(0, 0.5))])
-            s = size * q.uniform(1.2, 2.6)
-            c = np.clip(b[py, px] * q.uniform(0.90, 1.12) + q.normal(0, 0.018, 3), 0, 1)
-            d.line((px - t[0] * s, py - t[1] * s, px + t[0] * s, py + t[1] * s), fill=tuple(int(v * 255) for v in c), width=int(size * q.uniform(0.7, 1.2)))
-    out = arr(can)
-    yy, xx = np.mgrid[0:H, 0:W]
-    canvas = 0.5 + 0.25 * np.cos(xx * 2.1) + 0.25 * np.cos(yy * 2.1)
-    lum = out.mean(axis=2)
-    relief = nd.gaussian_filter(lum, 0.8) - nd.shift(nd.gaussian_filter(lum, 0.8), (1.6, 1.6), order=1, mode="nearest")
-    out = out * (0.96 + 0.05 * canvas)[..., None] + relief[..., None] * 0.55
-    return out * np.array([1.03, 0.98, 0.88])                      # old varnish
-
-
 def rendszam():
-    return plate("CSG·007", 71)
+    return arr(plate("SNL-007").convert("RGB"))
 
 
 def rendszam2():
-    return plate("CSG·108", 75)
+    return arr(plate("SNL-108").convert("RGB"))
 
 
 def one(n):
@@ -841,7 +794,7 @@ def main(names):
     with open(os.path.join(ROOT, "tools/blender/kepek.json"), "w") as f:
         json.dump(dict({"_": SIZE}, **{k: list(v) for k, v in WHERE.items()}), f, indent=1)
     if not names or "csigahaz" in names:
-        sign("tabla_csigahaz.png", "Csigaház", (1024, 256), (150, 40, 26), (238, 226, 196), 132, 23, snails=[(0.075, 0.60, 0.30, False)], down=0.02)
+        sign("tabla_csigahaz.png", "   Snail House", (1024, 256), (150, 40, 26), (238, 226, 196), 104, 23, snails=[(0.080, 0.58, 0.27, False)], down=0.02)
 
 
 if __name__ == "__main__":

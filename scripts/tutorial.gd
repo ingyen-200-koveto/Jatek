@@ -1,7 +1,7 @@
 class_name Tutorial
 extends RefCounted
 ## The first night, one step at a time, on a slip of paper under the night's job: walk, the
-## headlamp, grandad's map, the first snail (a ring points at the nearest one), careful steps and the
+## headlamp, grandpa's map, the first snail (a ring points at the nearest one), careful steps and the
 ## buyer's van. Each step ticks off by itself when it is done, in any order the player finds,
 ## and the whole thing can be skipped from the pause menu. It runs on every machine for its own
 ## player, so a new friend joining an old hand's team gets it too.

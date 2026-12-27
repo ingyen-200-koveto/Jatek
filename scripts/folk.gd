@@ -2,8 +2,8 @@ class_name Folk
 extends Node3D
 ## The people one deals with at home. The master stands in the workshop part of the shed: whoever wants
 ## better gear buys it from him, and he walks over to whatever is being looked at and says what it is good
-## for. The bailiff waits in the yard when grandad's debt is due. The mayor stands on the square: what is
-## mended in the village is paid to her. Once the shop is open again, Ilonka stands at its door.
+## for. The bailiff waits in the yard when grandpa's debt is due. The mayor stands on the square: what is
+## mended in the village is paid to her. Once the shop is open again, Nell stands at its door.
 
 ## Where the master stands in the shed's own space for each view of the shop's camera, and which way he
 ## faces (0 looks to the back wall, PI out into the yard).

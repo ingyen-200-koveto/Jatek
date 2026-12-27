@@ -556,7 +556,7 @@ func _go_lobby() -> void:
 		folk().card = true
 		folk().welcome()
 	Game.play_music("menu")
-	# an old save, or a page finished out of sight: grandad's notebook catches up at the base
+	# an old save, or a page finished out of sight: grandpa's notebook catches up at the base
 	if Net.is_host():
 		var ch := int(Game.story.ch)
 		Game.check_story()
@@ -3029,7 +3029,7 @@ func _did(id: String, had: String) -> void:
 				ui.banner("star", Game.t("ban_done_t"), Game.t("ban_done"))
 				Game.play("goal", -14.0)
 			else:
-				ui.banner("check", Game.t("ban_paid_t"), Game.t("ban_paid") % int(Game.debt.paid))
+				ui.banner("check", Game.t("ban_paid_t"), Game.t("ban_paid") % [int(Game.debt.paid), Village.DEBT.size()])
 		"village":
 			ui.banner(String(Village.repair(parts[1]).icon), Game.t("ban_mended_t"), Game.t("v_" + parts[1]))
 			Game.play("goal", -14.0)
@@ -3316,7 +3316,7 @@ func _host_sell(from: int) -> void:
 	buckets[from] = []
 	Net.to_peer(from, "bucket", [])
 	if with_cart:
-		# five empty ones go back on it, and Dezső makes up for one that is missing
+		# five empty ones go back on it, and Earl makes up for one that is missing
 		cart_load = [[], [], [], [], []]
 		Net.to_all("cart", _cart_state("sold", from))
 	Net.to_all("sold", {"by": from, "kg": s.kg, "net": net, "progress": Game.progress_state()})
@@ -3992,7 +3992,7 @@ func _test_hooks() -> void:
 	if _args.has("notes") and mode == Mode.PLAY and _frames == int(_args.notes):
 		# test: --notes=FRAME: a few snails picked, a rare one, a friend's rare one, the night's job done
 		_on_player("in", [[31.0, Snail.Species.ROMAN], [30.0, Snail.Species.ROMAN], [22.0, Snail.Species.GROVE], [28.0, Snail.Species.ALBINO]])
-		ui.got(Snail.Species.LEFTY, 33.0, Snail.rare_value(Snail.Species.LEFTY, 33.0), "Pista")
+		ui.got(Snail.Species.LEFTY, 33.0, Snail.rare_value(Snail.Species.LEFTY, 33.0), "Rusty")
 		ui.banner("trophy", Game.t("goal_banner"), Game.goal_text(night.goal))
 	if _args.has("hop") and mode == Mode.PLAY:
 		_test_hop()

@@ -1,5 +1,5 @@
 class_name Maps
-## The places a night can be spent, and the team's base. It is all one world, the valley of grandad's map,
+## The places a night can be spent, and the team's base. It is all one world, the valley of grandpa's map,
 ## with the cellar under the ruin once it has been opened up.
 
 const VALLEY := "volgy"

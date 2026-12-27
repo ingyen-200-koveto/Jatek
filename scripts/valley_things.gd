@@ -382,7 +382,7 @@ func _shop() -> void:
 	solid(xf, Vector3(1.09, 0.3, 3.65), Vector3(0.5, 0.6, 0.36))
 	var lights: Array = [glow(xf * Vector3(-2.6, 1.6, 3.9), 0.7, 5.0), glow(xf * Vector3(2.6, 1.6, 3.9), 0.7, 5.0)]
 	_homes["bolt"] = [pane, lights, null]
-	# what Ilonka has for one night, on a crate by the door
+	# what Nell has for one night, on a crate by the door
 	var c := xf * Transform3D(Basis(Vector3.UP, -0.16), Vector3(-1.55, 0, 3.58))
 	c = _level(c, Vector3.ZERO, 0.0)
 	for q: Array in [["lada", Vector3.ZERO, 0.0], ["abrosz", Vector3.ZERO, 0.0], ["termosz", Vector3(-0.17, 0.302, -0.03), 0.6], ["kolomp", Vector3(0.0, 0.414, 0.03), 0.3], ["talp", Vector3(0.19, 0.303, 0.03), 0.25]]:
@@ -1064,7 +1064,7 @@ func _loft(id: String, xf: Transform3D, y: float, half: Vector2, x: float, foot:
 	w.interactables.append({"id": "up:" + id, "pos": xf * Vector3(x, 1.15, foot - 0.45), "r": 0.8, "prompt": "use_up"})
 	w.interactables.append({"id": "down:" + id, "pos": xf * Vector3(x, y + 0.45, half.y + 0.42), "r": 0.6, "prompt": "use_down"})
 
-## What grandad hid out here: four of the five torn pages (the last one is down in the cellar).
+## What grandpa hid out here: four of the five torn pages (the last one is down in the cellar).
 func _pages() -> void:
 	var lp := LostPages.new(w)
 	w.pages = lp

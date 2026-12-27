@@ -79,7 +79,7 @@ func build(col := Color(0.55, 0.66, 0.6)) -> void:
 	add_child(MeshLib.rbox(Vector3(0.5, 0.22, 0.38), 0.02, crate2, Vector3(-0.45, 1.62, -0.12), Vector3(0, -0.06, 0)))
 	add_child(MeshLib.box(Vector3(0.03, 0.006, 1.2), MeshLib.tex("fabric", Color(0.75, 0.32, 0.1), 6.0), Vector3(-0.75, 1.735, 0)))
 	# the sticker in the back window
-	add_child(_text("CSIGÁRA\nFÉKEZEK", 64, 0.0016, Color(0.95, 0.8, 0.25), Vector3(-2.075, 1.1, 0.3), -PI / 2 - 0.0))
+	add_child(_text("I BRAKE\nFOR SNAILS", 64, 0.0016, Color(0.95, 0.8, 0.25), Vector3(-2.075, 1.1, 0.3), -PI / 2 - 0.0))
 	# exhaust
 	add_child(MeshLib.cyl(0.028, 0.028, 0.3, MeshLib.std(Color(0.22, 0.2, 0.19), 0.6, 0.6), Vector3(-2.05, 0.24, 0.45), Vector3(0, 0, PI / 2), 8))
 	# mud thrown up from the tracks, thickest low down and behind the wheels

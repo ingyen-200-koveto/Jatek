@@ -491,7 +491,7 @@ def float_():
         d.ellipse((x - 7.5 * ss, (H - 19) * ss, x + 7.5 * ss, (H - 4) * ss), fill=gold)
         d.ellipse((x - 4.5 * ss, (H - 16) * ss, x + 4.5 * ss, (H - 7) * ss), fill=(150, 34, 22))
     f, f2 = font("Fredoka.ttf", 57 * ss, 600), font("Fredoka.ttf", 47 * ss, 600)
-    txt = "CSIGAFESZTIVÁL"
+    txt = "SNAIL FESTIVAL"
     tw = sum(f.getlength(c) + 5 * ss for c in txt)
     x = W * ss / 2 - (tw + 22 * ss + f2.getlength("'87")) / 2
     for c_ in txt:

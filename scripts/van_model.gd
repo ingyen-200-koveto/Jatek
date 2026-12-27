@@ -12,7 +12,7 @@ const HINGE := Vector3(2.242, 0, 1.081)            # the pins of the door's hing
 const VANE := Vector3(1.55, 3.071, 0)
 const BULBS := [Vector3(-1.379, 2.119, -0.60), Vector3(0.722, 2.217, 0.02)]
 const FRONT_BULB := Vector3(-2.815, 1.988, 0)      # in the lamp over the front window
-const JAR := Vector3(-0.735, 2.137, -0.905)          # grandad's preserving jar, on the shelf (see Keepsakes)
+const JAR := Vector3(-0.735, 2.137, -0.905)          # grandpa's preserving jar, on the shelf (see Keepsakes)
 const PHOTO := Vector3(0.375, 2.06, -0.996)          # his picture of 1987, to the right of the stovepipe
 const PHOTO_NEW := Vector3(-0.02, 2.06, -0.996)      # and ours, to the left of it
 

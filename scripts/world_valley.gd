@@ -1,6 +1,6 @@
 class_name WorldValley
 extends WorldBase
-## The whole valley of grandad's map, one place to walk about in from end to end: our yard in its
+## The whole valley of grandpa's map, one place to walk about in from end to end: our yard in its
 ## middle, the village in front of its gate, the meadow with the sweep well in the west, the old
 ## wood beyond the brook, the marsh in the east and the vineyard hill above it; behind the yard the
 ## old railway, the lower village, the lake, the mill and the castle on its hill.

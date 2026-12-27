@@ -426,7 +426,7 @@ func _barrels() -> void:
 				# chalk marks on a few of them
 				if r.randf() < 0.35:
 					var l := Label3D.new()
-					l.text = ["1971", "'83", "VÖRÖS", "III", "1968", "OLASZ"][r.randi() % 6]
+					l.text = ["1926", "RYE", "XXX", "III", "CORN", "1931"][r.randi() % 6]
 					l.font = font
 					l.font_size = 40
 					l.pixel_size = 0.0028
@@ -601,7 +601,7 @@ func _tunnels() -> void:
 	_scatter(_bare(MeshLib.rock_mesh(1)), _rock, rocks, [], 12.0, 30.0, true)
 
 ## The caves: rock and dripstone, a black pool in the one and a lake in the other, and in each a chimney with
-## roots in it that lets a little of the moon down: onto grandad's crate, and onto the lake.
+## roots in it that lets a little of the moon down: onto grandpa's crate, and onto the lake.
 func _caves() -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = 8

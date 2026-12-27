@@ -119,7 +119,7 @@ func _line(h: String) -> Array:
 		more = "%d / %d" % [mini(got, int(q.n)), int(q.n)]
 	return [words(h), more, full]
 
-## Where to go next with each of them, for grandad's map (PaperMap.scribble): "?" where something is to be found,
+## Where to go next with each of them, for grandpa's map (PaperMap.scribble): "?" where something is to be found,
 ## a star where somebody waits for it. The one on our own back first; `most` at the most.
 func marks(most: int) -> Array:
 	var out: Array = []

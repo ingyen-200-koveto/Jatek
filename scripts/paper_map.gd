@@ -1,9 +1,9 @@
 class_name PaperMap
 extends Node3D
-## Grandad's map in our own two hands (M): it unfolds like an accordion, the headlamp shines on it,
+## Grandpa's map in our own two hands (M): it unfolds like an accordion, the headlamp shines on it,
 ## and it is scribbled over with where everybody is (shaders/terkep_kez.gdshader). Hangs on the camera.
-## It has two sheets, the valley round our yard and the one below it: first comes the one we stand on,
-## M once more takes out the other, and then it goes away.
+## It has two sheets, the valley round our yard and the one below it: out comes the one we stand on, and
+## M once more puts it away.
 
 const LAYER := 16                      # lit by a lamp of its own: the headlamp would bleach it this close
 const W := 0.56
@@ -36,9 +36,7 @@ var player: Player
 var used := false                 # has been taken out at all (nobody needs telling about it then)
 var wanted := false                    # we want to read it
 var k := 0.0                           # 0 put away .. 1 held up
-var sheet := 0                         # the one in our hands,
-var _next := 0                         # the one that is to be there,
-var _both := false                     # and we have looked at the other one too
+var sheet := 0                         # the one in our hands
 var _sheet: MeshInstance3D
 var _mat: ShaderMaterial
 var _back: StandardMaterial3D
@@ -108,16 +106,9 @@ func _make_hands() -> void:
 		_hands.append(h)
 	Gear.no_shadows(self, LAYER)
 
-## The key for it: out comes the sheet we stand on, then the other one, then away with it.
+## The key for it: out it comes, and away with it.
 func key() -> void:
-	if not wanted:
-		open(true)
-	elif _both:
-		open(false)
-	else:
-		_both = true
-		_next = 1 - sheet
-		Game.play("paper_shut", -9.0, 1.1)
+	open(not wanted)
 
 func _put(i: int) -> void:
 	sheet = i
@@ -136,13 +127,11 @@ func open(on: bool) -> void:
 	wanted = on
 	used = true
 	if on:
-		_both = false
-		_next = here()
 		if _sheet == null:
 			_make()
 		if _hands.is_empty():
 			_make_hands()
-		_put(_next)
+		_put(here())
 		for id: String in NAMES:
 			var l: Label3D = _names.get_node(id)
 			var here := id == "bazis" or Maps.unlocked(id)
@@ -156,7 +145,7 @@ func open(on: bool) -> void:
 	Game.play("paper_open" if on else "paper_shut", -7.0, randf_range(0.94, 1.06))
 
 ## What is scribbled on it: [x, z, turn, what, colour, name] each, in the world. Whoever is on the other sheet
-## stands at the edge of this one; what is to be found there is not on it.
+## stands at the edge of this one, and so does what we have to do there; what is only to be found there is not on it.
 func scribble(list: Array) -> void:
 	if _mat == null or not visible:
 		return
@@ -168,7 +157,7 @@ func scribble(list: Array) -> void:
 			break
 		var p := on_map(m[0], m[1], sheet)
 		if not Rect2(Vector2(44, 44), MM - Vector2(88, 88)).has_point(p):
-			if int(m[3]) == ASK or int(m[3]) == GOAL:
+			if int(m[3]) in [ASK, GOAL] and String(m[5]) == "":
 				continue
 			p = p.clamp(Vector2(74, 74), MM - Vector2(74, 74))
 		at.append(Vector4(p.x, p.y, m[2], m[3]))
@@ -284,15 +273,10 @@ func _build() -> void:
 	_names.visible = _fold < 0.4
 
 func update(dt: float) -> void:
-	# (somebody who walks over the edge of the sheet they are reading turns to the other)
-	if wanted and not _both and _next == sheet and sheet != here() and absf(player.position.z - SPLIT) > 3.0:
-		_next = here()
+	# (somebody who walks over the edge of the drawing goes on reading on the other side of it)
+	if wanted and sheet != here() and absf(player.position.z - SPLIT) > 3.0:
+		_put(here())
 	var to := 1.0 if wanted else 0.0
-	if wanted and _next != sheet:
-		to = 0.32                          # folded up first, then the other is unfolded
-		if k <= 0.33:
-			_put(_next)
-			Game.play("paper_open", -9.0, 1.05)
 	k = move_toward(k, to, dt / (0.62 if to > k else 0.42))
 	if k <= 0.0:
 		visible = false

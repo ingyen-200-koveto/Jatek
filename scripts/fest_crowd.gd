@@ -1,6 +1,6 @@
 class_name FestCrowd
 extends Node3D
-## Csigaháza on the night of the festival: on the benches and round them, and the mayor at the microphone.
+## Snail Hollow on the night of the festival: on the benches and round them, and the mayor at the microphone.
 ## They wait, clap and wave when the golden snail comes into the square, and play their part in the end.
 
 ## Who, where (from the stage's place on the ground: +z is towards the benches), which way (0: to the

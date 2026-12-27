@@ -1,6 +1,6 @@
 class_name Campfire
 extends Node3D
-## Grandad's kettle on its three poles in the yard. Most days there are only cold ashes under it. When
+## Grandpa's kettle on its three poles in the yard. Most days there are only cold ashes under it. When
 ## the greenhouse has given paprika, a stew is cooked in it before setting out: everybody can carry
 ## more that night, and the embers are still glowing when we come home.
 

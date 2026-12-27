@@ -33,7 +33,7 @@ var cart_yaw := 2.3
 var car_pos := VAN_POS + Vector3(-7.2, 0, 0.1)   # the team's own car, parked behind the van
 var stall_yaw := 0.0               # how the buyer's pitch is turned: his table is on its -z side
 var place_id := ""                 # tonight's place, where one world holds several (see set_place)
-var has_paper := false                 # grandad's map shows this place (the valley, not the cellar)
+var has_paper := false                 # grandpa's map shows this place (the valley, not the cellar)
 var night_on := false:             # a night is running: the things of the yard are left alone
 	set(v):
 		night_on = v
@@ -368,7 +368,7 @@ func way(_from: Vector3, to: Vector3) -> Vector3:
 func far(from: Vector3, to: Vector3) -> float:
 	return from.distance_to(to)
 
-## The spot on grandad's map for a place: what is under the ground is drawn where one goes down.
+## The spot on grandpa's map for a place: what is under the ground is drawn where one goes down.
 func on_map(p: Vector3) -> Vector3:
 	return p
 
@@ -1376,7 +1376,7 @@ func _sign() -> void:
 	root.add_child(MeshLib.box(Vector3(0.08, 2.0, 0.08), metal, Vector3(0.6, 1.0, 0)))
 	root.add_child(MeshLib.box(Vector3(1.7, 0.6, 0.04), MeshLib.std(Color(0.95, 0.95, 0.95), 0.4), Vector3(0, 1.7, 0)))
 	var l := Label3D.new()
-	l.text = "Tócsás"
+	l.text = "Snail Hollow"
 	l.font = load("res://assets/fonts/Nunito.ttf")
 	l.font_size = 96
 	l.pixel_size = 0.0032

@@ -57,7 +57,7 @@ var pending_pick := 0
 var bucket_lost := false               # a deer ran off with our container
 var lost_at := Vector3.INF             # where it dropped it (INF while the deer still has it)
 var fest: FestNight                    # the night of the festival (main.gd): the golden snail and who has it
-var deal := 0.0                        # how long we have been holding the key to sell it to Dezső
+var deal := 0.0                        # how long we have been holding the key to sell it to Earl
 var deal_need := FestNight.DEAL
 var _put_t := -1.0                     # >= 0 while our hand is on its way down with it
 var _put_at := Vector3.ZERO
@@ -67,7 +67,7 @@ var _rolled := {}                      # the snails it has gone over: id -> true
 var _roll_on := false                  # it was full: on with it once it is empty, if the key is still down
 var _roll_beat := 0.0
 
-var paper: PaperMap                    # grandad's map, when we take it out (M)
+var paper: PaperMap                    # grandpa's map, when we take it out (M)
 var view: FpView                       # our hands, the container and the tool as we see them
 var _insp_t := 0.0                     # how long we have had the snail in hand
 var _step_n := 0                      # how many times a foot has come down (see _bob)
@@ -751,7 +751,7 @@ func landed() -> void:
 		_got = []
 		said.emit("in", list)
 
-## With the golden snail in the hand: up onto the podium, into Dezső's suitcase (that takes holding the
+## With the golden snail in the hand: up onto the podium, into Earl's suitcase (that takes holding the
 ## key, long enough to think about it, or for the others to come running), or down into the grass.
 func _carry_actions() -> void:
 	if fest == null or _put_t >= 0.0:

@@ -146,8 +146,8 @@ static func random_look(rng: RandomNumberGenerator) -> Dictionary:
 		l[k] = PALETTE[rng.randi() % PALETTE.size()].to_html(false)
 	return l
 
-const NAMES_M := ["Laci bá", "Pista", "Gergő", "Feri", "Jóska bá", "Tibi", "Bence"]
-const NAMES_F := ["Marika", "Zsófi", "Erzsi", "Juci", "Kati", "Ilonka", "Panni"]
+const NAMES_M := ["Hank", "Rusty", "Buck", "Travis", "Dale", "Wade", "Cody"]
+const NAMES_F := ["Daisy", "Peggy", "June", "Sadie", "Hattie", "Betsy", "Annie"]
 
 ## A name that suits the look: nobody with a moustache gets called Marika.
 static func fitting_name(l: Dictionary, rng: RandomNumberGenerator) -> String:
@@ -714,9 +714,12 @@ func hold_second(on: bool, from := Vector3.INF, fill := 0.0) -> void:
 ## What has just been put into our own hands only throws a shadow, like the rest of us.
 func _own_first() -> void:
 	if _first and arms.second:
-		for g: GeometryInstance3D in arms.second.find_children("*", "GeometryInstance3D", true, false):
-			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-			g.layers = 2
+		_only_shade(arms.second)
+
+func _only_shade(n: Node3D) -> void:
+	for g: GeometryInstance3D in n.find_children("*", "GeometryInstance3D", true, false):
+		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		g.layers = 0 if g is CPUParticles3D else 2
 
 ## Where a hand would take hold of the bucket this one carries (world).
 func grip_at() -> Vector3:
@@ -754,7 +757,7 @@ func show_snail(on: bool, gold := false) -> void:
 		arms.snail = s
 
 ## A basket on the back: its straps go on over the coat, the backpack accessory comes off.
-## Grandad's map held open in both hands (or put away again).
+## Grandpa's map held open in both hands (or put away again).
 func read_map(on: bool) -> void:
 	if on == arms.reading:
 		return
@@ -772,6 +775,8 @@ func pour() -> void:
 		arms.can.top_level = true
 		add_child(arms.can)
 		Gear.no_shadows(arms.can)
+		if _first:
+			_only_shade(arms.can)          # (the one we see ourselves is in our own hand: FpGarden)
 	arms.can_t = 0.0
 
 ## How a thing hangs there: turned like this, its middle so high above the spine bone. What is longer than the

@@ -170,11 +170,11 @@ const QUIET_K := 0.35              # glass snail: from how much nearer the other
 const GOLD_K := 1.10               # golden: what the buyer pays
 
 # --- the torn pages and the festival -----------------------------------------------------------------
-## Grandad tore these out of the notebook, because he was ashamed of how the debt came about, and hid each
+## Grandpa tore these out of the notebook, because he was ashamed of how the debt came about, and hid each
 ## where that part of the story happened: by the sweep well, in the ruin, in the hide in the marsh, up on
 ## the lookout and in the cellar. They can be found in any order.
 const PAGES := ["kut", "rom", "les", "kilato", "pince"]
-## What Dezső offers for the golden snail.
+## What Earl offers for the golden snail.
 const OFFER := 500000
 
 ## Is it the night of the festival? The last page of the notebook, everything mended, the debt settled, the

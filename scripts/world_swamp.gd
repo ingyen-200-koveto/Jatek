@@ -416,7 +416,7 @@ func _hide() -> void:
 	# the bird chart and the logbook
 	root.add_child(MeshLib.box(Vector3(0.62, 0.44, 0.01), MeshLib.std(Color(0.86, 0.84, 0.74), 0.8), Vector3(-hx + 0.09, 1.5, 0.15), Vector3(0, PI / 2, 0)))
 	var l := Label3D.new()
-	l.text = "A NÁDAS MADARAI\n\nszürke gém · nádirigó\nbarna rétihéja · bölömbika\ntőkés réce · nádi sármány"
+	l.text = "BIRDS OF THE SWAMP\n\ngreat blue heron\nred-winged blackbird\nnorthern harrier · bittern\nmallard · swamp sparrow"
 	l.font = load("res://assets/fonts/Nunito.ttf")
 	l.font_size = 26
 	l.pixel_size = 0.0016
@@ -450,10 +450,10 @@ func _sign() -> void:
 	root.add_child(MeshLib.box(Vector3(1.9, 0.75, 0.06), _wood_mat(Color(0.46, 0.34, 0.22)), Vector3(0, 1.45, 0)))
 	root.add_child(MeshLib.box(Vector3(2.1, 0.06, 0.3), wood, Vector3(0, 1.88, 0)))
 	var l := Label3D.new()
-	l.text = "NÁDAS-LÁP\nláp tanösvény · madárles"
+	l.text = "CATTAIL SWAMP\nnature trail · duck blind"
 	l.font = load("res://assets/fonts/Nunito.ttf")
 	l.font_size = 64
-	l.pixel_size = 0.0031
+	l.pixel_size = 0.0028
 	l.modulate = Color(0.93, 0.86, 0.66)
 	l.outline_size = 0
 	l.position = Vector3(0, 1.45, -0.035)

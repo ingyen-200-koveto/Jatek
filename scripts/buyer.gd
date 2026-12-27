@@ -1,6 +1,6 @@
 class_name Buyer
 extends Node3D
-## Dezső, who buys the snails, and his pitch: a round old van whose side swings up into a shop, with
+## Earl, who buys the snails, and his pitch: a round old van whose side swings up into a shop, with
 ## the big fibreglass snail of the '87 festival glowing on its roof (tools/blender/felvasarlo.py). The
 ## snail is how you find him in the dark; its eyes follow whoever is about. Where the van can't go,
 ## down in the cellar, there is a folding table and a lamp on three legs.
@@ -189,7 +189,7 @@ func _pool(at: Vector3, reach: float, energy: float, col: Color, wide: float) ->
 
 # --- the counter --------------------------------------------------------------------------------------
 
-## The scale, Gizi in her jar, the till, and the rest of what is on it (all measured from `top`).
+## The scale, Mabel in her jar, the till, and the rest of what is on it (all measured from `top`).
 func _counter(top: Vector3, scale_at: Vector3, gizi_at: Vector3, till_at: Vector3, things_at: Vector3) -> void:
 	var s := top + scale_at
 	_p("merleg", s, 45.0)
