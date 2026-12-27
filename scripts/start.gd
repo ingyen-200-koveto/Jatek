@@ -23,8 +23,8 @@ func _ready() -> void:
 			_first.append(load(f))
 			Game.guard.beat()
 		Game.trace("the big scenes")
-		get_tree().root.disable_3d = true
 		_ahead = Ahead.new(Maps.VALLEY, [MAIN])
+	get_tree().root.disable_3d = true                            # nothing to be seen of it behind the card
 	Splash.card = Splash.new()
 	get_tree().root.add_child.call_deferred(Splash.card)         # it stays while the scenes change
 

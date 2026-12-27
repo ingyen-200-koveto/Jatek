@@ -1,9 +1,14 @@
-CSIGASZEDŐ – teszt verzió 0.13.0
+CSIGASZEDŐ – teszt verzió 0.13.1
 ================================
 
 Indítás: Csigaszedo.exe (Windows 10/11, 64 bit). Nem kell telepíteni.
 Ha a Windows SmartScreen szól: "További információ" -> "Futtatás mindenképp".
 (Aláíratlan teszt exe, ezért szól. Steamről indítva ilyen nem lesz.)
+
+ÚJ A 0.13.1-BEN
+---------------
+ * Ha a játék az egyszerűbb indulással indul újra, az is gyorsabb lett: a
+   betöltőkép mögött semmit nem rajzol.
 
 ÚJ A 0.13.0-BAN
 ---------------

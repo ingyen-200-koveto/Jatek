@@ -7,6 +7,7 @@ extends CanvasLayer
 ## it keeps playing while the first place is being built and the main loop is busy.
 
 signal finished
+signal going                       # it starts to fade: from now on the game behind can be seen
 
 const WORD := "PAPRIKASSS"
 const BG := Color(0.075, 0.05, 0.04)
@@ -116,6 +117,7 @@ func _input(e: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		if e.is_pressed() and _ready_at >= 0.0 and _fade_at < 0.0:
 			_fade_at = _now()
+			going.emit()
 
 ## Is the menu already to be seen behind it?
 func over() -> bool:
@@ -141,6 +143,7 @@ func tick() -> void:
 	_animate_word(t)
 	if _fade_at < 0.0 and _ready_at >= 0.0 and t >= maxf(MIN_TIME, _ready_at + 0.2):
 		_fade_at = t
+		going.emit()
 	if _fade_at >= 0.0:
 		var k := clampf((t - _fade_at) / FADE, 0.0, 1.0)
 		_root.modulate.a = 1.0 - k * k * (3.0 - 2.0 * k)

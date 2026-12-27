@@ -3,6 +3,7 @@ extends CanvasLayer
 ## Every screen: main menu, joining, the team lobby, the character editor, settings, pause,
 ## the HUD out on the field, and the buyer's ticket with the gear shop after each night.
 
+signal admin_given                    # the right code has been put into the address box (admin.gd)
 signal solo
 signal host_team
 signal join_team(address: String)
@@ -958,6 +959,16 @@ func _build_join() -> void:
 func _do_join() -> void:
 	var ip := _ip_edit.text.strip_edges()
 	if ip == "":
+		return
+	if Admin.is_code(ip):
+		# not an address: it goes nowhere, and is not kept in the box either
+		_ip_edit.text = ""
+		if Admin.give(ip):
+			_join_status.text = "Admin menü: F10"
+			_join_status.add_theme_color_override("font_color", OK)
+			admin_given.emit()
+		else:
+			join_error(Game.t("conn_bad_addr"))
 		return
 	Game.settings.last_ip = ip
 	Game.save_settings()

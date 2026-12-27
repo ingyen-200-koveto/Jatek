@@ -109,6 +109,9 @@ var tut := Tutorial.new()               # the first night's lesson, for this mac
 var fest: FestNight                     # the night of the festival, with the golden snail out there
 var crowd: FestCrowd                    # the village at the stage that night
 var film: FestShow                      # how that night ends, while it is being shown
+var admin: Admin                        # the maker's own menu (null: not on this computer)
+var night_stop := false                 # the maker has stopped the clock
+var beasts_now := false                 # ...and wants to see the deer or the hedgehog, first lesson or not
 var _fest_how := ""                     # "stage" or "sold", once it is decided
 var _fest_paid := false                 # host: the night has been closed
 
@@ -333,6 +336,8 @@ func _ready() -> void:
 	Game.level_up.connect(func(l):
 		ui.banner("star", Game.t("level_up"), Game.t("level_up_sub") % [l, Game.rank_name(l), int(round((Game.bonus_mult() - 1.0) * 100.0))])
 		Game.play("levelup", -2.0))
+	Admin.start(self)
+	ui.admin_given.connect(func(): Admin.start(self))
 	_setup_ambience()
 	Game.trace("ambience")
 	_go_menu()
@@ -359,6 +364,8 @@ func _ready() -> void:
 			await warm.prepare(func(t: float): splash.share = 0.8 + 0.19 * (1.0 - exp(-t / 6.0)))
 			await warm.appear(self)
 			warm.queue_free()
+		else:
+			splash.going.connect(func(): get_tree().root.disable_3d = false)
 		set_process(true)
 		set_process_unhandled_input(true)
 		splash.finished.connect(Game.started)
@@ -368,11 +375,19 @@ func _ready() -> void:
 	elif Game.safe_mode:
 		tell.call_deferred(Game.t("safe_mode"), 12.0)
 
+## What anybody may start the finished game with. All the rest is for trying things out here: money, gear, places;
+## out there it works only where the maker's menu does.
+const FOR_ALL := ["splash", "hang", "trace_start", "lang", "shot", "splash_shots", "quit_at"]
+
 func _parse_args() -> void:
+	Admin.look_up()
 	for a in OS.get_cmdline_user_args():
 		var s := String(a).trim_prefix("--")
 		var kv := s.split("=", true, 1)
-		_args[kv[0]] = kv[1] if kv.size() > 1 else "1"
+		if OS.has_feature("editor") or Admin.ok or FOR_ALL.has(kv[0]):
+			_args[kv[0]] = kv[1] if kv.size() > 1 else "1"
+	if _args.has("adm"):
+		Admin.ok = true
 
 # --- menu, lobby and the character editor -----------------------------------------------------
 
@@ -828,6 +843,8 @@ func _begin_night(d: Dictionary) -> void:
 	length = float(d.len)
 	t = float(d.get("t", 0.0))
 	running = true
+	night_stop = bool(d.get("stop", false))
+	beasts_now = false
 	stats = d.get("stats", _fresh_stats())
 	field.clear()
 	shrooms.clear()
@@ -1036,7 +1053,7 @@ func _lobby_walk(dt: float) -> void:
 			(lineup[i] as CharRig).visible = not _roamers.has(id) and not (id == Net.me() and _roam)
 	if not _roam:
 		return
-	world.follow(player.camera.global_position)
+	world.follow(_eyes())
 	ui.set_roam_prompt(player.prompt)
 	_shop(dt)
 	_send_t += dt
@@ -1173,7 +1190,7 @@ func _process(dt: float) -> void:
 		return
 	if mode != Mode.PLAY:
 		return
-	if running:
+	if running and not night_stop:
 		t = minf(t + dt, length)
 	var k := clampf(t / length, 0.0, 1.0)
 	world.set_time(k if film == null else maxf(k, 0.62))     # (rockets want a dark sky)
@@ -1192,7 +1209,7 @@ func _process(dt: float) -> void:
 			get_tree().create_timer(0.9).timeout.connect(func(): Game.play("thunder", -1.0, 0.8))
 	if film:
 		film.step(dt)
-	world.follow(film.cam.global_position if film else player.camera.global_position if _photo_from == Vector3.INF else _photo_from)
+	world.follow(film.cam.global_position if film else _eyes() if _photo_from == Vector3.INF else _photo_from)
 	_keep_apart()
 	var pos: Array = [player.global_position]
 	for rp in remotes.values():
@@ -1296,6 +1313,23 @@ func _process(dt: float) -> void:
 		ui.set_pockets(-1, -1)
 	ui.update_hud(k, length - t, player, _hint)
 	ui.set_mic(voice.talking, voice.level)
+
+## Where the picture is taken from.
+func _eyes() -> Vector3:
+	return admin.cam.global_position if admin and admin.cam else player.camera.global_position
+
+## The maker's menu has moved the clock or the weather: the same on every machine.
+func _on_admin(d: Dictionary) -> void:
+	if d.has("t"):
+		t = clampf(float(d.t), 0.0, length - 1.0)
+		field.time = t
+		for s: Snail in field.snails.values():
+			s.born = minf(s.born, t - 6.0)       # (they were out before, they are out now)
+	if d.has("stop"):
+		night_stop = bool(d.stop)
+	if typeof(d.get("info")) == TYPE_DICTIONARY and night.has("info"):
+		(night.info as Dictionary).merge(d.info, true)
+		_sky_told = false
 
 ## House doors everybody has walked away from fall shut: the host sees to it, for all.
 func _shut_doors(dt: float) -> void:
@@ -1812,7 +1846,7 @@ func _make_hog(p: Vector3) -> void:
 	hog.position = p
 
 func _hedgehog(dt: float, pickers: Array) -> void:
-	if Net.is_host() and running and hog == null and _hog_at >= 0.0 and t >= _hog_at and world.hog_ok and not tut.holds_back_trouble():
+	if Net.is_host() and running and hog == null and _hog_at >= 0.0 and t >= _hog_at and world.hog_ok and (beasts_now or not tut.holds_back_trouble()):
 		# out of the hedge somewhere nobody is standing
 		var rng := RandomNumberGenerator.new()
 		rng.seed = int(t * 1000.0)
@@ -1943,7 +1977,7 @@ func _deer_step(dt: float, pickers: Array) -> void:
 		if Vector2(player.position.x - mine.position.x, player.position.z - mine.position.z).length() < 1.5:
 			_fetch_t = 1.0 if player.bucket_lost else 5.0
 			Net.to_host("deer_fetch")
-	if Net.is_host() and running and deer == null and _deer_at >= 0.0 and t >= _deer_at and world.deer_ok and not tut.holds_back_trouble():
+	if Net.is_host() and running and deer == null and _deer_at >= 0.0 and t >= _deer_at and world.deer_ok and (beasts_now or not tut.holds_back_trouble()):
 		# out of the wood somewhere well away from everyone
 		var rng := RandomNumberGenerator.new()
 		rng.seed = int(t * 1000.0) + 77
@@ -2596,6 +2630,9 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 		"stats":
 			if not host and typeof(data) == TYPE_DICTIONARY:
 				stats = data
+		"adm":
+			if from == 1 and typeof(data) == TYPE_DICTIONARY and mode == Mode.PLAY:
+				_on_admin(data)
 		"price":
 			# another picker has come: Earl pays everybody a little less
 			if from == 1 and night.has("info") and (data is int or data is float):
@@ -2612,6 +2649,7 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 				n["took"] = ""
 				n["t"] = t
 				n["stats"] = stats
+				n["stop"] = night_stop
 				n["progress"] = Game.progress_state()
 				n["shrooms"] = shrooms.snapshot()
 				n["baits"] = aid.snapshot()
@@ -3826,6 +3864,11 @@ func _test_hooks() -> void:
 						b.pressed.emit()
 						print("[press] %s: skills %s, %d points left, holds %.2f kg" % [says, str(Game.skill), Game.skill_free(), Net.capacity(Net.me())])
 						break
+	if _args.has("adm") and admin:
+		# test: --adm=FRAME:page[:words on a button];... opens the maker's menu at that page and presses that button
+		for e in String(_args.adm).split(";"):
+			if _frames == int(e.get_slice(":", 0)):
+				admin.test(e.get_slice(":", 1), e.get_slice(":", 2) if e.get_slice_count(":") > 2 else "")
 	if _args.has("hop") and mode == Mode.PLAY:
 		_test_hop()
 	if _args.has("see_hop") and mode == Mode.PLAY:

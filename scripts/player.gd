@@ -26,6 +26,8 @@ var lamp_on := false
 var loft := ""                         # up on the lookout or in the high seat (World.lofts): which
 var hands_off := false                 # something else has the keys just now: a page held up to read
 var surface := "grass"
+var adm_speed := 1.0                  # (the maker's menu)
+var adm_sure := false
 var moving := 0.0                      # 0..1 how fast we walk compared to full speed
 var deep := 0.0                        # 0..1 how deep in mud we stand
 var wade := 0.0                        # how deep in open water we stand (m)
@@ -817,7 +819,7 @@ func _walk(dt: float) -> void:
 	# (a strong back does not feel the weight)
 	var strong := Game.skill_lv("strong") / float(Game.SKILL_MAX)
 	var speed: float = Game.SPEED[Game.gear_lv("boots")] * lerpf(float(Gear.container().speed), 1.0, strong)
-	speed *= 1.0 + Game.FAST_K * Game.skill_lv("fast")
+	speed *= (1.0 + Game.FAST_K * Game.skill_lv("fast")) * adm_speed
 	if Game.kit.has("tea"):
 		speed *= Village.TEA_K             # warm to the toes
 	if sprinting:
@@ -862,7 +864,7 @@ func _walk(dt: float) -> void:
 		_slip_v = _slip_v.move_toward(Vector3.ZERO, dt * 3.5)
 		velocity.x = _slip_v.x
 		velocity.z = _slip_v.z
-	elif sprinting and not jump.up() and moving > 0.8 and (surface == "mud" or deep > 0.08) and _slip_cd <= 0.0 and not fx.has("feather") and not Game.kit.has("talp"):
+	elif sprinting and not jump.up() and moving > 0.8 and (surface == "mud" or deep > 0.08) and _slip_cd <= 0.0 and not fx.has("feather") and not Game.kit.has("talp") and not adm_sure:
 		# running on mud: now and then the boots go out from under you (better boots grip better)
 		var rate: float = Game.SLIPS[Game.gear_lv("boots")]
 		if randf() < rate * dt:
