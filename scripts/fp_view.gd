@@ -9,8 +9,8 @@ extends Node3D
 
 const LAYER := 4                       # what we carry: lit by the headlamp's spill only
 const HELD_LAYER := 8                  # the snail held up to the face has a light of its own
-const HAND_K := 0.9                    # the hands on the gear, a little smaller like the gear itself
-const PALM_K := 1.0                    # the bare right hand
+const HAND_K := 1.04                   # the hands on the gear, a little bigger than life
+const PALM_K := 1.14                   # the bare right hand
 const SNAIL_AT := Vector3(0.012, -0.016, -0.088)   # where in the palm the snail sits (hand space)
 const PINCH_AT := Vector3(-0.024, -0.060, -0.143)  # between thumb and fingers (hand space)
 const PALM_POS := Vector3(0.03, -0.135, -0.30)     # the palm held up with the snail on it

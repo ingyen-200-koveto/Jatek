@@ -6,7 +6,7 @@ extends SkeletonModifier3D
 ## tool the way a person holds a rake: the shaft in line with the thumb, its head just off the ground.
 ## Runs after the animation each frame, so what is held never lags behind the hand.
 
-const SIZE := 0.86                     # the gloves on these short, sturdy arms
+const SIZE := 1.02                     # the gloves on these short, sturdy arms
 const BONES := [["upper_arm.L", "forearm.L", "hand.L"], ["upper_arm.R", "forearm.R", "hand.R"]]
 const OUT := [-1.0, 1.0]               # which way is outwards (the character faces -Z)
 const OVER := 0.72                     # so far along it is behind the shoulder, on its way onto the back (_sling)
