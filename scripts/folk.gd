@@ -22,6 +22,7 @@ const SQUARE := {
 	"village_ora": [Vector3(-11.0, 0.0, -19.6), PI + 0.35],
 	"village_bolt": [Vector3(-13.05, 0.0, -25.1), PI + 0.75],
 	"village_szinpad": [Vector3(-1.4, 0.0, -16.3), PI - 0.25],
+	"village_malom": [Vector3(-19.5, 0.0, 134.4), PI - 1.2],
 }
 signal spoke(who: String, words: String, secs: float)      # for the menu's card
 

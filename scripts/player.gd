@@ -829,7 +829,7 @@ func _walk(dt: float) -> void:
 	if rolling >= 0.0:
 		speed *= 0.88                      # pushing the cage along
 	if pulling():
-		speed *= lerpf(Gear.PULL - Gear.PULL_FULL * cart.full(), 1.0, strong * 0.6)
+		speed *= lerpf(Gear.pull_k(cart.full()), 1.0, strong * 0.6)
 	surface = world.surface(position.x, position.z) if loft == "" else "wood"
 	if deep > 0.02:
 		var hold := Game.mud_slow(true)
@@ -1152,8 +1152,9 @@ func refresh_gear() -> void:
 
 ## Our own body and the things in our hands never throw shadows from our own headlamp.
 func _own_layers(which := 2) -> void:
-	for m in rig.find_children("*", "GeometryInstance3D", true, false):
-		(m as GeometryInstance3D).layers = which
+	for m: GeometryInstance3D in rig.find_children("*", "GeometryInstance3D", true, false):
+		if not rig.unseen(m):
+			m.layers = which
 
 ## The wagon behind us has moved: our hand goes along with its grip (null: we have let go of it).
 func hold_cart(c: Cart) -> void:

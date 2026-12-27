@@ -121,7 +121,7 @@ func build(seed_v := 2026) -> void:
 	_make_noise()
 	var t0 := Time.get_ticks_msec()
 	var times := []
-	var steps := [_layout, _solid_init, _environment, _terrain, _far_terrain, _props, _trees, _plants, _grass, _bounds, _effects]
+	var steps := [_layout, _solid_init, _environment, _terrain, _far_terrain, _props, _trees, _plants, _grass, _bounds, _effects, _snails]
 	for i in steps.size():
 		var step: Callable = steps[i]
 		var ts := Time.get_ticks_msec()
@@ -133,10 +133,20 @@ func build(seed_v := 2026) -> void:
 		Game.build_step((i + 1.0) / steps.size())
 	set_time(0.0)
 	set_rain(0.4)
+	Blinds.limits(self)
 	apply_quality()
 	if not Game.graphics_changed.is_connected(apply_quality):
 		Game.graphics_changed.connect(apply_quality)
 	print("[build] %s %d ms (%s)" % [map_id, Time.get_ticks_msec() - t0, ", ".join(times)])
+
+## The shells and bodies of all the snails there can be, near and far.
+func _snails() -> void:
+	if snails_live_here():
+		Snail.prepare()
+
+## (Not at home, unless the home is in the valley.)
+func snails_live_here() -> bool:
+	return map_id != "home"
 
 func _make_noise() -> void:
 	_noise = FastNoiseLite.new()

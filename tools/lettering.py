@@ -26,8 +26,7 @@ PEN = {
     "7": [[(0.06, 0.92), (0.38, 0.96), (0.72, 0.95)], [(0.72, 0.95), (0.50, 0.50), (0.32, -0.02)], [(0.20, 0.49), (0.64, 0.53)]],
     "8": [[(0.60, 0.84), (0.40, 0.99), (0.18, 0.83), (0.30, 0.58), (0.58, 0.38), (0.60, 0.13), (0.36, 0.0), (0.12, 0.16), (0.23, 0.42), (0.50, 0.62), (0.61, 0.84)]],
     "9": [[(0.62, 0.80), (0.42, 0.98), (0.16, 0.84), (0.14, 0.61), (0.38, 0.51), (0.60, 0.74)], [(0.63, 0.86), (0.58, 0.44), (0.42, -0.02)]],
-    "F": [[(0.16, 0.98), (0.14, 0.50), (0.11, -0.01)], [(0.10, 0.96), (0.40, 1.00), (0.74, 0.97)], [(0.14, 0.53), (0.34, 0.55), (0.56, 0.56)]],
-    "t": [[(0.30, 0.92), (0.26, 0.46), (0.28, 0.09), (0.42, 0.0), (0.58, 0.10)], [(0.04, 0.62), (0.28, 0.64), (0.54, 0.67)]],
+    "$": [[(0.64, 0.80), (0.46, 0.95), (0.20, 0.87), (0.14, 0.66), (0.36, 0.51), (0.60, 0.36), (0.62, 0.15), (0.38, 0.02), (0.08, 0.13)], [(0.43, 1.10), (0.38, 0.50), (0.34, -0.12)]],
     ".": [[(0.08, 0.03), (0.09, 0.01), (0.10, 0.03)]],
     ",": [[(0.12, 0.06), (0.11, -0.04), (0.04, -0.16)]],
 }
@@ -94,13 +93,13 @@ def pen_sheet():
             f.write('\t"%s": Vector3(%d, %d, %.3f),\n' % (ch, c, r, adv))
         f.write("}\n\n")
         f.write('''## The text as a mesh in the xy plane, its first baseline at the origin and centred on it, a figure
-## size metres high; a space before "Ft" starts a new line.
+## size metres high.
 static func write(text: String, size: float) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var y := 0.0
 	var k := 0
-	for line in text.replace(" Ft", "\\nFt").split("\\n"):
+	for line in text.split("\\n"):
 		var wide := 0.0
 		for ch in line:
 			wide += _step(ch)
@@ -126,7 +125,7 @@ static func write(text: String, size: float) -> ArrayMesh:
 ## How wide the widest line is, in figure heights.
 static func width(text: String) -> float:
 	var out := 0.0
-	for line in text.replace(" Ft", "\nFt").split("\n"):
+	for line in text.split("\\n"):
 		var w := 0.0
 		for ch in line:
 			w += _step(ch)

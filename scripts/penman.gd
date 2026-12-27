@@ -16,20 +16,19 @@ const GLYPHS := {
 	"7": Vector3(0, 1, 0.910),
 	"8": Vector3(1, 1, 0.813),
 	"9": Vector3(2, 1, 0.820),
-	"F": Vector3(3, 1, 0.930),
-	"t": Vector3(4, 1, 0.770),
-	".": Vector3(5, 1, 0.290),
-	",": Vector3(6, 1, 0.310),
+	"$": Vector3(3, 1, 0.831),
+	".": Vector3(4, 1, 0.290),
+	",": Vector3(5, 1, 0.310),
 }
 
 ## The text as a mesh in the xy plane, its first baseline at the origin and centred on it, a figure
-## size metres high; a space before "Ft" starts a new line.
+## size metres high.
 static func write(text: String, size: float) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var y := 0.0
 	var k := 0
-	for line in text.replace(" Ft", "\nFt").split("\n"):
+	for line in text.split("\n"):
 		var wide := 0.0
 		for ch in line:
 			wide += _step(ch)
@@ -55,9 +54,7 @@ static func write(text: String, size: float) -> ArrayMesh:
 ## How wide the widest line is, in figure heights.
 static func width(text: String) -> float:
 	var out := 0.0
-	for line in text.replace(" Ft", "
-Ft").split("
-"):
+	for line in text.split("\n"):
 		var w := 0.0
 		for ch in line:
 			w += _step(ch)

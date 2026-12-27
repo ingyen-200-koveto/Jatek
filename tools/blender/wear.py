@@ -5,10 +5,12 @@
   lampa0_*    the old headlamp: grey plastic, a chipped reflector, one side held with blue tape
   lampa1_*    the LED headlamp: a ribbed aluminium tube in a rubber cradle on an orange strap
   lampa2_*    the caver's lamp: a big yellow housing on a hinge, a cable and a battery box behind
+  lampa3_*    the light bar: five lights in a curved black housing with orange ends, the battery pack behind
 
-  csizma0..2_b/_j   the boots (boots.py), left and right, standing on the ground
+  csizma0..3_b/_j   the boots (boots.py), left and right, standing on the ground
 
   kabat1/2_log      the raincoats (coat.py), hanging by the hood from a peg at the origin
+  kabat3_log        the duster on a wooden hanger
 
 Each lamp has four parts: the lamp itself (origin where it sits on the strap, facing +z), _lencse its
 glass (the game lights it up), _pant the strap as worn (in the head bone's space: y up, +z out of
@@ -23,7 +25,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy  # noqa: E402
 import numpy as np  # noqa: E402
 from boots import boot  # noqa: E402
-from coat import coat  # noqa: E402
+from coat import coat, duster  # noqa: E402
 from shapes import TAU, Geo, S, bake_ao, box, build, export, fbm, lathe, mix, mul, rod, rot, screw, smooth, spline, tris, tube, turned, unit, worn  # noqa: E402
 
 ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
@@ -377,19 +379,145 @@ def lampa2():
     return [build("lampa2", g), build("lampa2_lencse", lens), build("lampa2_pant", p), build("lampa2_log", h)]
 
 
+# ------------------------------------------------------------------ the light bar
+
+def lampa3():
+    """Five lights in a curved bar that runs round the forehead."""
+    blk = S(0.070, 0.072, 0.080)
+    orange = S(0.90, 0.33, 0.04)
+    z0 = on_head(0, 0, 0)[2]
+    R = body_r(STRAP_Y) + 0.03
+    WIDE = 0.64                                     # how far round it goes, to either side
+
+    def arc(a, off):
+        """A point on the arc round the head and the ways out of it and along it."""
+        p = np.array([math.sin(a) * (R + off), 0.0, math.cos(a) * (R * 0.92 + off) - z0])
+        out = unit(np.array([math.sin(a), 0.0, math.cos(a) / 0.95]))
+        return p, out, np.array([out[2], 0.0, -out[0]])
+
+    def bar(g, prof, a0, a1, n, col, ends=True):
+        """prof (out, up) swept along the arc."""
+        rows = []
+        for i in range(n + 1):
+            a = a0 + (a1 - a0) * i / n
+            p, out, _ = arc(a, 0.0)
+            rows.append([g.vert(p + out * o + np.array([0, u, 0]), col(a, o, u)) for o, u in prof])
+        k = len(prof)
+        for i in range(n):
+            for j in range(k):
+                jj = (j + 1) % k
+                g.face((rows[i][j], rows[i][jj], rows[i + 1][jj], rows[i + 1][j]), [(i * 0.01, j * 0.01), (i * 0.01, j * 0.01 + 0.01), (i * 0.01 + 0.01, j * 0.01 + 0.01), (i * 0.01 + 0.01, j * 0.01)])
+        if ends:
+            g.face(rows[0][::-1], [(0, 0)] * k)
+            g.face(rows[-1], [(0, 0)] * k)
+
+    g = Geo().mat("rubber")
+    # the soft pad between it and the forehead
+    bar(g, [(0.002, -0.0145), (0.0045, -0.0165), (0.0080, -0.0165), (0.0080, 0.0165), (0.0045, 0.0165), (0.002, 0.0145)], -WIDE * 0.94, WIDE * 0.94, 34, lambda a, o, u: blk)
+    g.mat("steel")
+
+    def body(a, o, u):
+        return mix(blk, S(0.24, 0.24, 0.26), 0.55 * smooth(0.45, 0.75, fbm((a * 0.3, o, u), 60, 5)) * (1.0 if o > 0.024 else 0.3))
+    # the housing, open in front: a channel with the lights in it
+    prof = [(0.0080, -0.0170), (0.0205, -0.0170), (0.0270, -0.0150), (0.0298, -0.0125), (0.0298, -0.0108), (0.0215, -0.0088),
+            (0.0215, 0.0088), (0.0298, 0.0108), (0.0298, 0.0125), (0.0270, 0.0150), (0.0205, 0.0170), (0.0080, 0.0170)]
+    bar(g, prof, -WIDE, WIDE, 44, body)
+    # cooling fins above and below
+    n = 30
+    for i in range(n):
+        a = -WIDE * 0.90 + 2 * WIDE * 0.90 * i / (n - 1)
+        p, out, along = arc(a, 0.0165)
+        M = np.stack([along, (0, 1, 0), out], axis=1)
+        for s in (-1, 1) if abs(a) > 0.075 else (-1,):         # (the switch sits on top in the middle)
+            box(g, p + np.array([0, s * 0.0186, 0]), (0.0030, 0.0042, 0.0165), 0.0006, M, mul(blk, 1.15))
+    # five deep round reflectors
+    for i in range(5):
+        a = (i - 2) * 0.232
+        p, out, along = arc(a, 0.0216)
+        M = np.stack([along, out, np.cross(along, out)], axis=1)
+        g.mat("steel")
+        dish(g, [(0.0086, 0.0062), (0.0074, 0.0034), (0.0052, 0.0016), (0.0, 0.0009)], 22, S(0.82, 0.82, 0.82), at=p, M=M)
+        g.mat("enamel")
+        box(g, p + out * 0.0018, (0.0044, 0.0044, 0.0014), 0.0004, np.stack([along, (0, 1, 0), out], axis=1), S(0.93, 0.82, 0.20))
+    # orange ends with a screw each, the bracket's bolts, the switch on top
+    g.mat("plastic")
+    for s in (-1, 1):
+        cap = [(0.0072, -0.0184), (0.0215, -0.0184), (0.0290, -0.0158), (0.0316, -0.0125), (0.0316, 0.0125), (0.0290, 0.0158), (0.0215, 0.0184), (0.0072, 0.0184)]
+        bar(g, cap, s * (WIDE - 0.045), s * (WIDE + 0.012), 4, lambda a, o, u: mix(orange, S(0.45, 0.2, 0.08), 0.4 * smooth(0.3, 0.8, fbm((a, o, u), 50, 9))))
+        small = [(0.0090, -0.0130), (0.0205, -0.0130), (0.0250, -0.0090), (0.0250, 0.0090), (0.0205, 0.0130), (0.0090, 0.0130)]
+        bar(g, small, s * (WIDE + 0.012), s * (WIDE + 0.034), 2, lambda a, o, u: mul(orange, 0.9))
+        p, out, along = arc(s * (WIDE - 0.018), 0.0316)
+        g.mat("steel")
+        screw(g, p, out, 0.0036)
+        g.mat("plastic")
+    p, out, along = arc(0.0, 0.0165)
+    box(g, p + np.array([0, 0.0185, 0]), (0.034, 0.0050, 0.0170), 0.0018, None, S(0.10, 0.10, 0.11))
+    g.mat("rubber")
+    turned(g, p + np.array([-0.006, 0.0200, 0]), p + np.array([-0.006, 0.0236, 0]), [(0, 0.0056), (0.6, 0.0055), (1, 0.0040)], 16, orange)
+    turned(g, p + np.array([0.0085, 0.0200, 0]), p + np.array([0.0085, 0.0222, 0]), [(0, 0.0022), (0.6, 0.0021), (1, 0.0012)], 10, S(0.15, 0.75, 0.2))
+    # one long pane over the lights
+    lens = Geo().mat("lens")
+    bar(lens, [(0.0284, -0.0102), (0.0296, -0.0100), (0.0302, 0.0), (0.0296, 0.0100), (0.0284, 0.0102)], -WIDE + 0.047, WIDE - 0.047, 40, lambda a, o, u: (0.90, 0.92, 0.94, 0.12))
+
+    def web(s, q):
+        if abs(q) > 0.86:
+            return S(0.09, 0.09, 0.095)
+        return S(0.92, 0.36, 0.05) if 0.40 < abs(q) < 0.62 else S(0.13, 0.135, 0.145)
+    EDG = (-0.86, -0.62, -0.40, 0.40, 0.62, 0.86)
+    p = Geo().mat("canvas")
+    worn_strap(p, 0.032, 0.0026, web, EDG)
+    # a flat battery pack at the back, a cable to it along either side
+    q = on_head(math.pi, 0, 0.002)
+    M = rot((0, 1, 0), math.pi)
+    p.mat("plastic")
+
+    def pack(g_, at, M_):
+        at = np.asarray(at, float)
+        g_.mat("plastic")
+        for i in (-1, 0, 1):                        # three cells side by side under one shell
+            a = at + M_ @ np.array([i * 0.0235, 0, 0.0125])
+            box(g_, a, (0.0245, 0.050, 0.0235), 0.0085, M_, blk)
+        box(g_, at + M_ @ np.array([0, 0, 0.0040]), (0.082, 0.054, 0.0080), 0.0030, M_, mul(blk, 1.2))
+        box(g_, at + M_ @ np.array([0, 0.0, 0.0125]), (0.0745, 0.0070, 0.0252), 0.0030, M_, orange)
+        for i in range(4):
+            c = S(0.15, 0.75, 0.2) if i < 3 else S(0.12, 0.2, 0.12)
+            a = at + M_ @ np.array([-0.0090 + i * 0.006, -0.0150, 0.0240])
+            box(g_, a, (0.0036, 0.0016, 0.0012), 0.0004, M_, c)
+    pack(p, q, M)
+    p.mat("rubber")
+    for s in (-1, 1):
+        side = []
+        for i in range(41):
+            t = i / 40
+            an = s * (WIDE + 0.03 + (math.pi - 0.16 - WIDE - 0.03) * t)
+            lift = 0.012 * smooth(0.0, 0.12, t) * smooth(1.0, 0.86, t)
+            side.append(on_head(an, lift, 0.0065 + 0.006 * (1 - smooth(0.0, 0.10, t))))
+        tube(p, side, 0.0021, 6, S(0.07, 0.07, 0.075))
+        for t in (0.30, 0.68):                      # held by loops of the webbing
+            an = s * (WIDE + 0.03 + (math.pi - 0.16 - WIDE - 0.03) * t)
+            box(p, on_head(an, 0.010, 0.0066), (0.0100, 0.0125, 0.0062), 0.0020, rot((0, 1, 0), an), S(0.13, 0.135, 0.145))
+    h = Geo().mat("canvas")
+    hung_strap(h, 0.028, 0.0026, web, edges=EDG)
+    pack(h, (0.0, -0.058, -0.004), rot((0, 0, 1), -0.07))
+    h.mat("rubber")
+    tube(h, spline([(0.034, -0.082, 0.008), (0.052, -0.140, 0.014), (0.060, -0.215, 0.012), (0.066, -0.285, 0.004)], 24), 0.0021, 6, S(0.07, 0.07, 0.075))
+    return [build("lampa3", g), build("lampa3_lencse", lens), build("lampa3_pant", p), build("lampa3_log", h)]
+
+
 def csizmak():
     out = []
-    for tier in range(3):
+    for tier in range(4):
         for side, nm in ((1, "b"), (-1, "j")):
             out.append(build("csizma%d_%s" % (tier, nm), boot(tier, side), smooth_angle=62))
     return out
 
 
 def kabatok():
-    return [build("kabat%d_log" % tier, coat(tier), smooth_angle=70, weighted=False, recalc=False) for tier in (1, 2)]
+    return [build("kabat%d_log" % tier, coat(tier), smooth_angle=70, weighted=False, recalc=False) for tier in (1, 2)] + \
+        [build("kabat3_log", duster(), smooth_angle=70, weighted=False, recalc=False)]
 
 
-ALL = [lampa0, lampa1, lampa2, csizmak, kabatok]
+ALL = [lampa0, lampa1, lampa2, lampa3, csizmak, kabatok]
 
 
 def main():

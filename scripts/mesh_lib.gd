@@ -578,7 +578,7 @@ static func shell_mesh(steps := 150, seg := 18, shape := "roman") -> ArrayMesh:
 	var lip := PackedVector3Array()
 	for s in seg:
 		lip.append((rows[steps][s][0] - mid) * sc * flip)
-	_cache["lip_" + shape] = [lip, down * flip]
+	_cache["lip%d_%s" % [seg, shape]] = [lip, down * flip]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in rows.size() - 1:
@@ -598,13 +598,14 @@ static func shell_mesh(steps := 150, seg := 18, shape := "roman") -> ArrayMesh:
 static func shell_material() -> ShaderMaterial:
 	return shader_mat("res://shaders/shell.gdshader")
 
-static func body_mesh(shape := "roman") -> ArrayMesh:
+## `low`: 1 and 2 are simpler ones, for a snail some steps away and for one that is only a few pixels.
+static func body_mesh(shape := "roman", low := 0) -> ArrayMesh:
 	# The soft parts of a crawling Roman snail, shell diameter = 1: a broad foot with a flat sole
 	# and a little skirt, a pointed keeled tail behind the shell, a raised neck and a rounded head
 	# with two long eye tentacles (club tips, a black eye on each) and two short feelers below.
 	# Water snails have one pair of short, flat feelers with the eyes at their base.
 	# Vertex colour: r = foot (crawl wave), g = eye, b = sole, a = how far along a tentacle.
-	var key := "body_" + shape
+	var key := "body_" + shape + ("" if low == 0 else "_%d" % low)
 	if _cache.has(key):
 		return _cache[key]
 	var sh: Array = SHAPES.get(shape, SHAPES.roman)
@@ -612,8 +613,10 @@ static func body_mesh(shape := "roman") -> ArrayMesh:
 	var sp: Vector3 = sh[6]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var seg_u := 44
-	var seg_v := 22
+	var seg_u: int = [44, 18, 9][low]
+	var seg_v: int = [22, 12, 7][low]
+	var fine: float = [1.0, 0.6, 0.4][low]
+	var round_ := func(n: int) -> int: return maxi(4, int(ceil(n * fine)))
 	var grid: Array = []
 	for j in seg_u + 1:
 		var s := float(j) / seg_u          # 0 tail .. 1 head
@@ -651,12 +654,18 @@ static func body_mesh(shape := "roman") -> ArrayMesh:
 				st.set_uv(Vector2(0, 0))
 				st.add_vertex(q[0])
 	# the head: a slightly broader brow over the mouth, with lips
-	ellipsoid_into(st, Vector3(0, 0.175, -0.88), Vector3(0.135, 0.1, 0.18), Color(0, 0, 0, 0), 14)
-	ellipsoid_into(st, Vector3(0, 0.1, -1.02), Vector3(0.115, 0.065, 0.075), Color(0, 0, 0, 0), 10)
+	ellipsoid_into(st, Vector3(0, 0.175, -0.88), Vector3(0.135, 0.1, 0.18), Color(0, 0, 0, 0), round_.call(14))
+	if low < 2:
+		ellipsoid_into(st, Vector3(0, 0.1, -1.02), Vector3(0.115, 0.065, 0.075), Color(0, 0, 0, 0), round_.call(10))
 	# the mantle: a soft collar that fills the shell's mouth, bulging out a little over the neck
 	shell_mesh(90, 20, shape)
-	var lip: PackedVector3Array = _cache["lip_" + shape][0]
-	var out: Vector3 = _cache["lip_" + shape][1]
+	var lip: PackedVector3Array = _cache["lip20_" + shape][0]
+	if low > 0:
+		var few := PackedVector3Array()
+		for i in range(0, lip.size(), 2):
+			few.append(lip[i])
+		lip = few
+	var out: Vector3 = _cache["lip20_" + shape][1]
 	var mid := Vector3.ZERO
 	for q in lip:
 		mid += q / lip.size()
@@ -680,7 +689,7 @@ static func body_mesh(shape := "roman") -> ArrayMesh:
 	# what joins it to the foot
 	var root := sp + mid
 	var hh := maxf(0.1, (root.y + 0.02) * 0.5)
-	ellipsoid_into(st, Vector3(root.x * 0.5, hh + 0.03, root.z + 0.02), Vector3(0.17, hh, 0.27), Color(0.4, 0, 0, 0), 14)
+	ellipsoid_into(st, Vector3(root.x * 0.5, hh + 0.03, root.z + 0.02), Vector3(0.17, hh, 0.27), Color(0.4, 0, 0, 0), round_.call(14))
 	for sx in [-1.0, 1.0]:
 		if tl < 0.7:
 			# a water snail: one pair of short, flat, pointed feelers, black eyes at their inner base
@@ -688,25 +697,29 @@ static func body_mesh(shape := "roman") -> ArrayMesh:
 			for k in 7:
 				var t3 := float(k) / 6.0
 				fp.append(Vector3(sx * (0.08 + 0.2 * t3 * tl * 2.0), 0.24 - 0.05 * t3, -0.95 - 0.32 * t3 * tl * 2.0))
-			tube_into(st, fp, 0.045, 0.008, Color(0, 0, 0, 0), 7, true)
-			ellipsoid_into(st, Vector3(sx * 0.07, 0.25, -0.93), Vector3(0.016, 0.016, 0.014), Color(0, 1, 0, 1), 6)
+			tube_into(st, fp, 0.045, 0.008, Color(0, 0, 0, 0), round_.call(7), true)
+			if low < 2:
+				ellipsoid_into(st, Vector3(sx * 0.07, 0.25, -0.93), Vector3(0.016, 0.016, 0.014), Color(0, 1, 0, 1), round_.call(6))
 			continue
 		# eye tentacles: long, thin, slightly bent, with club tips
 		var up_pts: Array = []
-		for k in 9:
-			var t := float(k) / 8.0
+		var bends: int = [8, 4, 2][low]
+		for k in bends + 1:
+			var t := float(k) / bends
 			up_pts.append(Vector3(sx * (0.07 + 0.15 * t), 0.27 + 0.42 * t - 0.06 * t * t, -0.94 - 0.3 * t + 0.04 * t * t))
-		tube_into(st, up_pts, 0.036, 0.017, Color(0, 0, 0, 0), 8, true, false)
+		tube_into(st, up_pts, 0.036, 0.017, Color(0, 0, 0, 0), round_.call(8), true, false)
 		var tip: Vector3 = up_pts[-1]
 		var dir: Vector3 = (tip - (up_pts[-2] as Vector3)).normalized()
-		ellipsoid_into(st, tip + dir * 0.012, Vector3(0.027, 0.027, 0.03), Color(0, 0, 0, 1), 8)
-		ellipsoid_into(st, tip + dir * 0.026 + Vector3(0, 0.008, 0), Vector3(0.013, 0.013, 0.012), Color(0, 1, 0, 1), 6)
+		ellipsoid_into(st, tip + dir * 0.012, Vector3(0.027, 0.027, 0.03), Color(0, 0, 0, 1), round_.call(8))
+		if low == 2:
+			continue
+		ellipsoid_into(st, tip + dir * 0.026 + Vector3(0, 0.008, 0), Vector3(0.013, 0.013, 0.012), Color(0, 1, 0, 1), round_.call(6))
 		# feelers: short, pointing forward and down
 		var lo_pts: Array = []
 		for k in 5:
 			var t2 := float(k) / 4.0
 			lo_pts.append(Vector3(sx * (0.07 + 0.06 * t2), 0.13 - 0.03 * t2, -1.04 - 0.14 * t2))
-		tube_into(st, lo_pts, 0.03, 0.016, Color(0, 0, 0, 0), 7, true)
+		tube_into(st, lo_pts, 0.03, 0.016, Color(0, 0, 0, 0), round_.call(7), true)
 	st.generate_normals()
 	var m := st.commit()
 	_cache[key] = m

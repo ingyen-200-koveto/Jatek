@@ -1342,7 +1342,8 @@ func _info_row(icon: String, title: String, sub: String, btn_text: String, enabl
 		b.alignment = HORIZONTAL_ALIGNMENT_CENTER
 		b.disabled = not enabled
 		b.add_theme_font_size_override("font_size", 19)
-		b.pressed.connect(cb)
+		if cb.is_valid():
+			b.pressed.connect(cb)
 		row.add_child(b)
 	elif note != "":
 		var nl := _label(note, 19, bold_font, note_col)
@@ -1407,11 +1408,11 @@ func _tab_team() -> void:
 
 ## Csigaháza: what can be mended, and what the shop has once it is open.
 func _tab_village() -> void:
-	var head := _label(Game.t("vil_head") % Game.village.size(), 18, body_font, MUTED)
+	var head := _label(Game.t("vil_head") % [Game.village.size(), Village.on_offer().size()], 18, body_font, MUTED)
 	head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	head.custom_minimum_size.x = 620
 	_tab_box.add_child(head)
-	for r in Village.REPAIRS:
+	for r: Dictionary in Village.on_offer():
 		var id: String = r.id
 		var c := Village.repair_cost(id)
 		var row := _info_row(String(r.icon), Game.t("v_" + id), Game.t("v_" + id + "_d"), Game.fmt_money(c) if c >= 0 else "", c >= 0 and Game.money >= c,
@@ -1437,11 +1438,13 @@ func _tab_garden() -> void:
 	head.custom_minimum_size.x = 620
 	_tab_box.add_child(head)
 	_tab_box.add_child(_why("garden_why"))
-	for g in Game.GARDEN:
+	for g: Dictionary in Game.GARDEN:
+		if g.has("soon"):
+			continue
 		var id: String = g.id
 		var owned := Game.garden.has(id)
 		var cost := int(g.cost)
-		_tab_box.add_child(_info_row(["lettuce", "barrel", "compost", "glasshouse"][Game.GARDEN.find(g)], Game.t("g_" + id), Game.t("g_" + id + "_d"),
+		_tab_box.add_child(_info_row(String({"bed": "lettuce", "glass": "glasshouse"}.get(id, id)), Game.t("g_" + id), Game.t("g_" + id + "_d"),
 			"" if owned else Game.fmt_money(cost), not owned and Game.money >= cost, func(): buy.emit("garden:" + id), Game.t("owned")))
 	if Game.garden.has("glass"):
 		# a kettle over the fire before setting out
@@ -2735,7 +2738,7 @@ func show_end(d: Dictionary) -> void:
 	_end_title.text = Game.t("season_over_t") if season_end else Game.t("night_end")
 	var s := ""
 	if season_end:
-		s = Game.t("season_over") % Game._num(float(d.get("season_kg", 0.0)))
+		s = Game.t("season_over") % Game.fmt_weight(float(d.get("season_kg", 0.0)))
 		if bool(d.get("gold_left", false)):
 			s += "\n" + Game.t("fest_again")
 	else:
@@ -2927,7 +2930,7 @@ func fill_home() -> void:
 	if not best.is_empty():
 		_home_list.add_child(_info_row("bucket", Game.t("home_work"), _can_or_need(best[0], best[1]), "", false, Callable()))
 	best = []
-	for r in Village.REPAIRS:
+	for r: Dictionary in Village.on_offer():
 		var c := Village.repair_cost(r.id)
 		if c >= 0 and (best.is_empty() or c < int(best[1])):
 			best = [Game.t("v_" + String(r.id)), c]

@@ -6,6 +6,7 @@ coloured cloth is DYE = (0, 0, 0, 1) and mud or a lining has alpha 0.
   coat(0)    the picker's own from the wardrobe: short and plain, big buttons, a turned-down collar
   coat(1)    the raincoat: a storm flap with press studs, two pockets, one reflecting band
   coat(2)    the long one: dark, with a coloured shoulder cape and hood, buckles, bands on it and the sleeves
+  coat(3)    the duster: long waxed cloth, a cape over the shoulders with a shining edge, a corduroy collar
   neck(t, hood)   its collar, with the hood lying on the back or without (under a basket or a backpack)
   felolto()       the bailiff's overcoat, down to his shins: two rows of buttons, broad lapels, a shirt, a tie
   kopeny()        the master's blue work coat, with his tools in its pockets
@@ -31,13 +32,16 @@ NA = 132                                     # threads round the coat
 STEP = 0.0118                                # and down it
 TOP = 0.862                                  # the neckline
 BELLY = 0.535                                # the widest place: below it the cloth hangs free
-HEM = {0: 0.322, 1: 0.288, 2: 0.246, 3: 0.205, 4: 0.236, 5: 0.222}
+HEM = {0: 0.322, 1: 0.288, 2: 0.246, 3: 0.205, 4: 0.236, 5: 0.222, 6: 0.214}
 FLAP = (-0.115, 0.135)                       # the storm flap's edges (angles)
 DYE = (0.0, 0.0, 0.0, 1.0)
 NAVY = S(0.135, 0.165, 0.215) + (0.0,)
+WAX = S(0.300, 0.205, 0.115) + (0.0,)          # the duster's waxed cloth, and what is doubled on it
+WAX2 = S(0.255, 0.168, 0.090) + (0.0,)
+HIDE = S(0.235, 0.120, 0.060)
 MUD = S(0.30, 0.22, 0.14) + (0.0,)
 TAPE = S(0.86, 0.88, 0.86)
-LINING = {0: S(0.40, 0.37, 0.30) + (0.0,), 1: S(0.42, 0.40, 0.34) + (0.0,), 2: S(0.30, 0.13, 0.09) + (0.0,), 3: S(0.34, 0.27, 0.24) + (0.0,), 4: S(0.16, 0.20, 0.30) + (0.0,), 5: S(0.34, 0.33, 0.38) + (0.0,)}
+LINING = {0: S(0.40, 0.37, 0.30) + (0.0,), 1: S(0.42, 0.40, 0.34) + (0.0,), 2: S(0.30, 0.13, 0.09) + (0.0,), 3: S(0.34, 0.27, 0.24) + (0.0,), 4: S(0.16, 0.20, 0.30) + (0.0,), 5: S(0.34, 0.33, 0.38) + (0.0,), 6: S(0.36, 0.115, 0.075) + (0.0,)}
 
 
 def dim(c, k):
@@ -212,6 +216,9 @@ def button(g, p, n, r=0.0125, col=S(0.13, 0.085, 0.06)):
         tube(g, [a - n * 0.0006, a + n * 0.0006, (a + b) / 2 + n * 0.0011, b + n * 0.0006, b - n * 0.0006], r * 0.085, 5, S(0.62, 0.56, 0.44))
 
 
+BRASS = S(0.66, 0.49, 0.22)
+
+
 def stud(g, p, n, r=0.0078, col=S(0.62, 0.62, 0.60)):
     turned(g, p - n * 0.0004, p + n * r * 0.42, [(0.0, r), (0.45, r), (0.8, r * 0.80), (1.0, r * 0.35)], 12, col)
 
@@ -282,7 +289,7 @@ SLEEVE = ((0.0, 0.0670), (0.5, 0.0640), (1.0, 0.0570), (1.45, 0.0535), (1.72, 0.
 
 def sleeve(g, sx, tier):
     sd = 1.3 if sx > 0 else 4.1
-    main = DYE if tier < 2 else NAVY
+    main = DYE if tier < 2 else NAVY if tier == 2 else WAX
 
     def r(s, a, j=0):
         q = key(s, SLEEVE) + creases(s, a, 1.0, sd)
@@ -312,20 +319,25 @@ def sleeve(g, sx, tier):
     sh = [-0.004, 0.0012, 0.0024, 0.0026, 0.0024, 0.0012, -0.004]
     limb(g, sx, st, lambda s, a, j: r(s, a) * 0.35 + (key(1.64, SLEEVE) - 0.0012) * 0.65 + sh[j], lambda s, a, p: dim(main, 0.80))
     side = "arm.L" if sx > 0 else "arm.R"
-    if tier == 2:
+    if tier >= 2:
         # the cape's own short sleeve
         ce = [0.0, 0.12, 0.24, 0.36, 0.46, 0.50, 0.512, 0.512, 0.508]
         ch = [0.0050, 0.0055, 0.0062, 0.0072, 0.0086, 0.0092, 0.0090, 0.0060, -0.002]
         ck = [0.94, 1.0, 1.0, 1.0, 0.98, 0.72, 0.95, 0.7, 0.5]
         limb(g, sx, ce, lambda s, a, j: r(s, a) + ch[j] + 0.0016 * math.sin(a * 5 + sd) * smooth(0.2, 0.5, s),
-             lambda s, a, p: dim(DYE, float(np.interp(s, ce[:7], ck[:7]))))
+             lambda s, a, p: dim(DYE if tier == 2 else WAX2, float(np.interp(s, ce[:7], ck[:7]))))
+        if tier == 3:
+            g.mark(side)
+            g.mat("reflective")
+            pts = [ring(sx, 0.505, TAU * i / 26, r(0.505, TAU * i / 26) + 0.0100 + 0.0016 * math.sin(TAU * i / 26 * 5 + sd))[0] for i in range(26)]
+            tube(g, pts, 0.0019, 5, TAPE, closed=True)
     g.mark(side)
     p, n = ring(sx, 1.64, 0.25, key(1.64, SLEEVE) + 0.0014)
     if tier == 0:
         button(g, p, n, 0.0085)
     else:
         g.mat("steel")
-        stud(g, p, n, 0.0068)
+        stud(g, p, n, 0.0068, S(0.62, 0.62, 0.60) if tier < 3 else BRASS)
     g.mark(side)
     if tier == 2:
         g.mat("reflective")
@@ -337,10 +349,11 @@ def sleeve(g, sx, tier):
 
 
 def coat(tier):
-    C = Cloth(tier)
+    cut = 6 if tier == 3 else tier          # (3, 4 and 5 are what the villagers wear)
+    C = Cloth(cut)
     g = Worn()
     g.mat("kabat")
-    main = DYE if tier < 2 else NAVY
+    main = DYE if tier < 2 else NAVY if tier == 2 else WAX
     S_ = C.s[-1]
 
     def tone(p, base=main):
@@ -350,7 +363,7 @@ def coat(tier):
         if y < BELLY:
             r = math.hypot(p[0], p[2] / FLAT)
             k *= 1.0 - 0.30 * smooth(0.006, -0.010, r - (body_r(BELLY) + OFF) + 0.018 * smooth(0.72, 0.97, abs(math.sin(a)))) * smooth(BELLY, 0.40, y)
-        m = (0.45 if tier == 0 else 0.85) * smooth(0.05, 0.55, fbm(p, 26, 5) + 0.6 * smooth(HEM[tier] + 0.11, HEM[tier], y) - 0.42) * smooth(HEM[tier] + 0.16, HEM[tier] + 0.02, y)
+        m = (0.45 if tier == 0 else 0.85) * smooth(0.05, 0.55, fbm(p, 26, 5) + 0.6 * smooth(HEM[cut] + 0.11, HEM[cut], y) - 0.42) * smooth(HEM[cut] + 0.16, HEM[cut] + 0.02, y)
         return mix(dim(base, k), MUD, m)
     n = len(C.s)
     rows = [[g.vert(C.P[j, i], tone(C.P[j, i])) for i in range(NA)] for j in range(n)]
@@ -361,7 +374,7 @@ def coat(tier):
             g.face((rows[j][k], rows[j][i], rows[j + 1][i], rows[j + 1][k]), [uv(i + 1, j), uv(i, j), uv(i, j + 1), uv(i + 1, j + 1)])
     # the hem turned up inside, the lining, and the dark one sees looking up under it
     prev = rows[-1]
-    lin = LINING[tier]
+    lin = LINING[cut]
     for dn, dy, f, c in ((-0.0016, -0.0016, 0.72, main), (-0.0042, -0.0004, 0.45, main), (-0.0052, 0.030, 0.50, lin), (-0.0075, 0.085, 0.16, lin)):
         cur = []
         for i in range(NA):
@@ -374,19 +387,27 @@ def coat(tier):
             k = (i + 1) % NA
             g.face((prev[k], prev[i], cur[i], cur[k]), [(i * 0.012 + 0.012, 0), (i * 0.012, 0), (i * 0.012, 0.01), (i * 0.012 + 0.012, 0.01)])
         prev = cur
-    mid = g.vert((0, HEM[tier] + 0.095, 0), dim(lin, 0.10))
+    mid = g.vert((0, HEM[cut] + 0.095, 0), dim(lin, 0.10))
     for i in range(NA):
         g.face((prev[(i + 1) % NA], prev[i], mid), [(0, 0), (0.01, 0), (0.005, 0.01)])
     g.mark(skirt)
     a0, a1 = FLAP
     fl = lambda a: smooth(a0 - 0.012, a0 + 0.004, a) * smooth(a1 + 0.012, a1 - 0.004, a)
     around = lambda a: (a + math.pi) % TAU - math.pi
-    if tier == 2:                           # the shoulder cape
+    if tier >= 2:                           # the shoulder cape
+        low = 0.628 if tier == 2 else 0.602
+
         def edge(a):
-            return C.down(0.628 + 0.026 * abs(math.sin(a)) ** 2 + 0.004 * math.sin(a * 5.0 + 1.0), a)
+            return C.down(low + (0.654 - low) * abs(math.sin(a)) ** 2 + 0.004 * math.sin(a * 5.0 + 1.0), a)
         ca, cb = a1 - 0.03, TAU + a0 + 0.03
         sheet(g, C, lambda u, v: (ca + (cb - ca) * u, 0.002 + (edge(ca + (cb - ca) * u) - 0.002) * v), 104, 16,
-              lambda a, s: 0.0052 + 0.0030 * smooth(0.12, 0.24, s), lambda a, s, p: tone(p, DYE), sides=(1, 1, 0, 1))
+              lambda a, s: 0.0052 + 0.0030 * smooth(0.12, 0.24, s), lambda a, s, p: tone(p, DYE if tier == 2 else WAX2), sides=(1, 1, 0, 1))
+        if tier == 3:                       # its edge is piped, so that headlamps find it
+            g.mark(skirt)
+            g.mat("reflective")
+            tube(g, [C.at(a, edge(a) - 0.0015, 0.0088)[0] for a in np.linspace(ca + 0.01, cb - 0.01, 96)], 0.0019, 5, TAPE)
+            g.mark(skirt)
+            g.mat("kabat")
     # the storm flap down the front
     flap_top = 0.004
     sheet(g, C, lambda u, v: (a0 + (a1 - a0) * u + 0.010 * (v - 0.5) * (v < 2), flap_top + (S_ - 0.0015 - flap_top) * v), 8, 46,
@@ -414,7 +435,7 @@ def coat(tier):
         g.mark(skirt)
         g.mat("steel")
         p, nn = C.at(mid_a, y0 + 0.024, 0.0092)
-        stud(g, p, nn, 0.0070)
+        stud(g, p, nn, 0.0070, S(0.62, 0.62, 0.60) if tier < 3 else BRASS)
         g.mark(skirt)
         g.mat("kabat")
     g.mark(skirt)
@@ -432,23 +453,29 @@ def coat(tier):
             stud(g, p, nn, 0.0085)
         g.mark(skirt)
     else:
-        for y in (0.800, 0.700, 0.520, 0.415):
+        if tier == 3:                       # brass studs all the way down, and two leather straps
+            g.mat("steel")
+            for y in (0.812, 0.660, 0.592, 0.432, 0.362, 0.292):
+                p, nn = C.at(mid_f, C.down(y), 0.0100)
+                stud(g, p, nn, 0.0078, BRASS)
+            g.mark(skirt)
+        for y in (0.800, 0.700, 0.520, 0.415) if tier == 2 else (0.738, 0.512):
             s = C.down(y)
-            g.mat("black")
+            g.mat("black" if tier == 2 else "leather")
             strap = [C.at(a0 - 0.045 + (a1 - a0 + 0.105) * q / 12, s, 0.0122 if 0.8 < q < 11.2 else 0.0096)[0] for q in range(13)]
-            tube(g, strap, 0.0012, 8, S(0.10, 0.10, 0.105), ry=0.0092, up=(0, 1, 0), square=0.8)
+            tube(g, strap, 0.0012, 8, S(0.10, 0.10, 0.105) if tier == 2 else HIDE, ry=0.0092, up=(0, 1, 0), square=0.8)
             g.mat("steel")
             c, nn = C.at(mid_f + 0.006, s, 0.0140)
             ax = unit(C.at(mid_f + 0.03, s, 0.0140)[0] - C.at(mid_f - 0.02, s, 0.0140)[0])
             up = np.array([0, 1.0, 0])
             fr = [c + ax * (0.0150 * math.copysign(abs(math.cos(t)) ** 0.4, math.cos(t))) + up * (0.0128 * math.copysign(abs(math.sin(t)) ** 0.4, math.sin(t)))
                   for t in np.linspace(0, TAU, 24, endpoint=False)]
-            tube(g, fr, 0.0021, 6, S(0.66, 0.66, 0.65), closed=True)
-            tube(g, [c - ax * 0.013 + nn * 0.001, c + nn * 0.0032, c + ax * 0.0155 + nn * 0.001], 0.0026, 7, S(0.68, 0.68, 0.67), ry=0.0017, up=nn)
+            tube(g, fr, 0.0021, 6, S(0.66, 0.66, 0.65) if tier == 2 else BRASS, closed=True)
+            tube(g, [c - ax * 0.013 + nn * 0.001, c + nn * 0.0032, c + ax * 0.0155 + nn * 0.001], 0.0026, 7, S(0.68, 0.68, 0.67) if tier == 2 else BRASS, ry=0.0017, up=nn)
             g.mark(skirt)
     # the reflecting bands, over the flap too
     high = 0.0046 if tier == 1 else 0.0100
-    bands = [[], [(0.592, 0.030)], [(0.582, 0.030), (0.312, 0.032)]][tier]
+    bands = [[], [(0.592, 0.030)], [(0.582, 0.030), (0.312, 0.032)], [(0.262, 0.020)]][tier]
     for y, h in bands:
         g.mat("reflective")
         sheet(g, C, lambda u, v: (TAU * u, C.down(y + h / 2, TAU * u) + h * v), 132, 2, lambda a, s: 0.0013 + high * fl(around(a)), TAPE, seam=False, sides=(0, 0, 1, 1))
@@ -458,6 +485,8 @@ def coat(tier):
         sleeve(g, sx, tier)
     if tier == 0:
         collar(g, C)
+    if tier == 3:
+        turned_collar(g, C, "kabat", 1.0, cut)
     return g
 
 
@@ -579,7 +608,7 @@ def neck(tier, hood):
 
 def strap_point(C, a, y, off):
     """Where a basket's strap lies on the coat: angle a, height y, off over the cloth."""
-    cape = 0.0082 if C.tier == 2 and y > 0.625 else 0.0
+    cape = 0.0082 if C.tier in (2, 6) and y > 0.600 else 0.0
     return C.at(a, C.down(y, a), off + cape)
 
 

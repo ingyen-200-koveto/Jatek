@@ -41,6 +41,8 @@ var _rod: Node3D
 var _crank: Node3D
 var _axles: Array = []
 var _wheel: Node3D
+var _race: Array[Node] = []            # what there is of water at the mill's wheel, once it runs
+var _runs := true
 var _t := 0.0
 
 func _init(things: ValleyThings) -> void:
@@ -110,6 +112,8 @@ func _castle() -> void:
 			_:
 				_wall_at(q[0], xf)
 				t.solid(xf, Vector3(0, 1.9, 0), Vector3(4.2, 4.2, 0.86))
+				# (a loophole at x 0.3)
+				Blinds.new().wall(Vector2(-2.0, 0), Vector2(0.12, 0), -0.5, 2.2).wall(Vector2(0.48, 0), Vector2(2.0, 0), -0.5, 2.2).wall(Vector2(0.12, 0), Vector2(0.48, 0), -0.5, 1.2).put(t, xf)
 		a -= d * 0.5
 	w.shelter(Vector3(c[0], c[3], c[1]), Vector3(0.1, 0.1, 0.1))
 
@@ -142,11 +146,20 @@ func _tower(xf: Transform3D) -> void:
 		t.solid(xf, p + Vector3(0, 2.0, 0), Vector3(1.12, 4.6, 0.78), a)
 	for s: float in [-1.0, 1.0]:
 		t.solid(xf, Vector3(s * 0.83, 2.0, 1.95), Vector3(0.70, 4.6, 0.78))
+	var round_ := Blinds.new()
+	for i in range(2, n - 1):
+		var a0 := TAU * i / n + PI / n
+		var a1 := a0 + TAU / n
+		# (as high as the first loophole in it)
+		round_.wall(Vector2(sin(a0), cos(a0)) * 1.95, Vector2(sin(a1), cos(a1)) * 1.95, -0.5, {2: 1.75, 6: 1.85, 8: 3.35}.get(i, 4.0))
+	round_.put(t, xf)
 	w.shelter(xf.origin, Vector3(4.4, 7.0, 4.4), xf.basis.get_euler().y)
 
 func _palace(xf: Transform3D) -> void:
 	_wall_at("var_palota", xf)
 	t.solid(xf, Vector3(0, 2.2, 0), Vector3(5.2, 4.8, 0.78))
+	Blinds.new().wall(Vector2(-2.3, 0), Vector2(-1.75, 0), -0.5, 3.3).wall(Vector2(-0.72, 0), Vector2(0.42, 0), -0.5, 3.3).wall(Vector2(1.45, 0), Vector2(2.5, 0), -0.5, 3.3) \
+		.wall(Vector2(-1.75, 0), Vector2(1.45, 0), -0.5, 0.95).put(t, xf)
 	t.solid(xf, Vector3(2.225, 2.2, 1.85), Vector3(0.78, 4.8, 3.1))
 
 # --- the mill -------------------------------------------------------------------------------------------
@@ -188,7 +201,7 @@ func _mill() -> void:
 	mi.transform = xf
 	t.far(mi, 90.0)
 	add_child(mi)
-	_spray(xf * Vector3(0.80, -1.58, -4.62))
+	_race = [mi, _spray(xf * Vector3(0.80, -1.58, -4.62))]
 	var snd := AudioStreamPlayer3D.new()
 	snd.stream = load("res://assets/sounds/csorgo_loop.wav")
 	snd.volume_db = 2.0
@@ -198,8 +211,19 @@ func _mill() -> void:
 	snd.position = xf * Vector3(0.8, -0.8, -4.62)
 	snd.autoplay = true
 	add_child(snd)
+	_race.append(snd)
+	_run(Village.has("malom"))
 
-func _spray(at: Vector3) -> void:
+## The sluice is open and the wheel goes round; before it has been mended it stands there dry.
+func _run(on: bool) -> void:
+	_runs = on
+	for n in _race:
+		if n is AudioStreamPlayer3D:
+			(n as AudioStreamPlayer3D).stream_paused = not on
+		else:
+			(n as Node3D).visible = on
+
+func _spray(at: Vector3) -> GPUParticles3D:
 	var p := GPUParticles3D.new()
 	p.amount = 46
 	p.lifetime = 0.75
@@ -229,6 +253,7 @@ func _spray(at: Vector3) -> void:
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	p.visibility_range_end = 45.0
 	add_child(p)
+	return p
 
 static func _dot() -> GradientTexture2D:
 	var g := Gradient.new()
@@ -475,6 +500,8 @@ func _footbridge() -> void:
 
 func _process(dt: float) -> void:
 	_t += dt
-	if _wheel:
+	if _wheel and _runs != Village.has("malom"):
+		_run(not _runs)
+	if _wheel and _runs:
 		# wheels like this one turn seven times a minute, and not quite evenly
 		_wheel.rotate_object_local(Vector3.BACK, dt * (0.74 + 0.05 * sin(_t * 1.7)))

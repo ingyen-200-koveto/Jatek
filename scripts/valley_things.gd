@@ -373,6 +373,7 @@ func _shop() -> void:
 	pane.set_instance_shader_parameter("lit", 0.0)
 	_shade(xf, -4.92, 4.92, 2.90, 2.9, Vector2(0.38, 0.36), 2.70, 5.30)
 	w.shelter(xf.origin, Vector3(10.6, 4.4, 6.6), xf.basis.get_euler().y)
+	Blinds.new().roof(-5.1, 5.1, 3.1, 2.72, 5.12, -4.85, 4.85, -0.35, 2.80).block(-4.85, 4.85, -2.80, 2.80, -0.35, 2.9).put(self, xf)
 	solid(xf, Vector3(0, 1.6, 0), Vector3(10.0, 3.6, 6.0))
 	w.deck(xf, Vector2(0, 3.36), Vector2(0.95, 0.36), 0.075)
 	w.deck(xf, Vector2(0, 3.18), Vector2(0.78, 0.19), 0.205)
@@ -402,6 +403,15 @@ func _church() -> void:
 	var apse := MeshLib.cyl(2.7, 2.7, 4.6, _dark(), xf * Vector3(5.9, 2.0, 0), Vector3.ZERO, 14)
 	apse.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	add_child(apse)
+	Blinds.new().roof(-4.4, 5.7, 3.95, 4.50, 8.45, INF, 5.6, -0.4, 3.5).block(-4.6, 5.6, -3.5, 3.5, -0.4, 4.8).put(self, xf)
+	# the tower up to its bell, with its doorway left open, and the round end
+	var more := Blinds.new().wall(Vector2(-8.8, -2.0), Vector2(-4.8, -2.0), -0.4, 7.0).wall(Vector2(-8.8, 2.0), Vector2(-4.8, 2.0), -0.4, 7.0) \
+		.wall(Vector2(-4.8, -2.0), Vector2(-4.8, 2.0), -0.4, 7.0).wall(Vector2(-8.8, -0.95), Vector2(-8.8, 0.95), 3.2, 7.0) \
+		.wall(Vector2(-8.8, -2.0), Vector2(-8.8, -0.95), -0.4, 7.0).wall(Vector2(-8.8, 0.95), Vector2(-8.8, 2.0), -0.4, 7.0)
+	for i in 10:
+		var a0 := -PI / 2 + PI / 10 * i
+		more.wall(Vector2(5.9 + cos(a0) * 2.48, sin(a0) * 2.48), Vector2(5.9 + cos(a0 + PI / 10) * 2.48, sin(a0 + PI / 10) * 2.48), -0.4, 4.2)
+	more.put(self, xf)
 	# walls, buttresses, the round end, the steps
 	solid(xf, Vector3(-6.8, 3.0, 0), Vector3(4.56, 7.0, 4.56))
 	solid(xf, Vector3(0.65, 2.5, 0), Vector3(10.5, 6.0, 7.5))

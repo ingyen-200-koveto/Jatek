@@ -358,11 +358,30 @@ func apply_corrections(arr: PackedFloat32Array) -> void:
 				s.correct(p, arr[i + 3])
 		i += 4
 
+const LAZY := 14.0             # beyond this a snail is only moved on every fourth frame, a bit more at once
+var _turn := 0
+var _late := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
+
 func _process(dt: float) -> void:
 	if world == null:
 		return
-	for s in snails.values():
-		(s as Snail).step(dt, time, world, lure_pts)
+	_turn = (_turn + 1) % 4
+	for i in 4:
+		_late[i] += dt
+	var cam := get_viewport().get_camera_3d()
+	var eye := cam.global_position if cam else Vector3.ZERO
+	for s: Snail in snails.values():
+		var d := s.position.distance_to(eye)
+		if d > LAZY and not s.flying():
+			if s.id % 4 != _turn:
+				continue
+			s.seen_from(d)
+			s.step(_late[_turn], time, world, lure_pts)
+		else:
+			if s.id % 4 == _turn:
+				s.seen_from(d)
+			s.step(dt, time, world, lure_pts)
+	_late[_turn] = 0.0
 
 ## Csigaszem: snails within r of p glow, the nearer the brighter. k = 0 puts every glow out.
 func sense(p: Vector3, r: float, k: float) -> void:

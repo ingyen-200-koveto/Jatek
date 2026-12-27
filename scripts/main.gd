@@ -2212,6 +2212,8 @@ func _sync_cart() -> void:
 	elif not want and cart:
 		cart.queue_free()
 		cart = null
+	elif cart:
+		cart.refit()
 	player.cart = cart
 
 ## Everything about it in one message: who pulls it, where it stands and what is on it; and what has
@@ -4086,6 +4088,10 @@ func _test_hooks() -> void:
 			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME)])
 	if _args.has("tour"):
 		_tour_step()
+	if _args.has("count"):
+		if _args.has("see_through"):
+			get_viewport().use_occlusion_culling = false       # test: as if nothing hid anything
+		_count_step()
 	if _args.has("shot") and shoot and not _args.has("tour"):
 		var img := get_viewport().get_texture().get_image()
 		img.save_png(String(_args.shot))
@@ -4213,6 +4219,61 @@ func _photo() -> void:
 		img.save_png(String(_args.photo_to))
 		print("[photo] %s t=%.1f of %.0f" % [_args.photo_to, t, length])
 		Game.quit()
+
+## Test: --count=x,z[,k];... stands at each place, looks round and up and down, and says what is drawn
+## (seen, and once more into the shadows) and how long the scripts take.
+var _count_sum := {}
+func _count_step() -> void:
+	if player == null or not player.camera.current:
+		return
+	const VIEWS := 10
+	const EACH := 4
+	const FIRST := 14
+	var poses := String(_args.count).split(";", false)
+	var f := _frames - int(_args.get("shot_at", "60"))
+	if f < 0:
+		return
+	var i := f / (FIRST + VIEWS * EACH)
+	var g := f % (FIRST + VIEWS * EACH)
+	if i >= poses.size():
+		Game.quit()
+		return
+	if g == 0:
+		var p := poses[i].split(",")
+		player.spawn_at(Vector3(float(p[0]), 0, float(p[1])), 0.0)
+		if p.size() > 2 and mode == Mode.PLAY:
+			t = float(p[2]) * length
+		_count_sum = {}
+	if g < FIRST:
+		return
+	var v := (g - FIRST) / EACH
+	if (g - FIRST) % EACH == 0:
+		player.yaw = TAU * v / 8.0 if v < 8 else 0.4
+		player.pitch = -0.08 if v < 8 else (1.4 if v == 8 else -1.3)
+	if (g - FIRST) % EACH < EACH - 1:
+		return
+	var vp := get_viewport().get_viewport_rid()
+	var n := []
+	for type in [RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW]:
+		for what in [RenderingServer.VIEWPORT_RENDER_INFO_OBJECTS_IN_FRAME, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME]:
+			n.append(RenderingServer.viewport_get_render_info(vp, type, what))
+	n.append(Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0)
+	var key: String = "round" if v < 8 else ("sky" if v == 8 else "ground")
+	if not _count_sum.has(key):
+		_count_sum[key] = []
+	_count_sum[key].append(n)
+	if v == VIEWS - 1:
+		for k: String in _count_sum:
+			var m := []
+			for q in 7:
+				var a := 0.0
+				var top := 0.0
+				for r: Array in _count_sum[k]:
+					a += float(r[q])
+					top = maxf(top, float(r[q]))
+				m.append([a / _count_sum[k].size(), top])
+			print("[count] %-12s %-6s seen: %5d things %8d triangles %5d draws (most %d) | shadows: %5d %8d %5d (most %d) | scripts %.1f ms" % [poses[i], k,
+				m[0][0], m[1][0], m[2][0], m[1][1], m[3][0], m[4][0], m[5][0], m[4][1], m[6][0]])
 
 func _tour_step() -> void:
 	if player == null or not player.camera.current:

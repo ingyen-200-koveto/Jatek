@@ -288,9 +288,9 @@ func _leave(what: String, i: int, to: Vector3) -> void:
 		p.velocity = Vector3.ZERO
 		Game.play_at("step_grass1", p.position, self, 3.0, 0.95)
 
-## Their bucket stands beside them (one on the back stays there).
+## Their bucket stands beside them (what hangs on the back or in front stays there).
 func _pail(id: int, what: String, i: int) -> void:
-	if String(Gear.container().kind) == "back" or _pails.has(id):
+	if String(Gear.container().kind) in ["back", "front"] or _pails.has(id):
 		return
 	var gone: bool = m.player.bucket_lost if id == Net.me() else (not m.remotes.has(id) or (m.remotes[id] as RemotePlayer).lost)
 	if gone:

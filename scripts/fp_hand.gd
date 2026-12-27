@@ -10,8 +10,9 @@ const SCENE := "res://assets/characters/hands.glb"
 const SCENE_LIGHT := "res://assets/characters/hands_light.glb"
 const JOINTS := ["index_1", "index_2", "index_3", "middle_1", "middle_2", "middle_3", "ring_1", "ring_2", "ring_3",
 	"little_1", "little_2", "little_3", "thumb_1", "thumb_2", "thumb_3"]
-const LONG_SLEEVES := {"esokabat": "coat", "pulcsi": "knit", "kabat1": "coat", "kabat2": "coat2"}
+const LONG_SLEEVES := {"esokabat": "coat", "pulcsi": "knit", "kabat1": "coat", "kabat2": "coat2", "kabat3": "coat3"}
 const DARK_CLOTH := Color(0.135, 0.165, 0.215)     # the long raincoat's sleeves (worn.py: NAVY)
+const WAX_CLOTH := Color(0.300, 0.205, 0.115)      # the duster's (WAX)
 const BAND := Vector2(66.0, 92.0)      # and its tape, millimetres from the cuff
 const FAT := Vector2(0.0022, 0.0070)   # how much fuller than modelled: all round the hand, and the forearm (m)
 # how far a wrist goes (radians): up and down, towards the little finger, towards the thumb
@@ -70,7 +71,7 @@ func bare(skin: Color) -> void:
 				_mats[key] = s
 			(m as MeshInstance3D).material_override = _mats[key]
 
-## kind: glove, glove_light, arm (bare), knit, coat, coat2 (dark, with a reflecting band).
+## kind: glove, glove_light, arm (bare), knit, coat, coat2 (dark, with a reflecting band), coat3 (waxed cloth).
 static func _mat(kind: String, tint: Color) -> ShaderMaterial:
 	var key := "%s|%s" % [kind, tint.to_html()]
 	if _mats.has(key):
@@ -82,6 +83,7 @@ static func _mat(kind: String, tint: Color) -> ShaderMaterial:
 		"glove_light": ["glove", 1.45, 1.0, false, 0.25, 0.0],
 		"coat": ["sleeve_coat", 4.3, 1.0, true, 0.1, 1.0],
 		"coat2": ["sleeve_coat", 7.0, 1.0, true, 0.1, 1.0],
+		"coat3": ["sleeve_coat", 6.0, 1.0, true, 0.1, 1.0],
 		"knit": ["sleeve_knit", 5.2, 1.0, true, 0.38, 0.0],
 		"arm": ["sleeve_arm", 4.6, 0.8, true, 0.0, 0.8],
 	}[kind]
@@ -116,10 +118,10 @@ func _build(look: Dictionary, light: bool) -> void:
 		var n := String(mi.name)
 		if n == "glove":
 			mi.material_override = _mat("glove_light" if light else "glove", Color.WHITE)
-		elif n == sleeve.trim_suffix("2"):
+		elif n == sleeve.trim_suffix("2").trim_suffix("3"):
 			var skin := Color.html(look.skin)
 			skin = skin.lerp(Color.from_hsv(0.0, 0.0, skin.get_luminance()), 0.14).darkened(0.06)
-			var cloth := DARK_CLOTH if sleeve == "coat2" else Color.html(look.top_color)
+			var cloth: Color = {"coat2": DARK_CLOTH, "coat3": WAX_CLOTH}.get(sleeve, Color.html(look.top_color))
 			mi.material_override = _mat(sleeve, skin if sleeve == "arm" else cloth)
 			_arm = mi
 		else:

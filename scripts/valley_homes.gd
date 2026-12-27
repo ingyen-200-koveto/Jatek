@@ -148,7 +148,21 @@ func _one(id: String) -> void:
 	add_child(room)
 	var it := {"id": "door:" + id, "pos": xf * Vector3(dx, fy + 1.0, front - 0.05), "r": 0.7, "prompt": "use_door_open"}
 	w.interactables.append(it)
-	homes[id] = {"kind": kind, "xf": xf, "inv": xf.affine_inverse(), "leaf": leaf, "yaw": xf.basis.get_euler().y, "body": body, "room": room, "open": false, "k": 0.0, "it": it,
+	# walls, slopes and the door hide what is behind them
+	var up := UP if kind == "m" else 0.0
+	var top := 2.10 + up
+	var sheet := Blinds.new().roof(-5.0, 5.0, 2.95, 1.85 + up, 4.36 + up, -4.80, 4.80, -0.35, 2.60 if not p else 1.23)
+	sheet.wall(Vector2(-4.80, -2.60), Vector2(4.80, -2.60), -0.35, top)
+	if p:
+		# the rooms are not as deep as the roof: the gables go on over the porch
+		for g: float in [-4.80, 4.80]:
+			sheet.wall(Vector2(g, -2.60), Vector2(g, -1.23), -0.35, top)
+	sheet.wall(Vector2(-4.80, front - 0.11), Vector2(dx - 0.42, front - 0.11), 0.1, top)
+	sheet.wall(Vector2(dx + 0.42, front - 0.11), Vector2(4.80, front - 0.11), 0.1, top)
+	sheet.wall(Vector2(dx - 0.42, front - 0.11), Vector2(dx + 0.42, front - 0.11), 2.12, 2.14 + up)
+	sheet.put(t, xf)
+	var shut := Blinds.new().wall(Vector2(dx - 0.42, front - 0.15), Vector2(dx + 0.42, front - 0.15), 0.1, 1.75).put(t, xf)
+	homes[id] = {"kind": kind, "shut": shut, "xf": xf, "inv": xf.affine_inverse(), "leaf": leaf, "yaw": xf.basis.get_euler().y, "body": body, "room": room, "open": false, "k": 0.0, "it": it,
 		"door": xf * Vector3(dx, fy, front - 0.1), "in": inner(kind), "furnished": false, "who": null, "lights": lights, "swing": null, "tv": null}
 
 ## The house from outside: walls, roof, panes, the porch, the light that falls out of its windows.
@@ -386,6 +400,7 @@ func _process(dt: float) -> void:
 		if h.k != to:
 			h.k = move_toward(h.k, to, dt * 1.7)
 			(h.leaf as Node3D).rotation.y = h.yaw + OPEN * smoothstep(0.0, 1.0, h.k)
+			(h.shut as Node3D).visible = h.k == 0.0
 			if h.k == 0.0:
 				_shut(h)
 		elif to == 0.0 and h.body.process_mode == Node.PROCESS_MODE_DISABLED:

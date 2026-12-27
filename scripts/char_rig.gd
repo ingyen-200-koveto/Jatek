@@ -7,7 +7,7 @@ extends Node3D
 const GLB := "res://assets/characters/csigasz.glb"
 const LOOPS := ["idle", "walk", "run", "crouch", "crouch_walk", "inspect", "inspect_walk"]
 # the bones the inspect pose holds still while the legs walk on underneath
-const OWN := ["top", "bot", "botl", "kant", "feet", "kapu", "gall", "hev", "csat"]      # what one sees of oneself, looking down
+const OWN := ["top", "bot", "botl", "kant", "feet", "kapu", "gall", "hev", "csat", "ker", "kercs"]      # what one sees of oneself, looking down
 const HOLD_BONES := ["spine", "head", "upper_arm.L", "upper_arm.R", "forearm.L", "forearm.R", "hand.L", "hand.R"]
 
 # every choice the customiser offers; the first entry is the default
@@ -18,7 +18,7 @@ const OPTIONS := {
 	"mouth": ["mosoly", "vigyor", "o"],
 	"brows": ["vastag", "vekony", "nincs"],
 	"fh": ["nincs", "bajusz", "szakall", "kecske"],
-	"hat": ["kalap", "sapka", "baseball", "eso", "svajci", "nincs"],
+	"hat": ["kalap", "cowboy", "trucker", "baseball", "sapka", "eso", "svajci", "nincs"],
 	"top": ["esokabat", "triko", "pulcsi", "ing", "melleny"],
 	"bottom": ["farmer", "rovid", "kertesz"],
 	"feet": ["gumicsizma", "szandal", "cipo"],
@@ -55,14 +55,15 @@ var fall: Fall                 # going down in the mud (its `t` is moved on by w
 var arms: ArmRig               # what the hands do
 var villager := false          # somebody who lives here (villager.gd): clothes of their own, no headlamp
 ## How far the front of each top stands out from the spine, for the bag on the chest; how big that is and how high it hangs.
-const FRONT_AT := {"esokabat": 0.262, "pulcsi": 0.246, "ing": 0.236, "melleny": 0.238, "triko": 0.230, "kabat1": 0.262, "kabat2": 0.270}
+const FRONT_AT := {"esokabat": 0.262, "pulcsi": 0.246, "ing": 0.236, "melleny": 0.238, "triko": 0.230, "kabat1": 0.262, "kabat2": 0.270, "kabat3": 0.270}
 const BAG_K := 0.86
 const BAG_Y := -0.165
-const BACK_AT := {"esokabat": 0.350, "pulcsi": 0.334, "ing": 0.324, "melleny": 0.326, "triko": 0.318, "kabat1": 0.350, "kabat2": 0.358}
+const BACK_AT := {"esokabat": 0.350, "pulcsi": 0.334, "ing": 0.324, "melleny": 0.326, "triko": 0.318, "kabat1": 0.350, "kabat2": 0.358, "kabat3": 0.358}
 # how the headlamp's strap goes round each hat: how much wider, how much higher, how much longer from
 # front to back (tools/blender/hats.py measures them)
 const LAMP_FIT := {"kalap": Vector3(1.03, -0.014, 1.03), "sapka": Vector3(1.226, -0.004, 1.228), "baseball": Vector3(0.974, 0.046, 1.038),
-	"eso": Vector3(1.028, 0.047, 1.028), "svajci": Vector3(1.03, -0.006, 1.03)}
+	"eso": Vector3(1.028, 0.047, 1.028), "svajci": Vector3(1.03, -0.006, 1.03),
+	"cowboy": Vector3(1.03, -0.014, 1.03), "trucker": Vector3(0.984, 0.044, 1.075)}
 # cloth: texture, its mean brightness, tiles in a metre, roughness, unevenness, relief, how much
 # darker it gets when it is soaked
 const CLOTHS := {
@@ -350,6 +351,9 @@ func build() -> void:
 		var mi := m as MeshInstance3D
 		meshes[String(mi.name)] = mi
 		var kind := String(mi.name).get_slice("_", 0)
+		mi.visibility_range_end = maxf(12.0, mi.get_aabb().size.length() * Blinds.FAR_K)
+		if kind in SMALL:
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if kind in ["body", "feet", "top"] and not _tuned.has(mi.name):
 			_tuned[mi.name] = true
 			if kind == "body":
@@ -358,9 +362,9 @@ func build() -> void:
 				_stiff_boots(mi)
 			if kind != "feet":
 				_full_arms(mi)
-		if kind == "hev":
+		if kind in ["hev", "ker"]:
 			mi.material_override = Gear.mat("leather")
-		elif kind == "csat":
+		elif kind in ["csat", "kercs"]:
 			mi.material_override = Gear.mat("steel")
 		elif _named(mi.mesh, 0) != "":
 			# the hats, raincoats and boots come with several materials, named in Blender
@@ -460,17 +464,17 @@ func set_look(l: Dictionary) -> void:
 	var skin := _lin(look.skin)
 	var hair := _lin(look.hair_color)
 	var hat_on: bool = look.hat != "nincs"
-	var deep_hat: bool = look.hat in ["sapka", "baseball", "eso"]      # these come down over the temples
+	var deep_hat: bool = look.hat in ["sapka", "baseball", "trucker", "eso"]      # these come down over the temples
 	# what has been bought goes on over the picker's own clothes, in the picker's own colour
 	var top := worn_top(look, gear)
 	var bottom := String(look.bottom)
-	if top in ["esokabat", "kabat1", "kabat2", "melleny", "felolto", "kopeny", "otthonka", "polgi"] and bottom == "kertesz":
+	if top in ["esokabat", "kabat1", "kabat2", "kabat3", "melleny", "felolto", "kopeny", "otthonka", "polgi"] and bottom == "kertesz":
 		bottom = "farmer"                # the bib is under the coat or the vest
 	var feet := String(look.feet) if int(gear.boots) == 0 else "csizma%d" % int(gear.boots)
 	var pack: bool = carry_back or look.acc == "hatizsak"
 	fall.pack = 0.25 if carry_back else (0.13 if pack else 0.0)
 	var low: bool = feet in ["szandal", "cipo", "felcipo"]       # trouser legs hang over these, boots go over them
-	var scarf := "vastag" if top in ["esokabat", "kabat1", "kabat2", "felolto", "kopeny", "ing", "pulcsi", "melleny"] else "vekony"
+	var scarf := "vastag" if top in ["esokabat", "kabat1", "kabat2", "kabat3", "felolto", "kopeny", "ing", "pulcsi", "melleny"] else "vekony"
 	for n in meshes:
 		var mi: MeshInstance3D = meshes[n]
 		var show := false
@@ -548,9 +552,11 @@ func set_look(l: Dictionary) -> void:
 							mi.position.z = 0.318 - float(BACK_AT.get(top, 0.34))
 					"sal":
 						show = look.acc == "sal" and val == scarf
-						mi.position.z = 0.009 if top == "kabat2" else 0.0        # out over the storm coat's cape
+						mi.position.z = 0.009 if top in ["kabat2", "kabat3"] else 0.0        # out over the storm coat's cape
 					"hev", "csat":
 						show = (pack or _straps) and top == val
+					"ker", "kercs":
+						show = carry_front and not pack and top == val
 		mi.visible = show
 		mi.set_instance_shader_parameter("tint", tint)
 		mi.set_instance_shader_parameter("tint2", tint2)
@@ -571,14 +577,14 @@ static func _named(m: Mesh, s: int) -> String:
 
 ## The top that shows: the raincoat once the team has bought one, else what the picker chose.
 static func worn_top(l: Dictionary, g: Dictionary) -> String:
-	var c := clampi(int(g.get("coat", 0)), 0, 2)
+	var c := clampi(int(g.get("coat", 0)), 0, 3)
 	return "kabat%d" % c if c > 0 else String(l.top)
 
 ## Puts on what the team has bought (steps of Game.lv: lamp, boots, coat); {} is the picker's own things.
 func wear(lv: Dictionary) -> void:
 	var g := {}
 	for k in ["lamp", "boots", "coat"]:
-		g[k] = clampi(int(lv.get(k, 0)), 0, 2)
+		g[k] = clampi(int(lv.get(k, 0)), 0, 3)
 	if g == gear:
 		return
 	var lamp_was := int(gear.lamp)
@@ -686,8 +692,8 @@ func hold_second(on: bool, from := Vector3.INF, fill := 0.0) -> void:
 		return
 	var tier := Gear.container_tier()
 	var m := Gear.held_model(tier)
-	if String(Gear.CONTAINERS[tier].kind) == "back":
-		arms.cont_scale = 0.95
+	if String(Gear.CONTAINERS[tier].kind) in ["back", "front"]:
+		arms.cont_scale = 0.95 if String(Gear.CONTAINERS[tier].kind) == "back" else BAG_K
 		arms.cont_out = 0.17
 		arms.cont_bar = "wood"
 	Gear.bell_on(m)
@@ -905,12 +911,18 @@ func set_lamp(on: bool, energy := 2.2, angle := 26.0, reach := 16.0, shadows := 
 	lamp.shadow_enabled = shadows and on
 	Gear.light_lens(headlamp, on)
 
+## What is too small, or too close to the skin, to be seen in a shadow.
+const SMALL := ["eyes", "eyelids", "brows", "mouth", "nose", "csat", "kercs"]
+
 ## Shows this rig only to other people: the first-person player hides their own body
 ## but keeps casting its shadow.
 func set_first_person(on: bool) -> void:
 	_first = on
 	for n in meshes:
 		var mi: MeshInstance3D = meshes[n]
+		if String(n).get_slice("_", 0) in SMALL:
+			mi.layers = 0 if on else 1
+			continue
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if on else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	for h in arms.hands + [headlamp]:
 		for m: GeometryInstance3D in (h as Node).find_children("*", "GeometryInstance3D", true, false):
@@ -921,6 +933,10 @@ func set_first_person(on: bool) -> void:
 			else:
 				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if m.has_node("arnyek") else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	tag.visible = tag.text != "" and not on
+
+## The small things on our own face are not there at all for our own eyes.
+func unseen(m: Node) -> bool:
+	return _first and meshes.get(String(m.name)) == m and String(m.name).get_slice("_", 0) in SMALL
 
 ## What we see of ourselves flat on our back: the clothes, the boots and the gloves, not the head we look out of.
 func show_own(on: bool) -> void:
@@ -978,7 +994,30 @@ static func blink_amount(t: float) -> float:
 		return 1.0
 	return 1.0 - smoothstep(0.1, 0.26, t)
 
+## Somebody who only stands about: while nobody sees them they are not moved, they stay the way they stood last.
+var rests := false
+var _seen: VisibleOnScreenNotifier3D
+var _awake := true
+var _age := 0.0
+
+func _dozing(dt: float) -> bool:
+	if not rests or DisplayServer.get_name() == "headless":
+		return false
+	if _seen == null:
+		_seen = VisibleOnScreenNotifier3D.new()
+		_seen.aabb = AABB(Vector3(-0.9, -0.2, -0.9), Vector3(1.8, 2.0, 1.8))
+		add_child(_seen)
+	_age += dt
+	var up := _age < 1.0 or _seen.is_on_screen()
+	if up != _awake:
+		_awake = up
+		anim.active = up
+		arms.active = up
+	return not up
+
 func _process(dt: float) -> void:
+	if _dozing(dt):
+		return
 	_blink_t -= dt
 	if _blink_t <= 0.0:
 		# now and then a quick double blink

@@ -126,6 +126,36 @@ static func make_model(size_mm: float, sp: int, seed_f: float, detail := false) 
 	n.scale = Vector3.ONE * size_mm / 1000.0
 	return n
 
+## How finely its shell is made (along, round): in full, some steps away, and where it is a few pixels.
+const FINE := [Vector2i(90, 20), Vector2i(44, 12), Vector2i(24, 8)]
+const STEP_1 := 5.5
+const STEP_2 := 11.0
+var _shape := "roman"
+var _fine := 0
+
+static func shell_of(shape: String, low: int) -> ArrayMesh:
+	return MeshLib.shell_mesh(FINE[low].x, FINE[low].y, shape)
+
+## Makes every shell and body that can turn up in the night, so that none has to be made in the middle of it.
+static func prepare() -> void:
+	for sp: int in LOOK:
+		for low in 3:
+			shell_of(shape_of(sp), low)
+			MeshLib.body_mesh(shape_of(sp), low)
+			Game.breathe()
+
+## It is looked at from `d` metres away.
+func seen_from(d: float) -> void:
+	var l := 0 if d < STEP_1 else (1 if d < STEP_2 else 2)
+	# a little further before it gets simpler again, so that it does not change to and fro
+	if l > _fine and d < (STEP_1 if _fine == 0 else STEP_2) + 0.5:
+		return
+	if l == _fine:
+		return
+	_fine = l
+	body.mesh = MeshLib.body_mesh(_shape, l)
+	shell.mesh = shell_of(_shape, l)
+
 func setup(d: Dictionary) -> void:
 	id = int(d.id)
 	mm = float(d.mm)
@@ -143,9 +173,9 @@ func setup(d: Dictionary) -> void:
 		_to = position
 		_air = -float(d.get("wait", 0.0))
 		visible = false
-	var shape := shape_of(species)
-	body = MeshLib.mi(MeshLib.body_mesh(shape), skin(species))
-	shell = MeshLib.mi(MeshLib.shell_mesh(90, 20, shape), shell_mat(species), MeshLib.shell_pos(shape))
+	_shape = shape_of(species)
+	body = MeshLib.mi(MeshLib.body_mesh(_shape), skin(species))
+	shell = MeshLib.mi(shell_of(_shape, 0), shell_mat(species), MeshLib.shell_pos(_shape))
 	init_params(body, shell, seed_v, species)
 	add_child(body)
 	add_child(shell)

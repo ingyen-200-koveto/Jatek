@@ -6,6 +6,8 @@
   cap()        a baseball cap: six panels, stitched seams, a curved peak
   souwester()  the fisherman's rain hat, its brim long at the back
   beret()      a felt beret pulled to one side
+  cowboy()     a western hat: tall crown with three dents, wide brim rolled up at the sides, leather band
+  trucker()    a cap with a tall front, a patch with a snail on it and a mesh back
 """
 import math
 import random
@@ -243,8 +245,9 @@ def beanie():
     return g.mark("head")
 
 
-def cap():
+def cap(truck=False):
     g = Worn().mat("vaszon")
+    NET = S(0.84, 0.81, 0.73) + (0.0,)
     y0 = 1.203
     off = 0.026
     r0 = body_r(y0) + off
@@ -265,7 +268,9 @@ def cap():
         r = r0 * max(0.0, math.cos(t)) ** 0.70
         b = abs((a + math.pi) % TAU - math.pi)
         # the two front panels are stiffened and stand up; every seam draws the cloth in
-        r += 0.010 * smooth(1.15, 0.7, b) * math.sin(min(1.0, q * 1.25) * math.pi) ** 0.8
+        r += (0.016 if truck else 0.010) * smooth(1.15, 0.7, b) * math.sin(min(1.0, q * 1.25) * math.pi) ** 0.8
+        if truck:
+            y += 0.016 * smooth(1.10, 0.55, b) * smooth(0.25, 0.70, q) * smooth(1.0, 0.86, q)
         d = (a + math.pi / 6) % (math.pi / 3) - math.pi / 6
         r -= 0.0020 * math.exp(-(d * r / 0.0042) ** 2) * smooth(1.0, 0.85, q)
         r += 0.0022 * math.cos(d * 3) * math.sin(math.pi * q)
@@ -274,8 +279,46 @@ def cap():
     def tone(a, q, p):
         d = (a + math.pi / 6) % (math.pi / 3) - math.pi / 6
         r = math.hypot(p[0], p[2])
-        return dim(DYE, (1.0 - 0.38 * math.exp(-(d * r / 0.0022) ** 2)) * (0.97 + 0.05 * fbm(p, 12, 4)))
-    surface(g, crown, 144, 22, tone, lambda a, q: (a * 0.20, q * 0.21), close=dim(DYE, 0.8))
+        k = (1.0 - 0.38 * math.exp(-(d * r / 0.0022) ** 2)) * (0.97 + 0.05 * fbm(p, 12, 4))
+        if truck and abs((a + math.pi) % TAU - math.pi) > math.pi / 3 + 0.001:
+            # the net behind: one sees the dark through its holes
+            hole = (0.5 + 0.5 * math.cos(a * 66.0)) * (0.5 + 0.5 * math.cos(q * 78.0 + (math.pi if int(a * 66.0 / TAU + 0.5) % 2 else 0.0)))
+            return dim(NET, k * (1.0 - 0.55 * hole * smooth(1.0, 0.9, q)))
+        return dim(DYE, k)
+    if truck:
+        surface(g, crown, 48, 22, tone, lambda a, q: (a * 0.20, q * 0.21), a0=-math.pi / 3, a1=math.pi / 3)
+        g.mat("kotott")
+        surface(g, crown, 200, 40, tone, lambda a, q: (a * 0.20, q * 0.21), a0=math.pi / 3 + 1e-4, a1=TAU - math.pi / 3 - 1e-4)
+        g.mat("vaszon")
+        # the patch in front, sewn on: a snail under a moon
+        mid = 0.47
+
+        def badge(u, v, off):
+            a = u * 0.215
+            q = mid + v * 0.150
+            c = crown(a, q)
+            n = unit(np.array([c[0], 0.05, c[2] * 1.1]))
+            return c + n * off
+        OV = 30
+        CREAM, EDGE_ = S(0.90, 0.85, 0.70) + (0.0,), S(0.16, 0.11, 0.075) + (0.0,)
+        rings = []
+        for k, off in ((0.02, 0.0030), (0.55, 0.0030), (0.93, 0.0030), (1.0, 0.0026), (1.02, -0.0010)):
+            rings.append([g.vert(badge(math.cos(t) * k, math.sin(t) * k, off), CREAM if k < 0.95 else dim(CREAM, 0.7)) for t in np.linspace(0, TAU, OV, endpoint=False)])
+        for i in range(len(rings) - 1):
+            for j in range(OV):
+                jj = (j + 1) % OV
+                g.face((rings[i][j], rings[i + 1][j], rings[i + 1][jj], rings[i][jj]), [(0, 0), (0.004, 0), (0.004, 0.004), (0, 0.004)])
+        g.face(rings[0], [(0, 0)] * OV)
+        tube(g, [badge(math.cos(t) * 0.97, math.sin(t) * 0.97, 0.0032) for t in np.linspace(0, TAU, 40, endpoint=False)], 0.0021, 5, EDGE_, closed=True)
+        shell = [badge(-0.10 + 0.44 * r * math.cos(w) * 0.78, 0.10 + 0.60 * r * math.sin(w) * 0.92, 0.0042) for w, r in zip(np.linspace(-0.4, 3.9 * math.pi, 46), np.linspace(1.0, 0.10, 46))]
+        tube(g, shell, 0.0019, 5, S(0.62, 0.27, 0.07) + (0.0,))
+        body = [badge(x, y, 0.0040) for x, y in ((-0.72, -0.56), (-0.40, -0.55), (0.0, -0.54), (0.38, -0.50), (0.58, -0.28), (0.66, 0.02))]
+        tube(g, spline(body, 18), [0.0012 + 0.0012 * min(1.0, i / 6) for i in range(18)], 5, S(0.30, 0.20, 0.10) + (0.0,))
+        for ex, ey in ((0.56, 0.42), (0.80, 0.36)):
+            tube(g, [badge(0.66, 0.02, 0.0040), badge(ex, ey, 0.0040)], 0.0010, 4, S(0.30, 0.20, 0.10) + (0.0,))
+        surface(g, lambda a, q: crown(a, 0.985) * np.array([1 - q, 1, 1 - q]) + np.array([0, 0.001 * q, 0]), 60, 2, dim(DYE, 0.8), lambda a, q: (a * 0.02, q * 0.02))
+    else:
+        surface(g, crown, 144, 22, tone, lambda a, q: (a * 0.20, q * 0.21), close=dim(DYE, 0.8))
     # its thickness and the sweatband inside the rim
     surface(g, lambda a, q: polar(a, [r0, r0 - 0.002, r0 - 0.006, r0 - 0.010][int(round(q * 3))], edge(a) + [0.0, -0.0022, -0.0018, 0.020][int(round(q * 3))]), 96, 4,
             lambda a, q, p: dim(DYE, 0.75 - 0.5 * q), lambda a, q: (a * 0.2, q * 0.02), inside=True)
@@ -292,6 +335,8 @@ def cap():
             stitches(g, pts)
         # an eyelet in the middle of each panel
         am = a + math.pi / 6
+        if truck:
+            continue
         p = crown(am, 0.56)
         n = unit(np.cross(crown(am + 0.02, 0.56) - crown(am - 0.02, 0.56), crown(am, 0.60) - crown(am, 0.52)))
         n = n if n @ np.array([p[0], 0.2, p[2]]) > 0 else -n
@@ -413,7 +458,96 @@ def beret():
     return g.mark("head")
 
 
-ALL = {"kalap": felt, "sapka": beanie, "baseball": cap, "eso": souwester, "svajci": beret}
+def cowboy():
+    g = Worn().mat("filc")
+    y0 = 1.224
+    rc = body_r(1.232) + 0.027
+    H = 0.176
+
+    def crown(a, q):
+        if q < 0.60:
+            h = q / 0.60
+            r = rc - 0.026 * h ** 1.5 - 0.004 * math.sin(math.pi * h)
+            y = y0 + (H - 0.024) * h
+            top = 0.0
+        elif q < 0.74:
+            u = (q - 0.60) / 0.14 * math.pi / 2
+            r = rc - 0.026 - 0.026 * (1 - math.cos(u))
+            y = y0 + H - 0.024 + 0.024 * math.sin(u)
+            top = 0.0
+        else:
+            top = (q - 0.74) / 0.26
+            r = (rc - 0.052) * (1 - top) + 0.004
+            y = y0 + H + 0.004 * math.sin(math.pi * 0.5 * top)
+        x, z = math.sin(a) * r, math.cos(a) * r
+        # the long dent on top, one beside it on each side, all of them running from front to back
+        along = smooth(-0.165, -0.06, z)
+        y -= 0.046 * math.exp(-(x / 0.034) ** 2) * along * smooth(0.60, 0.82, q)
+        for s in (-1, 1):
+            d = (a - s * 1.18 + math.pi) % TAU - math.pi
+            k = math.exp(-(d / 0.52) ** 2) * math.exp(-((q - 0.60) / 0.15) ** 2)
+            r -= 0.030 * k
+            y -= 0.004 * k
+        y -= 0.020 * smooth(0.3, 0.75, q) * (0.5 - 0.5 * math.cos(a)) * (1 - smooth(0.8, 1.0, q))
+        y += 0.008 * smooth(0.45, 0.75, q) * max(0.0, math.cos(a)) ** 2 * (1 - smooth(0.8, 1.0, q))
+        r += 0.0014 * math.sin(a * 3 + 1.0) * (1 - top)
+        return polar(a, max(0.002, r), y)
+
+    def tone(a, q, p):
+        k = 0.96 + 0.06 * fbm(p, 9, 3) - 0.22 * smooth(0.030, 0.0, abs(p[0])) * smooth(0.72, 0.85, q) + 0.05 * smooth(0.5, 0.68, q) * (1 - smooth(0.70, 0.80, q))
+        return dim(DYE, k)
+    surface(g, crown, 80, 36, tone, lambda a, q: (a * 0.17, q * 0.29), close=dim(DYE, 0.72))
+    W = 0.132
+
+    def lift(a, v):
+        s = abs(math.sin(a))
+        return 0.074 * smooth(0.45, 1.0, s) * v ** 2.1 - 0.020 * max(0.0, math.cos(a)) ** 2 * v ** 1.5 - 0.012 * max(0.0, -math.cos(a)) ** 2 * v ** 1.5
+
+    def wide(a):
+        # rolled up at the sides it does not stand out so far
+        return W * (1 - 0.20 * smooth(0.45, 1.0, abs(math.sin(a))) - 0.06 * max(0.0, -math.cos(a)))
+
+    def brim(a, q):
+        th = 0.0050
+        if q <= 0.45:
+            v, o = q / 0.45, th / 2
+        elif q >= 0.55:
+            v, o = 1 - (q - 0.55) / 0.45, -th / 2
+        else:
+            u = (q - 0.45) / 0.10 * math.pi
+            v, o = 1 + 0.026 * math.sin(u), th / 2 * math.cos(u)
+        r = rc - 0.004 + wide(a) * v
+        return polar(a, r, y0 + 0.002 + lift(a, min(v, 1.0)) + o + 0.0010 * math.sin(a * 5 + 2) * v)
+    qs = [0, 0.05, 0.12, 0.2, 0.28, 0.36, 0.41, 0.45, 0.475, 0.5, 0.525, 0.55, 0.59, 0.66, 0.75, 0.85, 1.0]
+    surface(g, brim, 96, qs, lambda a, q, p: dim(DYE, (0.62 if q < 0.02 else 0.98) if q < 0.45 else (0.80 if q < 0.55 else 0.66 - 0.2 * (q > 0.95))),
+            lambda a, q: (a * 0.24, q * 0.28), inside=True)
+    for v in (0.92, 0.965):
+        stitches(g, [polar(a, rc - 0.004 + wide(a) * v, y0 + 0.0050 + lift(a, v) + 0.0010 * math.sin(a * 5 + 2) * v) for a in np.linspace(0, TAU, 88, endpoint=False)], 0.0008)
+    # a plaited leather band, and its small buckle on the left
+    g.mat("leather")
+    HIDE = S(0.20, 0.105, 0.055) + (0.0,)
+    for k in range(2):
+        pts = [crown(a, 0.60 * (0.062 + 0.030 * math.sin(a * 22.0 + math.pi * k))) for a in np.linspace(0, TAU, 220, endpoint=False)]
+        pts = [p + unit(np.array([p[0], 0, p[2]])) * (0.0022 + 0.0016 * math.cos(a * 22.0 + math.pi * k)) for p, a in zip(pts, np.linspace(0, TAU, 220, endpoint=False))]
+        tube(g, pts, 0.0032, 5, dim(HIDE, 1.0 if k else 1.25), closed=True)
+    g.mat("steel")
+    at = 1.35
+    p0 = crown(at, 0.60 * 0.062)
+    out = unit(np.array([p0[0], 0.0, p0[2] / FLAT]))
+    along = unit(np.cross(np.array([0, 1.0, 0]), out))
+    c = p0 + out * 0.0068
+    fr = [c + along * (0.0125 * math.copysign(abs(math.cos(t)) ** 0.5, math.cos(t))) + np.array([0, 0.0105 * math.copysign(abs(math.sin(t)) ** 0.5, math.sin(t)), 0]) for t in np.linspace(0, TAU, 20, endpoint=False)]
+    SIL = S(0.72, 0.71, 0.68) + (0.0,)
+    tube(g, fr, 0.0019, 6, SIL, closed=True)
+    turned(g, c - out * 0.0010, c + out * 0.0022, [(0, 0.0072), (0.6, 0.0070), (1.0, 0.0030)], 14, SIL)
+    return g.mark("head")
+
+
+def trucker():
+    return cap(True)
+
+
+ALL = {"kalap": felt, "sapka": beanie, "baseball": cap, "eso": souwester, "svajci": beret, "cowboy": cowboy, "trucker": trucker}
 
 
 def girth(g, y, strap, half=0.014):

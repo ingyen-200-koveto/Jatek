@@ -411,8 +411,8 @@ func update_goal(progress: float, done: bool, failed: bool) -> void:
 		words = Game.t("goal_done")
 	elif failed:
 		words = Game.t("goal_failed")
-	elif _goal.kind == "kg" or _goal.kind == "clean":
-		words = "%s / %s" % [Game._num(snappedf(progress, 0.01)), Game._num(tgt)]
+	elif _goal.kind in ["kg", "early"]:
+		words = "%s / %s" % [Game._num(snappedf(progress * (Game.LB if Game.pounds() else 1.0), 0.01)), Game.fmt_weight(tgt)]
 	else:
 		words = "%d / %d" % [int(progress), int(tgt)]
 	if words != _job_count.text:
@@ -653,7 +653,7 @@ func _step_carried(p: Player) -> void:
 	b.set_icon(String(Gear.container().icon))
 	var cap := p.capacity()
 	var k := clampf(p.bucket_kg / maxf(0.001, cap), 0.0, 1.0)
-	b.words = Game._num(snappedf(p.bucket_kg, 0.01)) if p.bucket_kg > 0.004 else "0"
+	b.words = Game._num(snappedf(p.bucket_kg * (Game.LB if Game.pounds() else 1.0), 0.01)) if p.bucket_kg > 0.004 else "0"
 	b.small = "/ " + Game.fmt_weight(cap)
 	b.fill = move_toward(b.fill, k, get_process_delta_time() * 1.6) if b.fill >= 0.0 else k
 	b.fill_col = UI.ACCENT.lightened(0.10).lerp(Color(0.98, 0.26, 0.18), smoothstep(0.80, 0.98, k))

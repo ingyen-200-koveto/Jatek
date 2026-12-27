@@ -308,6 +308,7 @@ func _table(world: World) -> void:
 
 func _person(world: World) -> void:
 	npc = CharRig.new()
+	npc.rests = true
 	_van.add_child(npc)
 	npc.build()
 	npc.set_look(_his_look())

@@ -56,11 +56,11 @@ const PLACES := [
 	{"lv": "bucket", "step": 1, "mark": "zomanc", "wall": "back", "at": Vector3(-1.545, 1.6766, -1.418)},
 	{"lv": "bucket", "step": 2, "mark": "kosar", "wall": "back", "at": Vector3(-1.075, 1.675, -1.404)},
 	{"lv": "bucket", "step": 3, "mark": "zsak", "wall": "back", "at": Vector3(-0.60, 1.678, -1.469)},
-	{"lv": "bucket", "step": 4, "mark": "puttony", "wall": "back", "at": Vector3(-0.10, 1.688, -1.462)},
+	{"lv": "bucket", "step": 5, "mark": "puttony", "wall": "back", "at": Vector3(-0.10, 1.688, -1.462)},
 	{"lv": "cart", "step": 1, "mark": "kocsi", "wall": "floor", "at": Vector3(-1.02, FLOOR, -1.16), "yaw": PI / 2},
 	{"lv": "tool", "step": 1, "mark": "csipesz", "wall": "back", "at": Vector3(-2.86, 1.871, -1.548)},
-	{"lv": "tool", "step": 2, "mark": "kanal", "wall": "back", "at": Vector3(-2.655, 1.871, -1.546)},
-	{"lv": "tool", "step": 3, "mark": "gereblye", "wall": "back", "at": Vector3(-2.33, 1.871, -1.542)},
+	{"lv": "tool", "step": 3, "mark": "kanal", "wall": "back", "at": Vector3(-2.655, 1.871, -1.546)},
+	{"lv": "tool", "step": 4, "mark": "gereblye", "wall": "back", "at": Vector3(-2.33, 1.871, -1.542)},
 	{"lv": "lamp", "step": 0, "mark": "", "wall": "side", "at": Vector3(2.940, 1.610, -0.66)},
 	{"lv": "lamp", "step": 1, "mark": "lampa1", "wall": "side", "at": Vector3(2.940, 1.610, -0.43)},
 	{"lv": "lamp", "step": 2, "mark": "lampa2", "wall": "side", "at": Vector3(2.940, 1.610, -0.20)},
@@ -267,6 +267,11 @@ func solids(world: Node3D, at: Vector3) -> void:
 	MeshLib.static_box(world, Vector3(0.25, 1.9, 1.5), at + Vector3(2.88, 0.95, 0.72))        # the coats
 	MeshLib.static_box(world, Vector3(0.20, 1.9, 1.0), at + Vector3(-2.90, 0.95, 1.0))        # the garden tools
 	MeshLib.static_box(world, Vector3(0.48, 0.6, 1.15), at + Vector3(-2.75, 0.3, -0.30))      # the can and the crate
+	var left := -W * 0.5                     # (one sees through the window in this one)
+	Blinds.new().wall(Vector2(left, -FRONT), Vector2(1.8, -FRONT), 0.2, 2.45).wall(Vector2(2.0, -FRONT), Vector2(-left, -FRONT), 0.2, 2.45).wall(Vector2(-left, -FRONT), Vector2(-left, FRONT), 0.0, 2.45) \
+		.wall(Vector2(left, -FRONT), Vector2(left, -0.50), 0.0, 2.45).wall(Vector2(left, 0.40), Vector2(left, FRONT), 0.0, 2.45) \
+		.wall(Vector2(left, -0.50), Vector2(left, 0.40), 0.0, 1.08).wall(Vector2(left, -0.50), Vector2(left, 0.40), 1.96, 2.45) \
+		.four(Vector3(left, 2.62, -FRONT), Vector3(-left, 2.62, -FRONT), Vector3(-left, 2.62, FRONT), Vector3(left, 2.62, FRONT)).put(world, Transform3D(Basis(), at))
 	_wagon_box = MeshLib.static_box(world, Vector3(1.75, 0.7, 0.80), at + Vector3(-1.10, 0.35, -1.17))
 	_wagon_solid()
 
@@ -314,6 +319,7 @@ func refresh() -> void:
 			continue
 		var pin := _hung(p)
 		_put(e, pin)
+		Blinds.limits(pin)
 		for m in pin.find_children("*", "GeometryInstance3D", true, false):
 			(m as GeometryInstance3D).visibility_range_end = 30.0
 		e.pin = pin
@@ -325,6 +331,7 @@ func refresh() -> void:
 			# it hangs on the thing and goes where that goes
 			_put(e, t)
 			t.reparent(pin)
+			Blinds.limits(t)
 		if _had.has(p.lv) and int(_had[p.lv]) < int(p.step) and ours and is_inside_tree():
 			_drop_tag(p)
 			_bring(e, p)

@@ -345,6 +345,45 @@ def coat(tier):
     return g
 
 
+def duster():
+    """The long waxed coat on a wooden hanger: what is worn (worn.coat(3)), empty and flat, its shoulders
+    sloping up to the neck and its sleeves hanging down close to it."""
+    import worn
+    w = worn.coat(3)
+    g = Geo()
+    CORD = S(0.30, 0.17, 0.085)
+    top = 0.862
+    for p, c in zip(w.v, w.c):
+        x, y, z = p
+        side = abs(x)
+        # empty shoulders: the neck draws in and the cloth slopes down from it
+        up = smooth(0.70, 0.87, y)
+        neck = 0.80 - 0.34 * up
+        arm = smooth(0.20, 0.27, side) * smooth(0.80, 0.70, y)
+        nx = math.copysign(side * (1 - 0.20 * arm) * neck, x)
+        ny = (y - top) * 1.06 - 0.052 - 0.060 * smooth(0.03, 0.24, side * neck) * smooth(0.60, 0.86, y)
+        # it lies flat against the wall behind and hangs loose in front (every layer keeps its place)
+        deep = 0.46 + 0.10 * smooth(0.55, 0.25, y) - 0.12 * up
+        nz = 0.088 + (z * deep if z > 0 else z * 0.25) + 0.020 * arm
+        f = smooth(0.80, 0.45, y) * smooth(-0.05, 0.10, z)
+        nz += (0.010 * math.sin(nx * 38.0 + 1.0) + 0.006 * math.sin(nx * 71.0 + y * 6.0)) * f
+        if len(c) > 3 and c[3] > 0.0:                 # what the game dyes on people is brown corduroy here
+            k = c[3]
+            c = (CORD[0] * k + c[0], CORD[1] * k + c[1], CORD[2] * k + c[2])
+        g.vert((nx, ny, nz), c[:3])
+    names = ["leather" if m == "kabat" else m for m in w.mats]
+    g.mats = sorted(set(names), key=names.index)
+    g.f, g.uv, g.m = list(w.f), list(w.uv), [g.mats.index(names[m]) for m in w.m]
+    # the hanger and its hook
+    g.mat("wood_fine")
+    arc = [(math.sin(a) * 0.36, -0.040 - 0.36 * (1 - math.cos(a)) * 1.9, 0.088) for a in np.linspace(-0.34, 0.34, 21)]
+    tube(g, arc, 0.0085, 8, lambda i, j, p: mul(S(0.62, 0.42, 0.23), 1.0 + 0.10 * fbm(p, 16, 4)), ry=0.0125, up=(0, 1, 0), square=0.4)
+    g.mat("steel")
+    hook = [(0.0, -0.038, 0.088), (0.0, -0.026, 0.086), (0.007, -0.018, 0.080), (0.0125, -0.007, 0.075), (0.0085, 0.0055, 0.075), (-0.002, 0.0085, 0.075), (-0.0105, 0.002, 0.075), (-0.0120, -0.006, 0.075)]
+    tube(g, spline(hook, 30), 0.0021, 6, S(0.66, 0.66, 0.66))
+    return g
+
+
 if __name__ == "__main__":
     bpy.ops.wm.read_factory_settings(use_empty=True)
     simulate(int(sys.argv[sys.argv.index("--") + 1]))

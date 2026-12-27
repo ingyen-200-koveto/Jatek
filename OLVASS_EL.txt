@@ -1,9 +1,34 @@
-CSIGASZEDŐ – teszt verzió 0.12.1
+CSIGASZEDŐ – teszt verzió 0.13.0
 ================================
 
 Indítás: Csigaszedo.exe (Windows 10/11, 64 bit). Nem kell telepíteni.
 Ha a Windows SmartScreen szól: "További információ" -> "Futtatás mindenképp".
 (Aláíratlan teszt exe, ezért szól. Steamről indítva ilyen nem lesz.)
+
+ÚJ A 0.13.0-BAN
+---------------
+ * Új indulás: a "Paprikasss presents" képnél nem dolgozik semmi a háttérben.
+   Ha a gépeden mégis megállna, 25 másodperc után magától újraindul egy
+   egyszerűbb indulással. Közben leírja, meddig jutott (lásd a végén).
+ * Nagyobb csigák.
+ * Több eszköz: fogókar, merítőháló, diószedő henger, almaszedő táska, háti
+   tejeskanna, hármas fejlámpa, vadászbakancs, viaszolt lovaglókabát és fújt
+   kerekek a kiskocsira. Ezek a fészer falán még nincsenek kint, a
+   csapat-képernyő "Felszerelés" fülén veszed meg őket.
+ * Hosszabb játék: 10 oldalas a napló, 10 részletből áll az adósság, a
+   vízimalmot is rendbe lehet hozni, és minden pontból több kell.
+ * Minél többen játszotok, annál kevesebbet ér egy csiga: ketten 52, hárman
+   36, négyen 28 százalékát kapjátok annak, amit egyedül kapnál.
+ * Ugrás: Space (kontrolleren A). A használat gombja kontrolleren X lett.
+ * Két új kalap: cowboykalap és kamionos sapka.
+ * Új lépéshangok, és a falubeliek nem hangoskodnak többé: csak a szöveg
+   jelenik meg.
+ * A csónak nem látszik többé vízzel telinek.
+ * A jobb felső sarokból eltűntek az értesítések.
+ * A játék csak azt rajzolja ki, amit tényleg látsz: ami ház, fal vagy fészer
+   mögött van, azt kihagyja. Ettől gyorsabb.
+ * A pénz dollár lett. (Az amerikai külső és nevek a következő verzióban
+   jönnek.)
 
 ÚJ A 0.12.1-BEN
 ---------------
@@ -93,11 +118,12 @@ kihagyása". Újra megnézhető: Beállítások -> Általános -> "Bemutató az 
 
 NAGYAPA NAPLÓJA (A TÖRTÉNET)
 ----------------------------
-A naplónak 7 oldala van, minden oldalon teendőkkel. Ha egy oldal kész,
+A naplónak 10 oldala van, minden oldalon teendőkkel. Ha egy oldal kész,
 jutalmat kaptok nagyapa bádogdobozából, és jön a következő fejezet.
- 1. Az örökség            4. Megállt az óra        7. Az utolsó kívánság
- 2. Egy égő lámpa         5. Sár a csizmán
- 3. Az öreg bükkös        6. Ami a föld alatt van
+ 1. Az örökség            5. Megállt az óra        9. Ami a föld alatt van
+ 2. Egy égő lámpa         6. Áll a kerék          10. Az utolsó kívánság
+ 3. Akik itt maradtak     7. Sár a csizmán
+ 4. Az öreg bükkös        8. Jó szerszám, jó szem
 A napló a bázison a "Napló" fülön van, és bent a lakókocsiban is (E).
 
 A naplóból 5 lapot kitéptek. Megtalálhatjátok őket a völgyben (a térképen
@@ -107,27 +133,29 @@ Felviszitek a színpadra, vagy eladjátok Dezsőnek? Két befejezés van.
 
 A VÉGREHAJTÓ
 ------------
-Végh úr minden harmadik éjszaka után jön a részletért (összesen 7 részlet).
+Végh úr minden harmadik éjszaka után jön a részletért (összesen 10 részlet).
 Ha nem fizettek, LEFOGLALVA matricát ragaszt a legdrágább felszerelésetekre,
 és anélkül kell szedni, amíg ki nem váltjátok.
 
 A FALU
 ------
 A pénzt a falura költhetitek, és minden javítás segít az éjszakában is:
- * Utcalámpák (4 000 Ft): a szarvas nem mer bejönni a fénybe, a csigák igen.
- * Toronyóra (9 000 Ft): a harang jelzi az időt, és fél perccel több az
-   éjszaka.
- * Bolt (16 000 Ft): Ilonka hazajön, és egy éjszakára árul teát (gyorsabbak
+ * Utcalámpák ($40): a szarvas nem mer bejönni a fénybe, a csigák igen.
+ * Toronyóra ($90): a harang jelzi az időt, és fél perccel több az éjszaka.
+ * Vízimalom ($150): megint forog a kereke, és a korpától nehezebbre híznak a
+   csigák.
+ * Bolt ($200): Ilonka hazajön, és egy éjszakára árul teát (gyorsabbak
    lesztek), kolompot (a szarvas elkerül) és szöges talpat (nem csúsztok).
- * Színpad (30 000 Ft): e nélkül nincs fesztivál.
+ * Színpad ($500): e nélkül nincs fesztivál.
 Közben egymás után kigyulladnak az ablakok, és hazajönnek az emberek.
 
 IRÁNYÍTÁS
 ---------
  WASD / bal kar ............ séta
  egér / jobb kar ........... nézelődés
- E / bal klikk / A ......... csiga felvétele, gomba, ajtó, létra, lapok, a
+ E / bal klikk / X ......... csiga felvétele, gomba, ajtó, létra, lapok, a
                              vödör leadása és a tartalék vödör a felvásárlónál
+ Space / A ................. ugrás
  F / Y ..................... fejlámpa
  M ......................... nagyapa térképe a kezedben (újra M: a másik lap,
                              harmadszorra elteszed)
@@ -230,7 +258,7 @@ CSIGABÁZIS
    az is itt a helyén van. (A csapat-képernyőn a "Felszerelés" fülön
    listában is megvan.)
  * Csigabusz: később a lakókocsit lecserélhetitek egy nagy, kifestett buszra
-   (45 000 Ft).
+   ($600).
  * Ház: a főmenüben a "Ház" gombbal egyből otthon vagy, és sétálhatsz.
    E-vel a dolgokon (tábla, kert, gyűjtemény) a panel megfelelő füle nyílik
    meg. Esc: vissza a csapathoz.
@@ -239,15 +267,18 @@ FEJLESZTÉSEK
 ------------
 Csavar Béla bácsinál, a fészerben a pénzből a csapat közösen vásárol:
  * Tároló: Kisvödör (1 kg) -> Zománcos vödör (1,6) -> Fonott kosár (2,4)
-   -> Jutazsák (3,5) -> Puttony a hátadon (5).
+   -> Jutazsák (3,3) -> Almaszedő táska elöl (4,2) -> Puttony a hátadon (5,5)
+   -> Háti tejeskanna (7,5).
  * Kiskocsi: egy van az egész csapatnak. A furgonnál vár; G-vel megfogod a
    rúdját, és jön utánad. Ha megtelt a vödröd, tedd bele, és vidd az üreset
    tovább: legfeljebb 5 vödör fér rá. A felvásárlónál egyszerre leadhatjátok
-   mindet. Tele kicsit lassabban megy.
- * Szedőeszköz: Kézzel -> Szedőcsipesz (messzebbről eléred) -> Szedőkanál
-   (a mellette mászókat is felveszi) -> Csigagereblye (egy húzással beszedi a
-   környék összes csigáját).
- * Fejlámpa, gumicsizma, esőkabát.
+   mindet. Tele kicsit lassabban megy, fújt kerekekkel már alig.
+ * Szedőeszköz: Kézzel -> Szedőcsipesz (messzebbről eléred) -> Fogókar (még
+   messzebbről, gyorsabban) -> Szedőkanál (a mellette mászókat is felveszi)
+   -> Csigagereblye (egy húzással beszedi, ami körülötte van) -> Merítőháló
+   (még nagyobb körben) -> Diószedő henger (nyomva tartod az E-t, és amerre
+   gurítod, ott felszedi őket).
+ * Fejlámpa, csizma, kabát: mindegyikből három fokozat.
 A kártyákon zöld, ami jobb lesz, és narancs, amiért cserébe adsz valamit.
 Minél jobb a felszerelés, annál gyorsabbak vagytok, és annál több a csiga.
 
@@ -339,7 +370,7 @@ A FALU LAKÓI
 
 KITÜNTETÉSEK
 ------------
-A csapat-képernyő "Kitüntetések" fülén 26 személyes díj gyűjthető (első csiga,
+A csapat-képernyő "Kitüntetések" fülén 33 személyes díj gyűjthető (első csiga,
 100 / 1000 csiga, 50 / 250 kg, éjszakák, csigakirály, ritka csiga, hanyatt
 esés a sárban, integetés, szarvas, 10-es sorozat, csigaroham…). A díjak a te
 gépeden maradnak, bárkivel játszol.
@@ -356,8 +387,8 @@ a karaktere szája mozog (fogak, nyelv is látszik), a hangerő szerint.
 
 MENTÉS
 ------
-A játék magától ment minden éjszaka végén (a 0.9-es, a 0.10-es és a 0.11-es
-mentés is jó):
+A játék magától ment minden éjszaka végén (a régebbi verziók mentése is
+jó):
  %APPDATA%\Godot\app_userdata\Csigaszedő\save.json
 A díjak és a beállítások ugyanitt vannak (awards.json, settings.json).
 Az előző mentés is megmarad mellette (save.json.bak): ha áramszünet vagy
@@ -376,5 +407,7 @@ HA KIFAGY VAGY BEZÁR
 A játék naplója itt van:
  %APPDATA%\Godot\app_userdata\Csigaszedő\logs\godot.log
 Ha baj van, ezt a fájlt küldd el, abból kiderül, mi történt.
+Ha már az indulásnál megáll, akkor ezt is, ebben van az indulás minden lépése:
+ %APPDATA%\Godot\app_userdata\Csigaszedő\start.txt
 
 Visszajelzést, hibát írj meg nekem, és javítom.

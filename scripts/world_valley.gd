@@ -508,6 +508,7 @@ func _props() -> void:
 			["village_lampak", Vector3(-9.0, 1.6, -13.0), Vector3(-13.6, 2.7, -21.6)],
 			["village_ora", Vector3(-14.2, 1.6, -15.4), Vector3(-7.9, 9.2, -26.6)],
 			["village_bolt", Vector3(-10.4, 1.6, -21.8), Vector3(-17.6, 1.55, -27.2)],
+			["village_malom", Vector3(-22.6, 1.7, 136.0), Vector3(-18.0, 1.1, 131.8)],
 			["village_szinpad", Vector3(-2.3, 1.65, -13.0), Vector3(2.4, 2.0, -21.4)]]:
 		cam_views[v[0]] = Shed.aim(v[1], v[2])
 

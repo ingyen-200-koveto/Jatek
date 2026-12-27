@@ -31,6 +31,10 @@ const PLACES := [Vector2(-0.142, -0.292), Vector2(0.142, -0.292), Vector2(0.0, 0
 const BED_Y := 0.319
 const PULL := 0.94
 const PULL_FULL := 0.022
+
+## How fast one still walks with so many full buckets behind: on air tyres it hardly shows.
+static func pull_k(full: int) -> float:
+	return 1.0 - 0.008 * full if Game.gear_lv("cart") >= 2 else PULL - PULL_FULL * full
 ## How big each kind of container is in the bed, which way round, and on the hook in front.
 const IN_CART := {
 	"vodor": [0.88, 0.0, 0.90], "zomanc": [0.90, 0.0, 0.90], "kosar": [0.60, PI / 2, 0.66], "zsak": [0.84, 0.0, 0.76],
@@ -576,7 +580,7 @@ static func bell_on(n: Node3D) -> void:
 				near = top - v.y
 				z = v.z
 	var b := part("kolomp", Vector3(x, top - 0.007, z), KIS)
-	b.rotation.y = PI * 0.5 if id == "puttony" else 0.25
+	b.rotation.y = PI * 0.5 if id in ["puttony", "kanna"] else 0.25
 	holder.add_child(b)
 
 ## The handle on its hinges; it stands up in the hand and falls down when the bucket is put down.

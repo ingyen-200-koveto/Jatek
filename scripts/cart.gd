@@ -17,6 +17,7 @@ const USE_R := 2.7                     # how near one has to stand to do anythin
 var world: World
 var puller: Node3D                     # Player or RemotePlayer; null while it stands
 var model: Node3D
+var tier := 1                          # 2: the air tyres
 var grip: Node3D                       # the middle of the cross grip, for the hand that holds it
 var held := false                      # false too while the picker lies in the mud: the drawbar drops
 var load_: Array = []                  # the places as last told: null (no bucket there) or [snails, kg]
@@ -56,17 +57,7 @@ func _let(who: Variant) -> void:            # (whoever pulled it may have left t
 
 func setup(w: World) -> void:
 	world = w
-	model = Gear.cart_model()
-	add_child(model)
-	_front = model.get_meta("front")
-	_bar = model.get_meta("handle")
-	_bar_len = model.get_meta("handle_len")
-	_wheels = model.get_meta("wheels")
-	_lamp = model.get_meta("lamp")
-	_hook = model.get_meta("hook")
-	grip = Node3D.new()
-	grip.position = Vector3(0, 0, -_bar_len)
-	_bar.add_child(grip)
+	_build()
 	_snd = AudioStreamPlayer3D.new()
 	_snd.stream = load("res://assets/sounds/cart_loop.wav")
 	_snd.unit_size = 3.0
@@ -87,6 +78,32 @@ func setup(w: World) -> void:
 	_probe.shape = ball
 	_probe.collision_mask = 1
 	_probe.exclude = [body.get_rid()]
+
+## The wagon itself, on the wheels the team has paid for.
+func _build() -> void:
+	tier = Game.gear_lv("cart")
+	model = Gear.cart_model(tier)
+	add_child(model)
+	_front = model.get_meta("front")
+	_bar = model.get_meta("handle")
+	_bar_len = model.get_meta("handle_len")
+	_wheels = model.get_meta("wheels")
+	_lamp = model.get_meta("lamp")
+	_hook = model.get_meta("hook")
+	grip = Node3D.new()
+	grip.position = Vector3(0, 0, -_bar_len)
+	_bar.add_child(grip)
+
+## New wheels have been bought: the same wagon on those.
+func refit() -> void:
+	if tier == Game.gear_lv("cart"):
+		return
+	var old := model
+	_build()
+	old.queue_free()
+	_boxes = [null, null, null, null, null]
+	_hung = null
+	set_load(load_)
 
 # --- who has it -------------------------------------------------------------------------------------
 

@@ -861,8 +861,8 @@ def boot_rule(side):
 
 
 def build_boots():
-    """The wardrobe's rubber boots, which the game tints, and the two pairs the team can buy."""
-    for name, tier, plain in (("feet_gumicsizma", 0, True), ("feet_csizma1", 1, False), ("feet_csizma2", 2, False)):
+    """The wardrobe's rubber boots, which the game tints, and the three pairs the team can buy."""
+    for name, tier, plain in (("feet_gumicsizma", 0, True), ("feet_csizma1", 1, False), ("feet_csizma2", 2, False), ("feet_csizma3", 3, False)):
         both = shapes.Geo()
         rules = []
         for side, sx in (("L", 1), ("R", -1)):
@@ -903,6 +903,8 @@ def build_coats():
     for tier in (1, 2):
         for name, g in (("top_kabat%d" % tier, worn.coat(tier)), ("kapu_kabat%d" % tier, worn.neck(tier, True)), ("gall_kabat%d" % tier, worn.neck(tier, False))):
             geos.append((name, g, g.rules, False))
+    g = worn.coat(3)                      # the duster has a turned-down collar of its own
+    geos.append(("top_kabat3", g, g.rules, False))
     # nobody can choose these: they are the bailiff's, the master's and the women's of the village
     for name, g in (("felolto", worn.felolto()), ("kopeny", worn.kopeny()), ("otthonka", worn.otthonka()), ("polgi", worn.otthonka(True))):
         geos.append(("top_" + name, g, g.rules, False))
@@ -952,14 +954,19 @@ def build_straps():
     over the shoulder, down the chest and back under the arm to the basket's foot, with a buckle on
     the chest. The game gives them the gear's leather (UVs in metres, colour alpha = not worn)."""
     LEA, EDGE, THREAD = (0.23, 0.105, 0.045), (0.105, 0.048, 0.022), (0.44, 0.30, 0.155)
-    cloth = {"esokabat": worn.Cloth(0), "kabat1": worn.Cloth(1), "kabat2": worn.Cloth(2)}
+    cloth = {"esokabat": worn.Cloth(0), "kabat1": worn.Cloth(1), "kabat2": worn.Cloth(2), "kabat3": worn.Cloth(6)}
     for top in ruhatar.FITS:
         cloth[top] = ruhatar.fit(top)
     # angle from the front (radians, pi = the middle of the back) and height
     way = [(math.pi - 0.40, 0.830), (2.25, 0.852), (1.75, 0.862), (1.30, 0.842), (0.95, 0.790), (0.74, 0.715), (0.66, 0.635),
            (0.70, 0.565), (0.88, 0.510), (1.20, 0.474), (1.65, 0.456), (2.20, 0.446), (math.pi - 0.42, 0.440)]
-    for top, off in (("triko", 0.0024), ("pulcsi", 0.0026), ("ing", 0.0042), ("melleny", 0.0040), ("esokabat", 0.0022), ("kabat1", 0.0022), ("kabat2", 0.0022)):
-        p, b = new("hev_" + top), new("csat_" + top)
+    # the chest bag's: from its rim over the shoulder, across the back and under the other arm to its foot
+    pi = math.pi
+    cross = [(0.44, 0.665), (0.52, 0.752), (0.78, 0.818), (1.10, 0.850), (1.50, 0.862), (2.00, 0.852), (2.45, 0.815), (pi - 0.30, 0.760), (pi + 0.05, 0.700),
+             (pi + 0.42, 0.640), (pi + 0.85, 0.575), (pi + 1.30, 0.525), (pi + 1.75, 0.497), (TAU - 0.98, 0.487), (TAU - 0.60, 0.484)]
+    tops = (("triko", 0.0024), ("pulcsi", 0.0026), ("ing", 0.0042), ("melleny", 0.0040), ("esokabat", 0.0022), ("kabat1", 0.0022), ("kabat2", 0.0022), ("kabat3", 0.0022))
+    for top, off, way, names, at in [(t, o, way, ("hev_", "csat_"), 31) for t, o in tops] + [(t, o, cross, ("ker_", "kercs_"), 11) for t, o in tops]:
+        p, b = new(names[0] + top), new(names[1] + top)
         for sx in (1, -1):
             n = 64
             A = loop_path(way, n)
@@ -989,7 +996,8 @@ def build_straps():
                     q = C[i] + w * (x * hw)
                     ang = math.atan2(q.x, -q.y / FLAT)
                     base = lay(ang, min(max(q.z, 0.31), 1.3))
-                    row.append(base + nn * (th * y + 0.0004))
+                    over = 0.0050 * math.exp(-((a - math.pi) / 0.42) ** 2) if at == 11 and sx > 0 else 0.0      # where they cross
+                    row.append(base + nn * (th * y + 0.0004 + over))
                     urow.append((dist[i], x * hw))
                     crow.append(c)
                 rows.append(row)
@@ -1001,7 +1009,7 @@ def build_straps():
                 for j, c in enumerate(crow):
                     p.col[base + i * len(sec) + j] = (c[0], c[1], c[2], 1.0)
             # the buckle on the chest: a brass frame with its tongue, and a leather keeper under it
-            i = 31
+            i = at
             a, z = A[i]
             t = (C[i + 1] - C[i - 1]).normalized()
             nn = Vector((math.sin(a * sx), -math.cos(a * sx) / FLAT, 0)).normalized()

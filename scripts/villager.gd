@@ -84,6 +84,7 @@ static func make(id: String) -> Villager:
 	var w: Dictionary = WHO[id]
 	var r := CharRig.new()
 	r.villager = true
+	r.rests = true
 	v.rig = r
 	v.add_child(r)
 	return v

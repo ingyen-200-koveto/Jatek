@@ -16,8 +16,8 @@ const REPAIRS := [
 	{"id": "ora", "cost": 9000, "icon": "churchbell"},       # the church clock: the bell tells the time, and gives half a minute
 	{"id": "malom", "cost": 15000, "icon": "mill"},          # the mill: its bran on the fields makes the snails fat
 	{"id": "bolt", "cost": 20000, "icon": "shop"},           # the store: help for one night
-	{"id": "viztorony", "cost": 28000, "icon": "watertower"}, # the water tower: on dry nights the sprinklers run
-	{"id": "radio", "cost": 36000, "icon": "radio"},         # the radio station: it reads out the price of snails
+	{"id": "viztorony", "cost": 28000, "icon": "watertower", "soon": true}, # the water tower: on dry nights the sprinklers run
+	{"id": "radio", "cost": 36000, "icon": "radio", "soon": true},         # the radio station: it reads out the price of snails
 	{"id": "szinpad", "cost": 50000, "icon": "stage"},       # the stage: without it there is no festival
 ]
 const FAT_K := 1.05                # how much bigger the snails grow on the mill's bran (a sixth heavier)
@@ -37,12 +37,16 @@ static func repair(id: String) -> Dictionary:
 static func has(id: String) -> bool:
 	return Game.village.has(id)
 
+## What can be mended by now ("soon": it has no place in the valley yet).
+static func on_offer() -> Array:
+	return REPAIRS.filter(func(r: Dictionary) -> bool: return not r.has("soon"))
+
 ## What a repair costs now: -1 done already, -2 something else has to come first.
 static func repair_cost(id: String) -> int:
 	var r := repair(id)
-	if r.is_empty() or has(id):
+	if r.is_empty() or has(id) or r.has("soon"):
 		return -1
-	if id == "szinpad" and Game.village.size() < REPAIRS.size() - 1:
+	if id == "szinpad" and Game.village.size() < on_offer().size() - 1:
 		return -2
 	return int(r.cost)
 
@@ -177,7 +181,7 @@ const OFFER := 500000
 ## whole story known. Once it has been held it comes round again with every new season; once the snail was
 ## sold, when the village has been mended again.
 static func fest_ready() -> bool:
-	if int(Game.story.ch) < Game.CHAPTERS.size() - 1 or Game.village.size() < REPAIRS.size() or not debt_settled() or Game.pages.size() < PAGES.size():
+	if int(Game.story.ch) < Game.CHAPTERS.size() - 1 or Game.village.size() < on_offer().size() or not debt_settled() or Game.pages.size() < PAGES.size():
 		return false
 	return String(Game.fest.last) != "stage"
 
