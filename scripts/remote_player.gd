@@ -24,6 +24,7 @@ var _jolt_t := -1.0
 var jump := Jump.new()
 var fixed := false               # two of them together: main.gd says where they stand
 var fix := Transform3D()
+var _speech: Speech
 
 func setup(id: int, pname: String, look: Dictionary) -> void:
 	peer = id
@@ -33,6 +34,16 @@ func setup(id: int, pname: String, look: Dictionary) -> void:
 	rig.set_look(look)
 	rig.set_name_tag(pname)
 	refresh_gear()
+
+## What they have answered to somebody (talk.gd), over their head.
+func say(words: String) -> void:
+	if _speech == null:
+		_speech = Speech.on(rig)
+		_speech.own_mouth = false
+	_speech.say(words)
+
+func mouth() -> float:
+	return _speech.mouth() if _speech else 0.0
 
 func set_look(pname: String, look: Dictionary) -> void:
 	rig.set_look(look)

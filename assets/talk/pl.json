@@ -1,0 +1,580 @@
+{
+"nep1": [
+[
+"Wiesz, co pszczoły robią w nocy?",
+"Śpią.",
+"Zbierają ślimaki.",
+"Narzekają na ciebie.",
+"Wszyscy tak myślą. A one się przytulają i grzeją nawzajem.",
+"Tego jeszcze nie widziałem. Ale mój miód czasem płynie powoli, więc kto wie.",
+"Też to słyszysz? Czyli jednak mi się nie wydaje.",
+"Chcesz łyżkę miodu na drogę?",
+"Poproszę!",
+"Nie, dziękuję.",
+"Proszę. Łyżkę oddaj, mam tylko tę jedną.",
+"Dobrze, zostanie dla pszczół. W końcu to one się napracowały."
+],
+[
+"W deszczu pszczoła siedzi w domu, a ślimak rusza w drogę. A ty?",
+"Ślimak, to jasne.",
+"Pszczoła. Nie cierpię deszczu.",
+"Zależy, kto płaci.",
+"To ta dolina jest dla ciebie. Im mocniej pada, tym więcej ich wychodzi.",
+"To zły fach sobie wybierasz. Bez deszczu w trawie prawie nic się nie rusza.",
+"Tak mówi prawdziwy człowiek interesu. Moje pszczoły też tak myślą."
+],
+[
+"Użądliła cię kiedyś pszczoła?",
+"Raz. Bardzo bolało.",
+"Nigdy.",
+"Mnie kopie tylko płot.",
+"Mnie tysiąc razy. Po pewnym czasie bierzesz to za powitanie.",
+"Widocznie trzeba je milej traktować. Albo podejść bliżej.",
+"Ten przy bagnie? On jest dla krów. I dla ciekawskich."
+]
+],
+"nep5": [
+[
+"Jakiego koloru jest noc?",
+"Czarna.",
+"Niebieska.",
+"Żółta jak czołówka.",
+"Na początku każdy tak mówi. Patrz dalej, jest pełna zieleni.",
+"Nareszcie ktoś, kto naprawdę patrzy!",
+"Zapiszę to sobie. Takiej tubki w sklepie jeszcze nie widziałam.",
+"Mogę cię namalować z wiadrem?",
+"Jasne, tylko szybko!",
+"Wiadro tak, mnie nie.",
+"Już gotowe. W głowie. Uszy dorobię jutro.",
+"I tak jest ładniejsze. Bez urazy."
+],
+[
+"Co jest trudniejsze: namalować ślimaka czy go zebrać?",
+"Zebrać.",
+"Namalować.",
+"Nie nadepnąć.",
+"Mnie jedno i drugie tak samo się wyślizguje.",
+"A przecież on siedzi spokojnie. Prawie minutę.",
+"Ten obraz już widziałam. Nie był ładny."
+],
+[
+"Zdarzyło ci się wyjść w czasie burzy?",
+"Tak, było pięknie!",
+"Boję się piorunów.",
+"Tylko jak muszę.",
+"Prawda? Wtedy wychodzą świecące ślimaki. Nie mogę się na nie napatrzeć.",
+"Ja też. Ale świecące ślimaki wychodzą tylko wtedy, więc idę.",
+"Trzeba! Świecące ślimaki wychodzą tylko wtedy."
+]
+],
+"lako3": [
+[
+"Myślisz, że nasza drużyna wejdzie do finału?",
+"Na pewno!",
+"Wykluczone.",
+"Która drużyna?",
+"Mówię to od czterdziestu lat. Kiedyś wreszcie będziemy mieć rację.",
+"Ciszej! Usłyszą i stracą ducha.",
+"Dobre pytanie. Oni też nie zawsze wiedzą.",
+"Zostaniesz na drugą połowę?",
+"Wolę iść za ślimakami.",
+"Usiądę na minutę.",
+"Masz rację. One przynajmniej idą do przodu.",
+"Dobrze. W minutę zawsze coś się wydarzy. Zwykle nam."
+],
+[
+"A ty co oglądasz w telewizji?",
+"Tylko mecz.",
+"Pogodę.",
+"Nie mam telewizora.",
+"Porządny z ciebie człowiek. Wpadaj, kiedy chcesz.",
+"Mądrze. Jak zapowiedzą deszcz, weź większe wiadro.",
+"Nie masz? To z kim się kłócisz wieczorami?"
+],
+[
+"W nocy na dworze, w dzień w łóżku. Nie robi się tego odwrotnie?",
+"Powiedz to ślimakom.",
+"W dzień też pracuję.",
+"A jak się robi?",
+"Powiedziałem. Nie spieszyły się z odpowiedzią.",
+"Ja też tak zaczynałem. Teraz przesypiam jedno i drugie.",
+"No, nie wiem. Ogląda się telewizję, chyba."
+]
+],
+"boltos": [
+[
+"Masz coś porządnego do jedzenia na noc?",
+"Tak, kanapkę.",
+"Zjem grzyby.",
+"Nie mam czasu jeść.",
+"Słusznie. Schowaj ją przed sarną. Ta zabiera nawet wiadra.",
+"Ostrożnie z nimi! Po jednym z nich ślimaki idą za tobą jak kaczuszki.",
+"Na to zawsze jest czas. Głodny człowiek potyka się o własne nogi.",
+"Jak myślisz, co jeszcze mam sprzedawać?",
+"Deszcz w butelkach.",
+"Ślimacze smakołyki.",
+"Ten możesz za darmo nabrać z beczki.",
+"Dla ślimaków czy ze ślimaków? Wszystko jedno, zapiszę oba."
+],
+[
+"Cukier czy sól?",
+"Cukier.",
+"Sól.",
+"To zagadka?",
+"Wiedziałam. Łasuchy zawsze odpowiadają od razu.",
+"Tylko nie mów tego słowa przy ślimakach!",
+"Nie, po prostu pomieszały mi się dwa worki. Ale dziękuję."
+],
+[
+"Dlaczego zbierasz ślimaki? Dla pieniędzy?",
+"Tak.",
+"Dla wioski.",
+"Dla ciszy.",
+"Szczere słowa. W sklepie mówię to samo, tylko ładniej.",
+"Oj, wzruszyłam się. To cebula, na pewno cebula.",
+"Cisza? Jeż tak sapie, że słyszę go aż tutaj."
+]
+],
+"nep3": [
+[
+"Mogę o coś zapytać? Ile zębów ma ślimak?",
+"Ani jednego.",
+"Tysiące.",
+"Boję się tam zaglądać.",
+"Ależ ma! Tysiące, tylko tak małych, że ich nie widać.",
+"Szóstka! Tysiące maleńkich ząbków, jak pilnik.",
+"A przecież nie gryzie. Ma ich tysiące i wszystkie czekają na sałatę.",
+"A wiesz, gdzie ma oczy?",
+"Na końcach czułków.",
+"Na czubku muszli.",
+"Widać, że uczysz się w terenie. Umie je nawet schować, gdy się przestraszy.",
+"To wieża widokowa. Ślimak patrzy z końców czułków i nie bierze za to opłaty."
+],
+[
+"Jak myślisz, po co ślimakowi muszla?",
+"Mieszka w niej.",
+"Żeby nie wyschnąć.",
+"Dla ozdoby.",
+"Tak, i przez całe życie nie płaci czynszu.",
+"Właśnie! W suszę się zamyka, w deszczu wychodzi. Dlatego deszcz jest dla was dobry.",
+"Lewoskrętna to naprawdę ozdoba. Trafia się jedna na tysiące. Szukaj jej w lesie!"
+],
+[
+"W szkole zapytali, czy ślimak jest szybki. Co mam im powiedzieć?",
+"Pięćdziesiąt metrów na godzinę.",
+"Szybszy niż ja w poniedziałek.",
+"Zależy, dokąd się spieszy.",
+"Zapiszę to na tablicy. Pięćdziesiąt metrów, ale tylko gdy bardzo się spieszy.",
+"Tego raczej nie zapiszę na tablicy.",
+"Do sałaty tak. Połóż przed nimi główkę, to zobaczysz."
+]
+],
+"nep7": [
+[
+"Jak myślisz, co jest najtrudniejsze w biciu w dzwon?",
+"Sam dzwon.",
+"Wczesne wstawanie.",
+"Przestać.",
+"Trzysta kilo. Ale on przynajmniej nie narzeka.",
+"Otóż to. Ja budzę całą wioskę, a mnie kto obudzi?",
+"Widzę, że znasz to z życia! Raz się rozpędziłem i wybił czterdzieści.",
+"A gdybym o północy wybił trzynaście razy?",
+"Zrób to!",
+"Lepiej nie.",
+"Kiedyś to zrobię. I wtedy wszyscy się spóźnią.",
+"Dobrze, dobrze. Ale miło było to sobie wyobrazić."
+],
+[
+"Myślisz, że ślimaki słyszą dzwon?",
+"Przecież nie mają uszu.",
+"Pewnie.",
+"Tylko w niedziele.",
+"Nie mają? To dlatego nigdy nie są na czas.",
+"W takim razie dzwonię i dla nich. Ciszej, żeby nie chowały rogów.",
+"W niedziele naprawdę są wolniejsze. To wszystko wyjaśnia."
+],
+[
+"Masz lęk wysokości?",
+"Trochę.",
+"Nie.",
+"Tylko w dół.",
+"Ja też. Trzydzieści cztery stopnie. Liczyłem z zamkniętymi oczami.",
+"To popatrz na szczyty wysokich murów! Siedzą tam rzadkie ślimaki, tylko ktoś musi cię podsadzić.",
+"W dół jest szybciej. Zapytaj mojego kolana."
+]
+],
+"nep4": [
+[
+"No, myślisz, że traktorem zbierałoby się szybciej?",
+"Na pewno.",
+"Ślimakom by się nie spodobało.",
+"A gdzie ja mam usiąść?",
+"Raz próbowałem. Było szybciej. Tylko potem nie było czego zbierać.",
+"Racja. One lubią pieszych. Tych cichych.",
+"No widzisz, i tu jest kłopot. Jest jedno siedzenie, i to moje.",
+"Jak ty wytrzymujesz całą noc?",
+"Dzięki herbacie.",
+"Nijak.",
+"Dobre paliwo. Też mam ją w termosie, tylko u mnie na wierzchu pływa olej.",
+"To jest nas dwoje. A z traktorem troje."
+],
+[
+"Co robisz, gdy złapie cię błoto?",
+"Czekam.",
+"Biegnę.",
+"Krzyczę.",
+"Dobra metoda. Ja raz czekałem do wiosny.",
+"I tak się ląduje na brzuchu! W błocie powoli albo w dobrych butach.",
+"Ja też. Nie pomaga, ale uspokaja."
+],
+[
+"Jak myślisz, dlaczego wózek się ciągnie, a nie pcha?",
+"Żeby widzieć, gdzie się stąpa.",
+"Bo tak się robi.",
+"Ja wolę pchać.",
+"Właśnie! I mieści się na nim pięć wiader. Pięć!",
+"U nas wszystko się tak robi. Nawet to, co nie ma sensu.",
+"W dzień świetny pomysł. W nocy wylądujesz z nim w jeziorze."
+]
+],
+"lako8": [
+[
+"Pokaż łokieć! Znowu dziura?",
+"To tylko błoto.",
+"Mała.",
+"Taka moda.",
+"To wypierz, zanim coś z niego wyrośnie.",
+"Mała? Jeż by się przez nią przecisnął.",
+"Moda zaczyna się u mnie, i to od dwóch takich samych rękawów.",
+"Naszyć ci ładną łatę?",
+"W kształcie ślimaka!",
+"Niech tak zostanie.",
+"Takie już szyłam. Dwie. Jedna od tamtej pory odpełzła.",
+"Dobrze. Ale jak rękaw odpadnie, przynieś go też."
+],
+[
+"Co lepiej widać w nocy: białe czy żółte?",
+"Białe.",
+"Żółte.",
+"Sarnie wszystko jedno.",
+"To prawda. Tylko na tobie białe jest przez pięć minut.",
+"To uszyję ci coś żółtego. Żeby cię rano znaleźli.",
+"Racja, ona patrzy tylko na wiadro. Ale twojej lampy nie znosi."
+],
+[
+"Wiesz, ile szwów jest w kurtce przeciwdeszczowej?",
+"Tysiąc.",
+"Dwa tysiące.",
+"O jeden za mało.",
+"Dwa tysiące trzysta. Ale ładnie, że próbujesz.",
+"Prawie! Dwa tysiące trzysta. Te trzysta to kieszeń.",
+"To dlatego deszcz leci ci za kołnierz! Przynieś, dorobię jeden."
+]
+],
+"lako9": [
+[
+"Jesz ty w ogóle coś porządnego?",
+"Tak.",
+"Nie.",
+"Grzyba.",
+"Widzę, że zmyślasz. Ale ładnie zmyślasz.",
+"Wiedziałam! Aż tu słyszę, jak ci burczy.",
+"Grzyb to nie kolacja. To przystawka.",
+"Zapakować ci strudel?",
+"Z jabłkami!",
+"Nie zmieści się do wiadra.",
+"Był jeszcze kawałek. Był. No dobrze, jutro upiekę.",
+"Na strudel zawsze jest miejsce. Najwyżej wyjmiesz jednego ślimaka."
+],
+[
+"Znasz sekret dobrego gulaszu?",
+"Cebula.",
+"Papryka.",
+"Cierpliwość.",
+"Smażona powoli. Widać, że cię dobrze wychowano.",
+"W szklarni pięknie rośnie. A z pełnym brzuchem i wiadro lżejsze.",
+"Otóż to. A nikt nie ma więcej cierpliwości niż ślimak."
+],
+[
+"Czeka ktoś na ciebie w domu?",
+"Moja drużyna.",
+"Moje ślimaki.",
+"To prywatna sprawa.",
+"To warte więcej niż pieniądze. Uważajcie na siebie.",
+"One nie czekają. One tylko powoli odchodzą.",
+"Rozumiem, rozumiem. To pakuję dla dwojga."
+]
+],
+"lako10": [
+[
+"Słychać było dziś w nocy trzask za twoimi plecami?",
+"Tak!",
+"Nie.",
+"To moja sprawka.",
+"To sarna. Odwróć się i poświeć na nią, wtedy ucieknie.",
+"Widocznie w wiadrze było jeszcze za mało ślimaków. Ona przychodzi do pełniejszych.",
+"To stąpaj ciszej. Ślimaki też ci podziękują.",
+"Gniewasz się na tę sarnę?",
+"Bardzo.",
+"Nie, jest zabawna.",
+"Nie warto. Połóż jej główkę sałaty, a zostawi twoje wiadro w spokoju.",
+"Też tak mówię. Ma trzy moje wiadra, a ja wciąż mówię jej dzień dobry."
+],
+[
+"Gdzie jest północ?",
+"Tam, gdzie rośnie mech.",
+"Spojrzę na mapę.",
+"Nie wiem.",
+"Piękna myśl. W tym lesie mech rośnie z każdej strony.",
+"Mądrze. Mapa nigdy się nie zgubi. Najwyżej ty.",
+"To szukaj wieży kościoła. Ona się jeszcze nigdy nie ruszyła."
+],
+[
+"Trafił ci się kiedyś w lesie biały ślimak?",
+"Tak.",
+"Takich nie ma.",
+"Trafił się przezroczysty.",
+"To masz szczęście. Albinos jest bardzo rzadki, dbaj o niego.",
+"A właśnie że są. Nazywa się albinos i jest bardzo rzadki. Rozejrzyj się koło kłód.",
+"To musiała być mgła. Ślimak widmo chodzi tylko we mgle."
+]
+],
+"bakter": [
+[
+"Jak myślisz, kiedy ostatnio jechał tędy pociąg?",
+"Wczoraj.",
+"Trzydzieści lat temu.",
+"Tylko się spóźnia.",
+"Widzę, że też ci się śni.",
+"Trzydzieści dwa. Ale zwrotnicę oliwię co rano.",
+"Właśnie! Nie zlikwidowali go, tylko się spóźnia. Nareszcie ktoś rozumie.",
+"Dokąd pojedziesz, kiedy wreszcie przyjedzie?",
+"Nad morze.",
+"Donikąd, tu jest dobrze.",
+"Kup powrotny. Ślimaki już się do ciebie przyzwyczaiły.",
+"To będziesz machać na peronie. To też ważna praca."
+],
+[
+"Masz już za sobą jazdę drezyną?",
+"Tak, było świetnie!",
+"W pojedynkę nie rusza.",
+"Co to jest drezyna?",
+"Prawda? Ostrożnie z hamulcem. Na końcu torów hamują już tylko pokrzywy.",
+"No nie. Potrzeba dwojga, na zmianę naciskacie dźwignię.",
+"Mały wózek na szynach, napędzany dźwignią. Stoi przy stacji, ale weź kogoś ze sobą."
+],
+[
+"Powiesz mi, która godzina?",
+"Jest wieczór.",
+"Prawie pierwsza.",
+"Nie mam zegarka.",
+"To nie odpowiedź dla zawiadowcy. Ale przyjmuję.",
+"To pospiesz się ze ślimakami! Skupujący odjeżdża o pierwszej, i on jest punktualny.",
+"Ja mam siedem i każdy pokazuje co innego. Wyciągam średnią."
+]
+],
+"halasz": [
+[
+"Jak myślisz, biorą dziś ryby?",
+"Na pewno.",
+"W deszczu lepiej.",
+"W którym jeziorze?",
+"Mówię to co wieczór od czterdziestu lat. Czasem to nawet prawda.",
+"Znasz się na rzeczy. Ryby lubią deszcz tak samo jak ślimaki.",
+"W tym jednym. O tamtym nie rozmawiamy.",
+"Weźmiesz moją łódkę na rundkę?",
+"Jasne!",
+"Nie umiem pływać.",
+"Stoi przy pomoście. Popłyń na wyspę, stamtąd dolina wygląda pięknie.",
+"Ja też nie. Dlatego zawsze zostaję w łódce."
+],
+[
+"Powiedzieć ci, jaką rybę ostatnio złowiłem?",
+"Wielką jak łódka?",
+"Mów!",
+"Lepiej nie.",
+"Większą! To ona przyholowała łódkę do domu.",
+"Była taka. Nie, raczej taka. Co roku trochę rośnie.",
+"To powiem tylko tyle: wielką."
+],
+[
+"Myślisz, że ślimaki wodne umieją pływać?",
+"Tak.",
+"Tylko pełzać.",
+"Zapytaj je.",
+"Skądże. Pełzają głową w dół tuż pod powierzchnią. Widziałem na własne oczy.",
+"Otóż to. Znajdziesz je na bagnie, na brzegach kałuż.",
+"Pytałem. Odpowiedziały bąbelkami."
+]
+],
+"nep6": [
+[
+"Czy dałoby ci się zasnąć w huczącym młynie?",
+"Tak.",
+"Nie sądzę.",
+"Ja zasnę wszędzie.",
+"Ja tylko tam umiem. Gdy koło staje, od razu się budzę.",
+"A wystarczy tydzień i się przyzwyczaisz. Potem to cisza jest głośna.",
+"Widzę. Przed chwilą głowa ci opadła, gdy mówiłem.",
+"Zdradzisz, dlaczego ślimaki lubią otręby?",
+"Bo są smaczne?",
+"Bo są za darmo?",
+"Jeszcze jak smaczne. Gdy młyn dobrze pracuje, tyją na nich o jedną szóstą.",
+"I to rozumiem! Tak myśli prawdziwy ślimak."
+],
+[
+"Mąka biała czy ciemna?",
+"Biała.",
+"Ciemna.",
+"Ta, której nie masz na wąsach.",
+"Dobra na święta. Na co dzień to ciemna trzyma człowieka na nogach.",
+"Z niej jest prawdziwy chleb. I prawdziwa siła.",
+"To żadna. Od trzydziestu lat nie widziałem koloru własnych wąsów."
+],
+[
+"Co to jest: kręci się cały dzień i nigdzie nie dochodzi?",
+"Koło młyńskie.",
+"Muszla ślimaka.",
+"Ja z moim wiadrem.",
+"Szybko ci poszło. A to moja jedyna zagadka na cały rok.",
+"To też. A na końcu zawsze ktoś siedzi.",
+"Ty przynajmniej na końcu dostajesz pieniądze."
+]
+],
+"mester": [
+[
+"No, jakie jest najlepsze narzędzie na świecie?",
+"Młotek.",
+"Taśma klejąca.",
+"Moje dwie ręce.",
+"Zgadza się. Jak coś nie działa, uderz. Jak działa, też.",
+"Trzymam nią szopę do kupy. I spodnie.",
+"Dobrze mówisz. Szkoda, że do nich nie mam części zamiennych.",
+"Zepsuło ci się już coś ode mnie?",
+"Nigdy!",
+"Troszeczkę.",
+"To znaczy, że leżało nieużywane. Moje rzeczy skrzypią, ale służą.",
+"Nie szkodzi. Po dobrym narzędziu widać, że pracowało."
+],
+[
+"Wiesz, czemu mam pięć kluczy do jednej kłódki?",
+"Bo cztery zgubisz.",
+"Bo żaden nie pasuje.",
+"Bo kiedyś było pięć kłódek.",
+"Na razie trzy. Ale ja myślę naprzód.",
+"Zgadza się. Ale jak nią potrząśniesz, sama się otworzy.",
+"Było. A do tamtych nie było kluczy."
+],
+[
+"Gdybym mógł ci zbudować maszynę, co ma umieć?",
+"Zbierać ślimaki.",
+"Nosić wiadro.",
+"Parzyć kawę.",
+"A co wtedy zostanie dla ciebie? No widzisz.",
+"Taką już zrobiłem. Nazywa się wózek i mieści pięć wiader.",
+"Jedna już umie. Tylko kawa smakuje trochę ślimakiem."
+]
+],
+"vegh": [
+[
+"Czy mogę zapytać, co się o mnie mówi w wiosce?",
+"Boją się ciebie.",
+"Lubią cię.",
+"Nic.",
+"Boją się? Przecież pukam do każdych drzwi. Dwa razy.",
+"Poproszę to na piśmie, w dwóch egzemplarzach.",
+"To znaczy, że dobrze pracuję.",
+"A ty? Boisz się mnie?",
+"Trochę.",
+"Nie.",
+"Szczera odpowiedź. Proponuję połowę mojej kanapki. Z jajkiem.",
+"Ciekawe. Muszę to wpisać do protokołu."
+],
+[
+"Jak myślisz, co jest najtrudniejsze w mojej pracy?",
+"Ludzie.",
+"Papiery.",
+"Naklejki.",
+"Nie. To, że nikt nigdy nie proponuje mi kawy.",
+"Papier nie jest trudny. Jest go tylko dużo. To nie to samo.",
+"Skąd wiesz? Klej zawsze zostaje mi na palcach."
+],
+[
+"Mam kolekcję. Zgadniesz, czego?",
+"Znaczków.",
+"Długów.",
+"Ślimaków?",
+"Skąd wiesz? Te ładne odklejam z kopert w wodzie.",
+"To moja praca. W domu zbieram znaczki.",
+"W dzieciństwie. Był jeden, miał nawet imię. Więcej nie powiem."
+]
+],
+"polgi": [
+[
+"Co by było pierwsze, gdyby wioska była w twoich rękach?",
+"Latarnie.",
+"Festiwal.",
+"Urlop.",
+"Ludzie potrzebują światła! Ślimaki też. Za to sarna go nie znosi.",
+"To moje wielkie marzenie. Ale najpierw potrzebna jest scena na placu.",
+"Moje też. Od dwunastu lat proszę siebie o urlop i nigdy się nie zgadzam.",
+"Zastąpisz mnie na jeden dzień?",
+"Pewnie!",
+"Nie, dziękuję.",
+"Daję ci to na piśmie! Zaczynasz o szóstej, od poczty.",
+"Mądra głowa. Dlatego ci ufam."
+],
+[
+"Jak myślisz, ilu nas tu mieszka?",
+"Stu.",
+"Piętnaścioro.",
+"Razem ze ślimakami?",
+"Na festiwalu bywało nas tysiąc. Teraz jest nas piętnaścioro, no i wy.",
+"Właśnie! No i wy. Was też wliczyłam, mam nadzieję, że to nie kłopot.",
+"To jesteśmy największym miastem w okolicy."
+],
+[
+"Szczerze: ładna jest ta wioska?",
+"Przepiękna.",
+"Będzie jeszcze ładniejsza.",
+"W nocy jej nie widać.",
+"Nie schlebiaj burmistrzyni! No dobrze, powiedz jeszcze raz.",
+"I to rozumiem! Co tu naprawiacie, to od razu widać.",
+"To przyjdź w dzień! Podobno wtedy też jest."
+]
+],
+"dezso": [
+[
+"No, wiesz, co ja robię z tyloma ślimakami?",
+"Zjadasz je.",
+"Sprzedajesz je.",
+"Rozmawiasz z nimi.",
+"Ja? Ślimaki? Ja jadam kanapki z serem.",
+"Zgadza się. W Paryżu jedzą je z masłem, a u mnie płaci się gotówką.",
+"Tylko z tym, który mieszka w słoiku. Reszta nie ma czasu.",
+"Zdradzisz, gdzie zwykle zbierasz?",
+"Na łące.",
+"To tajemnica.",
+"Dobre miejsce. Jak się rozpada, zostań tam, wtedy dopiero wychodzą.",
+"Słusznie. Ja też nie mówię, za ile sprzedaję je dalej."
+],
+[
+"Myślisz, że moja waga jest uczciwa?",
+"Jasne.",
+"Raczej nie.",
+"Trochę ściąga w lewo.",
+"No, to mów też tym innym!",
+"A jest. Tylko ja jestem trochę ciężki, gdy się o nią opieram.",
+"To nie waga, to cała furgonetka. Przez tę drogę."
+],
+[
+"Co kupisz, gdy dorobisz się na ślimakach?",
+"Większe wiadro.",
+"Naprawię wioskę.",
+"Twoją furgonetkę.",
+"I to mi się podoba! Większe wiadro, więcej ślimaków.",
+"Twój dziadek też tak mówił. I dokładnie tak samo patrzył.",
+"Nie jest na sprzedaż. Mam w niej sklep i łóżko."
+]
+]
+}

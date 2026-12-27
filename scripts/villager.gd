@@ -73,6 +73,7 @@ var rig: CharRig
 var speech: Speech
 var ground := Callable()             # (x, z) -> how high the floor is there
 var minds := true                    # turns towards whoever comes near
+var heed: Node3D                     # somebody is talking with them: they turn to them, wherever they stand (talk.gd)
 var _yaw := 0.0                      # the way they face when nobody is there
 var _to := Vector3.INF               # where they are walking
 var _to_yaw := 0.0
@@ -164,14 +165,23 @@ func _process(dt: float) -> void:
 			rig.play("walk", 0.2, PACE / 1.25)
 			return
 	var want := _yaw
+	var turn := 0.0
+	var base := get_parent_node_3d().global_rotation.y if get_parent_node_3d() else 0.0
 	var cam := get_viewport().get_camera_3d() if minds else null
-	if cam:
+	if is_instance_valid(heed):
+		var to := heed.global_position - global_position
+		var off := wrapf(atan2(-to.x, -to.z) - base - _yaw, -PI, PI)
+		if rig.arms.sit:
+			turn = clampf(off, -CharRig.TURN, CharRig.TURN)       # (they stay on their chair, only the head turns)
+		else:
+			want = _yaw + off
+	elif cam:
 		var to := cam.global_position - global_position
 		var flat := Vector2(to.x, to.z)
 		var near := flat.length()
 		if near < 4.2 and near > 0.3 and absf(to.y - 1.1) < 1.4:
 			# their eyes first, then the rest of them, but they do not turn their back on their work
-			var base := get_parent_node_3d().global_rotation.y if get_parent_node_3d() else 0.0
 			var off := wrapf(atan2(-to.x, -to.z) - base - _yaw, -PI, PI)
 			want = _yaw + clampf(off, -1.25, 1.25)
-	rotation.y = lerp_angle(rotation.y, want, minf(1.0, dt * 3.0))
+	rotation.y = lerp_angle(rotation.y, want, minf(1.0, dt * (5.0 if heed else 3.0)))
+	rig.turn = lerpf(rig.turn, turn, minf(1.0, dt * 5.0))

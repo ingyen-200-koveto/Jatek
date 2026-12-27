@@ -79,6 +79,24 @@ func load_of(id: int) -> String:
 			return h
 	return ""
 
+## They have on their back what this house is waiting for.
+func brings(house: String) -> bool:
+	var mine := load_of(Net.me())
+	return mine != "" and String(task(mine).get("to", mine)) == house
+
+## What they ask us for.
+func asks(house: String) -> String:
+	var q := task(house)
+	return Game.t("er_%s_ask" % house) if int(state(house).n) == 0 else Game.t("er_ask_%d" % int(q.sp[0])) % int(q.n)
+
+## What there is for it.
+static func reward(q: Dictionary, plus := "") -> String:
+	var got := "%s%s · %s%d XP" % [plus, Game.fmt_money(int(q.pay)), plus, int(q.xp)]
+	for k: String in ["lettuce", "paprika"]:
+		if q.has(k):
+			got += " · %s%d %s" % [plus, int(q[k]), Game.t("er_" + k)]
+	return got
+
 ## Everything under way, for the list: [words, how far, finished?].
 func lines() -> Array:
 	return lines_of().map(func(q: Array) -> Array: return q.slice(1))
@@ -275,16 +293,17 @@ func on_msg(kind: String, _from: int, data: Variant) -> bool:
 	var first := n == 0
 	match what:
 		"ask":
-			_speak(house, Game.t("er_%s_ask" % house) if first else Game.t("er_ask_%d" % int(q.sp[0])) % int(q.n))
+			# (what they would like they have told us already, see talk.gd: now we have said yes)
+			_speak(house, Game.t("tk_thx") % Game.t("er_%s_rem" % house) if first else Game.t("tk_thx_n"), who)
 			Game.play("paper_open", -8.0)
 			if int(has.get(house, 0)) == who:
 				_shoulder(who)
 		"rem", "again":
-			_speak(house, Game.t("er_%s_rem" % house) if first else Game.t("er_rem"))
+			_speak(house, Game.t("er_%s_rem" % house) if first else Game.t("er_rem"), who)
 			if what == "again":
 				_shoulder(who)
 		"later":
-			_speak(house, Game.t("er_later_%d" % (1 + hash(house) % 2)))
+			_speak(house, Game.t("er_later_%d" % (1 + hash(house) % 2)), who)
 		"take":
 			_shoulder(who)
 		"full":
@@ -296,13 +315,9 @@ func on_msg(kind: String, _from: int, data: Variant) -> bool:
 				m.tell(Game.t("er_tell") % name_of(house))
 			Game.play("chime", -8.0, 1.3)
 		"done":
-			_speak(at, Game.t("er_%s_thx" % house) if first else Game.t("er_thx_%d" % (1 + absi(hash(house) + n) % 2)))
-			var got := "+%s · +%d XP" % [Game.fmt_money(int(q.pay)), int(q.xp)]
-			if q.has("lettuce"):
-				got += " · +%d %s" % [int(q.lettuce), Game.t("er_lettuce")]
-			if q.has("paprika"):
-				got += " · +%d %s" % [int(q.paprika), Game.t("er_paprika")]
-			m.tell("%s  %s" % [Game.t("er_done"), got])
+			var got := "%s  %s" % [Game.t("er_done"), reward(q, "+")]
+			if not _speak(at, Game.t("er_%s_thx" % house) if first else Game.t("er_thx_%d" % (1 + absi(hash(house) + n) % 2)), who, got):
+				m.tell(got)
 			Game.play("coin", -12.0)
 	_refresh()
 	return true
@@ -310,16 +325,21 @@ func on_msg(kind: String, _from: int, data: Variant) -> bool:
 static func _cap(s: String) -> String:
 	return s.substr(0, 1).to_upper() + s.substr(1)
 
-func _speak(house: String, said: String) -> void:
+## Whoever lives there says this to `who`. True: that is us, and we are talking with them (talk.gd), so that it is
+## all in the box: the words, and in gold what we have got.
+func _speak(house: String, said: String, who: int, note := "") -> bool:
+	if who == Net.me() and m.talk.hear(house, said, note):
+		return true
 	var hs := _homes()
 	var v := hs.villager(house) if hs else null
-	if v == null or not v.is_visible_in_tree():
-		return
+	if v == null or not v.is_visible_in_tree() or m.talk.house == house:
+		return false
 	for h: String in hs.homes:
 		var o := hs.villager(h)
 		if o and o != v and o.speech:
 			o.speech.hush()
 	v.say(said)
+	return false
 
 ## They swing it onto their back.
 func _shoulder(who: int) -> void:

@@ -8,7 +8,8 @@ const VOWELS := "aáàâäąeéèêëęiíîïyoóôòöőœuúùûüű"
 const STEP := 0.150                  # seconds from one syllable to the next
 
 var rig: CharRig
-var bare_voice := false              # the words are shown on the menu's card: only the mouth moves here
+var bare_voice := false              # the words are written elsewhere (the menu's card, talk_box.gd): only the mouth moves here
+var own_mouth := true                # it moves the mouth itself (a picker's is moved by main.gd: they have a voice of their own)
 var _score := PackedFloat32Array()   # when the mouth opens
 var _at := 0
 var _t := 0.0
@@ -32,13 +33,20 @@ static func on(r: CharRig, up := 1.47) -> Speech:
 	return s
 
 func say(words: String) -> void:
-	text = "„" + words + "”" if Game.settings.lang == "hu" else "\u201c" + words + "\u201d"
+	text = quoted(words)
 	_score = read(words)
 	_t = 0.0
 	_at = 0
 	var last := _score[-1] if _score.size() > 0 else 0.0
 	_left = maxf(last + 1.6, 2.4 + words.length() * 0.045)
 	visible = not bare_voice
+
+static func quoted(words: String) -> String:
+	return "„" + words + "”" if Game.settings.lang == "hu" else "\u201c" + words + "\u201d"
+
+## How far the mouth is open just now.
+func mouth() -> float:
+	return 0.8 if _open > 0.0 else 0.0
 
 func hush() -> void:
 	_score.clear()
@@ -90,8 +98,8 @@ func _process(dt: float) -> void:
 		_at += 1
 		_open = 0.10
 	_open -= dt
-	if rig:
-		rig.talk = 0.8 if _open > 0.0 else 0.0
+	if rig and own_mouth:
+		rig.talk = mouth()
 	_left -= dt
 	if visible:
 		write(clampf(_left / 0.6, 0.0, 1.0) * smoothstep(16.0, 13.0, maxf(0.0, away())))

@@ -7,6 +7,7 @@ const EYE := 1.12
 const EYE_CROUCH := 0.74
 const SLIP_FEET := 1.6                 # down in the mud: from here on the feet are under us again, and we can turn
 const SLIP_OWN := 2.1                  # and from here on we don't see ourselves any more: the hands come back with their gear
+const TALK_ZOOM := 0.80                # talking with somebody we see a little less of the rest
 const INSPECT_LIGHT := 0.4             # the held snail's own light (see setup)
 const SPILL_LIGHT := 0.55              # what the headlamp spills on our hands and the bucket
 
@@ -25,6 +26,8 @@ var sprinting := false
 var lamp_on := false
 var loft := ""                         # up on the lookout or in the high seat (World.lofts): which
 var hands_off := false                 # something else has the keys just now: a page held up to read
+var talk_to: Node3D                    # whom we are talking with (talk.gd): we stand still and look at them
+var _talk_k := 0.0                     # 0..1: how far we have turned to them, and our hands have gone down
 var surface := "grass"
 var adm_speed := 1.0                  # (the maker's menu)
 var adm_sure := false
@@ -322,7 +325,7 @@ func _can_grab() -> int:
 # --- input -----------------------------------------------------------------------------------
 
 func _unhandled_input(e: InputEvent) -> void:
-	if not enabled:
+	if not enabled or talk_to:
 		return
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var s := _sens * float(Game.settings.sens)
@@ -340,10 +343,11 @@ func _process(dt: float) -> void:
 	if _pending_t <= 0.0:
 		pending_pick = 0
 	_wave_cd -= dt
-	if rolling >= 0.0 and (not enabled or hands_off or is_down() or zap_t >= 0.0 or bucket_lost or pair_lock != ""):
+	if rolling >= 0.0 and (not enabled or hands_off or talk_to or is_down() or zap_t >= 0.0 or bucket_lost or pair_lock != ""):
 		_roll_on = false
 		_end_roll()
-	if enabled:
+	_face(dt)
+	if enabled and talk_to == null:
 		var look := Input.get_vector("look_left", "look_right", "look_up", "look_down")
 		yaw -= look.x * dt * 2.6 * float(Game.settings.sens)
 		pitch = clampf(pitch - look.y * dt * 2.0 * float(Game.settings.sens) * (-1.0 if Game.settings.invert_y else 1.0), -1.4, 1.3)
@@ -372,7 +376,7 @@ func _process(dt: float) -> void:
 	_hold(dt)
 	if paper.wanted and (sprinting or inspecting() or slip_t >= 0.0 or not enabled):
 		paper.open(false)
-	view.stow = maxf(maxf(clampf(paper.k * 3.0, 0.0, 1.0), maxf(view.pair.both(), view.ride.both())), 1.0 - smoothstep(Fall.FREE - 0.12, Fall.LEN - 0.02, slip_t) if slip_t > 0.6 else 0.0)
+	view.stow = maxf(maxf(maxf(clampf(paper.k * 3.0, 0.0, 1.0), _talk_k), maxf(view.pair.both(), view.ride.both())), 1.0 - smoothstep(Fall.FREE - 0.12, Fall.LEN - 0.02, slip_t) if slip_t > 0.6 else 0.0)
 	view.fling = smoothstep(0.02, 0.17, slip_t) if slip_t >= 0.0 and slip_t < 0.7 else 0.0
 	view.update(dt)
 	paper.update(dt)
@@ -383,6 +387,21 @@ func _process(dt: float) -> void:
 			fx.erase(k)
 			fx_len.erase(k)
 			Game.play("plop", -12.0, 0.7)
+
+## We turn to whoever we are talking with, our hands go down and we lean a little nearer; then back again.
+func _face(dt: float) -> void:
+	if talk_to and not is_instance_valid(talk_to):
+		talk_to = null
+	if talk_to == null and _talk_k <= 0.0:
+		return
+	_talk_k = move_toward(_talk_k, 1.0 if talk_to else 0.0, dt * 3.0)
+	camera.fov = float(Game.settings.fov) * lerpf(1.0, TALK_ZOOM, smoothstep(0.0, 1.0, _talk_k))
+	if talk_to:
+		# (their face a little over the middle: the words are at the bottom)
+		var d := talk_to.global_transform * Vector3(0, 0.84, 0) - camera.global_position
+		var k := 1.0 - exp(-dt * 7.0)
+		yaw = lerp_angle(yaw, atan2(-d.x, -d.z), k)
+		pitch = lerpf(pitch, atan2(d.y, Vector2(d.x, d.z).length()), k)
 
 ## The electric fence round the marsh: a snap, a jump back, and the headlamp needs a moment too.
 func zap(away: Vector3) -> void:
@@ -809,13 +828,14 @@ func _walk(dt: float) -> void:
 		_rise = move_toward(_rise, 0.0, dt * 2.0)
 		return
 	var input := Vector2.ZERO
+	var free := enabled and talk_to == null
 	# a snail in the palm does not stop you: walk on while it goes into the bucket
-	if enabled and not is_down():
+	if free and not is_down():
 		input = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
-	crouching = enabled and Input.is_action_pressed("crouch")
+	crouching = free and Input.is_action_pressed("crouch")
 	deep = world.deep_mud(position.x, position.z) if loft == "" else 0.0
 	# nobody runs through deep mud: every step sucks at the boots
-	sprinting = enabled and Input.is_action_pressed("sprint") and not crouching and input.y < -0.3 and deep < 0.4 and rolling < 0.0
+	sprinting = free and Input.is_action_pressed("sprint") and not crouching and input.y < -0.3 and deep < 0.4 and rolling < 0.0
 	# (a strong back does not feel the weight)
 	var strong := Game.skill_lv("strong") / float(Game.SKILL_MAX)
 	var speed: float = Game.SPEED[Game.gear_lv("boots")] * lerpf(float(Gear.container().speed), 1.0, strong)
@@ -873,7 +893,7 @@ func _walk(dt: float) -> void:
 	var before := position
 	if is_down():
 		jump.stop()
-	if jump.step(dt, enabled and not hands_off and not is_down() and zap_t < 0.0 and not view.busy(), _spring(), moving):
+	if jump.step(dt, free and not hands_off and not is_down() and zap_t < 0.0 and not view.busy(), _spring(), moving):
 		_push_off()
 	_body.position.y = 0.78 + Jump.TUCK * jump.tuck()
 	move_and_slide()
@@ -1052,6 +1072,15 @@ func _step_sound(kind: String) -> String:
 
 func _update_look() -> void:
 	near_van = Vector2(position.x - world.scale_pos.x, position.z - world.scale_pos.z).length() < 2.6
+	if talk_to:
+		if candidate and is_instance_valid(candidate):
+			candidate.set_highlight(0.0)
+		candidate = null
+		use_target = {}
+		cart_aim = ""
+		mate_use = ""
+		prompt = ""
+		return
 	var from := camera.global_position
 	var dir := -camera.global_basis.z
 	var c: Snail = null
@@ -1108,7 +1137,7 @@ func _update_look() -> void:
 		prompt = Game.t("prompt_spare")
 	elif near_van:
 		var all := bucket_kg + load_here + (second_kg if second != 0 else 0.0)
-		prompt = Game.t("prompt_sell") % Game.fmt_kg(all) if all > 0.0 else Game.t("prompt_sell_empty")
+		prompt = Game.t("prompt_sell") % Game.fmt_kg(all) if all > 0.0 else Game.t("use_talk") % Game.t("who_dezso")
 	elif cart_aim != "":
 		prompt = Game.t("prompt_cart_" + cart_aim)
 		if cart_aim == "put":

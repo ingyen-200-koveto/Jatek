@@ -75,9 +75,19 @@ func _in_shed(view: String) -> Array:
 
 ## The next line of a kind: nobody repeats themselves until they have said everything.
 func line(kind: String, n: int) -> String:
+	return Game.t(line_key(kind, n))
+
+func line_key(kind: String, n: int) -> String:
 	var i := int(_said.get(kind, randi() % maxi(1, n)))
 	_said[kind] = i + 1
-	return Game.t("%s_%d" % [kind, i % n + 1])
+	return "%s_%d" % [kind, i % n + 1]
+
+## Somebody has a word with one of them (talk.gd): what they were about to say can wait.
+func quiet() -> void:
+	_soon.clear()
+	for v: Villager in [mester, vegh, polgi, boltos]:
+		if v:
+			v.speech.hush()
 
 func _tell(who: Villager, words: String, wait := 0.0) -> void:
 	if who == null:

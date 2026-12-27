@@ -8,6 +8,7 @@ var ui: UI
 var _line: PanelContainer
 var _words: Label
 var _line_t := 0.0
+var hushed := false                  # we are talking with somebody: the bottom is for that (talk_box.gd)
 var _holder: CenterContainer
 var _banner: PanelContainer
 var _icon: HudIcon
@@ -100,7 +101,7 @@ func tell(text: String, secs := 5.0) -> void:
 func _step_line(dt: float) -> void:
 	_line_t = maxf(0.0, _line_t - dt)
 	_line.modulate.a = move_toward(_line.modulate.a, 1.0 if _line_t > 0.0 else 0.0, dt * 5.0)
-	_line.visible = _line.modulate.a > 0.0
+	_line.visible = _line.modulate.a > 0.0 and not hushed
 	_line.offset_top = _line.offset_bottom - _line.get_combined_minimum_size().y
 
 func banner(kind: String, title: String, sub: String) -> void:

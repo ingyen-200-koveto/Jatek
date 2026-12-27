@@ -60,6 +60,7 @@ var _hint_a := 0.0
 
 var _aim: Flat.Aim
 var _prompt: Flat.Prompt
+var hushed := false                  # we are talking with somebody: the middle and the bottom are for that (talk_box.gd)
 var _team: VBoxContainer
 var _team_box: PanelContainer
 var _mic: HudIcon
@@ -755,7 +756,7 @@ func _far_mark(icon: String, col: Color) -> Control:
 ## Where it stands on the screen: over the thing, or at the edge if it is out of sight or behind us.
 func _place_mark(id: String, p: Vector3, text: String) -> void:
 	var m: Flat.FarMark = _marks[id]
-	if not m.put(cam, p, text, size):
+	if not m.put(cam, Vector3.INF if hushed else p, text, size):
 		return
 	var at := m.spot.clamp(Vector2(24, 128), size - m.size - Vector2(24, 26 + SLOT + 26))
 	m.set_meta("at", at)
@@ -834,11 +835,13 @@ func update(k: float, left: float, p: Player, hint: String, dt: float) -> void:
 	var gold := p.carrying()
 	_prompt.put(p.prompt)
 	_aim.hot = p.prompt != ""
-	_aim.visible = not gold
+	_aim.visible = not gold and not hushed
+	_bar_box.visible = not hushed
+	_fx_box.visible = not hushed
 	_gold.visible = gold and p._insp_t < 6.0
 	_step_carried(p)
 	_step_fx(p)
-	_step_hint(hint, dt)
+	_step_hint("" if hushed else hint, dt)
 	_step_job(dt)
 	_step_marks(p)
 

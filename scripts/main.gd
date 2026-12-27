@@ -46,6 +46,7 @@ var _dropped := {}              # peer -> their bucket, lying where the deer dro
 var pairs: Pairs                # what two of us do together
 var rides: Rides                # the boat on the lake, the handcar on the railway
 var errands: Errands            # what the people in the houses ask for
+var talk: Talk                  # a word with somebody
 var _door_t := 0.0
 var _fetch_t := 0.0
 var _deer_zoo: Array = []
@@ -266,6 +267,10 @@ func _ready() -> void:
 	errands.m = self
 	add_child(errands)
 	add_child(pairs)
+	talk = Talk.new()
+	talk.process_mode = Node.PROCESS_MODE_PAUSABLE
+	talk.m = self
+	add_child(talk)
 	player.rig.fall.knock.connect(_knocked.bind(player))
 	Game.trace("player")
 	menu_cam = Camera3D.new()
@@ -496,6 +501,8 @@ func _on_look_changed() -> void:
 		Net.update_look()
 
 func _on_screen(s: String) -> void:
+	if not s in ["play", "roam"]:
+		talk.close()
 	var was := _custom_cam
 	_custom_cam = s == "custom"
 	_turned = 0.0
@@ -719,7 +726,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		_film_over()
 	elif e is InputEventMouseMotion and _custom_cam and e.button_mask & MOUSE_BUTTON_MASK_LEFT:
 		_turned += e.relative.x * 0.011
-	elif e is InputEventMouseButton and e.pressed and mode == Mode.PLAY and ui.screen == "play":
+	elif e is InputEventMouseButton and e.pressed and mode == Mode.PLAY and ui.screen == "play" and not talk.busy():
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 # --- nights ----------------------------------------------------------------------------------
@@ -1125,14 +1132,15 @@ func _shop_buy(i: int) -> void:
 		if st == "poor":
 			folk().too_dear()
 
-## Everyone's character moves its mouth while that player talks on voice chat.
+## Everyone's character moves its mouth while that player talks on voice chat, or answers somebody (talk.gd).
 func _mouths() -> void:
-	if mode == Mode.PLAY:
+	if mode == Mode.PLAY or mode == Mode.LOBBY:
 		if player and player.rig:
 			player.rig.talk = voice.level_of(Net.me())
 		for id in remotes:
-			(remotes[id] as RemotePlayer).rig.talk = voice.level_of(id)
-	elif mode == Mode.LOBBY:
+			var rp := remotes[id] as RemotePlayer
+			rp.rig.talk = maxf(voice.level_of(id), rp.mouth())
+	if mode == Mode.LOBBY:
 		var ids: Array = Net.players.keys()
 		ids.sort()
 		for i in 4:
@@ -2563,6 +2571,8 @@ func _on_player(kind: String, data: Variant) -> void:
 				pass
 			elif String(data).begins_with("pince:"):
 				_hatch(String(data).get_slice(":", 1))
+			elif Talk.takes(String(data)):
+				talk.open(String(data))
 			elif mode == Mode.LOBBY and _roam and not _by_day(String(data)):
 				_stop_roam(_use_tab(String(data)))
 			else:
@@ -2576,7 +2586,7 @@ func _on_player(kind: String, data: Variant) -> void:
 		"wave":
 			Game.bump("waves")
 		"empty_van":
-			buyer.say(Game.t("q_empty_%d" % randi_range(1, 3)))
+			talk.open("buyer", "q_empty_%d" % randi_range(1, 3))
 		"slip":
 			Net.to_host("slip", data)
 			Game.bump("slips")
@@ -2602,7 +2612,7 @@ func _on_player(kind: String, data: Variant) -> void:
 # --- messages --------------------------------------------------------------------------------
 
 func _on_msg(kind: String, from: int, data: Variant) -> void:
-	if rides.on_msg(kind, from, data) or errands.on_msg(kind, from, data):
+	if rides.on_msg(kind, from, data) or errands.on_msg(kind, from, data) or talk.on_msg(kind, from, data):
 		return
 	if pairs.on_msg(kind, from, data):
 		return
@@ -2709,6 +2719,7 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 			pairs.left(from)
 			rides.left(from)
 			errands.left(from)
+			talk.left(from)
 			if remotes.has(from):
 				(remotes[from] as Node).queue_free()
 				remotes.erase(from)
@@ -3709,6 +3720,66 @@ func _test_pairs() -> void:
 		print("[pairs] t=%.1f after %s: my bucket %d (lost %s), second %d of %.2f kg, lock \"%s\", held %s, bak %s, at %s; friends %s" % [t, what, player.bucket.size(), str(player.bucket_lost), player.second, player.second_kg, player.pair_lock, str(pairs.held),
 			str(pairs.bak.keys()) + " up " + str(pairs.ups.keys()), str(player.position.snapped(Vector3.ONE * 0.01)), str(remotes.values().map(func(r): return [r.global_position.snapped(Vector3.ONE * 0.01), r.lost]))])
 
+## Test runs: --chat=SEC/WHO/ANSWERS[/x,z];…: at SEC we stand before somebody (res:haz1, mester, vegh, polgi, boltos,
+## buyer; x,z: there, in their own space), have a word with them and give these answers one after the other (1-2-1; 0:
+## goodbye; nothing: we leave it at the question; e, w, s, x and k1-k3: with that very key, x is Esc).
+func _test_chat() -> void:
+	if not _args.has("chat") or mode != Mode.PLAY and not (mode == Mode.LOBBY and _roam):
+		return
+	for e in String(_args.chat).split(";"):
+		var q := e.split("/")
+		var now := t if mode == Mode.PLAY else _real_t
+		if now < float(q[0]) or _args.has("_c" + e) or talk.busy():
+			continue
+		_args["_c" + e] = 1
+		var id := q[1]
+		if id.begins_with("res:"):
+			var hs := (world as WorldValley).things.homes
+			hs.set_door(id.get_slice(":", 1), true, false)
+			hs._furnish(id.get_slice(":", 1))
+			hs.homes[id.get_slice(":", 1)].res["off"] = false
+		var n := talk._figure(String(Talk.PEOPLE.get(id, "")), id.get_slice(":", 1) if id.begins_with("res:") else "")
+		if n == null:
+			print("[chat] nobody there: ", id)
+			continue
+		if id == "buyer":
+			player.spawn_at(world.scale_pos + (world.scale_pos - n.npc.global_position).normalized() * 0.7, 0.0)
+		else:
+			var o := (q[3] if q.size() > 3 else "0.15,-1.15").split(",")
+			var p := n.global_transform * Vector3(float(o[0]), 0, float(o[1]))
+			player.spawn_at(Vector3(p.x, n.global_position.y, p.z), atan2(p.x - n.global_position.x, p.z - n.global_position.z))
+		await get_tree().create_timer(0.5).timeout
+		print("[chat] t=%.1f %s: prompt \"%s\", target %s, near van %s" % [now, id, player.prompt, str(player.use_target.get("id", "")), str(player.near_van)])
+		if id == "buyer":
+			player.said.emit("empty_van", null)
+		else:
+			player.said.emit("use", id)
+		if q.size() < 3 or q[2] == "":
+			continue
+		for a in q[2].split("-"):
+			await get_tree().create_timer(0.8).timeout
+			print("[chat]   \"%s\"%s | %s" % [talk.box._words.text, " (" + talk.box._note.text + ")" if talk.box._note.visible else "", str(talk._answers.map(func(x): return x[0]))])
+			if talk.who == "":
+				print("[chat]   (over already)")
+				break
+			if not a.is_valid_int():
+				var key: Key = {"e": KEY_E, "w": KEY_W, "s": KEY_S, "x": KEY_ESCAPE}.get(a, KEY_0 + int(a))
+				for down in [true, false]:
+					var ev := InputEventKey.new()
+					ev.keycode = key
+					ev.physical_keycode = key
+					ev.pressed = down
+					Input.parse_input_event(ev)
+					await get_tree().process_frame
+					await get_tree().process_frame
+				print("[chat]     %s: row %d, screen %s, roam %s, paused %s, our look free %s" % [a, talk.box._sel, ui.screen, str(_roam), str(get_tree().paused), str(player.talk_to == null)])
+			elif int(a) == 0:
+				talk.leave()
+			else:
+				talk.box._answer(int(a) - 1)
+		await get_tree().create_timer(0.8).timeout
+		print("[chat]   \"%s\"%s | %s; talking %s, above their head \"%s\", errands %s, on backs %s" % [talk.box._words.text, " (" + talk.box._note.text + ")" if talk.box._note.visible else "", str(talk._answers.map(func(x): return x[0])), talk.who, talk._speech(n).text, str(Game.errands), str(errands.has)])
+
 ## Test runs: --errand=SECONDS:res:haz1,... stands before whoever lives there (door open) and talks, thing:haz1
 ## goes to what lies about for that house and takes it, give:N puts N Roman snails into our bucket.
 func _test_errands() -> void:
@@ -3751,10 +3822,13 @@ func _test_errands() -> void:
 			player.said.emit("sell", null)
 		elif what != "give" and what != "far":
 			player.said.emit("use", id)
+		if what == "res" and talk.who != "" and Errands.wants(talk.house):
+			talk.choose(0)                       # (yes, we are on it)
 		await get_tree().create_timer(0.6).timeout
 		var said := ""
 		if what == "res":
 			said = (world as WorldValley).things.homes.villager(id.get_slice(":", 1)).speech.text
+			talk.close()
 		print("[res]    -> %s; doors %s; on backs %s, ours \"%s\", money %d, lettuce %d; errands %s; lines %s" % [said, str((world as WorldValley).things.homes.open_doors()), str(errands.has), player.rig.tied, Game.money, Game.lettuce, str(Game.errands), str(errands.lines())])
 
 ## Test runs: --indoors[=haz1,haz2] walks into each house on foot, to whoever lives there, into the other room and
@@ -3885,6 +3959,7 @@ func _test_hooks() -> void:
 	_test_pairs()
 	_test_rides()
 	_test_errands()
+	_test_chat()
 	_test_indoors()
 	if _args.has("still") and mode == Mode.PLAY:
 		t = minf(t, float(_args.still))          # test: the night stands still from there on

@@ -32,6 +32,7 @@ var _sacks: Node3D
 var _sack_n := 0
 var _loan: Node3D
 var _price_lbl: Label3D
+var heed: Node3D                 # somebody is having a word with him: he looks at them (talk.gd)
 var _speech: Speech
 var _roofs: Array = []
 var _eyes: Array[Node3D] = []
@@ -354,11 +355,14 @@ func say(text: String) -> void:
 func said() -> String:
 	return _speech.text if _speech else ""
 
+func speech() -> Speech:
+	if npc and _speech == null:
+		_speech = Speech.on(npc)
+	return _speech
+
 ## Only his voice, without the words over his head (they are written somewhere else).
 func bare(on: bool) -> void:
-	if npc and _speech == null and on:
-		_speech = Speech.on(npc)
-	if _speech:
+	if speech():
 		_speech.bare_voice = on
 
 ## Tonight's price, chalked on the board.
@@ -442,6 +446,9 @@ func _process(dt: float) -> void:
 		_gizi.position = _gizi_at + Vector3(cos(a), 0, sin(a)) * 0.055
 		_gizi.rotation.y = -a + PI
 	_snail_looks(dt, cam)
+	if npc:
+		var to := npc.global_transform.affine_inverse() * heed.global_position if is_instance_valid(heed) else Vector3(0, 0, -1)
+		npc.turn = lerpf(npc.turn, clampf(atan2(-to.x, -to.z), -CharRig.TURN, CharRig.TURN), minf(1.0, dt * 5.0))
 
 func _bulbs(dt: float) -> void:
 	var want := 1.0 if _night > 0.18 else 0.0

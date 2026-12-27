@@ -165,9 +165,10 @@ func _process_modification_with_delta(dt: float) -> void:
 	if absf(bow) > 0.001 and _spine >= 0:
 		var sp := sk.get_bone_global_pose(_spine)
 		sk.set_bone_global_pose(_spine, Transform3D(Basis((gx.basis.inverse() * rb.x).normalized(), -bow) * sp.basis, sp.origin))
-	if rig.nod > 0.001 and _fk <= 0.0:
+	if (rig.nod > 0.001 or absf(rig.turn) > 0.001) and _fk <= 0.0:
 		var hd := sk.get_bone_global_pose(_head)
-		hd.basis = Basis((gx.basis.inverse() * rb.x).normalized(), rig.nod) * hd.basis
+		var way := gx.basis.inverse()
+		hd.basis = Basis((way * rb.y).normalized(), rig.turn) * Basis((way * rb.x).normalized(), rig.nod) * hd.basis
 		sk.set_bone_global_pose(_head, hd)
 		rig.mouth_wide(hd)
 	for i in 2:

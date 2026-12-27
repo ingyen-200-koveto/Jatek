@@ -3142,6 +3142,12 @@ func banner(kind: String, title: String, sub: String) -> void:
 func show_intro(title: String, sub: String) -> void:
 	news.show_intro(title, sub)
 
+## Talking with somebody (talk.gd): the display makes room for it.
+func talk_on(on: bool) -> void:
+	hud.hushed = on
+	news.hushed = on
+	home.hush(on)
+
 func set_roam_prompt(text: String) -> void:
 	home.set_prompt(text)
 

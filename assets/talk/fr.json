@@ -1,0 +1,580 @@
+{
+"nep1": [
+[
+"Tu sais ce que font les abeilles la nuit ?",
+"Elles dorment.",
+"Elles ramassent des escargots.",
+"Elles se plaignent de toi.",
+"C'est ce que tout le monde croit. En fait, elles se serrent et se tiennent chaud.",
+"Ça, je ne l'ai jamais vu. Mais mon miel coule parfois lentement, alors qui sait.",
+"Toi aussi, tu l'as entendu ? Alors je ne l'invente pas.",
+"Une cuillère de miel pour la route ?",
+"Avec plaisir !",
+"Non, merci.",
+"Tiens. La cuillère, tu me la rends, je n'en ai qu'une.",
+"Bon, il reste aux abeilles. C'est elles qui ont travaillé, après tout."
+],
+[
+"Quand il pleut, l'abeille reste chez elle et l'escargot sort. Et toi ?",
+"Escargot, sans hésiter.",
+"Abeille. Je déteste la pluie.",
+"Ça dépend qui paie.",
+"Alors cette vallée est faite pour toi. Plus il pleut, plus il en sort.",
+"Alors tu as choisi le mauvais métier. Sans pluie, rien ne bouge dans l'herbe.",
+"Voilà qui parle bien affaires. Mes abeilles pensent pareil."
+],
+[
+"Tu as déjà eu une piqûre d'abeille ?",
+"Une fois. Ça fait mal.",
+"Jamais.",
+"Moi, c'est la clôture qui me pique.",
+"Moi, mille fois. Au bout d'un moment, on prend ça pour un bonjour.",
+"Alors il faut être plus aimable avec elles. Ou venir plus près.",
+"Celle du marais ? Elle est là pour les vaches. Et pour les curieux."
+]
+],
+"nep5": [
+[
+"De quelle couleur est la nuit ?",
+"Noire.",
+"Bleue.",
+"Jaune lampe frontale.",
+"Au début, tout le monde dit ça. Regarde mieux, elle est pleine de vert.",
+"Enfin quelqu'un qui regarde vraiment !",
+"Je le note. Ce tube-là, je ne l'ai jamais vu au magasin.",
+"Je peux te peindre avec ton seau ?",
+"D'accord, mais vite !",
+"Le seau oui, pas moi.",
+"C'est déjà fait. Dans ma tête. J'ajoute les oreilles demain.",
+"De toute façon, c'est lui le plus beau. Sans rancune."
+],
+[
+"Le plus dur, c'est de peindre un escargot ou de le ramasser ?",
+"Le ramasser.",
+"Le peindre.",
+"Ne pas marcher dessus.",
+"Moi, les deux me glissent des doigts.",
+"Pourtant, lui au moins, il ne bouge pas. Presque une minute.",
+"Ce tableau-là, je l'ai déjà vu. Il n'était pas beau."
+],
+[
+"Ça t'est déjà arrivé de sortir sous l'orage ?",
+"Oui, c'était magnifique !",
+"J'ai peur de la foudre.",
+"Seulement s'il le faut.",
+"N'est-ce pas ? C'est là que sortent les escargots lumineux. Je ne m'en lasse pas.",
+"Moi aussi. Mais les escargots lumineux ne sortent qu'à ce moment-là, alors j'y vais.",
+"Il le faut ! Les escargots lumineux ne sortent qu'à ce moment-là."
+]
+],
+"lako3": [
+[
+"Tu crois que notre équipe ira en finale ?",
+"C'est sûr !",
+"Impossible.",
+"Quelle équipe ?",
+"Je le dis depuis quarante ans. Un jour, on aura raison.",
+"Moins fort ! Ils vont t'entendre et perdre courage.",
+"Bonne question. Eux non plus ne savent pas toujours.",
+"Tu restes pour la deuxième mi-temps ?",
+"J'aime mieux suivre les escargots.",
+"Je m'assois une minute.",
+"Tu as raison. Eux, au moins, ils avancent.",
+"Bien. En une minute, il se passe toujours quelque chose. En général, à nous."
+],
+[
+"Tu regardes quoi à la télé ?",
+"Seulement le match.",
+"La météo.",
+"Je n'ai pas de télé.",
+"Toi, je t'aime bien. Passe quand tu veux.",
+"Bien vu. S'ils annoncent de la pluie, prends le grand seau.",
+"Pas de télé ? Et avec qui tu te disputes le soir ?"
+],
+[
+"Dehors la nuit, au lit le jour. Ce n'est pas l'inverse, d'habitude ?",
+"Dis ça aux escargots.",
+"Je travaille le jour aussi.",
+"Pourquoi, on fait quoi, d'habitude ?",
+"Je leur ai dit. Ils ont pris leur temps pour répondre.",
+"J'ai commencé comme ça. Maintenant, je dors pendant les deux.",
+"Ma foi, je ne sais pas. On regarde la télé, je crois."
+]
+],
+"boltos": [
+[
+"Tu as un vrai casse-croûte pour la nuit ?",
+"Oui, un sandwich.",
+"Je mangerai des champignons.",
+"Pas le temps de manger.",
+"Bien. Cache-le du chevreuil. Celui-là emporte même les seaux.",
+"Doucement avec ça ! Avec l'un d'eux, les escargots te suivent comme des canetons.",
+"On a toujours le temps. Le ventre vide, on se marche sur les pieds.",
+"À ton avis, qu'est-ce que je devrais vendre d'autre ?",
+"De la pluie en bouteille.",
+"Des friandises d'escargot.",
+"Celle-là, tu la puises gratis dans le tonneau.",
+"Pour les escargots, ou aux escargots ? Peu importe, je note les deux."
+],
+[
+"Sucre ou sel ?",
+"Sucre.",
+"Sel.",
+"C'est une devinette ?",
+"Je le savais. Les gourmands répondent toujours tout de suite.",
+"Surtout, ne dis pas ce mot devant les escargots !",
+"Non, j'ai juste mélangé les deux sacs. Mais merci."
+],
+[
+"Pourquoi tu ramasses des escargots ? Pour l'argent ?",
+"Oui.",
+"Pour le village.",
+"Pour le calme.",
+"Voilà qui est franc. Au magasin, je dis pareil, en plus joli.",
+"Oh, tu m'as touchée. L'oignon, c'est sûrement l'oignon.",
+"Le calme ? Le hérisson souffle si fort que je l'entends d'ici."
+]
+],
+"nep3": [
+[
+"Je peux te poser une question ? Combien de dents a un escargot ?",
+"Aucune.",
+"Des milliers.",
+"Je n'ai pas osé regarder.",
+"Mais si ! Des milliers, si petites qu'on ne les voit pas.",
+"Vingt sur vingt ! Des milliers de petites dents, comme une lime.",
+"Il ne mord pas, pourtant. Il en a des milliers, et toutes attendent de la salade.",
+"Et tu sais où sont ses yeux ?",
+"Au bout des cornes.",
+"Sur le toit de sa coquille.",
+"On voit que tu étudies sur le terrain. Il peut même les rentrer quand il a peur.",
+"Ça, c'est le belvédère. L'escargot regarde du bout des cornes, et l'entrée est gratuite."
+],
+[
+"À ton avis, à quoi sert la coquille de l'escargot ?",
+"Il habite dedans.",
+"À ne pas sécher.",
+"À faire joli.",
+"Oui, et de toute sa vie, il ne paie pas de loyer.",
+"Exactement ! Au sec, il s'enferme, sous la pluie, il sort. C'est pour ça que la pluie vous va bien.",
+"Celle qui tourne à gauche est un vrai bijou. Un sur des milliers en a une. Cherche-le dans la forêt !"
+],
+[
+"À l'école, on m'a demandé si l'escargot est rapide. Je leur dis quoi ?",
+"Cinquante mètres en une heure.",
+"Plus rapide que moi le lundi.",
+"Ça dépend où il va.",
+"Ça, je l'écris au tableau. Cinquante mètres, mais seulement s'il est très pressé.",
+"Ça, j'aime mieux ne pas l'écrire au tableau.",
+"Vers une salade, oui. Poses-en une devant eux, tu verras."
+]
+],
+"nep7": [
+[
+"À ton avis, le plus dur quand on sonne la cloche ?",
+"La cloche elle-même.",
+"Se lever tôt.",
+"S'arrêter.",
+"Trois cents kilos. Mais elle, au moins, elle ne se plaint pas.",
+"Voilà. Je réveille tout le village, mais moi, qui me réveille ?",
+"Toi, tu as déjà essayé ! Une fois, j'ai pris de l'élan, et elle a sonné quarante coups.",
+"Et si je sonnais treize coups à minuit ?",
+"Vas-y !",
+"Vaut mieux pas.",
+"Un jour, je le ferai. Et là, tout le monde sera en retard.",
+"Bon, bon. Mais c'était beau à imaginer."
+],
+[
+"Tu crois que les escargots entendent la cloche ?",
+"Ils n'ont pas d'oreilles.",
+"Bien sûr.",
+"Seulement le dimanche.",
+"Non ? C'est donc pour ça qu'ils n'arrivent jamais à l'heure.",
+"Alors je sonne pour eux aussi. Tout doux, qu'ils ne rentrent pas leurs cornes.",
+"Le dimanche, ils sont vraiment plus lents. Ça explique tout."
+],
+[
+"Tu as le vertige ?",
+"Un peu.",
+"Non.",
+"Seulement en descendant.",
+"Moi aussi. Trente-quatre marches. Je les ai comptées les yeux fermés.",
+"Alors regarde en haut des grands murs ! Il y a des escargots rares là-haut, il suffit qu'on te fasse la courte échelle.",
+"En descendant, ça va plus vite. Demande à mon genou."
+]
+],
+"nep4": [
+[
+"Alors, tu crois qu'en tracteur, on ramasserait plus vite ?",
+"Sûrement.",
+"Ça ne plairait pas aux escargots.",
+"Et moi, je m'assois où ?",
+"J'ai essayé une fois. C'était plus rapide. Sauf qu'après, il n'y avait plus rien à ramasser.",
+"C'est vrai. Eux, ils aiment les piétons. Les silencieux.",
+"Tu vois, c'est ça l'ennui. Il a un siège, et c'est le mien.",
+"Comment tu tiens toute la nuit ?",
+"Au thé.",
+"Je ne tiens pas.",
+"Bon carburant. J'en ai aussi dans ma thermos, sauf que chez moi, il y a de l'huile dessus.",
+"Alors on est deux. Avec le tracteur, trois."
+],
+[
+"Tu fais quoi quand la boue t'attrape ?",
+"J'attends.",
+"Je cours.",
+"Je crie.",
+"Bonne méthode. Une fois, j'ai attendu jusqu'au printemps.",
+"C'est comme ça qu'on finit à plat ventre ! Dans la boue, va doucement, ou avec de bonnes bottes.",
+"Moi aussi. Ça n'aide pas, mais ça calme."
+],
+[
+"Pourquoi on tire la charrette au lieu de la pousser, à ton avis ?",
+"Pour voir où on marche.",
+"Parce que ça se fait comme ça.",
+"Moi, je la pousserais.",
+"Voilà ! Et on y met cinq seaux. Cinq !",
+"Ici, tout se fait comme ça. Même ce qui n'a pas de sens.",
+"Le jour, excellente idée. La nuit, tu finis dans le lac avec."
+]
+],
+"lako8": [
+[
+"Montre-moi ton coude ! Encore un trou ?",
+"C'est juste de la boue.",
+"Un petit.",
+"C'est la mode.",
+"Alors lave-le avant que quelque chose y pousse.",
+"Petit ? Un hérisson y passerait.",
+"La mode commence chez moi, avec deux manches pareilles.",
+"Je te mets une jolie pièce ?",
+"En forme d'escargot !",
+"Laisse comme ça.",
+"J'en ai déjà cousu. Deux. Depuis, l'une s'est sauvée.",
+"Bon. Mais si la manche tombe, apporte-la aussi."
+],
+[
+"Qu'est-ce qui se voit mieux la nuit : le blanc ou le jaune ?",
+"Le blanc.",
+"Le jaune.",
+"Le chevreuil s'en moque.",
+"C'est sûr. Sauf que sur toi, il reste blanc cinq minutes.",
+"Alors je te couds du jaune. Pour qu'on te retrouve le matin.",
+"C'est vrai, lui, il ne regarde que le seau. Mais ta lampe, il ne la supporte pas."
+],
+[
+"Tu sais combien de points il y a dans un imperméable ?",
+"Mille.",
+"Deux mille.",
+"Un de moins qu'il n'en faut.",
+"Deux mille trois cents. Mais c'est gentil d'essayer.",
+"Presque ! Deux mille trois cents. Les trois cents, c'est la poche.",
+"Voilà pourquoi la pluie te coule dans le cou ! Apporte-le, j'en ajoute un."
+]
+],
+"lako9": [
+[
+"Tu as bien mangé aujourd'hui ?",
+"Oui.",
+"Non.",
+"Un champignon.",
+"Je vois bien que tu mens. Mais tu mens joliment.",
+"Je le savais ! J'entends ton ventre d'ici.",
+"Un champignon, ce n'est pas un dîner. C'est une entrée.",
+"Je t'emballe du strudel ?",
+"Aux pommes !",
+"Ça ne rentre pas dans le seau.",
+"Il en restait une part. Restait. Bon, j'en refais demain.",
+"Il y a toujours de la place pour le strudel. Au pire, tu enlèves un escargot."
+],
+[
+"Tu connais le secret d'un bon ragoût ?",
+"L'oignon.",
+"Le paprika.",
+"La patience.",
+"Doré tout doucement. On t'a bien appris.",
+"Il pousse très bien en serre. Et le ventre plein, le seau aussi est plus léger.",
+"C'est ça. Et personne n'a plus de patience qu'un escargot."
+],
+[
+"Quelqu'un t'attend à la maison ?",
+"Mon équipe.",
+"Mes escargots.",
+"Ça, c'est privé.",
+"Ça vaut plus que tout l'argent. Prenez soin les uns des autres.",
+"Eux, ils n'attendent pas. Ils partent lentement, c'est tout.",
+"Je vois, je vois. Alors j'emballe pour deux."
+]
+],
+"lako10": [
+[
+"Tu as entendu craquer derrière toi, cette nuit ?",
+"Oui !",
+"Non.",
+"C'était moi.",
+"C'est le chevreuil. Retourne-toi et éclaire-le, ça le fait filer.",
+"Alors il n'y avait pas assez d'escargots dans ton seau. Il vient pour les plus remplis.",
+"Alors marche plus doucement. Les escargots aussi te diront merci.",
+"Tu lui en veux, à ce chevreuil ?",
+"Beaucoup.",
+"Non, il est rigolo.",
+"Ne lui en veux pas. Pose-lui une salade, et il laissera ton seau tranquille.",
+"C'est ce que je dis. Il a trois seaux à moi, et je lui dis encore bonjour."
+],
+[
+"Où est le nord ?",
+"Là où pousse la mousse.",
+"Je regarde la carte.",
+"Je ne sais pas.",
+"Jolie idée. Dans cette forêt, la mousse pousse de tous les côtés.",
+"Bien vu. La carte ne se perd jamais. Toi, peut-être.",
+"Alors cherche le clocher. Lui n'a encore jamais bougé."
+],
+[
+"Tu as déjà vu un escargot blanc dans la forêt ?",
+"Oui.",
+"Ça n'existe pas.",
+"J'en ai vu un transparent.",
+"Quelle chance. L'albinos est très rare, prends-en soin.",
+"Mais si. On l'appelle albinos, et il est très rare. Regarde à côté des troncs.",
+"Alors il y avait du brouillard. L'escargot fantôme ne sort que dans le brouillard."
+]
+],
+"bakter": [
+[
+"À ton avis, quand est passé le dernier train ?",
+"Hier.",
+"Il y a trente ans.",
+"Il est juste en retard.",
+"Tiens, toi aussi tu en rêves.",
+"Trente-deux. Mais je graisse l'aiguillage tous les matins.",
+"Voilà ! Pas supprimé, juste en retard. Enfin quelqu'un qui comprend.",
+"Tu irais où, s'il arrivait ?",
+"À la mer.",
+"Nulle part, on est bien ici.",
+"Prends un aller-retour. Les escargots se sont habitués à toi.",
+"Alors tu feras signe depuis le quai. C'est un travail important aussi."
+],
+[
+"Tu as déjà essayé la draisine ?",
+"Oui, c'était génial !",
+"En solo, ça n'avance pas.",
+"C'est quoi, une draisine ?",
+"N'est-ce pas ? Attention au frein. Au bout de la voie, il n'y a plus que les orties pour freiner.",
+"Eh non. Il faut être deux et pousser le levier chacun son tour.",
+"Un petit chariot sur les rails, avec un levier. Il est à la gare, mais amène un ami."
+],
+[
+"Tu peux me dire l'heure ?",
+"C'est le soir.",
+"Bientôt une heure.",
+"Je n'ai pas de montre.",
+"Ce n'est pas une réponse pour un chef de gare. Mais je l'accepte.",
+"Alors dépêche-toi avec tes escargots ! L'acheteur part à une heure, et lui, il est ponctuel.",
+"Moi, j'en ai sept, et chacune dit autre chose. Je fais la moyenne."
+]
+],
+"halasz": [
+[
+"À ton avis, ça mord aujourd'hui ?",
+"Sûrement.",
+"Mieux sous la pluie.",
+"Dans quel lac ?",
+"Je dis ça tous les soirs depuis quarante ans. Parfois, c'est même vrai.",
+"Tu t'y connais. Les poissons aiment la pluie autant que les escargots.",
+"Dans celui-ci. L'autre, on n'en parle pas.",
+"Tu prends ma barque pour un tour ?",
+"Bien sûr !",
+"Je ne sais pas nager.",
+"Elle est au ponton. Rame jusqu'à l'île, la vallée est belle de là-bas.",
+"Moi non plus. C'est pour ça que je reste toujours dans la barque."
+],
+[
+"Je te dis la taille du poisson que j'ai pris l'autre jour ?",
+"Comme la barque ?",
+"Raconte !",
+"Non merci.",
+"Plus grand ! C'est lui qui a ramené la barque.",
+"Il était grand comme ça. Non, plutôt comme ça. Il grandit un peu chaque année.",
+"Alors je dirai juste : grand."
+],
+[
+"Tu crois que les escargots d'eau savent nager ?",
+"Oui.",
+"Ils rampent, c'est tout.",
+"Demande-leur.",
+"Penses-tu. Ils rampent la tête en bas sous la surface. Je l'ai vu de mes yeux.",
+"Voilà. Tu les trouves dans le marais, au bord des mares.",
+"J'ai demandé. Ils ont répondu par des bulles."
+]
+],
+"nep6": [
+[
+"Tu pourrais dormir dans un moulin qui gronde ?",
+"Oui.",
+"Je ne crois pas.",
+"Moi, n'importe où.",
+"Moi, je ne dors que là. Si la roue s'arrête, je me réveille aussitôt.",
+"Pourtant, en une semaine, on s'habitue. Après, c'est le silence qui est bruyant.",
+"Je vois ça. Tu viens de piquer du nez pendant que je parlais.",
+"Tu sais pourquoi les escargots aiment le son ?",
+"Parce que c'est bon ?",
+"Parce que c'est gratuit ?",
+"C'est très bon. Quand le moulin tourne bien, ils en prennent un sixième de plus.",
+"Bien dit ! Tu penses comme un vrai escargot."
+],
+[
+"Farine blanche ou farine complète ?",
+"Blanche.",
+"Complète.",
+"Celle qui n'est pas dans ta moustache.",
+"Bien pour les fêtes. En semaine, c'est la complète qui tient au corps.",
+"C'est avec elle qu'on fait le vrai pain. Et la vraie force.",
+"Alors aucune. Je n'ai pas vu la couleur de ma moustache depuis trente ans."
+],
+[
+"Qu'est-ce qui tourne toute la journée et n'arrive nulle part ?",
+"La roue du moulin.",
+"La coquille de l'escargot.",
+"Moi, avec mon seau.",
+"Tu as vite trouvé. Et pourtant, c'est ma seule devinette de l'année.",
+"Aussi. Et en plus, au bout, il y a toujours quelqu'un.",
+"Toi, au moins, à la fin, tu touches de l'argent."
+]
+],
+"mester": [
+[
+"Alors, le meilleur outil du monde, à ton avis ?",
+"Le marteau.",
+"Le ruban adhésif.",
+"Mes deux mains.",
+"Voilà. Si ça ne marche pas, tape dessus. Si ça marche, tape aussi.",
+"C'est ce qui tient la remise. Et mon pantalon.",
+"Bien dit. Dommage que je n'aie pas les pièces de rechange.",
+"Tu as déjà cassé un truc acheté chez moi ?",
+"Jamais !",
+"Un petit peu.",
+"Alors tu ne t'en es pas servi. Mes affaires grincent, mais elles servent.",
+"Pas grave. Un bon outil, ça se voit qu'il a travaillé."
+],
+[
+"Tu sais pourquoi j'ai cinq clés pour un cadenas ?",
+"Parce que tu en perds quatre.",
+"Parce qu'aucune ne l'ouvre.",
+"Parce que tu avais cinq cadenas.",
+"Trois, pour l'instant. Mais moi, je prévois.",
+"Gagné. Mais si tu le secoues, il s'ouvre tout seul.",
+"J'en avais. Et pour ceux-là, pas de clé."
+],
+[
+"Si je pouvais te construire une machine, elle ferait quoi ?",
+"Elle ramasserait les escargots.",
+"Elle porterait le seau.",
+"Elle ferait du café.",
+"Et toi, tu ferais quoi, alors ? Tu vois bien.",
+"Celle-là, je l'ai déjà faite. Ça s'appelle une charrette, et on y met cinq seaux.",
+"J'en ai une qui sait. Il a juste un petit goût d'escargot."
+]
+],
+"vegh": [
+[
+"Puis-je demander ce qu'on dit de moi au village ?",
+"Ils ont peur de toi.",
+"Ils t'aiment bien.",
+"Rien.",
+"Peur ? Je frappe pourtant à chaque porte. Deux fois.",
+"Je voudrais ça par écrit, en deux exemplaires.",
+"Alors je fais bien mon travail.",
+"Et toi ? Tu as peur de moi ?",
+"Un peu.",
+"Non.",
+"Voilà une réponse franche. Je t'offre la moitié de mon sandwich. À l'œuf.",
+"Intéressant. Je dois le consigner au procès-verbal."
+],
+[
+"À ton avis, le plus dur dans mon travail ?",
+"Les gens.",
+"Les papiers.",
+"Les autocollants.",
+"Non. C'est qu'on ne m'offre jamais de café.",
+"Le papier n'est pas dur. Il y en a beaucoup, c'est tout. Ce n'est pas pareil.",
+"Comment le sais-tu ? La colle me reste toujours sur les doigts."
+],
+[
+"J'ai une collection. Tu devines de quoi ?",
+"De timbres.",
+"De dettes.",
+"D'escargots ?",
+"Comment le sais-tu ? Les plus beaux, je les décolle des enveloppes à l'eau.",
+"Ça, c'est mon métier. Chez moi, je collectionne les timbres.",
+"Enfant. Il y en avait un, il avait même un nom. Je n'en dirai pas plus."
+]
+],
+"polgi": [
+[
+"Tu ferais quoi en premier, si tu étais maire ?",
+"Des réverbères.",
+"Un festival.",
+"Je partirais en congé.",
+"Les gens ont besoin de lumière ! Les escargots aussi. Le chevreuil, lui, ne la supporte pas.",
+"C'est mon grand rêve. Mais il faut d'abord une scène sur la place.",
+"Moi aussi. Ça fait douze ans que je me le demande, et je refuse toujours.",
+"Tu me remplacerais une journée ?",
+"Et comment !",
+"Non, merci.",
+"Je te le mets par écrit ! Tu commences à six heures, avec le courrier.",
+"Bien vu. C'est pour ça que je te fais confiance."
+],
+[
+"On est combien à vivre ici, à ton avis ?",
+"Cent.",
+"Quinze.",
+"Avec les escargots ?",
+"Au festival, on était mille. Maintenant, on est quinze, et vous.",
+"Exactement ! Et vous. Je vous ai comptés aussi, j'espère que ça ne vous ennuie pas.",
+"Alors on est la plus grande ville des environs."
+],
+[
+"Franchement : il est beau, ce village ?",
+"Magnifique.",
+"Il le sera encore plus.",
+"La nuit, on ne voit rien.",
+"On ne flatte pas la maire ! Bon, redis-le une fois.",
+"Bien dit ! Ce que vous remettez en état, ça se voit.",
+"Alors viens de jour ! Il paraît qu'il est là aussi."
+]
+],
+"dezso": [
+[
+"Alors, tu sais ce que je fais de tous ces escargots ?",
+"Tu les manges.",
+"Tu les vends.",
+"Tu bavardes avec eux.",
+"Moi ? Des escargots ? Je mange des sandwichs au fromage.",
+"Voilà. À Paris, on les mange au beurre, chez moi, on les paie en liquide.",
+"Seulement avec celui qui habite dans le bocal. Les autres n'ont pas le temps.",
+"Tu me dis où tu ramasses, d'habitude ?",
+"Dans le pré.",
+"C'est un secret.",
+"Bon coin. Quand la pluie s'installe, restes-y, c'est là qu'ils sortent vraiment.",
+"Bien. Moi non plus, je ne dis pas combien je les revends."
+],
+[
+"Tu crois que ma balance est honnête ?",
+"Bien sûr.",
+"J'en doute.",
+"Elle tire un peu à gauche.",
+"Ça, tu pourrais le dire aux autres aussi !",
+"Mais si. C'est juste que je suis un peu lourd quand je m'appuie dessus.",
+"Ce n'est pas la balance, c'est tout le camion. À cause de la route."
+],
+[
+"Tu achèteras quoi, quand les escargots t'auront rendu riche ?",
+"Un plus grand seau.",
+"Je remettrai le village en état.",
+"Ton camion.",
+"Voilà quelqu'un qui me plaît ! Plus grand seau, plus d'escargots.",
+"Ton grand-père disait ça aussi. Il avait exactement ce regard.",
+"Il n'est pas à vendre. Mon commerce est dedans, et mon lit aussi."
+]
+]
+}

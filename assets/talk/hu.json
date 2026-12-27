@@ -1,0 +1,580 @@
+{
+"nep1": [
+[
+"Tudod, mit csinálnak a méhek éjjel?",
+"Alszanak.",
+"Csigát szednek.",
+"Rólad panaszkodnak.",
+"Azt hiszi mindenki. Közben összebújnak, és egymást melegítik.",
+"Azt még nem láttam. De a mézem néha lassan folyik, szóval ki tudja.",
+"Te is hallottad? Akkor mégsem csak én képzelem.",
+"Kérsz egy kanál mézet az útra?",
+"Kérek szépen!",
+"Köszönöm, nem.",
+"Tessék. A kanalat visszakérem, csak ez az egy van.",
+"Jól van, marad a méheknek. Úgyis ők dolgoztak vele."
+],
+[
+"Esőben a méh otthon marad, a csiga meg elindul. Te melyik vagy?",
+"Csiga, egyértelmű.",
+"Méh. Utálom az esőt.",
+"Attól függ, ki fizet.",
+"Akkor neked való ez a völgy. Minél jobban esik, annál többen másznak elő.",
+"Akkor rossz szakmát választottál. Eső nélkül alig mozdul a fű.",
+"Így beszél egy igazi üzletember. A méheim is így gondolkodnak."
+],
+[
+"Csípett már meg méh?",
+"Egyszer. Nagyon fájt.",
+"Soha.",
+"Engem csak a kerítés ráz meg.",
+"Engem ezerszer. Egy idő után köszönésnek veszed.",
+"Akkor még nem voltál elég kedves hozzájuk. Vagy elég közel.",
+"A mocsárnál? Az a marháknak van. Meg a kíváncsiaknak."
+]
+],
+"nep5": [
+[
+"Milyen színű az éjszaka?",
+"Fekete.",
+"Kék.",
+"Fejlámpasárga.",
+"Elsőre mindenki ezt mondja. Nézd tovább, tele van zölddel.",
+"Na végre valaki, aki oda is néz!",
+"Ezt felírom. Ilyen tubust még nem láttam a boltban.",
+"Lefesthetlek a vödröddel?",
+"Persze, csak gyorsan!",
+"A vödröt igen, engem ne.",
+"Már kész is. Fejben. Holnap ráteszem a fület.",
+"Úgyis ő a szebb. Ne vedd magadra."
+],
+[
+"Mi a nehezebb: csigát festeni vagy csigát szedni?",
+"Szedni.",
+"Festeni.",
+"Nem rálépni.",
+"Nekem mindkettő egyformán csúszik.",
+"Pedig ő legalább nyugton ül. Majdnem egy percig.",
+"Azt a képet már láttam. Nem volt szép."
+],
+[
+"Voltál már kint viharban?",
+"Igen, gyönyörű volt!",
+"Félek a villámtól.",
+"Csak ha muszáj.",
+"Ugye? Olyankor világító csigák jönnek elő. Nem tudok betelni velük.",
+"Én is. De a világító csigák csak olyankor bújnak elő, hát kimegyek.",
+"Muszáj! A világító csigák csak olyankor jönnek elő."
+]
+],
+"lako3": [
+[
+"Szerinted bejut a csapatunk a döntőbe?",
+"Biztosan!",
+"Kizárt.",
+"Melyik csapat?",
+"Negyven éve ezt mondom én is. Egyszer csak igazunk lesz.",
+"Halkabban! Meghallják, és elkeserednek.",
+"Ez jó kérdés. Ők se mindig tudják.",
+"Maradsz a második félidőre?",
+"Inkább megyek a csigák után.",
+"Egy percre leülök.",
+"Igazad van. Azok legalább haladnak.",
+"Az jó. Ennyi idő alatt úgyis történik valami. Általában velünk."
+],
+[
+"Te mit nézel a tévében?",
+"Csak a meccset.",
+"Az időjárást.",
+"Nincs tévém.",
+"Rendes ember vagy. Gyere, amikor csak akarsz.",
+"Okos. Ha esőt mondanak, vidd a nagyobb vödröt.",
+"Nincs? És akkor kivel veszekszel esténként?"
+],
+[
+"Éjjel kint vagy, nappal alszol. Nem fordítva szokás?",
+"A csigáknak szólj.",
+"Nappal is dolgozom.",
+"Miért, hogy szokás?",
+"Szóltam nekik. Nem siették el a választ.",
+"Én is így kezdtem. Most mindkettőt átalszom.",
+"Hát nem tudom. Tévézni, azt hiszem."
+]
+],
+"boltos": [
+[
+"Van neked rendes uzsonnád éjszakára?",
+"Van, szendvics.",
+"Majd eszem gombát.",
+"Nincs időm enni.",
+"Helyes. A szarvas elől jól dugd el. Elviszi az a vödröt is.",
+"Azt csak óvatosan! Az egyiktől a csigák úgy jönnek utánad, mint a kiskacsák.",
+"Arra mindig van idő. Éhesen az ember a saját lábára is rálép.",
+"Szerinted mit áruljak még?",
+"Esőt, üvegben.",
+"Csigacsemegét.",
+"Azt a hordóból ingyen is meríthetsz.",
+"A csigának, vagy a csigából? Mindegy, mindkettőt felírom."
+],
+[
+"Cukor vagy só?",
+"Cukor.",
+"Só.",
+"Ez találós kérdés?",
+"Tudtam. Az édesszájúak mindig rögtön rávágják.",
+"Csak a csigák előtt ki ne mondd ezt a szót!",
+"Nem, csak összekeveredett a két zsák. De azért köszönöm."
+],
+[
+"Miért szeded te a csigát? A pénzért?",
+"Igen.",
+"A faluért.",
+"A csendért.",
+"Őszinte beszéd. A boltban én is ezt mondom, csak szebben.",
+"Ejnye, most meghatottál. Hagyma, biztos a hagyma.",
+"Csend? A süni úgy szuszog, hogy idáig hallom."
+]
+],
+"nep3": [
+[
+"Kérdezhetek valamit? Hány foga van egy csigának?",
+"Egy sincs.",
+"Több ezer.",
+"Nem mertem megnézni.",
+"Dehogynem! Több ezer, csak olyan aprók, hogy nem látni.",
+"Ötös! Több ezer apró fog, akár egy reszelő.",
+"Pedig nem harap. Több ezer foga van, és mind salátára vár.",
+"És azt tudod, hol van a szeme?",
+"A csápja végén.",
+"A háza tetején.",
+"Látszik, hogy terepen tanulsz. És be is tudja húzni, ha megijed.",
+"Az a kilátó. A csiga a csápja végéről néz, és nem kér érte belépőt."
+],
+[
+"Szerinted mire jó a csigaház?",
+"Abban lakik.",
+"Hogy ki ne száradjon.",
+"Dísznek.",
+"Igen, és egész életében nem fizet érte lakbért.",
+"Pontosan! Szárazban bezárkózik, esőben előjön. Ezért jó nektek az eső.",
+"A balra csavarodó háza tényleg dísz. Abból több ezer között akad egy. Az erdőben keresd!"
+],
+[
+"Az iskolában megkérdezték, gyors-e a csiga. Mit mondjak nekik?",
+"Egy óra alatt ötven métert megy.",
+"Gyorsabb, mint én hétfőn.",
+"Attól függ, hová siet.",
+"Ezt felírom a táblára. Ötven méter, de csak ha nagyon siet.",
+"Ezt inkább nem írom fel a táblára.",
+"Salátához igen. Tegyél le eléjük egy fejet, és meglátod."
+]
+],
+"nep7": [
+[
+"Mit gondolsz, mi a legnehezebb a harangozásban?",
+"Maga a harang.",
+"A korán kelés.",
+"Abbahagyni.",
+"Háromszáz kiló. De ő legalább nem panaszkodik.",
+"Az. Én ébresztem az egész falut, de engem ki ébreszt?",
+"Te ezt már kipróbáltad! Egyszer belejöttem, és negyvenet ütött.",
+"Mit szólnál, ha éjfélkor tizenhármat ütnék?",
+"Csináld!",
+"Inkább ne.",
+"Egyszer megteszem. Na, akkor aztán mindenki el lesz késve.",
+"Jó, jó. De azért jó volt elképzelni."
+],
+[
+"Szerinted hallják a csigák a harangot?",
+"Nincs is fülük.",
+"Persze.",
+"Csak vasárnap.",
+"Nincs? Akkor ezért nem érnek ide soha időben.",
+"Akkor nekik is húzom. Halkabban, nehogy behúzódjanak.",
+"Vasárnap tényleg lassabbak. Ez mindent megmagyaráz."
+],
+[
+"Félsz a magasban?",
+"Egy kicsit.",
+"Nem.",
+"Csak lefelé.",
+"Én is. Harmincnégy lépcső. Csukott szemmel számoltam meg.",
+"Akkor nézz fel a magas falakra! Ritka csigák ülnek odafent, csak valaki tartson bakot.",
+"Lefelé a gyorsabb. Kérdezd meg a térdemet."
+]
+],
+"nep4": [
+[
+"Na, szerinted traktorral gyorsabb lenne a csigaszedés?",
+"Biztosan.",
+"A csigáknak nem tetszene.",
+"És én hová ülnék?",
+"Egyszer kipróbáltam. Gyorsabb volt. Csak utána nem volt mit szedni.",
+"Igaz. Ők a gyalogosokat szeretik. A halkakat.",
+"Na látod, ez a baj vele. Egy ülés van rajta, és az az enyém.",
+"Hogy bírod te ezt egész éjjel?",
+"Teával.",
+"Sehogy.",
+"Jó üzemanyag. Nekem is az van a termoszban, csak nálam olaj úszik a tetején.",
+"Akkor már ketten vagyunk. A traktorral együtt hárman."
+],
+[
+"Mit csinálsz, ha megfog a sár?",
+"Kivárom.",
+"Futok rajta.",
+"Kiabálok.",
+"Jó módszer. Én egyszer tavaszig vártam.",
+"Na, abból lesz a hasra esés! Sárban lassan kell, vagy jó csizmában.",
+"Én is. Nem segít, de megnyugtat."
+],
+[
+"Miért húzzák a kiskocsit, és miért nem tolják, mit gondolsz?",
+"Hogy lásd, hová lépsz.",
+"Mert így szokás.",
+"Én tolnám.",
+"Ez az! És öt vödör is elfér rajta. Öt!",
+"Nálunk minden így szokás. Az is, aminek nincs értelme.",
+"Nappal remek ötlet. Éjjel a tóban kötsz ki vele."
+]
+],
+"lako8": [
+[
+"Mutasd a könyöködet! Megint kilyukadt?",
+"Az csak sár.",
+"Egy kicsit.",
+"Ez a divat.",
+"Akkor mosd ki, mielőtt kinő belőle valami.",
+"Egy kicsit? Egy sün is kiférne rajta.",
+"A divat nálam kezdődik, két egyforma ujjal.",
+"Tegyek rá egy szép foltot?",
+"Csiga alakút!",
+"Maradjon így.",
+"Olyat már varrtam. Kettőt. Az egyik azóta elmászott.",
+"Jó. De ha leesik az ujja, hozd el azt is."
+],
+[
+"Melyik látszik jobban éjjel: a fehér vagy a sárga?",
+"A fehér.",
+"A sárga.",
+"A szarvasnak mindegy.",
+"Az biztos. Csak nálad öt percig marad fehér.",
+"Akkor sárgát varrok neked. Hogy reggel megtaláljanak.",
+"Igaz, az csak a vödröt nézi. De a lámpádat nem állja."
+],
+[
+"Tudod, hány öltés van egy esőkabátban?",
+"Ezer.",
+"Kétezer.",
+"Eggyel kevesebb, mint kellene.",
+"Kétezer-háromszáz. De szép, hogy próbálkozol.",
+"Majdnem! Kétezer-háromszáz. Az a háromszáz a zseb.",
+"Akkor folyik be a nyakadba az eső! Hozd ide, varrok még egyet."
+]
+],
+"lako9": [
+[
+"Ettél te ma rendesen?",
+"Igen.",
+"Nem.",
+"Egy gombát.",
+"Látom rajtad, hogy füllentesz. De szépen füllentesz.",
+"Tudtam! Innen hallom, ahogy korog.",
+"Egy gomba az nem vacsora. Az előétel.",
+"Csomagoljak neked rétest?",
+"Almásat!",
+"Nem fér a vödörbe.",
+"Volt még egy szelet. Volt. Na jó, holnap sütök.",
+"A rétesnek mindig van hely. Legfeljebb kiveszel egy csigát."
+],
+[
+"Tudod, mi a jó pörkölt titka?",
+"A hagyma.",
+"A paprika.",
+"A türelem.",
+"Lassan pirítva. Látom, téged jól neveltek.",
+"Az üvegházban szépen megterem. Tele hassal meg a vödör is könnyebb.",
+"Úgy van. Türelemben a csigák a legjobbak."
+],
+[
+"Van valakid, aki hazavár?",
+"A csapatom.",
+"A csigáim.",
+"Ez magánügy.",
+"Az többet ér minden pénznél. Vigyázzatok egymásra.",
+"Azok nem várnak. Azok csak lassan mennek el.",
+"Értem én. Akkor kettőnek csomagolok."
+]
+],
+"lako10": [
+[
+"Hallottál ma éjjel reccsenést magad mögött?",
+"Igen!",
+"Nem.",
+"Az én voltam.",
+"Az a szarvas. Fordulj meg, és világíts rá, attól elszalad.",
+"Akkor még nem volt elég csiga a vödrödben. A teltebb vödörre jön.",
+"Akkor lépj halkabban. A csigák is megköszönik.",
+"Haragszol arra a szarvasra?",
+"Nagyon.",
+"Nem, jópofa.",
+"Ne tedd. Tegyél le neki egy fej salátát, és békén hagyja a vödrödet.",
+"Én is azt mondom. Három vödröm van nála, és még mindig köszönök neki."
+],
+[
+"Merre van észak?",
+"Arra, amerre a moha nő.",
+"Megnézem a térképen.",
+"Nem tudom.",
+"Szép gondolat. Ebben az erdőben minden oldalon moha nő.",
+"Okos. A térkép nem téved el. Legfeljebb te.",
+"Akkor keresd a templomtornyot. Az még sosem mozdult el."
+],
+[
+"Láttál már fehér csigát az erdőben?",
+"Láttam.",
+"Olyan nincs is.",
+"Átlátszót láttam.",
+"Szerencsés vagy. Az albínó nagyon ritka, vigyázz rá.",
+"De van. Albínónak hívják, és nagyon ritka. Nézz szét a rönkök mellett.",
+"Akkor köd volt. A szellemcsiga csak ködben jár."
+]
+],
+"bakter": [
+[
+"Mit gondolsz, mikor járt erre utoljára vonat?",
+"Tegnap.",
+"Harminc éve.",
+"Csak késik.",
+"Hallom, te is szoktál vele álmodni.",
+"Harminckettő. De a váltót minden reggel megolajozom.",
+"Így van! Nem megszűnt, csak késik. Végre valaki érti.",
+"Te hová utaznál, ha befutna?",
+"A tengerhez.",
+"Sehová, itt jó.",
+"Menettérti jegyet vegyél. A csigák már megszoktak.",
+"Akkor majd te integetsz a peronon. Az is fontos munka."
+],
+[
+"Hajtottad már a hajtányt?",
+"Igen, remek volt!",
+"Egyedül nem megy.",
+"Mi az a hajtány?",
+"Ugye? A fékkel óvatosan. A sín végén már csak a csalán fékez.",
+"Nem is. Ketten kellenek hozzá, felváltva nyomjátok a kart.",
+"Kis kocsi a síneken, karral hajtod. Ott áll az állomásnál, de barátot is hozz hozzá."
+],
+[
+"Megmondanád, mennyi az idő?",
+"Este van.",
+"Mindjárt egy.",
+"Nincs órám.",
+"Ez egy állomásfőnöknek nem válasz. De elfogadom.",
+"Akkor siess a csigákkal! A felvásárló egykor indul, és ő pontos.",
+"Nekem hét van, és mind mást mutat. Átlagolni szoktam."
+]
+],
+"halasz": [
+[
+"Mit gondolsz, harapnak ma a halak?",
+"Biztosan.",
+"Esőben jobban.",
+"Melyik tóban?",
+"Negyven éve ezt mondom minden este. Néha igaz is.",
+"Te értesz hozzá. A hal is úgy szereti az esőt, mint a csiga.",
+"Ebben az egyben. A másikról nem beszélünk.",
+"Elviszed a csónakomat egy körre?",
+"Persze!",
+"Nem tudok úszni.",
+"Ott áll a mólónál. Evezz át a szigetre, szép onnan a völgy.",
+"Én sem. Ezért maradok mindig a csónakban."
+],
+[
+"Elmondjam, mekkora halat fogtam a múltkor?",
+"Akkorát, mint a csónak?",
+"Mondd!",
+"Inkább ne.",
+"Nagyobbat! A csónakot is ő húzta haza.",
+"Ekkora volt. Nem, inkább ekkora. Minden évben nő egy kicsit.",
+"Akkor csak annyit mondok: nagyot."
+],
+[
+"Szerinted a vízi csigák tudnak úszni?",
+"Igen.",
+"Csak mászni.",
+"Kérdezd meg őket.",
+"Dehogy. Fejjel lefelé másznak a víz színe alatt. A saját szememmel láttam.",
+"Így van. A mocsárban, a tocsogók szélén találod őket.",
+"Kérdeztem. Buborékkal feleltek."
+]
+],
+"nep6": [
+[
+"Tudnál aludni egy zúgó malomban?",
+"Igen.",
+"Nem hiszem.",
+"Én bárhol.",
+"Én csak abban tudok. Ha megáll a kerék, rögtön felébredek.",
+"Pedig egy hét, és megszokod. Utána a csend a hangos.",
+"Látom. Az előbb is elbóbiskoltál, míg beszéltem.",
+"Elárulod, miért szeretik a csigák a korpát?",
+"Mert finom?",
+"Mert ingyen van?",
+"Finom bizony. Ha jól megy a malom, egyhatoddal nehezebbre híznak rajta.",
+"Ez a beszéd! Így gondolkodik egy igazi csiga."
+],
+[
+"Fehér liszt vagy barna liszt?",
+"Fehér.",
+"Barna.",
+"Amelyik nincs a bajuszodon.",
+"Ünnepnapra jó. Hétköznap a barna tart ki.",
+"Abból lesz az igazi kenyér. Meg az igazi erő.",
+"Akkor egyik sem. Harminc éve nem láttam a bajuszom színét."
+],
+[
+"Mi az: egész nap körbe jár, és sehová se ér?",
+"A malomkerék.",
+"A csigaház.",
+"Én, a vödrömmel.",
+"Ezt gyorsan kitaláltad. Pedig egész évben csak ez az egy találós kérdésem van.",
+"Az is. A végén ráadásul mindig ott van valaki.",
+"Te legalább a végén kapsz érte pénzt."
+]
+],
+"mester": [
+[
+"Na, szerinted melyik a világ legjobb szerszáma?",
+"A kalapács.",
+"A ragasztószalag.",
+"A két kezem.",
+"Az. Ha nem megy valami, üsd meg. Ha megy, akkor is.",
+"Azzal tartom össze a fészert. Meg a nadrágomat.",
+"Jól beszélsz. Kár, hogy ahhoz nem árulok alkatrészt.",
+"Tört már el valamid, amit nálam vettél?",
+"Soha!",
+"Egy kicsit.",
+"Akkor nem is használtad. Az én holmim recseg, de szolgál.",
+"Nem baj. Az a jó szerszám, amelyiken látszik, hogy dolgozott."
+],
+[
+"Tudod, miért van öt kulcsom egy lakathoz?",
+"Mert négyet elhagysz.",
+"Mert egyik se nyitja.",
+"Mert öt lakatod is volt.",
+"Eddig hármat. De én előre gondolkodom.",
+"Eltaláltad. De ha megrázod, magától kinyílik.",
+"Volt. Azokhoz meg nem volt kulcs."
+],
+[
+"Ha építhetnék neked egy gépet, mit tudjon?",
+"Szedje a csigát.",
+"Cipelje a vödröt.",
+"Főzzön kávét.",
+"És te akkor mit csinálsz? Na látod.",
+"Olyat már csináltam. Kiskocsinak hívják, és öt vödör fér rá.",
+"Az egyik már tud. Csak kicsit csigaízű."
+]
+],
+"vegh": [
+[
+"Megkérdezhetem, mit beszélnek rólam a faluban?",
+"Félnek tőled.",
+"Kedvelnek.",
+"Semmit.",
+"Félnek? Pedig minden ajtón kopogok. Kétszer.",
+"Ezt kérném írásban is, két példányban.",
+"Akkor jól végzem a munkámat.",
+"És te? Félsz tőlem?",
+"Egy kicsit.",
+"Nem.",
+"Ez őszinte válasz. Felajánlom a szendvicsem felét. Tojásos.",
+"Érdekes. Ezt fel kell vennem a jegyzőkönyvbe."
+],
+[
+"Mit gondolsz, mi a legnehezebb az én munkámban?",
+"Az emberek.",
+"A papírok.",
+"A matricák.",
+"Nem. Az, hogy sosem kínálnak meg kávéval.",
+"A papír nem nehéz. Csak sok. Ez nem ugyanaz.",
+"Honnan tudod? A ragasztójuk mindig a kezemen marad."
+],
+[
+"Van egy gyűjteményem. Kitalálod, miből?",
+"Bélyegekből.",
+"Adósságokból.",
+"Csigákból?",
+"Honnan tudod? A szépeket leáztatom a borítékokról.",
+"Az a munkám. Otthon bélyegeket gyűjtök.",
+"Gyerekkoromban. Volt egy, neve is volt. Erről többet nem mondok."
+]
+],
+"polgi": [
+[
+"Te mit csinálnál először, ha te lennél a polgármester?",
+"Utcai lámpákat.",
+"Fesztivált.",
+"Szabadságra mennék.",
+"Fény kell az embereknek! Meg a csigáknak is. A szarvas viszont nem bírja.",
+"Az a nagy álmom. De ahhoz előbb színpad kell a térre.",
+"Én is. Tizenkét éve kérem magamtól, és sosem engedélyezem.",
+"Elvállalnád helyettem egy napra?",
+"El én!",
+"Köszönöm, nem.",
+"Írásba adom! Reggel hatkor kezdesz, a postával.",
+"Okos vagy. Ezért bízom benned."
+],
+[
+"Mit gondolsz, hányan lakunk itt?",
+"Százan.",
+"Tizenöten.",
+"A csigákkal együtt?",
+"Fesztiválkor voltunk ezren is. Most tizenöten vagyunk, meg ti.",
+"Pontosan! Meg ti. Titeket is beszámoltalak, remélem, nem baj.",
+"Akkor mi vagyunk a legnagyobb város a környéken."
+],
+[
+"Őszintén: szép ez a falu?",
+"Gyönyörű.",
+"Lesz még szebb is.",
+"Éjjel nem látszik.",
+"Ne hízelegj a polgármesternek! Na jó, mondd még egyszer.",
+"Ez a beszéd! Amit ti rendbe hoztok, az meg is látszik.",
+"Akkor gyere nappal is! Azt mondják, olyankor is van."
+]
+],
+"dezso": [
+[
+"Na, tudod te, mit csinálok ezzel a rengeteg csigával?",
+"Megeszed.",
+"Eladod.",
+"Beszélgetsz velük.",
+"Én? Csigát? Én sajtos szendvicset eszem.",
+"Úgy van. Párizsban vajjal eszik, nálam készpénzzel fizetik.",
+"Csak azzal, amelyik a befőttesüvegben lakik. A többi nem ér rá.",
+"Elárulod, hol szoktál szedni?",
+"A mezőn.",
+"Az titok.",
+"Jó hely. Ha rákezd az eső, ott maradj, akkor másznak elő igazán.",
+"Helyes. Én se mondom el, mennyiért adom tovább."
+],
+[
+"Szerinted becsületes a mérlegem?",
+"Persze.",
+"Nem hinném.",
+"Kicsit balra húz.",
+"Na, ezt elmondhatnád a többieknek is!",
+"Pedig az. Csak én vagyok egy kicsit nehéz, amikor rátámaszkodom.",
+"Nem az húz, hanem az egész kocsi. Az út miatt."
+],
+[
+"Mit veszel, ha meggazdagszol a csigákon?",
+"Nagyobb vödröt.",
+"Rendbe hozom a falut.",
+"A kocsidat.",
+"Ez az, az én emberem! Nagyobb vödör, több csiga.",
+"A nagyapád is ezt mondta. Ő is pont így nézett közben.",
+"Ez nem eladó. Ebben van az üzletem, és ebben alszom."
+]
+]
+}

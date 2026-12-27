@@ -119,6 +119,11 @@ func set_thing_mark(at: Vector3, what: String, me: Vector3) -> void:
 	if _thing.put(get_viewport().get_camera_3d() if visible else null, at, "%s  %d m" % [what, int(me.distance_to(at)) if at != Vector3.INF else 0], size):
 		_thing.position = _thing.spot.clamp(Vector2(24, 60), size - _thing.size - Vector2(24, 90))
 
+## While we talk with somebody the middle and the bottom are for that (talk_box.gd).
+func hush(on: bool) -> void:
+	_aim.visible = not on
+	_keys.visible = not on
+
 func set_prompt(text: String) -> void:
 	_prompt.put(text)
 	_aim.hot = text != "" or not _card_want.is_empty()

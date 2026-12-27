@@ -1,0 +1,580 @@
+{
+"nep1": [
+[
+"Weißt du, was Bienen nachts machen?",
+"Sie schlafen.",
+"Sie sammeln Schnecken.",
+"Sie beschweren sich über dich.",
+"Das denken alle. Dabei kuscheln sie sich zusammen und wärmen sich gegenseitig.",
+"Das habe ich noch nie gesehen. Aber mein Honig läuft manchmal langsam, wer weiß.",
+"Du hast es auch gehört? Dann bilde ich es mir doch nicht ein.",
+"Magst du einen Löffel Honig für unterwegs?",
+"Ja, bitte!",
+"Nein, danke.",
+"Hier. Den Löffel will ich zurück, ich habe nur den einen.",
+"Gut, dann behalten ihn die Bienen. Die haben ja auch gearbeitet."
+],
+[
+"Bei Regen bleibt die Biene daheim, und die Schnecke zieht los. Was bist du?",
+"Schnecke, ganz klar.",
+"Biene. Ich hasse Regen.",
+"Kommt drauf an, wer zahlt.",
+"Dann ist dieses Tal genau richtig für dich. Je mehr es regnet, desto mehr kriechen hervor.",
+"Dann hast du den falschen Beruf. Ohne Regen rührt sich im Gras kaum was.",
+"So redet, wer was vom Handel versteht. Meine Bienen denken auch so."
+],
+[
+"Hat dich schon mal eine Biene gestochen?",
+"Einmal. Das tat richtig weh.",
+"Nie.",
+"Mich erwischt nur der Zaun.",
+"Mich tausendmal. Irgendwann nimmst du es als Gruß.",
+"Dann warst du noch nicht nett genug zu ihnen. Oder nah genug.",
+"Der am Sumpf? Der ist für die Rinder. Und für die Neugierigen."
+]
+],
+"nep5": [
+[
+"Welche Farbe hat die Nacht?",
+"Schwarz.",
+"Blau.",
+"Stirnlampengelb.",
+"Das sagen erst mal alle. Schau länger hin, sie ist voller Grün.",
+"Endlich jemand, der auch hinschaut!",
+"Das schreibe ich mir auf. So eine Tube gab es im Laden noch nie.",
+"Darf ich dich mit deinem Eimer malen?",
+"Klar, aber schnell!",
+"Den Eimer ja, mich nicht.",
+"Schon fertig. Im Kopf. Die Ohren kommen morgen dran.",
+"Der ist sowieso schöner. Nimm's nicht persönlich."
+],
+[
+"Was ist schwerer: Schnecken malen oder Schnecken sammeln?",
+"Sammeln.",
+"Malen.",
+"Nicht draufzutreten.",
+"Mir rutscht beides gleich weg.",
+"Dabei sitzt sie wenigstens still. Fast eine Minute lang.",
+"Das Bild kenne ich. Es war nicht schön."
+],
+[
+"Warst du schon mal bei Gewitter draußen?",
+"Ja, es war wunderschön!",
+"Ich habe Angst vor Blitzen.",
+"Nur wenn's sein muss.",
+"Nicht wahr? Dann kommen die leuchtenden Schnecken heraus. Ich kann mich nicht sattsehen.",
+"Ich auch. Aber die leuchtenden Schnecken kommen nur dann, also gehe ich raus.",
+"Es muss! Nur dann kommen die leuchtenden Schnecken heraus."
+]
+],
+"lako3": [
+[
+"Glaubst du, unsere Mannschaft kommt ins Finale?",
+"Ganz sicher!",
+"Niemals.",
+"Welche Mannschaft?",
+"Das sage ich seit vierzig Jahren. Irgendwann haben wir recht.",
+"Leiser! Sonst hören sie dich und verlieren den Mut.",
+"Gute Frage. Sie wissen es selbst nicht immer.",
+"Bleibst du zur zweiten Halbzeit?",
+"Ich gehe lieber den Schnecken nach.",
+"Ich setze mich eine Minute.",
+"Hast recht. Die kommen wenigstens voran.",
+"Gut. In einer Minute passiert immer etwas. Meistens uns."
+],
+[
+"Was schaust du im Fernsehen?",
+"Nur das Spiel.",
+"Das Wetter.",
+"Ich habe keinen Fernseher.",
+"Du bist in Ordnung. Komm vorbei, wann du willst.",
+"Schlau. Wenn sie Regen ansagen, nimm den größeren Eimer.",
+"Keinen? Mit wem streitest du dann abends?"
+],
+[
+"Nachts bist du draußen, tags schläfst du. Macht man das nicht andersrum?",
+"Sag das den Schnecken.",
+"Ich arbeite auch am Tag.",
+"Wieso, wie macht man's denn?",
+"Hab ich. Mit der Antwort haben sie sich Zeit gelassen.",
+"So habe ich auch angefangen. Jetzt verschlafe ich beides.",
+"Tja, keine Ahnung. Fernsehen, glaube ich."
+]
+],
+"boltos": [
+[
+"Hast du ein ordentliches Pausenbrot für die Nacht?",
+"Ja, ein Sandwich.",
+"Ich esse dann Pilze.",
+"Zum Essen fehlt mir die Zeit.",
+"Gut so. Versteck es vor dem Reh. Das nimmt sogar Eimer mit.",
+"Vorsicht damit! Bei der einen Sorte laufen dir die Schnecken nach wie Entenküken.",
+"Dafür ist immer Zeit. Hungrig tritt man sich auf die eigenen Füße.",
+"Was soll ich deiner Meinung nach noch verkaufen?",
+"Regen in Flaschen.",
+"Schneckenleckerli.",
+"Den kannst du umsonst aus der Tonne schöpfen.",
+"Für Schnecken oder aus Schnecken? Egal, ich schreibe beides auf."
+],
+[
+"Zucker oder Salz?",
+"Zucker.",
+"Salz.",
+"Ist das ein Rätsel?",
+"Wusste ich's doch. Naschkatzen antworten immer sofort.",
+"Sag dieses Wort bloß nicht vor den Schnecken!",
+"Nein, ich habe nur die zwei Säcke verwechselt. Aber danke."
+],
+[
+"Warum sammelst du Schnecken? Wegen des Geldes?",
+"Ja.",
+"Für das Dorf.",
+"Wegen der Ruhe.",
+"Ehrliche Worte. Im Laden sage ich das auch, nur schöner.",
+"Ach je, jetzt bin ich gerührt. Zwiebeln, das sind bestimmt die Zwiebeln.",
+"Ruhe? Der Igel schnauft so laut, dass ich ihn bis hierher höre."
+]
+],
+"nep3": [
+[
+"Darf ich dich was fragen? Wie viele Zähne hat eine Schnecke?",
+"Keinen.",
+"Tausende.",
+"Ich habe mich nicht getraut nachzusehen.",
+"Aber doch! Tausende, nur so klein, dass man sie nicht sieht.",
+"Eins mit Sternchen! Tausende winzige Zähne, wie eine Feile.",
+"Dabei beißt sie nicht. Sie hat Tausende, und alle warten auf Salat.",
+"Und weißt du, wo ihre Augen sind?",
+"An den Spitzen der Fühler.",
+"Oben auf dem Haus.",
+"Man merkt, dass du im Gelände lernst. Sie kann sie sogar einziehen, wenn sie erschrickt.",
+"Das ist der Aussichtsturm. Die Schnecke schaut von den Fühlerspitzen, ganz ohne Eintritt."
+],
+[
+"Wozu ist ein Schneckenhaus gut, was meinst du?",
+"Sie wohnt darin.",
+"Damit sie nicht austrocknet.",
+"Zur Zierde.",
+"Ja, und ihr Leben lang zahlt sie keine Miete.",
+"Genau! Bei Trockenheit schließt sie sich ein, bei Regen kommt sie heraus. Darum ist Regen gut für euch.",
+"Ein linksgewundenes ist wirklich eine Zierde. Das hat eine unter Tausenden. Such im Wald danach!"
+],
+[
+"In der Schule haben sie gefragt, ob Schnecken schnell sind. Was soll ich sagen?",
+"Fünfzig Meter in der Stunde.",
+"Schneller als ich am Montag.",
+"Kommt drauf an, wohin sie eilt.",
+"Das schreibe ich an die Tafel. Fünfzig Meter, aber nur, wenn sie es sehr eilig hat.",
+"Das schreibe ich lieber nicht an die Tafel.",
+"Zum Salat schon. Leg ihnen einen Kopf hin, dann siehst du's."
+]
+],
+"nep7": [
+[
+"Was ist wohl das Schwerste am Glockenläuten?",
+"Die Glocke selbst.",
+"Das frühe Aufstehen.",
+"Aufzuhören.",
+"Dreihundert Kilo. Aber sie beschwert sich wenigstens nicht.",
+"Genau. Ich wecke das ganze Dorf, aber wer weckt mich?",
+"Du hast es schon probiert! Einmal kam ich in Schwung, da schlug es vierzig.",
+"Was, wenn ich um Mitternacht dreizehn schlage?",
+"Mach's!",
+"Lieber nicht.",
+"Eines Tages tu ich's. Und dann sind alle zu spät dran.",
+"Schon gut. Aber die Vorstellung war schön."
+],
+[
+"Glaubst du, die Schnecken hören die Glocke?",
+"Die haben gar keine Ohren.",
+"Natürlich.",
+"Nur sonntags.",
+"Nicht? Dann kommen sie deshalb nie pünktlich.",
+"Dann läute ich auch für sie. Leiser, damit sie die Fühler nicht einziehen.",
+"Sonntags sind sie wirklich langsamer. Das erklärt alles."
+],
+[
+"Hast du Höhenangst?",
+"Ein bisschen.",
+"Nein.",
+"Nur abwärts.",
+"Ich auch. Vierunddreißig Stufen. Ich habe sie mit geschlossenen Augen gezählt.",
+"Dann schau mal auf die hohen Mauern! Da oben sitzen seltene Schnecken, es muss dir nur jemand eine Räuberleiter machen.",
+"Abwärts geht's schneller. Frag mein Knie."
+]
+],
+"nep4": [
+[
+"Na, ginge das Schneckensammeln mit dem Traktor schneller?",
+"Bestimmt.",
+"Den Schnecken würde es nicht gefallen.",
+"Und wo sitze ich?",
+"Ich hab's mal probiert. Es war schneller. Nur gab's danach nichts mehr zu sammeln.",
+"Stimmt. Die mögen Leute zu Fuß. Die leisen.",
+"Siehst du, das ist das Problem. Er hat einen Sitz, und das ist meiner.",
+"Wie hältst du das die ganze Nacht durch?",
+"Mit Tee.",
+"Gar nicht.",
+"Guter Kraftstoff. Hab ich auch in der Kanne, nur schwimmt bei mir Öl obendrauf.",
+"Dann sind wir schon zu zweit. Mit dem Traktor zu dritt."
+],
+[
+"Was machst du, wenn dich der Schlamm festhält?",
+"Abwarten.",
+"Durchrennen.",
+"Schreien.",
+"Gute Methode. Ich habe einmal bis zum Frühling gewartet.",
+"So landet man auf dem Bauch! Im Schlamm langsam, oder in guten Stiefeln.",
+"Ich auch. Hilft nicht, aber es beruhigt."
+],
+[
+"Warum zieht man einen Handwagen und schiebt ihn nicht, was meinst du?",
+"Damit man sieht, wohin man tritt.",
+"Weil man das so macht.",
+"Ich würde ihn schieben.",
+"Genau! Und fünf Eimer passen drauf. Fünf!",
+"Bei uns macht man alles so. Auch das, was keinen Sinn hat.",
+"Tagsüber eine tolle Idee. Nachts landest du damit im See."
+]
+],
+"lako8": [
+[
+"Zeig mal deinen Ellbogen! Schon wieder ein Loch?",
+"Das ist nur Schlamm.",
+"Ein kleines.",
+"Das ist Mode.",
+"Dann wasch es, bevor etwas daraus wächst.",
+"Ein kleines? Da passt ein Igel durch.",
+"Die Mode fängt bei mir an, und zwar mit zwei gleichen Ärmeln.",
+"Soll ich einen schönen Flicken draufsetzen?",
+"Einen Schneckenflicken!",
+"Lass es so.",
+"Solche habe ich schon genäht. Zwei. Einer ist inzwischen weggekrochen.",
+"Gut. Aber wenn der Ärmel abfällt, bring ihn mit."
+],
+[
+"Was sieht man nachts besser: Weiß oder Gelb?",
+"Weiß.",
+"Gelb.",
+"Dem Reh ist das egal.",
+"Stimmt. Nur bleibt es bei dir keine fünf Minuten weiß.",
+"Dann nähe ich dir was Gelbes. Damit man dich morgens findet.",
+"Stimmt, es schaut nur auf den Eimer. Aber deine Lampe hält es nicht aus."
+],
+[
+"Weißt du, wie viele Stiche in einer Regenjacke stecken?",
+"Tausend.",
+"Zweitausend.",
+"Einer zu wenig.",
+"Zweitausenddreihundert. Aber schön, dass du's versuchst.",
+"Fast! Zweitausenddreihundert. Die dreihundert sind die Tasche.",
+"Darum läuft dir der Regen in den Nacken! Bring sie her, ich nähe noch einen."
+]
+],
+"lako9": [
+[
+"Hast du heute ordentlich gegessen?",
+"Ja.",
+"Nein.",
+"Einen Pilz.",
+"Ich sehe dir an, dass du flunkerst. Aber du flunkerst schön.",
+"Wusste ich's! Ich höre es bis hierher knurren.",
+"Ein Pilz ist kein Abendessen. Das ist die Vorspeise.",
+"Soll ich dir Strudel einpacken?",
+"Mit Apfel!",
+"Passt nicht in den Eimer.",
+"Ein Stück war noch da. War. Na gut, morgen backe ich.",
+"Für Strudel ist immer Platz. Nimm notfalls eine Schnecke raus."
+],
+[
+"Kennst du das Geheimnis eines guten Gulaschs?",
+"Die Zwiebeln.",
+"Der Paprika.",
+"Geduld.",
+"Langsam angebraten. Dich hat man gut erzogen.",
+"Der wächst schön im Gewächshaus. Und mit vollem Bauch ist auch der Eimer leichter.",
+"So ist es. Und keiner hat mehr Geduld als eine Schnecke."
+],
+[
+"Wartet zu Hause jemand auf dich?",
+"Mein Team.",
+"Meine Schnecken.",
+"Das ist privat.",
+"Das ist mehr wert als alles Geld. Passt aufeinander auf.",
+"Die warten nicht. Die gehen nur langsam weg.",
+"Verstehe schon. Dann packe ich für zwei ein."
+]
+],
+"lako10": [
+[
+"Hast du heute Nacht ein Knacken hinter dir gehört?",
+"Ja!",
+"Nein.",
+"Das war ich selbst.",
+"Das ist das Reh. Dreh dich um und leuchte es an, dann läuft es davon.",
+"Dann waren noch nicht genug Schnecken im Eimer. Es kommt zu den volleren.",
+"Dann tritt leiser auf. Die Schnecken danken es dir auch.",
+"Bist du böse auf das Reh?",
+"Sehr.",
+"Nein, es ist drollig.",
+"Sei's nicht. Leg ihm einen Kopf Salat hin, dann lässt es deinen Eimer in Ruhe.",
+"Das sage ich auch. Es hat drei Eimer von mir, und ich grüße es immer noch."
+],
+[
+"Wo ist Norden?",
+"Wo das Moos wächst.",
+"Ich schaue auf die Karte.",
+"Weiß ich nicht.",
+"Schöner Gedanke. In diesem Wald wächst Moos auf allen Seiten.",
+"Klug. Die Karte verläuft sich nie. Höchstens du.",
+"Dann such den Kirchturm. Der hat sich noch nie bewegt."
+],
+[
+"Hast du im Wald schon mal eine weiße Schnecke gesehen?",
+"Hab ich.",
+"So was gibt's nicht.",
+"Eine durchsichtige.",
+"Glück gehabt. Der Albino ist sehr selten, pass gut auf ihn auf.",
+"Doch. Albino heißt er und ist sehr selten. Schau mal neben den Baumstämmen.",
+"Dann war Nebel. Die Geisterschnecke geht nur im Nebel um."
+]
+],
+"bakter": [
+[
+"Was glaubst du, wann hier zuletzt ein Zug fuhr?",
+"Gestern.",
+"Vor dreißig Jahren.",
+"Er hat nur Verspätung.",
+"Aha, du träumst also auch davon.",
+"Zweiunddreißig. Aber die Weiche öle ich jeden Morgen.",
+"So ist es! Nicht eingestellt, nur verspätet. Endlich versteht es jemand.",
+"Wohin würdest du fahren, wenn er käme?",
+"Ans Meer.",
+"Nirgendwohin, hier ist's schön.",
+"Nimm eine Rückfahrkarte. Die Schnecken haben sich an dich gewöhnt.",
+"Dann winkst du eben am Bahnsteig. Das ist auch wichtige Arbeit."
+],
+[
+"Bist du schon mit der Draisine gefahren?",
+"Ja, das war toll!",
+"Allein geht sie nicht.",
+"Was ist eine Draisine?",
+"Nicht wahr? Vorsicht mit der Bremse. Am Ende der Strecke bremsen nur noch die Brennnesseln.",
+"Stimmt. Dazu braucht es zwei, die abwechselnd den Hebel drücken.",
+"Ein kleiner Wagen auf Schienen, mit einem Hebel. Er steht am Bahnhof, aber bring einen Freund mit."
+],
+[
+"Kannst du mir sagen, wie spät es ist?",
+"Abend.",
+"Gleich eins.",
+"Ich habe keine Uhr.",
+"Das ist keine Antwort für einen Bahnhofsvorsteher. Aber ich lasse sie gelten.",
+"Dann beeil dich mit den Schnecken! Der Händler fährt um eins, und der ist pünktlich.",
+"Ich habe sieben, und jede zeigt etwas anderes. Ich nehme den Durchschnitt."
+]
+],
+"halasz": [
+[
+"Was meinst du, beißen heute die Fische?",
+"Bestimmt.",
+"Bei Regen besser.",
+"In welchem See?",
+"Das sage ich seit vierzig Jahren jeden Abend. Manchmal stimmt es sogar.",
+"Du verstehst was davon. Fische mögen Regen genauso wie Schnecken.",
+"In diesem einen. Über den anderen reden wir nicht.",
+"Willst du mit meinem Boot eine Runde drehen?",
+"Klar!",
+"Ich kann nicht schwimmen.",
+"Es liegt am Steg. Rudere zur Insel hinüber, von dort sieht das Tal schön aus.",
+"Ich auch nicht. Darum bleibe ich immer im Boot."
+],
+[
+"Soll ich dir erzählen, was für einen Fisch ich neulich gefangen habe?",
+"So groß wie das Boot?",
+"Erzähl!",
+"Lieber nicht.",
+"Größer! Der hat auch das Boot heimgezogen.",
+"So groß war er. Nein, eher so. Jedes Jahr wächst er ein bisschen.",
+"Dann sage ich nur so viel: groß."
+],
+[
+"Glaubst du, Wasserschnecken können schwimmen?",
+"Ja.",
+"Nur kriechen.",
+"Frag sie doch.",
+"Ach was. Sie kriechen kopfüber unter der Wasseroberfläche. Mit eigenen Augen gesehen.",
+"Richtig. Du findest sie im Sumpf, am Rand der Tümpel.",
+"Hab ich. Sie haben mit Blasen geantwortet."
+]
+],
+"nep6": [
+[
+"Könntest du in einer ratternden Mühle schlafen?",
+"Ja.",
+"Ich glaube nicht.",
+"Ich kann überall schlafen.",
+"Ich kann es nur dort. Wenn das Rad stehen bleibt, bin ich sofort wach.",
+"Eine Woche, dann hast du dich dran gewöhnt. Danach ist die Stille laut.",
+"Das sehe ich. Du bist eben eingenickt, als ich geredet habe.",
+"Verrätst du mir, warum Schnecken Kleie mögen?",
+"Weil sie schmeckt?",
+"Weil sie nichts kostet?",
+"Und wie sie schmeckt. Läuft die Mühle gut, werden sie davon ein Sechstel schwerer.",
+"So ist's recht! Du denkst wie eine echte Schnecke."
+],
+[
+"Weißes Mehl oder dunkles Mehl?",
+"Weißes.",
+"Dunkles.",
+"Das, das nicht in deinem Schnurrbart hängt.",
+"Gut für Feiertage. Unter der Woche hält das dunkle länger satt.",
+"Daraus wird echtes Brot. Und echte Kraft.",
+"Dann keins von beiden. Die Farbe meines Schnurrbarts habe ich seit dreißig Jahren nicht gesehen."
+],
+[
+"Was ist das: Es dreht sich den ganzen Tag und kommt nirgends an?",
+"Das Mühlrad.",
+"Das Schneckenhaus.",
+"Ich mit meinem Eimer.",
+"Das ging schnell. Dabei habe ich im ganzen Jahr nur dieses eine Rätsel.",
+"Auch das. Und am Ende sitzt sogar immer jemand.",
+"Du bekommst wenigstens am Ende Geld dafür."
+]
+],
+"mester": [
+[
+"Na, was ist wohl das beste Werkzeug der Welt?",
+"Der Hammer.",
+"Klebeband.",
+"Meine zwei Hände.",
+"Stimmt. Wenn was nicht geht, hau drauf. Wenn es geht, auch.",
+"Damit halte ich den Schuppen zusammen. Und meine Hose.",
+"Gut gesagt. Schade, dass ich dafür keine Ersatzteile verkaufe.",
+"Ist dir schon mal was von mir kaputtgegangen?",
+"Nie!",
+"Ein bisschen.",
+"Dann hast du es nicht benutzt. Meine Sachen knarren, aber sie halten.",
+"Macht nichts. Gutem Werkzeug sieht man an, dass es gearbeitet hat."
+],
+[
+"Weißt du, warum ich fünf Schlüssel für ein Schloss habe?",
+"Weil du vier verlierst.",
+"Weil keiner passt.",
+"Weil du mal fünf Schlösser hattest.",
+"Bisher drei. Aber ich denke voraus.",
+"Erraten. Aber wenn du dran rüttelst, geht es von selbst auf.",
+"Hatte ich. Und für die gab es keine Schlüssel."
+],
+[
+"Wenn ich dir eine Maschine bauen könnte, was sollte sie können?",
+"Schnecken sammeln.",
+"Den Eimer tragen.",
+"Kaffee kochen.",
+"Und was machst du dann? Na siehst du.",
+"So eine habe ich schon gebaut. Sie heißt Handwagen, und fünf Eimer passen drauf.",
+"Eine kann das schon. Er schmeckt nur ein wenig nach Schnecke."
+]
+],
+"vegh": [
+[
+"Darf ich fragen, was man im Dorf über mich sagt?",
+"Sie haben Angst vor dir.",
+"Sie mögen dich.",
+"Nichts.",
+"Angst? Dabei klopfe ich an jede Tür. Zweimal.",
+"Das hätte ich gern schriftlich, in zweifacher Ausfertigung.",
+"Dann mache ich meine Arbeit gut.",
+"Und du? Hast du Angst vor mir?",
+"Ein bisschen.",
+"Nein.",
+"Eine ehrliche Antwort. Ich biete dir die Hälfte meines Brotes an. Mit Ei.",
+"Interessant. Das muss ich zu Protokoll nehmen."
+],
+[
+"Was ist wohl das Schwerste an meiner Arbeit?",
+"Die Leute.",
+"Die Papiere.",
+"Die Aufkleber.",
+"Nein. Dass mir nie jemand Kaffee anbietet.",
+"Papier ist nicht schwer. Es ist nur viel. Das ist nicht dasselbe.",
+"Woher weißt du das? Der Kleber bleibt immer an meinen Fingern."
+],
+[
+"Ich habe eine Sammlung. Errätst du, wovon?",
+"Briefmarken.",
+"Schulden.",
+"Schnecken?",
+"Woher weißt du das? Die schönen löse ich von den Umschlägen ab.",
+"Das ist mein Beruf. Daheim sammle ich Briefmarken.",
+"Als Kind. Da war eine, sie hatte sogar einen Namen. Mehr sage ich dazu nicht."
+]
+],
+"polgi": [
+[
+"Was würdest du zuerst machen, wenn du hier das Sagen hättest?",
+"Straßenlaternen.",
+"Ein Fest.",
+"Urlaub.",
+"Die Leute brauchen Licht! Die Schnecken auch. Nur das Reh verträgt es nicht.",
+"Das ist mein großer Traum. Aber dafür braucht es erst eine Bühne auf dem Platz.",
+"Ich auch. Seit zwölf Jahren beantrage ich ihn bei mir und genehmige ihn nie.",
+"Würdest du mich einen Tag vertreten?",
+"Klar!",
+"Nein, danke.",
+"Das geb ich dir schriftlich! Du fängst um sechs an, mit der Post.",
+"Du bist schlau. Darum vertraue ich dir."
+],
+[
+"Was schätzt du, wie viele wir hier sind?",
+"Hundert.",
+"Fünfzehn.",
+"Mit den Schnecken?",
+"Zum Fest waren es mal tausend. Jetzt sind wir fünfzehn, und ihr.",
+"Genau! Und ihr. Euch habe ich mitgezählt, ich hoffe, das ist in Ordnung.",
+"Dann sind wir die größte Stadt weit und breit."
+],
+[
+"Ganz ehrlich: Ist dieses Dorf schön?",
+"Wunderschön.",
+"Es wird noch schöner.",
+"Nachts sieht man's nicht.",
+"Schmeichle der Bürgermeisterin nicht! Na gut, sag's noch mal.",
+"So ist's recht! Was ihr hier herrichtet, das sieht man auch.",
+"Dann komm bei Tag! Angeblich gibt es uns da auch."
+]
+],
+"dezso": [
+[
+"Na, weißt du, was ich mit all den Schnecken mache?",
+"Du isst sie.",
+"Du verkaufst sie.",
+"Du unterhältst dich mit ihnen.",
+"Ich? Schnecken? Ich esse Käsebrot.",
+"So ist es. In Paris isst man sie mit Butter, bei mir gibt's Bargeld dafür.",
+"Nur mit der, die im Einmachglas wohnt. Die anderen haben keine Zeit.",
+"Verrätst du mir, wo du sammelst?",
+"Auf der Wiese.",
+"Das ist geheim.",
+"Guter Platz. Wenn der Regen einsetzt, bleib dort, dann kommen sie erst richtig heraus.",
+"Recht so. Ich sage ja auch keinem, für wie viel ich sie weiterverkaufe."
+],
+[
+"Glaubst du, meine Waage ist ehrlich?",
+"Klar.",
+"Eher nicht.",
+"Sie zieht ein bisschen nach links.",
+"Das könntest du auch mal den anderen sagen!",
+"Ist sie aber. Nur ich bin ein bisschen schwer, wenn ich mich draufstütze.",
+"Das ist nicht die Waage, das ist der ganze Wagen. Liegt an der Straße."
+],
+[
+"Was kaufst du dir, wenn du mit Schnecken reich wirst?",
+"Einen größeren Eimer.",
+"Ich bringe das Dorf in Ordnung.",
+"Deinen Wagen.",
+"So gefällst du mir! Größerer Eimer, mehr Schnecken.",
+"Das hat dein Opa auch gesagt. Und genau so geschaut.",
+"Der ist unverkäuflich. Da ist mein Geschäft drin, und mein Bett."
+]
+]
+}

@@ -273,8 +273,8 @@ func interactable(from: Vector3, dir: Vector3) -> Dictionary:
 	var best := {}
 	var best_d := 3.0
 	for it in interactables:
-		if bool(it.get("off", false)) or (night_on and it.has("tab")):
-			continue
+		if bool(it.get("off", false)) or (night_on and it.has("tab") and not Talk.takes(String(it.id))):
+			continue                                 # (at night nothing is bought, but whoever is there will talk)
 		var p: Vector3 = it.pos
 		var d := from.distance_to(p)
 		if d > best_d:

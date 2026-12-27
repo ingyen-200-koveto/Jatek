@@ -5,6 +5,20 @@ Indítás: Csigaszedo.exe (Windows 10/11, 64 bit). Nem kell telepíteni.
 Ha a Windows SmartScreen szól: "További információ" -> "Futtatás mindenképp".
 (Aláíratlan teszt exe, ezért szól. Steamről indítva ilyen nem lesz.)
 
+ÚJ A 0.14.0-BAN
+---------------
+ * Lehet beszélgetni a falubeliekkel: kérdeznek, és te választod ki, mit
+   felelsz. A megbízásra is te mondasz igent vagy nemet, és rákérdezhetsz, mit
+   kaptok érte (lásd "A falu lakói").
+ * Titkos pince: csak akkor lehet lemenni, ha már megvettétek, és a lépcsőn
+   rendesen le is, fel is lehet menni. Az egész pince sokkal nagyobb: új
+   termek, hordósor, pálinkafőző, víztároló és egy második barlang tóval. A
+   falában nincsenek többé vödrök.
+ * A karakterek keze kicsit nagyobb.
+ * A hangchat sokkal hangosabb, és jól látszik, ahogy a játékos szája mozog.
+ * A ritka csiga is csak jobb oldalt, a többivel együtt jelenik meg, és a kész
+   feladat hangja halkabb, a felirata kisebb.
+
 ÚJ A 0.13.1-BEN
 ---------------
  * Ha a játék az egyszerűbb indulással indul újra, az is gyorsabb lett: a
@@ -347,7 +361,8 @@ BEÁLLÍTÁSOK
 MEGBÍZÁSOK A HÁZAKBAN
 ---------------------
 Kopogni nem kell: nyisd ki az ajtót (E), menj be, és beszélj azzal, aki ott
-lakik (E). Mindenki kér valamit, és fizet érte, van, aki salátát is ad.
+lakik (E). Mindenki kér valamit, és fizet érte, van, aki salátát is ad. Te
+döntöd el, elvállalod-e, és ha most nem érsz rá, később is visszamehetsz.
  * Van, aki elhagyott valamit: hozd el neki. E-vel a hátadra kötöd, egyszerre
    egy dolog fér oda. Ha a közelében jársz, egy jel mutatja, hol van.
  * Van, aki elküld valamit valakinek a völgy másik végébe.
@@ -369,10 +384,16 @@ CSÓNAK ÉS HAJTÁNY
 
 A FALU LAKÓI
 ------------
- * Csigás Dezső, a felvásárló a furgonjából árul, és minden leadásnál beszól
-   valamit.
- * Béla bácsi, Végh úr, Rózsika és Ilonka is ott vannak, és beszélnek
-   hozzátok.
+Mindenkivel lehet beszélgetni, aki a házakban lakik, a felvásárlónál, a
+fészerben vagy a téren áll: menj oda, és nyomj E-t. Kérdeznek valamit, te
+kiválasztod, mit felelsz, ők meg mondanak rá valamit. Mindenkinek három témája
+van, és a választól függ, hogyan folytatódik.
+ * Válasz: számgomb (1, 2, 3) vagy kattintás, vagy W / S és E. Esc: elköszönsz.
+ * A társaid is olvassák, miről beszéltek, ha a közelben állnak.
+ * Csigás Dezső, a felvásárló minden leadásnál beszól valamit. Ha üres a
+   vödröd, E-vel lehet vele beszélgetni.
+ * Béla bácsi, Végh úr, Rózsika és Ilonka otthon várnak: náluk az első válasz
+   nyitja meg a felszerelést, a részletet vagy a falut.
 
 KITÜNTETÉSEK
 ------------

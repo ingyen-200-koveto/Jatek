@@ -1,0 +1,580 @@
+{
+"nep1": [
+[
+"¿Sabes qué hacen las abejas de noche?",
+"Duermen.",
+"Recogen caracoles.",
+"Se quejan de ti.",
+"Eso cree todo el mundo. En realidad se acurrucan y se dan calor.",
+"Eso no lo he visto nunca. Pero mi miel a veces corre despacio, así que quién sabe.",
+"¿Tú también lo has oído? Entonces no son imaginaciones mías.",
+"¿Quieres una cucharada de miel para el camino?",
+"¡Sí, por favor!",
+"No, gracias.",
+"Toma. La cuchara me la devuelves, que solo tengo esta.",
+"Bueno, se la quedan las abejas. Al fin y al cabo la hicieron ellas."
+],
+[
+"Cuando llueve, la abeja se queda en casa y el caracol sale. ¿Tú cuál eres?",
+"Caracol, está claro.",
+"Abeja. Odio la lluvia.",
+"Depende de quién pague.",
+"Entonces este valle es para ti. Cuanto más llueve, más caracoles salen.",
+"Entonces elegiste mal oficio. Sin lluvia, la hierba casi no se mueve.",
+"Así habla alguien de negocios. Mis abejas piensan igual."
+],
+[
+"¿Te ha picado alguna vez una abeja?",
+"Una vez. Dolió mucho.",
+"Nunca.",
+"A mí solo me da la valla.",
+"A mí mil veces. Al final te lo tomas como un saludo.",
+"Entonces aún no has sido amable con ellas. O no te has acercado bastante.",
+"¿La del pantano? Esa es para las vacas. Y para los curiosos."
+]
+],
+"nep5": [
+[
+"¿De qué color es la noche?",
+"Negra.",
+"Azul.",
+"Amarillo linterna.",
+"Al principio todos dicen eso. Sigue mirando, está llena de verde.",
+"¡Por fin alguien que mira de verdad!",
+"Me lo apunto. Ese tubo no lo he visto nunca en la tienda.",
+"¿Puedo pintarte con tu cubo?",
+"¡Claro, pero rápido!",
+"El cubo sí, a mí no.",
+"Ya está. En mi cabeza. Mañana le pongo las orejas.",
+"Total, es más guapo. No te lo tomes a mal."
+],
+[
+"¿Qué es más difícil: pintar un caracol o recogerlo?",
+"Recogerlo.",
+"Pintarlo.",
+"No pisarlo.",
+"A mí las dos cosas se me resbalan igual.",
+"Pues él al menos se está quieto. Casi un minuto.",
+"Ese cuadro ya lo he visto. No era bonito."
+],
+[
+"¿Has estado fuera con tormenta?",
+"¡Sí, fue precioso!",
+"Me dan miedo los rayos.",
+"Solo si no hay remedio.",
+"¿Verdad? Entonces salen los caracoles luminosos. No me canso de mirarlos.",
+"A mí también. Pero los caracoles luminosos solo salen entonces, así que salgo.",
+"¡No hay remedio! Los caracoles luminosos solo salen entonces."
+]
+],
+"lako3": [
+[
+"¿Crees que nuestro equipo llegará a la final?",
+"¡Seguro!",
+"Imposible.",
+"¿Qué equipo?",
+"Llevo cuarenta años diciéndolo. Algún día acertaremos.",
+"¡Más bajo! Te oirán y se desanimarán.",
+"Buena pregunta. Ellos tampoco lo saben siempre.",
+"¿Te quedas a la segunda parte?",
+"Prefiero ir a por los caracoles.",
+"Me siento un minuto.",
+"Tienes razón. Esos al menos avanzan.",
+"Bien. En un minuto siempre pasa algo. Casi siempre a nosotros."
+],
+[
+"¿Tú qué ves en la tele?",
+"Solo el partido.",
+"El tiempo.",
+"No tengo tele.",
+"Eres buena gente. Ven cuando quieras.",
+"Buena idea. Si anuncian lluvia, llévate el cubo grande.",
+"¿No? ¿Y con quién discutes por las noches?"
+],
+[
+"De noche fuera y de día durmiendo. ¿No suele ser al revés?",
+"Díselo a los caracoles.",
+"También trabajo de día.",
+"¿Por qué, qué hace la gente?",
+"Ya se lo dije. No tuvieron prisa en contestar.",
+"Así empecé yo. Ahora me duermo en los dos turnos.",
+"Pues no sé. Ver la tele, creo."
+]
+],
+"boltos": [
+[
+"¿Llevas algo decente para comer esta noche?",
+"Sí, un bocadillo.",
+"Ya comeré setas.",
+"No tengo tiempo de comer.",
+"Muy bien. Escóndelo del corzo, que ese se lleva hasta los cubos.",
+"¡Con cuidado! Con una de ellas los caracoles te siguen como patitos.",
+"Para eso siempre hay tiempo. Con hambre uno se pisa sus propios pies.",
+"¿Qué más crees que debería vender?",
+"Lluvia embotellada.",
+"Golosinas de caracol.",
+"Esa la sacas gratis del barril.",
+"¿Para caracoles o de caracol? Da igual, me apunto las dos."
+],
+[
+"¿Azúcar o sal?",
+"Azúcar.",
+"Sal.",
+"¿Es una adivinanza?",
+"Lo sabía. Los golosos siempre contestan enseguida.",
+"¡Pero no digas esa palabra delante de los caracoles!",
+"No, es que he confundido los dos sacos. Pero gracias."
+],
+[
+"¿Por qué recoges caracoles? ¿Por el dinero?",
+"Sí.",
+"Por el pueblo.",
+"Por el silencio.",
+"Palabras sinceras. En la tienda digo lo mismo, pero más bonito.",
+"Ay, ahora me has emocionado. La cebolla, seguro que es la cebolla.",
+"¿Silencio? El erizo resopla tan fuerte que lo oigo desde aquí."
+]
+],
+"nep3": [
+[
+"¿Puedo preguntarte algo? ¿Cuántos dientes tiene un caracol?",
+"Ninguno.",
+"Miles.",
+"No me atreví a mirar.",
+"¡Que sí! Miles, pero tan pequeños que no se ven.",
+"¡Sobresaliente! Miles de dientes diminutos, como una lima.",
+"Pues no muerde. Tiene miles, y todos esperan lechuga.",
+"¿Y sabes dónde tiene los ojos?",
+"En la punta de los cuernos.",
+"Encima de la concha.",
+"Se nota que estudias al aire libre. Y hasta puede esconderlos si se asusta.",
+"Eso es el mirador. El caracol mira desde la punta de los cuernos, y sin pagar entrada."
+],
+[
+"¿Para qué crees que sirve la concha del caracol?",
+"Vive dentro.",
+"Para no secarse.",
+"De adorno.",
+"Sí, y en toda su vida no paga alquiler.",
+"¡Exacto! Cuando hace seco se encierra, y con la lluvia sale. Por eso os conviene la lluvia.",
+"La que gira a la izquierda sí que es un adorno. La tiene uno entre miles. ¡Búscalo en el bosque!"
+],
+[
+"En la escuela me preguntaron si los caracoles son rápidos. ¿Qué les digo?",
+"Cincuenta metros en una hora.",
+"Más rápidos que yo un lunes.",
+"Depende de adónde vayan con prisa.",
+"Eso va a la pizarra. Cincuenta metros, pero solo si tiene mucha prisa.",
+"Eso mejor no lo pongo en la pizarra.",
+"Hacia la lechuga, sí. Ponles una delante y verás."
+]
+],
+"nep7": [
+[
+"¿Qué crees que es lo más difícil de tocar la campana?",
+"La propia campana.",
+"Madrugar.",
+"Parar.",
+"Trescientos kilos. Pero al menos no se queja.",
+"Eso es. Yo despierto a todo el pueblo, ¿y a mí quién me despierta?",
+"¡Tú ya lo has probado! Una vez le cogí el gusto y dio cuarenta.",
+"¿Y si a medianoche doy trece campanadas?",
+"¡Hazlo!",
+"Mejor no.",
+"Algún día lo haré. Y ese día todos llegarán tarde.",
+"Vale, vale. Pero fue bonito imaginarlo."
+],
+[
+"¿Crees que los caracoles oyen la campana?",
+"No tienen oídos.",
+"Claro.",
+"Solo los domingos.",
+"¿No? Por eso nunca llegan a tiempo.",
+"Entonces la toco también para ellos. Más bajito, para que no se escondan.",
+"Los domingos sí que van más lentos. Eso lo explica todo."
+],
+[
+"¿Te dan miedo las alturas?",
+"Un poco.",
+"No.",
+"Solo al bajar.",
+"A mí también. Treinta y cuatro escalones. Los conté con los ojos cerrados.",
+"¡Pues mira en lo alto de los muros! Allí arriba hay caracoles raros, solo hace falta que alguien te aúpe.",
+"Hacia abajo se va más rápido. Pregúntale a mi rodilla."
+]
+],
+"nep4": [
+[
+"A ver, ¿crees que con el tractor se recogerían más rápido los caracoles?",
+"Seguro.",
+"A los caracoles no les gustaría.",
+"¿Y yo dónde me siento?",
+"Lo probé una vez. Fue más rápido. Pero luego no quedó nada que recoger.",
+"Cierto. Les gusta la gente a pie. La que no hace ruido.",
+"¿Ves? Ese es el problema. Tiene un asiento, y es el mío.",
+"¿Cómo aguantas toda la noche?",
+"Con té.",
+"No aguanto.",
+"Buen combustible. Yo también lo llevo en el termo, solo que en el mío flota aceite.",
+"Entonces ya somos dos. Con el tractor, tres."
+],
+[
+"¿Qué haces cuando te atrapa el barro?",
+"Esperar.",
+"Correr.",
+"Gritar.",
+"Buen método. Yo una vez esperé hasta la primavera.",
+"¡Así se acaba de bruces! En el barro, despacio o con buenas botas.",
+"Yo también. No ayuda, pero tranquiliza."
+],
+[
+"¿Por qué crees que el carrito se tira y no se empuja?",
+"Para ver dónde pisas.",
+"Porque es la costumbre.",
+"Yo lo empujaría.",
+"¡Eso es! Y caben cinco cubos. ¡Cinco!",
+"Aquí todo es costumbre. Hasta lo que no tiene sentido.",
+"De día, una gran idea. De noche acabas con él en el lago."
+]
+],
+"lako8": [
+[
+"¡Enséñame el codo! ¿Otra vez un agujero?",
+"Es solo barro.",
+"Uno pequeño.",
+"Es la moda.",
+"Pues lávalo antes de que crezca algo.",
+"¿Pequeño? Por ahí cabe un erizo.",
+"La moda empieza conmigo, y con dos mangas iguales.",
+"¿Le pongo un parche bonito?",
+"¡En forma de caracol!",
+"Déjalo así.",
+"De esos ya he cosido. Dos. Uno se fue arrastrándose.",
+"Vale. Pero si se cae la manga, tráela también."
+],
+[
+"¿Qué se ve mejor de noche: el blanco o el amarillo?",
+"El blanco.",
+"El amarillo.",
+"Al corzo le da igual.",
+"Cierto. Solo que a ti te dura blanco cinco minutos.",
+"Entonces te coso algo amarillo. Para que te encuentren por la mañana.",
+"Verdad, solo mira el cubo. Pero tu linterna no la soporta."
+],
+[
+"¿Sabes cuántas puntadas lleva un chubasquero?",
+"Mil.",
+"Dos mil.",
+"Una menos de las que debería.",
+"Dos mil trescientas. Pero se agradece el intento.",
+"¡Casi! Dos mil trescientas. Las trescientas son el bolsillo.",
+"¡Por eso te entra la lluvia por el cuello! Tráelo, que le doy otra."
+]
+],
+"lako9": [
+[
+"¿Has comido bien hoy?",
+"Sí.",
+"No.",
+"Una seta.",
+"Se te nota la mentirijilla. Pero la cuentas bien.",
+"¡Lo sabía! Oigo tus tripas desde aquí.",
+"Una seta no es una cena. Es un entrante.",
+"¿Te envuelvo un trozo de strudel?",
+"¡De manzana!",
+"No cabe en el cubo.",
+"Quedaba un trozo. Quedaba. Bueno, mañana hago más.",
+"Para el strudel siempre hay sitio. Si hace falta, saca un caracol."
+],
+[
+"¿Sabes cuál es el secreto de un buen guiso?",
+"La cebolla.",
+"El pimentón.",
+"La paciencia.",
+"Pochada despacio. Se ve que te educaron bien.",
+"En el invernadero crece muy bien. Y con la barriga llena, el cubo pesa menos.",
+"Así es. Y nadie tiene más paciencia que un caracol."
+],
+[
+"¿Te espera alguien en casa?",
+"Mi equipo.",
+"Mis caracoles.",
+"Eso es privado.",
+"Eso vale más que cualquier dinero. Cuidaos mucho.",
+"Esos no esperan. Solo se van despacio.",
+"Ya entiendo. Entonces preparo para dos."
+]
+],
+"lako10": [
+[
+"¿Has oído crujir algo detrás de ti esta noche?",
+"¡Sí!",
+"No.",
+"He sido yo.",
+"Ese es el corzo. Date la vuelta y alúmbralo, que así sale corriendo.",
+"Entonces aún no llevabas bastantes caracoles. Viene a por los cubos más llenos.",
+"Pues pisa más suave. Los caracoles también te lo agradecerán.",
+"¿Estás de malas con ese corzo?",
+"Mucho.",
+"No, tiene gracia.",
+"No lo estés. Déjale una lechuga en el suelo y dejará en paz tu cubo.",
+"Eso digo yo. Tiene tres cubos míos y todavía lo saludo."
+],
+[
+"¿Dónde está el norte?",
+"Donde crece el musgo.",
+"Miro el mapa.",
+"No lo sé.",
+"Bonita idea. En este bosque crece musgo por todos los lados.",
+"Bien pensado. El mapa nunca se pierde. En todo caso, tú.",
+"Entonces busca la torre de la iglesia. Esa nunca se ha movido."
+],
+[
+"¿Has visto alguna vez un caracol blanco en el bosque?",
+"Sí.",
+"Eso no existe.",
+"Vi uno transparente.",
+"Qué suerte. El albino es muy raro, cuídalo bien.",
+"Sí que existe. Se llama albino y es muy raro. Mira junto a los troncos.",
+"Entonces había niebla. El caracol fantasma solo sale con niebla."
+]
+],
+"bakter": [
+[
+"¿Cuándo crees que pasó por aquí el último tren?",
+"Ayer.",
+"Hace treinta años.",
+"Solo va con retraso.",
+"Vaya, tú también sueñas con él.",
+"Treinta y dos. Pero yo engraso las agujas cada mañana.",
+"¡Eso es! No lo han quitado, solo va con retraso. Por fin alguien lo entiende.",
+"¿Adónde irías si llegara?",
+"Al mar.",
+"A ninguna parte, aquí se está bien.",
+"Compra ida y vuelta. Los caracoles ya se han acostumbrado a ti.",
+"Entonces saludas tú desde el andén. También es un trabajo importante."
+],
+[
+"¿Ya has probado la dresina?",
+"¡Sí, fue genial!",
+"Con una sola persona no anda.",
+"¿Qué es una dresina?",
+"¿Verdad? Ojo con el freno. Al final de la vía solo frenan las ortigas.",
+"Claro que no. Hacen falta dos, empujando la palanca por turnos.",
+"Un carrito sobre raíles que va con una palanca. Está en la estación, pero trae a un amigo."
+],
+[
+"¿Me dices qué hora es?",
+"Es de noche.",
+"Casi la una.",
+"No tengo reloj.",
+"Eso no es respuesta para un jefe de estación. Pero la acepto.",
+"¡Pues date prisa con los caracoles! El comprador se va a la una, y él sí es puntual.",
+"Yo tengo siete, y cada uno marca otra hora. Hago la media."
+]
+],
+"halasz": [
+[
+"¿Qué crees, pican hoy los peces?",
+"Seguro.",
+"Con lluvia, más.",
+"¿En qué lago?",
+"Lo digo cada noche desde hace cuarenta años. A veces hasta es verdad.",
+"Tú entiendes de esto. A los peces les gusta la lluvia tanto como a los caracoles.",
+"En este. Del otro no hablamos.",
+"¿Te llevas mi barca a dar una vuelta?",
+"¡Claro!",
+"No sé nadar.",
+"Está en el embarcadero. Rema hasta la isla, desde allí el valle se ve precioso.",
+"Yo tampoco. Por eso me quedo siempre en la barca."
+],
+[
+"¿Te cuento lo grande que era el pez que pesqué el otro día?",
+"¿Como la barca?",
+"¡Cuenta!",
+"Mejor no.",
+"¡Más! Hasta remolcó la barca a casa.",
+"Era así. No, más bien así. Cada año crece un poco.",
+"Entonces solo digo esto: grande."
+],
+[
+"¿Crees que los caracoles de agua saben nadar?",
+"Sí.",
+"Solo se arrastran.",
+"Pregúntales.",
+"Qué va. Se arrastran cabeza abajo bajo la superficie. Lo vi con mis propios ojos.",
+"Así es. Los encuentras en el pantano, al borde de las charcas.",
+"Les pregunté. Contestaron con burbujas."
+]
+],
+"nep6": [
+[
+"¿Podrías dormir en un molino en marcha?",
+"Sí.",
+"No creo.",
+"Yo, en cualquier sitio.",
+"Yo solo puedo ahí. Si la rueda se para, me despierto enseguida.",
+"Pues en una semana te acostumbras. Después lo que hace ruido es el silencio.",
+"Ya veo. Ahora mismo has dado una cabezada mientras hablaba.",
+"¿Me dices por qué a los caracoles les gusta el salvado?",
+"¿Porque está rico?",
+"¿Porque es gratis?",
+"Rico está. Si el molino va bien, engordan una sexta parte más.",
+"¡Así se habla! Piensas como un caracol de verdad."
+],
+[
+"¿Harina blanca o harina integral?",
+"Blanca.",
+"Integral.",
+"La que no esté en tu bigote.",
+"Buena para las fiestas. Entre semana, la integral es la que aguanta.",
+"De esa sale el pan de verdad. Y la fuerza de verdad.",
+"Entonces ninguna. Hace treinta años que no veo de qué color es mi bigote."
+],
+[
+"¿Qué da vueltas todo el día y no llega a ninguna parte?",
+"La rueda del molino.",
+"La concha del caracol.",
+"Yo con mi cubo.",
+"Qué rápido. Y eso que solo tengo esta adivinanza para todo el año.",
+"También. Y al final siempre hay alguien dentro.",
+"Tú al menos al final cobras."
+]
+],
+"mester": [
+[
+"A ver, ¿cuál es la mejor herramienta del mundo?",
+"El martillo.",
+"La cinta adhesiva.",
+"Mis dos manos.",
+"Eso es. Si algo no va, dale un golpe. Si va, también.",
+"Con ella sujeto el cobertizo. Y los pantalones.",
+"Bien dicho. Lástima que para esas no vendo recambios.",
+"¿Se te ha roto algo de lo que te vendí?",
+"¡Nunca!",
+"Un poco.",
+"Entonces no lo has usado. Mis cosas crujen, pero cumplen.",
+"No pasa nada. A la buena herramienta se le nota que ha trabajado."
+],
+[
+"¿Sabes por qué tengo cinco llaves para un candado?",
+"Porque pierdes cuatro.",
+"Porque ninguna lo abre.",
+"Porque antes tenías cinco candados.",
+"De momento, tres. Pero yo soy previsor.",
+"Has acertado. Pero si lo sacudes, se abre solo.",
+"Los tenía. Y para esos no había llave."
+],
+[
+"Si pudiera construirte una máquina, ¿qué haría?",
+"Recoger caracoles.",
+"Llevar el cubo.",
+"Hacer café.",
+"¿Y tú qué harías entonces? Pues ya ves.",
+"Esa ya la hice. Se llama carrito, y caben cinco cubos.",
+"Una ya sabe hacerlo. Solo que sabe un poco a caracol."
+]
+],
+"vegh": [
+[
+"¿Puedo preguntar qué dicen de mí en el pueblo?",
+"Te tienen miedo.",
+"Les caes bien.",
+"Nada.",
+"¿Miedo? Pero si llamo a todas las puertas. Dos veces.",
+"Eso lo querría por escrito, por duplicado.",
+"Entonces hago bien mi trabajo.",
+"¿Y tú? ¿Me tienes miedo?",
+"Un poco.",
+"No.",
+"Una respuesta sincera. Te ofrezco medio bocadillo. De huevo.",
+"Interesante. Tendré que hacerlo constar en acta."
+],
+[
+"¿Qué crees que es lo más difícil de mi trabajo?",
+"La gente.",
+"Los papeles.",
+"Las pegatinas.",
+"No. Que nunca me ofrecen un café.",
+"El papel no es difícil. Solo es mucho. No es lo mismo.",
+"¿Cómo lo sabes? El pegamento siempre se me queda en los dedos."
+],
+[
+"Tengo una colección. ¿Adivinas de qué?",
+"De sellos.",
+"De deudas.",
+"¿De caracoles?",
+"¿Cómo lo sabes? Los bonitos los despego de los sobres con agua.",
+"Ese es mi trabajo. En casa colecciono sellos.",
+"De niño. Hubo uno, hasta tenía nombre. No diré más."
+]
+],
+"polgi": [
+[
+"¿Qué harías primero si gobernaras este pueblo?",
+"Farolas.",
+"Un festival.",
+"Me iría de vacaciones.",
+"¡La gente necesita luz! Y los caracoles también. Eso sí, el corzo no la soporta.",
+"Ese es mi gran sueño. Pero antes hace falta un escenario en la plaza.",
+"Yo también. Llevo doce años pidiéndomelas y nunca me las concedo.",
+"¿Me sustituirías un día?",
+"¡Claro que sí!",
+"No, gracias.",
+"¡Te lo pongo por escrito! Empiezas a las seis, con el correo.",
+"Eso es tener cabeza. Por eso me fío de ti."
+],
+[
+"¿Cuántos crees que vivimos aquí?",
+"Cien.",
+"Quince.",
+"¿Contando los caracoles?",
+"En el festival llegamos a ser mil. Ahora somos quince, y vosotros.",
+"¡Exacto! Y vosotros. Os he contado también, espero que no os importe.",
+"Entonces somos la ciudad más grande de la comarca."
+],
+[
+"Sinceramente: ¿es bonito este pueblo?",
+"Precioso.",
+"Lo será aún más.",
+"De noche no se ve.",
+"¡No adules a la alcaldesa! Bueno, dilo otra vez.",
+"¡Así se habla! Lo que vosotros arregláis, se nota.",
+"¡Pues ven de día! Dicen que entonces también está."
+]
+],
+"dezso": [
+[
+"A ver, ¿sabes qué hago con tantos caracoles?",
+"Te los comes.",
+"Los vendes.",
+"Charlas con ellos.",
+"¿Yo? ¿Caracoles? Yo como bocadillos de queso.",
+"Eso es. En París se comen con mantequilla, aquí se pagan en efectivo.",
+"Solo con el que vive en el tarro. Los demás no tienen tiempo.",
+"¿Me dices dónde sueles recoger?",
+"En el prado.",
+"Es un secreto.",
+"Buen sitio. Cuando empiece a llover, quédate allí, que es cuando salen de verdad.",
+"Bien hecho. Yo tampoco digo por cuánto los revendo."
+],
+[
+"¿Crees que mi báscula es honrada?",
+"Claro.",
+"Lo dudo.",
+"Tira un poco a la izquierda.",
+"¡Eso podrías decírselo también a los demás!",
+"Pues lo es. Solo que yo peso un poco cuando me apoyo en ella.",
+"No es la báscula, es toda la furgoneta. Por la carretera."
+],
+[
+"¿Qué comprarás cuando te hagas de oro con los caracoles?",
+"Un cubo más grande.",
+"Arreglaré el pueblo.",
+"Tu furgoneta.",
+"¡Así me gusta! Cubo más grande, más caracoles.",
+"Eso decía también tu abuelo. Y ponía esa misma cara.",
+"No está en venta. Ahí tengo el negocio, y la cama."
+]
+]
+}
