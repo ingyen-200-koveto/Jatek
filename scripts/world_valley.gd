@@ -55,6 +55,10 @@ func place(what: String) -> Vector2:
 	var a: Array = J.places[what]
 	return Vector2(a[0], a[1])
 
+func build(seed_v := 2026) -> void:
+	super(seed_v)
+	dig()
+
 func _layout() -> void:
 	super()
 	J = JSON.parse_string(FileAccess.get_file_as_string(INDEX))
@@ -82,7 +86,6 @@ func _layout() -> void:
 	mud_spots = []
 	buyer_style = "van"
 	place_id = ""
-	set_place("szel")
 	snail_reach = 42.0
 	has_paper = true
 	shroom_n = 80
@@ -92,6 +95,8 @@ func _layout() -> void:
 	spawn = Vector3(-5.9, 0.0, 0.8)
 	cart_at = Vector3(-4.1, 0.0, -1.9)
 	cart_yaw = 2.48
+	_yard_at = [spawn, cart_at, cart_yaw]
+	set_place("szel")
 	rare = [[Snail.Species.ALBINO, 0.004]]
 	for w: Array in J.walk:
 		_walk.push_back(Vector2(w[0], w[1]))
@@ -109,12 +114,26 @@ func _layout() -> void:
 	_br_y = Vector2(a[2], b[2])
 
 ## The buyer has four places to park: by the meadow, at the bridge, at the marsh gate and in the lower village.
+## Or he sets up his table in the cellar, and then the night begins down there.
 func set_place(id: String) -> bool:
-	if not (J.vans as Dictionary).has(id):
+	if id == "pince":
+		dig()
+	if not (J.vans as Dictionary).has(id) and not (id == "pince" and cellar):
 		id = "szel"
 	if place_id == id:
 		return false
 	place_id = id
+	var down := id == "pince"
+	buyer_style = "cellar" if down else "van"
+	spawn = UNDER + cellar.spawn if down else _yard_at[0]
+	cart_at = UNDER + cellar.cart_at if down else _yard_at[1]
+	cart_yaw = cellar.cart_yaw if down else float(_yard_at[2])
+	if down:
+		stall_yaw = 0.0
+		van_pos = UNDER + cellar.van_pos
+		scale_pos = UNDER + cellar.scale_pos
+		car_pos = van_pos
+		return true
 	var v: Array = J.vans[id]
 	stall_yaw = v[2]
 	van_pos = Vector3(v[0], 0, v[1])
@@ -127,6 +146,8 @@ const LOWER := 30.0                                  # south of this it is the l
 
 ## The night's place that this spot belongs to.
 func place_of(p: Vector3) -> String:
+	if is_under(p):
+		return "pince"
 	var k := part_at(p.x, p.z)
 	return "to" if k == 0 and p.z > LOWER else PLACE_OF[k]
 
@@ -138,6 +159,8 @@ func _in_yard(x: float, z: float) -> bool:
 func height(x: float, z: float) -> float:
 	if inner.has_point(Vector2(x, z)):
 		return ground_y(x, z)
+	if cellar and x > UNDER_X:
+		return cellar.ground_y(x - UNDER.x, z)
 	var n := int(_far.size.x)
 	var u := clampf((x - _far.position.x) / _far.size.y, 0.0, n - 1.001)
 	var v := clampf((z - _far.position.y) / _far.size.y, 0.0, n - 1.001)
@@ -157,11 +180,13 @@ func _at(x: float, z: float) -> int:
 func surface_mix(x: float, z: float) -> Array:
 	var k := _at(x, z)
 	if k < 0:
-		return [0.0, 1.0, 0.0, 0.0, 0.0]
+		return cellar.surface_mix(x - UNDER.x, z) if cellar and x > UNDER_X else [0.0, 1.0, 0.0, 0.0, 0.0]
 	return [_made[k * 4] / 255.0, _made[k * 4 + 1] / 255.0, _made[k * 4 + 2] / 255.0, _made[k * 4 + 3] / 255.0, _wet[k * 4] / 255.0]
 
 ## The cart roads are trodden hard: only their puddles and the soft patches are real mud.
 func surface(x: float, z: float) -> String:
+	if cellar and x > UNDER_X:
+		return cellar.surface(x - UNDER.x, z)
 	if floor_y(x, z) > ground_y(x, z) + 0.05:
 		return "wood" if _on_planks(x, z) else "road"
 	var s := super(x, z)
@@ -176,11 +201,15 @@ func live_wire(p: Vector3) -> Vector3:
 
 func deep_mud(x: float, z: float) -> float:
 	var k := _at(x, z)
-	return _wet[k * 4 + 1] / 255.0 if k >= 0 else 0.0
+	if k < 0:
+		return cellar.deep_mud(x - UNDER.x, z) if cellar and x > UNDER_X else 0.0
+	return _wet[k * 4 + 1] / 255.0
 
 func water_depth(x: float, z: float) -> float:
 	var k := _at(x, z)
-	if k < 0 or _wl[k] < -50.0:
+	if k < 0:
+		return cellar.water_depth(x - UNDER.x, z) if cellar and x > UNDER_X else 0.0
+	if _wl[k] < -50.0:
 		return 0.0
 	return maxf(0.0, _wl[k] - ground_y(x, z))
 
@@ -214,6 +243,8 @@ func _solid_init() -> void:
 	tread_img = Image.create_from_data(_solid_w, int(inner.size.y / SOLID_CELL), false, Image.FORMAT_RGBA8, _bytes("tread"))
 
 func is_solid(x: float, z: float) -> bool:
+	if x > UNDER_X:
+		return cellar != null and cellar.is_solid(x - UNDER.x, z)
 	var i := int((x - inner.position.x) / SOLID_CELL)
 	var k := int((z - inner.position.y) / SOLID_CELL) * _solid_w + i
 	return i >= 0 and i < _solid_w and k >= 0 and k < _solid.size() and _solid[k] != 0
@@ -412,6 +443,8 @@ func village_spots() -> Dictionary:
 func floor_y(x: float, z: float) -> float:
 	if _in_yard(x, z):
 		return super(x, z)
+	if cellar and x > UNDER_X:
+		return cellar.floor_y(x - UNDER.x, z)
 	var gy := ground_y(x, z)
 	var key := Vector2i(floori(x / 4.0), floori(z / 4.0))
 	if _deck_in.has(key):
@@ -629,9 +662,7 @@ func _shore() -> void:
 				MeshLib.static_box(self, Vector3(a.distance_to(b) / n + 0.3, 5.0, 0.3), Vector3(c.x, y, c.y), atan2(-(b.y - a.y), b.x - a.x))
 
 func use(id: String) -> void:
-	if id == "hatch":
-		things.open_hatch()
-	elif id.begins_with("door:"):
+	if id.begins_with("door:"):
 		things.homes.set_door(id.get_slice(":", 1), id.get_slice(":", 2) == "1")
 
 # --- trees and plants -------------------------------------------------------------------------------
@@ -765,9 +796,129 @@ func _grass() -> void:
 	_stream.setup(self, _ht, _cell_y, _bytes("cell_bits"))
 	_raw = PackedByteArray()
 
+# --- the cellar under the ruin -----------------------------------------------------------------------
+
+const UNDER := Vector3(1500.0, 0.0, 0.0)      # it is this far off to one side: further than any eye of ours sees
+const UNDER_X := 750.0
+var cellar: WorldCellar              # there once we have opened it up (see dig)
+var below := false                   # our own eyes are down there: its air, its sounds and no sky
+var _yard_at: Array = []             # where a night begins up here: we, and the handcart (its place and its turn)
+
+func dig() -> void:
+	if cellar or Maps.apart or not Maps.unlocked("pince"):
+		return
+	var tick := Game.build_tick
+	var far_on := Game.built()
+	if tick.is_valid():
+		Game.build_tick = func(_f: float): tick.call(far_on)
+	cellar = WorldCellar.new()
+	cellar.map_id = "pince"
+	cellar.own_air = false
+	cellar.home_at = UNDER
+	cellar.position = UNDER
+	add_child(cellar)
+	cellar.set_process(false)
+	cellar.build(2026)
+	Game.build_tick = tick
+	for it: Dictionary in cellar.interactables:
+		it.pos = (it.pos as Vector3) + UNDER
+		interactables.append(it)
+	shroom_low = cellar.shroom_n
+	if things:
+		things.show_hatch()
+
+func is_under(p: Vector3) -> bool:
+	return p.x > UNDER_X
+
+func has_sky() -> bool:
+	return true
+
+## The two ends of the way down: [where we stand, which way we look], in the ruin and on the steps.
+func way_end(down: bool) -> Array:
+	return [UNDER + cellar.WAY_IN, 0.0] if down else things.hatch_side()
+
+func way(from: Vector3, to: Vector3) -> Vector3:
+	if is_under(from) == is_under(to) or cellar == null:
+		return to
+	return UNDER + cellar.HATCH_AT if is_under(from) else things.hatch_at() + Vector3(0, 0.8, 0)
+
+func far(from: Vector3, to: Vector3) -> float:
+	if is_under(from) == is_under(to) or cellar == null:
+		return from.distance_to(to)
+	return from.distance_to(way(from, to)) + way(to, from).distance_to(to)
+
+func on_map(p: Vector3) -> Vector3:
+	return things.hatch_at() if is_under(p) else p
+
+func low_spot(r: RandomNumberGenerator) -> Vector3:
+	return cellar.snail_spot(r) + UNDER
+
+func page_at(id: String) -> Vector3:
+	var p := super(id)
+	return cellar.page_at(id) if p == Vector3.INF and cellar else p
+
+func refresh_pages() -> void:
+	super()
+	if cellar:
+		cellar.refresh_pages()
+
+## Our eyes have gone down, or come up again: the other air, and none of the sky's light down there.
+func _change_air(down: bool) -> void:
+	below = down
+	outdoors = not down
+	has_paper = not down
+	wind_k = 0.0 if down else 1.0
+	_we.environment = cellar.env if down else env
+	for n: Node3D in [rain_fx, fireflies]:
+		n.visible = not down
+	moon.visible = not down
+	if down:
+		amb = cellar.amb
+	set_rain(_rain)
+	air_changed.emit()
+
+func set_time(k: float) -> void:
+	super(k)
+	if cellar:
+		cellar.set_time(k)
+	if below:
+		sun.visible = false
+		cam_attr.dof_blur_far_distance = cellar.cam_attr.dof_blur_far_distance
+
+func set_rain(r: float) -> void:
+	super(r)
+	if below:
+		rain_fx.emitting = false
+		RenderingServer.global_shader_parameter_set("rain_amount", WorldCellar.DAMP)
+
+func night_factor() -> float:
+	return 1.0 if below else super()
+
+func trail(pos: Vector3, yaw: float, size: float) -> void:
+	if cellar and is_under(pos):
+		cellar.trail(pos - UNDER, yaw, size)
+	else:
+		super(pos, yaw, size)
+
+func splat(pos: Vector3, yaw: float) -> void:
+	if cellar and is_under(pos):
+		cellar.splat(pos - UNDER, yaw)
+	else:
+		super(pos, yaw)
+
+func clear_marks() -> void:
+	super()
+	if cellar:
+		cellar.clear_marks()
+
 # --- as you walk about --------------------------------------------------------------------------------
 
 func follow(cam_pos: Vector3) -> void:
+	var down := cellar != null and is_under(cam_pos)
+	if down != below:
+		_change_air(down)
+	if down:
+		return
 	super(cam_pos)
 	if _stream:
 		_stream.follow(cam_pos)
@@ -782,10 +933,15 @@ func follow(cam_pos: Vector3) -> void:
 # --- snails -----------------------------------------------------------------------------------------------
 
 func snail_ok(x: float, z: float) -> bool:
+	if x > UNDER_X:
+		return cellar != null and cellar.snail_ok(x - UNDER.x, z)
 	return play.grow(-1.0).has_point(Vector2(x, z)) and not is_solid(x, z) and open_at(x, z)
 
 ## They are out where the pin is tonight; elsewhere there are fewer, and in the village hardly any.
 func snail_k_at(p: Vector3) -> float:
+	if is_under(p):
+		# as damp down there as ever, whatever the weather does up here
+		return WorldCellar.OUT_K * (130.0 + 260.0 * maxf(_rain, WorldCellar.DAMP)) / (130.0 + 260.0 * _rain)
 	var z := zone_at(p.x, p.z)
 	# (once the street lamps burn, they come to the gardens there after all)
 	var k := (1.0 + 0.10 * z.x + 0.18 * z.y) * lerpf(1.0, 0.62 if Village.has("lampak") else 0.16, z.z)
@@ -800,12 +956,16 @@ const RARE_WOOD := [[Snail.Species.ALBINO, 0.0025], [Snail.Species.LEFTY, 0.0018
 const RARE_MARSH := [[Snail.Species.POND, 0.006], [Snail.Species.RAMSHORN, 0.004], [Snail.Species.ALBINO, 0.0015]]
 
 func rare_at(p: Vector3) -> Array:
+	if is_under(p) and cellar:
+		return cellar.rare
 	var z := zone_at(p.x, p.z)
 	if z.y > 0.45:
 		return RARE_MARSH
 	return RARE_WOOD if z.x > 0.45 else rare
 
 func water_spot(r: RandomNumberGenerator, near: Vector3) -> Vector3:
+	if is_under(near):
+		return Vector3.INF
 	for attempt in 60:
 		var a := r.randf() * TAU
 		var d := r.randf_range(0.5, 14.0)
@@ -818,6 +978,7 @@ func water_spot(r: RandomNumberGenerator, near: Vector3) -> Vector3:
 
 ## Out of the bushes near somebody who is off in the fields, never in the village.
 func beast_spot(r: RandomNumberGenerator, pickers: Array, away: float) -> Vector3:
+	pickers = pickers.filter(func(p: Vector3): return not is_under(p))
 	if pickers.is_empty():
 		return Vector3.INF
 	var c: Vector3 = pickers[r.randi() % pickers.size()]
@@ -843,7 +1004,12 @@ func snail_spot(r: RandomNumberGenerator) -> Vector3:
 			return Vector3(x, ground_y(x, z), z)
 	return Vector3(spawn.x, ground_y(spawn.x, spawn.z - 3.0), spawn.z - 3.0)
 
+func snail_spot_beside(r: RandomNumberGenerator, c: Vector3, rmin: float, rmax: float) -> Vector3:
+	return cellar.snail_spot_beside(r, c - UNDER, rmin, rmax) + UNDER if cellar and is_under(c) else super(r, c, rmin, rmax)
+
 func snail_spot_near(r: RandomNumberGenerator, c: Vector3, rmin: float, rmax: float, avoid := Vector3.ZERO, avoid_cos := 2.0) -> Vector3:
+	if cellar and is_under(c):
+		return cellar.snail_spot_near(r, c - UNDER, rmin, rmax, avoid, avoid_cos) + UNDER
 	var fair := Vector3.INF
 	for attempt in 34:
 		var a := r.randf() * TAU

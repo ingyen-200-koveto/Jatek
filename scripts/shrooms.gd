@@ -44,11 +44,14 @@ func host_make(seed_v: int) -> Array:
 	var out: Array = []
 	for i in world.shroom_n:
 		out.append(_make(rng.randf_range(0.05, 0.6), out))
+	for i in world.shroom_low:
+		out.append(_make(rng.randf_range(0.05, 0.6), out, true))
 	return out
 
-func _make(g: float, others: Array) -> Dictionary:
+## low: down in the cellar.
+func _make(g: float, others: Array, low := false) -> Dictionary:
 	# no rain under a roof: the raincaller only comes up outdoors
-	var n := SHARE.size() if world.outdoors else SHARE.size() - 1
+	var n := SHARE.size() if world.has_sky() and not low else SHARE.size() - 1
 	var tot := 0.0
 	for i in n:
 		tot += float(SHARE[i])
@@ -60,15 +63,15 @@ func _make(g: float, others: Array) -> Dictionary:
 		if x <= acc:
 			k = i
 			break
-	var d := {"id": _next, "k": KINDS[k], "pos": _spot(others), "g": snappedf(g, 0.001)}
+	var d := {"id": _next, "k": KINDS[k], "pos": _spot(others, low), "g": snappedf(g, 0.001)}
 	_next += 1
 	return d
 
 ## A damp spot under the trees or by a log, away from the van and from other mushrooms.
-func _spot(others: Array) -> Vector3:
+func _spot(others: Array, low := false) -> Vector3:
 	var p := Vector3.ZERO
 	for attempt in 40:
-		p = world.snail_spot(rng)
+		p = world.low_spot(rng) if low else world.snail_spot(rng)
 		if world.water_depth(p.x, p.z) > 0.0 or world.is_solid(p.x, p.z):
 			continue
 		if Vector2(p.x - world.spawn.x, p.z - world.spawn.z).length() < 8.0:
@@ -89,16 +92,16 @@ func _spot(others: Array) -> Vector3:
 	return p
 
 ## Host: an eaten one comes back somewhere else a while later.
-func schedule_regrow(t: float) -> void:
-	_regrow.append(t + rng.randf_range(45.0, 90.0))
+func schedule_regrow(t: float, low := false) -> void:
+	_regrow.append([t + rng.randf_range(45.0, 90.0), low])
 
 ## Host: the mushrooms that come up this frame (an empty array most frames).
 func host_regrow(t: float) -> Array:
 	var out: Array = []
 	for i in range(_regrow.size() - 1, -1, -1):
-		if t >= float(_regrow[i]):
+		if t >= float(_regrow[i][0]):
+			out.append(_make(0.06, out, _regrow[i][1]))
 			_regrow.remove_at(i)
-			out.append(_make(0.06, out))
 	return out
 
 func snapshot() -> Array:
@@ -164,6 +167,11 @@ func grow(dt: float, rain: float) -> void:
 			continue
 		it.g = minf(1.0, g + rate * dt)
 		_show(it)
+
+## Is this one down in the cellar?
+func is_low(sid: String) -> bool:
+	var id := int(sid.trim_prefix("sh:"))
+	return items.has(id) and world.has_sky() and world.is_under(items[id].pos)
 
 func can_eat(sid: String) -> bool:
 	var id := int(sid.trim_prefix("sh:"))

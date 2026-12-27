@@ -204,6 +204,8 @@ func _ready() -> void:
 		Game.map = String(_args.map)
 		if not Game.maps.has(Game.map):
 			Game.maps.append(Game.map)
+	for id in String(_args.get("open", "")).split("/", false):
+		Game.maps.append(id)                  # test runs: --open=erdo/pince
 	Game.trace("card up")
 	world = Maps.make(first)
 	world.process_mode = Node.PROCESS_MODE_PAUSABLE
@@ -740,11 +742,12 @@ func _host_start_night() -> void:
 		Game.map = "szel"
 	# the night of the festival is up here in the valley, whatever the pin says
 	var feast := Village.fest_ready() and not Maps.apart
-	var where := Game.map if not feast or Maps.world_id(Game.map) == Maps.VALLEY else "szel"
+	var where := Game.map if not feast or Game.map != "pince" else "szel"
 	if world.map_id != Maps.world_id(where):
 		Net.to_all("goto", Maps.world_id(where))
 		await _go_world(Maps.world_id(where))
 	_starting = false
+	_set_place(FestNight.VAN_AT if feast else where)
 	if Game.season_over():
 		Game.season += 1
 		Game.night = 1
@@ -814,12 +817,15 @@ func _host_start_night() -> void:
 	Net.to_all("snail_add", add)
 
 func _begin_night(d: Dictionary) -> void:
+	if not Net.is_host():
+		Game.apply_progress(d.progress)
 	var where := String(d.info.get("map", "szel"))
 	if world.map_id != Maps.world_id(where):
 		# the host's "goto" may still be on its way: build the place right here
 		ui.show_loading(Maps.title(where))
 		_switch_world(Maps.world_id(where))
 		ui.hide_loading()
+	world.dig()
 	_place = where
 	var feast := d.has("fest")
 	_set_place(FestNight.VAN_AT if feast else where)
@@ -837,8 +843,6 @@ func _begin_night(d: Dictionary) -> void:
 		fest.looked[String(h)] = true
 	buyer.fest(feast)
 	buyer.set_price(int(d.info.get("price", 0)))
-	if not Net.is_host():
-		Game.apply_progress(d.progress)
 	world.refresh_folk()
 	length = float(d.len)
 	t = float(d.get("t", 0.0))
@@ -948,7 +952,7 @@ func _rain_at(k: float) -> float:
 func _sky_at(k: float) -> Vector2:
 	var info: Dictionary = night.get("info", {})
 	var what := String(info.get("sky", ""))
-	if what == "" or not world.outdoors:
+	if what == "" or not world.has_sky():
 		return Vector2.ZERO
 	var at := float(info.get("sky_at", 0.3))
 	var to := float(info.get("sky_to", 0.8))
@@ -1200,7 +1204,7 @@ func _process(dt: float) -> void:
 		world.set_rain(rain)
 	sky = _sky_at(k) if film == null else Vector2.ZERO
 	world.set_sky(sky.x, sky.y)
-	if not _sky_told and maxf(sky.x, sky.y) > 0.25 and running:
+	if not _sky_told and maxf(sky.x, sky.y) > 0.25 and running and world.outdoors:
 		_sky_told = true
 		var w := "storm" if sky.x > sky.y else "fog"
 		ui.banner(w, Game.t(w + "_t"), Game.t(w + "_d"))
@@ -1266,12 +1270,12 @@ func _process(dt: float) -> void:
 		if _clock_t > 4.0:
 			_clock_t = 0.0
 			Net.stream("clock", t)
-		if _rush_at >= 0.0 and t >= _rush_at and t < length - 20.0 and world.outdoors:
+		if _rush_at >= 0.0 and t >= _rush_at and t < length - 20.0 and world.has_sky():
 			_rush_at = -1.0
 			Net.to_all("rush", RUSH_SECS)
 		field.rush = 1.0 if t < _rush_until else 0.0
 		_flash_cd -= dt
-		if rain > 0.7 and world.outdoors and _flash_cd <= 0.0 and randf() < dt * (0.08 + 0.32 * sky.x):
+		if rain > 0.7 and world.has_sky() and _flash_cd <= 0.0 and randf() < dt * (0.08 + 0.32 * sky.x):
 			_flash_cd = lerpf(14.0, 4.5, sky.x)
 			Net.to_all("flash", randf_range(1.2, 3.8))
 		if t >= length and not fest.holds_midnight(dt):
@@ -1351,14 +1355,16 @@ func _scribble() -> void:
 	if not player.paper.wanted:
 		return
 	var out: Array = []
-	if buyer.visible and world.buyer_style == "van":
-		out.append([world.van_pos.x, world.van_pos.z, 0.0, PaperMap.VAN, Color(0.62, 0.07, 0.04), Game.t("map_buyer")])
+	if buyer.visible:
+		var there := world.on_map(world.van_pos)
+		out.append([there.x, there.z, 0.0, PaperMap.VAN, Color(0.62, 0.07, 0.04), Game.t("map_buyer")])
 	if player.lost_at != Vector3.INF:
 		out.append([player.lost_at.x, player.lost_at.z, 0.0, PaperMap.BUCKET, Color(0.10, 0.20, 0.52), Game.t("map_bucket")])
 	for id in remotes:
 		var rp := remotes[id] as RemotePlayer
 		if rp.visible and Net.players.has(id):
-			out.append([rp.position.x, rp.position.z, 0.0, PaperMap.FRIEND, Color.html(String(Net.players[id].look.get("top_color", "f2c230"))), Net.player_name(id)])
+			var there := world.on_map(rp.position)
+			out.append([there.x, there.z, 0.0, PaperMap.FRIEND, Color.html(String(Net.players[id].look.get("top_color", "f2c230"))), Net.player_name(id)])
 	for h: String in fest.open_haunts():
 		out.append([FestNight.HAUNTS[h].x, FestNight.HAUNTS[h].y, 0.0, PaperMap.ASK, Color(0.70, 0.06, 0.05), ""])
 	if fest.known:
@@ -1368,8 +1374,8 @@ func _scribble() -> void:
 		if fest.by == 0 and fest.at != Vector3.INF:
 			out.append([fest.at.x, fest.at.z, 0.0, PaperMap.ASK, Color(0.80, 0.50, 0.02), ""])
 	for id: String in Village.PAGES:
-		if Game.pages_wanted() and world.pages and world.pages.waiting(id) != Vector3.INF:
-			var p := world.pages.waiting(id)
+		if Game.pages_wanted() and world.page_at(id) != Vector3.INF:
+			var p := world.on_map(world.page_at(id))
 			out.append([p.x, p.z, 0.0, PaperMap.ASK, Color(0.70, 0.06, 0.05), ""])
 	out.append_array(errands.marks(PaperMap.MARKS - 1 - out.size()))
 	out.append([player.position.x, player.position.z, -player.yaw, PaperMap.ME, Color(0.42, 0.06, 0.62), ""])
@@ -1944,18 +1950,19 @@ func _scent(id: int) -> int:
 func _deer_view() -> Dictionary:
 	var me := Net.me()
 	var pk := {}
-	pk[me] = {"pos": player.global_position, "eye": player.camera.global_position, "look": -player.camera.global_basis.z,
-		"lamp": player.lamp_on, "sprint": player.sprinting, "n": _scent(me),
-		"busy": player.inspecting() or player.slip_t >= 0.0 or pairs.at_wall(me), "lost": _lost.has(me), "safe": _near_van(player.global_position) or world.lit_at(player.global_position)}
+	if not world.is_under(player.global_position):
+		pk[me] = {"pos": player.global_position, "eye": player.camera.global_position, "look": -player.camera.global_basis.z,
+			"lamp": player.lamp_on, "sprint": player.sprinting, "n": _scent(me),
+			"busy": player.inspecting() or player.slip_t >= 0.0 or pairs.at_wall(me), "lost": _lost.has(me), "safe": _near_van(player.global_position) or world.lit_at(player.global_position)}
 	for id in remotes:
 		var rp := remotes[id] as RemotePlayer
-		if not rp.visible:
+		if not rp.visible or world.is_under(rp.global_position):
 			continue
 		pk[id] = {"pos": rp.global_position, "eye": rp.global_position + Vector3(0, 1.6, 0), "look": rp.look_dir(),
 			"lamp": rp.lamp_on, "sprint": rp.running(), "n": _scent(id),
 			"busy": rp.inspecting or pairs.at_wall(id), "lost": _lost.has(id), "safe": _near_van(rp.global_position) or world.lit_at(rp.global_position)}
 	# snails left alone on the handcart smell just as good
-	if cart and cart_by == 0:
+	if cart and cart_by == 0 and not world.is_under(cart.global_position):
 		var n := 0
 		for p in cart_load:
 			n = maxi(n, (p as Array).size() if p != null else 0)
@@ -2408,11 +2415,7 @@ func _host_use(id: String, from: int) -> void:
 			there = true
 	if not there:
 		return
-	if id == "hatch":
-		Game.apply_buy("find:pince")
-		Net.to_all("used", [id, from])
-		Net.to_all("progress", Game.progress_state())
-	elif id.begins_with("page:"):
+	if id.begins_with("page:"):
 		var p := id.get_slice(":", 1)
 		if not Village.PAGES.has(p) or Game.pages.has(p):
 			return
@@ -2427,13 +2430,13 @@ func _host_use(id: String, from: int) -> void:
 		var house := id.get_slice(":", 1)
 		Net.to_all("used", ["door:%s:%d" % [house, 0 if (world as WorldValley).things.homes.is_open(house) else 1], from])
 	elif id.begins_with("sh:") and mode == Mode.PLAY and shrooms.can_eat(id):
-		shrooms.schedule_regrow(t)
+		shrooms.schedule_regrow(t, shrooms.is_low(id))
 		_tal(from, "shroom")
 		Net.to_all("used", [id, from])
 
 ## What one can also find on a walk between two nights.
 static func _by_day(id: String) -> bool:
-	return id == "hatch" or id.begins_with("page:") or id.begins_with("door:") or id.begins_with("res:") or id.begins_with("thing:")
+	return id.begins_with("pince:") or id.begins_with("page:") or id.begins_with("door:") or id.begins_with("res:") or id.begins_with("thing:")
 
 func _used(id: String, from: int) -> void:
 	if id.begins_with("sh:"):
@@ -2443,17 +2446,13 @@ func _used(id: String, from: int) -> void:
 		_page_found(id.get_slice(":", 1), from)
 		return
 	world.use(id)
-	if id == "hatch":
-		ui.banner("lamp", Game.t("found_cellar_t"), Game.t("found_cellar_sub") % Net.player_name(from))
-		Game.play("chime", -2.0, 0.8)
 
 ## A torn page of the notebook: whoever found it reads it there and then, the others hear of it.
 func _page_found(p: String, from: int) -> void:
 	if not Game.pages.has(p):
 		Game.pages.append(p)
 	Game.team_awards()
-	if world.pages:
-		world.pages.refresh()
+	world.refresh_pages()
 	Game.play("chime", -4.0, 1.15)
 	if from == Net.me():
 		player.paper.open(false)
@@ -2475,6 +2474,34 @@ func _climb(id: String) -> void:
 	player.climb(id)
 	await get_tree().create_timer(0.12).timeout
 	ui.fade_to(0.0, 0.35)
+	_climbing = false
+	player.enabled = (mode == Mode.PLAY and running and ui.screen == "play") or _roam
+
+## Down into the cellar under the ruin ("le") or up out of it ("fel"), each of us for himself, in the dark between
+## two breaths. "zar": it is not ours yet.
+func _hatch(what: String) -> void:
+	if what == "zar":
+		Game.play("locked", -3.0, 0.92)
+		tell(Game.t("hint_hatch") % Game.fmt_money(Maps.COST.pince) if Maps.on_offer("pince") else Game.t("hint_hatch_far"), 7.0)
+		return
+	if _climbing:
+		return
+	_climbing = true
+	if player.pulling():
+		_on_player("cart_let", null)       # (it does not go down steps)
+	player.paper.open(false)
+	player.enabled = false
+	ui.fade_to(1.0, 0.24)
+	for i in 5:
+		Game.play("step_road%d" % (randi() % 6 + 1), -1.0, randf_range(0.88, 1.02))
+		await get_tree().create_timer(0.16).timeout
+	if world is WorldValley and (what == "fel" or (world as WorldValley).cellar):
+		var end: Array = (world as WorldValley).way_end(what == "le")
+		player.spawn_at(end[0], end[1])
+		player.pitch = -0.45 if what == "le" else 0.0
+		world.follow(_eyes())
+	await get_tree().create_timer(0.14).timeout
+	ui.fade_to(0.0, 0.4)
 	_climbing = false
 	player.enabled = (mode == Mode.PLAY and running and ui.screen == "play") or _roam
 
@@ -2534,6 +2561,8 @@ func _on_player(kind: String, data: Variant) -> void:
 				pass
 			elif pairs.use(String(data)):
 				pass
+			elif String(data).begins_with("pince:"):
+				_hatch(String(data).get_slice(":", 1))
 			elif mode == Mode.LOBBY and _roam and not _by_day(String(data)):
 				_stop_roam(_use_tab(String(data)))
 			else:
@@ -2710,8 +2739,9 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 				var s := field.get_snail(int(data.id))
 				if s and s.state == Snail.State.HELD and s.holder == from:
 					var p: Vector3 = data.pos
-					p.x = clampf(p.x, world.play.position.x + 1, world.play.end.x - 1)
-					p.z = clampf(p.z, world.play.position.y + 1, minf(world.play.end.y - 1, world.field_back + 2.0))
+					if not world.is_under(p):
+						p.x = clampf(p.x, world.play.position.x + 1, world.play.end.x - 1)
+						p.z = clampf(p.z, world.play.position.y + 1, minf(world.play.end.y - 1, world.field_back + 2.0))
 					if fest.on and s.species == Snail.Species.GOLDEN:
 						p = fest.put(p)
 					elif not world.snail_ok(p.x, p.z):
@@ -2949,12 +2979,13 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 				_rush(float(data))
 		"flash":
 			world.lightning()
-			get_tree().create_timer(float(data)).timeout.connect(func(): Game.play("thunder", -3.0, randf_range(0.85, 1.1)))
+			get_tree().create_timer(float(data)).timeout.connect(func(): Game.play("thunder", -3.0 if world.outdoors else -17.0, randf_range(0.85, 1.1) if world.outdoors else 0.6))
 		"end":
 			_show_end(data)
 		"progress":
 			if not host:
 				Game.apply_progress(data)
+			world.dig()
 			ui.fill_home()
 			ui.refresh_lobby()
 			if not data.has("hush"):
@@ -3557,8 +3588,9 @@ func _test_use() -> void:
 		return
 	_args["_used"] = i
 	if i > 0:
-		print("[use] after %s: me at %s, loft \"%s\", pages %s, screen %s, reading %s, chapter %d" % [ids[i - 1], str(player.position.snapped(Vector3.ONE * 0.1)), player.loft,
-			str(Game.pages), ui.screen, str(ui.page_busy()), int(Game.story.ch)])
+		print("[use] after %s: me at %s, loft \"%s\", pages %s, screen %s, reading %s, chapter %d, snails near %d of %d%s" % [ids[i - 1], str(player.position.snapped(Vector3.ONE * 0.1)), player.loft,
+			str(Game.pages), ui.screen, str(ui.page_busy()), int(Game.story.ch), field.count_near(player.position, 12.0), field.snails.size(),
+			"".join(remotes.values().map(func(r: RemotePlayer): return ", %d at %s" % [r.peer, str(r.position.snapped(Vector3.ONE * 0.1))]))])
 		ui.close_page()
 	if i >= ids.size():
 		return

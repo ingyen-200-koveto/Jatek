@@ -622,8 +622,6 @@ func _hatch(root: Node3D) -> void:
 		_hatch_open = true
 		_hatch_k = 1.0
 		_hatch_lid.rotation.x = -1.95
-	else:
-		interactables.append({"id": "hatch", "pos": Vector3(w.x, _ruin_y + 0.3, w.y), "r": 1.0, "prompt": "use_hatch"})
 
 func use(id: String) -> void:
 	if id != "hatch" or _hatch_open:

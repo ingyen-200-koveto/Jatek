@@ -41,6 +41,7 @@ var night_on := false:             # a night is running: the things of the yard 
 var feast := false                 # and it is the night of the Snail Festival: everybody is at the stage
 var snail_reach := 0.0             # a wide world only has snails this near the pickers (0: everywhere)
 var shroom_n := 14                 # how many mushrooms are up when the night begins
+var shroom_low := 0                # and how many of them down in the valley's cellar
 var field_back := DITCH_Z          # snails stay on the near side of this line (the road is beyond it)
 var buyer_style := "van"           # "van": the buyer's van on the road; "cellar": at the foot of the stairs
 var hog_ok := true                 # the hedgehog comes out here
@@ -61,10 +62,13 @@ var pages: LostPages               # the torn pages of the notebook hidden here
 var walls: Array = []              # where two of us get up to the top of a wall: {"x": its foot below whoever goes up, x along it, z out of it (Transform3D)}
 var lofts := {}                    # places up a ladder: id -> {"at": floor (Transform3D), "half": how far you can go on it, "foot": where the ladder stands, "yaw"}
 var damp_min := 0.0                # how damp it is even without rain (the cellar)
+var own_air := true                # it brings its own sky, sun and air (the cellar under the valley takes turns with the valley's)
+var home_at := Vector3.ZERO        # where it lies in the world it belongs to (see WorldValley.dig)
 var amb := {"rain": 1.0, "frogs": 1.0, "crickets": 1.0}   # how loud each night sound is here
 var water_mats: Array = []         # open water materials: their mirror colour follows the light
 var rng := RandomNumberGenerator.new()
 var env: Environment
+var _we: WorldEnvironment
 var sky_mat: ShaderMaterial
 var sun: DirectionalLight3D
 var far_view := false             # up on a lookout: the eye looks far, nothing out there is blurred
@@ -336,6 +340,46 @@ func beast_spot(r: RandomNumberGenerator, pickers: Array, away: float) -> Vector
 func use(_id: String) -> void:
 	pass
 
+# --- a place under the ground that belongs to this world (the valley's cellar) ------------------------
+
+signal air_changed                 # our eyes went from the one air into the other: under the ground or out of it
+
+## It is made now, if it has not been yet.
+func dig() -> void:
+	pass
+
+## Is this spot under the ground?
+func is_under(_p: Vector3) -> bool:
+	return false
+
+## Is there a sky over any of it? (`outdoors` says whether there is one over our own head.)
+func has_sky() -> bool:
+	return outdoors
+
+## Where somebody at `from` has to go first on their way to `to`.
+func way(_from: Vector3, to: Vector3) -> Vector3:
+	return to
+
+## And how far that is altogether.
+func far(from: Vector3, to: Vector3) -> float:
+	return from.distance_to(to)
+
+## The spot on grandad's map for a place: what is under the ground is drawn where one goes down.
+func on_map(p: Vector3) -> Vector3:
+	return p
+
+## Somewhere down there that snails like.
+func low_spot(r: RandomNumberGenerator) -> Vector3:
+	return snail_spot(r)
+
+## Where the torn page `id` is still waiting to be found (INF: not here, or found already).
+func page_at(id: String) -> Vector3:
+	return pages.waiting(id) if pages else Vector3.INF
+
+func refresh_pages() -> void:
+	if pages:
+		pages.refresh()
+
 # --- shape of the land ----------------------------------------------------------------------
 
 func forest_edge(x: float) -> float:
@@ -601,21 +645,24 @@ func _environment() -> void:
 	env.adjustment_saturation = 1.22
 	env.adjustment_contrast = 1.06
 	Game.breathe()
-	var we := WorldEnvironment.new()
-	we.environment = env
-	if not Game.nan_guard_off:
-		var comp := Compositor.new()
-		comp.compositor_effects = [NanGuard.new()]
-		we.compositor = comp
-	Game.breathe()
 	cam_attr = CameraAttributesPractical.new()
 	cam_attr.dof_blur_far_enabled = true
 	cam_attr.dof_blur_far_distance = 32.0
 	cam_attr.dof_blur_far_transition = 40.0
 	cam_attr.dof_blur_amount = 0.07
-	we.camera_attributes = cam_attr
 	Game.breathe()
-	add_child(we)
+	if not own_air:
+		return
+	_we = WorldEnvironment.new()
+	_we.environment = env
+	if not Game.nan_guard_off:
+		var comp := Compositor.new()
+		comp.compositor_effects = [NanGuard.new()]
+		_we.compositor = comp
+	Game.breathe()
+	_we.camera_attributes = cam_attr
+	Game.breathe()
+	add_child(_we)
 	sun = DirectionalLight3D.new()
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 60.0

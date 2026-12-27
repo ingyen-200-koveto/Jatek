@@ -789,11 +789,19 @@ func _spread_marks(dt: float) -> void:
 
 func _step_marks(p: Player) -> void:
 	var me := p.global_position
-	var v := p.world.scale_pos + Vector3(0, 2.2, 0)
-	v.y += p.world.ground_y(v.x, v.z)
-	var d := me.distance_to(v)
-	_place_mark("van", v if d >= 9.0 else Vector3.INF, "%s  %d m" % [Game.t("van"), int(d)])
-	_place_mark("bucket", p.lost_at + Vector3(0, 0.6, 0) if p.lost_at != Vector3.INF else Vector3.INF, "%s  %d m" % [Game.t("your_bucket"), int(me.distance_to(p.lost_at)) if p.lost_at != Vector3.INF else 0])
+	_w = p.world
+	var v := _w.scale_pos + Vector3(0, 2.2, 0)
+	v.y += _w.ground_y(v.x, v.z)
+	_mark_on("van", v, me, 9.0, Game.t("van"))
+	_mark_on("bucket", p.lost_at, me, 0.0, Game.t("your_bucket"), 0.6)
+
+var _w: World
+
+## The sign over a thing at `at` (INF: none), `up` above it, unless it is nearer than `near`. When it is up there
+## and we are down in the cellar, or the other way round, the sign is over the way that leads to it.
+func _mark_on(id: String, at: Vector3, me: Vector3, near: float, what: String, up := 0.0) -> void:
+	var d := _w.far(me, at) if at != Vector3.INF and _w else 0.0
+	_place_mark(id, _w.way(me, at + Vector3(0, up, 0)) if at != Vector3.INF and _w and d > near else Vector3.INF, "%s  %d m" % [what, int(d)])
 
 ## Something somebody has lost, not far from here (INF: nothing).
 func set_thing_mark(at: Vector3, what: String, me: Vector3) -> void:
@@ -801,8 +809,7 @@ func set_thing_mark(at: Vector3, what: String, me: Vector3) -> void:
 
 ## Our own handcart, left standing somewhere (INF: it is with us, or there is none).
 func set_cart_mark(at: Vector3, me: Vector3) -> void:
-	var d := me.distance_to(at) if at != Vector3.INF else 0.0
-	_place_mark("cart", at + Vector3(0, 0.9, 0) if at != Vector3.INF and d > 6.0 else Vector3.INF, "%s  %d m" % [Game.t("your_cart"), int(d)])
+	_mark_on("cart", at, me, 6.0, Game.t("your_cart"), 0.9)
 
 ## The night of the festival, every frame (fest null: it is over).
 func set_fest(fest: FestNight, p: Player) -> void:
@@ -813,12 +820,10 @@ func set_fest(fest: FestNight, p: Player) -> void:
 		return
 	var me := p.global_position
 	var st := fest.podium()
-	var d := me.distance_to(st) if st != Vector3.INF else 0.0
-	_place_mark("stage", st + Vector3(0, 2.4, 0) if d > 7.0 else Vector3.INF, "%s  %d m" % [Game.t("fest_stage_n"), int(d)])
+	_mark_on("stage", st, me, 7.0, Game.t("fest_stage_n"), 2.4)
 	# the snail itself, unless it is in our own hand
-	var g := me.distance_to(fest.at)
 	var who := Net.player_name(fest.by) if fest.by != 0 else Snail.species_name(Snail.Species.GOLDEN)
-	_place_mark("gold", fest.at + Vector3(0, 0.75, 0) if fest.by != Net.me() and g > 3.0 else Vector3.INF, "%s  %d m" % [who, int(g)])
+	_mark_on("gold", fest.at if fest.by != Net.me() else Vector3.INF, me, 3.0, who, 0.75)
 	_deal_box.visible = p.carrying() and p.deal > 0.0
 	_deal_bar.value = clampf(p.deal / maxf(0.1, p.deal_need), 0.0, 1.0)
 

@@ -1396,10 +1396,6 @@ func _tab_team() -> void:
 	for id in Maps.LIST:
 		var open := Maps.unlocked(id)
 		var cost: int = Maps.COST[id]
-		if not open and cost < 0:
-			# a secret: only a hint where to look
-			_tab_box.add_child(_info_row("hatch", Game.t("map_secret"), Game.t("map_secret_d"), "", false, func(): pass))
-			continue
 		var btn := ""
 		var en := false
 		var cb := func(): pass
@@ -1411,6 +1407,8 @@ func _tab_team() -> void:
 				btn = Game.t("choose")
 				en = true
 				cb = func(): buy.emit("go:" + id)
+		elif not Maps.on_offer(id):
+			note = Game.t("map_first") % Maps.title(Maps.AFTER[id])
 		else:
 			btn = Game.t("open_for") % Game.fmt_money(cost)
 			en = Game.money >= cost

@@ -256,7 +256,10 @@ func host_sky(dt: float) -> Array:
 		n += 1 if (s as Snail).species == sp else 0
 	if n >= SKY_OUT:
 		return []
-	var i := rng.randi() % near.size()
+	var out: Array = range(near.size()).filter(func(j: int): return not world.is_under(near[j]))
+	if out.is_empty():
+		return []                      # (nobody is out under the sky)
+	var i: int = out[rng.randi() % out.size()]
 	var fwd: Vector3 = near_fwd[i] if i < near_fwd.size() else Vector3.ZERO
 	var d := make_snail(world.snail_spot_near(rng, near[i], 9.0, 20.0 if sp == Snail.Species.GHOST else 30.0, fwd, 0.55))
 	var r: Array = Snail.RARE[sp]

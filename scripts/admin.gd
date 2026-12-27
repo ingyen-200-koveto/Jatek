@@ -658,9 +658,7 @@ func _spot(id: String) -> Vector3:
 		var out := Basis(Vector3.UP, float(h[3])) * Vector3(0, 0, float(h[5]) + 1.6)
 		return Vector3(float(h[0]) + out.x, 0, float(h[2]) + out.z)
 	if id == "pince":
-		for l: Dictionary in w.interactables:
-			if String(l.get("id", "")) == "hatch":
-				return l.pos
+		return v.things.hatch_at()
 	return Vector3.INF
 
 ## The nearest place to stand to that: not in a wall, not in the water.

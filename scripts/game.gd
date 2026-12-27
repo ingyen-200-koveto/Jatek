@@ -1097,6 +1097,7 @@ const TXT := {
 	"chosen": ["Kiválasztva", "Chosen"],
 	"choose": ["Ide megyünk", "Go here"],
 	"open_for": ["Megnyitás · %s", "Open · %s"],
+	"map_first": ["Előbb: %s", "First: %s"],
 	"map_szel": ["Bükkös-dűlő, erdőszél", "Bükkös field, forest edge"],
 	"map_szel_d": ["Kaszáló az erdő szélén, árokkal, kúttal és a felvásárló furgonjával.", "A meadow at the forest edge with a ditch, a well and the buyer's van."],
 	"map_to": ["Alsóvölgy, tópart", "Lower valley, lakeside"],
@@ -1106,7 +1107,7 @@ const TXT := {
 	"map_mocsar": ["Nádas-mocsár", "Reed marsh"],
 	"map_mocsar_d": ["Pallóút a nád között, köd és békakoncert. A tocsogók szélén vízi ritkaságok élnek.", "A boardwalk through the reeds, mist and frog song. Rare water snails live at the pools."],
 	"map_pince": ["Titkos pince", "Secret cellar"],
-	"map_pince_d": ["Boltíves, nyirkos folyosók az erdészház alatt. Nincs eső, nincs hold, csak a fejlámpád.", "Damp vaulted passages under the forester's house. No rain, no moon, only your headlamp."],
+	"map_pince_d": ["Boltíves, nyirkos folyosók és egy barlang az erdészház alatt. Ha megvettétek, a rom csapóajtaján bármelyik éjszaka le- és feljárhattok.", "Damp vaulted passages and a cave under the forester's house. Once it's yours, the trapdoor in the ruin is open every night: go down and come up as you like."],
 	"map_bazis": ["Csigabázis", "Snail base"],
 	"sign_falu": ["Falu", "Village"],
 	"sign_ret": ["Kaszáló", "Meadow"],
@@ -1115,7 +1116,6 @@ const TXT := {
 	"sign_vad": ["VADKERÍTÉS\nBelépés csak engedéllyel!", "GAME FENCE\nEntry by permit only!"],
 	"sign_nev": ["CSIGAHÁZA", "CSIGAHÁZA"],
 	"sign_lakos": ["37 lakos  ·  csiga: megszámlálhatatlan", "pop. 37  ·  snails: beyond counting"],
-	"map_secret": ["???", "???"],
 	"sh_eye": ["Csigaszem", "Snail-eye"],
 	"sh_lure": ["Csalogató", "Lurecap"],
 	"sh_feather": ["Pihelépés", "Featherstep"],
@@ -1127,10 +1127,11 @@ const TXT := {
 	"eat_shroom": ["[{interact}] %s megevése", "[{interact}] Eat the %s"],
 	"shroom_small": ["%s: még kicsi, esőben megnő", "%s: still small, it grows in the rain"],
 	"hint_shroom": ["A játék gombái kitaláltak. A valóságban soha ne egyél olyan gombát, amit szakértő nem ismert fel biztosan!", "The mushrooms in this game are made up. In real life never eat a mushroom an expert hasn't identified for sure!"],
-	"use_hatch": ["[{interact}] Csapóajtó kinyitása", "[{interact}] Open the hatch"],
-	"found_cellar_t": ["Titkos lejárat!", "A secret way down!"],
-	"found_cellar_sub": ["%s kinyitotta az erdészház csapóajtaját. Új hely a térképen: Titkos pince.", "%s opened the hatch in the forester's house. A new place on the map: the Secret cellar."],
-	"map_secret_d": ["Az öreg bükkösben, a romos erdészháznál mintha üregesen kongana a föld…", "In the old beech wood, by the ruined forester's house, the ground sounds hollow…"],
+	"use_hatch": ["[{interact}] Le a pincébe", "[{interact}] Down into the cellar"],
+	"use_hatch_up": ["[{interact}] Fel a romhoz", "[{interact}] Up to the ruin"],
+	"use_hatch_shut": ["[{interact}] Lelakatolt csapóajtó", "[{interact}] Padlocked trapdoor"],
+	"hint_hatch": ["Le van lakatolva. A pincét otthon, az Indulás lapon nyithatjátok meg: %s.", "It's padlocked. You can open up the cellar at home, on the Head out page: %s."],
+	"hint_hatch_far": ["Le van lakatolva.", "It's padlocked."],
 	"garden_info": ["Saláta a fészerben: %d fej (+%d éjszakánként). Minden tartott csiga (most %d) egy fejet eszik meg egy éjszaka alatt, a jóllakott párokból kicsinyek kelnek.", "Lettuce in the shed: %d (+%d a night). Each kept snail (now %d) eats one a night, and fed pairs have young."],
 	"g_bed": ["Veteményes ágyás", "Lettuce bed"],
 	"g_bed_d": ["+4 fej saláta éjszakánként. Etetni és csalinak: éjszaka [{bait}] leteszed, és előmásznak rá.", "+4 lettuce a night. Food for the tanks, and bait: put one down at night with [{bait}] and they come crawling."],
@@ -1745,7 +1746,7 @@ func apply_buy(id: String, by_host := true) -> bool:
 			return true
 		"map":
 			var mc: int = Maps.COST.get(parts[1], -1)
-			if maps.has(parts[1]) or mc < 0 or money < mc:
+			if not Maps.on_offer(parts[1]) or money < mc:
 				return false
 			money -= mc
 			maps.append(parts[1])
@@ -1791,13 +1792,6 @@ func apply_buy(id: String, by_host := true) -> bool:
 			money += kept_value(int(e[0]), float(e[1]))
 			collection.remove_at(i)
 			return _spent()
-		"find":
-			if maps.has(parts[1]):
-				return false
-			maps.append(parts[1])
-			save_game()
-			base_changed.emit()
-			return true
 	var c := upgrade_cost(id)
 	if c < 0 or money < c or String(debt.seized) == id:
 		return false                 # (nobody mends what the bailiff has)
@@ -2613,6 +2607,10 @@ func build_step(frac: float) -> void:
 			build_tick.call(frac)
 		else:
 			_picture(SLICE)
+
+## How far the building has got, 0..1.
+func built() -> float:
+	return _built
 
 ## Every little thing that is made on the way calls this: when the last picture is SLICE ms old, there comes a
 ## new one before the work goes on. So whatever moves on the card keeps moving.

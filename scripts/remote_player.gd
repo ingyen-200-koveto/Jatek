@@ -78,7 +78,8 @@ func apply_state(s: Array) -> void:
 func _process(dt: float) -> void:
 	if not _have:
 		return
-	position = position.lerp(_target, minf(1.0, dt * 12.0))
+	# (down into the cellar or up out of it: they are simply there)
+	position = position.lerp(_target, minf(1.0, dt * 12.0)) if position.distance_squared_to(_target) < 400.0 else _target
 	_yaw = lerp_angle(_yaw, _target_yaw, minf(1.0, dt * 12.0))
 	rotation.y = _yaw
 	if fixed:

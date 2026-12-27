@@ -879,18 +879,28 @@ func _ruin() -> void:
 		solid(xf, Vector3(m.x, 1.2, m.y), Vector3(l, 2.8, 0.54) if along else Vector3(0.54, 2.8, l))
 	solid(xf, Vector3(1.65, 0.5, 0.18), Vector3(3.3, 1.2, 0.2), 0.49)
 	solid(xf, Vector3(HATCH.x, 0.2, HATCH.y), Vector3(1.36, 0.6, 1.24))
-	_lid_open = Maps.unlocked("pince")
+	_hatch = {"id": "", "pos": xf * Vector3(HATCH.x, 0.3, HATCH.y), "r": 1.0, "prompt": ""}
+	w.interactables.append(_hatch)
+	show_hatch()
 	_lid_k = 1.0 if _lid_open else 0.0
 	_lid.rotation.x = -1.95 * _lid_k
-	w.interactables.append({"id": "hatch", "pos": xf * Vector3(HATCH.x, 0.3, HATCH.y), "r": 1.0, "prompt": "use_hatch"})
 
-## Lifts the lid of the cellar.
-func open_hatch() -> void:
-	if _lid_open:
+var _hatch := {}
+
+## The lid over the cellar steps: under lock and key until the team has bought the cellar, open from then on.
+func show_hatch() -> void:
+	if _hatch.is_empty():
 		return
-	_lid_open = true
-	w.interactables = w.interactables.filter(func(it): return it.id != "hatch")
-	Game.play_at("slide", _lid.global_position, self, 0.0)
+	_lid_open = Maps.unlocked("pince")
+	_hatch.id = "pince:le" if _lid_open else "pince:zar"
+	_hatch.prompt = "use_hatch" if _lid_open else "use_hatch_shut"
+
+func hatch_at() -> Vector3:
+	return _hatch.pos
+
+## Where one comes out of it: [the place, which way one looks].
+func hatch_side() -> Array:
+	return [(_hatch.pos as Vector3) + Vector3(1.05, 0.0, 0.35), -PI / 2.0 - 0.5]
 
 # --- the marsh ----------------------------------------------------------------------------------------------
 
@@ -1136,6 +1146,7 @@ func _has(what: String) -> bool:
 
 ## Shows what has been mended in the village and which gates stand open.
 func refresh() -> void:
+	show_hatch()
 	for id: String in _homes:
 		var who := "ott"
 		match id:

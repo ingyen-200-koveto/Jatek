@@ -11,7 +11,7 @@ extends World
 
 ## Rooms: rectangle (x0, z0, x1, z1), wall height, vault rise, vault runs along x.
 const ROOMS := [
-	[Rect2(-3.2, 7.5, 6.4, 5.6), 1.85, 0.75, true],      # the landing at the foot of the steps
+	[Rect2(-4.6, 7.5, 9.2, 5.6), 1.85, 0.75, true],      # the landing at the foot of the steps
 	[Rect2(-2.4, -14.0, 4.8, 21.6), 1.75, 1.05, false],  # the wine gallery
 	[Rect2(-11.5, -1.6, 8.5, 6.8), 1.7, 0.85, true],     # root cellar, west
 	[Rect2(3.0, -9.2, 7.6, 9.4), 1.7, 0.9, true],        # spring room, east
@@ -24,6 +24,10 @@ const RIB_FOOT := 1.62
 const STAIRS := Rect2(-0.95, 13.0, 1.9, 6.5)
 const STEP_D := 0.3
 const STEP_H := 0.19
+const WAY_IN := Vector3(0.0, 0.0, 17.75)      # where one arrives on the steps from above
+const HATCH_AT := Vector3(0.0, 3.6, 18.5)     # and the way out over them
+const DAMP := 0.65                            # it is always this damp
+const OUT_K := 0.6                            # and so many of the usual snails are out
 const CAVE_C := Vector2(-1.0, -28.6)
 const CAVE_R := Vector2(9.0, 6.0)
 const POOL := Vector2(3.2, -30.2)
@@ -61,9 +65,11 @@ func _layout() -> void:
 	hog_ok = false
 	deer_ok = false
 	outdoors = false
-	damp_min = 0.65
+	damp_min = DAMP
 	water_y = POOL_Y
 	snail_k = 0.35
+	if not own_air:
+		interactables.append({"id": "pince:fel", "pos": HATCH_AT, "r": 1.0, "prompt": "use_hatch_up"})
 	light_k = 0.0
 	fog_k = 1.0
 	amb = {"rain": 0.06, "frogs": 0.0, "crickets": 0.0}
@@ -217,13 +223,12 @@ func _environment() -> void:
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	env.fog_aerial_perspective = 0.0
 	env.fog_sky_affect = 0.0
-	sun.visible = false
-	moon.visible = false
 
 func set_time(k: float) -> void:
 	_time_k = clampf(k, 0.0, 1.0)
-	sun.visible = false
-	moon.visible = false
+	if own_air:
+		sun.visible = false
+		moon.visible = false
 	env.ambient_light_color = Color(0.3, 0.32, 0.38)
 	env.ambient_light_energy = 0.10
 	env.fog_light_color = Color(0.02, 0.02, 0.025)
@@ -243,18 +248,21 @@ func night_factor() -> float:
 func set_rain(r: float) -> void:
 	_rain = clampf(r, 0.0, 1.0)
 	# the walls sweat whatever the weather does outside
-	RenderingServer.global_shader_parameter_set("rain_amount", 0.7)
+	if own_air:
+		RenderingServer.global_shader_parameter_set("rain_amount", DAMP)
 	_wind_to = 0.0
-	if rain_fx:
-		rain_fx.emitting = false
-		rain_fx.visible = false
 	set_time(_time_k)
 
 func set_season_night(n: int) -> void:
 	_night_n = n
-	if fireflies:
-		fireflies.emitting = false
-		fireflies.visible = false
+
+## Trails and squashed ones, but neither rain nor fireflies.
+func _effects() -> void:
+	super()
+	for n in [rain_fx, fireflies]:
+		(n as Node).free()
+	rain_fx = null
+	fireflies = null
 
 func lightning() -> void:
 	pass
