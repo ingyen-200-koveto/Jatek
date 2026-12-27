@@ -21,7 +21,10 @@ func _init(place: String, more: Array = []) -> void:
 		var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(LIST))
 		if d is Dictionary:
 			_lists = d
-	_left = PackedStringArray(more + (_lists.get(place, []) as Array))
+	var all: Array = more + (_lists.get(place, []) as Array)
+	if place == Maps.VALLEY and Maps.unlocked("pince"):
+		all += _lists.get("pince", []) as Array          # (the cellar is put together along with the valley)
+	_left = PackedStringArray(all)
 	_all = maxi(1, _left.size())
 	_left.reverse()
 

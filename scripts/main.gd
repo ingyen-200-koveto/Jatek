@@ -823,6 +823,17 @@ func _host_start_night() -> void:
 		add.push_front(FestNight.make_snail(field, plan, world))
 	Net.to_all("snail_add", add)
 
+## The cellar has just been bought: what it needs is read in small steps, then it is put together.
+func _dig() -> void:
+	var w := world as WorldValley
+	if w == null or w.cellar or not Maps.unlocked("pince"):
+		return
+	var ahead := Ahead.new("pince")
+	while not ahead.here():
+		await get_tree().process_frame
+	if world == w:
+		world.dig()
+
 func _begin_night(d: Dictionary) -> void:
 	if not Net.is_host():
 		Game.apply_progress(d.progress)
@@ -2996,7 +3007,7 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 		"progress":
 			if not host:
 				Game.apply_progress(data)
-			world.dig()
+			_dig()
 			ui.fill_home()
 			ui.refresh_lobby()
 			if not data.has("hush"):

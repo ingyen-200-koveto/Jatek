@@ -3,7 +3,7 @@
 # GODOT=path of the engine; OUT=folder for the notes
 cd "$(dirname "$0")/.."; G=${GODOT:-godot}; O=${OUT:-/tmp/elore}; mkdir -p $O
 run() { timeout 60 $G --headless --path . --audio-driver Dummy res://tools/elore.tscn -- --elore_to=$O/$1.txt $2 > $O/$1.log 2>&1; }
-run volgy "" & run pince "--auto --solo --map=pince" & wait
+run volgy "" & run pince "--auto --solo --map=pince --open=erdo/pince" & wait
 python3 - $O <<'PY'
 import json, os, sys
 o = sys.argv[1]

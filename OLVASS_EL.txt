@@ -1,4 +1,4 @@
-CSIGASZEDŐ – teszt verzió 0.13.1
+CSIGASZEDŐ – teszt verzió 0.14.0
 ================================
 
 Indítás: Csigaszedo.exe (Windows 10/11, 64 bit). Nem kell telepíteni.
