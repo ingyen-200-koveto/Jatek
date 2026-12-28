@@ -542,6 +542,8 @@ func _props() -> void:
 			["village_ora", Vector3(-16.5, 1.6, -16.5), Vector3(-7.9, 4.8, -26.6)],
 			["village_bolt", Vector3(-10.4, 1.6, -21.8), Vector3(-17.6, 1.55, -27.2)],
 			["village_malom", Vector3(-22.6, 1.7, 136.0), Vector3(-18.0, 1.1, 131.8)],
+			["village_viztorony", Vector3(-15.9, 2.9, -43.6), Vector3(-24.5, 4.8, -55.5)],
+			["village_radio", Vector3(-43.2, 1.7, -16.6), Vector3(-45.4, 2.4, -28.5)],
 			["village_szinpad", Vector3(-2.3, 1.65, -13.0), Vector3(2.4, 2.0, -21.4)]]:
 		cam_views[v[0]] = Shed.aim(v[1], v[2])
 
@@ -955,9 +957,18 @@ func lit_at(p: Vector3) -> bool:
 const RARE_WOOD := [[Snail.Species.ALBINO, 0.0025], [Snail.Species.LEFTY, 0.0018]]
 const RARE_MARSH := [[Snail.Species.POND, 0.006], [Snail.Species.RAMSHORN, 0.004], [Snail.Species.ALBINO, 0.0015]]
 
+## Two that live in one place each: the candy-striped one under the apple trees, the star-spangled one up at the fort.
+const RARE_ORCHARD := [[Snail.Species.CANDY, 0.014], [Snail.Species.ALBINO, 0.003]]
+const RARE_FORT := [[Snail.Species.STAR, 0.011], [Snail.Species.ALBINO, 0.003]]
+
 func rare_at(p: Vector3) -> Array:
 	if is_under(p) and cellar:
 		return cellar.rare
+	var from := func(id: String) -> float: return Vector2(p.x - float(J.places[id][0]), p.z - float(J.places[id][1])).length()
+	if from.call("gyumolcsos") < 17.0:
+		return RARE_ORCHARD
+	if from.call("var") < 27.0:
+		return RARE_FORT
 	var z := zone_at(p.x, p.z)
 	if z.y > 0.45:
 		return RARE_MARSH

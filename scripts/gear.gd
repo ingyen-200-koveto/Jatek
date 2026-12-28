@@ -112,7 +112,9 @@ const FELV := "res://assets/props/felvasarlo.glb"   # the snail buyer's van and 
 const BUSZ := "res://assets/props/busz.glb"        # the old coach the caravan is traded up for (busz.py)
 const SZINPAD := "res://assets/props/szinpad.glb"  # the festival's stage, mended and in ruins (szinpad.py)
 const BARLANG := "res://assets/props/barlang.glb"  # the cave behind the cellar (barlang_shape.py)
-const FARM := "res://assets/props/farm.glb"        # the snail ranch and the pumpkin patch at home (farm.py)
+const FARM := "res://assets/props/farm.glb"
+const TORONY := "res://assets/props/torony.glb"              # the water tower and what it feeds (tools/blender/torony.py)
+const RADIO := "res://assets/props/radio.glb"                # the radio station (tools/blender/radio.py)        # the snail ranch and the pumpkin patch at home (farm.py)
 const KIS := "res://assets/props/aprosag.glb"      # what goes along for one night, and the kettle at home (aprosag.py)
 const STORED := ["pince_krumpli", "pince_zsak1", "pince_zsak2", "pince_polc", "pince_polc_uveg", "pince_szarny_b", "pince_szarny_j",      # dry in the damp cellar
 	"oriashordo_a", "oriashordo_b", "oriashordo_c", "hordoletra", "palacktarto", "palack_a", "palack_b", "palack_a_tav", "palack_b_tav",
@@ -253,6 +255,18 @@ static func mat(n: String, dry := false) -> Material:
 			out.set_shader_parameter("rough", 0.35)
 			out.set_shader_parameter("glow", Color(1.0, 0.86, 0.62))
 			out.set_shader_parameter("glow_k", 1.3)
+		"jelek_fel":
+			# ON AIR, lit from behind
+			out = _painted("jelek")
+			out.set_shader_parameter("dim", 0.6)
+			out.set_shader_parameter("rough", 0.3)
+			out.set_shader_parameter("glow", Color(1.0, 0.62, 0.5))
+			out.set_shader_parameter("glow_k", 2.2)
+		"jelzo":
+			# the red lamps on whatever stands higher than the trees
+			var m := ShaderMaterial.new()
+			m.shader = load("res://shaders/jelzo.gdshader")
+			out = m
 		"busz_villogo":
 			var m := ShaderMaterial.new()
 			m.shader = load("res://shaders/villogo.gdshader")

@@ -25,6 +25,7 @@ const STAGE := Vector2(2.6, -21.5)       # the middle of the festival's stage (t
 var w: WorldValley
 var homes: ValleyHomes                  # the houses one can walk into
 var places: ValleyPlaces                # castle, mill, railway, lake
+var works: ValleyWorks                  # the water tower with its sprinklers, the radio station
 var _homes := {}                         # house -> [its panes, its lights, its bulbs]
 var _lamps: Array = []                   # [bulb, light] of every street lamp
 var _hands: Array = []                   # [hour hand, minute hand] on each side of the tower
@@ -62,6 +63,10 @@ func build() -> void:
 	add_child(places)
 	Game.stage = "places"
 	places.build()
+	Game.stage = "works"
+	works = ValleyWorks.new(self)
+	add_child(works)
+	works.build()
 	Game.stage = "_shop"
 	_shop()
 	Game.stage = "_church"
@@ -1357,6 +1362,7 @@ func refresh() -> void:
 		var body: StaticBody3D = g.body
 		body.process_mode = Node.PROCESS_MODE_DISABLED if open else Node.PROCESS_MODE_INHERIT
 	_show_stage()
+	works.refresh()
 	_far_lights()
 	_live.clear()
 	if not Maps.unlocked("mocsar"):
@@ -1381,6 +1387,7 @@ func _far_lights() -> void:
 	if _has("szinpad"):
 		for x: float in [-2.4, -1.2, 0.0, 1.2, 2.4]:
 			at_.append([stage * Vector3(x, 2.9, 1.5), [Color(1.0, 0.55, 0.35), Color(1.0, 0.85, 0.45), Color(0.55, 0.95, 0.6)][int(x * 5.0 + 12.0) % 3], 0.6])
+	at_.append_array(works.far_lights())
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true

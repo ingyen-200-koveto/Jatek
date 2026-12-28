@@ -842,6 +842,8 @@ func _walk(dt: float) -> void:
 	speed *= (1.0 + Game.FAST_K * Game.skill_lv("fast")) * adm_speed
 	if Game.kit.has("tea"):
 		speed *= Village.TEA_K             # warm to the toes
+	if Village.perk(Snail.Species.CANDY):
+		speed *= Village.SUGAR_K
 	if sprinting:
 		speed *= 1.55
 	if crouching:

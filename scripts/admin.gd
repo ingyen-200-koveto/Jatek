@@ -42,7 +42,7 @@ const PLACES := [
 	["home", "Home, at the gate"], ["van", "The buyer"], ["ter", "Town square"], ["templom", "Church"], ["bolt", "Store"], ["kut", "Windmill"],
 	["kereszt", "Historical marker"], ["kaptarak", "Beehives"], ["rom", "Ruined cabin"], ["les", "Deer stand"], ["suni", "The hedgehog's nest"], ["pince", "Cellar entrance"],
 	["kilato", "Lookout"], ["to_part", "Lakeside, boat"], ["allomas", "Train depot"], ["sorompo", "Railroad crossing"], ["gyumolcsos", "Orchard"],
-	["malom", "Watermill"], ["var", "Old fort"], ["banya", "Quarry"],
+	["malom", "Watermill"], ["viztorony", "Water tower"], ["radio", "Radio station"], ["var", "Old fort"], ["banya", "Quarry"],
 ]
 const SKIES := [
 	["Dry", {"rain": 0.0, "shower": false}, ""], ["Drizzle", {"rain": 0.28, "shower": false}, ""], ["Rain", {"rain": 0.62, "shower": false}, ""],
@@ -196,6 +196,8 @@ func test(page: String, words: String) -> void:
 			print("[adm] %s: %s, we stand %.1f m from it, water %.2f, solid %s" % [p[1], str(q.snapped(Vector3(0.1, 0.1, 0.1))), Vector2(f.x - q.x, f.z - q.z).length(), m.world.water_depth(f.x, f.z), str(m.world.is_solid(f.x, f.z))])
 		return
 	var hit := words == ""
+	if _list == null:
+		return
 	for b: Button in _list.find_children("*", "Button", true, false):
 		if not hit and b.text == words:
 			hit = true
@@ -565,7 +567,7 @@ func _page_home() -> void:
 		Game.debt.due = true
 		_changed(), not bool(Game.debt.due) and not Village.debt_settled(), 76], ["−", pay.bind(-1), paid() > 0], ["+", pay.bind(1), not Village.debt_settled()]])
 	_strip([["Make the next night festival night", func():
-		for r: Dictionary in Village.on_offer():
+		for r: Dictionary in Village.REPAIRS:
 			if not Game.village.has(r.id):
 				Game.village.append(r.id)
 		Game.debt = Village.fresh_debt()
@@ -575,13 +577,11 @@ func _page_home() -> void:
 		Game.fest.last = ""
 		_changed(), not Village.fest_ready()]])
 	_head("Repairs in town")
-	for r: Dictionary in Village.on_offer():
+	for r: Dictionary in Village.REPAIRS:
 		var on := Village.has(r.id)
 		_row(String(r.icon), Game.t("v_" + String(r.id)), "done" if on else "not done yet", [["break" if on else "fix", _flip.bind(Game.village, r.id), true, 124]])
 	_head("Garden and home")
 	for g: Dictionary in Game.GARDEN:
-		if g.has("soon"):
-			continue
 		var id: String = g.id
 		_row(String({"bed": "lettuce", "glass": "glasshouse"}.get(id, id)), Game.t("g_" + id), _yes(Game.garden.has(id)), [["remove" if Game.garden.has(id) else "add", func():
 			if Game.garden.has(id):

@@ -13,6 +13,7 @@ const LID_YAW := [0.18, 0.10]
 
 var npc: CharRig
 var radio: AudioStreamPlayer3D
+var _news: Speech                    # the words that come out of it
 var _van: Node3D                 # everything of his, in the van's own space (or the table's)
 var _night := 0.0
 var _on := 0.0                   # the lights: 0 off .. 1 on, flickering on the way
@@ -336,6 +337,29 @@ func start_radio() -> void:
 			s.loop = true
 		radio.stream = s
 		radio.play()
+
+## What W-SLOW reads out: the music steps back, the station's own few notes, then the words, over the radio on the
+## counter. `answer`: what he has to say to that.
+func on_air(words: String, answer := "") -> void:
+	if _van == null:
+		return
+	if _news == null:
+		_news = ValleyWorks._voice(_van, radio.position + Vector3(0, 0.30, 0))
+	Game.play_at("radio_szignal", radio.global_position, self, -7.0)
+	var secs := maxf(5.0, 2.4 + words.length() * 0.045)
+	var tw := create_tween()
+	tw.tween_property(radio, "volume_db", -36.0, 0.5)
+	tw.tween_interval(1.5)
+	tw.tween_callback(func(): _news.say(words))
+	tw.tween_interval(secs)
+	tw.tween_property(radio, "volume_db", -14.0, 1.5)
+	if answer != "":
+		tw.parallel().tween_callback(func():
+			if said_nothing():
+				say(answer))
+
+func said_nothing() -> bool:
+	return _speech == null or _speech.lasts() <= 0.0
 
 ## How dark it is decides whether the lights are on.
 func set_night(n: float) -> void:

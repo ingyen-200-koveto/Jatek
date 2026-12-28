@@ -1420,11 +1420,11 @@ func _tab_team() -> void:
 
 ## Snail Hollow: what can be mended, and what the shop has once it is open.
 func _tab_village() -> void:
-	var head := _label(Game.t("vil_head") % [Game.village.size(), Village.on_offer().size()], 18, body_font, MUTED)
+	var head := _label(Game.t("vil_head") % [Game.village.size(), Village.REPAIRS.size()], 18, body_font, MUTED)
 	head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	head.custom_minimum_size.x = 620
 	_tab_box.add_child(head)
-	for r: Dictionary in Village.on_offer():
+	for r: Dictionary in Village.REPAIRS:
 		var id: String = r.id
 		var c := Village.repair_cost(id)
 		var row := _info_row(String(r.icon), Game.t("v_" + id), Game.t("v_" + id + "_d"), Game.fmt_money(c) if c >= 0 else "", c >= 0 and Game.money >= c,
@@ -1451,8 +1451,6 @@ func _tab_garden() -> void:
 	_tab_box.add_child(head)
 	_tab_box.add_child(_why("garden_why"))
 	for g: Dictionary in Game.GARDEN:
-		if g.has("soon"):
-			continue
 		var id: String = g.id
 		var owned := Game.garden.has(id)
 		var cost := int(g.cost)
@@ -1908,19 +1906,18 @@ func _tab_awards() -> void:
 	for i in Game.AWARDS.size():
 		var a: Dictionary = Game.AWARDS[i]
 		var got_k := 1.0 if Game.awards_got.has(a.id) else 0.0
-		var frac := minf(1.0, float(Game.tally.get(a.stat, 0.0)) / float(a.n))
+		var frac := minf(1.0, float(Game.tally.get(a.stat, 0.0)) / Game.award_need(a))
 		list.append([got_k * 10.0 + frac - i * 0.0001, a])
 	list.sort_custom(func(x, y): return x[0] > y[0])
 	list = list.map(func(x): return x[1])
 	for a in list:
 		var got: bool = Game.awards_got.has(a.id)
-		var of := float(a.n)
+		var of := Game.award_need(a)
 		var have := minf(float(Game.tally.get(a.stat, 0.0)), of)
 		if String(a.stat) == "kg" and Game.pounds():
 			# the text beside it says pounds, in round numbers
-			have *= Game.LB
-			of = snappedf(of * Game.LB, 10.0)
-			have = minf(have, of)
+			of = float(a.lb)
+			have = minf(have * Game.LB, of)
 		var note := Game.t("award_got") if got else ("%s / %s" % [_short_num(have), _short_num(of)])
 		var row := _info_row(String(a.icon), Game.t("aw_" + a.id), Game.t("aw_" + a.id + "_d"), "", false, Callable(), note, OK if got else MUTED)
 		if not got:
@@ -2955,7 +2952,7 @@ func fill_home() -> void:
 	if not best.is_empty():
 		_home_list.add_child(_info_row("bucket", Game.t("home_work"), _can_or_need(best[0], best[1]), "", false, Callable()))
 	best = []
-	for r: Dictionary in Village.on_offer():
+	for r: Dictionary in Village.REPAIRS:
 		var c := Village.repair_cost(r.id)
 		if c >= 0 and (best.is_empty() or c < int(best[1])):
 			best = [Game.t("v_" + String(r.id)), c]

@@ -24,6 +24,7 @@ var running := false
 var rain := 0.3
 var sky := Vector2.ZERO                  # how much of a thunderstorm (x) and of a fog (y) there is
 var _sky_told := false
+var _on_air: OnAir                 # what W-SLOW reads out tonight
 var stats := {}
 var buckets := {}               # host only: peer -> [[mm, species], ...]
 var cart: Cart                  # the team's handcart, while it is out
@@ -419,7 +420,7 @@ func _go_menu() -> void:
 	errands.clear()
 	player.park()
 	_clear_remotes()
-	buyer.radio.stop()
+	_radio_off()
 	_score_k = 1.0
 	Game.score_fade(1.0)
 	RenderingServer.global_shader_parameter_set("lamp_pos", Vector4(0, -100, 0, 0))
@@ -541,7 +542,7 @@ func _go_lobby() -> void:
 	world.set_time(0.06)
 	_score_k = 1.0
 	Game.score_fade(1.0)
-	buyer.radio.stop()
+	_radio_off()
 	RenderingServer.global_shader_parameter_set("lamp_pos", Vector4(0, -100, 0, 0))
 	_view = "team"
 	if _args.has("tab"):
@@ -934,6 +935,9 @@ func _begin_night(d: Dictionary) -> void:
 	Game.play_music("night")
 	if not feast:
 		buyer.start_radio()              # (that night the band plays)
+		if world is WorldValley and Village.has("radio"):
+			(world as WorldValley).things.works.play(true)
+			_on_air = OnAir.new(d.info, length, Village.has("viztorony") and float(d.info.rain) < Village.WATER_MIN - 0.03)
 	if String(d.get("took", "")) != "":
 		ui.banner("danger", Game.t("ban_took_t"), Game.t("ban_took") % Village.thing(String(d.took)))
 		Game.play("locked", -2.0, 0.8)
@@ -956,6 +960,21 @@ func _begin_night(d: Dictionary) -> void:
 		_show_hint("hint_fest", 16.0, true)
 	elif Game.night <= 2 or not _hints_seen.has(hk):
 		_show_hint(hk, 9.0)
+
+## W-SLOW reads something out: on Earl's radio, and from the horn on the station's own wall.
+func _announce() -> void:
+	var said: Array = _on_air.step(t) if _on_air else []
+	if said.is_empty():
+		return
+	print("[air] %.1f s: " % t, said[0])
+	(world as WorldValley).things.works.on_air(said[0])
+	buyer.on_air(said[0], Game.t("q_radio_%d" % (1 + absi(int(night.info.seed)) / 7 % 2)) if said[1] and t < 30.0 else "")
+
+func _radio_off() -> void:
+	buyer.radio.stop()
+	_on_air = null
+	if world is WorldValley:
+		(world as WorldValley).things.works.play(false)
 
 ## Weather is worked out the same way on every machine from the night's settings.
 func _rain_at(k: float) -> float:
@@ -1233,6 +1252,8 @@ func _process(dt: float) -> void:
 		world.set_rain(rain)
 	sky = _sky_at(k) if film == null else Vector2.ZERO
 	world.set_sky(sky.x, sky.y)
+	if _on_air and running:
+		_announce()
 	if not _sky_told and maxf(sky.x, sky.y) > 0.25 and running and world.outdoors:
 		_sky_told = true
 		var w := "storm" if sky.x > sky.y else "fog"
@@ -1820,7 +1841,7 @@ func _show_end(d: Dictionary) -> void:
 		_fest_over()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	ui.show_end(d)
-	buyer.radio.stop()
+	_radio_off()
 	_score_k = 1.0
 	Game.score_fade(1.0)
 	RenderingServer.global_shader_parameter_set("lamp_pos", Vector4(0, -100, 0, 0))
@@ -2875,6 +2896,7 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 		"buy":
 			var had := String(Game.debt.seized)
 			if host and (mode == Mode.END or mode == Mode.LOBBY) and Game.apply_buy(String(data), from == Net.me()):
+				print("[buy] ", data, ", left ", Game.money)
 				Net.to_all("progress", Game.progress_state())
 				Net.to_all("did", [String(data), from, had])
 		# everyone follows
@@ -3469,6 +3491,7 @@ func _test_belongings() -> void:
 		var v := String(_args.get(key, ""))
 		return everything if v == "all" else Array(v.split(",", false))
 	if _args.has("garden"):
+		Game.garden = {}
 		for id in list.call("garden", Game.GARDEN.map(func(g: Dictionary) -> String: return g.id)):
 			Game.garden[id] = true
 	if _args.has("lettuce"):
@@ -3478,9 +3501,9 @@ func _test_belongings() -> void:
 	if _args.has("kit"):
 		Game.kit = list.call("kit", Village.KIT.keys())
 	if _args.has("village"):
-		Game.village = list.call("village", Village.on_offer().map(func(r: Dictionary) -> String: return r.id))
+		Game.village = list.call("village", Village.REPAIRS.map(func(r: Dictionary) -> String: return r.id))
 	if _args.has("keep"):
-		for sp in list.call("keep", ["2", "3", "4", "5", "6", "7"]):
+		for sp in list.call("keep", ["2", "3", "4", "5", "6", "7", "10", "11"]):
 			var r: Array = Snail.RARE[int(sp)]
 			Game.collection.append([int(sp), (float(r[3]) + float(r[4])) * 0.5, float(int(sp)) * 3.1])
 	if _args.has("picked"):
@@ -3498,7 +3521,7 @@ func _test_belongings() -> void:
 	if _args.has("fest"):
 		# everything is ready for the festival (--fest=kut|rom|les|kilato: and that is where the snail is)
 		Game.story.ch = Game.CHAPTERS.size() - 1
-		Game.village = Village.on_offer().map(func(r: Dictionary) -> String: return r.id)
+		Game.village = Village.REPAIRS.map(func(r: Dictionary) -> String: return r.id)
 		Game.pages = Village.PAGES.duplicate()
 		Game.maps = Maps.LIST.duplicate()
 		Game.debt.paid = Village.DEBT.size()
@@ -4001,6 +4024,11 @@ func _test_hooks() -> void:
 		for e in String(_args.adm).split(";"):
 			if _frames == int(e.get_slice(":", 0)):
 				admin.test(e.get_slice(":", 1), e.get_slice(":", 2) if e.get_slice_count(":") > 2 else "")
+	if _args.has("put") and admin and mode == Mode.PLAY and t >= float(String(_args.put).get_slice(":", 0)):
+		# test (with --adm=1:shut): --put=SEC:kind,n;kind,n puts so many snails of a kind down in front of us
+		for q in String(_args.put).get_slice(":", 1).split(";"):
+			admin._snails(int(q.get_slice(",", 0)), int(q.get_slice(",", 1)))
+		_args.erase("put")
 	if _args.has("notes") and mode == Mode.PLAY and _frames == int(_args.notes):
 		# test: --notes=FRAME: a few snails picked, a rare one, a friend's rare one, the night's job done
 		_on_player("in", [[31.0, Snail.Species.ROMAN], [30.0, Snail.Species.ROMAN], [22.0, Snail.Species.GROVE], [28.0, Snail.Species.ALBINO]])

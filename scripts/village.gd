@@ -16,8 +16,8 @@ const REPAIRS := [
 	{"id": "ora", "cost": 9000, "icon": "churchbell"},       # the church clock: the bell tells the time, and gives half a minute
 	{"id": "malom", "cost": 15000, "icon": "mill"},          # the mill: its bran on the fields makes the snails fat
 	{"id": "bolt", "cost": 20000, "icon": "shop"},           # the store: help for one night
-	{"id": "viztorony", "cost": 28000, "icon": "watertower", "soon": true}, # the water tower: on dry nights the sprinklers run
-	{"id": "radio", "cost": 36000, "icon": "radio", "soon": true},         # the radio station: it reads out the price of snails
+	{"id": "viztorony", "cost": 28000, "icon": "watertower"},# the water tower: on dry nights the sprinklers run
+	{"id": "radio", "cost": 36000, "icon": "radio"},         # the radio station: it reads out the price of snails
 	{"id": "szinpad", "cost": 50000, "icon": "stage"},       # the stage: without it there is no festival
 ]
 const FAT_K := 1.05                # how much bigger the snails grow on the mill's bran (a sixth heavier)
@@ -37,16 +37,12 @@ static func repair(id: String) -> Dictionary:
 static func has(id: String) -> bool:
 	return Game.village.has(id)
 
-## What can be mended by now ("soon": it has no place in the valley yet).
-static func on_offer() -> Array:
-	return REPAIRS.filter(func(r: Dictionary) -> bool: return not r.has("soon"))
-
 ## What a repair costs now: -1 done already, -2 something else has to come first.
 static func repair_cost(id: String) -> int:
 	var r := repair(id)
-	if r.is_empty() or has(id) or r.has("soon"):
+	if r.is_empty() or has(id):
 		return -1
-	if id == "szinpad" and Game.village.size() < on_offer().size() - 1:
+	if id == "szinpad" and Game.village.size() < REPAIRS.size() - 1:
 		return -2
 	return int(r.cost)
 
@@ -156,7 +152,8 @@ const STEW_K := 1.25               # and how much more they can carry on a kettl
 ## Every kind that lives in our tanks is good for something out there, for as long as one of them does:
 ## the white one makes the lamp reach farther, the left-handed one brings luck with rare ones, the pond
 ## snail teaches us to walk in mud, the ramshorn blows when the deer is behind us, the glass snail makes
-## us quieter, the golden one drives up the price.
+## us quieter, the golden one drives up the price, the candy-striped one gives us a sugar rush, and for the
+## star-spangled one the neighbors are proud of us.
 static func perk(sp: int) -> bool:
 	for e in Game.collection:
 		if int(e[0]) == sp:
@@ -168,6 +165,8 @@ const LUCK_K := 2.0                # left-handed: how much likelier a rare one i
 const MUD_K := 0.45                # pond snail: how much of what the mud takes away we keep after all
 const QUIET_K := 0.35              # glass snail: from how much nearer the others hear us
 const GOLD_K := 1.10               # golden: what the buyer pays
+const SUGAR_K := 1.07              # candy-striped: how much faster everybody walks
+const PROUD_K := 1.5               # star-spangled: what the neighbors pay for an errand
 
 # --- the torn pages and the festival -----------------------------------------------------------------
 ## Grandpa tore these out of the notebook, because he was ashamed of how the debt came about, and hid each
@@ -181,7 +180,7 @@ const OFFER := 500000
 ## whole story known. Once it has been held it comes round again with every new season; once the snail was
 ## sold, when the village has been mended again.
 static func fest_ready() -> bool:
-	if int(Game.story.ch) < Game.CHAPTERS.size() - 1 or Game.village.size() < on_offer().size() or not debt_settled() or Game.pages.size() < PAGES.size():
+	if int(Game.story.ch) < Game.CHAPTERS.size() - 1 or Game.village.size() < REPAIRS.size() or not debt_settled() or Game.pages.size() < PAGES.size():
 		return false
 	return String(Game.fest.last) != "stage"
 

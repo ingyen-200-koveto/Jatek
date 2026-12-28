@@ -8,7 +8,7 @@ enum State { CRAWL, HELD, GONE }
 ## Snails on the ground are drawn this much bigger than life so they can be spotted from standing
 ## height. Sizes and weights use the real millimetres.
 const VIS_K := 4.4
-enum Species { ROMAN, GROVE, ALBINO, LEFTY, POND, RAMSHORN, GLASS, GOLDEN, GLOW, GHOST }
+enum Species { ROMAN, GROVE, ALBINO, LEFTY, POND, RAMSHORN, GLASS, GOLDEN, GLOW, GHOST, CANDY, STAR }
 ## Rare snails a collector wants: name, price for a mid-sized one, lives in water, shell size range (mm).
 const RARE := {
 	Species.ALBINO: ["sp_albino", 6000, false, 34.0, 44.0],
@@ -19,6 +19,8 @@ const RARE := {
 	Species.GOLDEN: ["sp_golden", 25000, false, 36.0, 46.0],
 	Species.GLOW: ["sp_glow", 11000, false, 34.0, 44.0],        # only out in a storm
 	Species.GHOST: ["sp_ghost", 13000, false, 36.0, 48.0],      # only out in the fog
+	Species.CANDY: ["sp_candy", 10000, false, 32.0, 42.0],      # lives in the orchard
+	Species.STAR: ["sp_star", 17760, false, 36.0, 48.0],        # lives up at the old fort
 }
 ## Shell shape (see MeshLib.SHAPES), shell colouring for the shader, and a tint for the skin.
 const LOOK := {
@@ -32,6 +34,8 @@ const LOOK := {
 	Species.GOLDEN: ["roman", 6, Vector3(2.1, 1.7, 1.05)],
 	Species.GLOW: ["roman", 7, Vector3(0.42, 0.62, 0.62)],
 	Species.GHOST: ["roman", 2, Vector3(1, 1, 1)],
+	Species.CANDY: ["roman", 8, Vector3(2.3, 1.75, 1.7)],
+	Species.STAR: ["roman", 9, Vector3(0.80, 0.92, 1.30)],
 }
 ## What the glowing and the ghost snail light up round themselves: colour, energy, reach (m).
 const LIGHT := {

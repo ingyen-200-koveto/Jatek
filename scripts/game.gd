@@ -276,9 +276,9 @@ const TXT := {
 	"aw_tenk": ["Tízezer", "Ten Thousand"],
 	"aw_tenk_d": ["Szedj fel 10 000 csigát.", "Pick up 10,000 snails."],
 	"aw_kg50": ["Ötven kiló", "A hundred pounds"],
-	"aw_kg50_d": ["Adj le összesen 50 kg csigát.", "Hand in 110 lb of snails in all."],
+	"aw_kg50_d": ["Adj le összesen 50 kg csigát.", "Hand in 100 lb of snails in all."],
 	"aw_kg250": ["Negyed tonna", "Quarter ton"],
-	"aw_kg250_d": ["Adj le összesen 250 kg csigát.", "Hand in 550 lb of snails in all."],
+	"aw_kg250_d": ["Adj le összesen 250 kg csigát.", "Hand in 500 lb of snails in all."],
 	"aw_nights10": ["Éjszakai műszak", "Night shift"],
 	"aw_nights10_d": ["Szedj végig 10 éjszakát.", "Pick through 10 nights."],
 	"aw_nights50": ["Az eső barátja", "Friend of the rain"],
@@ -430,9 +430,9 @@ const TXT := {
 	"ch_forest_t": ["Az öreg bükkös", "The old beech woods"],
 	"ch_forest": ["A kitépett lapokat odadugtam, ahol az egész történt. Az elsőt a réten keresd, a szélkeréknél. Aztán menjetek be a bükkösbe: ott laknak a legszebb csigák, meg a szarvas is. Tavaly kétszer lopta el a vödrömet. Ne nevess!", "I hid the torn pages where it all happened. Look for the first one in the meadow, by the windmill. Then go into the beech woods: that's where the finest snails live, and the deer too. It stole my bucket twice last year. Don't laugh!"],
 	"ch_swamp_t": ["Sár a csizmán", "Mud on your boots"],
-	"ch_swamp": ["A mocsárban a csizma többet ér, mint a vödör. Áll ott egy leshely a nád szélén, fönt a hegyen meg egy kilátó: mindkettőben hagytam valamit. Olvasd el, és talán nem haragszol majd annyira az adósság miatt.", "In the swamp, boots are worth more than buckets. There's a duck blind at the edge of the cattails, and a lookout up on the hill: I left something in each of them. Read it, and maybe you won't be quite so sore about the debt."],
+	"ch_swamp": ["A mocsárban a csizma többet ér, mint a vödör. Áll ott egy leshely a nád szélén, fönt a hegyen meg egy kilátó: mindkettőben hagytam valamit. Olvasd el, és talán nem haragszol majd annyira az adósság miatt. És nyissátok ki a boltot: bolt nélkül nincs falu, csak házak.", "In the swamp, boots are worth more than buckets. There's a duck blind at the edge of the cattails, and a lookout up on the hill: I left something in each of them. Read it, and maybe you won't be quite so sore about the debt. And get the store open again: without a store it isn't a town, just houses."],
 	"ch_cellar_t": ["Ami a föld alatt van", "What lies beneath"],
-	"ch_cellar": ["A romos erdőőrház alatt van egy pince, még a szeszcsempészek ásták a húszas években: ott kong a föld a lépted alatt. Az utolsó lapot oda vittem le. Ha azt is megtaláltad, már mindent tudsz. És nyissátok ki a boltot: bolt nélkül nincs falu, csak házak.", "There's a cellar under the ruined ranger cabin. Bootleggers dug it, back in the twenties: that's where the ground sounds hollow under your feet. I took the last page down there. Once you've found that one, you'll know everything. And get the store open again: without a store it isn't a town, just houses."],
+	"ch_cellar": ["A romos erdőőrház alatt van egy pince, még a szeszcsempészek ásták a húszas években: ott kong a föld a lépted alatt. Az utolsó lapot oda vittem le. Ha azt is megtaláltad, már mindent tudsz. És szólaljon meg megint a rádió: máskülönben honnan tudnák meg az emberek, hogy újra lesz fesztivál?", "There's a cellar under the ruined ranger cabin. Bootleggers dug it, back in the twenties: that's where the ground sounds hollow under your feet. I took the last page down there. Once you've found that one, you'll know everything. And get the radio back on the air: how else would folks find out there's going to be a festival again?"],
 	"ch_festival_t": ["Az utolsó kívánság", "The last wish"],
 	"ch_festival": ["Nem kérek mást, csak még egy fesztivált. Legyen színpad, legyen fény, és ne tartozzunk senkinek. Az Aranycsiga azon az éjszakán elő fog jönni, én tudom. Vidd vissza a színpadra! Csak egyszer lássák még.", "I ask for nothing else, just one more festival. Let there be a stage, let there be light, and let us owe nobody a thing. The Golden Snail will come out that night, I know it will. Take it back to the stage! Let them see it just once more."],
 	"ch_lights_t": ["Egy égő lámpa", "One burning lamp"],
@@ -444,7 +444,7 @@ const TXT := {
 	"ch_mill_t": ["Áll a kerék", "The wheel that stands still"],
 	"ch_mill": ["Amos kereke évek óta áll. Amíg őrölt, a korpát kiszórtuk a földek szélére, és akkora csigák nőttek rajta, hogy kettő megtöltött egy kalapot. Hozzátok helyre! És fizessétek Mr. Pruittot, amíg még előre köszön nektek.", "Amos's wheel hasn't turned for years. While he was grinding we scattered the bran along the edge of the fields, and the snails grew so big on it that two of them filled a hat. Get it going again! And keep paying Mr. Pruitt while he still tips his hat first."],
 	"ch_tower_t": ["Jó szerszám, jó szem", "Good tools, good eyes"],
-	"ch_tower": ["Harminc év alatt két dolgot tanultam meg. A jó szerszám a fél munka. A másik fele meg az, hogy tudd, melyik csigát nem szabad eladni. Én mindet eladtam. Ti tartsatok meg belőlük párat, és ne sajnáljátok a pénzt arra, amivel dolgoztok!", "In thirty years I learned two things. Good tools are half the job. The other half is knowing which snail you should never sell. I sold every one of them. You keep a few, and don't be stingy with what you work with!"],
+	"ch_tower": ["Harminc év alatt két dolgot tanultam meg. A jó szerszám a fél munka. A másik fele meg az, hogy tudd, melyik csigát nem szabad eladni. Én mindet eladtam. Ti tartsatok meg belőlük párat! A víztoronyban meg legyen megint víz: száraz éjszakán akkor mennek a locsolók a réten, és a csiga azt hiszi, esik.", "In thirty years I learned two things. Good tools are half the job. The other half is knowing which snail you should never sell. I sold every one of them. You keep a few! And get water back into the tower: then the sprinklers run in the meadow on dry nights, and a snail can't tell that from rain."],
 	"task_repair": ["Hozassátok rendbe a faluban: %s", "Get fixed in town: %s"],
 	"task_debt": ["Fizessetek ki %d részletet Mr. Pruittnak", "Payments made to Mr. Pruitt: %d"],
 	"task_debt_all": ["Fizessétek ki nagyapa egész tartozását", "Pay off all of grandpa's debt"],
@@ -492,6 +492,8 @@ const TXT := {
 	"aw_pages5_d": ["Találjátok meg a napló mind az öt kitépett lapját.", "Find all five pages torn from the notebook."],
 	"aw_village4": ["Megint falu", "A Town Again"],
 	"aw_village4_d": ["Hozzatok rendbe négy dolgot Snail Hollow-ban.", "Fix four things in Snail Hollow."],
+	"aw_village7": ["Az egész falu", "The Whole Town"],
+	"aw_village7_d": ["Hozzatok rendbe mindent Snail Hollow-ban.", "Fix everything there is to fix in Snail Hollow."],
 	"aw_gear21": ["Jól felszerelve", "Fully Equipped"],
 	"aw_gear21_d": ["Vegyetek 21 fejlesztést a fészerben.", "Buy 21 upgrades in the shed."],
 	"aw_help20": ["Jó szomszéd", "Good Neighbor"],
@@ -883,6 +885,8 @@ const TXT := {
 	"q_spare_1": ["Megint a szarvas? Vidd ezt, de vissza is kérem!", "The deer again? Take this one, but I want it back!"],
 	"q_spare_2": ["Lassan annak a szarvasnak több vödre lesz, mint nekem.", "That deer will soon own more buckets than I do."],
 	"q_spare_3": ["Pont ezért hordok magammal hármat.", "This is exactly why I carry three."],
+	"q_radio_1": ["Megint bemondták. Most aztán fizethetem.", "They said it on the air again. Now I've got to pay it."],
+	"q_radio_2": ["A csiga beszél, én meg fizetek. Szép kis világ.", "A snail talks and I pay. What a world."],
 	"sign_spare": ["KÖLCSÖNVÖDÖR\nszarvas esetére", "LOAN BUCKETS\nin case of deer"],
 	"your_bucket": ["Vödröd", "Your bucket"],
 	"prompt_rake": ["[{interact}] Gereblyézés", "[{interact}] Rake them in"],
@@ -1081,6 +1085,10 @@ const TXT := {
 	"v_malom_d": ["Megint őröl: a korpát kiszórják a földek szélére, és a csigák egyhatoddal nehezebbre híznak rajta.", "It grinds again: the bran goes out along the edge of the fields, and the snails grow a sixth heavier on it."],
 	"v_bolt": ["A bolt", "The store"],
 	"v_bolt_d": ["Nell hazajön és kinyit: kávé, kolomp és szöges talp, mindig egy éjszakára.", "Nell comes home and opens up: coffee, a cowbell and spiked soles, each for one night."],
+	"v_viztorony": ["Víztorony", "Water tower"],
+	"v_viztorony_d": ["Megint áll benne a víz: száraz éjszakán mennek a locsolók a réteken, és úgy jön elő a csiga, mintha esne.", "There's water in it again: on dry nights the sprinklers run all over the meadows, and the snails come out as if it were raining."],
+	"v_radio": ["Rádióállomás", "Radio station"],
+	"v_radio_d": ["Minden este bemondja, mit ér a csiga, és ha már az egész völgy hallotta, Earl sem fizethet kevesebbet: 8%-kal többet kaptok. Az időjárást is megmondja előre.", "Every night it reads out what snails are worth, and once the whole valley has heard it, Earl can't pay any less: 8% more for you. It also says what weather is coming."],
 	"v_szinpad": ["Színpad", "The stage"],
 	"v_szinpad_d": ["Nagyapa utolsó kívánsága: legyen még egy Csigafesztivál. Ehhez kell egy színpad a térre.", "Grandpa's last wish: one more Snail Festival. That takes a stage on the square."],
 	"v_first": ["Előbb a többi", "The others first"],
@@ -1093,6 +1101,8 @@ const TXT := {
 	"polgi_ora": ["Ezen az órán 1987 óta 22 óra 36 van. Nálunk nem lehet elkésni.", "That clock has said 10:36 since 1987. Nobody is ever late here."],
 	"polgi_malom": ["Amos azt mondja, csak egy szög hiányzik a kerékből. Tizenöt éve ezt mondja.", "Amos says the wheel is only missing one nail. He's been saying so for fifteen years."],
 	"polgi_bolt": ["Nell a lányánál lakik a városban. Egy szóra hazajönne.", "Nell lives with her daughter in the city. One word and she'd come home."],
+	"polgi_viztorony": ["Az a torony '91 óta nem látott vizet. Galambot annál többet.", "That tower hasn't seen water since '91. It has seen a lot of pigeons."],
+	"polgi_radio": ["Amikor kidőlt az antenna, egy hétig észre se vettük. A műsorvezető amúgy is lassan beszélt.", "When the mast came down, nobody noticed for a week. The host always was a slow talker."],
 	"polgi_szinpad": ["A régi színpadon még nagyapátok táncolt. Azóta csak a szú.", "Your grandpa danced on the old stage. Since then only the termites have."],
 	"polgi_ok": ["Ez már kész, hála nektek. Nézzétek, milyen szép!", "That one is done, thanks to you. Look how lovely it is!"],
 	"who_mester": ["Walt bácsi", "Uncle Walt"],
@@ -1103,7 +1113,19 @@ const TXT := {
 	"polgi_got_ora": ["Jár! Végre nem mindig 22 óra 36 van.", "It runs! At last it isn't always 10:36."],
 	"polgi_got_malom": ["Forog! Amos megtalálta a szöget. A zsebében volt.", "It's turning! Amos found the nail. It was in his pocket."],
 	"polgi_got_bolt": ["Nell már söpri a küszöböt. Lassan falu lesz ez!", "Nell is sweeping her doorstep already. This is turning into a town!"],
+	"polgi_got_viztorony": ["Halljátok? Megy föl a víz! A galamboknak már szóltam.", "Hear that? The water's going up! I've already told the pigeons."],
+	"polgi_got_radio": ["Adásban vagyunk! A reggeli műsor délben kezdődik. Addigra ér oda a mikrofonhoz.", "We're on the air! The morning show starts at noon. That's when he reaches the microphone."],
 	"polgi_got_szinpad": ["Színpad! Nagyapátok most sírna. Én is, de festve vagyok.", "A stage! Your grandpa would be crying. So would I, but I'm wearing makeup."],
+	"air_price_1": ["Itt a W-SLOW, 88,8. A csiga ma este: %s. Hallottad, Earl. Az egész völgy hallotta.", "This is W-SLOW, 88.8. Snails tonight: %s. You heard it, Earl. So did the whole valley."],
+	"air_price_2": ["W-SLOW, a völgy leglassabb rádiója. Tőzsdehírek. Csiga: %s. Más nincs.", "W-SLOW, the slowest station in the valley. The markets. Snails: %s. That was the markets."],
+	"air_price_3": ["Ez itt a W-SLOW. Bocsánat a szünetért, felfelé kellett másznom. Csiga: %s.", "This is W-SLOW. Sorry for the pause, it was uphill. Snails are at %s."],
+	"air_storm": ["Időjárás: vihar jön a hegy felől. Néhány csiga világítani fog. Nem a rádiótól van.", "The weather: a storm is coming over the hill. Some of the snails will glow. That's not from the radio."],
+	"air_fog": ["Időjárás: köd jön. Ha valami fehér mászik a fűben, az nem zsebkendő.", "The weather: fog is coming. If something white is crawling in the grass, it isn't a napkin."],
+	"air_shower": ["Időjárás: mindjárt zápor. Vigyetek üres vödröt, de ne a víznek.", "The weather: a shower any minute now. Bring an empty bucket, and not for the water."],
+	"air_dry": ["Időjárás: nekem kicsit száraz. Mennek a locsolók. Köszönjük, víztorony.", "The weather: a little dry for my taste. The sprinklers are on. Thank you, water tower."],
+	"air_song": ["És most egy szám. Hosszú.", "And now a song. It's a long one."],
+	"air_candy": ["Egy hallgatónk szerint a gyümölcsösben cukorkacsíkos csigák élnek. Kérjük, ne nyaljátok meg őket.", "A listener says the snails in the orchard have candy stripes. Please don't lick them."],
+	"air_star": ["Valaki csillagos csigát látott fönt a régi erődnél. Azt tanácsoltuk neki, hogy aludjon egyet.", "Somebody saw a snail with stars on it, up at the old fort. We told them to get some sleep."],
 	"ban_mended_t": ["Kész van!", "Fixed!"],
 	"kit_head": ["Nell boltja  ·  a következő éjszakára", "Nell's store  ·  for the next night"],
 	"k_tea": ["Egy termosz kávé", "A thermos of coffee"],
@@ -1204,6 +1226,8 @@ const TXT := {
 	"sp_golden": ["Aranycsiga", "Golden Snail"],
 	"sp_glow": ["Világító csiga", "Glowing snail"],
 	"sp_ghost": ["Szellemcsiga", "Ghost snail"],
+	"sp_candy": ["Cukorkacsiga", "Candy-striped snail"],
+	"sp_star": ["Csillagos-sávos csiga", "Star-Spangled Snail"],
 	"pk_glow": ["Csak viharban bújik elő.", "It only comes out in a storm."],
 	"pk_ghost": ["Csak ködben jár.", "It only walks in the fog."],
 	"pk_albino": ["Amíg nálatok lakik: a fejlámpák negyedével messzebb világítanak.", "While it lives with you: your headlamps reach a quarter farther."],
@@ -1212,6 +1236,8 @@ const TXT := {
 	"pk_ram": ["Amíg nálatok lakik: kürtszó figyelmeztet, ha a szarvas mögötted ólálkodik.", "While it lives with you: a little horn warns you when the deer sneaks up behind you."],
 	"pk_glass": ["Amíg nálatok lakik: olyan halkan jártok, hogy a csigák nem húzódnak be tőletek.", "While it lives with you: you walk so softly that the snails don't pull in."],
 	"pk_golden": ["Amíg nálatok lakik: Earl tíz százalékkal többet fizet.", "While it lives with you: Earl pays ten percent more."],
+	"pk_candy": ["Amíg nálatok lakik: cukorláz, mindenki gyorsabban jár.", "While it lives with you: a sugar rush, everybody walks faster."],
+	"pk_star": ["Amíg nálatok lakik: a völgyben felével többet fizetnek minden szívességért.", "While it lives with you: folks around here pay half as much again for every errand."],
 	"tanks_why": ["A legtöbb ritka fajta tud valamit. Ha eladjátok az utolsót, elfelejtitek ti is.", "Most rare kinds know a trick. Sell the last one and you forget it too."],
 	# customiser
 	"c_skin": ["Bőrszín", "Skin"],
@@ -1290,7 +1316,7 @@ func _ready() -> void:
 		"rain_loop", "frogs_loop", "crickets_loop", "hog_sniff", "hog_huff", "hog_munch", "deer_twig", "deer_bark", "deer_thud", "drip1", "drip2", "drip3", "pop", "sizzle", "hammer", "drill", "tarp", "horn",
 		"bell", "heron", "zap", "locked", "gate", "paper_open", "paper_shut", "dog1", "dog2", "watering", "stew_loop",
 		"kolomp1", "kolomp2", "kolomp3", "salata", "ragcsal", "kurt", "szuszog", "petarda_fel", "petarda1", "petarda2", "petarda3", "fenykep",
-		"fall_slip", "fall_seat", "fall_back", "fall_up"]
+		"fall_slip", "fall_seat", "fall_back", "fall_up", "locsolo_loop", "radio_szignal"]
 	for on: String in Player.STEPS:
 		for i: int in Player.STEPS[on]:
 			names.append("step_%s%d" % [on, i + 1])
@@ -1505,8 +1531,6 @@ func night_info(n := -1, s := -1) -> Dictionary:
 	if village.has("radio"):
 		price_mult *= Village.RADIO_K          # everybody hears on the radio what snails are worth
 	var price := int(round(BASE_PRICE * price_mult / 10.0)) * 10
-	if village.has("viztorony"):
-		rain = maxf(rain, Village.WATER_MIN)   # on dry nights the sprinklers run
 	var info := {"rain": rain, "shower": shower, "shower_at": shower_at, "price": price, "seed": rng.randi()}
 	info.merge(_sky_of(n, s))
 	return info
@@ -2228,9 +2252,7 @@ func bus_for_sale() -> bool:
 func chapter(i := -1) -> Dictionary:
 	if i < 0:
 		i = int(story.ch)
-	var c: Dictionary = CHAPTERS[clampi(i, 0, CHAPTERS.size() - 1)]
-	# (nobody is asked for what cannot be bought yet)
-	return {"id": c.id, "reward": c.reward, "goals": (c.goals as Array).filter(func(g: Array) -> bool: return g[0] != "repair" or not Village.repair(String(g[1])).has("soon"))}
+	return CHAPTERS[clampi(i, 0, CHAPTERS.size() - 1)]
 
 ## How far a task is: [now, target] as numbers (yes/no tasks are 0 or 1 of 1).
 func task_state(g: Array) -> Array:
@@ -2339,8 +2361,8 @@ const AWARDS := [
 	{"id": "first", "stat": "picked", "n": 1, "icon": "snail"},
 	{"id": "hundred", "stat": "picked", "n": 100, "icon": "snail"},
 	{"id": "thousand", "stat": "picked", "n": 1000, "icon": "trophy"},
-	{"id": "kg50", "stat": "kg", "n": 50, "icon": "scale"},
-	{"id": "kg250", "stat": "kg", "n": 250, "icon": "trophy"},
+	{"id": "kg50", "stat": "kg", "n": 50, "lb": 100, "icon": "scale"},
+	{"id": "kg250", "stat": "kg", "n": 250, "lb": 500, "icon": "trophy"},
 	{"id": "tenk", "stat": "picked", "n": 10000, "icon": "trophy"},
 	{"id": "nights10", "stat": "nights", "n": 10, "icon": "moon"},
 	{"id": "nights50", "stat": "nights", "n": 50, "icon": "moon"},
@@ -2363,6 +2385,7 @@ const AWARDS := [
 	{"id": "wave50", "stat": "waves", "n": 50, "icon": "people"},
 	{"id": "pages5", "stat": "pages", "n": 5, "icon": "map"},
 	{"id": "village4", "stat": "village", "n": 4, "icon": "streetlamp"},
+	{"id": "village7", "stat": "village", "n": 7, "icon": "watertower"},
 	{"id": "gear21", "stat": "gear", "n": 21, "icon": "roller"},
 	{"id": "help20", "stat": "helped", "n": 20, "icon": "people"},
 	{"id": "debt0", "stat": "debt", "n": 10, "icon": "coin"},
@@ -2434,7 +2457,7 @@ func bump(stat: String, n := 1.0) -> void:
 		skill_point.emit()
 	var new_one := false
 	for a in AWARDS:
-		if a.stat == stat and not awards_got.has(a.id) and float(tally[stat]) >= float(a.n):
+		if a.stat == stat and not awards_got.has(a.id) and float(tally[stat]) >= award_need(a):
 			awards_got.append(a.id)
 			new_one = true
 			award.emit(a.id)
@@ -2461,6 +2484,10 @@ func load_awards() -> void:
 			if typeof(id) == TYPE_STRING and not awards_got.has(id):
 				awards_got.append(id)
 	skill = skill_list(d.get("skill"))
+
+## How much of its kind an award asks for. Who counts in pounds has a round number of them to hand in.
+func award_need(a: Dictionary) -> float:
+	return float(a.lb) / LB if a.has("lb") and pounds() else float(a.n)
 
 func award_def(id: String) -> Dictionary:
 	for a in AWARDS:

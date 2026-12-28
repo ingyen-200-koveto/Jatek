@@ -290,7 +290,13 @@ HOUSES.update({k: (*D((x, z))[0], a, hw, hd) for k, (x, z, a, hw, hd) in {
     "allomas": (-22.0, 37.6, -0.02, 5.2, 3.0),
     "halaszhaz": (-46.0, 76.0, -math.pi / 4 - 0.1, 5.2, 3.0),
     "malom": (-14.1, 129.8, math.pi - 0.694, 5.0, 3.4),
+    "viztorony": (-24.5, -55.5, 0.36, 2.7, 2.7),              # the water tower at the end of Main Street
+    "radio": (-47.0, -28.5, 0.10, 2.9, 2.2),                  # and the radio station where one comes in from the meadow
 }.items()})
+# what was put down after everything had been planted: nothing else in the valley moves for it, only what stood in its way
+# goes. In its own measures x0, z0, x1, z1: where no tree nor bush stands, and where nothing grows at all
+LATE = {"viztorony": [((-6.0, -5.0, 6.0, 9.0), (-3.0, -3.0, 3.0, 3.0))],
+        "radio": [((-7.5, -5.5, 6.5, 16.0), (-3.2, -2.5, 3.2, 3.4)), ((-7.5, -2.5, -3.2, 2.0), (-5.5, -1.7, -3.2, 0.6))]}
 FIELDS.update({"szantas2": D((44, 14), (92, 18), (90, 37), (42, 34)), "tarlo": D((100, 16), (142, 14), (146, 44), (112, 42))})
 WOODS2 = [[(-190, 128), (-160, 132), (-146, 146), (-120, 158), (-84, 160), (-50, 158), (-22, 164), (0, 172), (16, 184), (24, 230), (-190, 230)],
           [(48, 230), (52, 186), (62, 170), (80, 168), (104, 166), (124, 152), (134, 138), (172, 128), (172, 230)],
@@ -879,7 +885,9 @@ def plant(L):
         A = L[name] if isinstance(name, str) else name
         return float(A[min(NZ - 1, max(0, int(round((z - Z0) / ST)))), min(NX - 1, max(0, int(round((x - X0) / ST))))])
     # taken: buildings, our yard, places things will stand
-    for h in L["houses"].values():
+    for n, h in L["houses"].items():
+        if n in LATE:
+            continue
         for t in np.linspace(-1, 1, 5):
             c, s = math.cos(h["a"]), math.sin(h["a"])
             m = min(h["hw"], h["hd"])
@@ -1510,6 +1518,55 @@ def clear_stage(L):
     L["spots"] = [q for q in L["spots"] if not (abs(q[0] - x) < hw + 0.2 and abs(q[1] - z) < hd + 0.2)]
 
 
+def clear_late(L):
+    """The same for the water tower and the radio station."""
+    gone = 0
+    for name, boxes in LATE.items():
+        h = L["houses"][name]
+        c, s = math.cos(h["a"]), math.sin(h["a"])
+
+        def at(q):
+            dx, dz = q[0] - h["x"], q[1] - h["z"]
+            return dx * c - dz * s, dx * s + dz * c
+        for tall, low in boxes:
+            within = lambda q, b: b[0] < at(q)[0] < b[2] and b[1] < at(q)[1] < b[3]
+            for kind, l in L["S"].items():
+                b = tall if kind.startswith(("tree", "bush", "snag")) else low
+                L["S"][kind] = [q for q in l if not within(q, b)]
+                gone += len(l) - len(L["S"][kind])
+            L["spots"] = [q for q in L["spots"] if not within(q, low)]
+    print("cut down for the tower and the station:", gone)
+
+
+def sprinklers(L):
+    """Where a sprinkler stands on the open land once the water tower holds water again: away from the ways, the woods
+    and the brooks, and where snails like it."""
+    r = np.random.default_rng(31)
+    val = lambda A, x, z: float(A[min(NZ - 1, max(0, int(round((z - Z0) / ST)))), min(NX - 1, max(0, int(round((x - X0) / ST))))])
+    crop = np.max(np.stack([L["crop"][k] for k in ("buza", "napraforgo")]), 0)
+    way = np.minimum(L["road_d"], L["path_d"])
+    tall = np.array([q[:2] for k, l in L["S"].items() if k.startswith(("tree", "bush", "snag")) for q in l])
+    trees, eat = cKDTree(tall), cKDTree(np.array([q[:2] for q in L["spots"]]))
+    good = []
+    for x, z in r.uniform((PLAY[0] + 10, PLAY[1] + 10), (PLAY[2] - 10, PLAY[3] - 10), (9000, 2)):
+        if val(L["wood"], x, z) > 0.05 or val(L["marsh"], x, z) > 0.05 or val(crop, x, z) > 0.1 or val(way, x, z) < 5.0:
+            continue
+        if min(val(L[k], x, z) for k in ("brook_d", "stream_d", "rail_d")) < 7.0 or val(L["lake_q"], x, z) < 1.25 or val(L["yard_d"], x, z) < 6.0:
+            continue
+        if any(math.hypot(x - h["x"], z - h["z"]) < 11.0 for h in L["houses"].values()) or any(math.hypot(x - P(v[0], v[1])[0], z - P(v[0], v[1])[1]) < 11.0 for v in VANS.values()):
+            continue
+        y = [float(at_grid(L["H"], x + a, z + b)) for a, b in ((-4, 0), (4, 0), (0, -4), (0, 4))]
+        if max(y) - min(y) > 1.1 or trees.query((x, z))[0] < 4.5:
+            continue
+        good.append((len(eat.query_ball_point((x, z), 7.0)), x, z))
+    out = []
+    for _, x, z in sorted(good, reverse=True):
+        if all(math.hypot(x - a, z - b) > 23.0 for a, b in out):
+            out.append((x, z))
+    print("sprinklers", len(out), "of", len(good), [(round(x), round(z)) for x, z in out])
+    return out
+
+
 # how high the plants of nature.glb grow at their own size
 TALL = {"tree0": 10.7, "tree1": 11.6, "tree2": 16.3, "tree3": 6.4, "tree4": 21.9, "tree5": 6.4, "snag": 8.6, "bush0": 3.8, "bush1": 3.2, "bush2": 3.5}
 
@@ -1773,7 +1830,7 @@ def write(L, preview):
          "bridge": {"a": [round(float(v), 3) for v in (*r.p[a], L["prof"]["falu"][a])], "b": [round(float(v), 3) for v in (*r.p[b], L["prof"]["falu"][b])]},
          "brook": [[round(float(br.p[i][0]), 3), round(float(br.p[i][1]), 3), round(float(L["brook_wl"][i]), 3), round(float(L["brook_hw"][i]), 3)] for i in range(0, len(br.p), e)],
          "gate": list(P(*GATE)), "fields": {k: [[round(float(q), 2) for q in p] for p in polygon(k)] for k in FIELDS}, "vines": [[round(float(q), 2) for q in p] for p in W(VINES)],
-         "walls": [v for v in (PLAY[0], PLAY[1], PLAY[2], PLAY[3])]}
+         "walls": [v for v in (PLAY[0], PLAY[1], PLAY[2], PLAY[3])], "jets": [[round(x, 2), round(z, 2)] for x, z in L["jets"]]}
     json.dump(J, open(os.path.join(ROOT, "assets/maps/volgy.json"), "w"), separators=(",", ":"))
     print("volgy.bin %.1f MB (raw %.1f), json %d KB" % (len(z) / 1e6, len(raw) / 1e6, os.path.getsize(os.path.join(ROOT, "assets/maps/volgy.json")) // 1024))
     print("  ".join("%s %d" % (k, v["n"]) for k, v in kinds.items()))
@@ -1874,7 +1931,9 @@ def main():
     plant(L)
     plant_south(L)
     clear_stage(L)
+    clear_late(L)
     clear_view(L)
+    L["jets"] = sprinklers(L)
     print("plants %.1f s" % (time.time() - T0))
     cover(L)
     water(L)

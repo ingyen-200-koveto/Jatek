@@ -578,6 +578,85 @@ def store(s, x, y, k=1.0):
         s.pen(M([(a, 1.5), (a, -14.5)]), 1.5, (0.95, 0.95), 0.05)
 
 
+def water_tower(s, x, y, k=1.0):
+    """The water tower at the end of Main Street: a fat tank under a pointed hat, on four long legs. x, y: between its feet."""
+    red, steel = (0.78, 0.28, 0.22), (0.80, 0.80, 0.76)
+    Q = lambda a, b: np.array([x + a * k, y - b * k])
+    neck = 37.0                                                # how high the legs reach
+    leg = lambda q, t, far: Q(q * (15.5 - 4.6 * t) + (2.5 if far else 0), neck * t + (3.5 * (1 - t) if far else 0))
+    s.wash([leg(-1, 0, False), leg(-1, 1, False), leg(1, 1, False), leg(1, 0, False)], (0.90, 0.88, 0.66))
+    for q in (-0.86, 0.90):
+        s.pen([leg(q, 0, True), leg(q, 1, True)], 1.3, (0.9, 0.9), 0.1, 200)
+    s.pen([Q(0.4, 0.6), Q(0.4, neck)], 2.4, (0.9, 0.9), 0.1)
+    for t0, t1 in ((0.05, 0.50), (0.50, 0.95)):
+        s.pen([leg(-1, t0, False), leg(1, t1, False)], 0.9, (0.9, 0.9), 0.1, 210)
+        s.pen([leg(1, t0, False), leg(-1, t1, False)], 0.9, (0.9, 0.9), 0.1, 210)
+        s.pen([leg(-1, t1, False), leg(1, t1, False)], 1.4, (0.9, 0.9), 0.1)
+    for q in (-1, 1):
+        a, b = leg(q, 0, False), leg(q, 1, False)
+        s.body([a - (1.3 * k, 0), b - (1.1 * k, 0), b + (1.1 * k, 0), a + (1.3 * k, 0)], steel)
+        s.pen([a - (1.3 * k, 0), b - (1.1 * k, 0)], 1.2, (0.9, 0.9), 0.1)
+        s.pen([a + (1.3 * k, 0), b + (1.1 * k, 0)], 1.5, (0.9, 0.9), 0.1)
+        s.pen([a - (3 * k, 0), a + (3 * k, 0)], 2.0, (0.9, 0.9), 0.1)
+    w, h, y0 = 15.0, 23.0, neck + 3.5                          # the tank, its round bottom, its walls, the hat
+    bowl = [Q(math.cos(a) * w, y0 + 1.5 - math.sin(a) * 6.5) for a in np.linspace(math.pi, 0, 13)]
+    s.body(bowl, (0.86, 0.85, 0.80))
+    s.ring(np.array(bowl), 1.4)
+    q = [Q(-w, y0), Q(-w, y0 + h), Q(w, y0 + h), Q(w, y0)]
+    s.body(q, WHITE)
+    s.shade([Q(w * 0.52, y0), Q(w * 0.52, y0 + h), Q(w, y0 + h), Q(w, y0)], 110)
+    s.shade([Q(w * 0.80, y0), Q(w * 0.80, y0 + h), Q(w, y0 + h), Q(w, y0)], 90)
+    s.ring(np.array(q), 1.9)
+    q = [Q(-w - 1.8, y0 + h - 1), Q(w + 1.8, y0 + h - 1), Q(1.4, y0 + h + 11), Q(-1.4, y0 + h + 11)]
+    s.body(q, red)
+    s.shade([Q(w * 0.40, y0 + h - 1), Q(w + 1.8, y0 + h - 1), Q(1.4, y0 + h + 11)], 110)
+    s.ring(np.array(q), 1.8)
+    s.pen([Q(0, y0 + h + 11), Q(0, y0 + h + 15.5)], 1.5, (0.9, 0.9), 0.05)
+    # the walk round it with its railing
+    s.pen([Q(-w - 4, y0 - 0.5), Q(w + 4, y0 - 0.5)], 2.2, (0.9, 0.9), 0.1)
+    s.pen([Q(-w - 4, y0 + 5), Q(w + 4, y0 + 5)], 1.1, (0.9, 0.9), 0.1)
+    for a in np.linspace(-w - 4, w + 4, 9):
+        s.pen([Q(a, y0 - 0.5), Q(a, y0 + 5)], 0.9, (0.9, 0.9), 0.05)
+    # the snail on it
+    c = Q(-0.6, y0 + 14.8)
+    e = [(c[0] + math.cos(a) * 5.6 * k, c[1] + math.sin(a) * 5.2 * k) for a in np.linspace(0, TAU, 18)[:-1]]
+    s.body(e, (0.88, 0.58, 0.28))
+    s.pen(spiral(c[0], c[1], 5.6 * k, 1.9, 0.4), 1.3, (0.9, 0.5), 0.05, curve=False)
+    s.pen([Q(-9.5, y0 + 9.2), Q(5.5, y0 + 9.2), Q(8.6, y0 + 12), Q(9.6, y0 + 17.5)], 1.6, (0.6, 0.6), 0.05)
+
+
+def radio_house(s, x, y, k=1.0):
+    """W-SLOW: a small house of lapped boards with its name on the roof, and the mast beside it. x, y: its left front corner."""
+    red = (0.78, 0.28, 0.22)
+    Q = lambda a, b: np.array([x + a * k, y - b * k])
+    # the mast first: three red and white lengths, and what it sends out
+    m, top = -8.5, 50.0
+    half = lambda b: 4.6 * (1 - 0.72 * b / top)
+    n = 7
+    for i in range(n):
+        b0, b1 = 2 + (top - 2) * i / n, 2 + (top - 2) * (i + 1) / n
+        s.wash([Q(m - half(b0), b0), Q(m - half(b1), b1), Q(m + half(b1), b1), Q(m + half(b0), b0)], red if i % 2 else WHITE)
+        s.pen([Q(m - half(b0), b0), Q(m + half(b1), b1)], 0.8, (0.9, 0.9), 0.05, 220)
+        s.pen([Q(m + half(b0), b0), Q(m - half(b1), b1)], 0.8, (0.9, 0.9), 0.05, 220)
+    for q in (-1, 1):
+        s.pen([Q(m + q * half(0), 0), Q(m + q * half(top), top)], 1.4, (0.9, 0.9), 0.1)
+    s.pen([Q(m, top - 1), Q(m, top + 6)], 1.4, (0.9, 0.9), 0.05)
+    for r in (6.0, 10.5, 15.0):
+        for side_ in (0.0, math.pi):
+            s.pen([Q(m + math.cos(side_ + a) * r, top + 6 + math.sin(side_ + a) * r) for a in np.linspace(-0.52, 0.52, 9)], 1.3, (0.4, 0.4), 0.1, 225)
+    house(s, x, y, 30 * k, 38 * k, 17 * k, 13 * k, SLATE, WHITE, porch=False, chimney=False, door=(0.70, 0.20, 0.16))
+    # the board on the ridge
+    a, e = Q(12, 32), np.array([33, -10.8]) * k
+    up = np.array([0, -10.5 * k])
+    q = [a, a + e, a + e + up, a + up]
+    s.pen([a + e * 0.15, a + e * 0.15 + (0, 4 * k)], 1.4, (0.9, 0.9), 0.05)
+    s.pen([a + e * 0.85, a + e * 0.85 + (0, 4 * k)], 1.4, (0.9, 0.9), 0.05)
+    s.body(q, (0.98, 0.93, 0.78))
+    s.ring(np.array(q), 1.6)
+    c = a + e / 2 + up / 2
+    s.words(c[0], c[1], "W-SLOW", 8.0 * k, font=dr.SERIF_B, ink=True, spacing=0.3, tilt=math.degrees(math.atan2(-e[1], e[0])))
+
+
 def wind_pump(s, x, y, k=1.0):
     """The wind pump on the meadow: a tall trestle, a wheel of blades, the tank below it."""
     wood = (0.68, 0.53, 0.37)
@@ -1171,12 +1250,14 @@ def draw_map(quality):
     # the village, its church, and our place at the bottom
     for q in ((914, 604, 30, 34, 17, 15, BROWN, (0.76, 0.82, 0.64)), (1002, 634, 30, 32, 17, 15, SLATE, (0.98, 0.90, 0.68)), (706, 634, 30, 34, 17, 15, GREY, (0.92, 0.92, 0.88)), (768, 600, 27, 30, 16, 14, BROWN, (0.86, 0.46, 0.38))):
         house(s, *q, smoke=q[0] in (914, 706))
+    water_tower(s, 767, 538)
     church(s, 868, 672, 0.92)
     store(s, 756, 694, 1.0)
+    radio_house(s, 645, 681, 0.92)
     house(s, 966, 700, 34, 40, 19, 17, MOSSY, (0.90, 0.80, 0.62), smoke=True)
     pickets(s, (950, 706), (964, 703))
     pickets(s, (962, 710), (998, 709))
-    for x, y, q in ((742, 668, 14), (1056, 662, 16), (690, 662, 15), (950, 664, 12)):
+    for x, y, q in ((742, 668, 14), (1056, 662, 16), (950, 664, 12)):
         beech(s, x, y, q)
     # our yard: the fence, a lamp, the caravan
     yard = [(700, 770), (742, 742), (1000, 748), (1040, 782)]

@@ -234,7 +234,11 @@ def main():
         "belyeg": brand(168),
         "tok": brushed("PUMPKINS", (640, 132), ORANGE, (24, 30, 18), 84, 7, tight=0.05),
         "karo_ranch": marker_ranch(300, 200), "karo_tok": marker_pumpkin(300, 200),
-        "torony": wood_type(["SNAIL HOLLOW"], (1500, 210), 150, 9, NAVY, None, SANS, 0.80, 9, weather=0.8),
+        "torony_a": wood_type(["SNAIL"], (600, 200), 150, 9, NAVY, None, SANS, 0.80, 9, weather=0.6),
+        "torony_b": wood_type(["HOLLOW"], (820, 200), 150, 10, NAVY, None, SANS, 0.80, 9, weather=0.6),
+        # and what the rust had left of them
+        "regi_a": wood_type(["SNAIL"], (450, 150), 112, 23, (74, 66, 66), None, SANS, 0.80, 7, weather=2.6),
+        "regi_b": wood_type(["HOLLOW"], (615, 150), 112, 24, (74, 66, 66), None, SANS, 0.80, 7, weather=2.6),
         "torony_al": wood_type(["HOME OF THE SNAIL FESTIVAL"], (1160, 74), 46, 11, BARN, None, SANS, 0.86, 6, weather=0.6),
         "torony_csiga": on_tank(660, 420),
         "radio": wood_type(["W-SLOW"], (820, 210), 158, 13, (184, 40, 26), (40, 26, 22), SANS, 0.78, 8, weather=0.5),

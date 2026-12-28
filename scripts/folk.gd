@@ -22,6 +22,8 @@ const SQUARE := {
 	"village_lampak": [Vector3(-12.9, 0.0, -20.9), PI + 0.75],
 	"village_ora": [Vector3(-13.3, 0.0, -20.3), PI - 0.70],
 	"village_bolt": [Vector3(-13.05, 0.0, -25.1), PI + 0.75],
+	"village_viztorony": [Vector3(-18.9, 0.0, -53.6), PI + 0.20],
+	"village_radio": [Vector3(-43.4, 0.0, -25.6), PI - 0.08],
 	"village_szinpad": [Vector3(-0.85, 0.0, -17.0), PI - 0.35],
 	"village_malom": [Vector3(-19.5, 0.0, 134.4), PI - 1.2],
 }
