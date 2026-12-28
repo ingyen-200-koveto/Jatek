@@ -1137,5 +1137,8 @@
 "mic_say": "Sag etwas…",
 "mic_back": "So hören dich die anderen",
 "mic_silent": "Ich höre dich nicht. Nimm ein anderes Mikrofon oder erlaube es: Windows-Einstellungen → Datenschutz → Mikrofon.",
-"fine_water": "Detailliertes Wasser"
+"fine_water": "Detailliertes Wasser",
+"use_bike": "[{interact}] Aufs Rad steigen",
+"bike_off": "[{interact}] Absteigen",
+"hint_bike": "[{move_forward}] treten, [{move_back}] bremsen, [{move_left}] [{move_right}] lenken, [{sprint}] kräftiger treten."
 }

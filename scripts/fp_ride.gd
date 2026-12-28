@@ -1,10 +1,10 @@
 class_name FpRide
 extends Node3D
-## What we see of our own hands at the oars or at the handcar's beam: both closed round the wood, wherever it
-## goes just now (rides.gd says where). Owned by FpView, which runs it every frame.
+## What we see of our own hands at the oars, at the handcar's beam or at a bicycle's bars: both closed round the wood,
+## wherever it goes just now (rides.gd and bikes.gd say where). Owned by FpView, which runs it every frame.
 
 var v: FpView
-var job := ""                          # row, pump, sit, or nothing
+var job := ""                          # row, pump, sit, bike, or nothing
 var _grips: Callable
 var _hands: Array = [null, null]
 var _k := 0.0
@@ -37,7 +37,7 @@ func update(dt: float) -> void:
 			if h:
 				h.visible = false
 		return
-	var g: Array = _grips.call()
+	var g: Array = _grips.call()           # for each hand: where, which way it goes out [, how, 0..1 whether it is there yet]
 	var x: Transform3D = v.player.rig.global_transform.orthonormalized()
 	for i in 2:
 		var h: FpHand = _hands[i]
@@ -51,5 +51,12 @@ func update(dt: float) -> void:
 			_hands[i] = h
 		var o := float(ArmRig.OUT[i])
 		var elbow := x * Vector3(o * 0.33, 0.52, 0.06)
-		h.hold(g[i][0], g[i][1], elbow, "wood")
-		h.visible = v.visible
+		var q: Array = g[i]
+		var how: String = q[2] if q.size() > 2 else "wood"
+		var k: float = q[3] if q.size() > 3 else 1.0
+		h.pose(how)
+		h.hold(q[0], q[1], elbow, how)
+		if k < 1.0:
+			# it comes up from below, or goes back down there
+			h.global_position += v.global_basis.orthonormalized() * Vector3(o * 0.06, -0.46, 0.16) * (1.0 - k)
+		h.visible = v.visible and k > 0.01

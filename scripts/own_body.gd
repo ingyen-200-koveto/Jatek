@@ -12,6 +12,7 @@ const BEHIND := 0.20                   # the trunk stands so far behind the eyes
 const SLIM := Vector3(0.90, 1.0, 0.50) # how much of its size is drawn: across, up, front to back
 const LEAN := 0.35                     # the chest a little further back than the belly (radians)
 const AHEAD := 0.10                    # and the legs so far out in front of it
+const ASTRIDE := 0.22                  # on a bicycle: so far behind its place
 # how far down the lower edge of what we see has to be for our body to come into view, and from where on all of it is
 # in its place (radians): on our feet; with bent knees, which come out in front of us
 const EDGE := [Vector2(-1.00, -1.15), Vector2(-0.70, -0.88)]
@@ -22,6 +23,7 @@ var rig: CharRig
 var on := false                        # there to be seen just now
 var k := 0.0                           # 0..1: how far it has gone into its place under our eyes
 var _back := 1.0                       # 0..1: how far the whole figure stands behind them
+var cycling := false                   # on a bicycle: the hips are on the saddle, the boots on the pedals, only the trunk goes back
 var _of := {}                          # name -> our own MeshInstance3D
 var _sleeves := [[], []]               # the arms' own, left first
 var _free := [false, false]            # that arm is there to be seen
@@ -102,8 +104,9 @@ func _glove(i: int, yes: bool) -> void:
 ## Every frame, once the eyes are where they go and both hands have something to do or not.
 func follow(p: Player, dt: float) -> void:
 	# lying in the mud, climbing and standing on somebody's hands we are seen in full or not at all (Player)
-	var there: bool = rig._first and p.visible and p.slip_t < 0.0 and p.pair_body == null and not p.pair_lock in ["hold", "up"]
-	_back = move_toward(_back, 1.0 if there else 0.0, dt * 7.0)
+	cycling = p.pair_lock == "bike"
+	var there: bool = rig._first and p.visible and p.slip_t < 0.0 and (p.pair_body == null or cycling) and not p.pair_lock in ["hold", "up"]
+	_back = move_toward(_back, 1.0 if there and not cycling else 0.0, dt * 7.0)
 	rig.position = rig.basis.orthonormalized().z * BEHIND * _back
 	var bent := 1.0 if p.riding() else inverse_lerp(Player.EYE, Player.EYE_CROUCH, p._eye)
 	var e: Vector2 = (EDGE[0] as Vector2).lerp(EDGE[1], clampf(bent, 0.0, 1.0))
@@ -172,9 +175,12 @@ func pose(sk: Skeleton3D) -> void:
 	for q: Array in [["hips", 0.0, 0.0], ["spine", LEAN * k, 0.52]]:
 		var b := sk.find_bone(q[0])
 		var base := Vector3(0, q[2], 0)
-		var t := Transform3D(Basis(Vector3.RIGHT, float(q[1])) * Basis.from_scale(flat), base) * Transform3D(Basis(), -base)
-		sk.set_bone_global_pose(b, inv * t * out * sk.get_bone_global_pose(b))
-	var fore := Transform3D(Basis(), Vector3(0, 0, -AHEAD * k))
+		var at := out * sk.get_bone_global_pose(b)
+		if cycling:
+			base = Vector3(at.origin.x, at.origin.y, 0)
+		var t := Transform3D(Basis(Vector3.RIGHT, float(q[1])) * Basis.from_scale(flat), base + Vector3(0, 0, ASTRIDE * k if cycling else 0.0)) * Transform3D(Basis(), -base)
+		sk.set_bone_global_pose(b, inv * t * at)
+	var fore := Transform3D(Basis(), Vector3(0, 0, 0.0 if cycling else -AHEAD * k))
 	for q: Array in legs:
 		sk.set_bone_global_pose(q[0], inv * fore * out * (q[1] as Transform3D))
 	sk.set_bone_global_pose(head, was_head)

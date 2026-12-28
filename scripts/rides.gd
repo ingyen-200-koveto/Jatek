@@ -180,7 +180,7 @@ func on_msg(kind: String, from: int, data: Variant) -> bool:
 	var host := Net.is_host()
 	match kind:
 		"ride_on":
-			if host and typeof(data) == TYPE_STRING and SEATS.has(data) and on(from).is_empty() and not m.pairs._busy(from) and m.cart_by != from:
+			if host and typeof(data) == TYPE_STRING and SEATS.has(data) and not m.pairs._busy(from) and m.cart_by != from:
 				var i := (who[data] as Array).find(0)
 				if data == "car" and i == 0 and _at(from) != Vector3.INF:
 					# whichever end of the beam is nearer to them
@@ -740,7 +740,7 @@ func _beside(i: int) -> Vector3:
 	var x := _shown.car.global_transform
 	var look: Vector3 = -m.player.camera.global_basis.z
 	var side := 1.0 if look.dot(x.basis.x) >= 0.0 else -1.0
-	if i == 2:
+	if i in [2, 4]:
 		side = -1.0
 	elif i == 3:
 		side = 1.0

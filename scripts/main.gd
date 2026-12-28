@@ -46,6 +46,7 @@ var _far_t := 0.0
 var _dropped := {}              # peer -> their bucket, lying where the deer dropped it
 var pairs: Pairs                # what two of us do together
 var rides: Rides                # the boat on the lake, the handcar on the railway
+var bikes: Bikes                # and the bicycles
 var errands: Errands            # what the people in the houses ask for
 var talk: Talk                  # a word with somebody
 var _door_t := 0.0
@@ -263,6 +264,11 @@ func _ready() -> void:
 	rides.process_mode = Node.PROCESS_MODE_PAUSABLE
 	rides.m = self
 	add_child(rides)
+	bikes = Bikes.new()
+	bikes.process_mode = Node.PROCESS_MODE_PAUSABLE
+	bikes.m = self
+	add_child(bikes)
+	bikes.least = int(_args.get("bikes", "1"))
 	errands = Errands.new()
 	errands.process_mode = Node.PROCESS_MODE_PAUSABLE
 	errands.m = self
@@ -902,6 +908,8 @@ func _begin_night(d: Dictionary) -> void:
 		_on_cart(d.cart)
 	if d.has("rides"):
 		rides.load_state(d.rides)
+	if typeof(d.get("bikes")) == TYPE_ARRAY:
+		bikes.load_state(d.bikes)
 	if d.has("errands"):
 		errands.on_msg("errand", 0, ["", "sync", 0, d.errands, "", 0])
 	for h in d.get("doors", []):
@@ -1066,6 +1074,7 @@ func _use_tab(id: String) -> String:
 ## Back to the team panel, on the tab of whatever was used (or the one shown before).
 func _stop_roam(tab: String) -> void:
 	rides.bail()
+	bikes.bail()
 	_roam = false
 	_shop(0.0)
 	_shop_told.clear()
@@ -1222,6 +1231,7 @@ func _process(dt: float) -> void:
 	if mode == Mode.MENU or mode == Mode.LOBBY:
 		if mode == Mode.LOBBY:
 			rides.step(dt)
+			bikes.step(dt)
 			_lobby_walk(dt)
 			errands.step(dt)
 			_shut_doors(dt)
@@ -1335,6 +1345,7 @@ func _process(dt: float) -> void:
 	_deer_step(dt, pos)
 	pairs.step(dt)
 	rides.step(dt)
+	bikes.step(dt)
 	errands.step(dt)
 	_shut_doors(dt)
 	ui.set_errands(errands.lines())
@@ -1946,6 +1957,7 @@ func _hedgehog(dt: float, pickers: Array) -> void:
 func _clear_deer() -> void:
 	pairs.clear()
 	rides.clear()
+	bikes.clear()
 	if deer:
 		deer.queue_free()
 		deer = null
@@ -2007,14 +2019,14 @@ func _deer_view() -> Dictionary:
 	if not world.is_under(player.global_position):
 		pk[me] = {"pos": player.global_position, "eye": player.camera.global_position, "look": -player.camera.global_basis.z,
 			"lamp": player.lamp_on, "sprint": player.sprinting, "n": _scent(me),
-			"busy": player.inspecting() or player.slip_t >= 0.0 or pairs.at_wall(me), "lost": _lost.has(me), "safe": _near_van(player.global_position) or world.lit_at(player.global_position)}
+			"busy": player.inspecting() or player.slip_t >= 0.0 or pairs.at_wall(me) or bikes.on(me) >= 0, "lost": _lost.has(me), "safe": _near_van(player.global_position) or world.lit_at(player.global_position)}
 	for id in remotes:
 		var rp := remotes[id] as RemotePlayer
 		if not rp.visible or world.is_under(rp.global_position):
 			continue
 		pk[id] = {"pos": rp.global_position, "eye": rp.global_position + Vector3(0, 1.6, 0), "look": rp.look_dir(),
 			"lamp": rp.lamp_on, "sprint": rp.running(), "n": _scent(id),
-			"busy": rp.inspecting or pairs.at_wall(id), "lost": _lost.has(id), "safe": _near_van(rp.global_position) or world.lit_at(rp.global_position)}
+			"busy": rp.inspecting or pairs.at_wall(id) or bikes.on(id) >= 0, "lost": _lost.has(id), "safe": _near_van(rp.global_position) or world.lit_at(rp.global_position)}
 	# snails left alone on the handcart smell just as good
 	if cart and cart_by == 0 and not world.is_under(cart.global_position):
 		var n := 0
@@ -2585,7 +2597,7 @@ func _ate(id: String, from: int) -> void:
 
 ## Things the local player did.
 func _on_player(kind: String, data: Variant) -> void:
-	if rides.said(kind, data):
+	if bikes.said(kind, data) or rides.said(kind, data):
 		return
 	if pairs.said(kind, data):
 		return
@@ -2611,7 +2623,7 @@ func _on_player(kind: String, data: Variant) -> void:
 		"use":
 			if String(data).begins_with("shed:"):
 				_shop_buy(int(String(data).get_slice(":", 1)))
-			elif rides.use(String(data)):
+			elif rides.use(String(data)) or bikes.use(String(data)):
 				pass
 			elif pairs.use(String(data)):
 				pass
@@ -2658,7 +2670,7 @@ func _on_player(kind: String, data: Variant) -> void:
 # --- messages --------------------------------------------------------------------------------
 
 func _on_msg(kind: String, from: int, data: Variant) -> void:
-	if rides.on_msg(kind, from, data) or errands.on_msg(kind, from, data) or talk.on_msg(kind, from, data):
+	if rides.on_msg(kind, from, data) or bikes.on_msg(kind, from, data) or errands.on_msg(kind, from, data) or talk.on_msg(kind, from, data):
 		return
 	if pairs.on_msg(kind, from, data):
 		return
@@ -2742,6 +2754,7 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 				if cart:
 					n["cart"] = _cart_state()
 				n["rides"] = rides.snapshot()
+				n["bikes"] = bikes.snapshot()
 				n["errands"] = errands.has
 				if world is WorldValley:
 					n["doors"] = (world as WorldValley).things.homes.open_doors()
@@ -2764,6 +2777,7 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 			var left_at := _picker_pos(from)
 			pairs.left(from)
 			rides.left(from)
+			bikes.left(from)
 			errands.left(from)
 			talk.left(from)
 			if remotes.has(from):
@@ -3938,7 +3952,8 @@ func _test_indoors() -> void:
 	print("[in] done")
 
 ## Test runs: --ride=SECONDS:what,... boat or car gets in, row/X/Y rows (stick to the right, astern), pump pumps
-## when it can, stop, brake, out; says every two seconds where everything is.
+## when it can, stop, brake, out; bike[/N[/x/z]] walks up to a bicycle and gets on it (from there, in its own space), go/X/Y[/1]
+## steers and pedals (astern: the brake), set/X/Z/YAW puts it somewhere, look/A/B turns the eyes by A and to the height B; says every two seconds where everything is.
 func _test_rides() -> void:
 	if not _args.has("ride") or mode != Mode.PLAY and not (mode == Mode.LOBBY and _roam):
 		return
@@ -3947,6 +3962,11 @@ func _test_rides() -> void:
 		_args["_rt"] = now + float(_args.get("ride_dbg", "2"))
 		print("[ride] t=%.1f boat %s yaw %.2f v %.2f %s; car s %.1f v %.2f way %d push %d %s; me %s lock \"%s\" prompt \"%s\"; friends %s" % [now, str(rides.at.snapped(Vector2.ONE * 0.1)), rides.yaw, rides.v, str(rides.who.boat), rides.s, rides.fast, rides.way,
 			int(roundf(rides.phase_to / PI)), str(rides.who.car), str(player.position.snapped(Vector3.ONE * 0.1)), player.pair_lock, player.prompt, str(remotes.values().map(func(r): return r.global_position.snapped(Vector3.ONE * 0.1)))])
+		for i in bikes.list.size():
+			var o := bikes.list[i]
+			if o.who != 0 or i == 0:
+				print("[bike] t=%.1f %d who %d at %s yaw %.2f v %.2f steer %.2f lean %.2f foot %.2f t %.2f on %s; prompt \"%s\"" % [now, i, o.who, str(o.at.snapped(Vector3.ONE * 0.01)), o.yaw, o.v, o.steer, o.lean, o.foot, o.t,
+					world.surface(o.at.x, o.at.z), player.ride_prompt if o.who == Net.me() else player.prompt])
 	for e in String(_args.ride).split(","):
 		var at := float(e.get_slice(":", 0))
 		if now < at or now > at + 1.0 or _args.has("_r" + e):
@@ -3965,6 +3985,28 @@ func _test_rides() -> void:
 			await get_tree().create_timer(0.4).timeout
 			print("[ride] t=%.1f at the %s: prompt \"%s\" target %s" % [now, what, player.prompt, str(player.use_target.get("id", ""))])
 			player.said.emit("use", "ride:" + what)
+		elif what.begins_with("bike"):
+			var o := bikes.list[clampi(int(what.get_slice("/", 1)), 0, bikes.list.size() - 1)]
+			var q := Vector3(float(what.get_slice("/", 2)), 0, float(what.get_slice("/", 3))) if what.get_slice_count("/") > 3 else Vector3(-0.9, 0, -0.5)
+			var to := o.at + Basis(Vector3.UP, o.yaw) * q
+			player.spawn_at(Vector3(to.x, world.floor_y(to.x, to.z), to.z), atan2(to.x - o.at.x, to.z - o.at.z))
+			player.pitch = -0.4
+			if not _args.has("photo"):
+				await get_tree().create_timer(0.4).timeout
+			print("[ride] t=%.1f at the bicycle: prompt \"%s\" target %s" % [now, player.prompt, str(player.use_target.get("id", ""))])
+			player.said.emit("use", "bike:%d" % bikes.list.find(o))
+			await get_tree().process_frame
+			print("[ride] on foot %.2f s from side %d: %s" % [o.walk, o.side, str(o.way)])
+		elif what.begins_with("go/"):
+			bikes._ai = Vector3(float(what.get_slice("/", 1)), float(what.get_slice("/", 2)), float(what.get_slice("/", 3)) if what.get_slice_count("/") > 3 else 0.0)
+		elif what.begins_with("look/"):
+			player.yaw += float(what.get_slice("/", 1))
+			player.pitch = float(what.get_slice("/", 2))
+		elif what.begins_with("set/"):
+			var o := bikes.list[maxi(0, bikes.on(Net.me()))]
+			bikes._put(o, Vector2(float(what.get_slice("/", 1)), float(what.get_slice("/", 2))), float(what.get_slice("/", 3)))
+			bikes._was_yaw = o.yaw
+			player.yaw = o.yaw
 		elif what.begins_with("row"):
 			rides._ai = Vector2(float(what.get_slice("/", 1)), float(what.get_slice("/", 2)))
 		elif what.begins_with("in/"):
@@ -3975,6 +4017,7 @@ func _test_rides() -> void:
 		elif what == "stop":
 			rides._ai = Vector2.INF
 			rides._ai_pump = false
+			bikes._ai = Vector3.INF
 		elif what == "pump":
 			rides._ai_pump = true
 		elif what == "brake":
@@ -4382,7 +4425,7 @@ func _nan_new() -> int:
 
 ## Test pictures: --photo=x,z,height,tx,tz,theight[,fov] looks from there to there (or car/..., boat/..., pal/...: x, y, z
 ## in that thing's own space) at --photo_t seconds of the night; nothing 3D is drawn until then, then --photo_n frames.
-## --photo_ui=1 leaves the display on; --photo=me is what the player sees. At home (--home --roam=...) the seconds
+## --photo_ui=1 leaves the display on; --photo_every=N draws only each N-th frame; --photo=me is what the player sees. At home (--home --roam=...) the seconds
 ## count from the start of the game.
 func _photo(now: float) -> void:
 	var from := float(_args.get("photo_t", "10"))
@@ -4396,6 +4439,8 @@ func _photo(now: float) -> void:
 		return
 	var n := int(_args.get("_photo_n", 0)) + 1
 	_args["_photo_n"] = n
+	var each := int(_args.get("photo_every", "1"))
+	get_tree().root.disable_3d = n % each != 0
 	var what := String(_args.photo)
 	if what != "me":
 		var c := what.get_slice("/", what.get_slice_count("/") - 1).split(",")
@@ -4437,7 +4482,7 @@ func _photo(now: float) -> void:
 	ui.visible = _args.has("photo_ui")
 	# (only the last few in full: the ones before them are there to let time pass)
 	get_tree().root.scaling_3d_scale = float(Game.settings.res_scale) * (1.0 if n > int(_args.get("photo_n", "8")) - int(_args.get("photo_sharp", "99")) else 0.3)
-	if _args.has("photo_all") and n > int(_args.photo_all):
+	if _args.has("photo_all") and n > int(_args.photo_all) and n % each == 1 % each and n > each:
 		get_viewport().get_texture().get_image().save_png(String(_args.photo_to).replace(".png", "_%02d.png" % n))
 	if n > int(_args.get("photo_n", "8")):
 		var img := get_viewport().get_texture().get_image()

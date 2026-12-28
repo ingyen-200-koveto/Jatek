@@ -677,6 +677,9 @@ const TXT := {
 	"hint_row": ["Előre és hátra evezel, balra és jobbra fordulsz. Kiszállni a mólónál vagy a part mellett tudsz.", "Forward and back to row, left and right to turn. You can get out at the dock or close to the shore."],
 	"hint_pump": ["A hajtányhoz ketten kelltek: amikor a te oldaladon van fent a kar, nyomd le! Ha áll, a fék gomb irányt vált.", "The handcar takes two: when the beam is up on your side, push it down! When it stands still, the brake key changes direction."],
 	"hint_ashore": ["Itt túl mély a víz. Evezz közelebb a parthoz vagy a mólóhoz!", "The water is too deep here. Row closer to the shore or the dock!"],
+	"use_bike": ["[{interact}] Felszállás a biciklire", "[{interact}] Get on the bike"],
+	"bike_off": ["[{interact}] Leszállás", "[{interact}] Get off"],
+	"hint_bike": ["[{move_forward}] tekersz, [{move_back}] fékezel, [{move_left}] [{move_right}] kormányzol, [{sprint}] erősebben tekersz.", "[{move_forward}] to pedal, [{move_back}] to brake, [{move_left}] [{move_right}] to steer, [{sprint}] to pedal harder."],
 	"who_nep1": ["Chester, a méhész", "Chester, the beekeeper"],
 	"who_nep5": ["Ruby, a festő", "Ruby, the painter"],
 	"who_lako3": ["Gus bácsi", "Uncle Gus"],
@@ -1319,7 +1322,7 @@ func _ready() -> void:
 		"rain_loop", "frogs_loop", "crickets_loop", "hog_sniff", "hog_huff", "hog_munch", "deer_twig", "deer_bark", "deer_thud", "drip1", "drip2", "drip3", "pop", "sizzle", "hammer", "drill", "tarp", "horn",
 		"bell", "heron", "zap", "locked", "gate", "paper_open", "paper_shut", "dog1", "dog2", "watering", "stew_loop",
 		"kolomp1", "kolomp2", "kolomp3", "salata", "ragcsal", "kurt", "szuszog", "petarda_fel", "petarda1", "petarda2", "petarda3", "fenykep",
-		"fall_slip", "fall_seat", "fall_back", "fall_up", "locsolo_loop", "radio_szignal"]
+		"fall_slip", "fall_seat", "fall_back", "fall_up", "locsolo_loop", "radio_szignal", "bike_stand"]
 	for on: String in Player.STEPS:
 		for i: int in Player.STEPS[on]:
 			names.append("step_%s%d" % [on, i + 1])

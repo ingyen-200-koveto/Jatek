@@ -372,7 +372,7 @@ func _yard_things() -> void:
 			# part, x, z, turn, the box to bump into and its middle
 			["talicska", 4.55, -4.0, -0.55, Vector3(1.35, 0.8, 0.7), Vector3(0.17, 0.4, 0)],
 			["farakas", -4.25, -7.45, 0.03, Vector3(1.75, 1.0, 0.5), Vector3(0, 0.5, 0)],
-			["tonk", -4.75, -6.15, 0.6, Vector3(0.36, 0.7, 0.36), Vector3(0, 0.3, 0)],
+			["tonk", -3.72, -6.42, 0.6, Vector3(0.36, 0.7, 0.36), Vector3(0, 0.3, 0)],
 			["ladak", -3.75, -4.75, 0.35, Vector3(1.15, 0.6, 0.5), Vector3(0.28, 0.3, 0)]]:
 		var m := Gear.part(q[0], Vector3.ZERO, Gear.SHED)
 		_on_ground(m, q[1], q[2], q[3])

@@ -157,7 +157,11 @@ func on_msg(kind: String, from: int, data: Variant) -> bool:
 	return true
 
 func _busy(id: int) -> bool:
-	return held.has(id) or held.values().has(id) or at_wall(id)
+	return held.has(id) or held.values().has(id) or at_wall(id) or aboard(id)
+
+## They sit in the boat, on the handcar or on a bicycle.
+func aboard(id: int) -> bool:
+	return m.bikes.on(id) >= 0 or not (m.rides.on(id) as Array).is_empty()
 
 ## They hold their hands for somebody, or are on their way over a wall.
 func at_wall(id: int) -> bool:
@@ -310,7 +314,7 @@ func _mates() -> void:
 		return
 	for id: int in m.remotes:
 		var rp := m.remotes[id] as RemotePlayer
-		if rp.visible and not rp.is_down():
+		if rp.visible and not rp.is_down() and not aboard(id):
 			p.mates[id] = {"at": rp.global_position, "lost": rp.lost or held.values().has(id), "second": int(held.get(id, 0)), "pull": m.cart_by == id,
 				"holds": bak.has(id) and int(bak[id].by) == 0 and not _taken_up(int(bak[id].spot)) and before(int(bak[id].spot), p.position)}
 

@@ -280,7 +280,7 @@ var pair_head := 1.0                   # ... so much (0..1)
 var _pair_own := false
 var _pair_k := 0.0                     # 0..1: how much they do
 var perch_thing := ""                  # up on somebody's hands: something else than a snail lies on the wall (its id for E)
-var ride_prompt := ""                  # aboard the boat or the handcar (pair_lock "row", "sit", "pump"): what it says
+var ride_prompt := ""                  # aboard the boat or the handcar (pair_lock "row", "sit", "pump") or on a bicycle ("bike"): what it says
 
 func _mate_look(from: Vector3, dir: Vector3) -> void:
 	mate = 0
@@ -542,14 +542,14 @@ func _actions() -> void:
 		_wave_cd = 1.6
 		rig.play("wave", 0.15)
 		said.emit("wave", null)
-	if Input.is_action_just_pressed("cart") and cart:
+	if Input.is_action_just_pressed("cart") and cart and pair_lock == "":
 		if pulling():
 			said.emit("cart_let", null)
 		elif cart.puller == null and cart.gap(position) < Cart.USE_R and loft == "":
 			said.emit("cart_take", null)
 	if Input.is_action_just_pressed("map") and (paper.wanted or can_read()) and not view.garden.busy():
 		paper.key()
-	if not inspecting() and pending_pick == 0 and not paper.wanted and not view.busy():
+	if not inspecting() and pending_pick == 0 and not paper.wanted and not view.busy() and pair_lock == "":
 		if Input.is_action_just_pressed("bait"):
 			said.emit("tend", "bait")
 		elif Input.is_action_just_pressed("water"):
@@ -635,9 +635,9 @@ func _actions() -> void:
 		elif Gear.rolls() and loft == "" and not bucket_lost:
 			_start_roll()
 
-## In the boat or on the handcar (see rides.gd).
+## In the boat or on the handcar (rides.gd), or on a bicycle (bikes.gd).
 func riding() -> bool:
-	return pair_lock in ["row", "sit", "pump"]
+	return pair_lock in ["row", "sit", "pump", "bike"]
 
 ## With our hands under somebody's boot, or up on the wall ourselves.
 func _pair_actions() -> void:
