@@ -1134,5 +1134,6 @@
 "pk_candy": "Dopóki mieszka z wami: cukrowy zastrzyk energii, wszyscy chodzą szybciej.",
 "pk_star": "Dopóki mieszka z wami: mieszkańcy doliny płacą za każdą przysługę o połowę więcej.",
 "air_candy": "Słuchacz twierdzi, że ślimaki w sadzie mają paski jak cukierki. Prosimy ich nie lizać.",
-"air_star": "Ktoś widział na górze, przy starym forcie, ślimaka w gwiazdki. Poradziliśmy, żeby się wyspał."
+"air_star": "Ktoś widział na górze, przy starym forcie, ślimaka w gwiazdki. Poradziliśmy, żeby się wyspał.",
+"team_share": "Im was więcej, tym więcej ślimaków, więc każdy jest wart mniej: przy %d osobach %d%% zwykłej ceny."
 }

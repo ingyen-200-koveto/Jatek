@@ -1134,5 +1134,6 @@
 "pk_candy": "Tant qu'il vit chez vous : le coup de fouet du sucre, tout le monde marche plus vite.",
 "pk_star": "Tant qu'il vit chez vous : les gens de la vallée paient chaque service moitié plus cher.",
 "air_candy": "Un auditeur affirme que les escargots du verger ont des rayures de sucre d'orge. Merci de ne pas les lécher.",
-"air_star": "Quelqu'un a vu un escargot avec des étoiles, là-haut, au vieux fort. Nous lui avons conseillé de dormir un peu."
+"air_star": "Quelqu'un a vu un escargot avec des étoiles, là-haut, au vieux fort. Nous lui avons conseillé de dormir un peu.",
+"team_share": "Plus vous êtes nombreux, plus vous rapportez d'escargots, et moins chacun vaut : à %d, %d %% du prix habituel."
 }

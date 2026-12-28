@@ -1394,6 +1394,11 @@ func _tab_team() -> void:
 		_lobby_list.add_child(row)
 	if Net.mode != Net.Mode.SOLO:
 		_lobby_list.add_child(_label(Game.tn("players", Net.players.size()) + " / 4", 16, body_font, MUTED))
+	if Net.players.size() > 1:
+		var share := _label(Game.t("team_share") % [Net.players.size(), roundi(Game.team_k() * 100.0)], 16, body_font, GOLD)
+		share.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		share.custom_minimum_size.x = 580
+		_lobby_list.add_child(share)
 	_tab_box.add_child(_label(Game.t("places"), 16, caps_font, MUTED))
 	var host := Net.is_host()
 	for id in Maps.LIST:
@@ -1968,6 +1973,7 @@ func _build_custom() -> void:
 		look_changed.emit())
 	nr.add_child(rnd)
 	v.add_child(nr)
+	v.add_child(_ready_row())
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -1991,6 +1997,47 @@ func _build_custom() -> void:
 	turn.offset_bottom = -36
 	turn.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	custom_box.add_child(turn)
+
+## Twelve pickers to take as they are; whatever one chooses below goes on from there.
+var ready_ones: GridContainer
+func _ready_row() -> Control:
+	var room := MarginContainer.new()
+	room.add_theme_constant_override("margin_bottom", 8)
+	var g := GridContainer.new()
+	ready_ones = g
+	room.add_child(g)
+	g.columns = 6
+	g.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	g.add_theme_constant_override("h_separation", 8)
+	g.add_theme_constant_override("v_separation", 8)
+	var sheet: Texture2D = load("res://assets/textures/szedok.png")
+	var side := sheet.get_width() / 6
+	for i in CharRig.READY.size():
+		var pic := AtlasTexture.new()
+		pic.atlas = sheet
+		pic.region = Rect2(i % 6 * side, i / 6 * side, side, side)
+		var b := Button.new()
+		b.icon = pic
+		b.expand_icon = true
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.tooltip_text = String(CharRig.READY[i][0])
+		b.custom_minimum_size = Vector2(94, 94)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		for st in [["normal", Color(1, 1, 1, 0.07)], ["hover", Color(1, 1, 1, 0.16)], ["pressed", Color(ACCENT, 0.55)], ["focus", Color(0, 0, 0, 0)]]:
+			var sb := _sb(st[1], 10, 3)
+			if st[0] == "focus":
+				sb.set_border_width_all(2)
+				sb.border_color = ACCENT
+			b.add_theme_stylebox_override(st[0], sb)
+		b.pressed.connect(func():
+			var was := String(Game.settings.name).strip_edges()
+			if was == "" or CharRig.READY.any(func(q: Array) -> bool: return q[0] == was):
+				Game.settings.name = String(CharRig.READY[i][0])      # (who has a name of their own keeps it)
+			Game.settings.look = CharRig.ready_look(i)
+			_fill_custom()
+			look_changed.emit())
+		g.add_child(b)
+	return room
 
 ## Kész, or Esc: what was chosen stays.
 func close_custom() -> void:

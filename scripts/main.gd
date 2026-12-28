@@ -3471,6 +3471,8 @@ func _test_screen(s: String) -> void:
 	match s:
 		"custom":
 			ui.open_custom("menu")
+			if _args.has("take"):              # test: --take=N presses one of the ready-made pickers
+				(ui.ready_ones.get_child(int(_args.take)) as Button).pressed.emit()
 		"join":
 			ui.show_screen("join")
 		"settings":
@@ -3596,7 +3598,13 @@ func _test_hop() -> void:
 			print("[hop] done")
 			return
 		var h := hops[i].split_floats(",")
-		player.spawn_at(Vector3(h[0], 0, h[1]), atan2(h[0] - h[2], h[1] - h[3]))
+		if _args.has("hop_cart") and cart and player.pulling():
+			player.yaw = atan2(player.position.x - h[2], player.position.z - h[3])      # (from where we are, the cart behind us)
+		else:
+			player.spawn_at(Vector3(h[0], 0, h[1]), atan2(h[0] - h[2], h[1] - h[3]))
+			if _args.has("hop_cart") and cart:
+				player.spawn_at(cart.grip.global_position + Vector3(0.5, 0, 0.2), 0.0)
+				player.said.emit("cart_take", null)
 		_args["_top"] = -99.0
 		print("[hop] %d from %.2f %.2f floor %.2f" % [i, h[0], h[1], player.position.y])
 	if i >= hops.size():

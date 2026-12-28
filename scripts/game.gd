@@ -372,6 +372,7 @@ const TXT := {
 	"lobby": ["Csapat", "Team"],
 	"lobby_host_info": ["Barátaid Steam-meghívással vagy ezzel a címmel tudnak csatlakozni. Nyomd meg a Másolás gombot, és küldd el nekik:", "Friends join through a Steam invite or with this address. Press Copy and send it to them:"],
 	"lobby_client": ["Bent vagy! A csapat vezetője indítja az éjszakát.", "You're in! The team leader starts the night."],
+	"team_share": ["Többen több csigát hoztok, ezért darabja kevesebbet ér: %d fővel a szokásos ár %d%%-át.", "More pickers bring in more snails, so each one is worth less: with %d of you, %d%% of the usual price."],
 	"invite": ["Barát meghívása (Steam)", "Invite a friend (Steam)"],
 	"join_ip": ["Cím (IP)", "Address (IP)"],
 	"connect": ["Csatlakozás", "Connect"],
@@ -2836,8 +2837,8 @@ func load_settings() -> void:
 		if not REBIND.has(k):
 			settings.keys.erase(k)
 	# somebody has put another action on a key that a newer one wants by default: that one makes way
-	for a in ["cart", "wave"]:
-		if settings.keys.has(a):
+	for a: String in REBIND:
+		if settings.keys.has(a) or not settings.keys.values().any(func(q: Variant) -> bool: return int(q) == int(REBIND[a])):
 			continue
 		var taken := {}
 		for b in REBIND:

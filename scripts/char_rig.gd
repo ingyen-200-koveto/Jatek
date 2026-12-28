@@ -135,6 +135,36 @@ static func default_look() -> Dictionary:
 	l.feet_color = Color("2f5a2a").to_html(false)
 	return l
 
+## Twelve pickers one can take as they are (their pictures: assets/textures/szedok.png, made by tools/szedok.gd).
+## Name, then hair, eyes, nose, mouth, brows, beard, hat, top, trousers, shoes, what else they wear;
+## then skin, hair colour (places in SKINS, HAIR_COLORS) and the colours of hat, top, trousers, shoes (in PALETTE).
+const READY := [
+	["Hank", ["oldalt", "almos", "krumpli", "mosoly", "vastag", "szakall", "eso", "esokabat", "farmer", "gumicsizma", "nincs"], [1, 6, 0, 0, 4, 7]],
+	["Sadie", ["copf", "eber", "gomb", "vigyor", "vekony", "nincs", "cowboy", "ing", "farmer", "cipo", "nincs"], [0, 5, 8, 2, 4, 8]],
+	["Dale", ["oldalt", "nyugodt", "krumpli", "mosoly", "vastag", "bajusz", "trucker", "melleny", "farmer", "cipo", "nincs"], [1, 2, 2, 4, 11, 11]],
+	["Hattie", ["konty", "nyugodt", "gomb", "mosoly", "vekony", "nincs", "kalap", "ing", "rovid", "cipo", "hatizsak"], [5, 0, 9, 6, 9, 8]],
+	["Cody", ["tuske", "almos", "gomb", "vigyor", "vastag", "nincs", "nincs", "triko", "rovid", "szandal", "nincs"], [2, 4, 5, 5, 1, 8]],
+	["Peggy", ["konty", "nyugodt", "krumpli", "mosoly", "vekony", "nincs", "nincs", "pulcsi", "farmer", "gumicsizma", "szemuveg"], [0, 7, 3, 3, 10, 2]],
+	["Wade", ["kopasz", "eber", "hosszu", "o", "vastag", "kecske", "nincs", "melleny", "farmer", "cipo", "szemuveg"], [3, 6, 8, 7, 8, 11]],
+	["June", ["gondor", "almos", "gomb", "mosoly", "vastag", "nincs", "sapka", "pulcsi", "rovid", "cipo", "nincs"], [4, 0, 1, 11, 9, 10]],
+	["Buck", ["gondor", "eber", "krumpli", "vigyor", "vekony", "nincs", "kalap", "triko", "kertesz", "gumicsizma", "nincs"], [7, 3, 0, 10, 4, 8]],
+	["Daisy", ["oldalt", "eber", "hosszu", "o", "vekony", "nincs", "svajci", "pulcsi", "farmer", "cipo", "sal"], [2, 1, 2, 10, 11, 2]],
+	["Rusty", ["tuske", "eber", "gomb", "vigyor", "vekony", "nincs", "baseball", "triko", "farmer", "cipo", "hatizsak"], [7, 5, 4, 2, 9, 10]],
+	["Travis", ["kopasz", "nyugodt", "krumpli", "mosoly", "vastag", "szakall", "sapka", "ing", "kertesz", "cipo", "nincs"], [6, 0, 6, 1, 8, 8]],
+]
+
+static func ready_look(i: int) -> Dictionary:
+	var l := {}
+	var keys := OPTIONS.keys()
+	for k in keys.size():
+		l[keys[k]] = READY[i][1][k]
+	var c: Array = READY[i][2]
+	l.skin = SKINS[c[0]].to_html(false)
+	l.hair_color = HAIR_COLORS[c[1]].to_html(false)
+	for k in 4:
+		l[["hat_color", "top_color", "bottom_color", "feet_color"][k]] = PALETTE[c[2 + k]].to_html(false)
+	return l
+
 static func random_look(rng: RandomNumberGenerator) -> Dictionary:
 	var l := default_look()
 	for k in OPTIONS:

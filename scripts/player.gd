@@ -944,7 +944,7 @@ func _walk(dt: float) -> void:
 func _spring() -> float:
 	var k := 1.0 - 0.45 * deep
 	k *= 1.0 - 0.45 * clampf(wade / 0.4, 0.0, 1.0)
-	return k * (0.72 if pulling() else 1.0)
+	return maxf(k * (0.72 if pulling() else 1.0), 0.6)      # (so much of one that it is seen to be one)
 
 func _push_off() -> void:
 	_perch = false

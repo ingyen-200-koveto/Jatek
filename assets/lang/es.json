@@ -1134,5 +1134,6 @@
 "pk_candy": "Mientras viva con vosotros: subidón de azúcar, todos andáis más rápido.",
 "pk_star": "Mientras viva con vosotros: la gente del valle paga la mitad más por cada recado.",
 "air_candy": "Un oyente dice que los caracoles de los manzanos tienen rayas de caramelo. Por favor, no los chupéis.",
-"air_star": "Alguien ha visto un caracol con estrellas arriba, en el viejo fuerte. Le hemos recomendado dormir un poco."
+"air_star": "Alguien ha visto un caracol con estrellas arriba, en el viejo fuerte. Le hemos recomendado dormir un poco.",
+"team_share": "Cuantos más seáis, más caracoles traéis, así que cada uno vale menos: siendo %d, el %d %% del precio habitual."
 }
