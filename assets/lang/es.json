@@ -121,7 +121,7 @@
 "connect": "Conectar",
 "connecting": "Conectando…",
 "continue": "Continuar",
-"controls": "{move}: moverse · Ratón: mirar · {interact}: recoger · {lamp}: linterna · {crouch}: pasos con cuidado · {sprint}: correr · {wave}: saludar · {talk}: hablar · {pause}: pausa",
+"controls": "{move}: moverse · Ratón: mirar · {interact}: recoger · {jump}: saltar · {lamp}: linterna · {map}: mapa · {crouch}: pasos con cuidado · {sprint}: correr · {wave}: saludar · {talk}: hablar · {pause}: pausa",
 "copied": "¡Copiado!",
 "copy": "Copiar",
 "ct_kosar": "Cesta de mimbre",

@@ -546,11 +546,15 @@ func _go_lobby() -> void:
 	_view = "team"
 	if _args.has("tab"):
 		ui.set_base_tab.call_deferred(String(_args.tab))
+	if _args.has("view"):                 # --view=village_ora: what the lobby looks at when the mouse is on that row
+		(func(): ui.base_view.emit(String(_args.view))).call_deferred()
 	running = false
 	player.park()
 	menu_cam.current = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_team_lineup()
+	if folk() and bool(Game.debt.due):
+		ui._base_tab = "team"             # that is where Mr. Pruitt is waiting
 	ui.show_screen("lobby")
 	if folk():
 		folk().card = true
@@ -982,6 +986,9 @@ func _hook_world() -> void:
 	if world is WorldBase and not (world as WorldBase).vehicle_show.is_connected(_on_vehicle_show):
 		(world as WorldBase).vehicle_show.connect(_on_vehicle_show)
 		folk().spoke.connect(func(who: String, words: String, secs: float):
+			if who == "":
+				ui.say_no_more()
+				return
 			ui.say_card(Game.t("who_" + who), "„" + words + "”" if Game.settings.lang == "hu" else "\u201c" + words + "\u201d", secs))
 
 ## The caravan being traded up for the bus: look at it, keep everyone out of the new walls, cheer.
@@ -3088,7 +3095,7 @@ func _knocked(kind: String, who: Node3D) -> void:
 	var near := who == player
 	var hard: float = {"slip": 0.25, "seat": 0.75, "back": 1.0, "boot": 0.3, "up": 0.15}[kind]
 	var snd := String({"slip": "fall_slip", "seat": "fall_seat", "back": "fall_back", "up": "fall_up"}.get(kind, "step_mud%d" % (randi() % 5 + 1)))
-	var vol: float = {"slip": -2.0, "seat": 0.0, "back": 0.0, "boot": -5.0, "up": -7.0}[kind]
+	var vol: float = {"slip": -2.0, "seat": 0.0, "back": 0.0, "boot": 3.0, "up": -7.0}[kind]
 	if near:
 		Game.play(snd, vol - 2.0, randf_range(0.95, 1.06))
 	else:

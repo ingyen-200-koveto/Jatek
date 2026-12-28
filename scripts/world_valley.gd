@@ -436,7 +436,7 @@ func _bounds() -> void:
 func village_spots() -> Dictionary:
 	var h: Array = J.houses.bolt
 	var shop := Vector3(h[0], 0, h[2]) + Basis(Vector3.UP, h[3]) * Vector3(-0.85, 0, 3.95)
-	return {"polgi": [Vector3(-11.5, 0, -18.2), PI + 0.05], "boltos": [shop, h[3] + PI - 0.25]}
+	return {"polgi": [Vector3(-11.2, 0, -21.2), PI + 0.35], "boltos": [shop, h[3] + PI - 0.25]}
 
 # --- floors above the ground ----------------------------------------------------------------------
 
@@ -537,9 +537,9 @@ func _props() -> void:
 	add_child(things)
 	things.build()
 	# what the lobby looks at on the village's page: the street, then each thing to be mended
-	for v: Array in [["village", Vector3(-11.2, 1.55, -13.6), Vector3(-12.2, 1.75, -24.0)],
-			["village_lampak", Vector3(-9.0, 1.6, -13.0), Vector3(-13.6, 2.7, -21.6)],
-			["village_ora", Vector3(-14.2, 1.6, -15.4), Vector3(-7.9, 9.2, -26.6)],
+	for v: Array in [["village", Vector3(-9.8, 1.55, -17.4), Vector3(-11.2, 1.45, -21.2)],
+			["village_lampak", Vector3(-9.5, 1.6, -17.4), Vector3(-14.2, 2.5, -21.8)],
+			["village_ora", Vector3(-16.5, 1.6, -16.5), Vector3(-7.9, 4.8, -26.6)],
 			["village_bolt", Vector3(-10.4, 1.6, -21.8), Vector3(-17.6, 1.55, -27.2)],
 			["village_malom", Vector3(-22.6, 1.7, 136.0), Vector3(-18.0, 1.1, 131.8)],
 			["village_szinpad", Vector3(-2.3, 1.65, -13.0), Vector3(2.4, 2.0, -21.4)]]:

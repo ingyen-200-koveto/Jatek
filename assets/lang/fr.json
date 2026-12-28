@@ -121,7 +121,7 @@
 "connect": "Se connecter",
 "connecting": "Connexion…",
 "continue": "Continuer",
-"controls": "{move} : se déplacer · Souris : regarder · {interact} : ramasser · {lamp} : lampe frontale · {crouch} : pas prudents · {sprint} : courir · {wave} : saluer · {talk} : parler · {pause} : pause",
+"controls": "{move} : se déplacer · Souris : regarder · {interact} : ramasser · {jump} : sauter · {lamp} : lampe frontale · {map} : carte · {crouch} : pas prudents · {sprint} : courir · {wave} : saluer · {talk} : parler · {pause} : pause",
 "copied": "Copié !",
 "copy": "Copier",
 "ct_kosar": "Panier en osier",

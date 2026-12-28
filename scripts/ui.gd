@@ -1130,6 +1130,9 @@ func say_card(who: String, words: String, secs: float) -> void:
 	_say_card.visible = true
 	_say_card.reset_size()
 
+func say_no_more() -> void:
+	_say_left = 0.0
+
 func _tick_say(dt: float) -> void:
 	if not _say_card.visible:
 		return
@@ -1482,7 +1485,7 @@ func _tab_tanks() -> void:
 		var where := Game.t("in_water") if Snail.lives_in_water(sp) else Game.t("on_land")
 		var idx := i
 		# the first of each kind says what it is good for
-		var sub := "%d mm  ·  %s" % [int(round(float(e[1]))), where]
+		var sub := "%s  ·  %s" % [Game.fmt_mm(float(e[1])), where]
 		if not told.has(sp):
 			told[sp] = true
 			sub += "\n" + Snail.perk_text(sp)
@@ -1906,8 +1909,14 @@ func _tab_awards() -> void:
 	list = list.map(func(x): return x[1])
 	for a in list:
 		var got: bool = Game.awards_got.has(a.id)
-		var have := minf(float(Game.tally.get(a.stat, 0.0)), float(a.n))
-		var note := Game.t("award_got") if got else ("%s / %s" % [_short_num(have), _short_num(float(a.n))])
+		var of := float(a.n)
+		var have := minf(float(Game.tally.get(a.stat, 0.0)), of)
+		if String(a.stat) == "kg" and Game.pounds():
+			# the text beside it says pounds, in round numbers
+			have *= Game.LB
+			of = snappedf(of * Game.LB, 10.0)
+			have = minf(have, of)
+		var note := Game.t("award_got") if got else ("%s / %s" % [_short_num(have), _short_num(of)])
 		var row := _info_row(String(a.icon), Game.t("aw_" + a.id), Game.t("aw_" + a.id + "_d"), "", false, Callable(), note, OK if got else MUTED)
 		if not got:
 			row.modulate = Color(1, 1, 1, 0.62)

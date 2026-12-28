@@ -19,9 +19,10 @@ const BENCH := {
 const FIRE := [Vector3(-7.85, 0.0, 5.75), -PI / 2 - 0.42]        # and by the kettle in the yard
 ## The mayor goes along to what is being looked at in the village (elsewhere she stands on the square).
 const SQUARE := {
-	"village_ora": [Vector3(-11.0, 0.0, -19.6), PI + 0.35],
+	"village_lampak": [Vector3(-12.9, 0.0, -20.9), PI + 0.75],
+	"village_ora": [Vector3(-13.3, 0.0, -20.3), PI - 0.70],
 	"village_bolt": [Vector3(-13.05, 0.0, -25.1), PI + 0.75],
-	"village_szinpad": [Vector3(-1.4, 0.0, -16.3), PI - 0.25],
+	"village_szinpad": [Vector3(-0.85, 0.0, -17.0), PI - 0.35],
 	"village_malom": [Vector3(-19.5, 0.0, 134.4), PI - 1.2],
 }
 signal spoke(who: String, words: String, secs: float)      # for the menu's card
@@ -40,6 +41,7 @@ var _said := {}                      # what kind of thing was said last (the nex
 var _soon: Array = []                # [who, words, seconds until they say it]
 var _look_t := 0.0
 var card := true                     # the menu shows their words on a card, not over their heads
+var _card_of: Villager               # whose words are on it
 
 func setup(w: WorldBase) -> void:
 	world = w
@@ -108,7 +110,16 @@ func _speak(who: Villager, words: String) -> void:
 	who.speech.bare_voice = card
 	who.say(words)
 	if card:
+		_card_of = who
 		spoke.emit(who.who, words, who.speech.lasts())
+
+## The camera looks elsewhere: they stop talking, and so does the menu's card.
+func _silence(v: Villager) -> void:
+	_soon = _soon.filter(func(s): return s[0] != v)
+	v.speech.hush()
+	if card and _card_of == v:
+		_card_of = null
+		spoke.emit("", "", 0.0)
 
 func _here(v: Villager, on: bool) -> void:
 	if v == null:
@@ -154,15 +165,15 @@ func look(view: String, at_once := false) -> void:
 			# not a word while the mouse only runs along the list
 			_tell(mester, line("mester_max", 2) if Game.upgrade_cost(id) < 0 else Game.t("mester_%s_%d" % [id, int(Game.lv[id]) + 1]), 0.45)
 	elif was.begins_with("shed"):
-		_soon = _soon.filter(func(s): return s[0] != mester)
-		mester.speech.hush()
+		_silence(mester)
 	if view == "kettle":
 		_tell(mester, Game.t("mester_ust_%d" % (3 if Game.kit.has("paprikas") else (2 if Game.paprika > 0 else 1))), 0.45)
 	elif was == "kettle":
-		_soon = _soon.filter(func(s): return s[0] != mester)
-		mester.speech.hush()
+		_silence(mester)
 	if view == "team" and vegh.visible and was != "team":
 		_tell(vegh, Game.t("vegh_wait"), 0.8)
+	elif was == "team" and view != "team":
+		_silence(vegh)
 	if view.begins_with("village") and polgi:
 		var spot: Array = SQUARE.get(view, world.village_spots().polgi)
 		var there := _on(spot[0])
@@ -178,9 +189,8 @@ func look(view: String, at_once := false) -> void:
 	elif was.begins_with("village") and polgi:
 		var home_spot: Array = world.village_spots().polgi
 		polgi.stand(_on(home_spot[0]), home_spot[1])
-		_soon = _soon.filter(func(s): return s[0] != polgi and s[0] != boltos)
-		polgi.speech.hush()
-		boltos.speech.hush()
+		_silence(polgi)
+		_silence(boltos)
 
 ## Somebody on foot has stopped in front of this in the shed: what it is good for. False while he is talking.
 func tell_of(id: String, step: int) -> bool:

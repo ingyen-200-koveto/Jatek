@@ -160,6 +160,11 @@ func scribble(list: Array) -> void:
 			if int(m[3]) in [ASK, GOAL] and String(m[5]) == "":
 				continue
 			p = p.clamp(Vector2(74, 74), MM - Vector2(74, 74))
+			for id: String in NAMES:          # (beside a place's name there, not across it)
+				var q: Array = NAMES[id]
+				var wide := float(q[1]) * 0.5 + 78.0
+				if int(q[2]) == sheet and absf(p.y - q[0].y) < 64.0 and absf(p.x - q[0].x) < wide:
+					p.x = q[0].x + (wide if p.x > q[0].x else -wide)
 		at.append(Vector4(p.x, p.y, m[2], m[3]))
 		var c: Color = m[4]
 		c = c.srgb_to_linear()

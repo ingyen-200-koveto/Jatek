@@ -121,7 +121,7 @@
 "connect": "Połącz",
 "connecting": "Łączenie…",
 "continue": "Dalej",
-"controls": "{move}: ruch · Mysz: rozglądanie · {interact}: podnieś · {lamp}: czołówka · {crouch}: ostrożne kroki · {sprint}: bieg · {wave}: machanie · {talk}: mów · {pause}: pauza",
+"controls": "{move}: ruch · Mysz: rozglądanie · {interact}: podnieś · {jump}: skok · {lamp}: czołówka · {map}: mapa · {crouch}: ostrożne kroki · {sprint}: bieg · {wave}: machanie · {talk}: mów · {pause}: pauza",
 "copied": "Skopiowano!",
 "copy": "Kopiuj",
 "ct_kosar": "Wiklinowy kosz",

@@ -302,7 +302,7 @@ func _picks(h: FpHand, rest: Transform3D, gx: Transform3D) -> Transform3D:
 			_seen = gx.affine_inverse() * v.snail.global_position
 		var at := gx * v._arm_to(_seen, 0.10)
 		var u := v._t / FpView.OUT
-		h.pose("reach" if u < 0.75 or v._fall >= 0.0 else "pinch")
+		h.pose("reach" if u < 0.75 or v._fall >= 0.0 else "grab")
 		return rest.interpolate_with(at, FpView._ease(u))
 	h.pose("reach" if v._t < FpView.BACK * 0.5 else "rest")
 	return (gx * v._arm_to(_seen, 0.10)).interpolate_with(rest, FpView._ease(v._t / FpView.BACK))

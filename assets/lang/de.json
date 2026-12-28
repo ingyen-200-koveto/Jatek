@@ -121,7 +121,7 @@
 "connect": "Verbinden",
 "connecting": "Verbinde…",
 "continue": "Weiter",
-"controls": "{move}: gehen · Maus: umsehen · {interact}: aufheben · {lamp}: Stirnlampe · {crouch}: vorsichtig gehen · {sprint}: rennen · {wave}: winken · {talk}: sprechen · {pause}: Pause",
+"controls": "{move}: gehen · Maus: umsehen · {interact}: aufheben · {jump}: springen · {lamp}: Stirnlampe · {map}: Karte · {crouch}: vorsichtig gehen · {sprint}: rennen · {wave}: winken · {talk}: sprechen · {pause}: Pause",
 "copied": "Kopiert!",
 "copy": "Kopieren",
 "ct_kosar": "Weidenkorb",

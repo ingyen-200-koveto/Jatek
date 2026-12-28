@@ -761,8 +761,8 @@ const TXT := {
 	"tutorial": ["Bemutató az első éjszakán", "First-night tutorial"],
 	"tut_again": ["Újra megmutatja", "Show it again"],
 	"tut_again_ok": ["A következő éjszakán jön", "Comes on the next night"],
-	"controls": ["{move}: mozgás · Egér: nézelődés · {interact}: felvétel · {lamp}: fejlámpa · {crouch}: óvatos lépés · {sprint}: futás · {wave}: integetés · {talk}: beszéd · {pause}: szünet",
-		"{move}: move · Mouse: look · {interact}: pick up · {lamp}: headlamp · {crouch}: careful steps · {sprint}: run · {wave}: wave · {talk}: talk · {pause}: pause"],
+	"controls": ["{move}: mozgás · Egér: nézelődés · {interact}: felvétel · {jump}: ugrás · {lamp}: fejlámpa · {map}: térkép · {crouch}: óvatos lépés · {sprint}: futás · {wave}: integetés · {talk}: beszéd · {pause}: szünet",
+		"{move}: move · Mouse: look · {interact}: pick up · {jump}: jump · {lamp}: headlamp · {map}: map · {crouch}: careful steps · {sprint}: run · {wave}: wave · {talk}: talk · {pause}: pause"],
 	# notifications
 	"n_squash_t": ["Reccs!", "Crunch!"],
 	"n_squash": ["%s rálépett egy csigára.", "%s stepped on a snail."],
@@ -1558,6 +1558,10 @@ func fmt_price(per_kg: float) -> String:
 
 func fmt_len(m: float, digits := 0) -> String:
 	return _decimal(("%.*f" % [digits, m * FT])) + " ft" if pounds() else _decimal("%.*f" % [digits, m]) + " m"
+
+## How big a snail is.
+func fmt_mm(mm: float) -> String:
+	return _decimal("%.1f" % (mm / 25.4)) + " in" if pounds() else "%d mm" % roundi(mm)
 
 func fmt_speed(ms: float) -> String:
 	return _decimal("%.1f" % (ms * 2.23694)) + " mph" if pounds() else _decimal("%.1f" % ms) + " m/s"
