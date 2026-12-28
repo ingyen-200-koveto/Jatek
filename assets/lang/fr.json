@@ -1136,5 +1136,6 @@
 "mic_go": "Tester",
 "mic_say": "Dis quelque chose…",
 "mic_back": "Voilà comment les autres t'entendent",
-"mic_silent": "Je ne t'entends pas. Choisis un autre micro ou autorise-le : Paramètres Windows → Confidentialité → Microphone."
+"mic_silent": "Je ne t'entends pas. Choisis un autre micro ou autorise-le : Paramètres Windows → Confidentialité → Microphone.",
+"fine_water": "Eau détaillée"
 }

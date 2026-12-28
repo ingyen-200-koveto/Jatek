@@ -36,6 +36,9 @@ var stroke := 0.0
 var pull := [0.0, 0.0]                 # what each oar is doing: 1 ahead, -1 astern
 var _pull := [0.0, 0.0]
 var _boat_net: Array = []
+var _dipped := [false, false]          # is each oar's blade in the water?
+var _waked := Vector2.INF              # where the boat last left a ring
+var _wake_n := 0
 var _splash := false
 
 var s := 0.0                           # the handcar: how far along the track, how fast, which way
@@ -326,9 +329,32 @@ func step(dt: float) -> void:
 		_pull[i] = move_toward(_pull[i], pull[i], dt * 3.0)
 		var q := _oar(i)
 		p.set_oar(i, q.x, q.y)
+		_blade(i, q.y > 0.30 and absf(_pull[i]) > 0.2)
+	_wake()
 	p.set_car(s, phase, way)
 	_riders(dt)
 	_offers()
+
+## An oar's blade sends out rings where it goes into the water, and where it comes out again.
+func _blade(i: int, down: bool) -> void:
+	if down == _dipped[i]:
+		return
+	_dipped[i] = down
+	var tip := (_shown.oars[i] as Node3D).global_transform * Vector3(1.32, 0, 0)
+	m.world.ring(tip, 0.60 if down else 0.42)
+
+## And the boat itself, by its bow and its stern, as long as it goes.
+func _wake() -> void:
+	if _waked == Vector2.INF or at.distance_to(_waked) > 1.5:
+		_waked = at
+	if at.distance_to(_waked) < 0.42:
+		return
+	_waked = at
+	var fast_k := clampf(absf(v) / 1.6, 0.0, 1.0)
+	var ahead := Vector2(-sin(yaw), -cos(yaw)) * signf(v)
+	_wake_n += 1
+	var by := at + ahead * (1.45 if _wake_n % 2 == 0 else -1.25)
+	m.world.ring(Vector3(by.x, 0, by.y), (0.75 if _wake_n % 2 == 0 else 0.5) * (0.3 + 0.7 * fast_k))
 
 ## How oar i stands just now: its swing (blade aft is more) and how deep it dips.
 func _oar(i: int) -> Vector2:

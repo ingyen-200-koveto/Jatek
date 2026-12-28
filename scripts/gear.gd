@@ -225,11 +225,22 @@ static func _painted(tex: String) -> ShaderMaterial:
 
 ## dry = under a roof: rain never wets it.
 static func mat(n: String, dry := false) -> Material:
+	if n == "viz":
+		dry = false
 	var key := n + ("|dry" if dry else "")
 	if _mats.has(key):
 		return _mats[key]
 	var out: Material
 	match n:
+		"viz":
+			# what stands in a barrel or a dish; the world they are in lights it (World._small_water)
+			var m := ShaderMaterial.new()
+			World.water_look(m, "water")
+			m.set_shader_parameter("murk", Vector3(0.020, 0.021, 0.014))
+			m.set_shader_parameter("drinks", Vector3(5.0, 5.0, 7.0))
+			m.set_shader_parameter("chop", 0.22)
+			m.set_shader_parameter("banks", 0.30)
+			out = m
 		"ablak":
 			# lit or dark: each window's own `lit`
 			var m := ShaderMaterial.new()

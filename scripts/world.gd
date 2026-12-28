@@ -609,6 +609,8 @@ func _environment() -> void:
 	Game.breathe()
 	sky_mat.set_shader_parameter("shape_tex", _cloud_tex(false))
 	sky_mat.set_shader_parameter("detail_tex", _cloud_tex(true))
+	if outdoors:
+		_our_water(Gear.mat("viz"))
 	sky.sky_material = sky_mat
 	sky.radiance_size = Sky.RADIANCE_SIZE_128
 	# the clouds drift, so the reflections follow them, a few faces a frame
@@ -697,6 +699,9 @@ func apply_quality() -> void:
 	env.glow_enabled = bool(st.glow)
 	env.volumetric_fog_enabled = bool(st.vfog) and _vfog_ok
 	env.adjustment_brightness = clampf(float(st.bright), 0.6, 1.6)
+	for m: ShaderMaterial in water_mats:
+		if m.has_meta("water"):
+			water_look(m)
 	if sun:
 		sun.shadow_enabled = q > 0
 		sun.directional_shadow_max_distance = [40.0, 40.0, 50.0, 60.0, 80.0][q]
@@ -767,10 +772,11 @@ func set_time(k: float) -> void:
 	# (in the fog it gives as much light as it takes, or whatever is far off would turn black in it)
 	env.volumetric_fog_emission = (fog * 0.06).srgb_to_linear().lerp(lin * env.volumetric_fog_density, _fog).linear_to_srgb()
 	env.tonemap_exposure = lerpf(a[10], b[10], t)
-	for wm in water_mats:
-		(wm as ShaderMaterial).set_shader_parameter("sky", Vector3(fog.r, fog.g, fog.b) * (0.08 + 0.16 * light_k) * (1.0 - 0.6 * night))
+	var amb := env.ambient_light_color.srgb_to_linear() * env.ambient_light_energy
+	for wm: ShaderMaterial in water_mats:
+		wm.set_shader_parameter("skylight", Vector3(amb.r, amb.g, amb.b))
 	# the trees round open water, as it mirrors them: leaves in what light there is, a little haze over them
-	var amb := env.ambient_light_color.srgb_to_linear() * env.ambient_light_energy + sun.light_color.srgb_to_linear() * sun.light_energy * 0.08
+	amb += sun.light_color.srgb_to_linear() * sun.light_energy * 0.08
 	var hz := fog.srgb_to_linear() * 0.045
 	_sky_set("bank", Vector3(amb.r * 0.055 + hz.r, amb.g * 0.085 + hz.g, amb.b * 0.035 + hz.b), true)
 	_blur = lerpf(32.0, 18.0, night)
@@ -783,6 +789,93 @@ func _sky_set(what: String, v: Variant, water_only := false) -> void:
 	for m: ShaderMaterial in water_mats:
 		if m.get_meta("sky", false):
 			m.set_shader_parameter(what, v)
+
+# --- open water (shaders/water.gdshaderinc) --------------------------------------------------------
+
+const RINGS := 24
+static var _water_t := 0.0         # the clock its rings go by
+static var _water_f := -1
+static var _rings := PackedVector4Array()
+static var _ring_i := 0
+var _rings_new := false
+var _waded := {}                   # who -> [where they last stirred it, when]
+
+## A material for open water. kind: "water", "water_hull" (a boat may lie on it) or "water_in" (under a roof);
+## flow: how fast it runs along its ribbon (m/s, 0: it stands); murk: what its depths send back of the light;
+## drinks: how much of each colour a metre of it swallows; chop: how much the wind gets at it.
+func open_water(kind: String, flow: float, murk: Vector3, drinks: Vector3, chop := 1.0, banks := 0.0) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	water_look(m, kind)
+	m.set_shader_parameter("flow", flow)
+	m.set_shader_parameter("murk", murk)
+	m.set_shader_parameter("drinks", drinks)
+	m.set_shader_parameter("chop", chop)
+	m.set_shader_parameter("banks", banks)
+	_our_water(m)
+	return m
+
+## It lies under this world's sky.
+func _our_water(m: ShaderMaterial) -> void:
+	if m in water_mats:
+		return
+	if m.get_meta("water") != "water_in":
+		m.set_meta("sky", true)
+		for t in ["shape_tex", "detail_tex"]:
+			m.set_shader_parameter(t, sky_mat.get_shader_parameter(t))
+	water_mats.append(m)
+
+## Makes open water of a material, as it is drawn on this machine.
+static func water_look(m: ShaderMaterial, kind := "") -> void:
+	if kind != "":
+		m.set_meta("water", kind)
+		m.render_priority = -1             # whatever else one can see through hangs over it
+		m.set_shader_parameter("hullam", load("res://assets/textures/hullam.png"))
+	m.shader = load("res://shaders/%s%s.gdshader" % [m.get_meta("water"), "" if bool(Game.settings.fine_water) else "_plain"])
+
+## Something stirs the water at a place: a ring runs out from there.
+func ring(at: Vector3, strength: float) -> void:
+	if water_mats.is_empty() or strength < 0.02:
+		return
+	if _rings.is_empty():
+		_rings.resize(RINGS)
+	_rings[_ring_i] = Vector4(at.x, at.z, _water_t, strength)
+	_ring_i = (_ring_i + 1) % RINGS
+	_rings_new = true
+
+func _ripple(dt: float) -> void:
+	if _water_f != Engine.get_process_frames():
+		_water_f = Engine.get_process_frames()
+		_water_t += dt
+		RenderingServer.global_shader_parameter_set("water_now", _water_t)
+	if _rings_new:
+		_rings_new = false
+		for m: ShaderMaterial in water_mats:
+			if m.has_meta("water"):
+				m.set_shader_parameter("rings", _rings)
+
+## Somebody's feet are at p. In the water every step sends out a ring, and nobody stands in it quite still.
+func _wade(who: Variant, p: Vector3, big: float) -> void:
+	if water_mats.is_empty():
+		return
+	var d := water_depth(p.x, p.z)
+	if d < 0.02 or p.y > ground_y(p.x, p.z) + 0.25:
+		_waded.erase(who)
+		return
+	var k := big * clampf(d / 0.15, 0.25, 1.0)
+	if not _waded.has(who):
+		_waded[who] = [p, _water_t]          # in it with both feet
+		ring(p, 1.3 * k)
+		return
+	var last: Array = _waded[who]
+	var go := Vector2(p.x - (last[0] as Vector3).x, p.z - (last[0] as Vector3).z)
+	if go.length() > 0.40:
+		var side := Vector3(-go.y, 0.0, go.x).normalized() * (0.10 if _ring_i % 2 == 0 else -0.10)
+		ring(p + side, k * clampf(0.35 + 0.5 * go.length() / maxf(0.05, _water_t - float(last[1])) / 1.4, 0.4, 1.15))
+	elif _water_t - float(last[1]) > 1.7:
+		ring(p + Vector3(randf_range(-0.12, 0.12), 0.0, randf_range(-0.12, 0.12)), 0.20 * k)
+	else:
+		return
+	_waded[who] = [p, _water_t]
 
 func look_far(on: bool) -> void:
 	far_view = on
@@ -865,6 +958,7 @@ func _walkers(positions: Array) -> void:
 
 ## Somebody or something (`who` is any key) is at p. Leaves trodden grass once it has moved a step.
 func step_at(who: Variant, p: Vector3, amount: float, r: float) -> void:
+	_wade(who, p, r / 0.3)
 	if tread_tex == null:
 		return
 	var last: Vector3 = _trod_last.get(who, Vector3.INF)
@@ -935,6 +1029,7 @@ func follow(cam_pos: Vector3) -> void:
 
 func _process(dt: float) -> void:
 	_blow(dt)
+	_ripple(dt)
 	if tread_tex:
 		_rise(dt)
 	if _flash > 0.0:

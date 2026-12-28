@@ -337,18 +337,17 @@ func _water() -> void:
 			var l1: Vector3 = row[0]
 			var r1: Vector3 = row[1]
 			var a0: float = prev[2]
+			var way := Vector2(l1.x + r1.x - l0.x - r0.x, l1.z + r1.z - l0.z - r0.z)
 			for v in [[l0, -hw, a0], [r0, hw, a0], [l1, -hw, along], [r0, hw, a0], [r1, hw, along], [l1, -hw, along]]:
 				st.set_normal(Vector3.UP)
 				st.set_uv(Vector2(v[1], v[2]))
+				st.set_uv2(way.normalized())
+				st.set_color(Color(clampf((l0.y - l1.y) / maxf(0.1, way.length() * 0.5) / 0.16, 0.0, 1.0), 0.0, 0.0))
 				st.add_vertex(v[0])
 		prev = row
 		last = c
 		z += 0.5
-	var wm := ShaderMaterial.new()
-	wm.shader = load("res://shaders/water.gdshader")
-	wm.set_shader_parameter("flow", 0.3)
-	wm.set_shader_parameter("murk", Vector3(0.02, 0.032, 0.026))
-	water_mats.append(wm)
+	var wm := open_water("water", 0.42, Vector3(0.022, 0.028, 0.017), Vector3(1.30, 0.85, 1.35), 1.0, 0.34)
 	add_child(MeshLib.mi(st.commit(), wm, Vector3.ZERO, Vector3.ZERO, false))
 	# a jam of old trunks where the stream comes in from the hills, and stones in the water
 	var jz := WATER_Z0 + 0.6

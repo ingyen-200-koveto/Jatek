@@ -26,6 +26,7 @@ var _zone := PackedByteArray()       # by metre: how much of wood, marsh, villag
 var _zw := 0
 var _cell_y := PackedFloat32Array()
 var _ht: ImageTexture
+var _under: ImageTexture           # how deep the ground lies under water, and where it is a brook's bed
 var _far_h := PackedFloat32Array()
 var _far := Rect2()                  # the far land's corner and (n, step)
 var _stream: Cover.Stream
@@ -304,6 +305,9 @@ func _terrain() -> void:
 	gm.set_shader_parameter("made", _image_tex("mix", Image.FORMAT_RGBA8, true))
 	gm.set_shader_parameter("wetness", _image_tex("wet", Image.FORMAT_RGBA8, true))
 	gm.set_shader_parameter("tracks", _image_tex("trk", Image.FORMAT_RGBAH))
+	_under = _image_tex("under", Image.FORMAT_RG8)
+	gm.set_shader_parameter("under", _under)
+	gm.set_shader_parameter("hullam", load("res://assets/textures/hullam.png"))
 	_ground_mat = gm
 	var ruin := place("rom")
 	_hole_mat = gm.duplicate()
@@ -547,20 +551,18 @@ func _props() -> void:
 			["village_szinpad", Vector3(-2.3, 1.65, -13.0), Vector3(2.4, 2.0, -21.4)]]:
 		cam_views[v[0]] = Shed.aim(v[1], v[2])
 
-func _mirrors_sky(m: ShaderMaterial) -> void:
-	m.set_meta("sky", true)
-	m.set_shader_parameter("shape_tex", sky_mat.get_shader_parameter("shape_tex"))
-	m.set_shader_parameter("detail_tex", sky_mat.get_shader_parameter("detail_tex"))
-	water_mats.append(m)
-
 func _waters() -> void:
+	# the brooks are clear, the marsh is brown as tea, the lake green where it is deep
 	for pts: Array in [J.brook, J.stream]:
-		_run(pts, _water(0.35, Vector3(0.02, 0.032, 0.026), 0.85, 0.34))
-	marsh = _water(0.0, Vector3(0.024, 0.036, 0.026), 1.0, 0.12, "water_hull")
+		_run(pts, open_water("water", 0.42, Vector3(0.022, 0.028, 0.017), Vector3(1.30, 0.85, 1.35), 1.0, 0.34))
+	marsh = open_water("water_hull", 0.0, Vector3(0.036, 0.031, 0.016), Vector3(1.7, 2.6, 4.6), 0.40, 0.12)
 	marsh.set_shader_parameter("duck", 1.0)
 	_still(float(J.water), marsh)
-	lake = _water(0.0, Vector3(0.018, 0.034, 0.034), 1.0, 0.09, "water_hull")
+	lake = open_water("water_hull", 0.0, Vector3(0.018, 0.030, 0.022), Vector3(1.75, 1.05, 1.55), 1.0, 0.09)
 	_still(float(J.lake.y), lake)
+	for m: ShaderMaterial in water_mats:
+		m.set_shader_parameter("under", _under)
+		m.set_shader_parameter("org", inner.position)
 	_shore()
 
 ## A boat's water line: from here to there along it, and how wide from the middle, in twelve steps
@@ -581,17 +583,8 @@ static func afloat(m: ShaderMaterial, xf: Transform3D, wy: float, kind := "") ->
 	m.set_shader_parameter("hull", Vector4(xf.origin.x, xf.origin.z, atan2(xf.basis.z.x, xf.basis.z.z), xf.origin.y - wy))
 	m.set_shader_parameter("hull_lean", Vector2(xf.basis.x.y, xf.basis.z.y))
 
-func _water(flow: float, murk: Vector3, open: float, banks: float, shader := "water") -> ShaderMaterial:
-	var m := ShaderMaterial.new()
-	m.shader = load("res://shaders/%s.gdshader" % shader)
-	m.set_shader_parameter("flow", flow)
-	m.set_shader_parameter("murk", murk)
-	m.set_shader_parameter("open", open)
-	m.set_shader_parameter("banks", banks)
-	_mirrors_sky(m)
-	return m
-
-## Running water: a ribbon along its middle, a little wider than the water so it runs into the banks.
+## Running water: a ribbon along its middle, a little wider than the water so it runs into the banks. UV: metres
+## across and along it; UV2: which way it runs; colour r: how steeply.
 func _run(pts: Array, mat: Material) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -605,9 +598,12 @@ func _run(pts: Array, mat: Material) -> void:
 		if i > 0:
 			along += Vector2(float(q[0]) - float(a[0]), float(q[1]) - float(a[1])).length()
 		var hw := float(q[3]) + 0.4
+		var fall := (float(a[2]) - float(b[2])) / maxf(0.1, Vector2(float(b[0]) - float(a[0]), float(b[1]) - float(a[1])).length())
 		for s: float in [-1.0, 0.0, 1.0]:
 			st.set_normal(Vector3.UP)
 			st.set_uv(Vector2(s * hw, along))
+			st.set_uv2(d)
+			st.set_color(Color(clampf(fall / 0.16, 0.0, 1.0), 0.0, 0.0))
 			st.add_vertex(Vector3(float(q[0]) - d.y * hw * s, float(q[2]), float(q[1]) + d.x * hw * s))
 		if i > 0:
 			for s in 2:

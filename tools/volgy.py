@@ -1733,6 +1733,12 @@ def write(L, preview):
     add("cell_y", np.stack([lo, hi], -1).astype(np.float32))
     add("cell_bits", bits)
     add("wl", L["wl"].astype(np.float32))
+    # how far under water the ground lies, or how little above it at the shore: 0 = 25 cm above, 255 = 60 cm under;
+    # and where it is the stony bed of a brook
+    far_, (nj, ni) = distance_transform_edt(L["wl"] < -50, return_indices=True)
+    sunk = L["wl"][nj, ni] - L["H"] - 0.3 * smooth(3.0, 6.0, far_)
+    bed = np.maximum(smooth(0.45, -0.15, L["brook_d"] - L["brook_hw"][L["brook"].grid()[3]]), smooth(0.45, -0.15, L["stream_d"] - L["stream_hw"][L["stream"].grid()[3]]))
+    add("under", u8(np.stack([(sunk + 0.25) / 0.85, bed], -1)))
     fx, fz, fn, fs, fh, fm = L["far"]
     add("far_h", fh.astype(np.float32))
     add("far_mix", u8(fm))

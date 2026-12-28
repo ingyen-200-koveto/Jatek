@@ -34,6 +34,8 @@ uniform sampler2D made : filter_linear_mipmap, repeat_disable;       // mud, gra
 uniform sampler2D wetness : filter_linear_mipmap, repeat_disable;    // puddle, deep mud, puddle with the ruts' water, ploughed
 uniform vec2 plough_dir = vec2(0.7792, 0.6268);     // along the furrows
 uniform sampler2D tracks : filter_linear, repeat_disable;     // as UV and TANGENT of the small maps
+uniform sampler2D under : filter_linear, repeat_disable, hint_default_black;   // how deep under water, and a brook's stony bed
+uniform sampler2DArray hullam : filter_linear_mipmap, repeat_enable;           // the waves over it (tools/hullam.py)
 #ifdef HOLE
 uniform vec4 hole = vec4(0.0);   // its middle and half its size
 #endif
@@ -130,6 +132,38 @@ float furrow(vec2 q) {
 }
 #endif
 
+#ifdef BAKED
+// stones worn round by the water, lying about in cells of this size, `many` of every hundred taken: xy how their
+// tops slope, z how high there (0: none), w which stone it is
+vec4 stones(vec2 p, float size, float many) {
+	vec2 q = p / size;
+	vec2 i = floor(q);
+	vec2 f = q - i;
+	vec4 top = vec4(0.0);
+	for (int y = -1; y <= 1; y++) {
+		for (int x = -1; x <= 1; x++) {
+			vec2 o = vec2(float(x), float(y));
+			float h = hash2(i + o);
+			if (h > many) {
+				continue;
+			}
+			float h2 = hash2(i + o + 31.7);
+			vec2 d = f - o - 0.2 - 0.6 * vec2(fract(h * 7.31), h2);
+			// each is long one way, and as big as it happens to be
+			float t = h2 * 6.283;
+			vec2 u = vec2(cos(t), sin(t));
+			vec2 e = vec2(dot(d, u), dot(d, vec2(-u.y, u.x)) * (1.15 + 0.6 * fract(h * 23.7))) / (0.30 + 0.24 * fract(h2 * 11.3));
+			float l = dot(e, e);
+			float z = 1.0 - l * (0.35 + 0.65 * l);
+			if (z > top.z) {
+				top = vec4((u * e.x + vec2(-u.y, u.x) * e.y) * (0.30 + 1.1 * l), z, fract(h * 17.3 + h2));
+			}
+		}
+	}
+	return top;
+}
+#endif
+
 // slow, soft swells in deep mud, in metres
 float sludge(vec2 p) {
 	return vnoise2(p * 2.6) * 0.035 + vnoise2(p * 7.3 + 3.1) * 0.012;
@@ -170,6 +204,11 @@ void fragment() {
 	vec4 tk = texture(tracks, at);
 	vec2 track = tk.xy;
 	vec3 tdir = vec3(tk.z, 0.0, tk.w);
+	vec2 un = texture(under, at).rg;
+	float sunk = un.r * 0.85 - 0.25;                       // metres under the open water (below 0: over it)
+	float dry = 1.0 - smoothstep(-0.05, 0.0, sunk);        // (what stands on the land in puddles ends at its edge)
+	puddle *= dry;
+	deep *= mix(0.45, 1.0, dry);
 	float td = dot(tdir, tdir);
 	tdir = td > 1e-6 ? tdir * inversesqrt(td) : vec3(1.0, 0.0, 0.0);
 #endif
@@ -284,6 +323,65 @@ void fragment() {
 	}
 	vec3 nrm = wnorm + bump + vec3(rip.x, 0.0, rip.y) * 0.5;
 	nrm = dot(nrm, nrm) > 1e-12 ? normalize(nrm) : vec3(0.0, 1.0, 0.0);
+	float shine = 1.0;
+#ifdef BAKED
+	if (sunk > -0.16) {
+		// at the water's edge the ground is dark and slick, and under it silt, or the washed stones of a brook
+		float lap = (n3 - 0.5) * 0.05 + (n2 - 0.5) * 0.04;
+		float soak = smoothstep(-0.13, -0.02, sunk + lap);
+		float in_ = smoothstep(-0.012, 0.03, sunk + lap * 0.35);
+		col *= mix(1.0, 0.55, soak * (1.0 - in_));
+		rough = mix(rough, 0.32, soak * (1.0 - in_) * 0.8);
+		vec3 silt = mix(vec3(0.100, 0.078, 0.047), vec3(0.185, 0.150, 0.095), n2 * 0.6 + n4 * 0.4);
+		silt = mix(silt, lv.rgb * 0.62, smoothstep(0.52, 0.80, n1 * 0.45 + n3 * 0.55) * 0.8);
+		vec3 sn = vec3(tn.x, 0.0, -tn.y) * 0.35;
+		// stones: in the bed of a brook, and here and there along a shore
+		float st = max(un.g, 0.85 * smoothstep(0.35, 0.05, abs(sunk - 0.02)) * smoothstep(0.50, 0.66, vnoise2(p * 0.45 + 21.0)));
+		st *= smoothstep(-0.10, -0.03, sunk);
+		if (st > 0.02 && eye < 40.0) {
+			// gravel, pebbles on it, and now and then a cobble
+			vec4 s4 = stones(p * 1.03 + 5.3, 0.052, 0.92);
+			vec4 mid = stones(TURN * p + 1.7, 0.135, 0.62);
+			vec4 big = stones(p, 0.42, 0.34);
+			float high = 0.30 * s4.z;
+			if (mid.z > 0.02) {
+				s4 = mid;
+				high = 0.25 + 0.55 * mid.z;
+			}
+			if (big.z > 0.02) {
+				s4 = big;
+				high = 0.35 + 0.65 * big.z;
+			}
+			// (all from the same hills: grey-brown, a few red ones, a few of white quartz)
+			vec3 stone = mix(vec3(0.115, 0.098, 0.077), vec3(0.235, 0.205, 0.160), fract(s4.w * 7.1));
+			stone = mix(stone, vec3(0.180, 0.112, 0.076), step(0.86, fract(s4.w * 13.7)));
+			stone = mix(stone, vec3(0.34, 0.32, 0.28), step(0.965, fract(s4.w * 5.9)) * in_);
+			// (the gravel runs together a few steps off)
+			float fine = mid.z > 0.02 || big.z > 0.02 ? 1.0 : 0.75 * smoothstep(9.0, 2.5, eye);
+			stone = mix(vec3(0.150, 0.128, 0.098), stone, fine);
+			stone *= mix(1.0 - 0.72 * fine, 1.0 + 0.10 * fine, smoothstep(0.0, 0.60, s4.z)) * (0.55 + 0.9 * (md.g + md.b) / 0.24 * 0.5) * (0.84 + 0.32 * n4);
+			// slime grows on those that lie still
+			stone = mix(stone, vec3(0.070, 0.088, 0.034), 0.55 * smoothstep(0.42, 0.8, n2) * smoothstep(0.3, 0.9, s4.z) * in_);
+			float cover = smoothstep(0.30, 0.55, st * (0.60 + 0.5 * high) + (n2 - 0.5) * 0.40) * smoothstep(40.0, 24.0, eye);
+			silt = mix(silt * 0.85, stone, cover);
+			vec3 up = vec3(s4.x, 0.0, s4.y) * smoothstep(16.0, 5.0, eye);
+			sn = mix(sn, up, cover);
+			col = mix(col, stone * 0.62, cover * soak * (1.0 - in_));
+			nrm = normalize(nrm + up * cover * soak * (1.0 - in_));
+		}
+		col = mix(col, silt, in_);
+		nrm = normalize(mix(nrm, normalize(wnorm + sn), in_));
+		rough = mix(rough, 0.92, in_);
+		// the waves gather the light into a net that runs over the bottom
+		float tt = TIME * 0.24;
+		float f0 = fract(tt) * 64.0;
+		float a0 = floor(f0);
+		vec2 cq = vec2(dot(p, vec2(0.910, 0.4146)), dot(p, vec2(-0.4146, 0.910))) / 3.1;
+		float net = mix(texture(hullam, vec3(cq, a0)).b, texture(hullam, vec3(cq, mod(a0 + 1.0, 64.0))).b, f0 - a0) * 4.0;
+		col *= mix(1.0, 0.55 + 0.45 * net, in_ * smoothstep(0.02, 0.14, sunk) * smoothstep(0.62, 0.30, sunk) * 0.85);
+		shine = 1.0 - in_;
+	}
+#endif
 	// a slope that would face away from the eye can't be seen: without this the steep sides of twigs
 	// and leaves come out as dotted black lines in the headlamp
 	vec3 toeye = (CAMERA_POSITION_WORLD - wpos) / max(eye, 0.01);
@@ -291,5 +389,5 @@ void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(nrm, 0.0)).xyz);
 	ALBEDO = col;
 	ROUGHNESS = clamp(rough, 0.07, 1.0);
-	SPECULAR = mix(0.5, 0.22, m.g * (1.0 - pd) * (1.0 - dk));
+	SPECULAR = mix(0.5, 0.22, m.g * (1.0 - pd) * (1.0 - dk)) * (0.12 + 0.88 * shine);
 }

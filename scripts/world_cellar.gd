@@ -197,7 +197,7 @@ func set_time(k: float) -> void:
 	env.tonemap_exposure = 1.45
 	cam_attr.dof_blur_far_distance = 14.0
 	for wm in water_mats:
-		(wm as ShaderMaterial).set_shader_parameter("sky", Vector3(0.004, 0.005, 0.007))
+		(wm as ShaderMaterial).set_shader_parameter("skylight", Vector3(0.010, 0.010, 0.011))
 
 func night_factor() -> float:
 	return 1.0
@@ -491,10 +491,7 @@ func _spring() -> void:
 	var stone := Gear.part("pince_forras", wall, Gear.PINCE)
 	add_child(stone)
 	_on_floor("pince_racs", SPRING + Vector2(2.62, 0.0)).position.y -= 0.004
-	var wm := ShaderMaterial.new()
-	wm.shader = load("res://shaders/water.gdshader")
-	wm.set_shader_parameter("flow", 0.0)
-	water_mats.append(wm)
+	var wm := open_water("water_in", 0.0, Vector3(0.020, 0.030, 0.030), Vector3(0.9, 0.45, 0.55))
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(1.27, 0.46)
 	add_child(MeshLib.mi(plane, wm, Vector3(SPRING.x, WATER, SPRING.y), Vector3.ZERO, false))

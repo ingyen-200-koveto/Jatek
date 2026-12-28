@@ -2360,7 +2360,7 @@ func _settings_graphics(g: GridContainer) -> void:
 	for i in range(1, 5):
 		shn.append(Game.t("shq_%d" % i))
 	_set_row(g, "shadows", _set_opt(shn, int(Game.settings.shadows), func(i): _gfx_set("shadows", i)))
-	for k in ["ssao", "glow", "vfog"]:
+	for k in ["ssao", "glow", "vfog", "fine_water"]:
 		var key: String = k
 		_set_row(g, key, _set_check(bool(Game.settings[key]), func(on): _gfx_set(key, on)))
 	_set_row(g, "view", _set_slider(0.5, 1.0, 0.05, float(Game.settings.view), _pct, func(x): _gfx_set("view", x)))

@@ -81,7 +81,7 @@ var settings := {
 	# graphics ("quality" is a preset name, or "custom" once something is changed by hand)
 	"quality": "", "window": "windowed", "resolution": "", "vsync": true, "max_fps": 0, "bright": 1.0,
 	"auto_res": true, "by_hand": false,
-	"res_scale": 1.0, "aa": "msaa2", "shadows": 3, "ssao": true, "glow": true, "vfog": true, "grass": 1.0, "view": 1.0,
+	"res_scale": 1.0, "aa": "msaa2", "shadows": 3, "ssao": true, "glow": true, "vfog": true, "fine_water": true, "grass": 1.0, "view": 1.0,
 	# controls
 	"keys": {}, "invert_y": false, "bob": true,
 	# the first night's lesson has been done (or skipped)
@@ -99,10 +99,10 @@ var _lang_extra := {}               # code -> {key or English text -> translatio
 ## Graphics presets. shadows: 0 off, 1 low (2K, hard-ish), 2 medium, 3 high (4K), 4 ultra.
 const QUALITY := ["low", "medium", "high", "ultra"]
 const PRESETS := {
-	"low": {"res_scale": 0.77, "aa": "fxaa", "shadows": 1, "ssao": false, "glow": true, "vfog": false, "grass": 0.5, "view": 0.6},
-	"medium": {"res_scale": 0.9, "aa": "fxaa", "shadows": 2, "ssao": true, "glow": true, "vfog": true, "grass": 0.75, "view": 0.8},
-	"high": {"res_scale": 1.0, "aa": "msaa2", "shadows": 3, "ssao": true, "glow": true, "vfog": true, "grass": 0.85, "view": 1.0},
-	"ultra": {"res_scale": 1.0, "aa": "msaa4", "shadows": 4, "ssao": true, "glow": true, "vfog": true, "grass": 1.0, "view": 1.0},
+	"low": {"res_scale": 0.77, "aa": "fxaa", "shadows": 1, "ssao": false, "glow": true, "vfog": false, "fine_water": false, "grass": 0.5, "view": 0.6},
+	"medium": {"res_scale": 0.9, "aa": "fxaa", "shadows": 2, "ssao": true, "glow": true, "vfog": true, "fine_water": true, "grass": 0.75, "view": 0.8},
+	"high": {"res_scale": 1.0, "aa": "msaa2", "shadows": 3, "ssao": true, "glow": true, "vfog": true, "fine_water": true, "grass": 0.85, "view": 1.0},
+	"ultra": {"res_scale": 1.0, "aa": "msaa4", "shadows": 4, "ssao": true, "glow": true, "vfog": true, "fine_water": true, "grass": 1.0, "view": 1.0},
 }
 const RESOLUTIONS := ["1280x720", "1366x768", "1600x900", "1920x1080", "2560x1440", "3840x2160"]
 const FPS_CAPS := [0, 30, 60, 90, 120, 144, 165, 240]
@@ -208,6 +208,7 @@ const TXT := {
 	"ssao": ["Környezeti takarás (SSAO)", "Ambient occlusion (SSAO)"],
 	"glow": ["Ragyogás", "Glow"],
 	"vfog": ["Térfogati köd", "Volumetric fog"],
+	"fine_water": ["Részletes víz", "Detailed water"],
 	"view": ["Látótávolság", "View distance"],
 	"grass": ["Fű sűrűsége", "Grass density"],
 	"bright": ["Fényerő", "Brightness"],

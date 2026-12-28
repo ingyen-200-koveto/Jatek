@@ -286,12 +286,8 @@ func _water() -> void:
 					st.add_vertex(q[i])
 			x += cell
 		z += cell
-	var wm := ShaderMaterial.new()
-	wm.shader = load("res://shaders/water.gdshader")
-	wm.set_shader_parameter("flow", 0.0)
-	wm.set_shader_parameter("murk", Vector3(0.022, 0.03, 0.018))
+	var wm := open_water("water", 0.0, Vector3(0.036, 0.031, 0.016), Vector3(1.7, 2.6, 4.6), 0.40, 0.13)
 	wm.set_shader_parameter("duck", 1.0)
-	water_mats.append(wm)
 	add_child(MeshLib.mi(MeshLib.agree_winding(st.commit()), wm, Vector3.ZERO, Vector3.ZERO, false))
 
 ## Adds a box (centre and axes in xf) to a merged mesh.

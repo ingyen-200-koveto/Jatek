@@ -1136,5 +1136,6 @@
 "mic_go": "Testuj",
 "mic_say": "Powiedz coś…",
 "mic_back": "Tak słyszą cię inni",
-"mic_silent": "Nie słyszę cię. Wybierz inny mikrofon albo zezwól na niego: Ustawienia Windows → Prywatność → Mikrofon."
+"mic_silent": "Nie słyszę cię. Wybierz inny mikrofon albo zezwól na niego: Ustawienia Windows → Prywatność → Mikrofon.",
+"fine_water": "Szczegółowa woda"
 }
