@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""What is painted, enamelled and pasted on the Csigabusz, drawn onto one sheet.
+"""What is painted, enamelled and pasted on the Snail Bus, drawn onto one sheet.
 
   python3 tools/busz_kepek.py      writes assets/textures/busz.png and tools/blender/busz.json
 
-The name on its sides, the destination over the windscreen, number plates, the clock faces of the
+The name on its sides, the lit board over the windscreen, number plates, the STOP arm, the clock faces of the
 dashboard, the enamel plates that tell passengers what they may not do, the map of route 108 with its
 stops, the timetable, tickets and stickers. Clear where there is nothing: the material cuts it out
 (scripts/gear.gd, "busz").
@@ -17,12 +17,13 @@ from PIL import Image, ImageDraw, ImageFilter
 from scipy import ndimage as nd
 
 from kocsi_kepek import centred, fill_under, font, lerp, paper, plate, sstep
-from lettering import ROOT, TAU, TEX, brushed, noise, snail, spline
+from lettering import ROOT, TAU, TEX, block, brushed, noise, snail, spline
 
 W, H = 2048, 1536
 CREAM, COCOA, RUST = (240, 226, 188), (66, 36, 22), (190, 78, 34)
 TEAL, INK, RED = (30, 86, 84), (30, 28, 28), (166, 38, 26)
 WHITE, BLUE = (238, 234, 220), (30, 62, 108)
+PAINT, SHINE = (32, 29, 27), (255, 232, 172)     # the team's own black brush on the yellow
 
 
 def enamel(w, h, face, edge, seed, chips=5, corner=16, wide=7):
@@ -177,27 +178,84 @@ def stop_sign(n):
     return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), "RGBA")
 
 
-def destination(w, h):
-    """The roller blind in the box over the windscreen, lit from behind."""
-    im = Image.new("RGBA", (w, h), (20, 18, 15, 255))
-    d = ImageDraw.Draw(im)
-    f = font("Fredoka.ttf", h * 0.74, 600)
-    d.text((h * 0.95, h * 0.52), "108", font=f, fill=(255, 196, 92, 255), anchor="mm")
-    d.line((h * 1.88, h * 0.18, h * 1.88, h * 0.82), fill=(255, 196, 92, 255), width=4)
-    d.text(((w + h * 1.9) / 2, h * 0.52), "SNAIL BUS", font=f, fill=(255, 214, 130, 255), anchor="mm")
+def board_lit(w, h):
+    """The board over the windscreen: black letters on yellow glass, lit from behind."""
+    im = Image.new("RGBA", (w, h), (246, 176, 34, 255))
+    im.alpha_composite(official(["SNAIL BUS"], (w, h), h * 0.70, 5, 0.86, 0.35, spacing=6))
     a = np.asarray(im).astype(float)
-    a[..., :3] *= (1 + 0.05 * noise((h, w), 18, 9) + 0.03 * nd.gaussian_filter1d(noise((h, w), 1, 3), 40, axis=1))[..., None]
+    a[..., :3] *= (1 + 0.035 * noise((h, w), 18, 9) + 0.02 * nd.gaussian_filter1d(noise((h, w), 1, 3), 40, axis=1))[..., None]
     return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), "RGBA")
 
 
+def official(lines, size, h_letter, seed, narrow=0.80, weather=1.0, ink=(30, 28, 27), spacing=2, step=1.30):
+    """Block capitals as the county's painters put them on: narrow, straight, the weather at them."""
+    w, h = size
+    ss = 3
+    mask = Image.new("L", (w * ss, h * ss), 0)
+    for i, t in enumerate(lines):
+        m = block(t, h_letter * ss, narrow, spacing * ss)
+        y = h * ss / 2 + (i - (len(lines) - 1) / 2) * step * h_letter * ss
+        assert m.width <= w * ss, (t, m.width / ss, w)
+        mask.paste(m, (int((w * ss - m.width) / 2), int(y - m.height / 2)))
+    al = np.asarray(mask.resize((w, h), Image.LANCZOS), float) / 255
+    streak = nd.gaussian_filter1d(noise((h, w), 1.0, seed + 3), 9, axis=1)
+    gone = 0.62 * noise((h, w), 1.6, seed) + 0.60 * noise((h, w), 22, seed + 1) + 0.35 * streak / streak.std()
+    al *= 1 - weather * np.clip((gone - 1.50) * 2.6, 0, 1)
+    out = np.empty((h, w, 4))
+    out[..., :3] = np.array(ink) * (1 + 0.10 * noise((h, w), 14, seed + 2))[..., None]
+    out[..., 3] = al * 255
+    return Image.fromarray(np.clip(out, 0, 255).astype(np.uint8), "RGBA")
+
+
+def stop_arm(n):
+    """The face of the arm's octagon: white on red, room for a lamp over and under the word."""
+    ss = 3
+    m = n * ss
+    im = Image.new("RGBA", (m, m), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    c = m / 2
+    ring = lambda r: [(c + r / math.cos(math.pi / 8) * math.cos(math.pi / 8 + i * math.pi / 4), c + r / math.cos(math.pi / 8) * math.sin(math.pi / 8 + i * math.pi / 4)) for i in range(8)]
+    d.polygon(ring(m / 2), fill=(176, 26, 24, 255))
+    d.polygon(ring(m * 0.470), fill=(238, 234, 222, 255))
+    d.polygon(ring(m * 0.440), fill=(178, 27, 25, 255))
+    t = block("STOP", 0.250 * m, 0.80, 0.010 * m)
+    im.paste((240, 236, 226, 255), (int(c - t.width / 2), int(c - t.height / 2)), t)
+    im = im.resize((n, n), Image.LANCZOS)
+    a = np.asarray(im).astype(float)
+    grime = 0.5 * noise((n, n), 30, 5) + 0.5 * noise((n, n), 4, 6)
+    a[..., :3] = lerp(a[..., :3], np.array((112, 84, 60)), 0.30 * sstep(0.4, 1.8, grime))
+    a[..., :3] *= (1 + 0.03 * noise((n, n), 12, 7))[..., None]
+    return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), "RGBA")
+
+
+def bumper_sticker(w, h):
+    im = paper(w, h, 83, (240, 236, 224), 0.35)
+    d = ImageDraw.Draw(im)
+    d.rectangle((0, 0, w * 0.30, h), fill=(38, 62, 112, 255))
+    snail(d, w * 0.145, h * 0.47, h * 0.50, False, (226, 204, 160, 255), (206, 96, 44, 255), (70, 34, 20, 255))
+    for t, y, k, col in (("HONK IF", 0.27, 0.25, (172, 34, 30)), ("YOU'RE SLOW", 0.65, 0.32, (172, 34, 30))):
+        m = block(t, h * k * 3, 0.74, 3)
+        m = m.resize((m.width // 3, m.height // 3), Image.LANCZOS)
+        im.paste(col + (255,), (int(w * 0.655 - m.width / 2), int(h * y - m.height / 2)), m)
+    return im
+
+
+def flag(w):
+    """The little flag stuck on every school bus, cut from the one that flies on the porches."""
+    im = Image.open(os.path.join(TEX, "zaszlo.png")).convert("RGB")
+    im = im.resize((w, round(w * im.height / im.width)), Image.LANCZOS).convert("RGBA")
+    return im
 
 
 def main():
     parts = {
-        "nev": brushed("Snail Bus    ", (1440, 300), CREAM, COCOA, 170, 11, snails=[(0.905, 0.57, 0.34, False)], wght=600, tight=0.035),       # the snail goes the way the bus does
-        "nev2": brushed("    Snail Bus", (1440, 300), CREAM, COCOA, 170, 12, snails=[(0.095, 0.57, 0.34, True)], wght=600, tight=0.035),
-        "alcim": brushed("home of the snail pickers", (820, 100), CREAM, None, 45, 13, wght=500, tight=0.04, weather=0.5),
-        "cel": destination(900, 116),
+        "nev": brushed("Snail Bus    ", (1440, 300), PAINT, SHINE, 170, 11, snails=[(0.905, 0.57, 0.34, False)], wght=600, tight=0.035),       # the snail goes the way the bus does
+        "nev2": brushed("    Snail Bus", (1440, 300), PAINT, SHINE, 170, 12, snails=[(0.095, 0.57, 0.34, True)], wght=600, tight=0.035),
+        "alcim": official(["SNAIL HOLLOW UNIFIED SNAIL DISTRICT"], (1500, 84), 54, 13, spacing=5),
+        "cel": board_lit(900, 150),
+        "szam": official(["108"], (250, 124), 104, 33, 0.92, spacing=6),
+        "stop": stop_arm(330),
+        "zaszlo": flag(230),
         "rendszam": plate("SNL-108"),
         "vonal": route(1080, 150),
         "sebesseg": clock_face(236, "", 24, "mph", 1, [(0, "0"), (0.25, "2"), (0.5, "4"), (0.75, "6"), (1, "8")], 0.80, needle=0.0, small=True),
@@ -213,8 +271,9 @@ def main():
         "menetrend": timetable(270, 350),
         "jegy1": ticket(170, 92, "000 042", 71), "jegy2": ticket(170, 92, "000 043", 73),
         "megallo": stop_sign(250),
-        "hatul": brushed("HONK IF YOU'RE SLOW", (640, 96), COCOA, None, 37, 17, wght=560, weather=0.7),
-        "elozz": brushed("pass me if you dare", (430, 76), COCOA, None, 30, 19, wght=520, weather=0.5),
+        "hatul": official(["THIS BUS STOPS", "AT ALL SNAILS"], (760, 180), 66, 17, spacing=4),
+        "hatul1": official(["SNAIL"], (400, 130), 104, 35, 0.86, spacing=6), "hatul2": official(["BUS"], (290, 130), 104, 36, 0.86, spacing=6),
+        "elozz": bumper_sticker(420, 110),
     }
     sheet = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     where = {"_": [W, H]}

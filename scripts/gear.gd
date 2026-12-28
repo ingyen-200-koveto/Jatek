@@ -121,7 +121,7 @@ const OUT_THERE := ["feszer_kint", "cegtabla", "ladak", "farakas", "tonk", "tali
 	"haz", "ajto", "csapo", "csipke", "alvaz", "parkany", "teto", "kakas_allo", "kakas", "lepcso", "labtorlo", "felirat", "falilampa",
 	"agyas", "salata_a", "salata_b", "salata_c", "hordo", "hordo_cso", "komposzt", "uveghaz", "uveghaz_ajto", "telek",
 	"terkep_allvany", "terkep_szarny", "kapufelfa", "kapu", "karo", "postalada", "pad_dio", "lampaoszlop", "cserep", "muskatli_a", "muskatli_b", "kocsi_alvaz", "kocsi_teto", "kocsi_csapo", "kreta", "ladak_felv", "zsak", "allvany",
-	"busz", "busz_alvaz", "busz_kepek", "busz_ajto", "busz_csapo", "busz_csipke", "busz_udvar"]
+	"busz", "busz_alvaz", "busz_kepek", "busz_stop", "busz_ajto", "busz_csapo", "busz_csipke", "busz_udvar"]
 static var _meshes := {}                           # file -> {name: Mesh}
 static var _shades := {}                           # file -> {name: Mesh that throws its shadow}
 static var _mats := {}
@@ -208,11 +208,12 @@ const MATS := {
 	"szalma": ["szalma", "szalma", 0.52, 1.25, 1.0, 0.0, 1.0],
 }
 
-## Painted on a wall, a hair before it: seen from afar the wall is a simpler shape and would swallow parts of
-## the picture, so its depth is taken a little nearer to the eye (half a centimetre for every metre away).
-static func _on_top(m: BaseMaterial3D) -> void:
-	m.use_z_clip_scale = true
-	m.z_clip_scale = 0.995
+## Painted on a wall: the picture alone, cut out where it is clear (shaders/festett.gdshader).
+static func _painted(tex: String) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/festett.gdshader")
+	m.set_shader_parameter("paint", load("res://assets/textures/%s.png" % tex))
+	return m
 
 ## dry = under a roof: rain never wets it.
 static func mat(n: String, dry := false) -> Material:
@@ -237,27 +238,17 @@ static func mat(n: String, dry := false) -> Material:
 			out = m
 		"festes", "csigahaz", "tabla_bolt", "kocsi", "busz":
 			# the hand-painted snails on the wagon, and its number plate; the caravan's name; the buyer's van; the bus
-			var m := StandardMaterial3D.new()
-			m.albedo_texture = load("res://assets/textures/%s.png" % {"festes": "gear_festes", "csigahaz": "tabla_csigahaz"}.get(n, n))
-			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-			m.alpha_scissor_threshold = 0.45
-			m.roughness = 0.6
-			_on_top(m)
-			out = m
+			out = _painted({"festes": "gear_festes", "csigahaz": "tabla_csigahaz"}.get(n, n))
 		"busz_fel":
-			# the destination blind of the bus and the clocks on its dashboard, lit from behind
-			var m := StandardMaterial3D.new()
-			m.albedo_texture = load("res://assets/textures/busz.png")
-			m.albedo_color = Color(0.55, 0.55, 0.55)
-			m.roughness = 0.35
-			m.emission_enabled = true
-			m.emission_texture = m.albedo_texture
-			m.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
-			m.emission = Color(1.0, 0.86, 0.62)
-			m.emission_energy_multiplier = 1.3
-			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-			m.alpha_scissor_threshold = 0.45
-			_on_top(m)
+			# the lit board over the windscreen of the bus and the clocks on its dashboard
+			out = _painted("busz")
+			out.set_shader_parameter("dim", 0.55)
+			out.set_shader_parameter("rough", 0.35)
+			out.set_shader_parameter("glow", Color(1.0, 0.86, 0.62))
+			out.set_shader_parameter("glow_k", 1.3)
+		"busz_villogo":
+			var m := ShaderMaterial.new()
+			m.shader = load("res://shaders/villogo.gdshader")
 			out = m
 		"pecset":
 			var m := StandardMaterial3D.new()

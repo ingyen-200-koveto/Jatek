@@ -39,6 +39,7 @@ var folk: Folk                       # the master, the bailiff and the people of
 var _home: Node3D                    # rebuilt whenever the base changes
 var _veh: Node3D                     # the caravan or the bus with everything of theirs, solids too
 var _veh_root: Node3D                # its body frame
+var bus_arm: StopArm                  # the bus's STOP arm, while it is the bus
 var _veh_kind := -1                  # which of the two is built (Game.vehicle)
 var _veh_busy := false               # the tarp show is on
 var _kept: Array = []                # [model, tank centre, half size, phase] for the crawling collection
@@ -190,8 +191,9 @@ func _plants() -> void:
 	var nettles: Array = []
 	var burdock: Array = []
 	# lilac and elder along the fence, blossom on some
-	# (the two by the caravan stand clear of its ends, so their crowns don't grow through it)
-	for b in [Vector2(-11.45, -9.55), Vector2(-11.4, 1.6), Vector2(-10.8, 5.5), Vector2(11.4, -8.4), Vector2(11.6, 6.8), Vector2(-6.5, -9.6), Vector2(5.6, -9.7)]:
+	# (the two by the caravan stand clear of the bus's back, so their crowns don't grow through it, and leave its
+	# face to the road)
+	for b in [Vector2(-11.7, 0.2), Vector2(-11.4, 1.6), Vector2(-10.8, 5.5), Vector2(11.4, -8.4), Vector2(11.6, 6.8), Vector2(-6.5, -9.6), Vector2(5.6, -9.7)]:
 		var kind := rng.randi() % 3
 		bushes[kind].append(_xf(b.x, b.y, rng.randf() * TAU, rng.randf_range(0.9, 1.3), VegLib.BUSH_SINK))
 		_block(b, 1.1)
@@ -665,6 +667,9 @@ func _bus() -> void:
 	c.position = Vector3((BUS_FRONT + BUS_BACK) * 0.5, c.size.y * 0.5, 0)
 	root.add_child(c)
 	BusModel.build(root)
+	bus_arm = StopArm.new()
+	root.add_child(bus_arm)
+	bus_arm.setup(self, _bus_world(Vector3((BUS_DOOR.x + BUS_DOOR.y) * 0.5, 0.9, hw + 0.15)), root.get_node("busz_villogo"))
 	# the caravan's own steps, a little higher, and its mat: they came along; two pots of geraniums
 	var dcx := (BUS_DOOR.x + BUS_DOOR.y) * 0.5
 	var to := Vector3(dcx - (DOOR_X.x + DOOR_X.y) * 0.5, 0, hw - CV_W * 0.5)
@@ -919,6 +924,8 @@ func _trade_up() -> void:
 	await off.finished
 	tarp.queue_free()
 	Game.play("horn", -2.0)
+	if is_instance_valid(bus_arm):
+		bus_arm.greet()
 	if not is_inside_tree():
 		return
 	await get_tree().create_timer(1.2, false).timeout

@@ -91,4 +91,7 @@ static func _shines(g: GeometryInstance3D) -> bool:
 		m = (g as MeshInstance3D).get_active_material(0)
 	if m is StandardMaterial3D:
 		return (m as StandardMaterial3D).emission_enabled or (m as StandardMaterial3D).shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED
-	return m is ShaderMaterial and (m as ShaderMaterial).shader != null and (m as ShaderMaterial).shader.resource_path.get_file().get_basename() in ["ablak", "izzosor", "tavfeny", "parazs", "lang", "tv", "vilagito", "halo", "csigafeny"]
+	if not m is ShaderMaterial or (m as ShaderMaterial).shader == null:
+		return false
+	var s := (m as ShaderMaterial).shader.resource_path.get_file().get_basename()
+	return s in ["ablak", "izzosor", "tavfeny", "parazs", "lang", "tv", "vilagito", "halo", "csigafeny", "villogo"] or (s == "festett" and (m as ShaderMaterial).get_shader_parameter("glow") != null)

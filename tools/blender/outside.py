@@ -684,7 +684,7 @@ def felirat():
     sticker(g, lambda u, v: vb.FRONT.at((u - 0.5) * w, 1.195 + (v - 0.5) * w * 0.25, 0.0022), 24, 6)
     g.mat("kepek")
     from pics import region
-    sticker(g, lambda u, v: vb.BACK.at((u - 0.5) * 0.52, 0.575 + (v - 0.5) * 0.112, 0.0135), 2, 2, region("rendszam"))
+    sticker(g, lambda u, v: vb.BACK.at((u - 0.5) * 0.30, 0.575 + (v - 0.5) * 0.15, 0.0135), 2, 2, region("rendszam"))
     return [build("felirat", g, 60.0, recalc=False)]
 
 

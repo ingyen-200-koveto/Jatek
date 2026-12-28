@@ -1200,6 +1200,9 @@ func _process(dt: float) -> void:
 			ui.set_errands(errands.lines() if _roam else [])
 			if _roam:
 				_keep_apart()
+				world.people = _feet()
+				if _args.has("photo"):
+					_photo(_real_t)
 		if not _roam:
 			_menu_camera(dt)
 		if hog:
@@ -1234,9 +1237,7 @@ func _process(dt: float) -> void:
 		film.step(dt)
 	world.follow(film.cam.global_position if film else _eyes() if _photo_from == Vector3.INF else _photo_from)
 	_keep_apart()
-	var pos: Array = [player.global_position]
-	for rp in remotes.values():
-		pos.append((rp as Node3D).global_position)
+	var pos := _feet()
 	world.set_players(pos)
 	buyer.set_night(world.night_factor())
 	var lp := player.lamp.global_position
@@ -1308,7 +1309,7 @@ func _process(dt: float) -> void:
 	_shut_doors(dt)
 	ui.set_errands(errands.lines())
 	if _args.has("photo"):
-		_photo()
+		_photo(t)
 	_cart_step()
 	_send_t += dt
 	if _send_t > 1.0 / 15.0:
@@ -1363,11 +1364,15 @@ func _shut_doors(dt: float) -> void:
 	var hs := (world as WorldValley).things.homes
 	if hs.open_doors().is_empty():
 		return
-	var people: Array = [player.position]
-	for id in remotes:
-		people.append((remotes[id] as RemotePlayer).position)
-	for house: String in hs.forgotten(people):
+	for house: String in hs.forgotten(_feet()):
 		Net.to_all("used", ["door:%s:0" % house, 0])
+
+## Where all of us stand.
+func _feet() -> Array:
+	var out: Array = [player.global_position]
+	for rp in remotes.values():
+		out.append((rp as Node3D).global_position)
+	return out
 
 ## Where everybody is, for the map in our hands.
 func _scribble() -> void:
@@ -4332,16 +4337,17 @@ func _nan_new() -> int:
 
 ## Test pictures: --photo=x,z,height,tx,tz,theight[,fov] looks from there to there (or car/..., boat/..., pal/...: x, y, z
 ## in that thing's own space) at --photo_t seconds of the night; nothing 3D is drawn until then, then --photo_n frames.
-## --photo_ui=1 leaves the display on; --photo=me is what the player sees.
-func _photo() -> void:
+## --photo_ui=1 leaves the display on; --photo=me is what the player sees. At home (--home --roam=...) the seconds
+## count from the start of the game.
+func _photo(now: float) -> void:
 	var from := float(_args.get("photo_t", "10"))
 	if _args.has("photo_up") and not _args.has("_photo_n"):
 		# not before somebody going up a wall is that far; with --fixed-fps this one keeps the others' pace until then
 		if not pairs.ups.values().any(func(u): return float(u.t) >= float(_args.photo_up)):
 			from = INF
 			OS.delay_msec(maxi(0, int(get_process_delta_time() * 1000.0) - 4))
-	get_tree().root.disable_3d = t < from
-	if t < from:
+	get_tree().root.disable_3d = now < from
+	if now < from:
 		return
 	var n := int(_args.get("_photo_n", 0)) + 1
 	_args["_photo_n"] = n
@@ -4391,7 +4397,7 @@ func _photo() -> void:
 	if n > int(_args.get("photo_n", "8")):
 		var img := get_viewport().get_texture().get_image()
 		img.save_png(String(_args.photo_to))
-		print("[photo] %s t=%.1f of %.0f" % [_args.photo_to, t, length])
+		print("[photo] %s t=%.1f of %.0f" % [_args.photo_to, now, length])
 		Game.quit()
 
 ## Test: --count=x,z[,k];... stands at each place, looks round and up and down, and says what is drawn

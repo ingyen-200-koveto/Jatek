@@ -170,6 +170,24 @@ def snail(d, cx, cy, s, flip, body, shell, line):
 TAU = math.tau
 
 
+SIGN_FONT = "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"
+
+
+def block(text, h, narrow=0.8, spacing=0.0):
+    """Block capitals h pixels high, pressed narrower than the font has them: a mask cut close round them."""
+    f = ImageFont.truetype(SIGN_FONT, max(1, int(round(h / 0.716))))
+    x, places = 0.0, []
+    for c in text:
+        places.append(x)
+        x += f.getlength(c) + spacing / narrow
+    m = Image.new("L", (int(x + 2 * h), int(h * 2)), 0)
+    d = ImageDraw.Draw(m)
+    for c, a in zip(text, places):
+        d.text((h + a, h * 1.5), c, font=f, fill=255, anchor="ls")
+    m = m.crop(m.getbbox())
+    return m.resize((max(1, int(m.width * narrow)), m.height), Image.LANCZOS)
+
+
 def sign(name, text, size, face, shade, h_letter, seed, snails=None, seam=None, down=0.0):
     brushed(text, size, face, shade, h_letter, seed, snails, seam, down).save(os.path.join(TEX, name), optimize=True)
     print(name, *size)

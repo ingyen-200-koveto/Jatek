@@ -272,8 +272,13 @@ def plate(text):
     centred(d, w, 24, "SNAIL HOLLOW", font("Nunito.ttf", 21, 900), green, 1.5)
     centred(d, w, h - 21, "THE SLOW STATE", font("Nunito.ttf", 17, 900), green, 1.5)
     a, b = text.split("-")
-    f = font("Nunito.ttf", 62, 900)
-    la, lb = f.getlength(a), f.getlength(b)
+    size = 62
+    while True:                                            # as tall as fits between the edges
+        f = font("Nunito.ttf", size, 900)
+        la, lb = f.getlength(a), f.getlength(b)
+        if la + lb + 40 <= w - 34:
+            break
+        size -= 1
     x = (w - la - lb - 40) / 2
     for q, col in ((2, (188, 186, 172, 255)), (0, dark)):
         d.text((x + q, h / 2 + 2 + q), a, font=f, fill=col, anchor="lm")

@@ -1,13 +1,13 @@
 class_name BusModel
 extends RefCounted
-## The Csigabusz as you see it: its model file (tools/blender/busz.py: the body, what is in it, what stands
-## round it) and its lamps. Its own space: x along it (the front at +x), z towards the yard, the ground at
+## The Snail Bus, an old school bus, as you see it: its model file (tools/blender/busz.py: the body, what is in
+## it, what stands round it) and its lamps. Its own space: x along it (the front at +x), z towards the yard, the ground at
 ## y = 0. What you bump into and use is in scripts/world_base.gd.
 
-const OUTSIDE := ["busz", "busz_alvaz", "busz_uveg", "busz_kepek", "busz_cel", "busz_ajto", "busz_ajto_uveg", "busz_csapo", "busz_csipke", "busz_izzok", "busz_udvar"]
+const OUTSIDE := ["busz", "busz_alvaz", "busz_uveg", "busz_kepek", "busz_cel", "busz_villogo", "busz_ajto", "busz_ajto_uveg", "busz_csapo", "busz_csipke", "busz_izzok", "busz_udvar"]
 const INSIDE := ["busz_belso", "busz_butor", "busz_korte", "busz_lampa"]
 const SMALL := ["busz_textil", "busz_apro", "busz_bent_uveg", "busz_bent_kepek", "busz_fuzer"]      # nobody sees these from across the yard
-const THIN := ["busz_uveg", "busz_kepek", "busz_cel", "busz_ajto_uveg", "busz_izzok", "busz_korte", "busz_lampa", "busz_textil", "busz_apro", "busz_bent_uveg", "busz_bent_kepek", "busz_fuzer"]      # these throw no shadow worth drawing
+const THIN := ["busz_uveg", "busz_kepek", "busz_cel", "busz_villogo", "busz_ajto_uveg", "busz_izzok", "busz_korte", "busz_lampa", "busz_textil", "busz_apro", "busz_bent_uveg", "busz_bent_kepek", "busz_fuzer"]      # these throw no shadow worth drawing
 const HALF_W := 1.22                               # half as wide as it is, at the belt
 const DOOR := Vector2(2.84, 3.66)                  # the doorway, along x
 const HATCH := Vector2(-2.72, 1.62)                # the long hatch over the counter

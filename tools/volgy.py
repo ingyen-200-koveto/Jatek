@@ -1082,7 +1082,9 @@ def plant(L):
         spots.append((x, z, 2.1, 1.0))
         n_b += 1
     for x, z in ((-11.45, -9.3), (-11.4, 1.6), (-10.8, 5.5), (11.4, -8.4), (11.6, 6.8), (5.6, -9.4), (2.4, -11.15)):
-        put("bush%d" % int(r.integers(0, 3)), x, z, u(0.85, 1.15))
+        # (the first stood before the bus's face: it is planted behind the bus, its old place stays clear)
+        px, pz = (-11.75, 0.1) if z == -9.3 else (x, z)
+        put("bush%d" % int(r.integers(0, 3)), px, pz, u(0.85, 1.15))
         room.add(x, z, 1.1, True)
 
     # --- nettles, burdock, ferns, wild garlic

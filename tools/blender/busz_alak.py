@@ -16,7 +16,7 @@ Y0, YR = 0.40, 2.60                             # the skirt's lower edge, and wh
 HR, RR = 0.40, 0.52                             # how high that rounding goes and how far in
 BULGE = 0.080                                   # the nose is a little rounder than flat
 FLOOR = 0.62
-BAND = 1.30                                     # where teal turns into cream, under the belt
+BAND = 1.30                                     # the height of the black rail under the windows
 AXLES, WHEEL_Y, ARCH = (2.10, -2.35), 0.525, 0.63
 DOOR = (2.84, 3.66, 0.60, 2.52)
 HATCH = (-2.72, 1.62, 1.500, 2.540)
@@ -24,8 +24,10 @@ SKIN = 0.050                                    # how thick the walls are
 IN_Z = 1.145                                    # the inner face of the sides at the height of the windows
 
 CREAM = S(0.905, 0.862, 0.735)
-TEAL = S(0.115, 0.335, 0.330)
-ROOF = S(0.875, 0.855, 0.775)
+YELLOW = S(0.940, 0.610, 0.055)                 # school-bus yellow
+BLACK = S(0.062, 0.060, 0.056)
+ROOF = S(0.900, 0.885, 0.825)                   # white, to keep it cool in the sun
+CAP = 0.20                                      # where the white begins, of the rounding up to the roof
 RUST = S(0.72, 0.285, 0.115)
 CARAMEL = S(0.80, 0.50, 0.215)
 COCOA = S(0.30, 0.155, 0.085)
@@ -287,27 +289,19 @@ def openings():
 
 # ------------------------------------------------------------------ the paint
 
-def dented(y):
-    """What is pressed into the skirt: two flutes and the crease over them."""
-    d = 0.0
-    for c in (0.660, 0.760, 0.860):
-        d += 0.0085 * math.exp(-((y - c) / 0.020) ** 2)
-    return d
-
-
 def skin(p, y=None, rubbed=0.0, base_=None):
-    """Teal below, cream above, and what the roads and the rain of forty years have done to it."""
+    """School-bus yellow under a white roof, and what the roads and the rain of forty years have done to it."""
     x, yy, z = float(p[0]), float(p[1]), float(p[2])
     y = yy if y is None else y
-    c = base_ or (TEAL if y < BAND else mix(CREAM, ROOF, smooth(2.55, 2.75, y)))
+    c = base_ or YELLOW
     c = mul(c, 1 + 0.060 * fbm(p, 0.8, 2) + 0.030 * fbm(p, 5.0, 3))
-    if base_ is None and y < BAND:              # the sun has been at the teal
-        c = mix(c, S(0.33, 0.50, 0.47), 0.20 * smooth(-0.1, 0.6, fbm(p, 0.9, 41)) * smooth(0.6, 1.25, y))
+    if base_ is None:                           # the sun has been at the yellow
+        c = mix(c, S(0.930, 0.720, 0.300), 0.26 * smooth(-0.1, 0.6, fbm(p, 0.9, 41)) * smooth(0.6, 1.25, y))
     side = abs(z) > 1.02
     u = x if side else z + 9.0
     if y > BAND:
         st = fbm((u * 5.5, y * 0.36, 1.0 if z > 0 else 4.0), 1.0, 5, 4)
-        c = mix(c, S(0.47, 0.42, 0.29), 0.32 * smooth(0.10, 0.62, st) * smooth(1.45, 2.65, y))
+        c = mix(c, S(0.47, 0.36, 0.18), 0.26 * smooth(0.10, 0.62, st) * smooth(1.45, 2.65, y))
         c = mix(c, S(0.38, 0.42, 0.23), 0.42 * smooth(0.05, 0.55, fbm(p, 1.7, 9)) * smooth(2.72, 2.98, y))
     d = 0.60 * smooth(Y0 + 0.50, Y0, y + 0.12 * fbm(p, 3.0, 11))
     for ax in AXLES:

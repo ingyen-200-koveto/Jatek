@@ -19,7 +19,7 @@ var _on := 0.0                   # the lights: 0 off .. 1 on, flickering on the 
 var _lit := -1.0
 var _lights: Array = []          # [light, energy]
 var _glow: Array = []            # what has a `lit` of its own
-var _sign: StandardMaterial3D
+var _sign: ShaderMaterial              # the painted board, lit up by its bulbs
 var _t := 0.0
 var _needle: Node3D
 var _pan: Node3D
@@ -112,12 +112,9 @@ func _park(world: World) -> void:
 	(_glow[2] as MeshInstance3D).set_instance_shader_parameter("run", 0.0)
 	# the board lights up with its bulbs
 	var bd := _p("kocsi_cegtabla_kepek", Vector3.ZERO, 0.0, false)
-	_sign = (bd.mesh.surface_get_material(0) as StandardMaterial3D).duplicate()
-	_sign.emission_enabled = true
-	_sign.emission_texture = _sign.albedo_texture
-	_sign.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
-	_sign.emission = Color(1.0, 0.80, 0.55)
-	_sign.emission_energy_multiplier = 0.0
+	_sign = (bd.mesh.surface_get_material(0) as ShaderMaterial).duplicate()
+	_sign.set_shader_parameter("glow", Color(1.0, 0.80, 0.55))
+	_sign.set_shader_parameter("glow_k", 0.0)
 	bd.material_override = _sign
 	for i in 2:
 		_eyes.append(_p("csiga_szem", EYES[i], 0.0, false))
@@ -465,7 +462,7 @@ func _bulbs(dt: float) -> void:
 	for g in _glow:
 		(g as GeometryInstance3D).set_instance_shader_parameter("lit", _lit)
 	if _sign:
-		_sign.emission_energy_multiplier = 0.42 * _lit
+		_sign.set_shader_parameter("glow_k", 0.42 * _lit)
 
 func _scale(dt: float) -> void:
 	if _needle == null:

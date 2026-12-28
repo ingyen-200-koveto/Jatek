@@ -6,7 +6,7 @@ import numpy as np
 
 import outside
 from aprosag import flask
-from busz_alak import AXLES, BACK, CREAM, MUDDY, RUST, TEAL, WHEEL_Y, alu
+from busz_alak import AXLES, BACK, CREAM, MUDDY, RUST, WHEEL_Y, alu
 from rooms import PINE, tone
 from shapes import S, TAU, Geo, board, build, fbm, lathe, mix, mul, rod, rot, screw, smooth, spline, tube, unit, worn
 from shed import slab
@@ -117,7 +117,7 @@ def udvar():
     g = Geo()
     cream = mul(CREAM, 0.92)
     for (x, z, a, k) in CHAIRS:
-        chair(g, (x, 0.0, z), a, (mul(TEAL, 0.95), mul(RUST, 0.85))[k], cream, 3.0 + k * 5)
+        chair(g, (x, 0.0, z), a, (S(0.110, 0.320, 0.313), S(0.60, 0.120, 0.085))[k], cream, 3.0 + k * 5)
     table(g, (TABLE[0], 0.0, TABLE[1]), 0.12)
     chock(g, AXLES[0], 1.010, -1)
     chock(g, AXLES[1], 1.010, 1)

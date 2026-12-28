@@ -283,8 +283,8 @@ def nose(g, kep):
         box(g, NOSE.at(a, ys, 0.100), (0.012, 0.110, 0.030), 0.005, None, RUBBER)
     at, n = NOSE.at(0, ys - 0.004, 0.084), NOSE.out(0, 0.6) * 0 + np.array([1.0, 0, 0])
     g.mat("plastic")
-    box(g, at - n * 0.004, (0.007, 0.092, 0.395), 0.003, None, S(0.05, 0.05, 0.05))
-    flat_sheet(kep, "rendszam", at + n * 0.0006, (0, 0, -1), (0, 1, 0), 0.375)
+    box(g, at - n * 0.004, (0.007, 0.142, 0.278), 0.003, None, S(0.05, 0.05, 0.05))
+    flat_sheet(kep, "rendszam", at + n * 0.0006, (0, 0, -1), (0, 1, 0), 0.264)
     # wipers asleep on the glass
     for sg in (-1, 1):
         g.mat("black")
@@ -383,10 +383,10 @@ def back(g, kep):
             g.mat(mat)
             slab_on(g, BACK, rrect(sg * 0.755, b, 0.082, h, 0.018, 5), 0.020, 0.038, col or (1, 1, 1), 0.006)
     g.mat("plastic")
-    at = BACK.at(-0.40, 0.675, 0.006)
-    n = BACK.out(-0.40, 0.675)
-    box(g, at, (0.010, 0.094, 0.385), 0.003, None, S(0.05, 0.05, 0.05))
-    flat_sheet(kep, "rendszam", at + n * 0.0062, (0, 0, 1), (0, 1, 0), 0.365)
+    at = BACK.at(-0.40, 0.650, 0.006)
+    n = BACK.out(-0.40, 0.650)
+    box(g, at, (0.010, 0.142, 0.278), 0.003, None, S(0.05, 0.05, 0.05))
+    flat_sheet(kep, "rendszam", at + n * 0.0062, (0, 0, 1), (0, 1, 0), 0.264)
     g.mat("alu")
     box(g, BACK.at(-0.40, 0.742, 0.020), (0.036, 0.022, 0.13), 0.005, None, alu((0, 0.7, 0)))
     # what every driver behind him has time to read

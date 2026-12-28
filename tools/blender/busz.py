@@ -1,4 +1,4 @@
-"""The Csigabusz, the old coach the caravan is traded up for: its body (this file), what is in it
+"""The Snail Bus, the old school bus the caravan is traded up for: its body (this file), what is in it
 (busz_bent.py) and the things standing round it (busz_udvar.py). Nothing rides on its roof.
 
   blender -b --factory-startup --python tools/blender/busz.py -- assets/props/busz.glb [part ...]
@@ -16,8 +16,8 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import busz_alak as ba
-from busz_alak import (ALU, ARCH, AXLES, BACK, BAND, CARAMEL, COCOA, CREAM, DOOR, FAR, FLOOR, HATCH, MID, NOSE, PER, RUST, S1, S2, S3, S4, SKIN, TEAL, WHEEL_Y, Y0, YARD, YR,
-                       P, alu, belt_y, cut, dented, normal, roof_ring, rusty, skin)
+from busz_alak import (ALU, ARCH, AXLES, BACK, BLACK, CAP, CREAM, DOOR, FAR, FLOOR, HATCH, MID, NOSE, PER, ROOF, S1, S2, S3, S4, SKIN, WHEEL_Y, Y0, YARD, YELLOW, YR,
+                       P, alu, belt_y, cut, normal, roof_ring, rusty, skin)
 from shapes import S, TAU, Geo, bake_ao, board, box, build, edge_dist, export, fbm, lathe, lay, loft, mesh2d, mix, mul, rod, rot, rrect, screw, smooth, spline, tris, tube, unit, worn
 
 ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
@@ -51,7 +51,7 @@ def painted_on(g, name, wall, a, b, w, nu=8, nv=2, off=0.0022, flip=False):
         for j in range(nv + 1):
             x = (i / nu - 0.5) * w * (-1 if flip else 1)
             y = b + (j / nv - 0.5) * h
-            ids.append(g.vert(wall.at(a + x, y, off - (dented(y) if wall in (FAR, YARD) else 0.0)), (1, 1, 1)))
+            ids.append(g.vert(wall.at(a + x, y, off), (1, 1, 1)))
     k = lambda i, j: ids[i * (nv + 1) + j]
     s0 = len(g.f)
     for i in range(nu):
@@ -141,12 +141,14 @@ def steps():
 
 
 EDGE = steps()
+RAILS = ((0.835, 0.030), (0.515, 0.026))      # the lower two rub rails: how high, half how wide
+NAME_Y, SMALL_Y = 1.066, 0.675                # the letters between them
 
 
 def body():
     g = Geo().mat("lemez")
     low = [(s, Y0) for s in EDGE]
-    rows = [y for y in np.concatenate([np.arange(Y0 + 0.050, 0.62, 0.050), [0.632, 0.646, 0.660, 0.674, 0.688, 0.710, 0.732, 0.746, 0.760, 0.774, 0.788, 0.810, 0.832, 0.846, 0.860, 0.874, 0.888], np.arange(0.930, 1.25, 0.055), np.arange(BAND + 0.060, YR - 0.02, 0.060)])]
+    rows = list(np.concatenate([np.arange(Y0 + 0.050, 1.25, 0.055), np.arange(ba.BAND + 0.060, YR - 0.02, 0.060)]))
     left = [(0.0, y) for y in rows]
     outline = low + [(PER, y) for _, y in left] + [(s, YR) for s in EDGE[::-1]] + left[::-1]
     holes = ba.openings() + [cut(YARD, ba.door())] + [ba.arch(sg, x) for sg in (-1, 1) for x in AXLES]
@@ -154,12 +156,10 @@ def body():
     keep = [(a, b) for a, b in grid(EDGE[1:-1], rows) if abs(b - belt_y(a)) > 0.022]
     m = mesh2d(outline, holes, np.array(keep), lines, 0.017)
     far = np.minimum.reduce([edge_dist(m[0], h) for h in holes[-5:]])
-    near = {(float(p[0]), float(p[1])): (0.34 * smooth(0.10, 0.0, d), smooth(0.02, 0.07, d)) for p, d in zip(m[0], far)}
+    near = {(float(p[0]), float(p[1])): 0.34 * smooth(0.10, 0.0, d) for p, d in zip(m[0], far)}
     s0 = len(g.f)
 
-    def place(s, y):
-        return P(s, y, -dented(y) * near[(s, y)][1])
-    lay(g, m, place, lambda p, s, y: skin(p, y + BAND - belt_y(s), near[(s, y)][0]))
+    lay(g, m, P, lambda p, s, y: skin(p, y, near[(s, y)]))
     for i in range(s0, len(g.f)):
         c = np.mean([g.v[k] for k in g.f[i]], axis=0)
         a, b, d = (np.asarray(g.v[k]) for k in g.f[i][:3])
@@ -169,20 +169,20 @@ def body():
             g.uv[i] = g.uv[i][::-1]
         g.set[i] = True
     # --- the rounding up to the roof, and the roof
-    F = [0, 0.13, 0.26, 0.39, 0.52, 0.66, 0.82, 1.0]
+    F = [0, 0.10, CAP - 0.002, CAP + 0.002, 0.31, 0.43, 0.55, 0.68, 0.83, 1.0]
     s0 = len(g.f)
-    loft(g, [[roof_ring(s, f) for s in EDGE[:-1]] for f in F], lambda p, i, k: skin(p))
+    loft(g, [[roof_ring(s, f) for s in EDGE[:-1]] for f in F], lambda p, i, k: skin(p, None, 0.0, ROOF if F[i] > CAP else None))
     rim = [roof_ring(s, 1.0) for s in EDGE[:-1]]
     q = [(p[0], p[2]) for p in rim]
     xs = np.arange(min(a for a, _ in q) + 0.08, max(a for a, _ in q), 0.11)
     cap = mesh2d(q, [], grid(xs, np.arange(-0.60, 0.61, 0.12)), (), 0.03)
-    lay(g, cap, lambda x, z: (x, YR + ba.HR + ba.crown(x, z), z), lambda p, x, z: skin(p))
+    lay(g, cap, lambda x, z: (x, YR + ba.HR + ba.crown(x, z), z), lambda p, x, z: skin(p, None, 0.0, ROOF))
     g.turn(s0, lambda c: (c[0] * 0.05, c[1] - 1.9, c[2]))
     # pressed ribs along the roof
     for z in (-0.52, -0.26, 0.0, 0.26, 0.52):
         for x0, x1 in ((-3.0, 3.05),):
             xx = np.linspace(x0, x1, max(4, int((x1 - x0) / 0.12)))
-            tube(g, [(x, YR + ba.HR + ba.crown(x, z) - 0.001, z) for x in xx], [0.004] + [0.016] * (len(xx) - 2) + [0.004], 8, lambda i, j, p: skin(p), ry=[0.002] + [0.0075] * (len(xx) - 2) + [0.002], up=(0, 1, 0))
+            tube(g, [(x, YR + ba.HR + ba.crown(x, z) - 0.001, z) for x in xx], [0.004] + [0.016] * (len(xx) - 2) + [0.004], 8, lambda i, j, p: skin(p, None, 0.0, ROOF), ry=[0.002] + [0.0075] * (len(xx) - 2) + [0.002], up=(0, 1, 0))
     # --- the lower edge turns in, the wheel wells, the plate under the floor
     g.mat("black")
     dk = lambda p, *a: mul(S(0.15, 0.135, 0.115), 1 + 0.35 * fbm(p, 9, 2))
@@ -206,8 +206,21 @@ def body():
     return g
 
 
+def black(p, k=1.0):
+    """Black enamel, knocked down to the metal here and there."""
+    return worn(mul(BLACK, k * (1 + 0.22 * fbm(p, 6, 3))), 0.42 * smooth(0.28, 0.75, fbm(p, 8, 5)))
+
+
+def rub_rail(g, n, at, up, r=0.034):
+    """A black rail that takes the knocks: a flat strip with two ribs pressed in it. at(i, up, out)."""
+    g.mat("lemez")
+    tube(g, [at(i, 0.0, 0.002) for i in range(n)], r, 8, lambda i, j, p: black(p), ry=0.0085, up=up, square=0.75, caps="flat")
+    for d in (-0.42 * r, 0.42 * r):
+        tube(g, [at(i, d, 0.0085) for i in range(n)], 0.0058, 6, lambda i, j, p: black(p, 1.25), ry=0.0056, up=up, caps="flat")
+
+
 def trims(g):
-    """The rust-red belt between two bright strips, gutters, the lip along the skirt, the arches' edges."""
+    """The black rails, gutters, the arches' edges."""
     n = 230
     ss = np.linspace(0.0, PER, n, endpoint=False)
     path = [(s, belt_y(s)) for s in ss]
@@ -225,26 +238,21 @@ def trims(g):
     if len(run) > 1:
         runs.append(run)
     for q in runs:
-        g.mat("lemez")
-        tube(g, [P(*path[i], 0.001) for i in q], 0.034, 8, lambda i, j, p: worn(mul(RUST, 1 + 0.10 * fbm(p, 5, 3)), 0.5 * smooth(0.15, 0.6, fbm(p, 7, 5))), ry=0.0060, up=lambda i, q=q: U[q[i]], square=0.75, caps="flat")
-        g.mat("alu")
-        for d in (-0.039, 0.039):
-            tube(g, [P(path[i][0], path[i][1] + d, 0.003) for i in q], 0.0068, 7, lambda i, j, p: alu(p, 1.12), ry=0.0060, up=lambda i, q=q: U[q[i]], caps="flat")
+        rub_rail(g, len(q), lambda i, d, o, q=q: P(path[q[i]][0], path[q[i]][1] + d, o), lambda i, q=q: U[q[i]])
     # gutters under the roof's rounding along both sides, with a spout at each end
     g.mat("lemez")
     for sg in (-1, 1):
         X = lambda s: s if sg < 0 else PER - s
         s = np.linspace(S2 - 0.10, S3 + 0.16, 60)
-        tube(g, [P(X(q), YR + 0.012, 0.010) for q in s], 0.012, 7, lambda i, j, p: worn(mul(CREAM, 0.93 + 0.1 * fbm(p, 8, 2)), 0.25), ry=0.016, up=lambda i: normal(X(s[i]), YR), square=0.5)
-    # a crease along the skirt, below the letters
-    g.mat("alu")
+        tube(g, [P(X(q), YR + 0.012, 0.010) for q in s], 0.012, 7, lambda i, j, p: worn(mul(YELLOW, 0.93 + 0.1 * fbm(p, 8, 2)), 0.25), ry=0.016, up=lambda i: normal(X(s[i]), YR), square=0.5)
+    # two more along the skirt, over and under the small letters
     for sg in (-1, 1):
         wall = FAR if sg < 0 else YARD
-        for x0, x1 in ((-3.40, AXLES[1] - ARCH - 0.05), (AXLES[1] + ARCH + 0.05, AXLES[0] - ARCH - 0.05), (AXLES[0] + ARCH + 0.05, 2.80 if sg > 0 else 3.70)) + (((DOOR[1] + 0.04, 3.74),) if sg > 0 else ()):
-            if x1 - x0 < 0.05:
-                continue
-            xx = np.linspace(x0, x1, max(3, int((x1 - x0) / 0.12)))
-            tube(g, [wall.at(x, 0.515, 0.002) for x in xx], 0.0105, 7, lambda i, j, p: alu(p, 1.05), ry=0.0055, up=lambda i: wall.out(xx[i], 0.515), square=0.4)
+        for y, r in RAILS:
+            a = math.sqrt(ARCH ** 2 - (y - WHEEL_Y) ** 2) + 0.045
+            for x0, x1 in ((-3.44, AXLES[1] - a), (AXLES[1] + a, AXLES[0] - a), (AXLES[0] + a, 2.79 if sg > 0 else 3.74)):
+                xx = np.linspace(x0, x1, max(3, int((x1 - x0) / 0.12)))
+                rub_rail(g, len(xx), lambda i, d, o: wall.at(xx[i], y + d, o), lambda i: wall.out(xx[i], y), r)
     # the edges of the wheel arches: rolled out and trimmed
     for sg in (-1, 1):
         for ax in AXLES:
@@ -268,7 +276,7 @@ def lamp(g, glass, a0, y0, r=0.148):
     lathe(glass.mat("acryl"), f([(0.1115, 0.032), (0.101, 0.043), (0.078, 0.054), (0.050, 0.061), (0.022, 0.064), (0.0, 0.0645)]), 42, (0.80, 0.84, 0.82, 0.20), c, M, rmod=rb, close=False)
 
 
-def nose(g, glass, kep, lit):
+def nose(g, glass, kep, lit, vil):
     """The snail's face: two big round lamps and a smile, under it the bumper with the plate."""
     # the grille
     W_, H_, YC = 0.455, 0.108, 0.785
@@ -310,27 +318,20 @@ def nose(g, glass, kep, lit):
     M = onto(n)
     sp = [c + M @ np.array([math.cos(a) * r, 0.019, math.sin(a) * r]) for a, r in ((t * TAU * 2.4 + 0.6, 0.066 * (1 - 0.90 * t)) for t in np.linspace(0, 1, 46))]
     tube(g, sp, np.linspace(0.0068, 0.0042, 46), 7, chrome, ry=0.0050, up=n)
-    # the bumper wraps round the corners: cream with a bright strip, rubber horns
+    # the bumper wraps round the corners, plain black steel
     g.mat("lemez")
     ys = 0.500
     e = 0.13
     s = np.concatenate([np.linspace(S3 + e, S4, 12), np.linspace(S4, PER - S4, 22)[1:], np.linspace(PER - S4, PER - S3 - e, 12)[1:]])
     prof = [(-0.078, 0.012), (-0.074, 0.052), (-0.046, 0.076), (0.0, 0.082), (0.046, 0.076), (0.070, 0.056), (0.078, 0.012)]
-    bc = lambda p, i, k: rusty(p, CREAM, 0.45, 3.0)
+    bc = lambda p, i, k: rusty(p, BLACK, 0.30, 3.0)
     s0 = len(g.f)
     loft(g, [[P(q, ys + b, 0.016 + d) for b, d in prof] for q in s], bc, closed=False)
     for w in (0, -1):
         loft(g, [[P(s[w], ys + b, 0.016 + d) for b, d in prof], [P(s[w] + (0.035 if w else -0.035), ys + b * 0.5, 0.016 + d * 0.3) for b, d in prof]], bc, closed=False)
     g.turn(s0, lambda c: (c[0] - 3.4, (c[1] - ys) * 7, c[2]))
-    g.mat("alu")
-    tube(g, [P(q, ys + 0.020, 0.099) for q in s[2:-2]], 0.0125, 7, chrome, ry=0.006, up=lambda i: normal(s[i + 2], ys), square=0.4)
-    g.mat("rubber")
-    for a in (-0.52, 0.52):
-        box(g, NOSE.at(a, ys + 0.012, 0.104), (0.050, 0.215, 0.070), 0.020, None, lambda l, p: mul(RUBBER, 1.1 + 0.3 * fbm(p, 12, 4)))
-    at = NOSE.at(0, ys - 0.006, 0.106)
-    g.mat("plastic")
-    box(g, at - (0.004, 0, 0), (0.008, 0.112, 0.470), 0.003, None, S(0.05, 0.05, 0.05))
-    flat_sheet(kep, "rendszam", at + (0.0006, 0, 0), (0, 0, -1), (0, 1, 0), 0.448)
+    at = NOSE.at(0, ys, 0.106)
+    plate(g, kep, at, 1.0)
     # wipers asleep on the glass
     for sg in (-1, 1):
         g.mat("black")
@@ -340,35 +341,96 @@ def nose(g, glass, kep, lit):
         tube(g, [P(a, 1.492, 0.018), P(s_(0.25), 1.540, 0.044), P(s_(0.60), 1.606, 0.044)], [0.0075, 0.0060, 0.0045], 6, DARK)
         q = [P(s_(0.12 + 0.88 * t), 1.578 + 0.055 * t, 0.022) for t in np.linspace(0, 1, 12)]
         tube(g, q, 0.0050, 6, S(0.05, 0.05, 0.05), ry=0.012, up=lambda i: normal(s_(0.5), 1.6))
-    # the destination box over the windscreen: a brow with the lit blind behind glass
+    # the board over the windscreen, its name lit from behind, the warning lamps on both sides of it
+    header(g, lit, vil)
+
+
+def plate(g, kep, at, way):
+    """The number plate on its black backing, at = the middle of its face; way +1 at the front, -1 behind."""
+    g.mat("plastic")
+    at = np.asarray(at, float)
+    box(g, at - (way * 0.005, 0, 0), (0.008, 0.160, 0.314), 0.003, None, S(0.05, 0.05, 0.05))
+    flat_sheet(kep, "rendszam", at, (0, 0, -way), (0, 1, 0), 0.300)
+
+
+def warning(g, vil, at, n, col, turn, r=0.070):
+    """One of the lamps that stop the traffic: a lens in a black ring under a black visor. turn 0 or 0.5:
+    which half of the beat it is lit in (shaders/villogo.gdshader)."""
+    M = onto(unit(np.asarray(n, float)))
     g.mat("lemez")
-    yb, wb, hb = 2.525, 1.40, 0.205
-    big = rrect(0, yb, wb, hb, 0.075, 8)
-    face = rrect(0, yb, wb - 0.13, hb - 0.075, 0.030, 6)
-    fx = NOSE.at(0, yb, 0.075)[0]
-    out = [[NOSE.at(a, b, -0.02) for a, b in big]]
-    front = lambda a, b, x: np.array([x - 0.10 * (a / 0.7) ** 2, b, a])
+    lathe(g, [(r + 0.016, 0.0), (r + 0.016, 0.010), (r + 0.009, 0.016), (r - 0.001, 0.014)], 30, lambda t, k, p: black(p), at, M, close=False)
+    lathe(vil.mat("busz_villogo"), [(r, 0.010), (r * 0.95, 0.022), (r * 0.68, 0.033), (r * 0.34, 0.038), (0.0, 0.039)], 26, tuple(col) + (turn,), at, M, close=False)
+    # the visor: deep at the top, running out at the sides
+    side = np.cross((0.0, 1.0, 0.0), M[:, 1])
+    side = side / np.linalg.norm(side)
+    up = np.cross(M[:, 1], side)
+    out = [[], [], [], []]
+    for a in np.linspace(-0.30, math.pi + 0.30, 23):
+        deep = 0.016 + 0.062 * smooth(-0.30, 0.95, math.sin(a))
+        d = side * math.cos(a) + up * math.sin(a)
+        for k, (q, h) in enumerate(((r + 0.013, 0.008), (r + 0.013, deep), (r + 0.010, deep), (r + 0.010, 0.008))):
+            out[k].append(at + d * q + M[:, 1] * h)
+    mid = at + M[:, 1] * 0.03
+    for k, way in enumerate((lambda c: c - mid, lambda c: M[:, 1], lambda c: mid - c)):
+        s0 = len(g.f)
+        loft(g, [out[k], out[k + 1]], lambda p, i, j: black(p, 0.8), closed=False)
+        g.turn(s0, way)
+
+
+RED_LENS, AMBER_LENS = S(0.86, 0.045, 0.020), S(0.95, 0.42, 0.020)
+
+
+def header(g, lit, vil):
+    """The board over the windscreen, bent round the nose: SNAIL BUS where another bus says SCHOOL BUS."""
+    half, yb, hb, D = 0.930, 2.522, 0.215, 0.060
+
+    def at(a, b, d):
+        p = NOSE.at(a, yb, d)
+        return np.array([p[0], b, p[2]])
+
+    def dense(loop, step=0.07):
+        out = []
+        for p, q in zip(loop, loop[1:] + loop[:1]):
+            n = max(1, int(math.dist(p, q) / step))
+            out += [(p[0] + (q[0] - p[0]) * i / n, p[1] + (q[1] - p[1]) * i / n) for i in range(n)]
+        return out
+    big = dense(rrect(0, yb, 2 * half, hb, 0.075, 7))
+    ins = [(a * 0.991, yb + (b - yb) * 0.935) for a, b in big]
+    paint = lambda p: skin((p[0], 2.5, p[2]), 2.3, 0.06)
+    g.mat("lemez")
     s0 = len(g.f)
-    ins = [(a * 0.985, yb + (b - yb) * 0.955) for a, b in big]
-    fc = [(face[k][0], face[k][1]) for k in range(len(face))]
-    n_ = len(big)
-    fr = [fc[int(k * len(fc) / n_)] for k in range(n_)]
-    loft(g, out + [[front(a, b, fx - 0.012) for a, b in big], [front(a, b, fx) for a, b in ins]], lambda p, i, k: skin((p[0], 2.5, p[2]), 2.5, 0.10))
-    m = mesh2d(ins, [face], [], (), 0.02)
-    lay(g, m, lambda a, b: front(a, b, fx), lambda p, a, b: skin((p[0], 2.5, p[2]), 2.5, 0.05))
-    g.turn(s0, lambda c: (c[0] - fx + 0.10, (c[1] - yb) * 3, c[2] * 0.3))
-    g.mat("rubber")
-    tube(g, [front(a, b, fx + 0.001) for a, b in face], 0.010, 8, rub, closed=True, ry=0.007, up=(1, 0, 0))
-    lu, lv, lw, lh = *region("cel")[:2], *region("cel")[2:]
+    loft(g, [[NOSE.at(a, b, -0.02) for a, b in big], [at(a, b, D - 0.010) for a, b in big], [at(a, b, D) for a, b in ins]], lambda p, i, k: paint(p))
+    m = mesh2d(ins, [], grid(np.arange(-half + 0.07, half - 0.05, 0.075), (yb - 0.05, yb, yb + 0.05)), (), 0.02)
+    lay(g, m, lambda a, b: at(a, b, D), lambda p, a, b: paint(p))
+    c0 = NOSE.at(0, yb, 0.0)
+    g.turn(s0, lambda c: ((c[0] - c0[0]) * 1.0 + 0.09, (c[1] - yb) * 3, c[2] * 0.15))
+    # the sign itself, a black bead round it
+    w, h = 0.930, 0.930 * WHERE["cel"][3] / WHERE["cel"][2]
+    u0, v0, u1, v1 = region("cel")
     lit.mat("busz_fel")
-    nu = 14
-    a0, a1 = -(wb - 0.13) / 2, (wb - 0.13) / 2
-    b0, b1 = yb - (hb - 0.075) / 2, yb + (hb - 0.075) / 2
-    ids = [[lit.vert(front(a1 + (a0 - a1) * i / nu, b0 + (b1 - b0) * j, fx - 0.010), (1, 1, 1)) for j in (0, 1)] for i in range(nu + 1)]
-    for i in range(nu):
+    n = 14
+    s0 = len(lit.f)
+    ids = [[lit.vert(at(w / 2 - w * i / n, yb - h / 2 + h * j, D + 0.0016), (1, 1, 1)) for j in (0, 1)] for i in range(n + 1)]
+    for i in range(n):
         q = [(i, 0), (i + 1, 0), (i + 1, 1), (i, 1)]
-        lit.face([ids[a][b] for a, b in q], [(lu + (lw - lu) * a / nu, lv + (lh - lv) * b) for a, b in q])
-        lit.set[len(lit.f) - 1] = True
+        lit.face([ids[a][b] for a, b in q], [(u0 + (u1 - u0) * a / n, v0 + (v1 - v0) * b) for a, b in q])
+    for i in range(s0, len(lit.f)):
+        lit.set[i] = True
+    g.mat("rubber")
+    bead = dense(rrect(0, yb, w + 0.004, h + 0.004, 0.012, 3))
+    tube(g, [at(a, b, D + 0.002) for a, b in bead], 0.0065, 6, rub, closed=True, ry=0.0050, up=(1, 0, 0))
+    for sg in (-1, 1):
+        q = dense(rrect(sg * 0.7075, yb, 0.372, 0.186, 0.040, 6), 0.05)
+        g.mat("lemez")
+        s0 = len(g.f)
+        loft(g, [[at(a, b, D - 0.004) for a, b in q], [at(a, b, D + 0.005) for a, b in q]], lambda p, i, k: black(p))
+        mm = mesh2d(q, [], grid(np.arange(sg * 0.7075 - 0.13, sg * 0.7075 + 0.14, 0.065), (yb,)), (), 0.02)
+        lay(g, mm, lambda a, b: at(a, b, D + 0.005), lambda p, a, b: black(p))
+        c0 = at(sg * 0.7075, yb, D - 0.02)
+        g.turn(s0, lambda c: (c - c0) * (1.0, 1.0, 1.0) + (0.02, 0, 0))
+        for a, col in ((0.615, AMBER_LENS), (0.800, RED_LENS)):
+            o = NOSE.out(sg * a, yb)
+            warning(g, vil, at(sg * a, yb, D + 0.004), (1.0, 0.0, o[2] * 0.30), col, 0.0 if sg < 0 else 0.5)
 
 
 def mirrors(g):
@@ -391,7 +453,7 @@ def mirrors(g):
             rows.append([head + M @ np.array([x * k, -d, y * k]) for x, y in shape])
         g.mat("lemez")
         s0 = len(g.f)
-        loft(g, rows, lambda p, i, k: worn(mul(TEAL, 1 + 0.10 * fbm(p, 9, 3)), 0.30 * smooth(0.0, 0.6, fbm(p, 14, 5)) + (0.3 if i == 1 else 0)), caps=(False, True))
+        loft(g, rows, lambda p, i, k: worn(mul(BLACK, 1 + 0.20 * fbm(p, 9, 3)), 0.24 * smooth(0.0, 0.6, fbm(p, 14, 5)) + (0.2 if i == 1 else 0)), caps=(False, True))
         g.turn(s0, lambda c: c - head)
         g.mat("rubber")
         tube(g, [head + M @ np.array([x * 0.965, 0.002, y * 0.98]) for x, y in shape], 0.0075, 6, RUBBER, closed=True)
@@ -408,7 +470,7 @@ def windows(g, glass):
     for k, loop in enumerate(big):
         side = 4 <= k < len(big) - 2
         trimmed(g, loop, 0.003, 0.021, 0.013, rub, "rubber", 8)
-        reveal(g, small[k], 0.002, -SKIN - 0.006, mul(CREAM, 0.62), "lemez")
+        reveal(g, small[k], 0.002, -SKIN - 0.006, mul(YELLOW, 0.60), "lemez")
         trimmed(g, ba.windows(0.017)[k], 0.0140, 0.0046, 0.0036, lambda i, j, p: alu(p, 1.1), "alu", 6)
         if side:                                # the top third slides
             lo, hi = np.min(small[k], axis=0), np.max(small[k], axis=0)
@@ -422,7 +484,7 @@ def windows(g, glass):
             # a drip rail over it
             r = np.linspace(lo[0] - 0.05, hi[0] + 0.05, 12)
             g.mat("lemez")
-            tube(g, [P(a, hi[1] + 0.062, 0.010) for a in r], [0.004] + [0.011] * 10 + [0.004], 7, lambda i, j, p: worn(mul(CREAM, 0.94), 0.2), ry=0.012, up=lambda i: normal(r[i], hi[1]))
+            tube(g, [P(a, hi[1] + 0.062, 0.010) for a in r], [0.004] + [0.011] * 10 + [0.004], 7, lambda i, j, p: worn(mul(YELLOW, 0.94), 0.2), ry=0.012, up=lambda i: normal(r[i], hi[1]))
     # the pillar between the two halves of the windscreen
     g.mat("alu")
     tube(g, [NOSE.at(0, y, 0.004) for y in np.linspace(1.535, 2.385, 14)], 0.016, 8, lambda i, j, p: alu(p, 1.12), ry=0.011, up=lambda i: NOSE.out(0, 2.0), square=0.4)
@@ -444,7 +506,7 @@ def windows(g, glass):
             screw(g, P(*q, 0.0165), normal(*q), 0.0060, S(0.50, 0.36, 0.16))
 
 
-def back(g, glass, kep):
+def back(g, glass, kep, vil):
     """The lid over the engine, tall lamps, the plate, the ladder, the bumper; what he has to say to
     whoever is stuck behind him."""
     # the engine's lid: a seam, louvres, hinges, a latch
@@ -470,14 +532,23 @@ def back(g, glass, kep):
             g.mat(mat)
             slab_on(g, BACK, rrect(z, b, 0.100, h, 0.040, 6), 0.018, 0.044, col or (1, 1, 1), 0.010)
     # the plate over the lid with its lamp
-    g.mat("plastic")
-    at, n = BACK.at(0, 1.425, 0.006), np.array([-1.0, 0, 0])
-    box(g, at, (0.010, 0.112, 0.470), 0.003, None, S(0.05, 0.05, 0.05))
-    flat_sheet(kep, "rendszam", at + n * 0.0062, (0, 0, 1), (0, 1, 0), 0.448)
+    plate(g, kep, BACK.at(0, 1.405, 0.012), -1.0)
     g.mat("alu")
-    box(g, BACK.at(0, 1.505, 0.022), (0.040, 0.024, 0.16), 0.006, None, lambda l, p: alu(p, 1.05))
-    painted_on(kep, "hatul", BACK, 0.0, 1.645, 1.25, 12, 2, 0.0025)
-    painted_on(kep, "elozz", BACK, -0.60, 1.450, 0.50, 6, 1, 0.0025)
+    box(g, BACK.at(0, 1.498, 0.022), (0.040, 0.022, 0.16), 0.006, None, lambda l, p: alu(p, 1.05))
+    painted_on(kep, "hatul", BACK, 0.0, 1.652, 1.02, 12, 3, 0.0025)
+    painted_on(kep, "zaszlo", BACK, -0.725, 1.655, 0.230, 4, 2, 0.0025)
+    painted_on(kep, "szam", BACK, 0.725, 1.655, 0.250, 4, 2, 0.0025)
+    painted_on(kep, "elozz", BACK, -0.545, 1.410, 0.420, 6, 1, 0.0025)
+    # over the windows what another bus says there too, and the lamps
+    painted_on(kep, "hatul1", BACK, -0.400, 2.500, 0.430, 6, 2, 0.0025)
+    painted_on(kep, "hatul2", BACK, 0.365, 2.500, 0.430 * WHERE["hatul2"][2] / WHERE["hatul1"][2], 6, 2, 0.0025)
+    for sg in (-1, 1):
+        q = rrect(sg * 0.812, 2.500, 0.372, 0.180, 0.040, 6)
+        g.mat("lemez")
+        slab_on(g, BACK, q, -0.002, 0.006, lambda p, i, k: black(p), 0.002)
+        for z, col in ((0.720, AMBER_LENS), (0.905, RED_LENS)):
+            o = BACK.out(sg * z, 2.500)
+            warning(g, vil, BACK.at(sg * z, 2.500, 0.005), (-1.0, 0.0, o[2] * 0.45), col, 0.0 if sg < 0 else 0.5)
     # the ladder up the back, between the windows; its rails hook over the edge of the roof
     g.mat("alu")
     for z in (-0.135, 0.135):
@@ -505,7 +576,7 @@ def back(g, glass, kep):
     s = np.concatenate([np.linspace(-S2 + e, -S1, 12), np.linspace(-S1, S1, 20)[1:], np.linspace(S1, S2 - e, 12)[1:]])
     prof = [(-0.070, 0.012), (-0.066, 0.046), (-0.040, 0.068), (0.0, 0.074), (0.040, 0.068), (0.064, 0.050), (0.070, 0.012)]
     s0 = len(g.f)
-    loft(g, [[P(q, ys + b, 0.016 + d) for b, d in prof] for q in s], lambda p, i, k: rusty(p, CREAM, 0.60, 9.0), closed=False)
+    loft(g, [[P(q, ys + b, 0.016 + d) for b, d in prof] for q in s], lambda p, i, k: rusty(p, BLACK, 0.34, 9.0), closed=False)
     g.turn(s0, lambda c: (c[0] + 3.0, (c[1] - ys) * 7, c[2]))
     g.mat("rubber")
     tube(g, [P(q, ys + 0.010, 0.090) for q in s[2:-2]], 0.017, 7, rub, ry=0.008, up=lambda i: normal(s[i + 2], ys), square=0.5)
@@ -518,7 +589,7 @@ def back(g, glass, kep):
 def sides(g, kep):
     """Flaps, vents, reflectors along the skirts; the name on both sides."""
     for sg, wall in ((-1, FAR), (1, YARD)):
-        for x in (-3.22, -1.45, 1.10, 3.72 if sg < 0 else 1.32):      # amber side lights
+        for x in (-3.36, -1.45, 1.10, 3.72 if sg < 0 else 1.32):      # amber side lights
             if sg > 0 and x == 1.10:
                 continue
             g.mat("alu")
@@ -527,19 +598,19 @@ def sides(g, kep):
             slab_on(g, wall, rrect(x, 0.930, 0.084, 0.040, 0.016, 5), 0.008, 0.021, S(0.93, 0.40, 0.04), 0.005)
         # the luggage flaps under the floor: seams, a handle each
         for x0, x1 in ((-1.62, -0.66), (-0.62, 0.36), (0.40, 1.36)):
-            q = rrect((x0 + x1) / 2, 0.715, x1 - x0, 0.340, 0.030, 4)
+            q = rrect((x0 + x1) / 2, SMALL_Y, x1 - x0, 0.230, 0.030, 4)
             seam(g, cut(wall, q + q[:1]), 0.0036)
             g.mat("alu")
             c = (x0 + x1) / 2
-            box(g, wall.at(c, 0.588, 0.006), (0.100, 0.026, 0.012), 0.005, None, lambda l, p: alu(p, 1.08))
+            box(g, wall.at(c, 0.578, 0.006), (0.100, 0.022, 0.012), 0.005, None, lambda l, p: alu(p, 1.08))
     # the diesel's filler on the far side, a grating for the heater on the yard's
     g.mat("lemez")
-    slab_on(g, FAR, rrect(-3.18, 0.715, 0.19, 0.19, 0.05, 6), 0.0005, 0.005, lambda p, i, k: skin(p, 0.665, 0.05), 0.002)
-    ringed(g, FAR.at(-3.11, 0.715, 0.003), FAR.out(-3.11, 0.715), [(0.013, 0.0), (0.013, 0.008), (0.008, 0.011), (0.0, 0.011)], chrome, 14, "alu")
-    painted_on(kep, "nev2", FAR, 0.0, 1.050, 1.92, 38, 14, 0.0025, flip=True)
-    painted_on(kep, "alcim", FAR, 0.0, 0.725, 1.36, 20, 6, 0.0025, flip=True)
-    painted_on(kep, "nev", YARD, -0.13, 1.050, 1.92, 38, 14, 0.0025)
-    painted_on(kep, "alcim", YARD, -0.13, 0.725, 1.36, 20, 6, 0.0025)
+    slab_on(g, FAR, rrect(-3.18, SMALL_Y, 0.19, 0.19, 0.05, 6), 0.0005, 0.005, lambda p, i, k: skin(p, 0.665, 0.05), 0.002)
+    ringed(g, FAR.at(-3.11, SMALL_Y, 0.003), FAR.out(-3.11, SMALL_Y), [(0.013, 0.0), (0.013, 0.008), (0.008, 0.011), (0.0, 0.011)], chrome, 14, "alu")
+    for wall, name, x, fl in ((FAR, "nev2", 0.0, True), (YARD, "nev", -0.13, False)):
+        painted_on(kep, name, wall, x, NAME_Y, 1.92, 24, 6, 0.0025, flip=fl)
+        painted_on(kep, "alcim", wall, x, SMALL_Y, 2.46, 24, 2, 0.0025, flip=fl)
+        painted_on(kep, "szam", wall, -3.00, NAME_Y, 0.300, 4, 2, 0.0025, flip=fl)
 
 
 def wheel(g, x, z, sg, front, turn=0.0, wide=1.0):
@@ -655,17 +726,16 @@ def ajto():
             g.mat("lemez")
             m = mesh2d(loop, [up, low], grid(np.arange(0.03, W, 0.05), np.arange(0.04, H, 0.08)), (), 0.012)
             f0 = len(g.f)
-            lay(g, m, lambda x, y, z=z: (x, y, z), lambda p, x, y, f=f: worn(mul(TEAL if y < BAND - y0 - 0.02 else CREAM, 1 + 0.08 * fbm((x, y, seed), 4, seed)), 0.18 + 0.5 * smooth(0.02, 0.0, min(x, W - x, y)) + 0.35 * math.exp(-((y - 0.95) / 0.10) ** 2) * smooth(0.10, 0.0, abs(x - W + 0.03))))
+            lay(g, m, lambda x, y, z=z: (x, y, z), lambda p, x, y, f=f: worn(mul(YELLOW, 1 + 0.08 * fbm((x, y, seed), 4, seed)), 0.18 + 0.5 * smooth(0.02, 0.0, min(x, W - x, y)) + 0.35 * math.exp(-((y - 0.95) / 0.10) ** 2) * smooth(0.10, 0.0, abs(x - W + 0.03))))
             g.turn(f0, (0, 0, f))
             for q in (up, low):
                 g.mat("rubber")
                 tube(g, [(x, y, z) for x, y in q], 0.0135, 8, rub, closed=True, ry=0.0085, up=(0, 0, f))
             g.mat("alu")
-            board(g, (0.02, BAND - y0 - 0.02, z + f * 0.002), (W - 0.02, BAND - y0 - 0.02, z + f * 0.002), 0.030, 0.005, (0, 1, 0), lambda q, x, p: alu(p, 1.05), 0.0015, 2)
             board(g, (0.03, 0.090, z + f * 0.002), (W - 0.03, 0.090, z + f * 0.002), 0.120, 0.004, (0, 1, 0), lambda q, x, p: alu(p, 0.95), 0.0010, 2)
         g.mat("lemez")
         f0 = len(g.f)
-        loft(g, [[(x, y, z) for x, y in loop] for z in (-t / 2, t / 2)], lambda p, i, k: worn(mul(CREAM, 0.8), 0.5))
+        loft(g, [[(x, y, z) for x, y in loop] for z in (-t / 2, t / 2)], lambda p, i, k: worn(mul(YELLOW, 0.8), 0.5))
         g.turn(f0, lambda c: (c[0] - W / 2, c[1] - H / 2, 0))
         g.mat("rubber")                         # the soft lips the two halves meet with
         for x in (0.0, W):
@@ -706,7 +776,7 @@ def on_flap(x, d, up=0.0):
     return np.array([x, y0 + math.sin(a) * d + math.cos(a) * up, z0 + math.cos(a) * d - math.sin(a) * up])
 
 
-SAIL, STRIPE = S(0.92, 0.88, 0.76), S(0.78, 0.315, 0.120)
+SAIL, STRIPE = S(0.93, 0.90, 0.82), S(0.64, 0.120, 0.085)
 
 
 def csapo():
@@ -726,7 +796,7 @@ def csapo():
     g.turn(s0, (0, 1, 0))
     s0 = len(g.f)
     mid = on_flap(xm, D / 2, t / 2)
-    loft(g, [[on_flap(a, b, t) for a, b in loop], [on_flap(a, b, 0) for a, b in loop]], lambda p, i, k: mul(CREAM, 0.8))
+    loft(g, [[on_flap(a, b, t) for a, b in loop], [on_flap(a, b, 0) for a, b in loop]], lambda p, i, k: mul(YELLOW, 0.8))
     g.turn(s0, lambda c: c - mid)
     g.mat("alu")
     tube(g, [on_flap(a, b, t * 0.5) for a, b in loop], 0.0090, 8, lambda i, j, p: alu(p), closed=True, ry=0.021, up=on_flap(0, 0, 1) - on_flap(0, 0, 0), square=0.6)
@@ -833,13 +903,37 @@ def csapo():
     return [build("busz_csapo", g, 42.0), build("busz_csipke", v, 60.0), build("busz_izzok", izz, 60.0)]
 
 
+def stop():
+    """The arm on the driver's side with its red octagon, folded back flat: the hinge at the origin, the
+    bus's side at z = 0 behind it, the arm along -x. scripts/stop_arm.gd swings it out."""
+    g = Geo()
+    cx, R, d = -0.275, 0.190, -0.048              # the octagon: its middle, half its width, how far off the side
+    g.mat("lemez")
+    box(g, (0.006, 0, -0.006), (0.070, 0.300, 0.012), 0.004, None, lambda l, p: black(p))
+    for y in (-0.110, 0.110):
+        rod(g, (0, y - 0.034, d + 0.018), (0, y + 0.034, d + 0.018), 0.0130, None, 12, lambda t, i, p: black(p, 1.1), 0.002)
+        box(g, (0.0, y, -0.018), (0.020, 0.044, 0.026), 0.004, None, lambda l, p: black(p))
+        tube(g, [(0.0, y, d + 0.018), (-0.050, y, d + 0.010), (cx + 0.10, y * 0.80, d + 0.010), (cx - 0.06, y * 0.74, d + 0.010)], 0.0115, 7, lambda i, j, p: black(p), ry=0.0050, up=(0, 0, 1), square=0.6, caps="flat")
+    k = R / math.cos(math.pi / 8)
+    loop = [(cx + k * math.cos(math.pi / 8 + i * math.pi / 4), k * math.sin(math.pi / 8 + i * math.pi / 4)) for i in range(8)]
+    s0 = len(g.f)
+    loft(g, [[(x, y, d + t) for x, y in loop] for t in (-0.004, 0.004)], lambda p, i, k: S(0.60, 0.60, 0.58), caps=(True, True))
+    g.turn(s0, lambda c: (c[0] - cx, c[1], (c[2] - d) * 40))
+    for way in (-1.0, 1.0):
+        flat_sheet(g, "stop", (cx, 0, d + way * 0.0046), (way, 0, 0), (0, 1, 0), 2 * R)
+        for y, turn in ((0.128, 0.0), (-0.128, 0.5)):
+            lathe(g.mat("rubber"), [(0.034, 0.0), (0.034, 0.008), (0.029, 0.010)], 20, RUBBER, (cx, y, d + way * 0.004), onto((0, 0, way)), close=False)
+            lathe(g.mat("busz_villogo"), [(0.030, 0.006), (0.026, 0.013), (0.014, 0.018), (0.0, 0.019)], 18, RED_LENS + (turn,), (cx, y, d + way * 0.004), onto((0, 0, way)), close=False)
+    return [build("busz_stop", g, 42.0, weighted=False)]
+
+
 def busz():
-    g, glass, kep, lit = body(), Geo(), Geo(), Geo()
+    g, glass, kep, lit, vil = body(), Geo(), Geo(), Geo(), Geo()
     trims(g)
     windows(g, glass)
-    nose(g, glass, kep, lit)
+    nose(g, glass, kep, lit, vil)
     mirrors(g)
-    back(g, glass, kep)
+    back(g, glass, kep, vil)
     sides(g, kep)
     opening(g)
     g2 = Geo()
@@ -848,10 +942,10 @@ def busz():
         wheel(g2, AXLES[0], 1.105, sg, True, 0.4 + sg)
         wheel(g2, AXLES[1], 1.140, sg, False, 1.1 + sg, 0.79)
         wheel(g2, AXLES[1], 0.908, sg, False, 0.2 + sg, 0.79)
-    return [build("busz", g, 42.0, merge=1e-5), build("busz_alvaz", g2, 42.0), build("busz_uveg", glass, 60.0, merge=1e-5), build("busz_kepek", kep, 60.0, weighted=False), build("busz_cel", lit, 60.0, weighted=False)]
+    return [build("busz", g, 42.0, merge=1e-5), build("busz_alvaz", g2, 42.0), build("busz_uveg", glass, 60.0, merge=1e-5), build("busz_kepek", kep, 60.0, weighted=False), build("busz_cel", lit, 60.0, weighted=False), build("busz_villogo", vil, 60.0, weighted=False)]
 
 
-OUTSIDE = [busz, ajto, csapo]
+OUTSIDE = [busz, stop, ajto, csapo]
 
 
 def main():
@@ -865,7 +959,7 @@ def main():
         for fn in fns:
             if not ONLY or group in ONLY or fn.__name__ in ONLY:
                 done[fn.__name__] = fn()
-    clear = ("uveg", "kepek", "feny", "izzo", "cel", "korte", "parazs")
+    clear = ("uveg", "kepek", "feny", "izzo", "cel", "korte", "parazs", "villogo", "stop")
     every = [o for v in done.values() for o in v]
     solid = [o for o in every if not any(c in o.name for c in clear)]
     for o in solid:
