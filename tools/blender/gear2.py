@@ -361,6 +361,57 @@ def taska():
     return [build("taska_test", g, smooth_angle=60.0)]
 
 
+STRAP_TOP = BAG_TOP + 0.205             # how high over the bag's bottom its straps lie on a hook
+
+
+def taska_szij():
+    """The bag's two shoulder straps when it hangs on a hook: up from the ears, over the hook, down again."""
+    g = Geo()
+    web = S(0.47, 0.41, 0.27)
+    lt = S(0.40, 0.24, 0.13)
+    brass = S(0.62, 0.50, 0.28)
+    for k, (dz, wring, slack) in enumerate(((-0.017, 0.95, 0.0), (0.019, -0.80, 0.010))):
+        foot = np.array([0.1580, BAG_TOP + 0.014, -0.045])
+        top = np.array([0.0, STRAP_TOP, -0.045 + dz])
+        half = []
+        for s in np.linspace(0.0, 1.0, 15):          # from the ear up to where it bends over the hook
+            p = foot + (top + np.array([0.0105, -0.0060, 0]) - foot) * s
+            p = p + np.array([0.012, 0.010, 0]) * slack * 60 * math.sin(math.pi * s) * 0.25 + np.array([0, 0, 0.006 * math.sin(math.pi * s) * (1 if k else -1)])
+            half.append((p, wring * math.sin(math.pi * min(1.0, s * 1.12)) ** 2))
+        bend = [(top + np.array([math.cos(a) * 0.0105, -0.0060 + math.sin(a) * 0.0060, 0]), 0.0) for a in np.linspace(0.35, math.pi - 0.35, 5)]
+        line = half + bend + [(np.array([-p[0], p[1], p[2]]), -w) for p, w in reversed(half)]
+        P = [p for p, _ in line]
+        T = [unit(P[min(i + 1, len(P) - 1)] - P[max(i - 1, 0)]) for i in range(len(P))]
+        up = []
+        for t, (_, w) in zip(T, line):                # the way the band faces: along the hook at the top, wrung on the way
+            side = np.array([0.0, 0.0, 1.0])
+            nrm = np.cross(t, side)
+            up.append(unit(nrm * math.cos(w) + side * math.sin(w)))
+        g.mat("canvas")
+
+        def weave(i, j, p, k=k):
+            c = mul(web, 1 + 0.10 * fbm(p, 30, 3 + k) + 0.06 * (1 if (i + j) % 2 else -1))
+            return mix(c, S(0.27, 0.22, 0.14), 0.4 * smooth(0.0, 0.7, fbm(p, 16, 6 + k)))
+        tube(g, P, 0.0150, 10, weave, ry=0.0016, up=lambda i, up=up: up[i], square=0.88, caps="flat")
+        # a brass slide on one side, and the leather end that is sewn round the ear's ring
+        i = 6 if k else len(P) - 8
+        t, n = T[i], up[i]
+        b = unit(np.cross(n, t))
+        g.mat("steel")
+        q = [P[i] + b * sx * 0.0185 + t * st * 0.0115 for sx, st in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+        tube(g, q, 0.0019, 6, brass, closed=True)
+        rod(g, P[i] - b * 0.0185 + n * 0.0024, P[i] + b * 0.0185 + n * 0.0024, 0.0016, None, 6, brass)
+        g.mat("leather")
+        for e, d in ((0, 1), (len(P) - 1, -1)):
+            ends = [P[e] - T[e] * d * 0.004, P[e] + T[e] * d * 0.012, P[e] + T[e] * d * 0.030]
+            tube(g, ends, 0.0162, 10, lambda i_, j, p: worn(mul(lt, 1 + 0.12 * fbm(p, 24, 8)), 0.25), ry=0.0029, up=up[e], square=0.88, caps="flat")
+    g.mat("steel")
+    for sx in (-1, 1):
+        c = np.array([sx * 0.1580, BAG_TOP + 0.0135, -0.045])
+        tube(g, [c + np.array([math.cos(a) * 0.0065, math.sin(a) * 0.0065, 0]) for a in np.linspace(0, TAU, 16, endpoint=False)], 0.0017, 6, brass, closed=True)
+    return [build("taska_szij", g, smooth_angle=60.0)]
+
+
 # ------------------------------------------------------------------ the milk can
 
 CAN_Z = 0.075
@@ -539,7 +590,7 @@ def kerekek():
     return [tyre("kocsi2_kerek_h", 0.155), tyre("kocsi2_kerek_e", 0.130)]
 
 
-ALL = [fogo, halo, gurito, taska, kanna, kerekek]
+ALL = [taska_szij, fogo, halo, gurito, taska, kanna, kerekek]
 
 
 def main():

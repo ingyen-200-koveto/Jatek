@@ -984,7 +984,7 @@ const TXT := {
 	"shop_in_use": ["A miénk, ezzel járunk szedni", "Ours, we pick with it"],
 	"shop_first": ["Előbb ez kell: %s", "You need this first: %s"],
 	"shop_short": ["Hiányzik %s", "%s short"],
-	"shop_tip": ["Itt minden megvan. Ami a fészer falán lóg, azt gyalog is megnézheted, és ott is megveheted: [{interact}]", "Everything is here. What hangs on the shed wall you can also look at on foot and buy there: [{interact}]"],
+	"shop_tip": ["Mindez a fészerben is ott van: gyalog is megnézheted, és ott is megveheted: [{interact}]", "All of this is in the shed too. You can look at it on foot and buy it there: [{interact}]"],
 	"mester_poor_1": ["Ennyiből csak nézelődni lehet. Az viszont ingyen van.", "For that much you can only look. But looking is free."],
 	"mester_poor_2": ["Hozzatok még pár kiló csigát, addig félreteszem.", "Bring a few more pounds of snails, I'll put it aside for you."],
 	"mester_poor_3": ["Hitelbe utoljára nagyapátok vitt. Láttátok, mi lett belőle.", "The last one to buy on credit was your grandpa. You saw how that went."],

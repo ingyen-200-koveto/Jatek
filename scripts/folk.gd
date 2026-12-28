@@ -9,12 +9,12 @@ extends Node3D
 ## faces (0 looks to the back wall, PI out into the yard).
 const BENCH := {
 	"shed": [Vector3(1.12, 0.0, -0.42), PI - 0.15],
-	"shed_bucket": [Vector3(0.55, 0.0, -0.42), 2.2],
-	"shed_tool": [Vector3(-1.30, 0.0, -0.42), 2.1],
-	"shed_lamp": [Vector3(2.45, 0.0, 0.45), 0.65],
-	"shed_boots": [Vector3(2.45, 0.0, 0.45), 0.55],
-	"shed_coat": [Vector3(2.50, 0.0, 1.35), 0.70],
-	"shed_cart": [Vector3(0.72, 0.0, -0.62), 2.0],
+	"shed_bucket": [Vector3(0.54, 0.0, -0.58), 2.45],
+	"shed_tool": [Vector3(-2.05, 0.0, -0.05), -PI / 2 + 0.25],
+	"shed_lamp": [Vector3(2.42, 0.0, 0.42), 0.85],
+	"shed_boots": [Vector3(2.45, 0.0, 1.10), 0.95],
+	"shed_coat": [Vector3(2.35, 0.0, -0.30), 2.05],
+	"shed_cart": [Vector3(0.10, 0.0, -0.58), 2.50],
 }
 const FIRE := [Vector3(-7.85, 0.0, 5.75), -PI / 2 - 0.42]        # and by the kettle in the yard
 ## The mayor goes along to what is being looked at in the village (elsewhere she stands on the square).

@@ -17,12 +17,12 @@ const WALLS := 1 << 10                  # the render layer the painted outlines 
 ## Where the shop's camera stands and what it looks at for each upgrade, in the shed's own space.
 const VIEWS := {
 	"shed": [Vector3(-0.1, 1.60, 3.55), Vector3(0.25, 1.38, -1.59)],
-	"shed_bucket": [Vector3(0.05, 1.42, 2.55), Vector3(-0.55, 1.10, -1.45)],
-	"shed_tool": [Vector3(-1.25, 1.50, 1.75), Vector3(-2.25, 1.32, -1.55)],
-	"shed_lamp": [Vector3(0.85, 1.42, -0.40), Vector3(2.94, 1.34, 0.20)],
-	"shed_boots": [Vector3(0.95, 1.20, -0.50), Vector3(2.94, 0.74, 0.20)],
-	"shed_coat": [Vector3(0.85, 1.38, 0.75), Vector3(2.94, 1.08, 1.00)],
-	"shed_cart": [Vector3(0.55, 1.55, 1.35), Vector3(-1.00, 0.52, -1.10)],
+	"shed_bucket": [Vector3(-2.05, 1.50, 3.80), Vector3(-0.92, 1.04, -1.45)],
+	"shed_tool": [Vector3(0.95, 1.52, 0.20), Vector3(-2.95, 1.22, -0.02)],
+	"shed_lamp": [Vector3(0.30, 1.52, -0.62), Vector3(2.94, 1.40, 0.02)],
+	"shed_boots": [Vector3(-0.20, 1.38, 0.12), Vector3(2.86, 0.62, 0.30)],
+	"shed_coat": [Vector3(-0.10, 1.45, 0.70), Vector3(2.94, 1.10, 0.36)],
+	"shed_cart": [Vector3(-1.70, 1.50, 3.22), Vector3(-1.14, 0.62, -1.20)],
 }
 const PANEL_K := 0.37                   # how far right of the middle they stand, clear of the shop's panel
 
@@ -31,44 +31,58 @@ const PANEL_K := 0.37                   # how far right of the middle they stand
 const SEAL := {
 	"vodor": [Vector3(0, -0.315, 0.158), 0.10, 0.155], "zomanc": [Vector3(0, -0.325, 0.168), -0.09, 0.165], "kosar": [Vector3(0, -0.305, 0.232), 0.12, 0.23],
 	"zsak": [Vector3(0.01, -0.30, 0.185), -0.12, 0.24], "puttony": [Vector3(0, -0.24, 0.252), 0.08, 0.24], "kocsi": [Vector3(0.24, 0.465, 0.395), 0.07, 0.0],
+	"taska": [Vector3(0, -0.40, 0.142), -0.08, 0.17], "kanna": [Vector3(0, 0.150, 0.224), 0.09, 0.146],
 	"csipesz": [Vector3(0.0, -0.13, 0.035), 0.16, 0.0], "kanal": [Vector3(0.0, -0.17, 0.040), -0.14, 0.0], "gereblye": [Vector3(0.0, -0.30, 0.036), 0.12, 0.0],
-	"lampa1": [Vector3(0, -0.13, 0.10), -0.10, 0.0], "lampa2": [Vector3(0, -0.14, 0.11), 0.10, 0.0],
-	"kabat1": [Vector3(0, -0.40, 0.178), 0.12, 0.42], "kabat2": [Vector3(0, -0.42, 0.165), -0.10, 0.42],
+	"fogo": [Vector3(0.0, -0.21, 0.012), 0.14, 0.0], "halo": [Vector3(0.0, -0.17, 0.036), -0.12, 0.0], "gurito": [Vector3(0.0, -0.18, 0.046), 0.10, 0.0],
+	"lampa1": [Vector3(0, -0.13, 0.10), -0.10, 0.0], "lampa2": [Vector3(0, -0.14, 0.11), 0.10, 0.0], "lampa3": [Vector3(0, -0.14, 0.10), 0.09, 0.0],
+	"kabat1": [Vector3(0, -0.40, 0.178), 0.12, 0.42], "kabat2": [Vector3(0, -0.42, 0.165), -0.10, 0.42], "kabat3": [Vector3(0, -0.40, 0.258), 0.10, 0.42],
 	"csizma": [Vector3(0, 0.20, 0.10), 0.08, 0.0],
 }
 
 ## Where the string of the tag is tied on each of them, along the same axes (the wagon's as seen from the room).
 const TIE := {
 	"vodor": Vector3(0.055, -0.150, 0.172), "zomanc": Vector3(0.055, -0.150, 0.176), "kosar": Vector3(0.080, -0.215, 0.212), "zsak": Vector3(0.020, -0.235, 0.236),
-	"puttony": Vector3(0.060, -0.065, 0.186), "kocsi": Vector3(0.375, 0.575, 0.392),
+	"puttony": Vector3(0.060, -0.065, 0.186), "kocsi": Vector3(0.375, 0.575, 0.392), "taska": Vector3(0.070, -0.215, 0.118), "kanna": Vector3(-0.186, 0.352, 0.142),
 	"csipesz": Vector3(0.0, -0.075, 0.042), "kanal": Vector3(0.0, -0.075, 0.034), "gereblye": Vector3(0.0, -0.210, 0.030),
-	"lampa1": Vector3(0.0, -0.030, 0.036), "lampa2": Vector3(0.0, -0.030, 0.040),
-	"kabat1": Vector3(0.070, -0.270, 0.186), "kabat2": Vector3(0.030, -0.300, 0.208), "csizma": Vector3(0.105, 0.235, 0.110),
+	"fogo": Vector3(0.0, -0.105, 0.006), "halo": Vector3(0.0, -0.080, 0.034), "gurito": Vector3(0.0, -0.085, 0.040),
+	"lampa1": Vector3(0.0, -0.030, 0.036), "lampa2": Vector3(0.0, -0.030, 0.040), "lampa3": Vector3(0.0, -0.030, 0.042),
+	"kabat1": Vector3(0.070, -0.270, 0.186), "kabat2": Vector3(0.030, -0.300, 0.208), "kabat3": Vector3(0.060, -0.270, 0.262), "csizma": Vector3(0.105, 0.235, 0.110),
+	"kerek": Vector3(0.020, 0.375, 0.150),
 }
 
 const DARK := Color(0.11, 0.18, 0.15)
 const PALE := Color(0.86, 0.83, 0.74)
 
 ## Every place: the upgrade and the step that fill it, the outline's picture, which wall it is on
-## ("back", "side", "floor", "rack"), where the thing hangs from (or stands).
+## ("back", "left", "side", "floor", "rack"), where the thing hangs from (or stands), how high it is on the floor.
 const PLACES := [
-	{"lv": "bucket", "step": 0, "mark": "vodor", "wall": "back", "at": Vector3(-1.93, 1.6746, -1.424)},
-	{"lv": "bucket", "step": 1, "mark": "zomanc", "wall": "back", "at": Vector3(-1.545, 1.6766, -1.418)},
-	{"lv": "bucket", "step": 2, "mark": "kosar", "wall": "back", "at": Vector3(-1.075, 1.675, -1.404)},
-	{"lv": "bucket", "step": 3, "mark": "zsak", "wall": "back", "at": Vector3(-0.60, 1.678, -1.469)},
-	{"lv": "bucket", "step": 5, "mark": "puttony", "wall": "back", "at": Vector3(-0.10, 1.688, -1.462)},
+	{"lv": "bucket", "step": 0, "mark": "vodor", "wall": "back", "at": Vector3(-2.64, 1.6746, -1.424)},
+	{"lv": "bucket", "step": 1, "mark": "zomanc", "wall": "back", "at": Vector3(-2.165, 1.6766, -1.418)},
+	{"lv": "bucket", "step": 2, "mark": "kosar", "wall": "back", "at": Vector3(-1.58, 1.675, -1.404)},
+	{"lv": "bucket", "step": 3, "mark": "zsak", "wall": "back", "at": Vector3(-0.995, 1.678, -1.469)},
+	{"lv": "bucket", "step": 4, "mark": "taska", "wall": "back", "at": Vector3(-0.525, 1.666, -1.479)},
+	{"lv": "bucket", "step": 5, "mark": "puttony", "wall": "back", "at": Vector3(0.01, 1.688, -1.462)},
+	{"lv": "bucket", "step": 6, "mark": "kanna", "wall": "floor", "at": Vector3(0.03, FLOOR + 0.012, -1.455), "tall": 0.58},
 	{"lv": "cart", "step": 1, "mark": "kocsi", "wall": "floor", "at": Vector3(-1.02, FLOOR, -1.16), "yaw": PI / 2},
-	{"lv": "tool", "step": 1, "mark": "csipesz", "wall": "back", "at": Vector3(-2.86, 1.871, -1.548)},
-	{"lv": "tool", "step": 3, "mark": "kanal", "wall": "back", "at": Vector3(-2.655, 1.871, -1.546)},
-	{"lv": "tool", "step": 4, "mark": "gereblye", "wall": "back", "at": Vector3(-2.33, 1.871, -1.542)},
-	{"lv": "lamp", "step": 0, "mark": "", "wall": "side", "at": Vector3(2.940, 1.610, -0.66)},
-	{"lv": "lamp", "step": 1, "mark": "lampa1", "wall": "side", "at": Vector3(2.940, 1.610, -0.43)},
-	{"lv": "lamp", "step": 2, "mark": "lampa2", "wall": "side", "at": Vector3(2.940, 1.610, -0.20)},
-	{"lv": "coat", "step": 1, "mark": "kabat1", "wall": "side", "at": Vector3(2.972, 1.612, 0.40)},
-	{"lv": "coat", "step": 2, "mark": "kabat2", "wall": "side", "at": Vector3(2.972, 1.612, 1.03)},
+	{"lv": "cart", "step": 2, "mark": "kerek", "wall": "floor", "at": Vector3(-2.62, FLOOR, -1.33), "tall": 0.44},
+	# on the left wall from the front to the back: x is how far it hangs from the boards
+	{"lv": "tool", "step": 1, "mark": "csipesz", "wall": "left", "at": Vector3(-2.948, 1.871, 1.445)},
+	{"lv": "tool", "step": 2, "mark": "fogo", "wall": "left", "at": Vector3(-2.918, 1.876, 1.250)},
+	{"lv": "tool", "step": 3, "mark": "kanal", "wall": "left", "at": Vector3(-2.946, 1.871, 1.010)},
+	{"lv": "tool", "step": 4, "mark": "gereblye", "wall": "left", "at": Vector3(-2.942, 1.871, 0.665)},
+	{"lv": "tool", "step": 5, "mark": "halo", "wall": "left", "at": Vector3(-2.946, 1.871, -0.790)},
+	{"lv": "tool", "step": 6, "mark": "gurito", "wall": "left", "at": Vector3(-2.946, 1.871, -1.290)},
+	{"lv": "lamp", "step": 0, "mark": "", "wall": "side", "at": Vector3(2.940, 1.670, -0.80)},
+	{"lv": "lamp", "step": 1, "mark": "lampa1", "wall": "side", "at": Vector3(2.940, 1.670, -0.625)},
+	{"lv": "lamp", "step": 2, "mark": "lampa2", "wall": "side", "at": Vector3(2.940, 1.670, -0.42)},
+	{"lv": "lamp", "step": 3, "mark": "lampa3", "wall": "side", "at": Vector3(2.940, 1.670, -0.13)},
+	{"lv": "coat", "step": 1, "mark": "kabat1", "wall": "side", "at": Vector3(2.972, 1.672, 0.28)},
+	{"lv": "coat", "step": 2, "mark": "kabat2", "wall": "side", "at": Vector3(2.972, 1.672, 0.69)},
+	{"lv": "coat", "step": 3, "mark": "kabat3", "wall": "side", "at": Vector3(2.972, 1.672, 1.22)},
 	{"lv": "boots", "step": 0, "mark": "", "wall": "rack", "at": Vector3(2.845, RACK_TOP, -0.65)},
 	{"lv": "boots", "step": 1, "mark": "csizma", "wall": "rack", "at": Vector3(2.845, RACK_TOP, -0.27)},
 	{"lv": "boots", "step": 2, "mark": "csizma", "wall": "rack", "at": Vector3(2.845, RACK_TOP, 0.11)},
+	{"lv": "boots", "step": 3, "mark": "csizma", "wall": "rack", "at": Vector3(2.845, RACK_TOP, 0.49)},
 ]
 
 var bulb: OmniLight3D
@@ -79,7 +93,7 @@ var _pins: Array = []                   # for each of PLACES: {is, nodes, pin (n
 var _aim := -1                          # the one somebody here is looking at
 var _spot: SpotLight3D                  # shines on it
 var _spot_k := 0.0
-var _wagon_box: Node3D                  # what one bumps into where the wagon stands
+var _in_way := {}                       # what one bumps into where the wagon and the milk can stand: mark -> its box
 
 func _ready() -> void:
 	if _gear == null:
@@ -90,6 +104,8 @@ static func _axes(wall: String, yaw := 0.0) -> Basis:
 	match wall:
 		"side", "rack":
 			return Basis(Vector3(0, 0, 1), Vector3(0, 1, 0), Vector3(-1, 0, 0))
+		"left":
+			return Basis(Vector3(0, 0, -1), Vector3(0, 1, 0), Vector3(1, 0, 0))
 		"floor":
 			return Basis(Vector3.UP, yaw)
 	return Basis.IDENTITY
@@ -263,24 +279,30 @@ func solids(world: Node3D, at: Vector3) -> void:
 	for s in [-1.0, 1.0]:
 		MeshLib.static_box(world, Vector3(0.2, 2.6, D), at + Vector3(s * W * 0.5, 1.3, 0))
 	MeshLib.static_box(world, Vector3(2.5, 1.0, 0.76), at + Vector3(1.61, 0.5, -1.21))        # the bench
-	MeshLib.static_box(world, Vector3(0.46, 0.6, 1.16), at + Vector3(2.77, 0.3, -0.27))       # the boots
-	MeshLib.static_box(world, Vector3(0.25, 1.9, 1.5), at + Vector3(2.88, 0.95, 0.72))        # the coats
-	MeshLib.static_box(world, Vector3(0.20, 1.9, 1.0), at + Vector3(-2.90, 0.95, 1.0))        # the garden tools
+	MeshLib.static_box(world, Vector3(0.46, 0.6, 1.55), at + Vector3(2.77, 0.3, -0.075))      # the boots
+	MeshLib.static_box(world, Vector3(0.25, 1.9, 1.5), at + Vector3(2.88, 0.95, 0.78))        # the coats
+	MeshLib.static_box(world, Vector3(0.16, 1.9, 1.10), at + Vector3(-2.93, 0.95, 0.98))      # the picking tools before the window
+	MeshLib.static_box(world, Vector3(0.28, 1.9, 1.02), at + Vector3(-2.86, 0.95, -1.05))     # and behind it
+	MeshLib.static_box(world, Vector3(3.14, 0.8, 0.36), at + Vector3(-1.28, 1.42, -1.41))     # the buckets on their hooks, for tall hats
+	MeshLib.static_cyl(world, 0.17, 0.44, at + Vector3(-2.62, FLOOR + 0.22, -1.33))           # the wheels
+	MeshLib.static_box(world, Vector3(0.16, 1.6, 1.60), at + Vector3(3.19, 0.85, -0.68))      # the garden tools outside
 	MeshLib.static_box(world, Vector3(0.48, 0.6, 1.15), at + Vector3(-2.75, 0.3, -0.30))      # the can and the crate
 	var left := -W * 0.5                     # (one sees through the window in this one)
 	Blinds.new().wall(Vector2(left, -FRONT), Vector2(1.8, -FRONT), 0.2, 2.45).wall(Vector2(2.0, -FRONT), Vector2(-left, -FRONT), 0.2, 2.45).wall(Vector2(-left, -FRONT), Vector2(-left, FRONT), 0.0, 2.45) \
 		.wall(Vector2(left, -FRONT), Vector2(left, -0.50), 0.0, 2.45).wall(Vector2(left, 0.40), Vector2(left, FRONT), 0.0, 2.45) \
 		.wall(Vector2(left, -0.50), Vector2(left, 0.40), 0.0, 1.08).wall(Vector2(left, -0.50), Vector2(left, 0.40), 1.96, 2.45) \
 		.four(Vector3(left, 2.62, -FRONT), Vector3(-left, 2.62, -FRONT), Vector3(-left, 2.62, FRONT), Vector3(left, 2.62, FRONT)).put(world, Transform3D(Basis(), at))
-	_wagon_box = MeshLib.static_box(world, Vector3(1.75, 0.7, 0.80), at + Vector3(-1.10, 0.35, -1.17))
-	_wagon_solid()
+	_in_way = {"kocsi": MeshLib.static_box(world, Vector3(1.75, 0.7, 0.80), at + Vector3(-1.10, 0.35, -1.17)),
+		"kanna": MeshLib.static_box(world, Vector3(0.36, 0.58, 0.38), at + Vector3(0.03, FLOOR + 0.29, -1.38))}
+	_solid_while_here()
 
-## The wagon is only in the way while it stands there.
-func _wagon_solid() -> void:
-	if _wagon_box:
-		for c in _wagon_box.get_children():
-			if c is CollisionShape3D:
-				(c as CollisionShape3D).set_deferred("disabled", _out and int(Game.lv.cart) > 0)
+## The wagon and the milk can are only in the way while they stand there.
+func _solid_while_here() -> void:
+	for p: Dictionary in PLACES:
+		if _in_way.has(p.mark):
+			for c in (_in_way[p.mark] as Node3D).get_children():
+				if c is CollisionShape3D:
+					(c as CollisionShape3D).set_deferred("disabled", _gone(p))
 
 # --- the team's gear -----------------------------------------------------------------------------
 
@@ -292,20 +314,24 @@ func set_out(on: bool) -> void:
 
 ## Is this one with the team just now?
 func _gone(p: Dictionary) -> bool:
-	return _out and int(Game.lv.get(p.lv, 0)) == int(p.step)
+	var own := int(Game.lv.get(p.lv, 0))
+	if String(p.lv) == "cart":
+		return _out and int(p.step) == 1 and own > 0      # there is one wagon, whatever wheels it has
+	return _out and own == int(p.step)
 
 ## Hangs everything up; what has just been bought is taken down for a moment to be looked at.
 func refresh() -> void:
 	var held := String(Game.debt.seized)
-	_wagon_solid()
+	_solid_while_here()
 	_pins.resize(PLACES.size())
 	for i in PLACES.size():
 		var p: Dictionary = PLACES[i]
 		var own := int(Game.lv.get(p.lv, 0))
 		var ours := own >= int(p.step)
 		var gone := _gone(p)
-		var sealed := String(p.lv) == held and int(p.step) == own and SEAL.has(p.mark)
-		var now := "%s %s %s %s" % [ours, gone, sealed, Game.settings.get("lang", "")]
+		var used := int(p.step) == (mini(own, 1) if String(p.lv) == "cart" else own)
+		var sealed := String(p.lv) == held and used and SEAL.has(p.mark)
+		var now := "%s %s %s %s %d" % [ours, gone, sealed, Game.settings.get("lang", ""), own if String(p.lv) == "cart" else 0]
 		var e: Dictionary = _pins[i] if _pins[i] != null else {}
 		if e.get("is", "") == now:
 			continue
@@ -332,9 +358,13 @@ func refresh() -> void:
 			_put(e, t)
 			t.reparent(pin)
 			Blinds.limits(t)
-		if _had.has(p.lv) and int(_had[p.lv]) < int(p.step) and ours and is_inside_tree():
-			_drop_tag(p)
-			_bring(e, p)
+		if _had.has(p.lv) and int(_had[p.lv]) < own and is_inside_tree():
+			if ours and int(_had[p.lv]) < int(p.step):
+				_drop_tag(p)
+				if String(p.mark) != "kerek":
+					_bring(e, p)
+			elif String(p.mark) == "kocsi":
+				_bring(e, p)                      # it has got the new tyres on
 	_had = Game.lv.duplicate()
 
 func _put(e: Dictionary, n: Node3D) -> void:
@@ -354,8 +384,9 @@ func _room(p: Dictionary) -> AABB:
 	var half := Vector3(r.size.x * 0.5, r.size.y * 0.5, 0.13)
 	match String(p.wall):
 		"floor":
-			mid = Vector3(r.position.x, 0.38, -r.position.y)
-			half = Vector3(r.size.x * 0.5, 0.38, r.size.y * 0.5)
+			var up := float(p.get("tall", 0.76)) * 0.5
+			mid = Vector3(r.position.x, up, -r.position.y)
+			half = Vector3(r.size.x * 0.5, up, r.size.y * 0.5)
 		"rack":
 			mid = Vector3(r.position.x, 0.17, -r.position.y)
 			half = Vector3(r.size.x * 0.5, 0.18, r.size.y * 0.5)
@@ -417,7 +448,7 @@ func show_place(i: int) -> void:
 
 ## Out from the wall, into the room.
 static func _away(p: Dictionary) -> Vector3:
-	return Vector3(-1, 0, 0) if String(p.wall) in ["side", "rack"] else Vector3(0, 0, 1)
+	return _axes(String(p.wall)).z if String(p.wall) != "floor" else Vector3(0, 0, 1)
 
 func _process(dt: float) -> void:
 	var still := true
@@ -463,12 +494,17 @@ func _hung(p: Dictionary) -> Node3D:
 				"zsak":
 					n.position.y = -0.507
 					n.rotation.y = PI
+				"taska":
+					n.position.y = -0.580
+					n.add_child(Gear.part("taska_szij", Vector3.ZERO, Gear.GLB2))
 				"puttony":
 					n.position.y = -0.55
 			Gear.set_fill(n, 0.0, 0)
+		"cart" when step == 2:
+			n = _wheels(int(Game.lv.cart) >= 2)
 		"cart":
 			# parked, the drawbar resting on the floor
-			n = Gear.cart_model()
+			n = Gear.cart_model(clampi(int(Game.lv.cart), 1, 2))
 			(n.get_meta("front") as Node3D).rotation.y = -0.22
 			(n.get_meta("handle") as Node3D).rotation.x = -0.125
 		"tool":
@@ -484,6 +520,19 @@ func _hung(p: Dictionary) -> Node3D:
 				"gereblye":
 					n.basis = Basis(Vector3(-1, 0, 0), Vector3(0, 0, -1), Vector3(0, -1, 0))
 					n.position = -(n.basis * Vector3(0, 0, -0.864))
+				"fogo":
+					# by the cord for the wrist, the trigger to the room
+					n.basis = Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0))
+					n.position = -(n.basis * Vector3(0.002, -0.044, 0.186))
+					Gear.squeeze(n, 0.5)
+				"halo":
+					n.basis = Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0))
+					n.position = -(n.basis * Vector3(0, 0, 0.150))
+					Gear.net_hang(n, Vector3(0, -0.20, -0.95))
+				"gurito":
+					# its cage leans on the boards
+					n.basis = Basis(Vector3.RIGHT, -0.078) * Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0))
+					n.position = -(n.basis * Vector3(0, 0, 0.154))
 		"lamp":
 			n = Gear.headlamp(step, true)
 		"coat":
@@ -498,11 +547,22 @@ func _hung(p: Dictionary) -> Node3D:
 				n.add_child(b)
 	pin.add_child(n)
 	# nothing hangs perfectly straight
-	if String(p.wall) == "back" or String(p.lv) == "lamp":
+	if String(p.wall) in ["back", "left"] or String(p.lv) == "lamp":
 		pin.rotate_object_local(Vector3(0, 0, 1), 0.012 * sin(p.at.x * 31.0 + p.at.z * 17.0))
 	return pin
 
-## LEFOGLALVA: nobody takes this down until it is paid for.
+## A stack of four wheels: the balloon tyres for the wagon, or, once it wears those, its old iron ones.
+func _wheels(old: bool) -> Node3D:
+	var n := Node3D.new()
+	var y := 0.0
+	for q: Array in [["h", 0.004, 0.003, 0.4], ["h", -0.011, 0.009, 1.9], ["e", 0.013, -0.007, 0.9], ["e", -0.004, 0.005, 2.6]]:
+		var w := Gear.part(("kocsi_kerek_" if old else "kocsi2_kerek_") + String(q[0]), Vector3(q[1], y + 0.053, q[2]), Gear.GLB if old else Gear.GLB2)
+		w.basis = Basis(Vector3.UP, float(q[3])) * Basis(Vector3.BACK, PI / 2)
+		n.add_child(w)
+		y += 0.105
+	return n
+
+## REPOSSESSED: nobody takes this down until it is paid for.
 func _seal(p: Dictionary) -> MeshInstance3D:
 	var s: Array = SEAL[String(p.mark)]
 	var wide := 0.255
@@ -566,10 +626,13 @@ func _outline(p: Dictionary, here: bool) -> Decal:
 		_:
 			d.basis = Basis(ax.x, ax.z, -ax.y)
 			d.position = at + ax * Vector3(r.position.x, r.position.y, 0)
-			if String(p.wall) == "back":
-				d.position.z = BACK_FACE + 0.012
-			else:
-				d.position.x = SIDE_FACE - 0.012
+			match String(p.wall):
+				"back":
+					d.position.z = BACK_FACE + 0.012
+				"left":
+					d.position.x = -SIDE_FACE + 0.012
+				_:
+					d.position.x = SIDE_FACE - 0.012
 			d.size = Vector3(r.size.x, 0.07, r.size.y)
 	d.modulate = DARK if String(p.wall) == "back" else PALE
 	d.modulate.a = 0.6 if here else 1.0
@@ -629,13 +692,14 @@ func _bring(e: Dictionary, p: Dictionary) -> void:
 	var home: Transform3D = e.home
 	var wall := String(p.wall)
 	var out := _away(p)
-	var hangs := wall in ["back", "side"]
+	var hangs := wall in ["back", "left", "side"]
+	var clear := Vector3(0, 0, 0.36) if String(p.mark) == "gurito" else Vector3.ZERO      # out of the corner, or it goes round in the first bucket
 	e.busy = true
 	_glints(_room(p).get_center() + out * 0.3, _room(p).size.length())
 	var tw := pin.create_tween()
 	tw.tween_method(func(t: float) -> void:
 		var come := smoothstep(0.0, 0.42, t) * (1.0 - smoothstep(1.35, 1.85, t))
-		var at := home.origin + out * (0.46 if hangs else 0.34) * come + Vector3(0, (0.05 if hangs else 0.26) * come, 0)
+		var at := home.origin + (out * (0.46 if hangs else 0.34) + clear) * come + Vector3(0, (0.05 if hangs else 0.26) * come, 0)
 		var b := home.basis
 		if wall == "floor":
 			# the wagon only hops: twice, the second time lower

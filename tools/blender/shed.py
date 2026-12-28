@@ -40,7 +40,7 @@ IN_X, IN_Z = 2.99, -1.59               # the faces of the side linings (+-) and 
 FLOOR = 0.12
 TOP = 2.50                             # top of the walls
 RAIL_Y, TOOL_Y = 1.66, 1.86            # where the containers and the tools hang
-PEG_Y = 1.60                           # the clothes' pegs on the right wall
+PEG_Y = 1.66                           # the clothes' pegs on the right wall
 SHELF = 2.10
 WIN = (-0.46, 0.36, 1.12, 1.92)        # the window in the left wall: z from, to, y from, to
 BENCH = (0.36, 2.86)                   # the bench, x from and to
@@ -150,9 +150,10 @@ def feszer():
     # the rails everything hangs from
     g.mat("wood")
     rail = S(0.35, 0.275, 0.205)
-    beam(g, (-2.05, RAIL_Y + 0.02, IN_Z + 0.013), (0.24, RAIL_Y + 0.02, IN_Z + 0.013), 0.10, 0.026, (0, 1, 0), 1.2, rail, 4)
-    beam(g, (-2.97, TOOL_Y, IN_Z + 0.012), (-2.10, TOOL_Y, IN_Z + 0.012), 0.085, 0.024, (0, 1, 0), 2.2, rail, 2)
-    beam(g, (IN_X - 0.013, PEG_Y, -0.86), (IN_X - 0.013, PEG_Y, 1.48), 0.105, 0.026, (0, 1, 0), 3.2, rail, 4)
+    beam(g, (-2.93, RAIL_Y + 0.02, IN_Z + 0.013), (0.29, RAIL_Y + 0.02, IN_Z + 0.013), 0.10, 0.026, (0, 1, 0), 1.2, rail, 6)
+    for a, b in TOOL_RAILS:             # on both sides of the window
+        beam(g, (-IN_X + 0.012, TOOL_Y, a), (-IN_X + 0.012, TOOL_Y, b), 0.085, 0.024, (0, 1, 0), 2.2 + a, rail, 2)
+    beam(g, (IN_X - 0.013, PEG_Y, -0.93), (IN_X - 0.013, PEG_Y, 1.52), 0.105, 0.026, (0, 1, 0), 3.2, rail, 4)
     # the shelf over the containers, on wooden brackets
     beam(g, (-2.97, SHELF, IN_Z + 0.16), (0.26, SHELF, IN_Z + 0.16), 0.155, 0.032, (0, 0, 1), 9.2, WOOD, 6, 0.004)
     beam(g, (-2.97, SHELF, IN_Z + 0.32), (0.26, SHELF, IN_Z + 0.32), 0.150, 0.032, (0, 0, 1), 9.9, WOOD, 6, -0.004)
@@ -278,12 +279,14 @@ def peg(g, at, n, r=0.0135, L=0.092):
 
 
 # where the bought gear hangs: x along the back wall, how far the hook stands out
-HOOKS = {"vodor": (-1.93, 0.170), "zomanc": (-1.545, 0.176), "kosar": (-1.075, 0.190), "zsak": (-0.60, 0.125)}
-PUTTONY_X = -0.10
-TOOLS = {"csipesz": -2.86, "kanal": -2.655, "gereblye": -2.33}
-LAMPS = (-0.66, -0.43, -0.20)
-COATS = (0.40, 1.03)
-RACK = (-0.84, 0.30)                   # the boot rack, z from and to
+HOOKS = {"vodor": (-2.64, 0.170), "zomanc": (-2.165, 0.176), "kosar": (-1.58, 0.190), "zsak": (-0.995, 0.125), "taska": (-0.525, 0.112)}
+PUTTONY_X = 0.01
+# the tools on the left wall, z: from the front towards the back, the window in between
+TOOLS = {"csipesz": 1.445, "fogo": 1.250, "kanal": 1.010, "gereblye": 0.665, "halo": -0.790, "gurito": -1.290}
+TOOL_RAILS = ((0.455, 1.525), (-1.555, -0.555))
+LAMPS = (-0.80, -0.625, -0.42, -0.13)
+COATS = (0.28, 0.69, 1.22)
+RACK = (-0.84, 0.69)                   # the boot rack, z from and to
 
 
 def kampok():
@@ -296,23 +299,22 @@ def kampok():
         g.mat("iron")
         tube(g, spline([at, at + (0, 0, 0.022), at + (0, 0.004, 0.034), at + (0, 0.022, 0.036)], 12), 0.0040, 8, lambda i, j, p: iron(p, 3))
         turned(g, at - (0, 0, 0.001), at + (0, 0, 0.004), [(0, 0.012), (0.7, 0.012), (1, 0.009)], 12, iron(at, 1))
-    # nails for the tools: one for the ring and one for the thong, two under the rake's bow
-    zt = IN_Z + 0.024
-    for x in (TOOLS["csipesz"], TOOLS["kanal"], TOOLS["gereblye"] - 0.040, TOOLS["gereblye"] + 0.040):
+    # nails for the tools: one for a ring, a cord or a thong, two under the rake's bow
+    xt = -IN_X + 0.024
+    for z in [TOOLS[k] for k in TOOLS if k != "gereblye"] + [TOOLS["gereblye"] - 0.040, TOOLS["gereblye"] + 0.040]:
         g.mat("iron")
-        rod(g, (x, TOOL_Y, zt - 0.004), (x, TOOL_Y + 0.012, zt + 0.052), 0.0036, None, 8, iron((x, 0, 0), 2), 0.0008)
-        turned(g, (x, TOOL_Y + 0.0118, zt + 0.0515), (x, TOOL_Y + 0.0125, zt + 0.055), [(0, 0.0075), (0.6, 0.0075), (1, 0.006)], 12, iron((x, 1, 0), 2))
+        rod(g, (xt - 0.004, TOOL_Y, z), (xt + 0.052, TOOL_Y + 0.012, z), 0.0036, None, 8, iron((z, 0, 0), 2), 0.0008)
+        turned(g, (xt + 0.0515, TOOL_Y + 0.0118, z), (xt + 0.055, TOOL_Y + 0.0125, z), [(0, 0.0075), (0.6, 0.0075), (1, 0.006)], 12, iron((z, 1, 0), 2))
     for z in LAMPS + COATS:
         peg(g, (IN_X - 0.026, PEG_Y + 0.004, z), (-1, 0, 0), 0.0135, 0.100)
-    peg(g, (IN_X - 0.026, PEG_Y + 0.004, 1.37), (-1, 0, 0))
     # the slatted boot rack
     g.mat("wood")
     z0, z1 = RACK
-    for z in (z0 + 0.03, (z0 + z1) / 2, z1 - 0.03):
+    for z in (z0 + 0.03, z0 + (z1 - z0) / 3, z1 - (z1 - z0) / 3, z1 - 0.03):
         beam(g, (IN_X - 0.42, FLOOR + 0.045, z), (IN_X - 0.03, FLOOR + 0.045, z), 0.034, 0.088, (0, 0, 1), z, WOOD, 1)
     for i in range(4):
         x = IN_X - 0.385 + i * 0.108
-        beam(g, (x, FLOOR + 0.099, z0), (x, FLOOR + 0.099, z1), 0.078, 0.020, (1, 0, 0), i * 2.0, WOOD, 3, 0.002)
+        beam(g, (x, FLOOR + 0.099, z0), (x, FLOOR + 0.099, z1), 0.078, 0.020, (1, 0, 0), i * 2.0, WOOD, 4, 0.002)
         for z in (z0 + 0.03, z1 - 0.03):
             screw(g, (x, FLOOR + 0.1085, z), (0, 1, 0), 0.0045, S(0.25, 0.20, 0.15))
     o = build("kampok", g)
@@ -1032,8 +1034,10 @@ def straw_hat(g):
 
 def kerti():
     g = Geo()
-    x = -IN_X
     R = np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]], float)      # the wall plane (x, y, z out) turned to face +x
+    # what the garden needs hangs outside on the wall that looks at it, all of it under the pipe that
+    # comes down across the boards to the rain barrel
+    x = W / 2 + 0.022
 
     def on(fn, z, y, off, a=0.0):
         s = len(g.v)
@@ -1043,18 +1047,20 @@ def kerti():
     def nail(z, y, L=0.05):
         g.mat("iron")
         rod(g, (x - 0.002, y, z), (x + L, y + L * 0.22, z), 0.0034, None, 7, iron((z, y, 0), 1), 0.0006)
-    on(spade, 0.72, 1.72, 0.040, 0.02)
-    nail(0.700, 1.700)
-    nail(0.745, 1.700)
-    on(fork, 1.02, 1.62, 0.034, -0.015)
-    nail(0.985, 1.608)
-    nail(1.055, 1.608)
-    on(broom, 1.33, 1.38, 0.042, 0.02)
-    nail(1.290, 1.366)
-    nail(1.368, 1.366)
-    on(hose, -1.02, 1.52, 0.0)
-    on(straw_hat, 1.18, 2.12, 0.012, 0.25)
-    # under the window: the watering can, a crate of flower pots, a paper sack of seed potatoes
+    on(broom, -1.30, 1.31, 0.042, 0.02)
+    nail(-1.340, 1.296)
+    nail(-1.262, 1.296)
+    on(fork, -0.95, 1.43, 0.034, -0.015)
+    nail(-0.985, 1.418)
+    nail(-0.915, 1.418)
+    on(spade, -0.60, 1.55, 0.040, 0.02)
+    nail(-0.620, 1.530)
+    nail(-0.575, 1.530)
+    on(hose, -0.12, 1.22, 0.0)
+    # inside: grandpa's straw hat over the window
+    x = -IN_X
+    on(straw_hat, -0.05, 2.20, 0.012, 0.25)
+    # under the window: the watering can, a crate of flower pots
     s = len(g.v)
     watering_can(g)
     g.move(rot((0, 1, 0), 0.5) * 1.05, (x + 0.27, FLOOR, 0.10), s)
