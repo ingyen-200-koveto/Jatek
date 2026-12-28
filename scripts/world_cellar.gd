@@ -511,7 +511,7 @@ func _spring() -> void:
 	snd.unit_size = 2.2
 	snd.max_distance = 16.0
 	snd.volume_db = -6.0
-	snd.autoplay = true
+	snd.ready.connect(Game.swell.bind(snd))
 	snd.position = wall + Vector3(0.2, 0.6, 0.4)
 	add_child(snd)
 	MeshLib.static_box(self, Vector3(1.55, 0.6, 0.85), Vector3(SPRING.x, 0.3, -9.2 + 0.42))

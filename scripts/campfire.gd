@@ -49,7 +49,7 @@ func set_cooking(on: bool) -> void:
 	set_process(on)
 	if on and not _sound.playing and is_inside_tree():
 		_sound.stream = Game.sound("stew_loop")
-		_sound.play(randf() * 2.0)
+		Game.swell(_sound, randf() * 2.0)
 	elif not on:
 		_sound.stop()
 

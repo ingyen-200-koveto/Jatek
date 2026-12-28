@@ -285,7 +285,10 @@ func _ready() -> void:
 		r.build()
 		lineup.append(r)
 	Game.trace("lineup")
+	voice = Voice.new()
+	add_child(voice)
 	ui = UI.new()
+	ui.voice = voice
 	ui.main_ref = self
 	add_child(ui)
 	Game.trace("ui")
@@ -318,8 +321,6 @@ func _ready() -> void:
 	ui.look_changed.connect(_on_look_changed)
 	ui.screen_changed.connect(_on_screen)
 	Net.message.connect(_on_msg)
-	voice = Voice.new()
-	add_child(voice)
 	voice.anchor_for = func(id: int) -> Node3D:
 		return remotes.get(id) as Node3D if mode == Mode.PLAY else null
 	Net.session_started.connect(_on_session)
@@ -502,6 +503,7 @@ func _on_look_changed() -> void:
 		Net.update_look()
 
 func _on_screen(s: String) -> void:
+	voice.end_trial()
 	if not s in ["play", "roam"]:
 		talk.close()
 	var was := _custom_cam

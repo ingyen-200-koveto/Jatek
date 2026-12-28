@@ -1129,5 +1129,12 @@
 "q_radio_2": "Habla un caracol y pago yo. Qué mundo.",
 "aw_village7": "El pueblo entero",
 "aw_village7_d": "Arreglad todo lo que hay que arreglar en Snail Hollow.",
-"team_share": "Cuantos más seáis, más caracoles traéis, así que cada uno vale menos: siendo %d, el %d %% del precio habitual."
+"team_share": "Cuantos más seáis, más caracoles traéis, así que cada uno vale menos: siendo %d, el %d %% del precio habitual.",
+"mic": "Micrófono",
+"mic_usual": "El predeterminado del sistema",
+"mic_try": "Prueba de micrófono",
+"mic_go": "Probar",
+"mic_say": "Di algo…",
+"mic_back": "Así te oyen los demás",
+"mic_silent": "No te oigo. Elige otro micrófono o permítelo: Configuración de Windows → Privacidad → Micrófono."
 }

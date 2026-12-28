@@ -1129,5 +1129,12 @@
 "q_radio_2": "Eine Schnecke redet, und ich zahle. Schöne Welt.",
 "aw_village7": "Das ganze Dorf",
 "aw_village7_d": "Bringt in Snail Hollow alles in Ordnung, was kaputt ist.",
-"team_share": "Mehr Sammler bringen mehr Schnecken, deshalb ist jede weniger wert: bei %d Leuten %d %% des üblichen Preises."
+"team_share": "Mehr Sammler bringen mehr Schnecken, deshalb ist jede weniger wert: bei %d Leuten %d %% des üblichen Preises.",
+"mic": "Mikrofon",
+"mic_usual": "Standard des Computers",
+"mic_try": "Mikrofontest",
+"mic_go": "Testen",
+"mic_say": "Sag etwas…",
+"mic_back": "So hören dich die anderen",
+"mic_silent": "Ich höre dich nicht. Nimm ein anderes Mikrofon oder erlaube es: Windows-Einstellungen → Datenschutz → Mikrofon."
 }

@@ -9,8 +9,8 @@ const Title := preload("res://tools/store/title3d.gd")
 
 const LOOKS := {
 	"piros": {"skin": "e8b894", "top": "pulcsi", "top_color": "2f6f8f", "hat": "sapka", "hat_color": "c53a2f", "hair": "oldalt", "hair_color": "6b4424", "eyes": "eber", "mouth": "vigyor", "nose": "gomb"},
-	"sarga": {"skin": "8d5a3b", "top": "esokabat", "top_color": "f2c230", "hat": "baseball", "hat_color": "e2672b", "hair": "copf", "hair_color": "1d1612", "eyes": "eber", "mouth": "vigyor", "brows": "vekony"},
-	"bajusz": {"skin": "d49a73", "top": "melleny", "top_color": "6c8f3a", "hat": "kalap", "hat_color": "6b4b2e", "hair": "kopasz", "hair_color": "8c8c88", "fh": "bajusz", "eyes": "eber", "mouth": "vigyor"},
+	"sarga": {"skin": "8d5a3b", "top": "esokabat", "top_color": "f2c230", "hat": "trucker", "hat_color": "e2672b", "hair": "copf", "hair_color": "1d1612", "eyes": "eber", "mouth": "vigyor", "brows": "vekony"},
+	"bajusz": {"skin": "d49a73", "top": "ing", "top_color": "4d7a32", "bottom": "kertesz", "bottom_color": "3d6fb6", "hat": "cowboy", "hat_color": "b08a5a", "hair": "kopasz", "hair_color": "8c8c88", "fh": "bajusz", "eyes": "eber", "mouth": "vigyor"},
 	"szemuveg": {"skin": "e6b48e", "top": "esokabat", "top_color": "d9542b", "hat": "eso", "hat_color": "f2c230", "hair": "konty", "hair_color": "b9442a", "acc": "szemuveg", "nose": "hosszu", "eyes": "eber", "mouth": "o", "brows": "vekony"},
 }
 

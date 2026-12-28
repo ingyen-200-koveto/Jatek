@@ -278,7 +278,7 @@ func _shine(dt: float, p: Vector3, me: int) -> void:
 	var pulse := 0.86 + 0.14 * sin(_t * 1.7) * sin(_t * 0.61 + 1.0)
 	_light.light_energy = move_toward(_light.light_energy, (0.75 if by == 0 else 0.6) * pulse, dt)
 	if _bell.stream and not _bell.playing:
-		_bell.play()
+		Game.swell(_bell)
 	_bell.volume_db = move_toward(_bell.volume_db, -15.0 if by == me else -5.0, dt * 12.0)
 
 ## Which haunts are still worth looking at (for the map).

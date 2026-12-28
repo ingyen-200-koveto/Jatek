@@ -13,8 +13,8 @@ extends Node
 const Pose := preload("res://tools/store/pose.gd")
 const LOOKS := {
 	"piros": {"skin": "e8b894", "top": "pulcsi", "top_color": "2f6f8f", "hat": "sapka", "hat_color": "c53a2f", "hair": "oldalt", "hair_color": "6b4424", "eyes": "eber", "mouth": "vigyor", "nose": "gomb"},
-	"sarga": {"skin": "8d5a3b", "top": "esokabat", "top_color": "f2c230", "hat": "baseball", "hat_color": "e2672b", "hair": "copf", "hair_color": "1d1612", "eyes": "eber", "mouth": "vigyor", "brows": "vekony"},
-	"bajusz": {"skin": "d49a73", "top": "melleny", "top_color": "6c8f3a", "hat": "kalap", "hat_color": "6b4b2e", "hair": "kopasz", "hair_color": "8c8c88", "fh": "bajusz", "eyes": "eber", "mouth": "vigyor"},
+	"sarga": {"skin": "8d5a3b", "top": "esokabat", "top_color": "f2c230", "hat": "trucker", "hat_color": "e2672b", "hair": "copf", "hair_color": "1d1612", "eyes": "eber", "mouth": "vigyor", "brows": "vekony"},
+	"bajusz": {"skin": "d49a73", "top": "ing", "top_color": "4d7a32", "bottom": "kertesz", "bottom_color": "3d6fb6", "hat": "cowboy", "hat_color": "b08a5a", "hair": "kopasz", "hair_color": "8c8c88", "fh": "bajusz", "eyes": "eber", "mouth": "vigyor"},
 	"szemuveg": {"skin": "e6b48e", "top": "esokabat", "top_color": "d9542b", "hat": "eso", "hat_color": "f2c230", "hair": "konty", "hair_color": "b9442a", "acc": "szemuveg", "nose": "hosszu", "eyes": "eber", "mouth": "mosoly", "brows": "vekony"},
 }
 const NAMES := {"piros": "Cody", "sarga": "Sadie", "bajusz": "Hank", "szemuveg": "Betsy"}
@@ -43,6 +43,7 @@ var p: Player
 
 var _queue: Array = []
 var _moments: Array = []               # the frames wanted of this shot (none: every film_step-th)
+var _village: Array = []               # what has been mended, as it was when the film began
 
 func setup(main: Node, name: String) -> void:
 	m = main
@@ -91,6 +92,9 @@ func _process(dt: float) -> void:
 			_started = true
 			seed(20261224)
 			t = -2.0
+			if _village.is_empty():
+				_village = Game.village.duplicate()
+			mended(_village)
 			call("_set_" + shot)
 			long = _num("long", long)
 			_step(dt)
@@ -128,6 +132,12 @@ func _process(dt: float) -> void:
 		else:
 			_clear()
 	_n += 1
+
+## So much of the town has been mended.
+func mended(what: Array) -> void:
+	if Game.village != what and m.world is WorldValley:
+		Game.village = what.duplicate()
+		m.world.things.refresh()
 
 ## Everything back as it was, for the next one.
 func _clear() -> void:
@@ -331,9 +341,7 @@ func hud_quiet() -> void:
 	news._intro.visible = false
 	news._queue.clear()
 	news._banner.modulate.a = 0.0
-	for q: Dictionary in news._notes:
-		(q.p as Control).queue_free()
-	news._notes.clear()
+	Game.xp = 0
 	if Game.money < 1000:
 		Game.money = 6850
 	for k in ["hint_start", "hint_lamp", "hint_map", "hint_time", "hint_some", "hint_crouch", "hint_full", "hint_start_" + String(m._place)]:
@@ -969,20 +977,29 @@ func _set_nadas() -> void:
 ## The meadow at dusk: over to Dezső's van.
 func _set_ret() -> void:
 	gear(1, 1)
+	mended(_village.filter(func(id: String) -> bool: return id != "radio"))      # (its mast would stand right before the steeple)
 	_place("-97.0,1.55,-27.2", "-84.8,1.40,-22.9", 46.0, 0.215, 0.0, 1.67, true)
 	_file(["sarga", "piros", "bajusz"], [Vector3(-91.6, 0, -23.3), Vector3(-86.8, 0, -24.7)], 1.25, 1.1, -0.05)
 	talkers = {fid("piros"): [0.0, 2.0]}
 	light(Vector3(-97.4, 3.0, -25.4), Vector3(-89.4, 0.7, -23.8), 0.9, Color(1.0, 0.80, 0.58), 36.0)
 
+## Down in the bootleggers' cellar: the still nobody was to find.
 func _set_pince() -> void:
 	gear(1, 1)
-	_place("0.25,0.78,6.6", "-0.15,1.02,0.0", 52.0, 0.5, 0.0)
-	_file(["bajusz", "sarga", "piros"], [Vector3(-0.35, 0, 1.0), Vector3(-0.35, 0, 3.6)], 1.3, 1.1, -0.22)
-	walk("sarga", [Vector3(0.75, 0, -0.6), Vector3(0.62, 0, 4.0)], 1.1, -2.0)
+	var u := WorldValley.UNDER
+	_place("5.90,0.66,-13.35", "9.20,0.88,-11.50", 50.0, 0.5, 0.0)
+	for q: Array in path:
+		q[1] += u
+		q[2] += u
+	p.spawn_at(ground(u + Vector3(0.0, 0, 10.4)), 0.0)          # (he waits at the foot of the steps)
+	# one on either side of the kettle, and what they are after on the floor before it
+	friend("bajusz", u + Vector3(8.38, 0, -10.78), 0.95, "idle", -0.12, true, 0.6)
+	friend("sarga", u + Vector3(8.80, 0, -13.75), PI - 0.45, "walk", -0.10, true, 0.6)
+	walk("sarga", [u + Vector3(9.00, 0, -14.60), u + Vector3(8.72, 0, -13.30)], 0.8, -1.0, "walk", "idle", PI + 0.45)
 	talkers = {fid("sarga"): [0.0, 2.0]}
-	for q: Array in [[-0.30, 5.15, 0.6], [0.52, 4.85, 2.4], [0.98, 5.35, -0.8]]:
-		snail(Vector3(q[0], 0, q[1]), 38.0, Snail.Species.GLASS, q[2])
-	light(Vector3(1.4, 2.0, 7.0), Vector3(0.0, 0.6, 2.4), 1.5, Color(1.0, 0.84, 0.64), 40.0)
+	for q: Array in [[7.65, -12.62, 0.6], [7.73, -11.92, 2.4], [7.13, -12.49, -0.8]]:
+		snail(u + Vector3(q[0], 0, q[1]), 40.0, Snail.Species.GLASS, q[2])
+	light(u + Vector3(6.2, 1.75, -14.3), u + Vector3(8.8, 0.8, -11.7), 0.9, Color(1.0, 0.84, 0.64), 44.0)
 
 ## The village comes alive again, lamp by lamp, and the four who did it stand and watch.
 func _set_falu() -> void:
@@ -993,8 +1010,7 @@ func _set_falu() -> void:
 	(cam.attributes as CameraAttributesPractical).dof_blur_far_enabled = false
 	gear(1, 0)
 	p.spawn_at(ground(Vector3(-40, 0, -18)), 0.0)
-	Game.village = []
-	m.world.things.refresh()
+	mended([])
 	set_aside(Vector3(-12.52, 0, -17.47), 0.5)          # (a hazel stands right where they do)
 	var c := String(m._args.get("from", "-14.6,1.95,-13.0")).split_floats(",")
 	var d := String(m._args.get("to", "-6.6,4.75,-26.0")).split_floats(",")

@@ -158,7 +158,7 @@ func play(on: bool) -> void:
 		if s is AudioStreamOggVorbis:
 			s.loop = true
 		_music.stream = s
-		_music.play()
+		Game.swell(_music)
 
 # --- the sprinklers ------------------------------------------------------------------------------------
 
@@ -325,4 +325,4 @@ func _sprinkle() -> void:
 			p.position = at
 			if not p.playing:
 				p.stream = Game.sound("locsolo_loop")
-				p.play(fposmod(_t, 4.0))
+				Game.swell(p, fposmod(_t, 4.0))

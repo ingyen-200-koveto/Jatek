@@ -47,8 +47,8 @@ func setup(w: World, f: Node3D, stage: Transform3D) -> void:
 	music.volume_db = -9.0
 	music.bus = &"Music" if AudioServer.get_bus_index(&"Music") >= 0 else &"Master"
 	music.position = at * Vector3(0, 1.4, -0.4)
+	music.ready.connect(Game.swell.bind(music))
 	add_child(music)
-	music.play()
 
 func _seat(q: Array) -> void:
 	var v := Villager.make(String(q[0]))

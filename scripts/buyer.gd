@@ -336,7 +336,7 @@ func start_radio() -> void:
 		if s is AudioStreamOggVorbis:
 			s.loop = true
 		radio.stream = s
-		radio.play()
+		Game.swell(radio)
 
 ## What W-SLOW reads out: the music steps back, the station's own few notes, then the words, over the radio on the
 ## counter. `answer`: what he has to say to that.

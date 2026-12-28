@@ -1129,5 +1129,12 @@
 "q_radio_2": "Ślimak gada, a ja płacę. Ładny świat.",
 "aw_village7": "Cała wieś",
 "aw_village7_d": "Naprawcie w Snail Hollow wszystko, co jest do naprawienia.",
-"team_share": "Im was więcej, tym więcej ślimaków, więc każdy jest wart mniej: przy %d osobach %d%% zwykłej ceny."
+"team_share": "Im was więcej, tym więcej ślimaków, więc każdy jest wart mniej: przy %d osobach %d%% zwykłej ceny.",
+"mic": "Mikrofon",
+"mic_usual": "Domyślny w systemie",
+"mic_try": "Test mikrofonu",
+"mic_go": "Testuj",
+"mic_say": "Powiedz coś…",
+"mic_back": "Tak słyszą cię inni",
+"mic_silent": "Nie słyszę cię. Wybierz inny mikrofon albo zezwól na niego: Ustawienia Windows → Prywatność → Mikrofon."
 }

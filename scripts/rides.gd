@@ -698,11 +698,12 @@ func _car(dt: float) -> void:
 			s = lerpf(s, _car_net[0], 1.0 - exp(-7.0 * dt)) if absf(s - _car_net[0]) < 4.0 else _car_net[0]
 	if _snd:
 		if fast > 0.12 and not _snd.playing:
+			_snd.volume_db = -60.0
 			_snd.play()
 		elif fast <= 0.12 and _snd.playing:
 			_snd.stop()
 		_snd.pitch_scale = clampf(0.55 + fast * 0.16, 0.5, 1.5)
-		_snd.volume_db = clampf(-16.0 + fast * 3.2, -16.0, -2.0)
+		_snd.volume_db = move_toward(_snd.volume_db, clampf(-16.0 + fast * 3.2, -16.0, -2.0), dt * 400.0)
 
 var _wait := 0.0
 var _ai := Vector2.INF                 # tests: rows and pumps by itself

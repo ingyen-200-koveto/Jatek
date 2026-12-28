@@ -77,7 +77,7 @@ var xp := 0
 var lv := {"bucket": 0, "tool": 0, "lamp": 0, "boots": 0, "coat": 0, "cart": 0}
 var settings := {
 	"lang": "en", "sens": 1.0, "volume": 0.8, "music": 0.6, "fullscreen": false, "fov": 75.0,
-	"name": "", "look": {}, "last_ip": "127.0.0.1", "voice": "open", "voice_vol": 1.0,
+	"name": "", "look": {}, "last_ip": "127.0.0.1", "voice": "open", "voice_vol": 1.0, "mic": "Default",
 	# graphics ("quality" is a preset name, or "custom" once something is changed by hand)
 	"quality": "", "window": "windowed", "resolution": "", "vsync": true, "max_fps": 0, "bright": 1.0,
 	"auto_res": true, "by_hand": false,
@@ -841,6 +841,13 @@ const TXT := {
 	"voice_off": ["Kikapcsolva", "Off"],
 	"voice_vol": ["Társak hangereje", "Teammates' volume"],
 	"voice_hint": ["Csak azokat hallod, akik közel vannak hozzád.", "You only hear those standing near you."],
+	"mic": ["Mikrofon", "Microphone"],
+	"mic_usual": ["A gép alapértelmezettje", "System default"],
+	"mic_try": ["Mikrofonpróba", "Microphone test"],
+	"mic_go": ["Próba", "Test"],
+	"mic_say": ["Mondj valamit…", "Say something…"],
+	"mic_back": ["Így hallanak a többiek", "This is how the others hear you"],
+	"mic_silent": ["Nem hallak. Válassz másik mikrofont, vagy engedélyezd: Windows beállítások → Adatvédelem → Mikrofon.", "I can't hear you. Pick another microphone, or allow it: Windows Settings → Privacy → Microphone."],
 	"n_hog_t": ["Süni a réten!", "A hedgehog!"],
 	"n_hog": ["Ő is csigára vadászik. Ha túl közel mész, összegömbölyödik.", "It is after the snails too. Get too close and it rolls into a ball."],
 	"n_hog_ate": ["A süni bekapott egy csigát az orrod előtt.", "The hedgehog snapped up a snail right in front of you."],
@@ -1576,6 +1583,13 @@ func fmt_kg(kg: float) -> String:
 ## A round weight, for tasks and labels: "4.5 lb", "2 kg".
 func fmt_weight(kg: float) -> String:
 	return _num(snappedf(kg * LB, 0.1)) + " lb" if pounds() else _num(snappedf(kg, 0.1)) + " kg"
+
+## What one or two snails weigh, from grams: "4.9 oz", "138 g".
+func fmt_small(g: float) -> String:
+	if not pounds():
+		return "%d g" % roundi(g)
+	var oz := g * LB * 0.016
+	return "%.1f oz" % oz if oz < 15.95 else fmt_kg(g * 0.001)
 
 ## What a pound (or a kilogram) costs.
 func fmt_price(per_kg: float) -> String:
@@ -2856,14 +2870,26 @@ func apply_settings() -> void:
 	settings_changed.emit()
 
 func apply_audio() -> void:
-	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Master"), linear_to_db(maxf(0.0001, float(settings.volume))))
+	_knob(AudioServer.get_bus_index("Master")).volume_db = linear_to_db(maxf(0.0001, float(settings.volume)))
 	var vb := AudioServer.get_bus_index("Voice")
 	if vb >= 0:
 		var v := float(settings.voice_vol)
 		AudioServer.set_bus_volume_db(vb, linear_to_db(clampf(v, 0.001, 1.0)))
 		(AudioServer.get_bus_effect(vb, 0) as AudioEffectAmplify).volume_db = linear_to_db(maxf(1.0, v))
 	if _music_bus >= 0:
-		AudioServer.set_bus_volume_db(_music_bus, _music_db())
+		_knob(_music_bus).volume_db = _music_db()
+
+## What makes a whole bus louder or quieter. The bus' own volume goes in steps, a hundred of them a second, and while
+## it moves every step is heard in headphones as a crackle; this effect goes evenly from one to the next.
+func _knob(bus: int) -> AudioEffectAmplify:
+	if AudioServer.get_bus_effect_count(bus) == 0:
+		AudioServer.add_bus_effect(bus, AudioEffectAmplify.new())
+		if bus == 0:
+			# everything at once (thunder, music, three friends) stays below what the headphones can take
+			var top := AudioEffectHardLimiter.new()
+			top.ceiling_db = -0.6
+			AudioServer.add_bus_effect(bus, top)
+	return AudioServer.get_bus_effect(bus, 0)
 
 # --- sound -----------------------------------------------------------------------------------
 
@@ -2903,6 +2929,14 @@ func play(n: String, vol_db := 0.0, pitch := 1.0) -> void:
 			p.pitch_scale = pitch
 			p.play()
 			return
+
+## Starts a lasting sound. It comes up within a tenth of a second: a loop that began at once, somewhere in the middle
+## of a wave, would knock.
+func swell(p: Node, from := 0.0) -> void:
+	var loud: float = p.volume_db
+	p.volume_db = -60.0
+	p.play(from)
+	p.create_tween().tween_property(p, "volume_db", loud, 0.1)
 
 ## A sound placed in the world (other players' steps, crunches, the van).
 func play_at(n: String, pos: Vector3, parent: Node, vol_db := 0.0, pitch := 1.0) -> void:
@@ -2966,7 +3000,7 @@ func play_music(id: String, fade := 1.6) -> void:
 ## 1 = full score, lower = quieter (near the radio, or while somebody speaks).
 func score_fade(k: float) -> void:
 	if _score_bus >= 0:
-		AudioServer.set_bus_volume_db(_score_bus, linear_to_db(maxf(0.0001, k)))
+		_knob(_score_bus).volume_db = linear_to_db(maxf(0.0001, k))
 
 func _music_db() -> float:
 	return linear_to_db(maxf(0.0001, float(settings.music))) + MUSIC_BASE_DB

@@ -544,8 +544,11 @@ def main():
 
 
 def radio(audio):
-    """Mono, band-limited and a little crackly: the buyer's pocket radio."""
+    """Mono and band-limited: the buyer's pocket radio. (No crackle on it: through headphones that sounds as if
+    the headphones were broken.)"""
     x = audio.mean(axis=1)
+    whole = len(x)
+    x = np.concatenate([x[-RATE:], x])           # (the filters have settled by the time the loop begins)
     # crude band-pass: subtract a heavy low-pass, then soften the top
     def onepole(sig, a):
         y = np.empty_like(sig); s = 0.0
@@ -555,9 +558,7 @@ def radio(audio):
     x = x - onepole(x, 0.04)
     x = onepole(x, 0.35)
     x = np.tanh(x * 3.0) / 3.0
-    rng = np.random.default_rng(3)
-    crackle = (rng.random(len(x)) < 0.0004) * rng.normal(0, 0.25, len(x))
-    x = x + crackle + rng.normal(0, 0.004, len(x))
+    x = x[-whole:]
     x *= 0.11 / max(float(np.sqrt(np.mean(x ** 2))), 1e-6)
     return np.stack([x, x], axis=1).astype(np.float32)
 

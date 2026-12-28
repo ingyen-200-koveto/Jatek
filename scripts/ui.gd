@@ -47,6 +47,7 @@ const NOTE_COLORS := {
 const FX_COL := Color(0.45, 0.9, 0.75)
 
 var main_ref: Node
+var voice: Voice                       # given by main: the microphone is tried out in the settings
 var cam: Camera3D
 var screen := "menu"
 var _prev_screen := "menu"
@@ -2407,7 +2408,59 @@ func _settings_audio(g: GridContainer) -> void:
 	_set_row(g, "voice", _set_opt(modes.map(func(m): return Game.t("voice_" + m)), maxi(0, modes.find(String(Game.settings.voice))), func(i):
 		Game.settings.voice = modes[i]
 		Game.save_settings()))
+	if voice and Net.steam == null:                      # (Steam has its own page for it)
+		var mics := Array(Voice.microphones())
+		mics.erase("Default")
+		mics.push_front("Default")
+		var o := _set_opt(mics.map(func(m: String) -> String: return Game.t("mic_usual") if m == "Default" else m), maxi(0, mics.find(String(Game.settings.mic))), func(i: int):
+			Game.settings.mic = mics[i]
+			Game.save_settings())
+		o.fit_to_longest_item = false
+		o.clip_text = true
+		_set_row(g, "mic", o)
+		var tries := HBoxContainer.new()
+		tries.add_theme_constant_override("separation", 16)
+		var go := _button(Game.t("mic_go"))
+		go.pressed.connect(voice.try_out)
+		tries.add_child(go)
+		var bar := MicBar.new()
+		bar.voice = voice
+		bar.font = body_font
+		tries.add_child(bar)
+		_set_row(g, "mic_try", tries)
 	_set_note(g, "voice_hint")
+
+## How loudly the microphone hears us while it is tried out, and what is happening just now.
+class MicBar extends Control:
+	var voice: Voice
+	var font: Font
+	var _k := 0.0
+	var _mute := false                   # it has been tried, and there was nothing
+
+	func _init() -> void:
+		custom_minimum_size = Vector2(300, 66)
+
+	func _process(dt: float) -> void:
+		if not is_visible_in_tree():
+			return
+		if voice.trial == 1:
+			_mute = false
+		elif voice.trial == 2:
+			_mute = voice.trial_heard < 0.05
+		_k = lerpf(_k, voice.level if voice.trial == 1 else voice.level_of(Voice.OWN), 1.0 - exp(-dt * 18.0))
+		custom_minimum_size.y = 96.0 if _mute else 66.0
+		queue_redraw()
+
+	func _draw() -> void:
+		draw_rect(Rect2(0, 8, size.x, 14), Color(0, 0, 0, 0.35))
+		draw_rect(Rect2(0, 8, size.x * clampf(_k, 0.0, 1.0), 14), Color(0.55, 0.74, 0.30))
+		var s := ""
+		if _mute:
+			s = "mic_silent"
+		elif voice.trial > 0:
+			s = "mic_say" if voice.trial == 1 else "mic_back"
+		if s != "":
+			draw_multiline_string(font, Vector2(0, 42), Game.t(s), HORIZONTAL_ALIGNMENT_LEFT, size.x, 17, 4, MUTED)
 
 func _refresh_keys() -> void:
 	for a in _key_btns:

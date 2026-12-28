@@ -125,7 +125,8 @@ func _gate(xf: Transform3D) -> void:
 	t.solid(xf, Vector3(1.91, 1.8, 0), Vector3(1.60, 4.0, 0.50))
 	t.solid(xf, Vector3(-1.91, 1.8, 0.20), Vector3(1.60, 4.0, 0.90))
 	t.solid(xf, Vector3(1.10, 1.3, 0.72), Vector3(0.16, 2.6, 1.10))                    # the leaf that still hangs
-	Blinds.new().wall(Vector2(1.15, 0), Vector2(1.80, 0), -0.5, 2.25).wall(Vector2(1.80, 0), Vector2(2.25, 0), -0.5, 1.1).wall(Vector2(-2.6, 0), Vector2(-1.15, 0), -0.5, 1.9).put(t, xf)
+	Blinds.new().wall(Vector2(1.15, 0), Vector2(1.80, 0), -0.5, 2.25).wall(Vector2(1.80, 0), Vector2(2.25, 0), -0.5, 1.1).wall(Vector2(-2.6, 0), Vector2(-1.48, 0), -0.5, 1.9) \
+		.wall(Vector2(-1.41, 0), Vector2(-1.15, 0), -0.5, 1.9).put(t, xf)          # (there is a crack beside the post)
 
 func _cannon(xf: Transform3D) -> void:
 	# it looks out between the logs, over the valley
@@ -222,7 +223,9 @@ func _mill() -> void:
 	snd.unit_size = 5.0
 	snd.max_distance = 38.0
 	snd.position = xf * Vector3(0.8, -0.8, -4.62)
-	snd.autoplay = true
+	snd.ready.connect(func():
+		if _runs:
+			Game.swell(snd))
 	add_child(snd)
 	_race.append(snd)
 	_run(Village.has("malom"))
@@ -232,7 +235,10 @@ func _run(on: bool) -> void:
 	_runs = on
 	for n in _race:
 		if n is AudioStreamPlayer3D:
-			(n as AudioStreamPlayer3D).stream_paused = not on
+			if not on:
+				(n as AudioStreamPlayer3D).stop()
+			elif (n as Node).is_inside_tree() and not (n as AudioStreamPlayer3D).playing:
+				Game.swell(n)
 		else:
 			(n as Node3D).visible = on
 

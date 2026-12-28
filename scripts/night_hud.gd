@@ -524,7 +524,7 @@ func _tick_text(r: Dictionary) -> void:
 	if String(r.who) != "":
 		w = "%s: %s" % [r.who, w]
 	else:
-		w += "   %d g" % int(round(float(r.g)))
+		w += "   " + Game.fmt_small(float(r.g))
 	(r.words as Label).text = w
 	(r.sum as Label).text = "+" + Game.fmt_money(int(r.pay)) if int(r.pay) > 0 else ""
 

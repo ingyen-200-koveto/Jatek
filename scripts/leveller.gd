@@ -14,7 +14,8 @@ var gain := 6.0                        # where an ordinary headset begins
 var says := PackedFloat32Array()       # how loud each piece of the last lot came out, 0..1 (for the mouth)
 var _speech := 0.0                     # how loudly they speak, as it comes in
 
-func run(pcm: PackedFloat32Array, rate: int) -> PackedFloat32Array:
+## `most`: louder than this many times it is not made (a noisy room would be heard).
+func run(pcm: PackedFloat32Array, rate: int, most := MOST) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	out.resize(pcm.size())
 	says.clear()
@@ -31,7 +32,7 @@ func run(pcm: PackedFloat32Array, rate: int) -> PackedFloat32Array:
 			_speech = lerpf(_speech, rms, 1.0 - exp(-secs / 1.6))
 		else:
 			_speech *= pow(10.0, -secs * 1.5 / 20.0)
-		var want := clampf(AIM / maxf(_speech, 0.0001), LEAST, MOST)
+		var want := clampf(AIM / maxf(_speech, 0.0001), LEAST, most)
 		var next := want if want < gain else minf(want, gain * pow(10.0, secs * UP / 20.0))
 		var step := (next - gain) / (to - at)
 		var g := gain
