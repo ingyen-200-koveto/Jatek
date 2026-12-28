@@ -18,6 +18,7 @@ NEW IN 0.15.0
  * A new icon. No more engine logo or engine icon anywhere.
  * The map comes out only once when you press M, and there is one watering
    can in your hand, not two.
+ * Fixed: the game closed itself as soon as the team had the jute sack.
  * Your old saved game comes along by itself.
 
 WHAT IT IS ABOUT

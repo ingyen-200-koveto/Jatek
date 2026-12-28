@@ -11,10 +11,13 @@ const DIR := "res://assets/konnyu/"
 
 static var _mat: StandardMaterial3D
 
-## The light version of a model file, or null if there is none (then the model file itself does).
+## The light version of a model file, or null if there is none (then the model file itself does, but not in
+## an exported game: assets/props stays out of that).
 static func of(glb: String) -> Konnyu:
 	var p := DIR + glb.get_file().get_basename() + ".res"
 	if not ResourceLoader.exists(p):
+		if OS.is_debug_build() and glb.begins_with("res://assets/props/"):
+			printerr("[konnyu] %s has no light version, the exported game would not have it: run tools/konnyu.sh %s" % [glb, glb.get_file().get_basename()])
 		return null
 	var k := load(p) as Konnyu
 	if k and OS.is_debug_build() and FileAccess.file_exists(glb) and FileAccess.get_md5(glb) != k.source:
