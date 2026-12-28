@@ -3,8 +3,7 @@ exported to one GLB.
 
   blender -b --factory-startup --python tools/blender/mezo.py -- assets/props/mezo.glb [part ...]
 
-  gemeskut          the sweep well with its trough (the well at the origin, the forked post at -x)
-  boglya            a haystack round its pole
+  szelkut, szelkut_fej, szelkut_kerek   the wind pump with its round tank, bala  a round bale (tanya.py)
   kaptar_a/b/c      beehives
   magasles          the hunter's high seat, its ladder towards +z
   pallo_a/b/c       two metres of the boardwalk along z, its planks' top at y = 0; pallo_cov its posts
@@ -17,9 +16,8 @@ exported to one GLB.
                     draws the netting itself); vadkapu  one leaf of its gate
   villanykaro       a stake of the electric fence, its insulators towards +z; villanydoboz  the battery
                     and the ticking box; tabla_villany  the little sign on the wire
-  nevtabla          the white name board at the end of a village, blank
   rakas             felled logs;  utjelzo  the signpost, utjelzo_nyil  one arm pointing to +x
-  megallo           the bus stop;  leshely  the bird hide at the end of the boardwalk
+  megallo           the bus stop (tanya.py);  leshely  the bird hide at the end of the boardwalk
   kilato            the lookout tower on the vineyard hill, the ladder at +z
 
 Materials are named as in scripts/gear.gd; metres, y up.
@@ -34,6 +32,7 @@ import numpy as np  # noqa: E402
 import shed  # noqa: E402
 from epulet import LARCH, MOSS, TIN, Plane, rect  # noqa: E402
 from plants import blob  # noqa: E402
+from tanya import bala, megallo, szelkut_all  # noqa: E402
 from shapes import S, TAU, Geo, bake_ao, board, box, build, export, fbm, lathe, loft, mix, mul, rod, rot, smooth, spline, tris, tube, unit, worn  # noqa: E402
 
 ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
@@ -80,140 +79,6 @@ def straws(g, rnd, n, place, L=(0.16, 0.34), w=0.0045, col=HAY, mat="szalma"):
 
 
 # ------------------------------------------------------------------ the meadow
-
-def gemeskut():
-    g = Geo()
-    rnd = np.random.default_rng(3)
-    # the curb: logs laid crosswise
-    for i in range(5):
-        y = 0.02 + i * 0.145
-        for s in (-1, 1):
-            if i % 2:
-                pole(g, [(-0.66, y, s * 0.50), (0.0, y + 0.004, s * 0.50), (0.66, y, s * 0.50)], 0.075, 0.068, GREY, i + s, 10)
-            else:
-                pole(g, [(s * 0.50, y, -0.66), (s * 0.50, y + 0.004, 0.0), (s * 0.50, y, 0.66)], 0.075, 0.068, GREY, i + s + 0.5, 10)
-    s0 = len(g.f)
-    g.mat("black").face([g.vert((x, 0.05, z), S(0.008, 0.010, 0.010)) for x, z in rect(-0.45, -0.45, 0.45, 0.45)])
-    g.turn(s0, (0, 1, 0))
-    # flat stones trodden in round it
-    for i in range(16):
-        a = i * 0.41 + rnd.uniform(-0.1, 0.1)
-        r = 0.98 + 0.22 * rnd.random()
-        blob(g.mat("ko"), (math.cos(a) * r, -0.01, math.sin(a) * r), (0.17 * rnd.uniform(0.7, 1.2), 0.045, 0.14 * rnd.uniform(0.7, 1.2)), mul(S(0.58, 0.55, 0.49), rnd.uniform(0.8, 1.1)), rot((0, 1, 0), rnd.uniform(0, 3)), 9, 5, 0.2, seed=i)
-    # the forked post
-    F = np.array([-2.75, 0, 0])
-    trunk = [F + (0.03, -0.3, 0), F + (0.0, 0.8, 0.02), F + (-0.03, 1.75, 0.0), F + (0.0, 2.35, 0.0)]
-    pole(g, trunk, 0.135, 0.105, GREY, 5, 12)
-    for s in (-1, 1):
-        pole(g, [F + (0, 2.20, s * 0.02), F + (0.01, 2.62, s * 0.13), F + (0, 3.18, s * 0.19)], 0.088, 0.052, GREY, 6 + s, 10)
-    axle = F + (0, 2.92, 0)
-    rod(g.mat("iron"), axle + (0, 0, -0.24), axle + (0, 0, 0.24), 0.018, None, 10, IRON)
-    # the sweep, lifted at the well's end, weighed down by a stump and stones at the other
-    tip = np.array([0.02, 4.72, 0])
-    d = unit(tip - axle)
-    tail = axle - d * 3.05
-    pole(g, [tail, axle - d * 1.2 + (0, -0.02, 0), axle, axle + d * 1.6 + (0, 0.02, 0), tip], 0.098, 0.036, GREY, 8, 11)
-    M = np.stack([d, np.cross((0, 0, 1), d), np.array([0, 0, 1.0])], axis=1)
-    for k, (o, r) in enumerate((((0.18, -0.02), 0.20), ((0.60, 0.0), 0.17))):
-        blob(g.mat("ko"), tail + d * o[0] + (0, -0.20, 0), (0.22, 0.16, 0.19), S(0.55, 0.53, 0.48), M, 12, 8, 0.25, seed=k + 4)
-        for q in (-0.07, 0.07):
-            tube(g.mat("wire"), [tail + d * (o[0] + q) + (0, 0.10 * math.cos(a) - 0.09 - 0.17 * (1 - math.cos(a)) * 0.5, 0.17 * math.sin(a)) for a in np.linspace(0, TAU, 18, endpoint=False)], 0.006, 5, S(0.30, 0.22, 0.17), closed=True)
-    # the rod down to the bucket, on a chain link
-    hook = np.array([0.02, 1.30, 0.0])
-    tube(g.mat("iron"), [tip + (0, 0.03, 0), tip + (0.02, -0.06, 0), tip + (0, -0.14, 0)], 0.009, 6, IRON, caps="flat")
-    pole(g, [tip + (0, -0.12, 0), (tip + hook) / 2 + (0.02, 0, 0.01), hook], 0.019, 0.022, PEEL, 9, 7)
-    c = lambda t, k, p: worn(mul(S(0.40, 0.33, 0.25), 0.8 + 0.25 * (0.5 + 0.5 * math.sin(t * 13))), 0.2)
-    lathe(g.mat("wood"), [(0.0, 0.76), (0.118, 0.76), (0.122, 0.765), (0.148, 1.02), (0.145, 1.025), (0.130, 1.02), (0.108, 0.78), (0.0, 0.775)], 26, c, (hook[0], 0, 0), close=False)
-    for y, r in ((0.80, 0.127), (0.97, 0.147)):
-        lathe(g.mat("iron"), [(r, y - 0.012), (r + 0.004, y - 0.012), (r + 0.004, y + 0.012), (r, y + 0.012)], 26, IRON, (hook[0], 0, 0))
-    tube(g, [(hook[0] + math.cos(a) * 0.146, 1.0 + math.sin(a) * 0.29, 0) for a in np.linspace(0, math.pi, 16)], 0.007, 6, IRON, caps="flat")
-    # the trough: a log hollowed out, full of rain
-    X0, X1, Z, Y = -1.05, 1.25, 1.35, 0.50
-    n = 14
-    rows = []
-    sec = [(-0.215, 0.10), (-0.20, -0.10), (-0.10, -0.205), (0.10, -0.205), (0.20, -0.10), (0.215, 0.10), (0.165, 0.10), (0.145, -0.05), (0.07, -0.115), (-0.07, -0.115), (-0.145, -0.05), (-0.165, 0.10)]
-    loops = []
-    for i in range(n + 1):
-        x = X0 + (X1 - X0) * i / n
-        w = 1 + 0.05 * math.sin(i * 1.3)
-        loops.append([(x, Y + b * w, Z + a * w) for a, b in sec])
-    s0 = len(g.f)
-    loft(g.mat("beam"), loops, lambda p, i, k: mix(mul(GREY, 0.85 + 0.25 * fbm((p[0], p[1] * 9, p[2] * 9), 1.4, 2)), MOSS, 0.45 * smooth(0.0, 0.5, fbm(p, 3, 4)) + 0.35 * (k in (7, 8, 9, 10))), caps=(True, True))
-    for x in (X0 + 0.05, X1 - 0.05):
-        box(g.mat("beam"), (x, Y - 0.01, Z), (0.07, 0.21, 0.30), 0.01, None, GREY)
-    for x in (X0 + 0.35, X1 - 0.35):
-        for s in (-1, 1):
-            pole(g, [(x, -0.12, Z + s * 0.24), (x, Y - 0.05, Z + s * 0.10)], 0.045, 0.042, GREY, x + s, 8)
-    s0 = len(g.f)
-    g.mat("jar").face([g.vert((x, Y + 0.045, z), (0.05, 0.075, 0.06, 0.80)) for x, z in rect(X0 + 0.09, Z - 0.155, X1 - 0.09, Z + 0.155)], rect(0, 0, 2, 0.3))
-    g.turn(s0, (0, 1, 0))
-    return [build("gemeskut", g, 50.0)]
-
-
-def boglya():
-    g = Geo()
-    rnd = np.random.default_rng(8)
-    prof = [(1.02, -0.06), (1.20, 0.10), (1.30, 0.38), (1.30, 0.70), (1.20, 1.05), (1.02, 1.38), (0.76, 1.72), (0.46, 2.02), (0.20, 2.24), (0.05, 2.36)]
-    P = np.array(spline([(r, y, 0) for r, y in prof], 26))
-    seg = 44
-
-    def at(t, k, out=0.0):
-        r, y = np.interp(k, range(26), P[:, 0]), np.interp(k, range(26), P[:, 1])
-        q = r * (1 + 0.05 * fbm((math.cos(t) * 1.4, y * 1.1, math.sin(t) * 1.4), 1.0, 3) + 0.035 * fbm((math.cos(t) * 4, y * 1.6, math.sin(t) * 4), 1.0, 5)) + out
-        return np.array([math.cos(t) * q * 1.05, y + 0.02 * fbm((t, y, 0), 2, 1), math.sin(t) * q])
-    rows = []
-    tone = lambda p: mix(mul(HAY, 0.80 + 0.34 * fbm(p, 1.5, 6)), S(0.38, 0.33, 0.24), 0.65 * smooth(0.30, 0.0, p[1]) + 0.25 * smooth(0.1, 0.5, fbm(p, 1.1, 9)))
-    g.mat("szalma")
-    for k in range(26):
-        rows.append([g.vert(at(TAU * j / seg, k), tone(at(TAU * j / seg, k))) for j in range(seg)])
-    s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))])
-    s0 = len(g.f)
-    for k in range(25):
-        for j in range(seg):
-            q = (j + 1) % seg
-            g.face((rows[k][j], rows[k][q], rows[k + 1][q], rows[k + 1][j]), [(TAU * (j + a) / seg * 1.1, s[k + b]) for a, b in ((0, 0), (1, 0), (1, 1), (0, 1))])
-    g.turn(s0, lambda m: m - np.array([0, m[1] * 0.7, 0]))
-
-    def lie(r):
-        t, k = r.uniform(0, TAU), r.uniform(0.5, 24.5)
-        p, up = at(t, k, 0.004), at(t, max(0, k - 1.0), 0.004)
-        side = np.array([-math.sin(t), 0, math.cos(t)])
-        down = unit(up - p) if k > 1 else np.array([0, -1.0, 0])
-        out = unit(np.cross(side, down))
-        out = out if out @ np.array([math.cos(t), 0.2, math.sin(t)]) > 0 else -out
-        return p, down + side * r.normal(0, 0.45) + out * r.uniform(-0.02, 0.30), out
-    # wisps combed down over one another: these make its shaggy outline, also from a long way off
-    s0 = len(g.f)
-    for i in range(430):
-        t, k = rnd.uniform(0, TAU), 24.3 * (1 - rnd.random() ** 1.25)
-        p = at(t, k, 0.006)
-        side = np.array([-math.sin(t), 0, math.cos(t)])
-        down = unit(at(t, max(0, k - 1.0), 0.006) - p) if k > 1 else np.array([0, -1.0, 0])
-        out = unit(np.cross(side, down))
-        out = out if out @ np.array([math.cos(t), 0.2, math.sin(t)]) > 0 else -out
-        way = unit(down + side * rnd.normal(0, 0.28))
-        L, w = rnd.uniform(0.20, 0.44), rnd.uniform(0.035, 0.075)
-        c = mul(tone(p), rnd.uniform(0.74, 1.22))
-        lift = rnd.uniform(0.020, 0.075)
-        v = [g.vert(p - side * w * 0.5 - out * 0.012, mul(c, 0.7)), g.vert(p + out * 0.020 - way * 0.03, c), g.vert(p + side * w * 0.5 - out * 0.012, mul(c, 0.7)),
-             g.vert(p + way * L * 0.6 - side * w * 0.42 + out * lift * 0.35, mul(c, 0.85)), g.vert(p + way * L * 0.6 + out * (0.022 + lift * 0.6), mul(c, 1.08)), g.vert(p + way * L * 0.6 + side * w * 0.42 + out * lift * 0.35, mul(c, 0.85)),
-             g.vert(p + way * L + out * lift, mul(c, 1.15))]
-        q = rnd.random()
-        for f, uv in (((0, 1, 4, 3), ((q, 0), (q + 0.05, 0), (q + 0.05, 0.6), (q, 0.6))), ((1, 2, 5, 4), ((q + 0.05, 0), (q + 0.1, 0), (q + 0.1, 0.6), (q + 0.05, 0.6))),
-                      ((3, 4, 6), ((q, 0.6), (q + 0.05, 0.6), (q + 0.05, 1))), ((4, 5, 6), ((q + 0.05, 0.6), (q + 0.1, 0.6), (q + 0.05, 1)))):
-            g.face([v[j] for j in f], uv)
-    g.turn(s0, lambda m: m - np.array([0, m[1] * 0.7, 0]))
-    straws(g, rnd, 1500, lie, (0.14, 0.34), 0.0050)
-    # what has slid to its foot
-    straws(g, rnd, 260, lambda r: ((lambda t, q: ((math.cos(t) * q, 0.012 + 0.03 * r.random(), math.sin(t) * q), (r.normal(), 0.02, r.normal()), (0, 1, 0)))(r.uniform(0, TAU), 1.12 + 0.45 * r.random() ** 2)), (0.12, 0.30), 0.0050, mul(HAY, 0.85))
-    pole(g, [(0.02, 2.1, 0), (0.03, 2.6, 0.01), (0.02, 2.95, 0.0)], 0.032, 0.022, GREY, 2, 8)
-    # two branches tied over it so that the wind leaves it be
-    for a in (0.5, 2.2):
-        for sgn in (-1, 1):
-            t = a + (math.pi if sgn > 0 else 0)
-            pole(g, [at(t, 21.5, 0.05), at(t, 17, 0.035), at(t, 12, 0.03), at(t + 0.05, 8.5, 0.035)], 0.018, 0.013, S(0.30, 0.24, 0.17), a + sgn, 6)
-    return [build("boglya", g, 60.0)]
-
 
 def kaptar():
     out = []
@@ -881,56 +746,6 @@ def utjelzo():
     return out
 
 
-def megallo():
-    """The bus stop: three walls of boards, a tin roof, a bench, the timetable of a bus that comes no more."""
-    g = Geo()
-    W, D, H = 1.45, 0.72, 2.05
-    rnd = np.random.default_rng(6)
-    paint = S(0.36, 0.47, 0.42)
-    for x in (-W, W):
-        beam(g, (x, -0.2, -D), (x, H - 0.16, -D), 0.09, 0.09, (1, 0, 0), x, GREY)
-        beam(g, (x, -0.2, D), (x, H + 0.06, D), 0.09, 0.09, (1, 0, 0), x + 1, GREY)
-    for z, y in ((-D, H - 0.14), (D, H + 0.08)):
-        beam(g, (-W - 0.16, y, z), (W + 0.16, y, z), 0.10, 0.07, (0, 1, 0), z, GREY)
-    for Q, w in ((Plane((-W + 0.03, 0.06, -D), (1, 0, 0)), 2 * W - 0.06), (Plane((-W, 0.06, D - 0.03), (0, 0, -1)), 2 * D - 0.06), (Plane((W, 0.06, -D + 0.03), (0, 0, 1)), 2 * D - 0.06)):
-        m = int(w / 0.15)
-        for i in range(m):
-            board(g.mat("fal"), Q((i + 0.5) * w / m, 0, 0), Q((i + 0.5) * w / m, 1.78, 0), w / m - 0.006, 0.020, Q.x, lambda q, x, p, k=rnd.uniform(0.85, 1.1): worn(mul(paint, k * (0.9 + 0.15 * fbm(p, 4))), 0.35 + 0.4 * smooth(0.5, 0.0, p[1])), 0.003, 2, 0.003, i)
-        for y in (0.20, 1.55):
-            beam(g, Q(0, y, -0.034), Q(w, y, -0.034), 0.07, 0.045, (0, 1, 0), y, GREY)
-    # corrugated tin
-    n = 60
-    for s in (1, -1):
-        s0 = len(g.f)
-        rows = []
-        for j, (y, z) in enumerate(((H + 0.150, D + 0.30), (H + 0.035, 0.0), (H - 0.085, -D - 0.22))):
-            rows.append([g.mat("lemez").vert((-W - 0.25 + (2 * W + 0.5) * i / n, y + 0.011 * math.cos(i * math.pi) - 0.003 * (s < 0), z), worn(mul(S(0.46, 0.33, 0.27) if fbm((i * 0.09, z, 0), 1.5, 4) > 0.15 else mul(TIN, 0.9), 0.85 + 0.25 * fbm((i * 0.05, z, 1), 3)), 0.30)) for i in range(n + 1)])
-        for j in range(2):
-            for i in range(n):
-                g.face((rows[j][i], rows[j][i + 1], rows[j + 1][i + 1], rows[j + 1][i]), [((i + a) * 0.056, (j + b) * 0.9) for a, b in ((0, 0), (1, 0), (1, 1), (0, 1))])
-        g.turn(s0, (0, s, 0))
-    for i in range(3):
-        beam(g, (-W + 0.08, 0.42, -D + 0.13 + i * 0.115), (W - 0.08, 0.42, -D + 0.13 + i * 0.115), 0.10, 0.032, (0, 0, 1), i, LARCH)
-    for x in (-1.0, 0.0, 1.0):
-        beam(g, (x, 0.0, -D + 0.24), (x, 0.40, -D + 0.24), 0.30, 0.05, (0, 0, 1), x, GREY)
-    # the timetable behind glass, the round sign on its pole
-    box(g.mat("painted"), (0.55, 1.22, -D + 0.022), (0.44, 0.58, 0.020), 0.004, None, S(0.62, 0.58, 0.48))
-    box(g.mat("card"), (0.55, 1.22, -D + 0.034), (0.37, 0.51, 0.003), 0.0, None, S(0.84, 0.80, 0.68))
-    for i in range(9):
-        for c, w in ((-0.10, 0.12), (0.07, 0.09)):
-            box(g.mat("card"), (0.55 + c, 1.40 - i * 0.045, -D + 0.036), (w * rnd.uniform(0.6, 1.0), 0.008, 0.001), 0.0, None, S(0.24, 0.22, 0.24))
-    tube(g.mat("painted_steel"), [(W + 0.75, -0.3, D + 0.2), (W + 0.75, 2.35, D + 0.2)], 0.024, 10, lambda i, k, p: worn(S(0.80, 0.78, 0.72) if int(p[1] / 0.33) % 2 else S(0.62, 0.14, 0.10), 0.3), caps="flat")
-    M = rot((1, 0, 0), math.pi / 2)
-    c = np.array([W + 0.75, 2.10, D + 0.226])
-    lathe(g.mat("painted_steel"), [(0.0, 0.005), (0.150, 0.005), (0.152, 0.004), (0.200, 0.004), (0.205, 0.0), (0.200, -0.004), (0.0, -0.004)], 36, lambda t, k, p: worn(S(0.86, 0.76, 0.22) if k < 2 else S(0.10, 0.10, 0.10), 0.25), c, M, close=False)
-    # a bus on it, of four strokes of paint
-    for a, b, w, h in ((0, 0.012, 0.19, 0.085), (0, 0.030, 0.155, 0.030)):
-        box(g.mat("painted_steel"), c + (a, b, 0.006 + 0.001 * (h < 0.05)), (w, h, 0.0015), 0.0, None, S(0.10, 0.10, 0.10) if h > 0.05 else S(0.86, 0.76, 0.22))
-    for x in (-0.055, 0.055):
-        lathe(g.mat("painted_steel"), [(0.0, 0.008), (0.019, 0.008), (0.019, 0.004)], 14, S(0.10, 0.10, 0.10), c + (x, -0.034, 0), M, close=False)
-    return [build("megallo", g, 45.0)]
-
-
 def kilato():
     """Four larch trunks, two landings, a shingled cap; from up there you see the whole valley."""
     g = Geo()
@@ -1020,7 +835,7 @@ def kilato():
     return [build("kilato", g, 50.0)]
 
 
-ALL = [gemeskut, boglya, kaptar, madarijeszto, karam, pallo, ladik, nadkup, leshely, gem, beka, magasles, vadkerites, villany, rakas, utjelzo, megallo, kilato]
+ALL = [szelkut_all, bala, kaptar, madarijeszto, karam, pallo, ladik, nadkup, leshely, gem, beka, magasles, vadkerites, villany, rakas, utjelzo, megallo, kilato]
 
 
 def main():
@@ -1030,8 +845,8 @@ def main():
         if not ONLY or fn.__name__ in ONLY:
             done += fn()
     for o in done:
-        if o.name not in ("gem_szarny", "vadkerites", "lakat"):
-            bake_ao([o], 0.8, 16, 0.05 if o.name == "beka" else 0.12 if o.name.startswith("gem") and o.name != "gemeskut" else 0.4, 0.25)
+        if o.name not in ("gem_szarny", "vadkerites", "lakat", "bala"):
+            bake_ao([o], 0.8, 16, 0.05 if o.name == "beka" else 0.12 if o.name.startswith("gem") else 0.4, 0.25)
     for o in done:
         print("part %-14s %6d tris  %s" % (o.name, tris(o), [m.name for m in o.data.materials]))
     export(OUT, done)

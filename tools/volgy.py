@@ -1194,9 +1194,19 @@ def plant(L):
                 if a[int(np.clip((q[1] - Z0) / ST, 0, NZ - 1)), int(np.clip((q[0] - X0) / ST, 0, NX - 1))] > 0.35:
                     yield q[0], q[1], math.atan2(d[0], d[1])
     for x, z, a in rows("buza", 0.42, 0.42, 0.45):
-        if not room.free(x, z, 0.0):
-            continue
-        put("buza", x, z, u(0.86, 1.10))
+        if room.free(x, z, 0.0):
+            u(0.86, 1.10), u(0, 1)                # (wheat stood here once: its dice are still thrown, so that all the rest stays where it is)
+    corn = np.random.default_rng(1871)
+    poly = polygon("buza")
+    a, d = area(poly), poly[2] - poly[1]
+    d = d / np.hypot(*d)
+    n = np.array([-d[1], d[0]])
+    for i in np.arange(-30, 30, 0.86):
+        for j in np.arange(-32, 32, 0.36):
+            x, z = poly.mean(0) + n * i + d * (j + corn.uniform(-0.05, 0.05)) + n * corn.uniform(-0.05, 0.05)
+            turn, size, lost = corn.uniform(0, 2 * math.pi), corn.uniform(0.86, 1.10), corn.random() < 0.05
+            if not lost and a[int(np.clip((z - Z0) / ST, 0, NZ - 1)), int(np.clip((x - X0) / ST, 0, NX - 1))] > 0.45 and room.free(x, z, 0.12):
+                put("kukorica", x, z, size, turn)
     for x, z, a in rows("napraforgo", 0.95, 0.62, 0.15):
         if not room.free(x, z, 0.25):
             continue
@@ -1665,7 +1675,7 @@ def write(L, preview):
     add("far_mix", u8(fm))
     # instances: 3x4 transform by rows and a tint, sorted by 24 m chunks
     kinds = {}
-    n_slope = {"bush0", "bush1", "bush2", "nettle", "burdock", "garlic", "fern", "tussock", "kaposzta", "buza"}
+    n_slope = {"bush0", "bush1", "bush2", "nettle", "burdock", "garlic", "fern", "tussock", "kaposzta"}
     sink = {"bush0": -0.04, "bush1": -0.04, "bush2": -0.04, "tussock": 0.04, "snag": 0.2}
     Hy, Hx = np.gradient(L["H"], ST)
     for kind, l in sorted(L["S"].items()):
@@ -1694,7 +1704,7 @@ def write(L, preview):
         h1 = np.mod(np.sin(x * 12.9898 + z * 78.233) * 43758.5453, 1.0)
         h2 = np.mod(np.sin(x * 39.346 + z * 11.135) * 24634.6345, 1.0)
         t = np.concatenate([B[:, 0], x[:, None], B[:, 1], y[:, None], B[:, 2], z[:, None], (0.9 + 0.22 * h1)[:, None], (0.92 + 0.14 * h2)[:, None], (0.85 + 0.2 * (1 - h1))[:, None], np.ones((len(a), 1))], 1)
-        chunk = {"buza": 4.0, "napraforgo": 6.0, "kaposzta": 8.0, "szolo": 8.0, "nettle": 8.0, "garlic": 9.0, "fern": 10.0, "reed0": 10.0, "reed1": 10.0,
+        chunk = {"kukorica": 5.0, "napraforgo": 6.0, "kaposzta": 8.0, "szolo": 8.0, "nettle": 8.0, "garlic": 9.0, "fern": 10.0, "reed0": 10.0, "reed1": 10.0,
                  "cattail": 10.0, "tussock": 12.0}.get(kind, 32.0 if kind.startswith("tree") or kind == "snag" else 16.0)
         key = np.floor(x / chunk).astype(int) * 1000 + np.floor(z / chunk).astype(int)
         o = np.argsort(key, kind="stable")
@@ -1804,7 +1814,7 @@ def picture(L, path):
     d = ImageDraw.Draw(im, "RGBA")
     pos = lambda x, z: ((x - X0) / ST * q, (z - Z0) / ST * q)
     px = q / ST
-    for kind, col, r in (("buza", (214, 180, 80, 255), 0.25), ("napraforgo", (240, 200, 30, 255), 0.35), ("kaposzta", (120, 190, 90, 255), 0.3), ("szolo", (60, 130, 40, 255), 0.5), ("reed0", (190, 160, 80, 200), 0.5), ("reed1", (170, 150, 70, 200), 0.5),
+    for kind, col, r in (("kukorica", (120, 150, 40, 255), 0.35), ("napraforgo", (240, 200, 30, 255), 0.35), ("kaposzta", (120, 190, 90, 255), 0.3), ("szolo", (60, 130, 40, 255), 0.5), ("reed0", (190, 160, 80, 200), 0.5), ("reed1", (170, 150, 70, 200), 0.5),
                          ("bush0", (70, 120, 40, 210), 1.4), ("bush1", (110, 150, 80, 210), 1.4), ("bush2", (90, 130, 60, 210), 1.4), ("tree5", (120, 150, 70, 220), 1.9), ("tree3", (90, 150, 50, 210), 1.8), ("tree1", (60, 120, 40, 200), 3.6), ("tree0", (70, 110, 35, 200), 4.4), ("tree2", (45, 105, 35, 200), 4.6), ("tree4", (60, 110, 40, 230), 1.7), ("snag", (150, 140, 130, 230), 1.0)):
         for x, z, a, s in L["S"].get(kind, ()):
             if X0 < x < X0 + (NX - 1) * ST and Z0 < z < Z0 + (NZ - 1) * ST:

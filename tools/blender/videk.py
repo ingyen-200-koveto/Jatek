@@ -1,11 +1,9 @@
-"""The far end of the valley: the castle's ruins, the mill, the little railway, the rowing boat, and the
+"""The far end of the valley: the old fort, the mill, the little railway, the rowing boat, and the
 things people there send one for.
 
   blender -b --python videk.py -- OUT.glb [name …]
 
-  var       pieces of the castle, each standing at the origin along x: two broken walls, a low one whose top is
-            flat 1.50 m over the ground (from a friend's hands one gets up there), a round tower, a gate, a corner
-            of the great house with its windows, fallen blocks
+  var       the old fort, piece by piece (erod.py)
   malom     the mill: malom, malom_szin (white, for the game to paint), malom_uveg, malom_teto; its rooms are
             those of a house without a porch (falu.py: haz_bent_c). malom_kerek the wheel, turning round z;
             malom_zsilip the weir and the wheel's outer bearing, in the mill's own space; malomko the stones
@@ -28,15 +26,13 @@ import mathutils  # noqa: E402
 import numpy as np  # noqa: E402
 from epulet import LARCH, MOSS, TIN, Plane, courses, panel_door, plank_door, rect, wall, window  # noqa: E402
 import hazak  # noqa: E402
+from erod import LICHEN, LIMESTONE, MORTAR, var  # noqa: E402
 from hazak import DEEP, DH, DW, HX, HZ, LOW, OVER, PLATE, RIDGE, SILL, UNDER, WH, WHITE, WW, corners, frieze, opening, rakes, roof_y  # noqa: E402
 import usa  # noqa: E402
 from shapes import S, TAU, Geo, bake_ao, board, box, build, export, fbm, lathe, loft, mix, mul, rod, rot, rrect, screw, smooth, spline, tris, tube, turned, unit, worn  # noqa: E402
 from shed import iron, log, slab, wood_tone  # noqa: E402
 from things import BRASS, FACE_Z, book, ry  # noqa: E402
 
-LIMESTONE = S(0.62, 0.585, 0.51)
-MORTAR = S(0.52, 0.48, 0.41)
-LICHEN = S(0.40, 0.42, 0.27)
 OAK = S(0.38, 0.31, 0.235)
 WET = S(0.20, 0.17, 0.125)
 IRON = S(0.24, 0.20, 0.175)
@@ -45,242 +41,6 @@ PALE = S(0.66, 0.52, 0.36)
 
 def beam(g, a, b, w, t, side, seed, base=OAK, n=2, warp=0.0, mat="beam"):
     board(g.mat(mat), a, b, w, t, side, wood_tone(base, seed), 0.006, n, warp, seed)
-
-
-# ------------------------------------------------------------------ masonry
-
-def mauer(g, L, tops, T, seed, holes=(), y0=-0.55, wrap=None, row=(0.20, 0.34), length=(0.34, 0.80), moss=0.75, caps=False, inner=True, a0=0.0):
-    """A wall of coursed rubble along x round the origin, T thick (z), its height following tops. holes:
-    [(middle, fn(y) -> half width or None)]. wrap: its radius, if it is bent round (0, 0, -wrap)."""
-    rnd = np.random.default_rng(seed)
-    ht = lambda s: float(np.interp(s, np.linspace(-L / 2, L / 2, len(tops)), tops))
-
-    def frame(x):
-        if wrap is None:
-            return np.array([x, 0.0, 0.0]), np.array([1.0, 0, 0]), np.array([0, 0, 1.0])
-        a = a0 + x / wrap
-        N = np.array([math.sin(a), 0, math.cos(a)])
-        return N * wrap, np.array([math.cos(a), 0, -math.sin(a)]), N
-
-    def cut(x, y, w, h):
-        """What is left of a stone where there are openings."""
-        parts = [(x - w / 2, x + w / 2)]
-        for c, fn in holes:
-            hw = max((fn(q) or 0.0) for q in (y - h * 0.4, y, y + h * 0.4))
-            if hw <= 0:
-                continue
-            new = []
-            for a, b in parts:
-                if b <= c - hw or a >= c + hw:
-                    new.append((a, b))
-                else:
-                    if a < c - hw:
-                        new.append((a, c - hw))
-                    if b > c + hw:
-                        new.append((c + hw, b))
-            parts = new
-        return [(a, b) for a, b in parts if b - a > 0.09]
-    top = max(tops)
-    leaf = min(0.30, T * 0.46)
-    for side in ((1, -1) if inner else (1,)):
-        k_ = 1.0 if wrap is None else (wrap + side * T / 2) / wrap       # a bent wall is longer outside
-        for x, y, w, h in courses(-L / 2, L / 2, y0, top, seed * 10 + (side > 0), row, length):
-            lim = ht(x) + 0.09 * math.sin(x * 5 + seed + side)
-            if y - h / 2 > lim - (0.02 if caps else 0.07):
-                continue
-            if caps and y + h / 2 > ht(x) - 0.13:
-                h2 = ht(x) - 0.13 - (y - h / 2)
-                if h2 < 0.07:
-                    continue
-                y, h = y - h / 2 + h2 / 2, h2
-            for a, b in cut(x, y, w, h):
-                xm, wm = (a + b) / 2, (b - a) * k_
-                o, X, N = frame(xm)
-                loose = y + h > lim - 0.05 and not caps
-                t = leaf * rnd.uniform(0.94, 1.10)
-                tone = mul(mix(LIMESTONE, S(0.50, 0.49, 0.46), rnd.random()), rnd.uniform(0.78, 1.10))
-                sd = rnd.uniform(0, 90)
-                M = np.stack([X, np.array([0, 1.0, 0]), N], axis=1) @ rot((0, 1, 0), rnd.normal(0, 0.06 if loose else 0.010)) @ rot((0, 0, 1), rnd.normal(0, 0.06 if loose else 0.008))
-                k = rnd.uniform(-1, 1, 8) * 0.06
-
-                def shape(l, k=k):
-                    i = (l[0] > 0) * 1 + (l[1] > 0) * 2 + (l[2] > 0) * 4
-                    return l * (1 + k[i], 1 + k[(i + 3) % 8], 1 + 0.5 * k[(i + 5) % 8])
-
-                def col(l, p, tone=tone, sd=sd, h=h, loose=loose):
-                    m = smooth(-0.02, 0.46, fbm(p, 1.1, 4.0) + 0.30 * (l[1] > h * 0.3) + 0.45 * smooth(0.7, 0.0, p[1]) + (0.22 if loose else 0.0))
-                    return mix(mul(tone, 0.88 + 0.2 * fbm(p, 4, sd)), mul(LICHEN, 0.75 + 0.4 * fbm(p, 7, 2)), moss * m)
-                box(g.mat("ko"), o + N * side * (T / 2 - t / 2 + rnd.uniform(-0.012, 0.018)) + np.array([0, y, 0]), (wm - 0.014, h - 0.013, t), min(wm, h) * 0.13, M, col, shape)
-    # mortar and rubble inside it, with the reveals of its openings
-    n = max(4, int(L / 0.20))
-    xs = np.linspace(-L / 2, L / 2, n + 1)
-    g.mat("ko")
-    dark = mul(MORTAR, 0.70)
-    for i in range(n):
-        xm = (xs[i] + xs[i + 1]) / 2
-        t = max(0.0, ht(xm) - (0.13 if caps else 0.17))
-        gaps = []
-        for c, fn in holes:
-            ys = [q for q in np.arange(y0, top + 0.1, 0.05) if (fn(q) or 0.0) > abs(xm - c) - 0.04]
-            if ys:
-                gaps.append((min(ys) - 0.02, max(ys) + 0.05))
-        spans, lo = [], y0
-        for a, b in sorted(gaps):
-            if a > lo:
-                spans.append((lo, min(a, t)))
-            lo = b
-        if t > lo:
-            spans.append((lo, t))
-        for a, b in spans:
-            if b - a < 0.05:
-                continue
-            q = []
-            for x, z, y in ((xs[i], 1, a), (xs[i + 1], 1, a), (xs[i + 1], 1, b), (xs[i], 1, b), (xs[i], -1, a), (xs[i + 1], -1, a), (xs[i + 1], -1, b), (xs[i], -1, b)):
-                o, X, N = frame(x)
-                q.append(g.vert(o + N * z * (T / 2 - 0.055) + np.array([0, y + (0.05 * math.sin(x * 9 + seed) if y == t and not caps else 0), 0]), mul(dark, 0.9 + 0.25 * fbm((x, y, z), 3, seed))))
-            o, X, N = frame(xm)
-            for f, d in (((0, 1, 2, 3), N), ((5, 4, 7, 6), -N), ((3, 2, 6, 7), np.array([0, 1.0, 0])), ((4, 5, 1, 0), np.array([0, -1.0, 0])), ((4, 0, 3, 7), -X), ((1, 5, 6, 2), X)):
-                s0 = len(g.f)
-                g.face([q[j] for j in f], [(g.v[q[j]][0] + g.v[q[j]][2], g.v[q[j]][1]) for j in f])
-                g.turn(s0, d)
-    # rubble lying on its broken top, or good flat stones
-    x = -L / 2 + 0.05
-    while x < L / 2 - 0.1:
-        w = rnd.uniform(0.42, 0.75) if caps else rnd.uniform(0.18, 0.40)
-        w = min(w, L / 2 - x)
-        o, X, N = frame(x + w / 2)
-        h = ht(x + w / 2)
-        tone = mul(LIMESTONE, rnd.uniform(0.85, 1.10))
-        M = np.stack([X, np.array([0, 1.0, 0]), N], axis=1)
-        solid_ = not any((fn(h - 0.1) or 0) > abs(x + w / 2 - c) for c, fn in holes)
-        if caps and w > 0.15:
-            box(g.mat("ko"), o + np.array([0, h - 0.066, 0]), (w - 0.012, 0.132, T + 0.09), 0.020, M @ rot((0, 1, 0), rnd.normal(0, 0.008)), lambda l, p, tone=tone: mix(mul(tone, 0.9 + 0.2 * fbm(p, 4, 3)), mul(LICHEN, 0.9), 0.55 * smooth(-0.1, 0.45, fbm(p, 1.7, 6.0) + 0.2 * (l[1] > 0))))
-        elif not caps and solid_ and h > 0.3:
-            for _ in range(2):
-                s = rnd.uniform(0.14, 0.26)
-                box(g.mat("ko"), o + N * rnd.uniform(-T * 0.28, T * 0.28) + X * rnd.uniform(-0.1, 0.1) + np.array([0, h - 0.10 + s * 0.2, 0]), (s * 1.5, s, s * 1.2), s * 0.18, M @ rot((0, 1, 0), rnd.uniform(0, 3)) @ rot((1, 0, 0), rnd.normal(0, 0.25)),
-                    lambda l, p, tone=tone: mix(mul(tone, 0.88 + 0.2 * fbm(p, 6)), MOSS, 0.8 * smooth(-0.05, 0.4, fbm(p, 2.0, 6.0) + 0.3 * (l[1] > 0))))
-        x += w
-
-
-def pointed(cx, half, foot, spring):
-    """An opening with a pointed arch over it."""
-    def fn(y):
-        if y < foot:
-            return None
-        if y <= spring:
-            return half
-        r = half * 1.85                    # each side is an arc round a point beyond the other
-        d = y - spring
-        if d >= math.sqrt(max(0.0, r * r - (r - half) ** 2)):
-            return None
-        return math.sqrt(r * r - d * d) - (r - half)
-    return cx, fn
-
-
-def voussoirs(g, cx, half, foot, spring, T, seed, w=0.17, jambs=True):
-    """The dressed stones round a pointed opening, a little proud of the wall."""
-    rnd = np.random.default_rng(seed)
-    r = half * 1.85
-    high = math.acos((r - half) / r)
-    n = max(3, int(high * r / 0.24))
-    for s in (-1, 1):
-        c = np.array([cx - s * (r - half), spring])
-        for i in range(n):
-            a = high * (i + 0.5) / n
-            rr = r + w * 0.42
-            p = c + np.array([s * math.cos(a), math.sin(a)]) * rr
-            Y = np.array([s * math.cos(a), math.sin(a), 0])
-            M = np.stack([np.cross(Y, (0, 0, 1.0)), Y, np.array([0, 0, 1.0])], 1)
-            tone = mul(LIMESTONE, rnd.uniform(1.0, 1.16))
-            box(g.mat("ko"), (p[0], p[1], 0), (high * rr / n - 0.008, w, T + 0.07), 0.018, M, lambda l, p, tone=tone: mix(mul(tone, 0.9 + 0.18 * fbm(p, 5, 3)), LICHEN, 0.45 * smooth(0.0, 0.5, fbm(p, 1.6, 4.0))))
-        y = foot
-        while jambs and y < spring - 0.05:
-            h = min(rnd.uniform(0.26, 0.42), spring - y)
-            tone = mul(LIMESTONE, rnd.uniform(1.0, 1.16))
-            ww = w * rnd.uniform(1.0, 1.7)
-            box(g.mat("ko"), (cx + s * (half + ww / 2 - 0.012), y + h / 2, 0), (ww, h - 0.010, T + 0.06), 0.018, None, lambda l, p, tone=tone: mix(mul(tone, 0.9 + 0.18 * fbm(p, 5, 3)), LICHEN, 0.5 * smooth(0.0, 0.5, fbm(p, 1.6, 4.0) + 0.3 * smooth(0.6, 0, p[1]))))
-            y += h
-
-
-def var():
-    out = []
-    g = Geo()
-    mauer(g, 4.2, [2.1, 2.9, 3.5, 3.3, 3.6, 2.8, 2.6, 1.7], 0.85, 3)
-    out.append(build("var_fal_a", g, 42.0))
-    g = Geo()
-    slit = pointed(0.3, 0.13, 1.25, 1.95)
-    mauer(g, 4.2, [3.4, 3.9, 3.6, 4.1, 3.9, 3.0, 2.4], 0.85, 5, [slit])
-    voussoirs(g, 0.3, 0.13, 1.25, 1.95, 0.85, 4, 0.14)
-    out.append(build("var_fal_b", g, 42.0))
-    g = Geo()
-    mauer(g, 3.4, [1.50, 1.50], 0.80, 7, caps=True, row=(0.19, 0.30))
-    out.append(build("var_fal_c", g, 42.0))
-    # the tower: a ring with a doorway, slits, and one side fallen in
-    g = Geo()
-    R, T = 2.35, 0.75
-    L = TAU * R
-    door = pointed(0.0, 0.46, -0.6, 1.35)
-    slits = [pointed(x, 0.10, y, y + 0.62) for x, y in ((3.4, 2.1), (-3.6, 3.4), (2.2, 5.2), (-6.2, 1.9), (6.0, 4.6))]
-    crown = [3.9, 5.2, 6.4, 7.6, 8.4, 8.6, 8.1, 8.7, 8.2, 7.4, 7.7, 6.0, 4.8, 3.9]
-    mauer(g, L, crown, T, 11, [door] + slits, wrap=R, row=(0.24, 0.40), length=(0.42, 0.95))
-    s0 = len(g.v)
-    voussoirs(g, 0.0, 0.46, -0.3, 1.35, T, 9, 0.20)
-    g.move(np.eye(3), (0, 0, R), s0)
-    # putlog holes and two beams that carried its floors
-    for y, a, d in ((3.15, 0.5, 1), (3.15, -0.6, 1), (5.65, 0.35, 1)):
-        x = R * math.sin(a)
-        z = math.sqrt(R * R - x * x)
-        beam(g, (x, y, -z), (x * 0.96, y - 0.02, z * 0.98), 0.20, 0.20, (1, 0, 0), y + a, mul(OAK, 0.85), 4, 0.02)
-    for i in range(9):                    # some boards of them are still there
-        z = -1.55 + i * 0.21
-        if i in (3, 7):
-            continue
-        beam(g, (-1.05, 3.27, z), (0.95 - 0.3 * (i % 3), 3.27, z + 0.02), 0.19, 0.035, (0, 0, 1), 20 + i, mul(OAK, 1.05), 2, 0.01)
-    out.append(build("var_torony", g, 42.0))
-    # the gate: two piers, the arch between them, what is left of the wall over it
-    g = Geo()
-    gate = pointed(0.0, 1.10, -0.6, 1.85)
-    mauer(g, 5.4, [3.2, 4.3, 4.6, 4.5, 4.75, 4.6, 4.3, 3.7, 2.6], 1.05, 13, [gate], row=(0.24, 0.38), length=(0.40, 0.90))
-    voussoirs(g, 0.0, 1.10, -0.3, 1.85, 1.05, 6, 0.26)
-    for x in (-1.55, 1.55):               # the stone shoes the doors turned in
-        box(g.mat("ko"), (x * 0.86, 0.95, -0.62), (0.24, 0.20, 0.30), 0.03, None, mul(LIMESTONE, 1.05))
-    # a shield over it, so worn that nobody knows whose it was: a snail, some say
-    sh = [(0.0, -0.36), (0.20, -0.20), (0.27, 0.02), (0.27, 0.28), (-0.27, 0.28), (-0.27, 0.02), (-0.20, -0.20)]
-    s0 = len(g.v)
-    slab(g.mat("ko"), sh, 0.0, 0.10, lambda p: mix(mul(LIMESTONE, 1.12), LICHEN, 0.45 * smooth(0.0, 0.5, fbm(p, 4, 4))), 0.02)
-    sp = [(0.030 * math.exp(0.155 * t) * math.cos(t) * 0.8 - 0.01, 0.06 + 0.030 * math.exp(0.155 * t) * math.sin(t) * 0.8, 0.100) for t in np.linspace(0.5, 11.6, 60)]
-    tube(g, sp, 0.017, 6, mul(LIMESTONE, 1.05), ry=0.014, up=(0, 0, 1))
-    tube(g, [(-0.17, -0.09, 0.10), (0.02, -0.10, 0.10), (0.17, -0.07, 0.10), (0.215, 0.02, 0.10)], [0.012, 0.020, 0.020, 0.015], 6, mul(LIMESTONE, 1.05), ry=0.013, up=(0, 0, 1))
-    g.move(np.eye(3), (0.0, 3.98, 0.50), s0)
-    out.append(build("var_kapu", g, 42.0))
-    # a corner of the great house: one wall with two tall windows, a shorter one with a fireplace
-    g = Geo()
-    wins = [pointed(-1.25, 0.42, 1.10, 2.45), pointed(0.95, 0.42, 1.10, 2.45)]
-    mauer(g, 5.2, [2.6, 4.4, 5.0, 4.7, 5.3, 5.1, 5.5, 5.3], 0.75, 17, wins)
-    for c in (-1.25, 0.95):
-        voussoirs(g, c, 0.42, 1.10, 2.45, 0.75, int(12 + c * 2), 0.17)
-        box(g.mat("ko"), (c, 1.05, 0.0), (1.10, 0.13, 0.92), 0.02, None, lambda l, p: mix(mul(LIMESTONE, 1.08), LICHEN, 0.5 * smooth(0, 0.5, fbm(p, 2, 4))))
-        rod(g, (c, 1.10, 0.0), (c, 2.62, 0.0), 0.055, 0.050, 8, mul(LIMESTONE, 1.06))       # the mullion, broken off in one
-    s0 = len(g.v)
-    mauer(g, 3.4, [5.2, 4.6, 3.4, 2.2, 1.2], 0.75, 19)
-    g.move(rot((0, 1, 0), -math.pi / 2), (2.6 - 0.375, 0, 1.70 + 0.1), s0)
-    out.append(build("var_palota", g, 42.0))
-    # blocks that have come down
-    for name, sd, n, R_ in (("var_ko_a", 3, 11, 1.0), ("var_ko_b", 8, 7, 0.75)):
-        g = Geo()
-        rnd = np.random.default_rng(sd)
-        for i in range(n):
-            a, r = i * 2.4, R_ * math.sqrt((i + 0.3) / n)
-            s = rnd.uniform(0.20, 0.42) * (1.25 - 0.6 * r / R_)
-            up = 0.22 if i < 3 else 0.0
-            tone = mul(mix(LIMESTONE, S(0.50, 0.49, 0.46), rnd.random()), rnd.uniform(0.78, 1.05))
-            kk = rnd.uniform(-1, 1, 8) * 0.12
-            box(g.mat("ko"), (math.cos(a) * r, s * 0.26 + up, math.sin(a) * r), (s * rnd.uniform(1.1, 1.7), s * 0.85, s * 1.05), s * 0.13, rot((0, 1, 0), rnd.uniform(0, 3)) @ rot((1, 0, 0), rnd.normal(0, 0.30)),
-                lambda l, p, tone=tone: mix(mul(tone, 0.88 + 0.2 * fbm(p, 6)), MOSS, 0.85 * smooth(-0.05, 0.4, fbm(p, 1.8, 6.0) + 0.3 * (l[1] > 0))),
-                lambda l, kk=kk: l * (1 + kk[(l[0] > 0) * 1 + (l[2] > 0) * 2], 1, 1 + kk[4 + (l[0] > 0) * 1 + (l[2] > 0) * 2]))
-        out.append(build(name, g, 42.0))
-    return out
 
 
 # ------------------------------------------------------------------ the mill
@@ -1016,7 +776,7 @@ def main():
         if o.name == "malom":
             bake_ao([o] + [by[n] for n in ("malom_szin", "malom_disz") if n in by], 0.8, 16, 0.6, 0.25, [by["malom_teto"]] if "malom_teto" in by else [])
         else:
-            big = o.name.startswith(("var_", "malom"))
+            big = o.name.startswith(("var_", "malom", "agyu", "zaszlorud"))
             bake_ao([o], 0.8, 16, 0.45 if big else 0.14, 0.25)
     for o in done:
         print("part %-18s %6d tris  %s" % (o.name, tris(o), [m.name for m in o.data.materials]))

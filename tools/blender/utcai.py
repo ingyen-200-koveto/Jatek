@@ -8,7 +8,7 @@
            game to paint), postasor four of them in a row where the roads part, tuzcsap the hydrant, tabla_oszlop the
            post of a road sign with tabla_stop, tabla_csiga and tabla_feher to go on it, tabla_vasut the crossed boards
            at the railroad, emlektabla the cast plate that tells what happened here, udvozlo the painted sign where one comes into town, tejeskanna, muskatli the
-           window box
+           window box, zaszlotarto the bracket and the little pole of a porch flag (screwed on at the origin, leaning out to +z)
 
 Materials are named as in scripts/gear.gd."""
 import math
@@ -392,6 +392,22 @@ def hydrant():
 
 # ------------------------------------------------------------------ the rest
 
+def flag_holder():
+    """A cast bracket with a white pole in it that leans out thirty degrees from the level; a gilded ball on its end."""
+    g = Geo()
+    d = np.array([0.0, 0.5, 0.866])
+    P = Plane((0, 0, 0))
+    frustum(g.mat("iron"), P, -0.030, -0.055, 0.030, 0.065, 0.0, 0.010, 0.004, worn(IRON, 0.2))
+    for y in (-0.040, 0.050):
+        lathe(g, [(0.0, 0.005), (0.006, 0.004), (0.008, 0.0)], 6, worn(IRON, 0.4), (0, y, 0.010), P.M @ np.array([[1, 0, 0], [0, 0, 1], [0, 1, 0]], float).T, close=False)
+    o = np.array([0, 0.0, 0.012])
+    rod(g, o - d * 0.004, o + d * 0.105, 0.021, 0.019, 12, worn(IRON, 0.2))
+    white = lambda t, k, p: mul(S(0.84, 0.83, 0.79), 0.93 + 0.12 * fbm((p[0] * 9, p[1] * 2, p[2] * 2), 1.5, 2))
+    rod(g.mat("fal"), o + d * 0.05, o + d * 1.165, 0.0125, 0.0105, 10, white)
+    blob(g.mat("arany"), o + d * 1.185, (0.024, 0.024, 0.024), S(0.80, 0.56, 0.18), None, 12, 8, 0.0)
+    return build("zaszlotarto", g, 45.0)
+
+
 def bench():
     g = Geo()
     L = 1.45
@@ -470,7 +486,7 @@ def milk_can():
 
 
 def utca():
-    return [bench()] + fences() + [well(), milk_can(), muskatli()] + mail() + signs() + markers() + [hydrant()]
+    return [bench()] + fences() + [well(), milk_can(), muskatli()] + mail() + signs() + markers() + [hydrant(), flag_holder()]
 
 
 def muskatli():

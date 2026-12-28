@@ -747,7 +747,7 @@ func _trees() -> void:
 func _grown() -> void:
 	VegLib.snag()
 	for far in [false, true]:
-		for make: Callable in [VegLib.burdock, VegLib.fern, VegLib.nettle, VegLib.wild_garlic, MarshVeg.cattail, MarshVeg.tussock, Crops.wheat, Crops.sunflower, Crops.cabbage, Crops.vine]:
+		for make: Callable in [VegLib.burdock, VegLib.fern, VegLib.nettle, VegLib.wild_garlic, MarshVeg.cattail, MarshVeg.tussock, Crops.corn, Crops.sunflower, Crops.cabbage, Crops.vine]:
 			var t := Time.get_ticks_msec()
 			make.call(far)
 			if Time.get_ticks_msec() - t > 60:
@@ -778,9 +778,9 @@ func _plants() -> void:
 	_grow("cattail", MarshVeg.cattail(), _leaf_mat(0.05, Color(0.2, 0.26, 0.12)), 60.0, false, MarshVeg.cattail(true), 16.0)
 	_grow("tussock", MarshVeg.tussock(), _leaf_mat(0.02, Color(0.3, 0.27, 0.16)), 55.0, false, MarshVeg.tussock(true), 14.0)
 	# what the village has sown
-	var ears := _leaf_mat(0.06, Color(0.34, 0.25, 0.08))
-	ears.set_shader_parameter("mottle", 0.5)
-	_grow("buza", Crops.wheat(), ears, 90.0, false, Crops.wheat(true), 7.0)
+	var corn := _leaf_mat(0.055, Color(0.30, 0.34, 0.07))
+	corn.set_shader_parameter("mottle", 0.5)
+	_grow("kukorica", Crops.corn(), corn, 120.0, true, Crops.corn(true), 9.0)
 	_grow("napraforgo", Crops.sunflower(), VegLib.veined_mat("sunflower"), 100.0, true, Crops.sunflower(true), 12.0)
 	_grow("kaposzta", Crops.cabbage(), VegLib.veined_mat("cabbage"), 60.0, false, Crops.cabbage(true), 10.0)
 	_grow("szolo", Crops.vine(), VegLib.veined_mat("vine"), 90.0, true, Crops.vine(true), 12.0)

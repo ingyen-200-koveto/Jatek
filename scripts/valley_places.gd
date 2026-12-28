@@ -1,6 +1,6 @@
 class_name ValleyPlaces
 extends Node3D
-## The new places of the valley's southern half: the castle ruin on its hill, the watermill's wheel in
+## The new places of the valley's southern half: the old fort on its hill, the watermill's wheel in
 ## its stream, the old railway with its handcar, the lake with its landing stage and boat (the models are
 ## tools/blender/videk.py), and the old stone walls one can help each other up to (see World.add_wall).
 
@@ -15,9 +15,9 @@ const STAGE_BACK := 5.0                  # how far it reaches back over the wet 
 const STAGE_OUT := 5.0
 const FOOT := [Vector2(-32.6, 121.8), Vector2(-0.355, 0.935), 3, -0.70]     # the plank bridge over the mill stream
 
-## Round the castle's yard, clockwise from the gate: the piece, how long it is, or a gap ("").
-const RING := [["var_fal_a", 4.2], ["var_fal_b", 4.2], ["var_fal_c", 3.4], ["", 1.1], ["torony", 4.5], ["", 0.7], ["var_fal_b", 4.2], ["var_fal_a", 4.2], ["var_fal_c", 3.4], ["", 3.0],
-	["palota", 5.2], ["var_fal_a", 4.2], ["", 2.8], ["var_fal_c", 3.4], ["var_fal_b", 4.2], ["var_fal_a", 4.2]]
+## Round the fort's yard, clockwise from the gate: the piece, how long it is, or a gap ("").
+const RING := [["var_fal_a", 4.2], ["var_fal_b", 4.2], ["var_fal_c", 3.4], ["", 1.1], ["var_torony", 4.5], ["", 0.7], ["var_fal_b", 4.2], ["var_fal_a", 4.2], ["var_fal_c", 3.4], ["", 3.0],
+	["var_palota", 5.2], ["var_fal_a", 4.2], ["", 2.8], ["var_fal_c", 3.4], ["var_fal_b", 4.2], ["var_fal_a", 4.2]]
 
 ## Old field walls near the places one picks at: x, z, which way their front looks.
 const WALLS := [[-87.1, -1.8, 2.65], [-100.0, -41.1, -2.7], [-18.1, -56.7, 2.05], [-7.5, -44.4, 0.82], [4.4, -94.4, -0.34], [19.3, -10.3, -2.77], [16.5, -1.6, 0.59],
@@ -30,8 +30,8 @@ var line_len := 0.0
 var station_s := 0.0                     # how far along it the station is, and the quarry's end
 var moor := Transform3D()                # where the boat is tied up
 var stage_end := Vector3.ZERO            # the end of the landing stage
-var bell_wall := -1                      # the castle's wall on top of which the little bell stands (see World.walls)
-var tower_at := Transform3D()            # the castle's tower: its middle, the doorway towards +z
+var bell_wall := -1                      # the fort's low wall on top of which the little bell stands (see World.walls)
+var tower_at := Transform3D()            # its blockhouse: the middle of it, the doorway towards +z
 var boat: Node3D                         # and what moves on them: rides.gd moves it
 var oars: Array = []                     # left and right, as whoever rows sees them
 var car: Node3D
@@ -51,7 +51,7 @@ func _init(things: ValleyThings) -> void:
 	name = "Places"
 
 func build() -> void:
-	_castle()
+	_fort()
 	_mill()
 	_railway()
 	_stage()
@@ -61,12 +61,9 @@ func build() -> void:
 	for q: Array in WALLS:
 		_old_wall(q[0], q[1], q[2])
 
-# --- the castle -----------------------------------------------------------------------------------------
+# --- the old fort ---------------------------------------------------------------------------------------
 
-func _wall_at(part: String, xf: Transform3D) -> void:
-	t.put(part, VIDEK, xf)
-
-func _castle() -> void:
+func _fort() -> void:
 	var c: Array = w.J.castle
 	var mid := Vector2(c[0], c[1])
 	var road: Array = w.J.paths.varut
@@ -78,10 +75,8 @@ func _castle() -> void:
 		# a piece of the ring: its front looks into the yard
 		var p := mid + Vector2(sin(angle), cos(angle)) * (r + out)
 		return Transform3D(Basis(Vector3.UP, angle + PI), t.at(p.x, p.y, -0.03))
-	var gx: Transform3D = on.call(a)
-	_wall_at("var_kapu", gx)
-	for s: float in [-1.0, 1.0]:
-		t.solid(gx, Vector3(s * 1.90, 1.8, 0), Vector3(1.60, 3.6, 1.05))
+	_gate(on.call(a))
+	var pole := mid + Vector2(sin(a + 2.5), cos(a + 2.5)) * 3.4
 	var step := func(l: float) -> float: return 2.0 * asin(l * 0.5 / r)
 	a -= float(step.call(5.4)) * 0.5
 	var used := float(step.call(5.4))
@@ -97,31 +92,54 @@ func _castle() -> void:
 				# what has fallen out of the wall lies about
 				var h := ValleyThings._hash(a * 7.0)
 				var p := xf * Vector3((h - 0.5) * 0.8, 0, 0.5 + h)
-				if float(q[1]) > 2.0:
+				if float(q[1]) > 2.9:
+					_cannon(on.call(a, -1.5))
+				elif float(q[1]) > 2.0:
 					t.put("var_ko_a", VIDEK, t.spot(p.x, p.z, h * TAU, -0.06), 90.0)
 					var p2 := xf * Vector3(0.9 - h, 0, -1.3)
 					t.put("var_ko_b", VIDEK, t.spot(p2.x, p2.z, h * 3.0, -0.05), 90.0)
-			"torony":
-				_tower(on.call(a, 0.9))
-			"palota":
-				_palace(xf)
+			"var_torony":
+				_blockhouse(on.call(a, 0.9))
+			"var_palota":
+				_quarters(xf)
 			"var_fal_c":
 				var i := _climb_wall(xf)
 				if i % 2 == 1 and bell_wall < 0:
 					bell_wall = i
 			_:
-				_wall_at(q[0], xf)
-				t.solid(xf, Vector3(0, 1.9, 0), Vector3(4.2, 4.2, 0.86))
-				# (a loophole at x 0.3)
-				Blinds.new().wall(Vector2(-2.0, 0), Vector2(0.12, 0), -0.5, 2.2).wall(Vector2(0.48, 0), Vector2(2.0, 0), -0.5, 2.2).wall(Vector2(0.12, 0), Vector2(0.48, 0), -0.5, 1.2).put(t, xf)
+				t.put(q[0], VIDEK, xf)
+				t.solid(xf, Vector3(0, 1.9, 0), Vector3(4.2, 4.2, 0.46))
+				if q[0] == "var_fal_a":
+					Blinds.new().wall(Vector2(-2.0, 0), Vector2(0.80, 0), -0.5, 2.25).wall(Vector2(1.15, 0), Vector2(2.0, 0), -0.5, 1.2).put(t, xf)
+				else:                                       # (a loophole at x 0.3)
+					Blinds.new().wall(Vector2(-1.65, 0), Vector2(0.15, 0), -0.5, 2.25).wall(Vector2(0.45, 0), Vector2(2.0, 0), -0.5, 2.25).wall(Vector2(0.15, 0), Vector2(0.45, 0), -0.5, 1.15).put(t, xf)
 		a -= d * 0.5
+	var px := t.spot(pole.x, pole.y, 0.4, -0.03)
+	t.put("zaszlorud", VIDEK, px, 220.0)
+	t.post(px, Vector3.ZERO, 0.30, 4.0)
+	t.flag(px * Vector3(0, 7.50, 0), Vector3.UP, 0.95, 220.0)
 	w.shelter(Vector3(c[0], c[3], c[1]), Vector3(0.1, 0.1, 0.1))
+
+func _gate(xf: Transform3D) -> void:
+	t.put("var_kapu", VIDEK, xf)
+	t.solid(xf, Vector3(1.91, 1.8, 0), Vector3(1.60, 4.0, 0.50))
+	t.solid(xf, Vector3(-1.91, 1.8, 0.20), Vector3(1.60, 4.0, 0.90))
+	t.solid(xf, Vector3(1.10, 1.3, 0.72), Vector3(0.16, 2.6, 1.10))                    # the leaf that still hangs
+	Blinds.new().wall(Vector2(1.15, 0), Vector2(1.80, 0), -0.5, 2.25).wall(Vector2(1.80, 0), Vector2(2.25, 0), -0.5, 1.1).wall(Vector2(-2.6, 0), Vector2(-1.15, 0), -0.5, 1.9).put(t, xf)
+
+func _cannon(xf: Transform3D) -> void:
+	# it looks out between the logs, over the valley
+	var x := t.spot(xf.origin.x, xf.origin.z, xf.basis.get_euler().y + PI + 0.12, -0.02)
+	t.put("agyu", VIDEK, x, 90.0)
+	t.solid(x, Vector3(0, 0.5, 0.08), Vector3(1.26, 1.1, 0.95))
+	t.solid(x, Vector3(0, 0.3, -0.95), Vector3(0.32, 0.6, 1.15))
+	t.post(x, Vector3(0.98, 0, -0.42), 0.20, 0.35)
 
 ## The low piece: whoever is helped up reaches its top. Its front is level with the ground before it.
 func _climb_wall(xf: Transform3D) -> int:
 	var foot := xf * Vector3(0, 0, 0.40)
 	var x := Transform3D(xf.basis, Vector3(xf.origin.x, w.ground_y(foot.x, foot.z), xf.origin.z))
-	_wall_at("var_fal_c", x)
+	t.put("var_fal_c", VIDEK, x)
 	t.solid(x, Vector3(0, 0.75, 0), Vector3(3.4, 1.5, 0.80))
 	w.add_wall(x * Transform3D(Basis(), Vector3(0, 0, 0.40)))
 	return w.walls.size() - 1
@@ -133,34 +151,29 @@ func _old_wall(px: float, pz: float, yaw: float) -> void:
 	var p := xf * Vector3(2.5 if h > 0.5 else -2.5, 0, (h - 0.5) * 0.8)
 	t.put("var_ko_b", VIDEK, t.spot(p.x, p.z, h * TAU, -0.05), 90.0)
 
-func _tower(xf: Transform3D) -> void:
+## The blockhouse: squared logs, the upper storey wider than the lower one, the doorway towards the yard.
+func _blockhouse(xf: Transform3D) -> void:
 	tower_at = xf
-	_wall_at("var_torony", xf)
-	# a ring of walls with the doorway left open
-	var n := 12
-	for i in n:
-		var a := TAU * (i + 0.5) / n
-		if absf(angle_difference(a, 0.0)) < PI / n + 0.02:
-			continue
-		var p := Vector3(sin(a), 0, cos(a)) * 1.98
-		t.solid(xf, p + Vector3(0, 2.0, 0), Vector3(1.12, 4.6, 0.78), a)
+	t.put("var_torony", VIDEK, xf)
+	t.solid(xf, Vector3(0, 2.0, -1.82), Vector3(4.02, 4.6, 0.36))
 	for s: float in [-1.0, 1.0]:
-		t.solid(xf, Vector3(s * 0.83, 2.0, 1.95), Vector3(0.70, 4.6, 0.78))
-	var round_ := Blinds.new()
-	for i in range(2, n - 1):
-		var a0 := TAU * i / n + PI / n
-		var a1 := a0 + TAU / n
-		# (as high as the first loophole in it)
-		round_.wall(Vector2(sin(a0), cos(a0)) * 1.95, Vector2(sin(a1), cos(a1)) * 1.95, -0.5, {2: 1.75, 6: 1.85, 8: 3.35}.get(i, 4.0))
-	round_.put(t, xf)
-	w.shelter(xf.origin, Vector3(4.4, 7.0, 4.4), xf.basis.get_euler().y)
+		t.solid(xf, Vector3(s * 1.82, 2.0, 0), Vector3(0.36, 4.6, 4.02))
+	t.solid(xf, Vector3(1.24, 2.0, 1.82), Vector3(1.54, 4.6, 0.36))
+	t.solid(xf, Vector3(-1.24, 2.0, 1.86), Vector3(1.54, 4.6, 0.46))                 # (its door stands open against it)
+	# as high as the gun slits, and again above them
+	Blinds.new().wall(Vector2(-1.85, -1.85), Vector2(1.85, -1.85), -0.5, 1.34).wall(Vector2(-1.85, -1.85), Vector2(-1.85, 1.85), -0.5, 1.48).wall(Vector2(1.85, -1.85), Vector2(1.85, 1.85), -0.5, 1.48) \
+		.wall(Vector2(-1.85, 1.85), Vector2(-0.50, 1.85), -0.5, 1.34).wall(Vector2(0.50, 1.85), Vector2(1.85, 1.85), -0.5, 1.34) \
+		.block(-1.85, 1.85, -1.85, 1.85, 1.94, 2.44).block(-2.17, 2.17, -2.17, 2.17, 2.66, 3.40).put(t, xf)
+	w.shelter(xf.origin, Vector3(3.6, 2.6, 3.6), xf.basis.get_euler().y)
 
-func _palace(xf: Transform3D) -> void:
-	_wall_at("var_palota", xf)
-	t.solid(xf, Vector3(0, 2.2, 0), Vector3(5.2, 4.8, 0.78))
-	Blinds.new().wall(Vector2(-2.3, 0), Vector2(-1.75, 0), -0.5, 3.3).wall(Vector2(-0.72, 0), Vector2(0.42, 0), -0.5, 3.3).wall(Vector2(1.45, 0), Vector2(2.5, 0), -0.5, 3.3) \
-		.wall(Vector2(-1.75, 0), Vector2(1.45, 0), -0.5, 0.95).put(t, xf)
-	t.solid(xf, Vector3(2.225, 2.2, 1.85), Vector3(0.78, 4.8, 3.1))
+## What is left of the officers' house: two walls and the chimney.
+func _quarters(xf: Transform3D) -> void:
+	t.put("var_palota", VIDEK, xf)
+	t.solid(xf, Vector3(0, 1.4, 0), Vector3(5.2, 3.4, 0.78))
+	t.solid(xf, Vector3(2.225, 1.4, 1.85), Vector3(0.78, 3.4, 3.1))
+	t.solid(xf, Vector3(1.60, 1.4, 1.15), Vector3(0.92, 3.4, 1.38))
+	Blinds.new().wall(Vector2(-2.5, 0), Vector2(2.5, 0), -0.5, 0.95).wall(Vector2(-0.78, 0), Vector2(0.26, 0), -0.5, 2.45).wall(Vector2(1.18, 0), Vector2(2.5, 0), -0.5, 2.45) \
+		.wall(Vector2(2.22, 0.2), Vector2(2.22, 1.7), -0.5, 1.7).block(1.32, 1.92, 0.72, 1.58, 1.15, 4.6).put(t, xf)
 
 # --- the mill -------------------------------------------------------------------------------------------
 

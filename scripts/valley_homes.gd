@@ -97,6 +97,8 @@ func _init(things: ValleyThings) -> void:
 	w = things.w
 	name = "Homes"
 
+const FLAGS := ["haz2", "haz5", "haz8"]      # who has put out a flag
+
 static func porch(kind: String) -> bool:
 	return kind == "a" or kind == "b"
 
@@ -136,6 +138,8 @@ func _one(id: String) -> void:
 	wall.call(px - 0.08, px + 0.08, -2.5, way.x)
 	wall.call(px - 0.08, px + 0.08, way.y, front - 0.2)
 	w.deck(xf, Vector2((store - 4.9) * 0.5, zm), Vector2((store + 4.9) * 0.5, deep * 0.5), fy, true)
+	if id in FLAGS:
+		t.porch_flag(xf, Vector3(2.45, 1.78, 2.665))
 	# the door
 	var hinge := Vector3(dx - 0.38 + 0.066, fy, front - 0.124)
 	var leaf := t.put("haz_ajto", FALU, xf * Transform3D(Basis(), hinge), 70.0, false)

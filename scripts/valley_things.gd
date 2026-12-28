@@ -42,6 +42,8 @@ var _live: Array = []                    # [a, b] stretches of electric wire tha
 var _lid: Node3D                         # the ruin's hatch
 var _lid_k := 0.0
 var _lid_open := false
+var _vane: Node3D                        # the wind pump's head, and the wheel on it
+var _sails: Node3D
 var _heron: Node3D
 var _heron_at := Vector3.ZERO
 var _fly := {}                           # the heron on its way: from, to, t
@@ -384,6 +386,7 @@ func _shop() -> void:
 	w.deck(xf * Transform3D(Basis(), Vector3(2.40, 0, -3.20)), Vector2.ZERO, Vector2(0.52, 0.30), 0.12)
 	for x: float in [-4.80, -1.62, 1.62, 4.80]:
 		post(xf, Vector3(x, 0, 4.32), 0.09, 2.2)
+	porch_flag(xf, Vector3(1.62, 1.80, 4.375))
 	for q: Vector2 in [Vector2(-4.38, 3.29), Vector2(-3.86, 3.26)]:
 		post(xf, Vector3(q.x, 0, q.y), 0.22, 0.95)
 	for q: Array in [[0.90, 3.20, 0.3], [1.20, 3.23, 1.9]]:
@@ -398,6 +401,57 @@ func _shop() -> void:
 	_goods_body = solid(c, Vector3(0, 0.22, 0), Vector3(0.7, 0.44, 0.46))
 
 const PORCH := 0.155                     # how high the boards before the store lie
+
+## A flag on a pole that goes along `up`; its corner by the top of the pole is at `top`. It is `high` along
+## the pole and nearly twice as long (shaders/zaszlo.gdshader). lee: how much of the wind gets to it.
+func flag(top: Vector3, up: Vector3, high: float, end: float, lee := 1.0) -> MeshInstance3D:
+	var nx := 22 if high > 0.8 else 14
+	var ny := 8
+	var p := PackedVector3Array()
+	var n := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var far_ := PackedVector2Array()
+	var idx := PackedInt32Array()
+	for j in ny + 1:
+		for i in nx + 1:
+			p.append(-up * high * j / ny)
+			n.append(up)
+			uv.append(Vector2(float(i) / nx, float(j) / ny))
+			far_.append(Vector2(high * 1.9 * i / nx, high))
+			if i < nx and j < ny:
+				var k := j * (nx + 1) + i
+				idx.append_array(PackedInt32Array([k, k + 1, k + nx + 2, k, k + nx + 2, k + nx + 1]))
+	var a := []
+	a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = p
+	a[Mesh.ARRAY_NORMAL] = n
+	a[Mesh.ARRAY_TEX_UV] = uv
+	a[Mesh.ARRAY_TEX_UV2] = far_
+	a[Mesh.ARRAY_INDEX] = idx
+	var me := ArrayMesh.new()
+	me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	me.custom_aabb = AABB(Vector3.ONE * -high * 2.3, Vector3.ONE * high * 4.6)
+	if _cloth == null:
+		_cloth = ShaderMaterial.new()
+		_cloth.shader = load("res://shaders/zaszlo.gdshader")
+		_cloth.set_shader_parameter("cloth", load("res://assets/textures/zaszlo.png"))
+	me.surface_set_material(0, _cloth)
+	var m := MeshInstance3D.new()
+	m.mesh = me
+	m.position = top
+	m.set_instance_shader_parameter("lee", lee)
+	far(m, end)
+	add_child(m)
+	return m
+
+static var _cloth: ShaderMaterial
+
+## The same on a short pole that leans out from a porch post; p: where its bracket is screwed on (tools/blender/utcai.py).
+func porch_flag(xf: Transform3D, p: Vector3) -> void:
+	var x := xf * Transform3D(Basis(), p)
+	put("zaszlotarto", FALU, x, 60.0)
+	var up := (x.basis * Vector3(0, 0.5, 0.866)).normalized()
+	flag(x * (Vector3(0, 0.03, 0.045) + Vector3(0, 0.5, 0.866) * 1.10), up, 0.62, 90.0, 0.55)
 
 ## A slab one only sees the shadow of, from a = (z, y) to b: the roof of a porch.
 func _awning(xf: Transform3D, x0: float, x1: float, a: Vector2, b: Vector2) -> void:
@@ -614,6 +668,10 @@ func _square() -> void:
 	for s: float in [-1.0, 1.0]:
 		solid(xf, Vector3(s * 1.45, 1.0, 0.0), Vector3(0.12, 2.2, 1.5))
 	post(xf, Vector3(2.2, 0, 0.92), 0.05)
+	for s in 2:
+		var l := words("BUS STOP", 0.27, 0.074, Color(0.93, 0.93, 0.90), "Fredoka", 2)
+		l.transform = xf * Transform3D(Basis(Vector3.UP, PI * s), Vector3(2.2, 2.127, [0.9225, 0.9115][s]))
+		add_child(l)
 	w.shelter(xf.origin, Vector3(3.3, 2.2, 1.9), q[2])
 	# the farms further out fetch their mail here
 	xf = xf * Transform3D(Basis(Vector3.UP, 0.06), Vector3(-2.75, 0, 0.60))
@@ -723,18 +781,33 @@ func _show_stage() -> void:
 
 # --- the meadow -------------------------------------------------------------------------------------------
 
+const INTO_WIND := 2.714                 # the turn at which +x looks to where the wind comes from (shaders/wind.gdshaderinc)
+const BALES := [[107.5, 21.0, 0.15], [118.0, 19.6, -0.10], [131.0, 20.8, 0.05], [139.5, 24.5, 0.30], [112.6, 29.5, 0.08], [124.4, 30.2, -0.18], [136.0, 33.4, 0.02], [119.5, 38.0, 0.12], [131.4, 39.4, 1.45]]
+
 func _meadow() -> void:
 	var c := w.place("kut")
 	var xf := spot(c.x, c.y, 0.35)
-	put("gemeskut", MEZO, xf, 140.0)
-	post(xf, Vector3.ZERO, 0.75, 1.4)
-	post(xf, Vector3(-2.75, 0, 0), 0.2, 4.0)
-	solid(xf, Vector3(0, 0.3, 1.35), Vector3(2.1, 0.8, 0.6))
-	for i in 3:
+	put("szelkut", MEZO, xf, 170.0)
+	solid(xf, Vector3(0, 1.2, 0), Vector3(2.0, 2.8, 2.0))
+	post(xf, Vector3(0, 0, 2.02), 0.99, 0.66)
+	_vane = put("szelkut_fej", MEZO, Transform3D(Basis(Vector3.UP, INTO_WIND), xf * Vector3(0, 6.42, 0)), 200.0)
+	_sails = Gear.part("szelkut_kerek", Vector3(0.40, 0.42, 0), MEZO)
+	far(_sails, 200.0)
+	_vane.add_child(_sails)
+	# straw in round bales: three in a heap here and there, the rest where the baler has dropped them
+	var straw: Array = []
+	for i in 5:
 		c = w.place("kazal%d" % (i + 1))
 		xf = spot(c.x, c.y, i * 2.1)
-		put("boglya", MEZO, xf, 150.0)
-		post(xf, Vector3.ZERO, 1.35, 2.4)
+		for q: Vector3 in [Vector3(0.03, 0, -0.625), Vector3(-0.04, 0, 0.625), Vector3(0.05, 1.03, 0.02)]:
+			straw.append(xf * Transform3D(Basis(Vector3.UP, 0.05 * sin(i * 3.0 + q.z * 9.0) + (PI if _hash(i + q.z) > 0.5 else 0.0)), q))
+		solid(xf, Vector3(0, 0.55, 0), Vector3(1.16, 1.2, 2.46))
+		solid(xf, Vector3(0, 1.6, 0), Vector3(1.16, 1.2, 1.16), 0.0, false)
+	for q: Array in BALES:
+		xf = spot(q[0], q[1], q[2])
+		straw.append(xf)
+		solid(xf, Vector3(0, 0.55, 0), Vector3(1.16, 1.2, 1.16))
+	many(shape_of("bala", MEZO), straw, 150.0, true)
 	var k := 0
 	for q: Array in w.J.things.kaptar:
 		xf = spot(q[0], q[1], q[2])
@@ -1117,11 +1190,11 @@ func _pages() -> void:
 	var lp := LostPages.new(w)
 	w.pages = lp
 	add_child(lp)
-	# on the forked post of the sweep well
+	# on one leg of the wind pump
 	var c := w.place("kut")
 	var xf := spot(c.x, c.y, 0.35)
-	lp.add("kut", xf * Transform3D(Basis(Vector3.UP, 0.6), Vector3(-2.75, 1.05, 0.0)), 0.137)
-	lp.track("kut", _way(xf, [[1.7, 4.6], [0.4, 3.2], [-0.9, 2.5], [-1.5, 1.4], [-2.2, 0.75], [-2.62, 0.22]]))
+	lp.add("kut", xf * Transform3D(Basis(Vector3.BACK, -0.119) * Basis(Vector3.UP, -PI / 2), Vector3(-0.858, 1.05, 0.794)))
+	lp.track("kut", _way(xf, [[0.2, 4.9], [-0.9, 3.9], [-1.65, 2.9], [-1.75, 1.9], [-1.55, 1.25], [-1.14, 0.90]]))
 	# in the ruin, on the wall across from the door
 	c = w.place("rom")
 	xf = Transform3D(Basis(), Vector3(c.x, w.J.ruin_y, c.y))
@@ -1365,6 +1438,9 @@ func _process(dt: float) -> void:
 	_t += dt
 	if int(_t * 2.0) != int((_t - dt) * 2.0):
 		_set_clock()
+	if _sails and _sails.is_inside_tree() and not w.below:
+		_sails.rotation.x = fposmod(_sails.rotation.x + dt * (0.25 + 4.4 * w.wind), TAU)
+		_vane.rotation.y = INTO_WIND + 0.10 * sin(_t * 0.31) * sin(_t * 0.173 + 1.0) + 0.03 * w.wind * sin(_t * 1.9)
 	if _swing > 0.0:
 		_swing = maxf(0.0, _swing - dt * 0.09)
 		_bell.rotation.z = 0.62 * sin(_t * _beat) * smoothstep(0.0, 0.4, _swing)

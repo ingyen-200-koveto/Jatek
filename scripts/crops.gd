@@ -1,6 +1,6 @@
 class_name Crops
 extends RefCounted
-## What the village grows: wheat, sunflowers, cabbages, and the vines on the hill. Built like the wild
+## What the village grows: corn, sunflowers, cabbages, and the vines on the hill. Built like the wild
 ## plants of veg_lib.gd and with its helpers; `far` is the light version for the distance.
 
 static var _cache := {}
@@ -28,96 +28,121 @@ static func _strip(st: SurfaceTool, pts: Array, side: Vector3, w0: float, w1: fl
 		r = b
 		ca = c
 
-## A tuft of wheat about half a metre across, half green and half gold, the ears nodding.
-static func wheat(far := false) -> ArrayMesh:
-	var key := "wheat%s" % far
+## A stalk of corn, half as tall again as the pickers: leaves to the left and right by turns that arch over and
+## hang, an ear or two in the husk with its brown silk, the tassel on top. The lowest leaves are dry already.
+static func corn(far := false) -> ArrayMesh:
+	var key := "corn%s" % far
 	if _cache.has(key):
 		return _cache[key]
 	var st := VegLib._st()
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 5
-	var tall := 0.84
-	for i in 15:
-		var r := RandomNumberGenerator.new()
-		r.seed = rng.randi()
-		if far and i % 3 == 2:
-			continue
-		var a := i * 2.4
-		var spread := 0.29 * sqrt((i + 0.5) / 15.0)
-		var at := Vector3(cos(a) * spread + r.randf_range(-0.05, 0.05), -0.02, sin(a) * spread + r.randf_range(-0.05, 0.05))
-		var b := r.randf() * TAU
-		var out := Vector3(cos(b), 0, sin(b))
+	rng.seed = 11
+	var top := 1.50
+	var tall := 1.72
+	var pts: Array = []
+	var n := 2 if far else 5
+	for i in n + 1:
+		var u := float(i) / n
+		pts.append(Vector3(0.014 * sin(u * 4.1), -0.03 + (top + 0.03) * u, 0.012 * sin(u * 5.3)))
+	var stem := Color(0.13, 0.17, 0.05)
+	if far:
+		_strip(st, pts, Vector3.RIGHT, 0.014, 0.007, stem, stem * 1.5, tall, 0.3)
+		_strip(st, pts, Vector3.BACK, 0.014, 0.007, stem, stem * 1.5, tall, 0.3)
+	else:
+		VegLib._stalk(st, pts, 0.0155, 0.0060, stem, stem * 1.6, 0.3, 6, Vector2(0.0, 0.8))
+	var stem_at := func(y: float) -> Vector3:
+		var u := clampf(y / top, 0.0, 1.0) * n
+		var i := mini(int(u), n - 1)
+		return (pts[i] as Vector3).lerp(pts[i + 1], u - i)
+	var leaves := 12
+	for i in leaves:
+		var y := 0.14 + 1.24 * float(i) / (leaves - 1)
+		var a := (PI if i % 2 else 0.0) + rng.randf_range(-0.42, 0.42)
+		var out := Vector3(cos(a), 0, sin(a))
 		var side := out.cross(Vector3.UP)
-		side = side.rotated(Vector3.UP, r.randf_range(-0.9, 0.9))
-		var h := r.randf_range(0.56, 0.72)
-		var lean := r.randf_range(0.03, 0.11)
-		var ripe := smoothstep(0.1, 0.8, r.randf())
-		var low := Color(0.13, 0.17, 0.045).lerp(Color(0.33, 0.24, 0.08), ripe)
-		var high := Color(0.30, 0.31, 0.08).lerp(Color(0.62, 0.42, 0.13), ripe)
-		var pts: Array = []
-		var n := 2 if far else 3
-		for k in n + 1:
-			var u := float(k) / n
-			pts.append(at + Vector3.UP * h * u + out * lean * u * u)
-		_strip(st, pts, side, 0.0075 if far else 0.0032, 0.0055 if far else 0.0022, low, high, tall)
-		# the ear goes on from the stalk and hangs over
-		var d := (Vector3.UP + out * lean * 2.4).normalized()
-		var over := r.randf_range(0.5, 1.5) * lerpf(0.6, 1.0, ripe)
-		var axis := Vector3.UP.cross(out).normalized()
-		var p: Vector3 = pts[-1]
-		var gold := Color(0.42, 0.40, 0.12).lerp(Color(0.72, 0.47, 0.14), ripe)
-		var length := r.randf_range(0.085, 0.115)
-		if far:
-			var tip := p + d.rotated(axis, over * 0.6) * length * 1.15
-			for s: Vector3 in [side, side.cross(d).normalized()]:
-				_strip(st, [p, (p + tip) * 0.5, tip], s, 0.011, 0.007, gold, gold * 1.05, tall)
-			continue
-		# two rows of grain: fat and thin by turns
-		var fat := [0.0035, 0.0105, 0.0075, 0.0110, 0.0078, 0.0095, 0.0030]
-		var rings: Array = []
-		for k in fat.size():
+		var long := lerpf(0.50, 0.68, sin(PI * clampf(float(i) / leaves + 0.12, 0.0, 1.0))) * rng.randf_range(0.88, 1.10)
+		var wide := long * 0.066
+		var rise := rng.randf_range(0.72, 0.98)
+		var hang := rng.randf_range(0.85, 1.35) - 0.35 * float(i) / leaves
+		var twist := rng.randf_range(-0.5, 0.5)
+		var dry := clampf(1.0 - i * 0.42, 0.0, 1.0)
+		var green := Color(0.115, 0.205, 0.040).lerp(Color(0.175, 0.265, 0.055), rng.randf())
+		var c0 := green.lerp(Color(0.34, 0.25, 0.11), dry) * 0.72
+		var c1 := green.lerp(Color(0.42, 0.32, 0.15), maxf(dry, 0.18)) * 1.12
+		var from: Vector3 = stem_at.call(y)
+		var m := 3 if far else 7
+		var was: Array = []
+		for k in m + 1:
+			var u := float(k) / m
+			var p := from + out * long * (0.86 * u - 0.10 * u * u) + Vector3.UP * long * (rise * u - hang * u * u) + side * long * 0.10 * twist * u * u
+			var w := wide * (sin(PI * pow(u, 0.62)) * 0.86 + 0.26 * (1.0 - u)) if k < m else 0.0
+			var s := side.rotated(out, twist * u)
+			var fold := Vector3.UP * w * lerpf(0.62, 0.18, u)
+			var c := c0.lerp(c1, u)
+			c.a = pow(clampf(p.y / tall, 0.0, 1.0), 1.4) * lerpf(0.75, 1.15, u)
+			var now := [p - s * w + fold, p, p + s * w + fold, c]
 			if k > 0:
-				d = d.rotated(axis, over / 6.0)
-				p += d * length / 6.0
-			var w := axis
-			var q := w.cross(d).normalized()
-			var ring: Array = []
-			for s in 4:
-				var o := (w * cos(TAU * s / 4.0) + q * sin(TAU * s / 4.0))
-				ring.append([p + o * float(fat[k]) * (1.0 if s % 2 == 0 else 0.72), (o + d * 0.25).normalized()])
-			rings.append([ring, gold * (1.0 if k % 2 == 1 else 0.62), pow(clampf(p.y / tall, 0.0, 1.0), 1.4)])
-			if k in [1, 3, 5]:
-				for s: float in [-1.0, 1.0]:
-					var e := (d + w * s * 0.35 + q * r.randf_range(-0.25, 0.25)).normalized() * r.randf_range(0.05, 0.075)
-					var c := gold * 0.9
-					c.a = rings[-1][2]
-					VegLib._v(st, p - q * 0.0011, q, c)
-					VegLib._v(st, p + q * 0.0011, q, c)
-					VegLib._v(st, p + w * s * float(fat[k]) + e, q, c)
-		for k in rings.size() - 1:
-			var ca: Color = rings[k][1]
-			var cb: Color = rings[k + 1][1]
-			ca.a = rings[k][2]
-			cb.a = rings[k + 1][2]
-			for s in 4:
-				var e0: Array = rings[k][0][s]
-				var e1: Array = rings[k][0][(s + 1) % 4]
-				var f0: Array = rings[k + 1][0][s]
-				var f1: Array = rings[k + 1][0][(s + 1) % 4]
-				for v: Array in [[e0, ca], [f0, cb], [f1, cb], [e0, ca], [f1, cb], [e1, ca]]:
-					VegLib._v(st, v[0][0], v[0][1], v[1])
-		# the long leaves, the lower one dry already
-		for j in 2:
-			var u := [0.36, 0.68][j] as float
-			var from := at + Vector3.UP * h * u + out * lean * u * u
-			var g := r.randf() * TAU
-			var o := Vector3(cos(g), 0, sin(g))
-			var l := r.randf_range(0.13, 0.20)
-			var dry := Color(0.36, 0.26, 0.09) if j == 0 else Color(0.20, 0.25, 0.06).lerp(Color(0.44, 0.33, 0.10), ripe)
-			_strip(st, [from, from + o * l * 0.45 + Vector3.UP * l * 0.55, from + o * l * 1.05 + Vector3.UP * l * (0.35 - 0.5 * r.randf())], o.cross(Vector3.UP), 0.0055, 0.0008, dry * 0.8, dry, tall)
-	var m := VegLib._done(st)
-	_cache[key] = m
-	return m
+				var d := (p - (was[1] as Vector3)).normalized()
+				var up := s.cross(d).normalized()
+				if up.y < 0.0:
+					up = -up
+				for h in 2:
+					var lean := (up + s * (0.45 if h == 0 else -0.45) + Vector3.UP * 0.35).normalized()
+					var rib := (up + Vector3.UP * 0.35).normalized()
+					var edge: Color = was[3]
+					var pale := edge * 1.45
+					pale.a = edge.a
+					var edge2 := c
+					var pale2 := c * 1.45
+					pale2.a = c.a
+					var q := [[was[h * 2], lean, edge], [was[1], rib, pale], [p, rib, pale2], [now[h * 2], lean, edge2]]
+					for j: int in ([0, 1, 2] if k == m else [0, 1, 2, 0, 2, 3]):
+						VegLib._v(st, q[j][0], q[j][1], q[j][2])
+			was = now
+	# the ears, each in the corner of a leaf
+	for e in 2:
+		var y := [0.66, 0.84][e] as float
+		var a := (0.25 if e == 0 else PI + 0.35)
+		var out := Vector3(cos(a), 0, sin(a))
+		var d := (Vector3.UP + out * 0.42).normalized()
+		var from: Vector3 = stem_at.call(y) + out * 0.012
+		var husk := Color(0.24, 0.30, 0.085)
+		var size: float = [1.0, 0.8][e]
+		var prof := [[0.0, 0.010], [0.05, 0.024], [0.12, 0.0265], [0.18, 0.018], [0.215, 0.006]]
+		var x := d.cross(out).normalized()
+		var z := x.cross(d)
+		var seg := 4 if far else 7
+		for k in prof.size() - 1:
+			if far and k == 0:
+				continue
+			for s in seg:
+				var q: Array = []
+				for v: Array in [[k, s], [k + 1, s], [k + 1, s + 1], [k, s + 1]]:
+					var t := TAU * float(v[1]) / seg
+					var o := x * cos(t) + z * sin(t)
+					var c := husk * (0.78 + 0.30 * float(int(v[1]) % 2)) * lerpf(0.85, 1.2, float(v[0]) / 4.0)
+					c.a = pow(y / tall, 1.4)
+					q.append([from + d * float(prof[v[0]][0]) * size + o * float(prof[v[0]][1]) * size, (o + d * 0.2).normalized(), c])
+				for j: int in [0, 1, 2, 0, 2, 3]:
+					VegLib._v(st, q[j][0], q[j][1], q[j][2])
+		var tip := from + d * 0.205 * size
+		for s in (2 if far else 7):
+			var t := TAU * s / 7.0
+			var o := (x * cos(t) + z * sin(t))
+			_strip(st, [tip, tip + d * 0.045 + o * 0.016, tip + d * 0.050 + o * 0.048 - Vector3.UP * 0.030], d.cross(o).normalized(), 0.0045 if far else 0.0022, 0.0012, Color(0.33, 0.17, 0.07), Color(0.20, 0.09, 0.04), tall)
+	# the tassel
+	var end: Vector3 = pts[-1]
+	var straw := Color(0.50, 0.38, 0.17)
+	for s in (4 if far else 9):
+		var a := s * 2.4
+		var o := Vector3(cos(a), 0, sin(a))
+		var l := rng.randf_range(0.13, 0.20) if s else 0.24
+		var k := 0.0 if s == 0 else rng.randf_range(0.35, 0.85)
+		var from := end + Vector3.UP * (0.0 if s == 0 else 0.010 * s)
+		_strip(st, [from, from + (Vector3.UP + o * k * 0.6).normalized() * l * 0.55, from + (Vector3.UP * (1.0 - k * 0.35) + o * k).normalized() * l], o.cross(Vector3.UP).normalized() if s else Vector3.RIGHT, 0.0085 if far else 0.0036, 0.0050 if far else 0.0026, straw * 0.75, straw, tall)
+	var m2 := VegLib._done(st)
+	_cache[key] = m2
+	return m2
 
 static func _p(st: SurfaceTool, p: Vector3, n: Vector3, c: Color, id := 0.0) -> void:
 	st.set_normal(n)
