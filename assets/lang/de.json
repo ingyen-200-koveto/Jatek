@@ -214,7 +214,7 @@
 "n_deer": "Es will nicht die Schnecken, es will deinen Eimer. Knackt hinter dir ein Zweig, dreh dich um und leuchte es an!",
 "n_deer_t": "Ein Reh am Feldrand!",
 "n_drop": "Das Reh hat den Eimer von %s fallen lassen.",
-"n_drop_me": "Dein Eimer liegt %d m entfernt im Gras. Hol ihn!",
+"n_drop_me": "Dein Eimer liegt %s entfernt im Gras. Hol ihn!",
 "n_drop_t": "Fallen gelassen!",
 "n_full": "Ab zum Händler!",
 "n_full_t": "Eimer voll",
@@ -1129,11 +1129,5 @@
 "q_radio_2": "Eine Schnecke redet, und ich zahle. Schöne Welt.",
 "aw_village7": "Das ganze Dorf",
 "aw_village7_d": "Bringt in Snail Hollow alles in Ordnung, was kaputt ist.",
-"sp_candy": "Zuckerstangenschnecke",
-"sp_star": "Sternenbannerschnecke",
-"pk_candy": "Solange sie bei euch wohnt: Zuckerrausch, alle gehen schneller.",
-"pk_star": "Solange sie bei euch wohnt: Die Leute im Tal zahlen für jeden Gefallen die Hälfte mehr.",
-"air_candy": "Ein Hörer sagt, die Schnecken im Obstgarten hätten Streifen wie Zuckerstangen. Bitte nicht daran lecken.",
-"air_star": "Jemand hat oben am alten Fort eine Schnecke mit Sternen gesehen. Wir haben zu etwas Schlaf geraten.",
 "team_share": "Mehr Sammler bringen mehr Schnecken, deshalb ist jede weniger wert: bei %d Leuten %d %% des üblichen Preises."
 }

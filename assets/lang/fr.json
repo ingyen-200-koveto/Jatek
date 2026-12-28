@@ -214,7 +214,7 @@
 "n_deer": "Ce ne sont pas les escargots qui l'intéressent, c'est ton seau. Si une brindille craque, retourne-toi et éclaire-le !",
 "n_deer_t": "Un chevreuil en bordure du champ !",
 "n_drop": "Le chevreuil a lâché le seau de %s.",
-"n_drop_me": "Ton seau est dans l'herbe à %d m. Va le chercher !",
+"n_drop_me": "Ton seau est dans l'herbe à %s. Va le chercher !",
 "n_drop_t": "Il l'a lâché !",
 "n_full": "Direction l'acheteur !",
 "n_full_t": "Seau plein",
@@ -1129,11 +1129,5 @@
 "q_radio_2": "Un escargot parle, et c'est moi qui paie. Drôle de monde.",
 "aw_village7": "Tout le village",
 "aw_village7_d": "Réparez tout ce qu'il y a à réparer à Snail Hollow.",
-"sp_candy": "Escargot sucre d'orge",
-"sp_star": "Escargot étoilé",
-"pk_candy": "Tant qu'il vit chez vous : le coup de fouet du sucre, tout le monde marche plus vite.",
-"pk_star": "Tant qu'il vit chez vous : les gens de la vallée paient chaque service moitié plus cher.",
-"air_candy": "Un auditeur affirme que les escargots du verger ont des rayures de sucre d'orge. Merci de ne pas les lécher.",
-"air_star": "Quelqu'un a vu un escargot avec des étoiles, là-haut, au vieux fort. Nous lui avons conseillé de dormir un peu.",
 "team_share": "Plus vous êtes nombreux, plus vous rapportez d'escargots, et moins chacun vaut : à %d, %d %% du prix habituel."
 }

@@ -853,7 +853,7 @@ const TXT := {
 	"n_grab": ["%s vödrével rohan el egy szarvas!", "A deer is running off with %s's bucket!"],
 	"n_knock": ["Beledugta az orrát a kiskocsiba, és kiborított %d csigát.", "It stuck its nose into the handcart and knocked out %d snails."],
 	"n_drop_t": ["Elejtette!", "It dropped it!"],
-	"n_drop_me": ["A vödröd %d méterre fekszik a fűben. Menj érte!", "Your bucket is lying in the grass %d m away. Go and get it!"],
+	"n_drop_me": ["A vödröd %s-re fekszik a fűben. Menj érte!", "Your bucket is lying in the grass %s away. Go and get it!"],
 	"n_drop": ["A szarvas elejtette %s vödrét.", "The deer dropped %s's bucket."],
 	"n_back_t": ["Megvan a vödör!", "Got the bucket back!"],
 	"n_back_me": ["Ami benne maradt, az megvan. Szedhetsz tovább.", "Whatever stayed in is still there. Back to picking."],
@@ -1125,8 +1125,6 @@ const TXT := {
 	"air_shower": ["Időjárás: mindjárt zápor. Vigyetek üres vödröt, de ne a víznek.", "The weather: a shower any minute now. Bring an empty bucket, and not for the water."],
 	"air_dry": ["Időjárás: nekem kicsit száraz. Mennek a locsolók. Köszönjük, víztorony.", "The weather: a little dry for my taste. The sprinklers are on. Thank you, water tower."],
 	"air_song": ["És most egy szám. Hosszú.", "And now a song. It's a long one."],
-	"air_candy": ["Egy hallgatónk szerint a gyümölcsösben cukorkacsíkos csigák élnek. Kérjük, ne nyaljátok meg őket.", "A listener says the snails in the orchard have candy stripes. Please don't lick them."],
-	"air_star": ["Valaki csillagos csigát látott fönt a régi erődnél. Azt tanácsoltuk neki, hogy aludjon egyet.", "Somebody saw a snail with stars on it, up at the old fort. We told them to get some sleep."],
 	"ban_mended_t": ["Kész van!", "Fixed!"],
 	"kit_head": ["Nell boltja  ·  a következő éjszakára", "Nell's store  ·  for the next night"],
 	"k_tea": ["Egy termosz kávé", "A thermos of coffee"],
@@ -1227,8 +1225,6 @@ const TXT := {
 	"sp_golden": ["Aranycsiga", "Golden Snail"],
 	"sp_glow": ["Világító csiga", "Glowing snail"],
 	"sp_ghost": ["Szellemcsiga", "Ghost snail"],
-	"sp_candy": ["Cukorkacsiga", "Candy-striped snail"],
-	"sp_star": ["Csillagos-sávos csiga", "Star-Spangled Snail"],
 	"pk_glow": ["Csak viharban bújik elő.", "It only comes out in a storm."],
 	"pk_ghost": ["Csak ködben jár.", "It only walks in the fog."],
 	"pk_albino": ["Amíg nálatok lakik: a fejlámpák negyedével messzebb világítanak.", "While it lives with you: your headlamps reach a quarter farther."],
@@ -1237,8 +1233,6 @@ const TXT := {
 	"pk_ram": ["Amíg nálatok lakik: kürtszó figyelmeztet, ha a szarvas mögötted ólálkodik.", "While it lives with you: a little horn warns you when the deer sneaks up behind you."],
 	"pk_glass": ["Amíg nálatok lakik: olyan halkan jártok, hogy a csigák nem húzódnak be tőletek.", "While it lives with you: you walk so softly that the snails don't pull in."],
 	"pk_golden": ["Amíg nálatok lakik: Earl tíz százalékkal többet fizet.", "While it lives with you: Earl pays ten percent more."],
-	"pk_candy": ["Amíg nálatok lakik: cukorláz, mindenki gyorsabban jár.", "While it lives with you: a sugar rush, everybody walks faster."],
-	"pk_star": ["Amíg nálatok lakik: a völgyben felével többet fizetnek minden szívességért.", "While it lives with you: folks around here pay half as much again for every errand."],
 	"tanks_why": ["A legtöbb ritka fajta tud valamit. Ha eladjátok az utolsót, elfelejtitek ti is.", "Most rare kinds know a trick. Sell the last one and you forget it too."],
 	# customiser
 	"c_skin": ["Bőrszín", "Skin"],
@@ -1586,6 +1580,10 @@ func fmt_weight(kg: float) -> String:
 ## What a pound (or a kilogram) costs.
 func fmt_price(per_kg: float) -> String:
 	return fmt_money(per_kg / LB) + " / lb" if pounds() else fmt_money(per_kg) + " / kg"
+
+## How far off something is, for signs that change as one walks: whole metres, or round feet.
+func fmt_far(m: float) -> String:
+	return "%d ft" % (roundi(m * FT / 5.0) * 5) if pounds() else "%d m" % int(m)
 
 func fmt_len(m: float, digits := 0) -> String:
 	return _decimal(("%.*f" % [digits, m * FT])) + " ft" if pounds() else _decimal("%.*f" % [digits, m]) + " m"

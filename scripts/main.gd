@@ -2161,7 +2161,7 @@ func _deer_dropped(who: int, p: Vector3, by := 0) -> void:
 		return
 	if who == Net.me():
 		var dist := int(player.global_position.distance_to(p))
-		tell(Game.t("n_drop_me") % dist, 7.0)
+		tell(Game.t("n_drop_me") % Game.fmt_far(dist), 7.0)
 
 ## Host: the buyer lends somebody robbed of their bucket another one. What was in the old one is still
 ## out there with it, and can be poured over when they find it.
@@ -3505,7 +3505,7 @@ func _test_belongings() -> void:
 	if _args.has("village"):
 		Game.village = list.call("village", Village.REPAIRS.map(func(r: Dictionary) -> String: return r.id))
 	if _args.has("keep"):
-		for sp in list.call("keep", ["2", "3", "4", "5", "6", "7", "10", "11"]):
+		for sp in list.call("keep", ["2", "3", "4", "5", "6", "7"]):
 			var r: Array = Snail.RARE[int(sp)]
 			Game.collection.append([int(sp), (float(r[3]) + float(r[4])) * 0.5, float(int(sp)) * 3.1])
 	if _args.has("picked"):

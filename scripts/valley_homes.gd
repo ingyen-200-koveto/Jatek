@@ -157,14 +157,18 @@ func _one(id: String) -> void:
 	# walls, slopes and the door hide what is behind them
 	var up := UP if kind == "m" else 0.0
 	var top := 2.10 + up
-	var sheet := Blinds.new().roof(-5.0, 5.0, 2.95, 1.85 + up, 4.36 + up, -4.80, 4.80, -0.35, 2.60 if not p else 1.23)
-	sheet.wall(Vector2(-4.80, -2.60), Vector2(4.80, -2.60), -0.35, top)
+	var deep_in := 1.23 if p else 2.60                       # (behind a porch the rooms are not as deep as the roof)
+	var sheet := Blinds.new().roof(-5.0, 5.0, 2.95, 1.85 + up, 4.36 + up, INF, 4.80, -0.35, deep_in).gable(-4.80, 2.95, 1.85 + up, 4.36 + up, top, deep_in)
+	# all but the windows of the rooms, whoever is inside looks out of them (hazak.py: opening)
+	var win := func(from: float, mid: float, wide: float, sill: float, high: float) -> Array:
+		return [mid - wide * 0.5 - from, mid + wide * 0.5 - from, sill, sill + high]
+	var sill := 0.91 if p else 0.86
+	sheet.pierced(Vector2(-4.80, -2.60), Vector2(-4.80, deep_in), -0.35, top, [win.call(-2.60, -1.42 if p else -0.80, 0.68, 0.84, 0.90), win.call(-2.60, 0.06 if p else 0.80, 0.68, 0.84, 0.90)])
+	sheet.pierced(Vector2(-4.80, -2.60), Vector2(4.80, -2.60), -0.35, top, [win.call(-4.80, -2.2, 0.52, 0.96, 0.62)] + ([] if p else [win.call(-4.80, 2.6, 0.52, 0.96, 0.62)]))
 	if p:
-		# the rooms are not as deep as the roof: the gables go on over the porch
-		for g: float in [-4.80, 4.80]:
-			sheet.wall(Vector2(g, -2.60), Vector2(g, -1.23), -0.35, top)
-	sheet.wall(Vector2(-4.80, front - 0.11), Vector2(dx - 0.42, front - 0.11), 0.1, top)
-	sheet.wall(Vector2(dx + 0.42, front - 0.11), Vector2(4.80, front - 0.11), 0.1, top)
+		sheet.wall(Vector2(4.80, -2.60), Vector2(4.80, -1.23), -0.35, top)
+	sheet.pierced(Vector2(-4.80, front - 0.11), Vector2(dx - 0.42, front - 0.11), 0.1, top, [win.call(-4.80, -3.55 if p else -3.0, 0.68, sill - 0.02, 0.90)])
+	sheet.pierced(Vector2(dx + 0.42, front - 0.11), Vector2(4.80, front - 0.11), 0.1, top, [win.call(dx + 0.42, 0.35 if p else 1.75, 0.68, sill - 0.02, 0.90)])
 	sheet.wall(Vector2(dx - 0.42, front - 0.11), Vector2(dx + 0.42, front - 0.11), 2.12, 2.14 + up)
 	sheet.put(t, xf)
 	var shut := Blinds.new().wall(Vector2(dx - 0.42, front - 0.15), Vector2(dx + 0.42, front - 0.15), 0.1, 1.75).put(t, xf)

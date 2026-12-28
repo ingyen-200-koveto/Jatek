@@ -786,7 +786,7 @@ func _update_tut_mark() -> void:
 		sp = cam.unproject_position(p)
 	tut_mark.set_meta("behind", behind)
 	var dist := cam.global_position.distance_to(p)
-	tut_mark.set_meta("label", "%s  %d m" % [Game.t("tut_mark"), int(round(dist))] if dist > 2.0 else "")
+	tut_mark.set_meta("label", Game.t("tut_mark") + "  " + Game.fmt_far(dist) if dist > 2.0 else "")
 	tut_mark.visible = true
 	tut_mark.position = (sp * k - tut_mark.size * 0.5).clamp(Vector2(10, 80), root.size - tut_mark.size - Vector2(10, 40))
 	tut_mark.queue_redraw()

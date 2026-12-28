@@ -23,12 +23,7 @@ func _init(info: Dictionary, length: float, dry: bool) -> void:
 		_put(8.0 + APART * 1.2, "air_dry")
 	for k: Array in [[0.52, 1], [0.84, 2]]:
 		_put(float(k[0]) * length, "air_price_%d" % ((first + int(k[1])) % 3 + 1), true, false)
-	# and in between a song, or what a listener has seen, as long as we have none of that kind at home
-	var more := ["air_song"]
-	for q: Array in [[Snail.Species.CANDY, "air_candy"], [Snail.Species.STAR, "air_star"]]:
-		if not Village.perk(q[0]):
-			more.append(q[1])
-	_put(0.34 * length, more[absi(int(info.get("seed", 0))) / 3 % more.size()], false, false)
+	_put(0.34 * length, "air_song", false, false)
 	_plan.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 
 func _put(at: float, key: String, price := false, must := true) -> void:

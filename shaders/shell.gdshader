@@ -16,7 +16,7 @@ instance uniform float sense = 0.0;
 instance uniform float seed = 0.0;
 instance uniform float bands = 0.0;      // colouring: 0 Roman, 1 grove snail (yellow, bold dark bands),
                                          // 2 albino, 3 pond snail, 4 ramshorn, 5 glass snail, 6 golden,
-                                         // 7 the glowing snail of the storms, 8 candy stripes, 9 stars and stripes
+                                         // 7 the glowing snail of the storms
 
 varying vec3 world_pos;
 varying vec3 obj_pos;
@@ -39,19 +39,6 @@ float noise2(vec2 p) {
 	float c = hash(i.x + (i.y + 1.0) * 57.0);
 	float d = hash(i.x + 1.0 + (i.y + 1.0) * 57.0);
 	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
-}
-
-const float TURNS = 4.6;                 // of the shell these two are painted on (see MeshLib.SHAPES)
-
-// How far p is outside a five-pointed star of radius 1 (below 0: inside), one point up.
-float star(vec2 p) {
-	float a = atan(p.x, p.y);
-	a = abs(mod(a + 0.6283185, 1.2566371) - 0.6283185);
-	vec2 q = length(p) * vec2(cos(a), sin(a));
-	// the edge from a point (1, 0) to the notch beside it
-	const vec2 notch = 0.45 * vec2(0.8090170, 0.5877853);
-	vec2 e = notch - vec2(1.0, 0.0);
-	return dot(q - vec2(1.0, 0.0), normalize(vec2(e.y, -e.x)));
 }
 
 // bump mapping from a height field without tangents (Mikkelsen 2010), all in view space
@@ -139,59 +126,6 @@ void fragment() {
 			float run = 0.62 + 0.38 * sin(u * 24.0 - TIME * 2.6 + sd);
 			own_light = vec3(0.16, 1.0, 0.72) * (band * run * 1.9 + 0.030);
 			own_light = mix(own_light, vec3(0.40, 1.0, 0.86) * 0.9, lipk * 0.8);
-		} else if (kind == 8) {
-			// the candy snail: a broad red stripe and a thin one, wound round the whorl like round a candy cane
-			float th = u * TURNS * 6.2831853;
-			float a = v * 6.2831853;
-			float wob = (noise2(vec2(u * 60.0, vv * 6.0) + sd) - 0.5) * 0.10;
-			float p = 7.0 * (1.95 * th - a) / 6.2831853 + wob + sd;   // (seven of them: they meet where v starts again)
-			float w = clamp(fwidth(p), 0.001, 1.0);
-			p = fract(p);
-			float broad = smoothstep(0.215 + w, 0.215 - w, abs(p - 0.30));
-			float thin = smoothstep(0.035 + w, 0.035 - w, abs(p - 0.77)) * 0.85;
-			float red = mix(max(broad, thin), 0.48, smoothstep(0.35, 0.8, w));
-			vec3 cream = vec3(0.80, 0.71, 0.58) * (0.92 + 0.14 * noise1(u * 95.0 + sd * 5.0));
-			// painted by hand, one would say: it lies thinner here and there along the growth lines
-			red *= 0.86 + 0.16 * noise1(g * 0.21 + vv * 4.0);
-			col = mix(cream, vec3(0.50, 0.030, 0.034), red);
-			col = mix(col, vec3(0.62, 0.36, 0.28), smoothstep(0.15, 0.0, u) * 0.7);
-			h *= 0.55;
-			rough_k = 0.62;
-			lip_col = vec3(0.92, 0.84, 0.74);
-		} else if (kind == 9) {
-			// the star-spangled snail: stripes that run along the whorl below, and above them the night with its stars
-			float th = u * TURNS * 6.2831853;
-			float a = (vv - 0.25) * 6.2831853;                         // 0 at the periphery, up towards the suture
-			vec3 cream = vec3(0.80, 0.72, 0.59) * (0.90 + 0.16 * noise1(u * 95.0 + sd * 5.0));
-			vec3 red = vec3(0.44, 0.032, 0.034);
-			vec3 blue = mix(vec3(0.022, 0.046, 0.165), vec3(0.036, 0.075, 0.225), noise1(u * 70.0 + sd * 3.0));
-			float s = (a + 1.60) / 0.36 + (noise1(u * 80.0 + sd) - 0.5) * 0.10;     // five stripes up to where the blue begins
-			float w = clamp(fwidth(s), 0.001, 1.0);
-			float f = abs(fract(s * 0.5) - 0.5) * 2.0;                 // 1 in the middle of a red one, 0 in the middle of a white one
-			vec3 low = mix(cream, red, mix(smoothstep(0.5 - w, 0.5 + w, f), 0.5, smoothstep(0.5, 1.0, w)));
-			float best = 1.0;
-			float px = 0.0;
-			for (int i = 0; i < 2; i++) {
-				float ar = 0.56 + 0.52 * float(i);                     // two rows of them
-				float k = 1.0 + 0.95 * cos(ar);
-				float n = i == 0 ? 17.0 : 14.0;                        // so many in a turn
-				float x = th * n / 6.2831853 + 0.5 * float(i) + sd;
-				float r = i == 0 ? 0.215 : 0.185;
-				vec2 q = vec2((fract(x) - 0.5) * 6.2831853 / n * k, a - ar) / r;
-				float turn_by = (hash(floor(x) + float(i) * 31.0) - 0.5) * 0.7;
-				q = mat2(vec2(cos(turn_by), sin(turn_by)), vec2(-sin(turn_by), cos(turn_by))) * q;
-				best = min(best, star(q));
-				px = max(px, fwidth(a) / r);
-			}
-			px = clamp(px, 0.004, 1.0);
-			float st = mix(smoothstep(px, -px, best), 0.26, smoothstep(0.35, 0.9, px));
-			vec3 up = mix(blue, cream, st);
-			float edge = clamp(fwidth(a), 0.002, 0.5);
-			col = mix(low, up, smoothstep(0.20 - edge, 0.20 + edge, a));
-			col = mix(col, vec3(0.30, 0.28, 0.32), smoothstep(0.13, 0.0, u) * 0.6);
-			h *= 0.6;
-			rough_k = 0.7;
-			lip_col = vec3(0.93, 0.86, 0.76);
 		} else {
 			// golden: a legend among the pickers
 			col = mix(vec3(1.0, 0.74, 0.3), vec3(0.85, 0.52, 0.16), smoothstep(0.1, 0.4, abs(vv - 0.25)) * 0.6);

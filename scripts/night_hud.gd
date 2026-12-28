@@ -802,11 +802,11 @@ var _w: World
 ## and we are down in the cellar, or the other way round, the sign is over the way that leads to it.
 func _mark_on(id: String, at: Vector3, me: Vector3, near: float, what: String, up := 0.0) -> void:
 	var d := _w.far(me, at) if at != Vector3.INF and _w else 0.0
-	_place_mark(id, _w.way(me, at + Vector3(0, up, 0)) if at != Vector3.INF and _w and d > near else Vector3.INF, "%s  %d m" % [what, int(d)])
+	_place_mark(id, _w.way(me, at + Vector3(0, up, 0)) if at != Vector3.INF and _w and d > near else Vector3.INF, what + "  " + Game.fmt_far(d))
 
 ## Something somebody has lost, not far from here (INF: nothing).
 func set_thing_mark(at: Vector3, what: String, me: Vector3) -> void:
-	_place_mark("thing", at + Vector3(0, 0.35, 0) if at != Vector3.INF else Vector3.INF, "%s  %d m" % [what, int(me.distance_to(at)) if at != Vector3.INF else 0])
+	_place_mark("thing", at + Vector3(0, 0.35, 0) if at != Vector3.INF else Vector3.INF, what + "  " + Game.fmt_far(me.distance_to(at) if at != Vector3.INF else 0.0))
 
 ## Our own handcart, left standing somewhere (INF: it is with us, or there is none).
 func set_cart_mark(at: Vector3, me: Vector3) -> void:

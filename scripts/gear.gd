@@ -567,6 +567,9 @@ static func _sack_shape(n: Node3D) -> void:
 		t.position = Vector3(0.012, float(n.get_meta("grip")) - 0.052 + b.position.y, 0.040 + f * (0.015 + 0.010 * f))
 		t.basis = Basis(Vector3.RIGHT, -deg_to_rad(18.0 + f * (4.5 + 15.0 * f))) * Basis(Vector3.UP, 0.25)
 
+## Where it hangs on those that are worn: on the outside, from the leather rim of the bag, the basket's rim, the can's ear.
+const BELL_AT := {"taska": [Vector3(0.120, 0.300, 0.118), 0.35], "puttony": [Vector3(0.158, 0.535, 0.150), 0.85], "kanna": [Vector3(0.150, 0.405, 0.075), 1.35]}
+
 ## Nell's cowbell on a bucket, beside where the hand goes: only on nights it was bought for.
 static func bell_on(n: Node3D) -> void:
 	var id := String(n.get_meta("id"))
@@ -578,6 +581,11 @@ static func bell_on(n: Node3D) -> void:
 		n.add_child(t)
 		n.set_meta("bell", t)
 		_sack_shape(n)
+		return
+	if BELL_AT.has(id):
+		var w := part("kolomp", BELL_AT[id][0], KIS)
+		w.rotation.y = BELL_AT[id][1]
+		n.add_child(w)
 		return
 	var on: Node3D = n.get_meta("handle") if n.has_meta("handle") else n
 	var holder: MeshInstance3D = on if on is MeshInstance3D else n.get_child(0)
@@ -597,7 +605,7 @@ static func bell_on(n: Node3D) -> void:
 				near = top - v.y
 				z = v.z
 	var b := part("kolomp", Vector3(x, top - 0.007, z), KIS)
-	b.rotation.y = PI * 0.5 if id in ["puttony", "kanna"] else 0.25
+	b.rotation.y = 0.25
 	holder.add_child(b)
 
 ## The handle on its hinges; it stands up in the hand and falls down when the bucket is put down.

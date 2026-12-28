@@ -31,11 +31,11 @@ BEAT = 14                                                           # frames to 
 
 # name, beats, has the display on it, sound level, [hu, en], caption from-till (s in the shot; a word between * is honey yellow)
 SHOTS = [
-    ("szem", 8, 0, 1.0, ("Magyarországon ezt *tényleg* csinálják.", "In Hungary, people *really* do this."), (0.35, 9.0)),
+    ("szem", 8, 0, 1.0, ("Igen, ezt *tényleg* csinálják.", "Yes, people *really* do this."), (0.35, 9.0)),
     ("szedes", 12, 1, 0.9, ("Esős éjszaka. Fejlámpa. *Vödör.*", "Rainy night. Headlamp. *Bucket.*"), (0.25, 3.7)),
     ("kapu", 8, 0, 0.8, ("*1–4 játékos*, közelségi hangchattel", "*1–4 players*, proximity voice chat"), (0.2, 9.0)),
     ("csuszas", 8, 0, 1.25, None, None),                            # (down on beat 32: that is where the tune gets going)
-    ("eladas", 8, 1, 1.0, ("Add el *Dezsőnek*…", "Sell them to *Dezső*…"), (0.2, 9.0)),
+    ("eladas", 8, 1, 1.0, ("Add el *Earlnek*…", "Sell them to *Earl*…"), (0.2, 9.0)),
     ("feszer", 7, 1, 1.0, ("…és vegyél *jobb szerszámot!*", "…and buy *better gear!*"), (0.1, 9.0)),
     ("gereblye", 7, 1, 1.0, None, None),
     ("szarvas", 7, 0, 1.0, ("Vigyázz a *vödrödre!*", "Watch your *bucket!*"), (0.2, 9.0)),
@@ -53,7 +53,7 @@ SHOTS = [
     ("vihar", 4, 0, 1.1, ("Viharban *világító csiga*…", "*Glowing snails* in a storm…"), (0.03, 9.0)),
     ("kod", 3, 0, 1.0, ("…ködben *szellemcsiga!*", "…*ghost snails* in the fog!"), (0.03, 9.0)),
     ("gyujtemeny", 3, 0, 0.8, ("Gyűjtsd össze *mindet!*", "Collect *every one!*"), (0.03, 9.0)),
-    ("falu", 10, 0, 0.8, ("Keltsd *új életre* a falut!", "Bring the village *back to life!*"), (0.3, 9.0)),
+    ("falu", 10, 0, 0.8, ("Keltsd *új életre* a várost!", "Bring the town *back to life!*"), (0.3, 9.0)),
     ("arany", 4, 0, 0.9, ("…és találd meg az *Aranycsigát!*", "…and find the *Golden Snail!*"), (0.05, 9.0)),
     ("dobogo", 4, 0, 0.8, ("…és találd meg az *Aranycsigát!*", "…and find the *Golden Snail!*"), (-9.0, 9.0)),   # (it is still there)
     ("raketa", 6, 0, 1.0, None, None),
@@ -66,7 +66,7 @@ BEGINS = {"csuszas": 2}                                             # so many of
 PLOP = 9 * BEAT / FPS                                               # one more snail lands in a bucket, when the tune is over (s of the end card)
 # a list that grows by a word with every cut, each word staying where it is
 LIFT = {"szedes": 1.18, "gereblye": 1.24, "hajsza": 1.26, "csuszas": 1.14, "szarvas": 1.10, "suni": 1.12, "raketa": 1.14, "arany": 1.06}
-LIST = (("Rét,", "erdő,", "nádas,", "*borospince*"), ("Meadow,", "forest,", "marsh,", "*wine cellar*"))
+LIST = (("Rét,", "erdő,", "mocsár,", "*szeszcsempészpince*"), ("Meadow,", "woods,", "swamp,", "*bootleggers' cellar*"))
 
 
 def opt(name, default=None):
@@ -152,6 +152,7 @@ def caption(text, size=92):
 
 def in_line(words, size=92):
     """Each word's own picture, and where its middle is when they stand in one line in the middle of the screen."""
+    size = int(min(size, size * (W - 220) / font(size).getlength(" ".join(words).replace("*", ""))))
     f = font(size)
     gap = f.getlength(" ") * 1.02
     wide = [sum(f.getlength(c) if c != " " else gap for c in w.replace("*", "")) for w in words]

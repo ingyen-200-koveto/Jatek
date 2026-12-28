@@ -214,7 +214,7 @@
 "n_deer": "No quiere los caracoles, quiere tu cubo. Si oyes crujir una rama, date la vuelta y alúmbralo.",
 "n_deer_t": "¡Un corzo al borde del campo!",
 "n_drop": "El corzo ha soltado el cubo de %s.",
-"n_drop_me": "Tu cubo está en la hierba a %d m. ¡Ve a por él!",
+"n_drop_me": "Tu cubo está en la hierba a %s. ¡Ve a por él!",
 "n_drop_t": "¡Lo ha soltado!",
 "n_full": "¡Al comprador!",
 "n_full_t": "Cubo lleno",
@@ -1129,11 +1129,5 @@
 "q_radio_2": "Habla un caracol y pago yo. Qué mundo.",
 "aw_village7": "El pueblo entero",
 "aw_village7_d": "Arreglad todo lo que hay que arreglar en Snail Hollow.",
-"sp_candy": "Caracol de caramelo",
-"sp_star": "Caracol de barras y estrellas",
-"pk_candy": "Mientras viva con vosotros: subidón de azúcar, todos andáis más rápido.",
-"pk_star": "Mientras viva con vosotros: la gente del valle paga la mitad más por cada recado.",
-"air_candy": "Un oyente dice que los caracoles de los manzanos tienen rayas de caramelo. Por favor, no los chupéis.",
-"air_star": "Alguien ha visto un caracol con estrellas arriba, en el viejo fuerte. Le hemos recomendado dormir un poco.",
 "team_share": "Cuantos más seáis, más caracoles traéis, así que cada uno vale menos: siendo %d, el %d %% del precio habitual."
 }

@@ -957,18 +957,9 @@ func lit_at(p: Vector3) -> bool:
 const RARE_WOOD := [[Snail.Species.ALBINO, 0.0025], [Snail.Species.LEFTY, 0.0018]]
 const RARE_MARSH := [[Snail.Species.POND, 0.006], [Snail.Species.RAMSHORN, 0.004], [Snail.Species.ALBINO, 0.0015]]
 
-## Two that live in one place each: the candy-striped one under the apple trees, the star-spangled one up at the fort.
-const RARE_ORCHARD := [[Snail.Species.CANDY, 0.014], [Snail.Species.ALBINO, 0.003]]
-const RARE_FORT := [[Snail.Species.STAR, 0.011], [Snail.Species.ALBINO, 0.003]]
-
 func rare_at(p: Vector3) -> Array:
 	if is_under(p) and cellar:
 		return cellar.rare
-	var from := func(id: String) -> float: return Vector2(p.x - float(J.places[id][0]), p.z - float(J.places[id][1])).length()
-	if from.call("gyumolcsos") < 17.0:
-		return RARE_ORCHARD
-	if from.call("var") < 27.0:
-		return RARE_FORT
 	var z := zone_at(p.x, p.z)
 	if z.y > 0.45:
 		return RARE_MARSH

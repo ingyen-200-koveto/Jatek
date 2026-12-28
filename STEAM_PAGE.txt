@@ -1,4 +1,4 @@
-SNAIL PICKERS - Steam store page (0.15)
+SNAIL PICKERS - Steam store page (0.16)
 =======================================
 
 Minden kép és a trailer a játékból készült: a borítók a játék völgyében, a
@@ -67,16 +67,16 @@ At dusk you walk out the gate with a headlamp and a bucket, and you have until o
 You only hear whoever is picking near you, not the one at the far end of the swamp yelling about the deer. Your character's mouth moves with your voice. Give a friend a leg up onto a wall, or walk off with their bucket. At the end of the night you find out who was the Snail Magnet, who was the Mud Wrestler, and who was just a Tourist.
 
 [h2]From a bucket to a milk can[/h2]
-In Uncle Walt's shed it all hangs on the wall with a price tag: enamel bucket, wicker basket, burlap sack, pack basket; tongs, grabber, scoop, and the snail rake that clears a whole patch in one pull. Still not enough? Pull a handcart behind you: it takes five full buckets. And while the team buys the gear, everybody gets better at something of their own: strong, fast, quiet or sharp-eyed.
+In Uncle Walt's shed it all hangs on the wall with a price tag: enamel bucket, wicker basket, burlap sack, picking bag, pack basket; tongs, grabber, scoop, the snail rake that clears a whole patch in one pull, and a net that beats even that. Still not enough? Pull a handcart behind you: it takes five full buckets. And while the team buys the gear, everybody gets better at something of their own: strong, fast, quiet or sharp-eyed.
 
 [h2]A whole valley[/h2]
 A meadow with a windmill, a vineyard hill, old beech woods with a ruined ranger cabin, a misty swamp with a boardwalk. A lake with a boat, a frontier fort, and an old railroad with a handcar that takes two of you to pump. And somewhere a trapdoor, with a bootleggers' cellar and two caves under it. You find your way with grandpa's hand-drawn map.
 
 [h2]Bring the town back[/h2]
-Street lights, church clock, watermill, store, stage: whatever you fix helps you at night, too. The deer won't come into the light, the bell holds off the morning, Nell sells coffee at the store. Walk into any house and talk to whoever lives there: they need a hand, and they pay for it. One by one the windows light up, and people come home.
+Street lights, church clock, watermill, store, water tower, radio station, stage: whatever you fix helps you at night, too. The deer won't come into the light, the bell holds off the morning, Nell sells coffee at the store, and W-SLOW reads out tonight's snail prices. Walk into any house and talk to whoever lives there: they need a hand, and they pay for it. One by one the windows light up, and people come home.
 
 [h2]Home at Snail HQ[/h2]
-A garden with lettuce and a greenhouse, a camper full of terrariums. Rare snails can live with you, and as long as they do, each of them gives you something. Later you can trade the camper for the Snail Bus: a real yellow school bus.
+A garden with lettuce, a greenhouse and a pumpkin patch, a snail ranch, a camper full of terrariums. Rare snails can live with you, and as long as they do, each of them gives you something. Later you can trade the camper for the Snail Bus: a real yellow school bus.
 
 [h2]There is only one Golden Snail[/h2]
 Do you carry it up onto the stage, or do you sell it to Earl? There are two endings.
@@ -85,8 +85,8 @@ Do you carry it up onto the stage, or do you sell it to Earl? There are two endi
 [*]A story in ten chapters, five torn-out notebook pages, two endings
 [*]Thirteen houses to walk into, and people in them to talk to
 [*]Four odd kinds of mushrooms to eat in the rain (made up, please don't try this at home!)
-[*]Your own character: hats, coats, mustaches and glasses, all in any color
-[*]33 awards
+[*]Your own character: twelve ready-made pickers, or your own mix of hats, coats, mustaches and glasses, in any color
+[*]34 awards
 [*]Six languages, keys you can change, detailed graphics settings
 [/list]
 
@@ -108,16 +108,16 @@ Alkonyatkor kimentek a kapun fejlámpával és vödörrel, és hajnali egyig sze
 Csak azt hallod, aki a közeledben szed. Aki a mocsár túlsó végén kiabál, hogy ott a szarvas, azt nem. A karaktered szája együtt mozog a hangoddal. Tarts bakot egy barátodnak a falnál, vagy sétálj el a vödrével. Az éjszaka végén pedig kiderül, ki volt a Csigamágnes, a Sárbirkózó, és ki volt csak Turista.
 
 [h2]Vödörtől a tejeskannáig[/h2]
-Walt bácsi fészerében minden ott lóg a falon, árcédulával: zománcos vödör, fonott kosár, jutazsák, puttony; csipesz, fogókar, szedőkanál, és a csigagereblye, ami egy húzással beszedi az egész foltot. Ha ez se elég, húzz magad után kiskocsit: öt teli vödör fér rá. A felszerelést a csapat veszi közösen, de mindenki másban lesz jó: erős, gyors, halk vagy éles szemű.
+Walt bácsi fészerében minden ott lóg a falon, árcédulával: zománcos vödör, fonott kosár, jutazsák, szedőtáska, puttony; csipesz, fogókar, szedőkanál, a csigagereblye, ami egy húzással beszedi az egész foltot, és a háló, ami még azon is túltesz. Ha ez se elég, húzz magad után kiskocsit: öt teli vödör fér rá. A felszerelést a csapat veszi közösen, de mindenki másban lesz jó: erős, gyors, halk vagy éles szemű.
 
 [h2]Egy egész völgy[/h2]
 Rét szélkerékkel, szőlőhegy, öreg bükkös egy romos erdészházzal, ködös mocsár pallóúttal. Tó csónakkal, régi erőd, és egy vasút a hajtánnyal, amit ketten kell pumpálni. És valahol egy csapóajtó, ami alatt a szeszcsempészek pincéje és két barlang van. Eligazodni nagyapa rajzolt térképével lehet.
 
 [h2]Keltsd új életre a várost[/h2]
-Utcalámpák, toronyóra, vízimalom, bolt, színpad: amit megjavítotok, az éjszaka is segít. A lámpafénybe a szarvas nem mer bejönni, a harang kitolja a hajnalt, Nell kávét árul a boltban. Bármelyik házba bemehetsz, és beszélhetsz azzal, aki ott lakik: kell nekik a segítség, és meg is fizetik. Egymás után kigyulladnak az ablakok, és hazajönnek az emberek.
+Utcalámpák, toronyóra, vízimalom, bolt, víztorony, rádióállomás, színpad: amit megjavítotok, az éjszaka is segít. A lámpafénybe a szarvas nem mer bejönni, a harang kitolja a hajnalt, Nell kávét árul a boltban, a rádió pedig bemondja, mit ér ma a csiga. Bármelyik házba bemehetsz, és beszélhetsz azzal, aki ott lakik: kell nekik a segítség, és meg is fizetik. Egymás után kigyulladnak az ablakok, és hazajönnek az emberek.
 
 [h2]Otthon, a Csigabázison[/h2]
-Kert salátával és üvegházzal, lakókocsi terráriumokkal. A ritka csigák nálatok lakhatnak, és amíg ott vannak, mindegyik ad valamit. Később a lakókocsit lecserélhetitek a Csigabuszra: egy igazi sárga iskolabuszra.
+Kert salátával, üvegházzal és tökágyással, csigafarm, lakókocsi terráriumokkal. A ritka csigák nálatok lakhatnak, és amíg ott vannak, mindegyik ad valamit. Később a lakókocsit lecserélhetitek a Csigabuszra: egy igazi sárga iskolabuszra.
 
 [h2]Aranycsigából egy van[/h2]
 Felviszed a színpadra, vagy eladod Earlnek? Két befejezés van.
@@ -126,8 +126,8 @@ Felviszed a színpadra, vagy eladod Earlnek? Két befejezés van.
 [*]Tízfejezetes történet, öt kitépett naplólap, két befejezés
 [*]Tizenhárom ház, amibe be lehet menni, és akikkel ott beszélgetni lehet
 [*]Négyféle különös gomba, amit esőben megehetsz (kitaláltak, a valóságban ne próbáld!)
-[*]Saját karakter: sapkák, kabátok, bajuszok, szemüvegek, mind színezhető
-[*]33 kitüntetés
+[*]Saját karakter: tizenkét kész szedő, vagy saját keverék sapkákból, kabátokból, bajuszokból, szemüvegekből, bármilyen színben
+[*]34 kitüntetés
 [*]Hat nyelv, átállítható gombok, részletes grafikai beállítások
 [/list]
 

@@ -1,25 +1,23 @@
-SNAIL PICKERS - test version 0.15.0
+SNAIL PICKERS - test version 0.16.0
 ===================================
 
 To start: SnailPickers.exe (Windows 10/11, 64 bit). Nothing to install.
 If Windows SmartScreen speaks up: "More info" -> "Run anyway".
 (This is an unsigned test build, that is why. From Steam it won't happen.)
 
-NEW IN 0.15.0
+NEW IN 0.16.0
 -------------
- * The game is called Snail Pickers now, and it starts in English. Other
-   languages: Settings -> General -> Language (English, German, Spanish,
-   French, Polish, Hungarian).
- * Snail Hollow is an American town: clapboard farmhouses with porches, a
-   white church, a general store, a red barn, picket fences, mailboxes, corn
-   and round bales, a windmill, an old railroad depot and a frontier fort.
-   The Snail Bus is a yellow school bus with a working STOP sign.
- * Everybody in town has a new name, and new clothes.
- * A new icon. No more engine logo or engine icon anywhere.
- * The map comes out only once when you press M, and there is one watering
-   can in your hand, not two.
- * Fixed: the game closed itself as soon as the team had the jute sack.
- * Your old saved game comes along by itself.
+ * Two more things to fix in Snail Hollow: the water tower and W-SLOW, the
+   town's own radio station.
+ * Two more things to buy for the garden: a pumpkin patch, and a snail ranch
+   that pays a little every morning.
+ * Every piece of gear hangs in Uncle Walt's shed now, the new ones too:
+   picking bag, milk can, grabber, sweep net, nut gatherer, the third lamp,
+   boots and coat, and the bigger wheels for the handcart.
+ * Twelve ready-made pickers in the character editor: one click each.
+ * Jumping works in deep mud, in water and with the handcart, too.
+ * In English, how far off things are is in feet, like everything else.
+ * The team screen says what a snail is worth with so many of you.
 
 WHAT IT IS ABOUT
 ----------------
@@ -154,6 +152,10 @@ Every repair helps you at night as well:
  * The store ($200): Nell comes home and sells coffee (you are faster), a
    cowbell (the deer keeps away) and spiked soles (you don't slip), each for
    one night.
+ * Water tower ($280): on dry nights the sprinklers run all over the meadows,
+   and the snails come out as if it were raining.
+ * Radio station ($360): every night the announcer reads out what snails are
+   worth and what weather is coming, and Earl has to pay 8% more.
  * The stage ($500): no festival without it.
 As you go, the windows light up one after the other and people come home.
 
@@ -197,6 +199,9 @@ SNAIL HQ (HOME)
      compost heap .... worms for the hedgehog: it stops eating your snails and
                        sniffs out the rare ones for you
      greenhouse ...... peppers for a pot of chili: you can carry more
+     pumpkin patch ... a lot more food for your snails
+     snail ranch ..... snails of your own: Earl takes some every morning, and
+                       pays for them
  * The camper: rare snails go into the terrariums and the aquarium. As long as
    they live with you, each of them gives you something: a longer lamp beam,
    more rare ones, better footing in the mud, a warning when the deer is
@@ -257,13 +262,14 @@ STORMS, FOG, THE SNAIL RUSH
 AFTER THE NIGHT
 ---------------
 The team gets silly titles (Snail Magnet, The Deer's Favorite, Mud Wrestler,
-The Tourist...), and there are 33 awards of your own to collect on the "Awards"
+The Tourist...), and there are 34 awards of your own to collect on the "Awards"
 tab. They stay on your computer, whoever you play with.
 
 YOUR CHARACTER
 --------------
 Main menu -> "Character": name, skin, hair, eyes, nose, mouth, eyebrows, beard,
 hat, top, trousers, shoes (each in its own color) and something extra.
+Click one of the twelve little pictures to start from a ready-made picker;
 "Randomize" rolls a new one. Drag sideways to turn around.
 
 SETTINGS

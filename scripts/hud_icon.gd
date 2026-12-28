@@ -828,19 +828,6 @@ func _draw() -> void:
 			# the king: his shell winds the other way
 			_snail(Color(0.72, 0.50, 0.28), Color(0.45, 0.29, 0.15), Color(0.82, 0.70, 0.55), dark, true)
 			_poly([[-0.52, -0.60], [-0.60, -0.98], [-0.32, -0.80], [-0.12, -1.02], [0.08, -0.80], [0.36, -0.98], [0.28, -0.60]], gold)
-		"sp_candy":
-			_snail(Color(0.97, 0.90, 0.80), Color(0.82, 0.14, 0.14), Color(0.93, 0.80, 0.68), dark)
-			for k in 7:
-				var a := -2.6 + k * 0.52
-				_line(-0.12 + cos(a) * 0.52, -0.02 + sin(a) * 0.52, -0.12 + cos(a + 0.22) * 0.63, -0.02 + sin(a + 0.22) * 0.63, Color(0.82, 0.14, 0.14), 0.10)
-		"sp_star":
-			_snail(Color(0.17, 0.28, 0.62), Color(0.90, 0.28, 0.24), Color(0.62, 0.66, 0.74), dark)
-			for q in [[-0.12, -0.06, 0.21], [-0.50, 0.12, 0.13], [0.26, 0.16, 0.13], [-0.34, -0.42, 0.11], [0.18, -0.40, 0.11]]:
-				var pts: Array = []
-				for k in 10:
-					var rr: float = q[2] * (1.0 if k % 2 == 0 else 0.45)
-					pts.append([q[0] + sin(k * PI / 5.0) * rr, q[1] - cos(k * PI / 5.0) * rr])
-				_poly(pts, Color(0.98, 0.95, 0.86))
 		"sp_glass":
 			_snail(Color(0.80, 0.90, 0.62, 0.72), Color(0.52, 0.66, 0.34), Color(0.55, 0.56, 0.50), dark)
 		"sp_pond":

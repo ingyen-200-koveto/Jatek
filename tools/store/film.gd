@@ -17,7 +17,7 @@ const LOOKS := {
 	"bajusz": {"skin": "d49a73", "top": "melleny", "top_color": "6c8f3a", "hat": "kalap", "hat_color": "6b4b2e", "hair": "kopasz", "hair_color": "8c8c88", "fh": "bajusz", "eyes": "eber", "mouth": "vigyor"},
 	"szemuveg": {"skin": "e6b48e", "top": "esokabat", "top_color": "d9542b", "hat": "eso", "hat_color": "f2c230", "hair": "konty", "hair_color": "b9442a", "acc": "szemuveg", "nose": "hosszu", "eyes": "eber", "mouth": "mosoly", "brows": "vekony"},
 }
-const NAMES := {"piros": "Pista", "sarga": "Zsófi", "bajusz": "Józsi", "szemuveg": "Juci"}
+const NAMES := {"piros": "Cody", "sarga": "Sadie", "bajusz": "Hank", "szemuveg": "Betsy"}
 
 var m: Node                            # main.gd
 var shot := ""
@@ -719,7 +719,7 @@ func _go_eladas(dt: float) -> void:
 ## A whole patch with one pull of the rake.
 func _set_gereblye() -> void:
 	long = 3.34
-	gear(int(_num("bucket", 3)), 3)          # (the sack, held by its neck)
+	gear(int(_num("bucket", 3)), 4)          # (the sack, held by its neck)
 	hour(_num("hour", 0.41), 0.4)
 	hud_quiet()
 	clear_snails()
@@ -1029,7 +1029,7 @@ func _set_feszer() -> void:
 	long = 3.34
 	hud_quiet()
 	Game.money = 31850
-	Game.lv.tool = 2
+	Game.lv.tool = 3
 	(m.world as WorldBase).shed.refresh() if (m.world as WorldBase).shed.has_method("refresh") else null
 	Net.players[Net.me()].look = CharRig.sanitize(LOOKS.szemuveg)
 
@@ -1037,10 +1037,12 @@ func _shelf(k: int) -> Vector3:
 	var sh: Shed = (m.world as WorldBase).shed
 	return sh.to_global(sh._room(Shed.PLACES[k]).get_center())
 
+const RAKE := 12                       # its place in the shed (Shed.PLACES)
+
 func _go_feszer(dt: float) -> void:
 	var sh: Shed = (m.world as WorldBase).shed
-	var out := Shed._away(Shed.PLACES[8])              # (the rake)
-	var rake := _shelf(8)
+	var out := Shed._away(Shed.PLACES[RAKE])
+	var rake := _shelf(RAKE)
 	var him := sh.to_global((Folk.BENCH.shed_tool[0] as Vector3) + Vector3(0, 1.08, 0))
 	var all := sh.to_global(Vector3(-0.35, 1.15, -1.5))
 	var stop := Vector3(rake.x - 0.22, 0, rake.z) + out * 1.62
@@ -1052,7 +1054,7 @@ func _go_feszer(dt: float) -> void:
 		p.pitch = 0.0
 	eyes(all if t < 0.45 else rake if t < 2.35 else him, dt, 0.26)
 	legs(stop if t > 0.0 else Vector3.INF, 0.06, true, 1.0)
-	at(1.75, "buy", func() -> void: m._shop_buy(8))
+	at(1.75, "buy", func() -> void: m._shop_buy(RAKE))
 	if m._args.has("film_pass"):
 		m.folk().mester.speech.visible = false         # (his words would be there in one language only)
 

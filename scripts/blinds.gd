@@ -11,6 +11,18 @@ var quads := PackedVector3Array()
 func wall(a: Vector2, b: Vector2, y0: float, y1: float) -> Blinds:
 	return four(Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3(b.x, y1, b.y), Vector3(a.x, y1, a.y))
 
+## A wall with windows one can look out of: [where it begins, where it ends, its sill, its head], measured
+## along the wall, in the order in which they come.
+func pierced(a: Vector2, b: Vector2, y0: float, y1: float, holes: Array) -> Blinds:
+	var along := (b - a).normalized()
+	var at := a
+	for h: Array in holes:
+		var from := a + along * float(h[0])
+		var to := a + along * float(h[1])
+		wall(at, from, y0, y1).wall(from, to, y0, h[2]).wall(from, to, h[3], y1)
+		at = to
+	return wall(at, b, y0, y1)
+
 func four(a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> Blinds:
 	quads.append_array(PackedVector3Array([a, b, c, d]))
 	return self
@@ -22,10 +34,14 @@ func roof(x0: float, x1: float, deep: float, low: float, high: float, g0 := INF,
 		four(Vector3(x0, low, s * deep), Vector3(x1, low, s * deep), Vector3(x1, high, 0), Vector3(x0, high, 0))
 	for g: float in [g0, g1]:
 		if g != INF:
-			var at := low + (high - low) * (1.0 - wide / deep)       # where the wall meets the slope
-			four(Vector3(g, foot, -wide), Vector3(g, foot, wide), Vector3(g, at, wide), Vector3(g, at, -wide))
-			four(Vector3(g, at, -wide), Vector3(g, at, wide), Vector3(g, high, 0), Vector3(g, high, 0))
+			gable(g, deep, low, high, foot, wide)
 	return self
+
+## One gable of it, from `foot` up.
+func gable(g: float, deep: float, low: float, high: float, foot: float, wide: float) -> Blinds:
+	var at := low + (high - low) * (1.0 - wide / deep)       # where the wall meets the slope
+	four(Vector3(g, foot, -wide), Vector3(g, foot, wide), Vector3(g, at, wide), Vector3(g, at, -wide))
+	return four(Vector3(g, at, -wide), Vector3(g, at, wide), Vector3(g, high, 0), Vector3(g, high, 0))
 
 ## The sides of a block without a top or bottom.
 func block(x0: float, x1: float, z0: float, z1: float, y0: float, y1: float) -> Blinds:

@@ -89,13 +89,9 @@ func asks(house: String) -> String:
 	var q := task(house)
 	return Game.t("er_%s_ask" % house) if int(state(house).n) == 0 else Game.t("er_ask_%d" % int(q.sp[0])) % int(q.n)
 
-## The money there is for it.
-static func pay_of(q: Dictionary) -> int:
-	return int(roundf(int(q.pay) * (Village.PROUD_K if Village.perk(Snail.Species.STAR) else 1.0) / 50.0) * 50.0)
-
 ## What there is for it.
 static func reward(q: Dictionary, plus := "") -> String:
-	var got := "%s%s · %s%d XP" % [plus, Game.fmt_money(pay_of(q)), plus, int(q.xp)]
+	var got := "%s%s · %s%d XP" % [plus, Game.fmt_money(int(q.pay)), plus, int(q.xp)]
 	for k: String in ["lettuce", "paprika"]:
 		if q.has(k):
 			got += " · %s%d %s" % [plus, int(q[k]), Game.t("er_" + k)]
@@ -235,11 +231,11 @@ func _done(house: String, from: int, at: String) -> void:
 	var q := task(house)
 	has.erase(house)
 	Game.errands[house] = {"on": 0, "c": 0, "n": int(e.n) + 1, "d": int(Game.story.nights)}
-	Game.add_money(pay_of(q))
+	Game.add_money(int(q.pay))
 	Game.add_xp(int(q.xp))
 	Game.lettuce += int(q.get("lettuce", 0))
 	Game.paprika += int(q.get("paprika", 0))
-	print("[res] done %s by %d at %s: +%d" % [house, from, at, pay_of(q)])
+	print("[res] done %s by %d at %s: +%d" % [house, from, at, int(q.pay)])
 	_tell(house, "done", from, at, int(e.n))
 	Game.check_story()
 	_save()
