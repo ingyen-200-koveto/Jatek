@@ -36,8 +36,8 @@ const UPGRADES := [
 	{"id": "cart", "cost": [9000, 18000]},                           # one for the whole team (see Cart), then its balloon tyres
 ]
 ## The more of them there are, the less the snails are worth: a full team together brings in hardly more than
-## one picker alone, so it takes them as long to get on. For one, two, three and four players.
-const TEAM_K := [1.0, 0.52, 0.36, 0.28]
+## one picker alone, so it takes them as long to get on. For one to five players.
+const TEAM_K := [1.0, 0.52, 0.36, 0.28, 0.23]
 ## The garden at the base: bought once each, and they show up in the yard.
 const GARDEN := [
 	{"id": "bed", "cost": 3000},         # lettuce bed: +4 heads a night
@@ -707,7 +707,7 @@ const TXT := {
 	"lap_pince": ["Mindenkinek azt mondtam, az Aranycsiga csak egy kupa volt. Nem kupa. Él. Láttam azóta is, kétszer. A csiga mindig hazatalál, csak legyen hova. Ha egyszer újra áll a színpad, vidd vissza!", "I told everyone the Golden Snail was only a trophy. It's no trophy. It's alive. I've seen it twice since. A snail always finds its way home, as long as there's a home to go to. When the stage stands again one day, take it back!"],
 	"lap_pince_h": ["A pincében, a legmélyén", "In the cellar, at the very bottom"],
 	"host_left": ["A csapat vezetője kilépett.", "The team leader left."],
-	"full_lobby": ["A csapat tele van (4 fő).", "The team is full (4 players)."],
+	"full_lobby": ["A csapat tele van (5 fő).", "The team is full (5 players)."],
 	"joined_n": ["%s csatlakozott", "%s joined"],
 	"left_n": ["%s kilépett", "%s left"],
 	"new_season_confirm": ["Biztosan újrakezded a szezont? Kattints újra.", "Restart the season? Click again."],
@@ -1654,7 +1654,7 @@ func add_xp(n: int) -> void:
 func goal_for_night(n: int, players: int) -> Dictionary:
 	var kinds := ["kg", "careful", "big", "grove", "early", "steady"] if n > 3 or season > 1 else ["kg", "careful", "big"]
 	var kind: String = kinds[(n - 1 + season) % kinds.size()]
-	var p := clampi(players, 1, 4)
+	var p := clampi(players, 1, Net.MAX_PLAYERS)
 	var cap: float = Gear.plain_capacity()
 	var g := {"kind": kind, "target": 0.0, "reward": 0}
 	match kind:
@@ -2279,7 +2279,7 @@ func task_state(g: Array) -> Array:
 			return [float(story.goals), float(g[1])]
 		"best":
 			# (a team is asked for more of it in one night)
-			return [maxf(float(story.best), best_kg), _round_kg(float(g[1]) * (0.6 + 0.4 * clampi(Net.players.size(), 1, 4)))]
+			return [maxf(float(story.best), best_kg), _round_kg(float(g[1]) * (0.6 + 0.4 * clampi(Net.players.size(), 1, Net.MAX_PLAYERS)))]
 		"errands":
 			var done := 0
 			for h in errands:

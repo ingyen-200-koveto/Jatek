@@ -136,7 +136,7 @@
 "eat_shroom": "[{interact}] Comer: %s",
 "fov": "Campo de visión",
 "fps_none": "Sin límite",
-"full_lobby": "El equipo está completo (4 jugadores).",
+"full_lobby": "El equipo está completo (5 jugadores).",
 "fullscreen": "Pantalla completa",
 "g_barrel": "Barril de lluvia",
 "g_barrel_d": "+3 lechugas y agua de lluvia para la regadera: riega la hierba con [{water}] y los caracoles creerán que llueve.",

@@ -65,7 +65,7 @@ func _layout() -> void:
 	fog_k = 1.0
 	amb = {"rain": 0.06, "frogs": 0.0, "crickets": 0.0}
 	rare = [[Snail.Species.GLASS, 0.02], [Snail.Species.ALBINO, 0.003]]
-	lineup_pos = [Vector3(-2.2, 0, 9.4), Vector3(-1.2, 0, 8.9), Vector3(-0.1, 0, 9.1), Vector3(0.9, 0, 9.7)]
+	lineup_pos = [Vector3(-2.2, 0, 9.4), Vector3(-1.2, 0, 8.9), Vector3(-0.1, 0, 9.1), Vector3(0.9, 0, 9.7), Vector3(1.7, 0, 10.4)]
 	cam_views = {"team": [Vector3(-0.6, 1.3, 12.4), Vector3(-0.8, 0.9, 9.0)]}
 	mud_spots = [[Vector2(6.4, -6.5), Vector2(1.6, 1.0), 0.3], [Vector2(-2.0, -27.5), Vector2(2.2, 1.4), 0.8], [Vector2(15.6, -28.6), Vector2(1.8, 1.3), 0.7]]
 

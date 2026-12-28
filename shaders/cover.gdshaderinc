@@ -14,6 +14,7 @@ global uniform vec4 pp0;
 global uniform vec4 pp1;
 global uniform vec4 pp2;
 global uniform vec4 pp3;
+global uniform vec4 pp4;
 
 uniform sampler2D field : filter_linear, repeat_disable;
 uniform sampler2D tread : filter_linear, repeat_disable;
@@ -83,8 +84,10 @@ vec3 boots(vec3 root) {
 	vec3 b = boot(root, pp1);
 	vec3 c = boot(root, pp2);
 	vec3 d = boot(root, pp3);
+	vec3 e = boot(root, pp4);
 	a = b.z > a.z ? b : a;
 	c = d.z > c.z ? d : c;
+	a = e.z > a.z ? e : a;
 	return c.z > a.z ? c : a;
 }
 

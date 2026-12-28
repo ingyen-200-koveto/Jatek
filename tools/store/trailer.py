@@ -33,7 +33,7 @@ BEAT = 14                                                           # frames to 
 SHOTS = [
     ("szem", 8, 0, 1.0, ("Igen, ezt *tényleg* csinálják.", "Yes, people *really* do this."), (0.35, 9.0)),
     ("szedes", 12, 1, 0.9, ("Esős éjszaka. Fejlámpa. *Vödör.*", "Rainy night. Headlamp. *Bucket.*"), (0.25, 3.7)),
-    ("kapu", 8, 0, 0.8, ("*1–4 játékos*, közelségi hangchattel", "*1–4 players*, proximity voice chat"), (0.2, 9.0)),
+    ("kapu", 8, 0, 0.8, ("*1–5 játékos*, közelségi hangchattel", "*1–5 players*, proximity voice chat"), (0.2, 9.0)),
     ("csuszas", 8, 0, 1.25, None, None),                            # (down on beat 32: that is where the tune gets going)
     ("eladas", 8, 1, 1.0, ("Add el *Earlnek*…", "Sell them to *Earl*…"), (0.2, 9.0)),
     ("feszer", 7, 1, 1.0, ("…és vegyél *jobb szerszámot!*", "…and buy *better gear!*"), (0.1, 9.0)),

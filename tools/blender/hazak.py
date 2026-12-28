@@ -196,6 +196,12 @@ def doorway(g, P, o, col, crown=0.0, leaf=None, lcol=None, frame=None, slim=Fals
     for a, b in ((x0, x0 + 0.062), (x1 - 0.062, x1)):
         bar(g, P, a, y0, b, y1, -0.175, -0.072, col, ends=(False, False))
     bar(g, P, x0 + 0.062, y1 - 0.062, x1 - 0.062, y1, -0.175, -0.072, col, ends=(False, False))
+    # the same seen from inside, and a stop all round for the leaf to fall against: nobody looks out past it
+    for a, b, c, d in ((x0, y0, x0 + 0.062, y1), (x1 - 0.062, y0, x1, y1), (x0 + 0.062, y1 - 0.062, x1 - 0.062, y1)):
+        face(g, P, [(a, b, -0.175), (c, b, -0.175), (c, d, -0.175), (a, d, -0.175)], (0, 0, -1), col, 0.92)
+    for a, b, c, d in ((x0 + 0.062, y0, x0 + 0.078, y1 - 0.062), (x1 - 0.078, y0, x1 - 0.062, y1 - 0.062), (x0 + 0.078, y1 - 0.078, x1 - 0.078, y1 - 0.062)):
+        bar(g, P, a, b, c, d, -0.1045, -0.086, col, 0.003, ends=(False, False))
+        face(g, P, [(a, b, -0.1045), (c, b, -0.1045), (c, d, -0.1045), (a, d, -0.1045)], (0, 0, -1), col, 0.8)
     bar(g.mat("beam"), P, x0 + 0.002, y0 - 0.022, x1 - 0.002, y0 + 0.010, -DEEP, 0.045, lambda p: mul(LARCH, 0.80 + 0.2 * fbm(p, 6)), 0.006)
     if leaf is not None:
         Q = P.at(x0 + 0.066, y0 + 0.012)

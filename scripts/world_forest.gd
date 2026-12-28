@@ -44,7 +44,7 @@ var _stone: ShaderMaterial
 
 func _layout() -> void:
 	track_gauge = 1.1               # timber trucks go wider than a farm cart
-	lineup_pos = [Vector3(3.3, 0, 16.6), Vector3(4.5, 0, 16.0), Vector3(5.75, 0, 16.3), Vector3(6.9, 0, 16.9)]
+	lineup_pos = [Vector3(3.3, 0, 16.6), Vector3(4.5, 0, 16.0), Vector3(5.75, 0, 16.3), Vector3(6.9, 0, 16.9), Vector3(7.9, 0, 17.6)]
 	cam_views = {"team": [Vector3(3.2, 1.2, 21.1), Vector3(3.95, 0.85, 16.2)]}
 	rare = [[Snail.Species.ALBINO, 0.0025], [Snail.Species.LEFTY, 0.0018]]
 	snail_k = 1.15

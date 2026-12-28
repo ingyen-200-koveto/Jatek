@@ -17,7 +17,7 @@ signal public_address(addr: String)      # the router opened the port (UPnP): fr
 const PORT := 24567
 const SILENT_MIN := 25000            # a friend who says nothing for so long (ms) is gone: the net between us is good,
 const SILENT_MAX := 45000            # or bad
-const MAX_PLAYERS := 4
+const MAX_PLAYERS := 5
 const STEAM_APP_ID := 0          # 0 = read steam_appid.txt / the Steam launch; set to your App ID
 
 enum Mode { NONE, SOLO, HOST, CLIENT }

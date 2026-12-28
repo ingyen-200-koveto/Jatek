@@ -279,7 +279,7 @@ func _ready() -> void:
 	menu_cam.far = 900.0
 	menu_cam.attributes = world.cam_attr
 	add_child(menu_cam)
-	for i in 4:
+	for i in Net.MAX_PLAYERS:
 		var r := CharRig.new()
 		add_child(r)
 		r.build()
@@ -444,7 +444,7 @@ func _go_menu() -> void:
 func _menu_lineup() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
-	for i in 4:
+	for i in lineup.size():
 		var r: CharRig = lineup[i]
 		r.visible = true
 		# no names over their heads on the title screen: just the crew standing about
@@ -460,17 +460,17 @@ func _menu_lineup() -> void:
 
 ## The crew on the title screen is ready to go: we carry what we own, the others show off the rest.
 func _menu_gear(on: bool) -> void:
-	for i in 4:
+	for i in lineup.size():
 		var g := Vector2i(-1, 0)
 		if on:
-			g = [Vector2i(Gear.container_tier(), Gear.tool_tier()), Vector2i(2, 1), Vector2i(1, 2), Vector2i(4, 3)][i]
+			g = [Vector2i(Gear.container_tier(), Gear.tool_tier()), Vector2i(2, 1), Vector2i(1, 2), Vector2i(4, 3), Vector2i(5, 4)][i]
 		(lineup[i] as CharRig).equip(g.x, g.y)
 
 func _team_lineup() -> void:
 	_menu_gear(false)
 	var ids: Array = Net.players.keys()
 	ids.sort()
-	for i in 4:
+	for i in lineup.size():
 		var r: CharRig = lineup[i]
 		r.visible = i < ids.size() and (not _custom_cam or ids[i] == Net.me())
 		if i < ids.size():
@@ -480,11 +480,11 @@ func _team_lineup() -> void:
 	_place_lineup()
 
 func _place_lineup() -> void:
-	for i in 4:
+	for i in lineup.size():
 		var r: CharRig = lineup[i]
 		var p: Vector3 = world.lineup_pos[i] if i < world.lineup_pos.size() else world.spawn + Vector3(i, 0, 0)
 		r.position = Vector3(p.x, world.ground_y(p.x, p.z), p.z)
-		r.rotation.y = PI + [0.25, 0.08, -0.1, -0.28][i]
+		r.rotation.y = PI + [0.25, 0.08, -0.1, -0.28, -0.42][i]
 		r.set_lamp(false)
 		r.set_first_person(false)
 		r.play("idle")
@@ -515,7 +515,7 @@ func _on_screen(s: String) -> void:
 	# alone before the mirror: the others would only stand behind the panel
 	if mode == Mode.MENU:
 		_menu_gear(not _custom_cam)      # nothing in hand while the clothes are being picked
-		for i in range(1, 4):
+		for i in range(1, lineup.size()):
 			(lineup[i] as CharRig).visible = not _custom_cam
 		_place_lineup()
 	elif mode == Mode.LOBBY:
@@ -1039,7 +1039,7 @@ func _start_roam() -> void:
 		folk().look("team")
 	var ids: Array = Net.players.keys()
 	ids.sort()
-	var r: CharRig = lineup[clampi(ids.find(Net.me()), 0, 3)]
+	var r: CharRig = lineup[clampi(ids.find(Net.me()), 0, lineup.size() - 1)]
 	player.world = world
 	player.set_bucket([])
 	player.set_lamp(false)
@@ -1097,7 +1097,7 @@ func _lobby_walk(dt: float) -> void:
 				remotes.erase(id)
 	var ids: Array = Net.players.keys()
 	ids.sort()
-	for i in 4:
+	for i in lineup.size():
 		if i < ids.size():
 			var id: int = ids[i]
 			(lineup[i] as CharRig).visible = not _roamers.has(id) and not (id == Net.me() and _roam)
@@ -1182,7 +1182,7 @@ func _mouths() -> void:
 	if mode == Mode.LOBBY:
 		var ids: Array = Net.players.keys()
 		ids.sort()
-		for i in 4:
+		for i in lineup.size():
 			(lineup[i] as CharRig).talk = voice.level_of(int(ids[i])) if i < ids.size() else 0.0
 	if _args.has("face") and mode == Mode.MENU:
 		# test renders: one character's face up close (--face=0..3, --face_mouth=vigyor, --face_side=0.4)
@@ -1526,7 +1526,7 @@ func _menu_camera(dt: float) -> void:
 	_wave_t -= dt
 	if _wave_t <= 0.0:
 		_wave_t = randf_range(5.0, 9.0)
-		var r2: CharRig = lineup[randi() % 4]
+		var r2: CharRig = lineup[randi() % lineup.size()]
 		if r2.visible:
 			r2.play("wave", 0.2)
 
@@ -3245,7 +3245,7 @@ func _night_titles() -> Array:
 		if String(spec[0]) == "tourist" and (ids.size() < 2 or top_keep < 12.0 or best > top_keep * 0.35):
 			continue
 		out.append([String(spec[0]), Net.player_name(who), best])
-		if out.size() >= 4:
+		if out.size() >= maxi(4, ids.size()):
 			break
 	return out
 

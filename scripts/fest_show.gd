@@ -9,9 +9,9 @@ signal over
 
 const FLOOR := 0.62                  # the stage's boards
 ## Where the pickers stand on the stage: next to the podium, facing the benches.
-const STAND := [Vector3(0.82, FLOOR, 0.42), Vector3(-0.34, FLOOR, -0.42), Vector3(1.50, FLOOR, 0.10), Vector3(0.52, FLOOR, -0.50)]
+const STAND := [Vector3(0.82, FLOOR, 0.42), Vector3(-0.34, FLOOR, -0.42), Vector3(1.50, FLOOR, 0.10), Vector3(0.52, FLOOR, -0.50), Vector3(-0.86, FLOOR, 0.14)]
 ## And at Earl's counter (from the van).
-const DEALT := [Vector3(-0.42, 0, -2.30), Vector3(0.55, 0, -2.75), Vector3(-1.35, 0, -2.80), Vector3(-0.30, 0, -3.40)]
+const DEALT := [Vector3(-0.42, 0, -2.30), Vector3(0.55, 0, -2.75), Vector3(-1.35, 0, -2.80), Vector3(-0.30, 0, -3.40), Vector3(-1.95, 0, -2.25)]
 const PHOTO := "user://fesztival.png"
 
 var world: WorldValley
@@ -73,7 +73,7 @@ func _place_player() -> void:
 	ids.sort()
 	ids.erase(who)
 	ids.push_front(who)
-	var i := maxi(0, ids.find(Net.me())) % 4
+	var i := maxi(0, ids.find(Net.me())) % STAND.size()
 	if how == "stage":
 		var p: Vector3 = world.things.stage * (STAND[i] as Vector3)
 		player.spawn_at(p, PI)

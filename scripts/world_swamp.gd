@@ -21,7 +21,7 @@ var _hide_c := Vector2.ZERO
 var _hide_yaw := 0.0
 
 func _layout() -> void:
-	lineup_pos = [Vector3(3.3, 0, 16.6), Vector3(4.5, 0, 16.0), Vector3(5.75, 0, 16.3), Vector3(6.9, 0, 16.9)]
+	lineup_pos = [Vector3(3.3, 0, 16.6), Vector3(4.5, 0, 16.0), Vector3(5.75, 0, 16.3), Vector3(6.9, 0, 16.9), Vector3(7.9, 0, 17.6)]
 	cam_views = {"team": [Vector3(3.2, 1.2, 21.1), Vector3(3.95, 0.85, 16.2)]}
 	rare = [[Snail.Species.POND, 0.006], [Snail.Species.RAMSHORN, 0.004], [Snail.Species.ALBINO, 0.0015]]
 	water_y = WATER_Y

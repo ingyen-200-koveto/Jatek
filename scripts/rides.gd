@@ -7,13 +7,13 @@ extends Node
 
 ## Where one sits or stands (in the vehicle's space), which way one looks, and what one does there.
 const SEATS := {
-	"boat": [[Vector3(0, 0.229, 0.12), 0.0, "row"], [Vector3(-0.21, 0.285, 1.27), 0.0, "sit"], [Vector3(0.21, 0.285, 1.27), 0.0, "sit"], [Vector3(0, 0.229, -0.98), 0.0, "sit"]],
-	"car": [[Vector3(0, 0.46, 0.96), 0.0, "pump"], [Vector3(0, 0.46, -0.96), PI, "pump"], [Vector3(-0.46, 0.46, 0.40), PI / 2, "sit"], [Vector3(0.46, 0.46, -0.40), -PI / 2, "sit"]],
+	"boat": [[Vector3(0, 0.229, 0.12), 0.0, "row"], [Vector3(-0.21, 0.285, 1.27), 0.0, "sit"], [Vector3(0.21, 0.285, 1.27), 0.0, "sit"], [Vector3(-0.20, 0.229, -0.98), 0.0, "sit"], [Vector3(0.20, 0.229, -0.98), 0.0, "sit"]],
+	"car": [[Vector3(0, 0.46, 0.96), 0.0, "pump"], [Vector3(0, 0.46, -0.96), PI, "pump"], [Vector3(-0.46, 0.46, 0.40), PI / 2, "sit"], [Vector3(0.46, 0.46, -0.40), -PI / 2, "sit"], [Vector3(-0.46, 0.46, -0.36), PI / 2, "sit"]],
 }
 ## And where their bucket stands meanwhile: both hands are needed.
 const PAILS := {
-	"boat": [Vector3(-0.20, 0.022, -0.52), Vector3(-0.22, 0.022, 0.66), Vector3(0.20, 0.022, 0.66), Vector3(0.20, 0.022, -0.56)],
-	"car": [Vector3(0.44, 0.462, 0.98), Vector3(-0.44, 0.462, -0.98), Vector3(-0.42, 0.462, -0.36), Vector3(0.42, 0.462, 0.36)],
+	"boat": [Vector3(-0.20, 0.022, -0.52), Vector3(-0.22, 0.022, 0.66), Vector3(0.20, 0.022, 0.66), Vector3(0.20, 0.022, -0.56), Vector3(0, 0.022, 0.42)],
+	"car": [Vector3(0.44, 0.462, 0.98), Vector3(-0.44, 0.462, -0.98), Vector3(-0.42, 0.462, 0.02), Vector3(0.42, 0.462, 0.36), Vector3(0.42, 0.462, 0.02)],
 }
 const STROKE := 1.5                    # one pull at the oars (s), and how much of it the blades are in the water
 const POWER := 0.44
@@ -25,7 +25,7 @@ const FAST := 5.2                      # as fast as two can make it (m/s)
 const ALONE := 25.0                    # so long after everybody has left it a vehicle finds its way back (s)
 
 var m: Node                            # main.gd
-var who := {"boat": [0, 0, 0, 0], "car": [0, 0, 0, 0]}
+var who := {"boat": [0, 0, 0, 0, 0], "car": [0, 0, 0, 0, 0]}
 var _pails := {}                       # who -> their bucket, standing in the vehicle
 
 var at := Vector2.ZERO                 # the boat
@@ -90,14 +90,14 @@ func load_state(d: Dictionary) -> void:
 	if typeof(d.get("who")) == TYPE_DICTIONARY:
 		for what: String in SEATS:
 			var l: Array = d.who.get(what, [])
-			for i in mini(4, l.size()):
+			for i in mini((SEATS[what] as Array).size(), l.size()):
 				if int(l[i]) != 0:
 					_board(what, i, int(l[i]))
 
 ## A new valley, or back to the start of the evening: everything where it belongs, nobody aboard.
 func clear() -> void:
 	for what: String in who:
-		for i in 4:
+		for i in (SEATS[what] as Array).size():
 			if int(who[what][i]) != 0:
 				_leave(what, i, Vector3.INF)
 	_shown = null
@@ -343,7 +343,7 @@ func _oar(i: int) -> Vector2:
 func _riders(_dt: float) -> void:
 	var me := Net.me()
 	for what: String in who:
-		for i in 4:
+		for i in (SEATS[what] as Array).size():
 			var id := int(who[what][i])
 			if id == 0:
 				continue

@@ -1394,7 +1394,7 @@ func _tab_team() -> void:
 		row.add_child(_label(n, 22, bold_font))
 		_lobby_list.add_child(row)
 	if Net.mode != Net.Mode.SOLO:
-		_lobby_list.add_child(_label(Game.tn("players", Net.players.size()) + " / 4", 16, body_font, MUTED))
+		_lobby_list.add_child(_label(Game.tn("players", Net.players.size()) + " / %d" % Net.MAX_PLAYERS, 16, body_font, MUTED))
 	if Net.players.size() > 1:
 		var share := _label(Game.t("team_share") % [Net.players.size(), roundi(Game.team_k() * 100.0)], 16, body_font, GOLD)
 		share.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

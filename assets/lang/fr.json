@@ -136,7 +136,7 @@
 "eat_shroom": "[{interact}] Manger : %s",
 "fov": "Champ de vision",
 "fps_none": "Illimitée",
-"full_lobby": "L'équipe est complète (4 joueurs).",
+"full_lobby": "L'équipe est complète (5 joueurs).",
 "fullscreen": "Plein écran",
 "g_barrel": "Récupérateur d'eau",
 "g_barrel_d": "+3 salades, et de l'eau pour l'arrosoir : arrose l'herbe avec [{water}] et les escargots croient qu'il pleut.",

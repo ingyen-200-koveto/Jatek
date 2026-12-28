@@ -164,7 +164,7 @@ func _make_noise() -> void:
 ## Sets this map's places (play area, spawn, the buyer, deep mud). Maps override it.
 func _layout() -> void:
 	farm_track = true
-	lineup_pos = [Vector3(3.3, 0, 16.6), Vector3(4.5, 0, 16.0), Vector3(5.75, 0, 16.3), Vector3(6.9, 0, 16.9)]
+	lineup_pos = [Vector3(3.3, 0, 16.6), Vector3(4.5, 0, 16.0), Vector3(5.75, 0, 16.3), Vector3(6.9, 0, 16.9), Vector3(7.9, 0, 17.6)]
 	# aimed a little left so the lineup clears the menu text
 	cam_views = {"team": [Vector3(3.2, 1.2, 21.1), Vector3(3.95, 0.85, 16.2)]}
 	rare = [[Snail.Species.ALBINO, 0.004]]
@@ -838,7 +838,7 @@ func lightning() -> void:
 
 func set_players(positions: Array) -> void:
 	people = positions
-	for i in 4:
+	for i in Net.MAX_PLAYERS:
 		var v := Vector4(0, -100, 0, 0)
 		if i < positions.size():
 			var p: Vector3 = positions[i]

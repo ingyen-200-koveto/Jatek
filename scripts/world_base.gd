@@ -58,7 +58,7 @@ func _layout() -> void:
 	hog_ok = false
 	deer_ok = false
 	mud_spots = [[Vector2(2.2, 7.2), Vector2(1.3, 0.8), 0.3]]
-	lineup_pos = [Vector3(-0.55, 0, -1.9), Vector3(0.65, 0, -1.35), Vector3(1.85, 0, -1.65), Vector3(3.0, 0, -2.15)]
+	lineup_pos = [Vector3(-0.55, 0, -1.9), Vector3(0.65, 0, -1.35), Vector3(1.85, 0, -1.65), Vector3(3.0, 0, -2.15), Vector3(4.0, 0, -2.85)]
 	cam_views = {
 		"team": [Vector3(-2.5, 1.55, 5.0), Vector3(-0.35, 1.2, -2.2)],
 		"garden": Shed.aim(Vector3(-2.2, 3.3, 10.2), Vector3(7.2, 0.4, 4.6)),

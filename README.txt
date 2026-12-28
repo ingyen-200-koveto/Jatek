@@ -25,7 +25,7 @@ Grandpa's last wish was one more Snail Festival in Snail Hollow. He left you
 his camper, his notebook, the map he drew himself, and his debt. The town is
 dark, the store is closed, the church clock has stopped, and there has been no
 festival since 1987. So out you go on rainy nights to pick snails by headlamp,
-alone or in a team of up to four, and with that money you bring the town back.
+alone or in a team of up to five, and with that money you bring the town back.
 
  * More snails, more money: the buyer pays by weight.
  * Mind where you step: a snail you step on is gone, and it can cost you the
@@ -33,7 +33,7 @@ alone or in a team of up to four, and with that money you bring the town back.
  * Don't run in the mud: you may land flat on your back, and a few snails fly
    out of the bucket. Everybody sees it. Rubber boots help a lot.
  * The more of you play, the less a snail is worth: two players get 52, three
-   36, four 28 percent of what one player would get for it.
+   36, four 28, five 23 percent of what one player would get for it.
 
 THE FIRST NIGHT (TUTORIAL)
 --------------------------
@@ -185,7 +185,7 @@ CLIMBING, TAKING BUCKETS
 BOAT AND HANDCAR
 ----------------
  * Boat: get in with E at the dock. W rows, A and D turn, E gets out near the
-   shore. It holds all four of you.
+   shore. It holds all five of you.
  * Handcar: it stands at the depot and takes two of you: when the handle is up
    on your side, push it down with W. S brakes, and turns it around when it
    stands still. Two more can ride along.
