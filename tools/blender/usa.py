@@ -227,6 +227,10 @@ def shakes(g, P, outline, holes=(), col=None, expo=0.125, wide=(0.075, 0.165), s
     n = max(1, int(round((hi - lo) / expo)))
     e = (hi - lo) / n
     g.mat(mat)
+    if not H:                                     # what they are nailed to: dark between two of them
+        s0 = len(g.f)
+        g.face([g.vert(P(x, y, -0.012), mul(_c(col, P(x, y, 0)), 0.14)) for x, y in outline], [(x, y) for x, y in outline])
+        g.turn(s0, P.n)
     for j in range(n):
         yb, yt = lo + j * e, lo + (j + 1) * e
         a, b = _span(O, yb + 1e-6), _span(O, yt - 1e-6)
@@ -455,6 +459,9 @@ def shingles(g, P, seed=0, expo=0.128, tab=0.300, x0=0.0, x1=None, old=0.3, moss
     m = max(1, int(round((x1 - x0) / tab)))
     f = (x1 - x0) / m
     g.mat(mat)
+    s0 = len(g.f)                                 # the dark felt under them: no light comes through where two meet
+    g.face([g.vert(P(a, b, -0.008), mul(tone, 0.12)) for a, b in rect(x0 + 0.01, b0, x1 - 0.01, P.L)], rect(x0, b0, x1, P.L))
+    g.turn(s0, P.n)
     for j in range(n):
         off = f * (0.5 * (j % 2) + 0.17 * (j % 3))
         v = b0 + j * e

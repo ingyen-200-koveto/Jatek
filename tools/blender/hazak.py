@@ -37,7 +37,7 @@ DW, DH = 0.76, 1.66
 DEEP = 0.21                          # how far the openings are dressed from outside; the rest from within
 FOOT, SKIRT = 0.18, 0.285            # the top of the stones a house stands on, and of the board over them
 UNDER = 0.067                        # how much lower than the roof its closed underside is at a wall
-WEAR = {"a": 0.07, "b": 0.03, "c": 0.85, "d": 0.12, "e": 0.30}
+WEAR = {"a": 0.07, "b": 0.03, "c": 0.58, "d": 0.12, "e": 0.30}
 
 
 def beam(g, *a, **k):

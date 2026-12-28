@@ -1,9 +1,9 @@
-"""Csigaszedő: the village church, modelled in Blender and exported to one GLB.
+"""Csigaszedő: the white church of Snail Hollow, modelled in Blender and exported to one GLB.
 
   blender -b --factory-startup --python tools/blender/templom.py -- assets/props/templom.glb [part ...]
 
-  templom          the walls, the mouldings, the doors
-  templom_teto     the tiles of the nave, the copper of the tower
+  templom          the walls of clapboard, the trim, the doors, the foundation
+  templom_teto     the shingles of nave, chancel and steeple, what turns with the wind on its top
   templom_uveg     the panes (COLOR.b = 1: leaded glass)
   templom_ora      one dial, facing +z, its middle at the origin (it goes on three sides of the tower)
   templom_mutato_o, templom_mutato_p   the hands, pointing up
@@ -20,408 +20,388 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy  # noqa: E402
 import numpy as np  # noqa: E402
 import shed  # noqa: E402
-from epulet import (GREEN_DAMP, LARCH, MOSS, TIN, Plane, Slope, arch, band, circle, corner, courses, downpipe, frame_band, grow, gutter,  # noqa: E402
-                    lime, panel_door, plank_door, rect, ridge, run, stone, tiles, under, wall)
+from epulet import Plane, Slope, downpipe, grow, gutter, panel_door, rect, stone  # noqa: E402
 from plants import blob  # noqa: E402
-from shapes import S, TAU, Geo, bake_ao, board, box, build, export, fbm, lathe, loft, mix, mul, rod, rot, smooth, spline, tris, tube, unit, worn  # noqa: E402
+from shapes import S, TAU, Geo, bake_ao, box, build, export, fbm, lathe, loft, mix, mul, rod, rot, smooth, spline, tris, tube, unit, worn  # noqa: E402
+from usa import (DARK, PAINT, bar, brick_chimney, caps, casing, clapboard, eaves, face, fieldstone, flashing, fret, lath, louvers, paint, reveal, shakes, shingles,  # noqa: E402
+                 stick)
 
 ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 OUT = ARGS[0] if ARGS else "templom.glb"
 ONLY = ARGS[1:]
 
-TX, TW, TH = -6.8, 2.2, 10.45               # the tower's middle, half its width, the foot of its cornice
-CLOCK = 9.98                                # how high the clocks are
-NX0, NX1, NZ, NP = -4.6, 5.9, 3.7, 5.0      # the nave: its ends, half its width, its walls' height
-RIDGE = NP + NZ * 1.0
-AR, AP = 2.75, 4.3                          # the apse: its radius and the height of its walls
-WHITE = S(0.915, 0.900, 0.850)
-OCHRE = S(0.86, 0.735, 0.515)
-STONE = S(0.64, 0.60, 0.515)
-COPPER = S(0.235, 0.480, 0.425)
+TX, TW = -6.8, 2.2                          # the tower's middle, half its width
+SHAFT = 7.15                                # where its shaft ends and the cornice begins
+UW, UX = 1.72, 11.0                         # the part with the bell and the clock: half its width, where the steeple starts on it
+CLOCK, BELL = 9.98, 8.62                    # how high the clocks are, and where the bell hangs
+TIP = 18.4                                  # the top of the steeple
+NX0, NX1, NZ, NP = -4.6, 5.9, 3.7, 4.40     # the nave: its ends, half its width, its walls' height
+PITCH = 0.80
+RIDGE = NP + NZ * PITCH
+CX, CZ, CP = 8.10, 2.05, 3.15               # the chancel behind it: where it ends, half its width, its height
+FOOT = 0.40                                 # the top of the stones
+STONE = S(0.60, 0.58, 0.53)
 GOLD = S(0.95, 0.72, 0.30)
+RED = S(0.44, 0.085, 0.065)
+EXPO = 0.125
 
 
 def beam(g, *a, **k):
     shed.beam(g.mat("beam"), *a, **k)
 
 
-def pane(g, glass, P, o, d, num, bars=(1, 4)):
-    """A window of leaded glass in the opening o: a frame of iron and its bars."""
+def gothic(cx, half, y0, spring, n=9):
+    """A pointed opening, anticlockwise from its lower left corner."""
+    r = half * 2 * 0.98
+    top = math.sqrt(r * r - (r - half) ** 2)
+    out = [(cx - half, y0), (cx + half, y0)]
+    a1 = math.asin(top / r)
+    for t in np.linspace(0, a1, n):
+        out.append((cx + half - r + r * math.cos(t), spring + r * math.sin(t)))
+    for t in np.linspace(a1, 0, n)[1:]:
+        out.append((cx - half + r - r * math.cos(t), spring + r * math.sin(t)))
+    return out
+
+
+def box_of(o, m=0.0):
+    q = np.asarray(o, float)
+    return rect(q[:, 0].min() - m, q[:, 1].min() - (m if m else 0), q[:, 0].max() + m, q[:, 1].max() + m)
+
+
+def lights(g, glass, P, o, d, num, col, bars=(1, 4)):
+    """Coloured glass in the pointed opening o, held by a wooden frame and its bars."""
     Q = np.asarray(o, float)
     lo, hi = Q.min(0), Q.max(0)
-    inner = grow(o, -0.05)
-    c = lambda p, *a: worn(mul(S(0.42, 0.40, 0.36), 0.9 + 0.2 * fbm(p, 6, num)), 0.3)
+    inner = grow(o, -0.045)
     s0 = len(g.f)
     loft(g.mat("painted"), [[P(x, y, d - 0.03) for x, y in o], [P(x, y, d + 0.035) for x, y in o], [P(x, y, d + 0.030) for x, y in inner], [P(x, y, d - 0.03) for x, y in inner]],
-         lambda p, i, k: c(p))
-    mid = P(*(Q.mean(0)), d)
+         lambda p, i, k: col(p))
     g.turn(s0, P.n)
     s0 = len(glass.f)
     q = [glass.vert(P(x, y, d), (1.0, (num * 0.137) % 1.0, 1.0, 1.0)) for x, y in inner]
     glass.mat("ablak").face(q, [((x - lo[0]) / (hi[0] - lo[0]), (y - lo[1]) / (hi[1] - lo[1])) for x, y in inner])
     glass.turn(s0, P.n)
     w, h = hi - lo
+    cx = (lo[0] + hi[0]) / 2
+
+    def half(y):
+        xs = [x for (x, y_), (x2, y2) in zip(o, o[1:] + o[:1]) for x in ([x + (x2 - x) * (y - y_) / (y2 - y_)] if (y_ - y) * (y2 - y) < 0 else [])]
+        return (max(xs) - min(xs)) / 2 if len(xs) > 1 else 0.0
+    g.mat("painted")
     for i in range(bars[0]):
         x = lo[0] + w * (i + 1) / (bars[0] + 1)
-        tube(g.mat("iron"), [P(x, lo[1], d + 0.012), P(x, hi[1] - (0.0 if i * 2 + 1 == bars[0] else 0.1), d + 0.012)], 0.013, 6, S(0.16, 0.15, 0.14), caps="flat")
+        bar(g, P, x - 0.013, lo[1], x + 0.013, hi[1] - 0.05, d - 0.005, d + 0.028, col, 0.003, ends=(False, False))
     for i in range(1, bars[1] + 1):
         y = lo[1] + h * i / (bars[1] + 1)
-        r = w / 2
-        half = r if y < hi[1] - r else math.sqrt(max(0.0, r * r - (y - hi[1] + r) ** 2))
-        cx = (lo[0] + hi[0]) / 2
-        tube(g.mat("iron"), [P(cx - half, y, d + 0.014), P(cx + half, y, d + 0.014)], 0.010, 6, S(0.16, 0.15, 0.14), caps="flat")
+        a = half(y) - 0.02
+        if a > 0.05:
+            bar(g, P, cx - a, y - 0.011, cx + a, y + 0.011, d - 0.005, d + 0.024, col, 0.003, ends=(False, False))
 
 
-def quoins(g, P, x, y0, y1, trim, seed, h=0.40, long=0.62, short=0.40):
-    """Blocks up a corner, long and short by turns; x the corner, inwards is -sign(x)."""
-    n = int(round((y1 - y0) / h))
-    h = (y1 - y0) / n
-    for i in range(n):
-        w = long if i % 2 else short
-        cx = x - math.copysign(w / 2 - 0.004, x)
-        box(g.mat("vakolat"), P(cx, y0 + (i + 0.5) * h, 0.006), (w, h - 0.034, 0.064), 0.016, P.M, lambda l, p: trim(p))
+def surround(g, P, o, col, w=0.115, d=0.040, sill=True, deep=-0.24):
+    """The boards round a pointed window: the siding stops at a square, the boards fill it up to the point."""
+    x0, y0, x1, y1 = (lambda q: (q[0][0], q[0][1], q[2][0], q[2][1]))(box_of(o))
+    outer = rect(x0 - w, y0, x1 + w, y1 + w * 0.8)
+    # two halves, so that no piece goes all the way round the hole
+    top = [q for q in o[2:]]
+    k = len(top) // 2
+    cx, peak = top[k]
+    g.mat("fal")
+    left = [(x0 - w, y0), (x0, y0)] + top[k:][::-1] + [(cx, y1 + w * 0.8), (x0 - w, y1 + w * 0.8)]
+    right = [(x1 + w, y1 + w * 0.8), (cx, y1 + w * 0.8)] + top[:k + 1][::-1] + [(x1, y0), (x1 + w, y0)]
+    for l in (left, right):
+        fret(g, P, l, 0.0, d, col)
+    s0 = len(g.f)                                 # its lining
+    n = len(o)
+    for i in range(1, n):
+        a, b = o[i], o[(i + 1) % n]
+        if i == 0:
+            continue
+        q = [P(*a, d), P(*b, d), P(*b, deep), P(*a, deep)]
+        g.mat("fal").face([g.vert(p, mul(col(p), k_)) for p, k_ in zip(q, (0.95, 0.95, 0.6, 0.6))], [(0, 0), (0.2, 0), (0.2, 0.2), (0, 0.2)])
+        e = np.array(b, float) - a
+        g.turn(len(g.f) - 1, P.x * -e[1] + P.y * e[0])
+    bar(g, P, x0 - w - 0.045, y1 + w * 0.8, x1 + w + 0.045, y1 + w * 0.8 + 0.030, 0.0, d + 0.050, col, 0.007)
+    if sill:
+        bar(g, P, x0 - w - 0.035, y0 - 0.050, x1 + w + 0.035, y0, deep, d + 0.055, col, 0.008)
+        bar(g, P, x0 - w * 0.9, y0 - 0.130, x1 + w * 0.9, y0 - 0.050, 0.0, d * 0.8, col)
 
 
-def tower(g, glass):
-    col = lime(WHITE, 41.0, 0.0, 0.10, 0.8, TH)
-    trim = lime(OCHRE, 43.0, 0.0, 0.10, 0.4, TH)
-    r = 0.06
-    sides = {"w": Plane((TX - TW, 0, 0), (0, 0, 1)), "s": Plane((TX, 0, TW), (1, 0, 0)), "n": Plane((TX, 0, -TW), (-1, 0, 0)), "e": Plane((TX + TW, 0, 0), (0, 0, -1))}
-    bell = arch(-0.56, 7.05, 0.56, 8.85, 13)
-    slit = arch(-0.34, 4.65, 0.34, 6.05, 11)
-    portal = arch(-0.80, 0.34, 0.80, 3.02, 17)
-    side = arch(-0.56, 0.20, 0.56, 2.42, 13)
-    for k, P in sides.items():
-        ops = {"w": [portal, slit, bell], "s": [side, slit, bell], "n": [slit, bell], "e": []}[k]
-        y0 = -0.45 if k != "e" else 4.8
-        wall(g, P, rect(-TW + r, y0, TW - r, TH + 0.45), ops, col, step=0.42, depth=0.34, seed=41 + ord(k) % 7)
+def pilaster(g, P, x0, x1, y0, y1, col, d=0.050):
+    """A flat post up a corner, with a base and a cap."""
+    bar(g.mat("fal"), P, x0, y0, x1, y1, 0.0, d, col, 0.006)
+    a, b = min(x0, x1), max(x0, x1)
+    bar(g, P, a - 0.018, y0, b + 0.018, y0 + 0.20, 0.0, d + 0.020, col, 0.008)
+    bar(g, P, a - 0.012, y1 - 0.20, b + 0.012, y1 - 0.165, 0.0, d + 0.016, col, 0.006)
+    bar(g, P, a - 0.025, y1 - 0.070, b + 0.025, y1, 0.0, d + 0.030, col, 0.008)
+
+
+def crown(g, sides, hw, y, col, out=0.26, h=0.42):
+    """A cornice right round a square tower: a flat board, a row of blocks, the moulding that throws the rain off.
+    sides: the planes it runs along, hw: half as wide as the tower."""
+    steps_ = ((0.0, h * 0.42, 0.030), (h * 0.42, h * 0.50, 0.062), (h * 0.74, h * 0.86, out * 0.80), (h * 0.86, h, out))
+    for P in sides:
+        for lo, hi, o in steps_:
+            bar(g.mat("fal"), P, -hw - o, y + lo, hw + o, y + hi, -0.05, o, col, 0.008, ends=(False, False))
+        n = int(2 * hw / 0.30)
+        for i in range(n + 1):
+            x = -hw + 2 * hw * i / n
+            bar(g, P, x - 0.050, y + h * 0.50, x + 0.050, y + h * 0.74, 0.0, out * 0.66, col, 0.004)
+        face(g, P, [(-hw - out, y + h * 0.74, 0.0), (hw + out, y + h * 0.74, 0.0), (hw + out * 0.8, y + h * 0.74, out * 0.8), (-hw - out * 0.8, y + h * 0.74, out * 0.8)], (0, -1, 0), col, 0.6)
+
+
+def tower(g, glass, t):
+    trim = paint(PAINT, 23.0, 0.05, -9)
+    low = paint(PAINT, 23.0, 0.10, FOOT)
+    body = paint(S(0.875, 0.870, 0.835), 21.0, 0.05, FOOT)
+    side = lambda w: {"w": Plane((TX - w, 0, 0), (0, 0, 1)), "s": Plane((TX, 0, w), (1, 0, 0)), "n": Plane((TX, 0, -w), (-1, 0, 0)), "e": Plane((TX + w, 0, 0), (0, 0, -1))}
+    A, U = side(TW), side(UW)
+    door = rect(-0.80, 0.34, 0.80, 3.05)
+    high = gothic(0.0, 0.42, 4.55, 5.75)
+    for k, P in A.items():
+        holes = {"w": [door, box_of(high)], "e": []}.get(k, [box_of(gothic(0.0, 0.42, 2.0, 3.9))])
+        y0 = FOOT + 0.13 if k != "e" else 4.0
+        clapboard(g, P, rect(-TW, y0, TW, SHAFT), holes, body, EXPO, 20 + ord(k) % 7, seg=0.45)
+        for x0, x1 in ((-TW - 0.050, -TW + 0.36), (TW - 0.36, TW + 0.050)):
+            pilaster(g, P, x0, x1, FOOT + 0.10 if k != "e" else 4.0, SHAFT, trim)
         if k == "e":
             continue
-        for o in ops:
-            deep = o is portal
-            frame_band(g, P, o, 0.17 if deep else 0.105, 0.045 if deep else 0.026, trim, 41, open_foot=o in (portal, side))
-        pane(g, glass, P, slit, -0.24, 11 + ord(k), (1, 3))
-        # the belfry: its floor, the inner side of its walls
-        I = Plane(P(0, 0, -0.34), -P.x)
-        inn = lambda p: mul(S(0.44, 0.40, 0.34), 0.8 + 0.25 * fbm(p, 2.0, 5.0))
-        wall(g, I, rect(-TW + 0.34, 6.6, TW - 0.34, TH - 0.2), [bell], inn, step=0.7, depth=0.01, r=0.004, seed=50)
-        # mouldings: over the ground floor, under the belfry
-        for y, big in ((3.98, 1.0), (6.38, 0.8)):
-            prof = [(0.0, 0.0), (0.030, 0.015), (0.040, 0.075 * big), (0.085, 0.115 * big), (0.130, 0.140 * big), (0.130, 0.185 * big), (0.085, 0.205 * big), (-0.004, 0.245 * big)]
-            band(g, P, -TW - 0.10, TW + 0.10, [(o, y + h) for o, h in prof], trim, 0.4, seed=y)
-        for x in (-TW, TW):
-            for a, b, sd in ((0.66, 3.96, 1), (4.24, 6.36, 2), (6.60, TH - 0.02, 3)):
-                quoins(g, P, x, a, b, trim, sd)
-        # the cornice, lifted over the clock
-        R = 0.84
-        cy = CLOCK - 0.05
-        a0 = math.asin((TH - cy) / R)
-        path = [(-TW - 0.0, TH), (-R * math.cos(a0) - 0.02, TH)] + [(R * math.cos(t), cy + R * math.sin(t)) for t in np.linspace(math.pi - a0, a0, 21)] + [(R * math.cos(a0) + 0.02, TH), (TW, TH)]
-        prof = [(0.0, 0.0), (0.040, 0.01), (0.055, 0.09), (0.120, 0.135), (0.150, 0.150), (0.150, 0.215), (0.225, 0.270), (0.290, 0.300), (0.290, 0.365), (0.10, 0.42), (-0.05, 0.43)]
-        run(g, P, path, prof, trim, ends=False)
-        # what stands behind the raised part
-        s0 = len(g.f)
-        top = [(R * math.cos(t), cy + R * math.sin(t) + 0.10) for t in np.linspace(math.pi - a0, a0, 15)]
-        fan = [g.mat("vakolat").vert(P(x, y, -0.01), col(P(x, y))) for x, y in [(R * math.cos(a0), TH - 0.1), *top[::-1], (-R * math.cos(a0), TH - 0.1)]]
-        g.face(fan, [(x, y) for x, y in [(R * math.cos(a0), TH - 0.1), *top[::-1], (-R * math.cos(a0), TH - 0.1)]])
-        g.turn(s0, P.n)
-    for sx, sz in ((-1, -1), (-1, 1), (1, -1), (1, 1)):
-        c = (TX + sx * TW, 0, sz * TW)
-        corner(g, c, (sx, 0, 0), (0, 0, sz), TH + 0.9, r, col, -0.45, seed=sx + sz)
-        # the cornice's corners
-        prof = [(0.055, 0.09), (0.120, 0.135), (0.150, 0.150), (0.150, 0.215), (0.225, 0.270), (0.290, 0.300), (0.290, 0.365), (0.10, 0.42), (-0.05, 0.43)]
-        for (o0, h0), (o1, h1) in zip(prof, prof[1:]):
-            for A, B, n_ in (((1, 0), (1, 1), (sx, 0, 0)), ((1, 1), (0, 1), (0, 0, sz))):
-                s0 = len(g.f)
-                q = [np.array([c[0] + sx * u * o, TH + h, c[2] + sz * v * o]) for (u, v), o, h in ((A, o0, h0), (B, o0, h0), (B, o1, h1), (A, o1, h1))]
-                g.mat("vakolat").face([g.vert(p, trim(p)) for p in q], [(0, h0), (o0, h0), (o1, h1), (0, h1)])
-                g.turn(s0, np.array(n_, float) * 1.0 + (0, 0.6 if o1 < o0 else -0.6 if o1 > o0 else 0.0, 0))
-    for y, n_ in ((6.62, 1), (TH - 0.22, -1)):
-        s0 = len(g.f)
-        g.mat("wood").face([g.vert((TX + a, y, b), S(0.30, 0.25, 0.20)) for a, b in rect(-TW + 0.33, -TW + 0.33, TW - 0.33, TW - 0.33)], rect(0, 0, 3.7, 3.7))
-        g.turn(s0, (0, n_, 0))
-    # the frame the bell hangs in
-    for z in (-0.62, 0.62):
-        beam(g, (TX - 1.8, 8.42, z), (TX + 1.8, 8.42, z), 0.18, 0.16, (0, 1, 0), z, S(0.30, 0.25, 0.20))
-    # the great door: two leaves under a fan of glass, three steps up to it
-    W = sides["w"]
+        fieldstone(g, P, -TW - 0.05, TW + 0.05, -0.45, FOOT, ord(k), 0.0)
+        for a, b in ([(-TW, -1.12), (1.12, TW)] if k == "w" else [(-TW, TW)]):
+            bar(g.mat("fal"), P, a - 0.05 * (a == -TW), FOOT, b + 0.05 * (b == TW), FOOT + 0.14, 0.0, 0.055, low, 0.006)
+            bar(g, P, a - 0.075 * (a == -TW), FOOT + 0.14, b + 0.075 * (b == TW), FOOT + 0.165, 0.0, 0.080, low, 0.007)
+        o = high if k == "w" else gothic(0.0, 0.42, 2.0, 3.9)
+        surround(g, P, o, trim)
+        lights(g, glass, P, o, -0.12, 11 + ord(k), trim, (1, 3 if k == "w" else 5))
+    crown(g, A.values(), TW, SHAFT, trim)
+    y = SHAFT + 0.42
+    tin_ = S(0.50, 0.52, 0.52)
+    P = Plane((TX, y + 0.004, 0), (1, 0, 0), (0, 0, -1))
+    face(t.mat("lemez"), P, rect_(-TW - 0.27, TW + 0.27), (0, 0, 1), lambda p: worn(mul(tin_, 0.9 + 0.2 * fbm(p, 2)), 0.3))
+    # a railing round it, a ball on each of its corners
+    r = TW - 0.02
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            stick(g.mat("fal"), (TX + sx * r, y, sz * r), (TX + sx * r, y + 0.66, sz * r), 0.17, 0.17, (1, 0, 0), trim, 0.010, 9.0, (False, True))
+            stick(g, (TX + sx * r, y + 0.66, sz * r), (TX + sx * r, y + 0.70, sz * r), 0.23, 0.23, (1, 0, 0), trim, 0.008)
+            blob(g, (TX + sx * r, y + 0.80, sz * r), (0.095, 0.105, 0.095), lambda p, d_: trim(p), None, 14, 10, 0.0)
+    for k, P in side(r).items():
+        for v, w_, h_ in ((0.10, 0.060, 0.045), (0.55, 0.085, 0.055)):
+            stick(g.mat("fal"), P(-r + 0.08, y + v, 0), P(r - 0.08, y + v, 0), w_, h_, P.n, trim, 0.004, 1.2, (False, False))
+        n = 24
+        for i in range(n):
+            x = -r + 0.09 + (2 * r - 0.18) * (i + 0.5) / n
+            stick(g, P(x, y + 0.12, 0), P(x, y + 0.53, 0), 0.036, 0.036, P.x, trim, 0.0, 9.0, (False, False))
+    # the part with bell and clock
+    arch = gothic(0.0, 0.62, y + 0.10, y + 0.78)
+    for k, P in U.items():
+        clapboard(g, P, rect(-UW, y, UW, UX), [box_of(arch)], body, EXPO, 40 + ord(k) % 7, seg=0.45)
+        for x0, x1 in ((-UW - 0.045, -UW + 0.27), (UW - 0.27, UW + 0.045)):
+            pilaster(g, P, x0, x1, y, 9.18, trim, 0.045)
+            bar(g.mat("fal"), P, x0, 9.27, x1, UX, 0.0, 0.045, trim, 0.005)
+        surround(g, P, arch, trim, 0.13, 0.045, deep=-0.20)
+        bar(g.mat("fal"), P, -UW - 0.08, 9.18, UW + 0.08, 9.27, 0.0, 0.085, trim, 0.012)
+        # the room of the bell from inside, a low railing in the opening
+        Q = Plane(P(0, 0, -0.20), -P.x)
+        inn = lambda p: mul(S(0.40, 0.36, 0.30), 0.8 + 0.25 * fbm(p, 2.0, 5.0))
+        for a, b, c_, e in ((-UW, y, -0.62, 9.3), (0.62, y, UW, 9.3), (-0.62, arch[len(arch) // 2 + 1][1], 0.62, 9.3)):
+            face(g.mat("beam"), Q, [(a, b, 0), (c_, b, 0), (c_, e, 0), (a, e, 0)], (0, 0, 1), inn)
+        for i in range(9):
+            x = -0.62 + 1.24 * (i + 0.5) / 9
+            stick(g.mat("fal"), P(x, y + 0.10, -0.06), P(x, y + 0.40, -0.06), 0.034, 0.034, P.x, trim, 0.0, 9.0, (False, False))
+        stick(g, P(-0.62, y + 0.42, -0.06), P(0.62, y + 0.42, -0.06), 0.075, 0.045, P.n, trim, 0.004, 9.0, (False, False))
+        # a board of its own behind the clock
+        ring = [(0.80 * math.cos(q), CLOCK + 0.80 * math.sin(q)) for q in np.linspace(0, TAU, 40, endpoint=False)]
+        if k != "e":
+            fret(g, P, ring, 0.0, 0.042, trim)
+    for yy, n_ in ((y + 0.02, 1), (9.22, -1)):
+        P = Plane((TX, yy, 0), (1, 0, 0), (0, 0, -1))
+        face(g.mat("beam"), P, rect_(-UW + 0.02, UW - 0.02), (0, 0, n_), S(0.30, 0.25, 0.20))
+    for z in (-0.62, 0.62):                       # the frame the bell hangs in
+        beam(g, (TX - UW + 0.1, BELL + 0.06, z), (TX + UW - 0.1, BELL + 0.06, z), 0.18, 0.16, (0, 1, 0), z, S(0.30, 0.25, 0.20))
+    crown(g, U.values(), UW, UX, trim, 0.24, 0.36)
+    entrance(g, glass, A["w"], trim)
+    steeple(t, UX + 0.36)
+
+
+def rect_(a, b):
+    return [(a, a, 0.0), (b, a, 0.0), (b, b, 0.0), (a, b, 0.0)]
+
+
+def entrance(g, glass, W, trim):
+    """Two red doors under a row of panes, between flat columns that carry a gable; three steps up to them."""
+    door = rect(-0.80, 0.34, 0.80, 3.05)
+    reveal(g, W, door, trim, d1=-0.24, foot=False)
     for k in (0, 1):
-        panel_door(g, None, W.at(-0.80 + 0.80 * k, 0.34), 0.80, 1.90, -0.22, S(0.285, 0.340, 0.260), 61.0 + k, False, 0.10, hand=-k, posts=(k == 0, k == 1))
-    box(g.mat("painted"), W(0, 2.27, -0.20), (1.62, 0.085, 0.10), 0.010, W.M, worn(mul(S(0.285, 0.340, 0.260), 0.9), 0.3))
-    fan = [(0.76 * math.cos(t), 2.30 + 0.68 * math.sin(t)) for t in np.linspace(0, math.pi, 17)]
+        panel_door(g, None, W.at(-0.80 + 0.80 * k, 0.34), 0.80, 2.18, -0.16, RED, 61.0 + k, False, 0.06, hand=-k, posts=(k == 0, k == 1))
+    bar(g.mat("fal"), W, -0.80, 2.52, 0.80, 2.60, -0.24, -0.06, trim, 0.006)
     s0 = len(glass.f)
-    glass.mat("ablak").face([glass.vert(W(x, y, -0.21), (0.9, 0.41, 0.0, 1.0)) for x, y in fan], [((x + 0.76) / 1.52, (y - 2.3) / 0.68 * 0.45) for x, y in fan])
+    q = rect(-0.78, 2.60, 0.78, 3.03)
+    glass.mat("ablak").face([glass.vert(W(x, y, -0.15), (0.9, 0.41, 0.0, 1.0)) for x, y in q], [((x + 0.78) / 1.56, (y - 2.60) / 0.43 * 0.4) for x, y in q])
     glass.turn(s0, W.n)
-    for i in range(1, 6):
-        t = math.pi * i / 6
-        tube(g.mat("painted"), [W(0.10 * math.cos(t), 2.30 + 0.10 * math.sin(t), -0.195), W(0.79 * math.cos(t), 2.30 + 0.71 * math.sin(t), -0.195)], 0.015, 6, mul(S(0.285, 0.340, 0.260), 0.9), caps="flat")
-    hub = [W(0.115 * math.cos(t), 2.31 + 0.115 * math.sin(t), -0.188) for t in np.linspace(0, math.pi, 13)]
-    tube(g, hub, 0.017, 6, mul(S(0.285, 0.340, 0.260), 0.9), caps="flat")
+    for i in range(6):
+        x = -0.80 + 1.60 * i / 5
+        bar(g, W, x - 0.016, 2.60, x + 0.016, 3.05, -0.17, -0.12, trim, 0.003)
+    bar(g, W, -0.80, 3.01, 0.80, 3.05, -0.17, -0.12, trim, 0.003)
+    for s in (-1, 1):
+        pilaster(g, W, *sorted((s * 0.82, s * 1.10)), 0.34, 3.12, trim, 0.10)
+    bar(g.mat("fal"), W, -1.12, 3.12, 1.12, 3.40, 0.0, 0.11, trim, 0.006)
+    bar(g, W, -1.24, 3.40, 1.24, 3.46, 0.0, 0.24, trim, 0.010)
+    top = 3.46 + 0.52
+    face(g, W, [(-1.20, 3.46, 0.10), (1.20, 3.46, 0.10), (0.0, top, 0.10)], (0, 0, 1), trim)
+    for s in (-1, 1):
+        lath(g, W, (s * 1.26, 3.475), (0.0, top + 0.035), 0.075, 0.0, 0.25, trim, 0.008, 0.6, (True, False))
     for i in range(3):
         w, d, y = 3.0 - 0.52 * i, 1.02 - 0.32 * i, 0.10 + 0.105 * i
         for f in ((1, 1), (0, -1), (2, 1), (2, -1)):
-            stone(g, (TX - TW - d / 2 + 0.03, y - 0.10, 0), (d, 0.20 if i else 0.3, w), None, STONE, 4.0 + i, 0.012, 0.10, face=f, moss=0.3)
-    # a lantern over it
-    a = W(0, 3.42, 0.0)
-    tube(g.mat("black"), spline([a, a + (-0.20, 0.13, 0), a + (-0.42, 0.10, 0), a + (-0.46, 0.0, 0)], 14), 0.013, 6, S(0.08, 0.08, 0.08), caps="flat")
-    # the side door, planks and long hinges
-    P = sides["s"]
-    plank_door(g, P.at(-0.56, 0.20), 1.12, 1.66, -0.16, S(0.36, 0.27, 0.19), 7.0, 7, False)
-    s0 = len(g.f)
-    lun = [(0.56 * math.cos(t), 1.86 + 0.56 * math.sin(t)) for t in np.linspace(0, math.pi, 15)]
-    oak = S(0.36, 0.27, 0.19)             # boards fill the round over it, above a moulded crosspiece
-    g.mat("beam").face([g.vert(P(x, y, -0.16), mul(oak, 0.55)) for x, y in lun], lun)
-    g.turn(s0, P.n)
-    for i in range(7):
-        x = -0.48 + 0.16 * i
-        top = 1.86 + math.sqrt(max(0.0, 0.555 ** 2 - max(abs(x) - 0.0, 0.0) ** 2)) - 0.012
-        if top > 1.95:
-            board(g.mat("beam"), P(x, 1.87, -0.152), P(x, top, -0.152), 0.150, 0.020, P.x, lambda q, a, p, i=i: mul(oak, 0.80 + 0.06 * (i % 3) + 0.16 * fbm(p, 3, i)), 0.003, 1, 0.001, i)
-    beam(g, P(-0.57, 1.875, -0.135), P(0.57, 1.875, -0.135), 0.085, 0.070, P.y, 3, mul(oak, 0.9))
-    for i in range(2):
-        for q in ((1, 1), (2, 1), (0, 1), (0, -1)):
-            stone(g, P(0, 0.02 + 0.09 * i, 0.30 - 0.12 * i), (1.7 - 0.3 * i, 0.20, 0.66 - 0.24 * i), P.M, STONE, 14.0 + i, 0.012, 0.10, face=q, moss=0.3)
-    # the lightning's way down
-    P = sides["n"]
-    tube(g.mat("wire"), [P(1.5, TH + 0.6, 0.31), P(1.5, TH + 0.30, 0.31), P(1.5, TH, 0.09), P(1.5, 6.62, 0.09), P(1.5, 6.5, 0.15), P(1.5, 6.35, 0.09), P(1.5, 4.2, 0.09), P(1.5, 4.1, 0.15), P(1.5, 3.9, 0.09), P(1.5, -0.3, 0.09)], 0.007, 5, S(0.40, 0.42, 0.40), caps="flat")
-    print("clocks at y", CLOCK, "x", TX, "on", [(k, P(0, CLOCK, 0.05).round(3).tolist()) for k, P in sides.items() if k != "e"], "bell", (TX, 8.36, 0), "lantern", (a + (-0.46, -0.02, 0)).round(3))
+            stone(g, (TX - TW - d / 2 + 0.03, y - 0.10, 0), (d, 0.20 if i else 0.3, w), None, STONE, 4.0 + i, 0.012, 0.10, face=f, moss=0.2)
+    a = W(1.55, 2.62, 0.0)                        # what the lantern hangs from
+    tube(g.mat("black"), spline([a, a + (-0.14, 0.13, 0), a + (-0.29, 0.10, 0), a + (-0.33, 0.0, 0)], 14), 0.012, 6, S(0.08, 0.08, 0.08), caps="flat")
+    lathe(g, [(0.0, 0.012), (0.035, 0.010), (0.045, 0.0)], 12, S(0.08, 0.08, 0.08), a, rot((0, 0, 1), math.pi / 2), close=False)
+    print("the lantern hangs at", (a + (-0.33, -0.02, 0)).round(3))
 
 
-def foot(g, P, a, b, seed, cut=()):
-    """Hewn stone round the foot of the walls."""
-    for x, y, w, h in courses(a, b, -0.42, 0.60, seed, (0.24, 0.29), (0.40, 0.78)):
-        if any(x + w / 2 > c0 and x - w / 2 < c1 for c0, c1 in cut):
-            for c0, c1 in cut:
-                if x - w / 2 < c0 < x + w / 2:
-                    x, w = (x - w / 2 + c0) / 2, c0 - (x - w / 2)
-                elif x - w / 2 < c1 < x + w / 2:
-                    x, w = (x + w / 2 + c1) / 2, x + w / 2 - c1
-                elif c0 <= x <= c1:
-                    w = 0
-            if w < 0.08:
-                continue
-        stone(g, P(x, y, 0.012), (w - 0.012, h - 0.012, 0.14), P.M, STONE, x * 3 + y * 7 + seed, 0.035, 0.12, n=1, moss=0.5)
-    c = lambda p: mix(mul(STONE, 0.92 + 0.14 * fbm(p, 3, seed)), MOSS, 0.35 * smooth(0.0, 0.5, fbm(p, 2.0, 8.0)))
-    cuts = [(a, b)]
-    for c0, c1 in cut:
-        cuts = [(p, min(q, c0)) for p, q in cuts if p < c0] + [(max(p, c1), q) for p, q in cuts if q > c1]
-    for p, q in cuts:
-        band(g, P, p, q, [(0.082, 0.585), (0.112, 0.600), (0.112, 0.640), (0.030, 0.690), (-0.004, 0.695)], c, 0.5, mat="ko", seed=seed)
+def steeple(t, y):
+    """Eight sides of shingles from a square foot to a point; on its top a gilded snail turns with the wind."""
+    r0, r1, y1 = UW + 0.20, 1.30, y + 1.05
+    grey = lambda p: mul(mix(S(0.235, 0.245, 0.255), S(0.330, 0.325, 0.310), 0.5 + 0.8 * fbm((p[0] * 3, p[1] * 1.5, p[2] * 3), 1.2, 3)), 0.85 + 0.35 * fbm((p[0] * 7, p[1] * 7, p[2] * 7), 1.0, 9))
+    c = np.array([TX, 0.0, 0.0])
+    k = math.tan(math.pi / 8)
+    tip = c + (0, TIP, 0)
+    for i in range(8):
+        a = TAU * i / 8
+        n = np.array([math.cos(a), 0, math.sin(a)])
+        x = np.cross((0, 1, 0), n)
+        hw = r1 * k
+        if i % 2 == 0:                            # the four that stand on the sides of the tower
+            foot, wide = c + n * r0 + (0, y, 0), r0
+            knee = c + n * r1 + (0, y1, 0)
+            up = unit(knee - foot)
+            P = Plane(foot, x, up)
+            L = float(np.linalg.norm(knee - foot))
+            shakes(t, P, [(-wide, 0.0), (wide, 0.0), (hw, L), (-hw, L)], (), grey, 0.175, (0.10, 0.20), i, "beam", 0.020, edge=False)
+        else:                                     # and the four that grow out of its corners
+            m = c + n * r1 + (0, y1, 0)
+            foot = c + n * (r0 * math.sqrt(2)) + (0, y, 0)
+            up = unit(m - foot)
+            L = float(np.linalg.norm(m - foot))
+            shakes(t, Plane(foot, x, up), [(0.0, 0.0), (hw, L), (-hw, L)], (), grey, 0.175, (0.10, 0.20), i + 20, "beam", 0.020, edge=False)
+        m = c + n * r1 + (0, y1, 0)
+        up = unit(tip - m)
+        L = float(np.linalg.norm(tip - m))
+        shakes(t, Plane(m, x, up), [(-hw, 0.0), (hw, 0.0), (0.012, L), (-0.012, L)], (), grey, 0.175, (0.10, 0.20), i + 40, "beam", 0.020, edge=False)
+        # a strip of tin down each edge
+        e = c + n * r1 + x * hw + (0, y1, 0)
+        d = unit(n + unit(np.array([math.cos(a + TAU / 8), 0, math.sin(a + TAU / 8)])))
+        stick(t.mat("lemez"), e + d * 0.018, tip + d * 0.018, 0.075, 0.022, np.cross(d, (0, 1, 0)), worn(S(0.33, 0.35, 0.36), 0.2), 0.0, 1.5, (False, False), 0.45)
+    lathe(t.mat("lemez"), [(0.16, TIP - 0.75), (0.085, TIP - 0.10), (0.075, TIP + 0.05), (0.0, TIP + 0.06)], 16, worn(S(0.40, 0.42, 0.42), 0.2), c, close=False)
+    # rod, ball, the four quarters, the snail
+    y = TIP + 0.02
+    rod(t.mat("iron"), c + (0, y, 0), c + (0, y + 1.42, 0), 0.020, None, 8, S(0.12, 0.11, 0.11))
+    blob(t.mat("arany"), c + (0, y + 0.22, 0), (0.135, 0.135, 0.135), GOLD, None, 18, 12, 0.0)
+    for i in range(4):
+        d = np.array([math.cos(i * math.pi / 2), 0, math.sin(i * math.pi / 2)])
+        rod(t.mat("iron"), c + (0, y + 0.55, 0), c + d * 0.42 + (0, y + 0.55, 0), 0.011, None, 6, S(0.12, 0.11, 0.11))
+        blob(t.mat("arany"), c + d * 0.44 + (0, y + 0.55, 0), (0.032, 0.032, 0.032), GOLD, None, 10, 7, 0.0)
+    M = rot((0, 1, 0), 0.55)
+    o = c + (0, y + 0.86, 0)
+    P = Plane(o, M[:, 0], (0, 1, 0))
+    body = [(-0.62, 0.0), (0.30, 0.0), (0.46, 0.05), (0.52, 0.16), (0.56, 0.34), (0.66, 0.42), (0.62, 0.50), (0.50, 0.49), (0.42, 0.40), (0.36, 0.20), (0.24, 0.12), (-0.20, 0.11), (-0.45, 0.07)]
+    fret(t, P, body, -0.013, 0.013, lambda p: GOLD, mat="arany")
+    for x0, y0, x1_, y1_ in ((0.60, 0.48, 0.70, 0.64), (0.53, 0.48, 0.56, 0.66)):
+        rod(t.mat("arany"), P(x0, y0), P(x1_, y1_), 0.010, None, 6, GOLD)
+        blob(t, P(x1_, y1_), (0.022, 0.022, 0.022), GOLD, None, 8, 6, 0.0)
+    m = P(-0.06, 0.36)
+    lathe(t.mat("arany"), [(0.0, 0.055), (0.12, 0.050), (0.24, 0.028), (0.285, 0.0), (0.24, -0.028), (0.12, -0.050), (0.0, -0.055)], 28, lambda t_, k_, p: GOLD, m, M @ rot((1, 0, 0), math.pi / 2), close=False)
+    for s in (1, -1):
+        sp = [m + M @ np.array([math.cos(q) * r_, math.sin(q) * r_, s * (0.054 - r_ * 0.10)]) for q, r_ in ((TAU * 2.3 * i / 50 + 0.5, 0.26 * (1 - i / 50) ** 0.8 + 0.01) for i in range(50))]
+        tube(t, sp, 0.013, 6, mul(GOLD, 0.8), caps="flat")
+    print("top of the snail", round(float(m[1] + 0.29), 2))
 
 
 def nave(g, glass, t):
-    col = lime(WHITE, 45.0, 0.0, 0.10, 0.8, NP)
-    trim = lime(OCHRE, 46.0, 0.0, 0.10, 0.4, NP)
-    r = 0.06
+    trim = paint(PAINT, 33.0, 0.05, -9)
+    low = paint(PAINT, 33.0, 0.10, FOOT)
+    body = paint(S(0.875, 0.870, 0.835), 31.0, 0.05, FOOT)
+    e = 0.012
     L = NX1 - NX0
-    mids = [NX0 + L * (i + 0.5) / 3 for i in range(3)]
-    corn = [(0.0, NP - 0.52), (0.028, NP - 0.50), (0.034, NP - 0.40), (0.075, NP - 0.34), (0.120, NP - 0.30), (0.120, NP - 0.24), (0.170, NP - 0.19), (0.170, NP - 0.14), (-0.004, NP - 0.10)]
+    k = 0.062
+    under = lambda z: RIDGE - abs(z) * PITCH - k
     for sg in (1, -1):
         P = Plane((0, 0, sg * NZ), (sg, 0, 0))
-        xs = [sg * m for m in mids]
-        ops = [arch(x - 0.50, 1.78, x + 0.50, 4.10, 15) for x in xs]
+        wins = [gothic(sg * (NX0 + L * (i + 0.5) / 3), 0.50, 1.35, 3.0) for i in range(3)]
         a, b = sorted((sg * NX0, sg * NX1))
-        wall(g, P, rect(a, -0.45, b - (r if sg > 0 else 0), NP - 0.1) if sg > 0 else rect(a + r, -0.45, b, NP - 0.1), ops, col, step=0.5, depth=0.40, seed=45 + sg)
-        for i, o in enumerate(ops):
-            frame_band(g, P, o, 0.12, 0.030, trim, 45 + i)
-            pane(g, glass, P, o, -0.27, 21 + i + (sg > 0) * 5, (1, 5))
-            box(g.mat("ko"), P((o[0][0] + o[1][0]) / 2, 1.735, 0.02), (1.32, 0.085, 0.20), 0.016, P.M @ rot((1, 0, 0), 0.10), mul(STONE, 0.95))
-        band(g, P, a, b, corn, trim, 0.5, seed=45)
-        butt = [sg * (NX0 + L / 3), sg * (NX0 + 2 * L / 3), sg * (NX1 - 0.30)]
-        foot(g, P, a, b, 71 + sg, [(x - 0.31, x + 0.31) for x in butt])
-        for i, x in enumerate(butt):
-            buttress(g, t, P, x, col, i + sg * 3)
-        gutter(t, (NX0 + 0.10, 4.62, sg * (NZ + 0.435)), (NX1 + 0.18, 4.53, sg * (NZ + 0.435)), (0, 0, sg), 0.075, seed=sg)
-        downpipe(t, (NX1 - 0.02, 4.50, sg * (NZ + 0.435)), (NX1 - 0.72, 0.0, sg * (NZ + 0.10)), (-0.0, 0, -sg * 0.33), 0.048, seed=sg)
-    ap = RIDGE - 0.16
-    for sg in (1, -1):
-        P = Plane((NX1 if sg > 0 else NX0, 0, 0), (0, 0, -sg))
-        y0 = -0.45
-        wall(g, P, [(-NZ + r, y0), (NZ - r, y0), (NZ - r, NP - 0.12), (0, ap), (-NZ + r, NP - 0.12)], [circle(0, NP + 1.9, 0.30, 20)] if sg > 0 else (), col, step=0.6, depth=0.3, seed=47 + sg)
-        if sg > 0:
-            pane(g, glass, P, circle(0, NP + 1.9, 0.30, 20), -0.2, 33, (1, 1))
-            frame_band(g, P, circle(0, NP + 1.9, 0.30, 20), 0.09, 0.028, trim, 47)
-        for z in (-1, 1):
-            # up the gable
-            d = unit(np.array([-z * NZ, NZ]))
-            path = [(z * NZ, NP - 0.24), (0.0, RIDGE - 0.24)]
-            path = path if z < 0 else path[::-1]
-            run(g, P, path, [(0.0, -0.22), (0.030, -0.20), (0.040, -0.06), (0.095, -0.01), (0.095, 0.05), (-0.004, 0.08)], trim, seed=47)
-        foot(g, P, -NZ, NZ, 80 + sg)
-    for x, sx in ((NX0, -1), (NX1, 1)):
-        for sz in (-1, 1):
-            corner(g, (x, 0, sz * NZ), (sx, 0, 0), (0, 0, sz), NP + 0.33, r, col, -0.45, seed=sx + sz)
-    # its roof
-    out = 0.36
-    W = NX1 + 0.22 - NX0
-    d = np.array([0.0, NZ + out, -(NZ + out)])
+        clapboard(g, P, rect(a + e, FOOT + 0.13, b - e, NP - 0.20), [box_of(o) for o in wins], body, EXPO, 50 + sg, seg=0.45)
+        for i, o in enumerate(wins):
+            surround(g, P, o, trim)
+            lights(g, glass, P, o, -0.14, 21 + i + (sg > 0) * 5, trim, (1, 5))
+        bar(g.mat("fal"), P, a, NP - 0.46, b, NP - 0.12, 0.0, 0.040, trim, 0.005)
+        bar(g, P, a, NP - 0.50, b, NP - 0.46, 0.0, 0.070, trim, 0.010)
+        wall_foot(g, P, a, b, low, 71 + sg)
+        gutter(t, (NX0 + 0.05, NP - 0.36 * PITCH - 0.035, sg * (NZ + 0.36 + 0.082)), (NX1 + 0.28, NP - 0.36 * PITCH - 0.12, sg * (NZ + 0.36 + 0.082)), (0, 0, sg), 0.062, 3.0, S(0.80, 0.80, 0.77), 1.3)
+        downpipe(t, (NX1 + 0.14, NP - 0.36 * PITCH - 0.17, sg * (NZ + 0.442)), (NX1 - 0.10, 0.0, sg * (NZ + 0.09)), (-0.24, 0, -sg * 0.352), 0.036, S(0.80, 0.80, 0.77), 3.0)
+    for x, sg in ((NX1, 1), (NX0, -1)):
+        P = Plane((x, 0, 0), (0, 0, -sg))
+        gab = [(-NZ + e, FOOT + 0.13), (NZ - e, FOOT + 0.13), (NZ - e, NP - k), (0.0, under(0)), (-NZ + e, NP - k)]
+        clapboard(g, P, gab, (), body, EXPO, 60 + sg, seg=0.45)
+        h = k + 0.0875 * math.hypot(1, PITCH)
+        for s in (-1, 1):
+            lath(g.mat("fal"), P, (s * NZ, NP - h), (0.0, RIDGE - h), 0.175, 0.0, 0.034, trim, 0.005, 0.7, cut=(-s * PITCH, -s * PITCH))
+            pilaster(g, P, *sorted((s * (NZ + 0.050), s * (NZ - 0.30))), FOOT + 0.10, NP - 0.14, trim)
+            Q = Plane((0, 0, s * NZ), (s, 0, 0))
+            pilaster(g, Q, *sorted((s * (x + sg * 0.050), s * (x - sg * 0.30))), FOOT + 0.10, NP - 0.46, trim)
+        wall_foot(g, P, -NZ, NZ, low, 80 + sg)
+    over = 0.36
+    W = L + 0.60
+    d = np.array([0.0, (NZ + over) * PITCH, -(NZ + over)])
     LL = float(np.linalg.norm(d))
-    A = Slope((NX0, NP - out, NZ + out), (1, 0, 0), d, W, LL, 0.05)
-    B = Slope((NX1 + 0.22, NP - out, -NZ - out), (-1, 0, 0), d * (1, 1, -1), W, LL, 0.05)
-    for i, P in enumerate((A, B)):
-        far = 0.0 if i == 0 else W
-        # where the tower stands in it
-        cut = (lambda a, b: a < 0.10 and abs(P(a, b)[2]) < TW) if i == 0 else (lambda a, b: a > W - 0.10 and abs(P(a, b)[2]) < TW)
-        tiles(t, P, 91 + i, 0.235, 0.205, moss=0.35 + 0.35 * i, old=0.8, cut=None)
-        under(t, P, 0.02, W - 0.02, 0.004)
-        under(t, P, 0.03, W - 0.03, -0.022, lambda p: mul(LARCH, 0.45 + 0.2 * fbm((p[0] * 7, p[1], p[2]), 1.5, 3)), "beam", down=True, n=20, m=2)
-        for a in ((W + 0.012,) if i == 0 else (-0.012,)):
-            pts = [P(a, b, -0.045) for b in np.linspace(-0.08, LL + 0.03, 9)]
-            for q0, q1 in zip(pts, pts[1:]):
-                board(t.mat("beam"), q0, q1 + unit(q1 - q0) * 0.003, 0.16, 0.026, P.n, lambda q, x, p: mul(S(0.34, 0.30, 0.24), 0.9 + 0.2 * fbm(p, 3, 4)), 0.003, 0, seed=a)
-    ridge(t, [A(a, LL, 0.014) for a in np.linspace(0, W, 25)], 0.125, 0.38, seed=9)
-    # lead where the roof meets the tower
-    for sz in (-1, 1):
-        pts = [(TX + TW + 0.01, NP - 0.0 + (NZ - abs(z)) + 0.05, sz * z) for z in (TW, 1.1, 0.0)]
-        tube(t.mat("lemez"), pts, 0.05, 6, worn(mul(TIN, 0.7), 0.3), caps="flat")
-    # snow guards, a little cross on the far gable
-    for i, P in enumerate((A, B)):
-        for a in np.arange(0.9, W - 0.4, 1.05):
-            tube(t.mat("iron"), [P(a, 0.62, 0.02), P(a, 0.56, 0.17)], 0.008, 5, S(0.20, 0.18, 0.16), caps="flat")
-        tube(t.mat("iron"), [P(0.7, 0.57, 0.15), P(W - 0.3, 0.57, 0.15)], 0.011, 6, S(0.20, 0.18, 0.16), caps="flat")
-    c = np.array([NX1 + 0.16, RIDGE + 0.04, 0])
-    box(g.mat("ko"), c + (0, 0.10, 0), (0.24, 0.26, 0.24), 0.02, None, STONE)
-    tube(g.mat("iron"), [c + (0, 0.2, 0), c + (0, 0.95, 0)], 0.022, 8, S(0.12, 0.11, 0.11), caps="flat")
-    tube(g.mat("iron"), [c + (0, 0.68, -0.22), c + (0, 0.68, 0.22)], 0.020, 8, S(0.12, 0.11, 0.11), caps="flat")
-
-
-def buttress(g, t, P, x, col, seed):
-    W, D, H = 0.60, 0.44, 3.45
-    for q, a, b, w in ((P.at(x - W / 2, 0, D), 0, 0, W), (Plane(P(x + W / 2, 0, D), -P.n), 0, 0, D), (Plane(P(x - W / 2, 0, 0), P.n), 0, 0, D)):
-        if w == W:
-            wall(g, q, rect(0.03, -0.45, W - 0.03, H), (), col, 0.010, 0.4, seed=seed)
-        else:
-            wall(g, q, [(0.03, -0.45), (w, -0.45), (w, H + (0.30 if abs(q.n @ P.x) > 0 and q.x @ P.n < 0 else 0.0)), (0.03, H + (0.30 if q.x @ P.n > 0 else 0.0))] if q.x @ P.n < 0 else [(0.0, -0.45), (w - 0.03, -0.45), (w - 0.03, H), (0.0, H + 0.30)], (), col, 0.010, 0.4, seed=seed)
+    A = Slope((NX0 - 0.30, NP - over * PITCH, NZ + over), (1, 0, 0), d, W, LL, 0.05)
+    B = Slope((NX1 + 0.30, NP - over * PITCH, -NZ - over), (-1, 0, 0), d * (1, 1, -1), W, LL, 0.05)
+    roof(t, A, B, trim, 91, 0.72)
+    # the chancel, a lower house of its own
+    CR = CP + CZ * PITCH
+    P = Plane((CX, 0, 0), (0, 0, -1))
+    o = gothic(0.0, 0.46, 1.45, 2.65)
+    clapboard(g, P, [(-CZ + e, FOOT + 0.13), (CZ - e, FOOT + 0.13), (CZ - e, CP - k), (0.0, CR - k), (-CZ + e, CP - k)], [box_of(o)], body, EXPO, 65, seg=0.45)
+    surround(g, P, o, trim)
+    lights(g, glass, P, o, -0.14, 44, trim, (1, 4))
+    h = k + 0.07 * math.hypot(1, PITCH)
     for s in (-1, 1):
-        corner(g, P(x + s * W / 2, 0, D), P.x * s, P.n, H + 0.45, 0.03, col, -0.45, 4, seed=seed)
-    d = P.y * 0.36 - P.n * (D + 0.10)
-    A = Slope(P(x - W / 2 - 0.06, H - 0.02, D + 0.08), P.x, d, W + 0.12, float(np.linalg.norm(d)), 0.0)
-    tiles(t, A, abs(int(seed * 7)) + 5, 0.18, 0.15, moss=0.7, old=0.8)
-    under(t, A, 0.0, W + 0.12, -0.004, mat="wood")
-    under(t, A, 0.0, W + 0.12, -0.012, mat="wood", down=True)
-    foot(g, P.at(x - W / 2, 0, D), -0.02, W + 0.02, 90 + seed)
-    foot(g, Plane(P(x + W / 2, 0, D), -P.n), 0.0, D, 95 + seed)
-    foot(g, Plane(P(x - W / 2, 0, 0), P.n), 0.0, D, 99 + seed)
+        lath(g.mat("fal"), P, (s * CZ, CP - h), (0.0, CR - h), 0.140, 0.0, 0.034, trim, 0.005, 0.7, cut=(-s * PITCH, -s * PITCH))
+        bar(g, P, *mm(s * (CZ + 0.04), s * (CZ - 0.16), FOOT + 0.10, CP - 0.10), 0.0, 0.040, trim, 0.005)
+        Q = Plane((0, 0, s * CZ), (s, 0, 0))
+        clapboard(g, Q, rect(min(s * NX1, s * (CX - e)), FOOT + 0.13, max(s * NX1, s * (CX - e)), CP - 0.14), (), body, EXPO, 66 + s, seg=0.45)
+        bar(g.mat("fal"), Q, *mm(s * (CX + 0.04), s * (CX - 0.16), FOOT + 0.10, CP - 0.10), 0.0, 0.040, trim, 0.005)
+        bar(g, Q, *mm(s * NX1, s * CX, CP - 0.30, CP - 0.10), 0.0, 0.034, trim, 0.005)
+        wall_foot(g, Q, *sorted((s * NX1, s * CX)), low, 95 + s)
+    wall_foot(g, P, -CZ, CZ, low, 97)
+    over = 0.28
+    W = CX - NX1 + 0.28
+    d = np.array([0.0, (CZ + over) * PITCH, -(CZ + over)])
+    LL = float(np.linalg.norm(d))
+    A = Slope((NX1, CP - over * PITCH, CZ + over), (1, 0, 0), d, W, LL, 0.01)
+    B = Slope((NX1 + W, CP - over * PITCH, -CZ - over), (-1, 0, 0), d * (1, 1, -1), W, LL, 0.01)
+    roof(t, A, B, trim, 95, 0.52)
+    brick_chimney(t, (NX1 - 1.0, 1.15), 0.50, 0.50, RIDGE - 1.9, RIDGE + 0.55, 8)
+    flashing(t, (NX1 - 1.0, 1.15), 0.50, 0.50, lambda z: RIDGE - abs(z) * PITCH)
 
 
-def apse(g, glass, t):
-    col = lime(WHITE, 48.0, 0.0, 0.10, 0.8, AP)
-    trim = lime(OCHRE, 49.0, 0.0, 0.10, 0.4, AP)
-    n = 5
-    an = [-math.pi / 2 + math.pi * i / n for i in range(n + 1)]
-    V = [np.array([NX1 + AR * math.cos(a), 0, AR * math.sin(a)]) for a in an]
-    corn = [(0.0, AP - 0.46), (0.028, AP - 0.44), (0.034, AP - 0.34), (0.075, AP - 0.28), (0.115, AP - 0.24), (0.115, AP - 0.18), (0.160, AP - 0.13), (0.160, AP - 0.08), (-0.004, AP - 0.05)]
-    top = np.array([NX1 - 0.05, AP + 2.35, 0.0])
-    hips = []
-    for i in range(n):
-        a, b = V[i], V[i + 1]
-        P = Plane(b, a - b)
-        if P.n @ ((a + b) / 2 - (NX1, 0, 0)) < 0:
-            P = Plane(a, b - a)
-        w = float(np.linalg.norm(b - a))
-        ops = [arch(w / 2 - 0.36, 1.78, w / 2 + 0.36, 3.42, 13)] if i in (1, 3) else [circle(w / 2, 2.75, 0.42, 22)] if i == 2 else []
-        wall(g, P, rect(0, -0.45, w, AP - 0.05), ops, col, 0.010, 0.45, 0.36, seed=60 + i)
-        for o in ops:
-            frame_band(g, P, o, 0.11, 0.028, trim, 60 + i)
-            pane(g, glass, P, o, -0.24, 40 + i, (1, 4) if i != 2 else (1, 1))
-        run(g, P, [(-0.02, 0), (w + 0.02, 0)], corn, trim, seed=i)
-        foot(g, P, 0.0, w, 100 + i)
-        for x in (0.0, w):
-            box(g.mat("vakolat"), P(x + (0.13 if x == 0 else -0.13), 2.28, 0.0), (0.26, 3.1, 0.05), 0.012, P.M, lambda l, p: trim(p))
-        # its slope of the roof
-        o = 0.30
-        k = (AR + o / math.cos(math.pi / (2 * n))) / AR
-        a2, b2 = [np.array([NX1 + (q[0] - NX1) * k, AP - 0.10, q[2] * k]) for q in ((P.o), (P.o + P.x * w))]
-        mid = (a2 + b2) / 2
-        up = top - mid
-        L = float(np.linalg.norm(up))
-        W = float(np.linalg.norm(b2 - a2))
-        Q = Slope(a2, b2 - a2, up, W, L, 0.0)
-        tiles(t, Q, 120 + i, 0.21, 0.185, moss=0.5, old=0.8, cut=lambda a_, b_, W=W, L=L: abs(a_ - W / 2) > W / 2 * (1 - b_ / L) + 0.05)
-        s0 = len(t.f)
-        t.mat("wood").face([t.vert(Q(*q, 0.0), S(0.12, 0.10, 0.08)) for q in ((0, 0), (W, 0), (W / 2, L))], [(0, 0), (W, 0), (W / 2, L)])
-        t.turn(s0, Q.n)
-        s0 = len(t.f)
-        t.mat("beam").face([t.vert(Q(*q, -0.02), mul(LARCH, 0.5)) for q in ((0, 0), (W, 0), (W / 2, L))], [(0, 0), (W, 0), (W / 2, L)])
-        t.turn(s0, -Q.n)
-        hips.append((a2, top))
-        gutter(t, a2 + (0, -0.03, 0), b2 + (0, -0.035, 0), P.n, 0.06, seed=i)
-        last = b2
-    for a, b in hips[1:]:
-        ridge(t, [a + (b - a) * q + (0, 0.05, 0) for q in np.linspace(0.0, 0.985, 8)], 0.095, 0.32, seed=int(abs(a[2] * 10)))
+def mm(x0, x1, y0, y1):
+    return min(x0, x1), y0, max(x0, x1), y1
 
 
-def dome(t):
-    """Copper gone green: a skirt over the cornice, the great onion, a lantern, a little onion, the cross."""
-    y = TH + 0.40
-    prof = [(2.56, y - 0.07), (2.58, y), (2.50, y + 0.05), (2.22, y + 0.26), (2.02, y + 0.50), (1.90, y + 0.74), (1.86, y + 0.92),
-            (1.92, y + 1.10), (1.97, y + 1.32), (1.94, y + 1.55), (1.80, y + 1.82), (1.55, y + 2.10), (1.24, y + 2.34), (0.96, y + 2.55), (0.76, y + 2.76), (0.68, y + 2.92),
-            (0.78, y + 2.97), (0.80, y + 3.02), (0.64, y + 3.07)]
-    SQ, OC = [0, 5], [4, 7]
+def wall_foot(g, P, a, b, low, seed):
+    fieldstone(g, P, a - 0.02, b + 0.02, -0.45, FOOT, seed, 0.0)
+    bar(g.mat("fal"), P, a - 0.05, FOOT, b + 0.05, FOOT + 0.14, 0.0, 0.050, low, 0.006)
+    bar(g, P, a - 0.075, FOOT + 0.14, b + 0.075, FOOT + 0.165, 0.0, 0.078, low, 0.007)
 
-    def shape(th, k, q):
-        sq = 1.0 / max(abs(math.cos(th)), abs(math.sin(th)))
-        o = (th % (math.pi / 4)) - math.pi / 8
-        oc = math.cos(math.pi / 8) / math.cos(o) * 1.03
-        f = smooth(0.0, 0.62, q)
-        return (sq * 0.985) * (1 - f) + oc * f
 
-    def green(t_, k, p):
-        s = fbm((math.cos(t_) * 3.2, p[1] * 0.35, math.sin(t_) * 3.2), 2.2, 4.0)
-        c = mix(COPPER, S(0.36, 0.60, 0.53), 0.5 + 0.8 * s)
-        c = mix(c, S(0.17, 0.25, 0.21), 0.55 * smooth(0.10, 0.55, fbm((math.cos(t_) * 5, p[1] * 0.22, math.sin(t_) * 5), 2.0, 9.0)))
-        return mul(c, 0.94 + 0.10 * fbm(p, 2.0, 2.0))
-    # rmod works on the radius: the wall's half width stands for the apothem
-    fine = []
-    for (r0, y0), (r1, y1) in zip(prof, prof[1:]):
-        m = max(1, int(math.dist((r0, y0), (r1, y1)) / 0.16))
-        fine += [(r0 + (r1 - r0) * i / m, y0 + (y1 - y0) * i / m) for i in range(m)]
-    fine.append(prof[-1])
-    seg = 64
-    at = (TX, 0, 0)
-    lathe(t.mat("lemez"), fine, seg, green, at, None, rmod=lambda th, k: fine[k][0] * (shape(th, k, (fine[k][1] - y) / 1.0) - 1.0), uv=lambda th, k: (fine[k][1], th * 1.6), close=False)
-    # standing seams
-    for i in range(24):
-        th = TAU * (i + 0.0) / 24
-        if i % 3 == 0:
-            th = TAU * i / 24
-        pts = []
-        for k in range(1, len(fine), 2):
-            r_, y_ = fine[k]
-            q = r_ * shape(th, k, (y_ - y) / 1.0) + 0.010
-            pts.append((TX + math.cos(th) * q, y_ + 0.004, math.sin(th) * q))
-        tube(t.mat("lemez"), pts, 0.013, 5, lambda a, b, p: mul(COPPER, 0.86 + 0.2 * fbm(p, 3)), caps="flat")
-    for j, yy in enumerate((y + 0.74, y + 1.55, y + 2.34)):
-        k = min(range(len(fine)), key=lambda i: abs(fine[i][1] - yy))
-        r_, y_ = fine[k]
-        tube(t.mat("lemez"), [(TX + math.cos(th) * (r_ * shape(th, k, (y_ - y) / 1.0) + 0.004), y_, math.sin(th) * (r_ * shape(th, k, (y_ - y) / 1.0) + 0.004)) for th in np.linspace(0, TAU, 64, endpoint=False)], 0.008, 5, mul(COPPER, 0.85), closed=True)
-    # the lantern: eight posts round a dark room
-    y2 = y + 3.05
-    lathe(t.mat("black"), [(0.40, y2), (0.40, y2 + 0.80)], 8, S(0.02, 0.022, 0.022), at, close=False)
-    for i in range(8):
-        a = TAU * (i + 0.5) / 8
-        beam(t, (TX + math.cos(a) * 0.52, y2 - 0.02, math.sin(a) * 0.52), (TX + math.cos(a) * 0.52, y2 + 0.80, math.sin(a) * 0.52), 0.085, 0.085, (math.cos(a), 0, math.sin(a)), i, S(0.70, 0.66, 0.56), n=1, warp=0.0)
-        a2 = TAU * i / 8
-        for q in range(5):
-            board(t.mat("beam"), (TX + math.cos(a2) * 0.485 - math.sin(a2) * 0.17, y2 + 0.10 + q * 0.145, math.sin(a2) * 0.485 + math.cos(a2) * 0.17), (TX + math.cos(a2) * 0.485 + math.sin(a2) * 0.17, y2 + 0.10 + q * 0.145, math.sin(a2) * 0.485 - math.cos(a2) * 0.17),
-                  0.11, 0.012, unit((math.cos(a2) * 0.8, 0.9, math.sin(a2) * 0.8)), S(0.46, 0.42, 0.34), 0.003, 0)
-    y3 = y2 + 0.80
-    small = [(0.50, y3 - 0.03), (0.76, y3 - 0.02), (0.77, y3 + 0.03), (0.62, y3 + 0.12), (0.55, y3 + 0.24), (0.62, y3 + 0.40), (0.63, y3 + 0.52), (0.54, y3 + 0.70), (0.36, y3 + 0.90), (0.20, y3 + 1.07), (0.10, y3 + 1.26), (0.055, y3 + 1.55), (0.045, y3 + 1.95), (0.0, y3 + 1.96)]
-    lathe(t.mat("lemez"), small, 32, green, at, None, rmod=lambda th, k: small[k][0] * ((math.cos(math.pi / 8) / math.cos((th % (math.pi / 4)) - math.pi / 8) * 1.03) - 1.0) if small[k][0] > 0.2 else 0.0, close=False)
-    for i in range(8):
-        a = TAU * (i + 0.0) / 8
-        tube(t.mat("lemez"), [(TX + math.cos(a) * (r_ * 1.03 + 0.008), y_, math.sin(a) * (r_ * 1.03 + 0.008)) for r_, y_ in small[2:10]], 0.010, 5, mul(COPPER, 0.86), caps="flat")
-    # the ball, the cross, all of it gilded once
-    y4 = y3 + 1.95
-    blob(t.mat("arany"), (TX, y4 + 0.10, 0), (0.17, 0.17, 0.17), GOLD, None, 20, 14, 0.0)
-    for y_, r_ in ((y4 - 0.04, 0.085), (y4 + 0.27, 0.065)):
-        lathe(t, [(0.0, y_ - 0.02), (r_, y_ - 0.02), (r_, y_ + 0.02), (0.0, y_ + 0.02)], 16, GOLD, at)
-    for a, b, w in (((0, 0.25, 0), (0, 1.50, 0), 0.052), ((0, 1.02, -0.36), (0, 1.02, 0.36), 0.052), ((0, 1.30, -0.20), (0, 1.30, 0.20), 0.044)):
-        a, b = np.array(a) + (TX, y4, 0), np.array(b) + (TX, y4, 0)
-        box(t, (a + b) / 2, (0.030, abs(b[1] - a[1]) + w if a[1] != b[1] else w, abs(b[2] - a[2]) + w if a[2] != b[2] else w), 0.010, None, GOLD)
-        for q in (a, b):
-            blob(t, q, (0.030, 0.042, 0.042), GOLD, None, 10, 8, 0.0)
-    print("top of the cross", round(y4 + 1.55, 2), "bulb of the lantern", round(y2 + 0.4, 2))
+def roof(t, A, B, trim, seed, reach):
+    slate = S(0.285, 0.290, 0.300)
+    for i, P in enumerate((A, B)):
+        shingles(t, P, seed + i, moss=0.06 + 0.12 * i, tone=slate)
+    caps(t, A, B, seed, tone=slate)
+    eaves(t, A, B, trim, reach=reach)
 
 
 STROKES = {"I": [((0, 0), (0, 1))], "V": [((-0.36, 1), (0, 0)), ((0.36, 1), (0, 0))], "X": [((-0.36, 0), (0.36, 1)), ((0.36, 0), (-0.36, 1))]}
@@ -495,13 +475,9 @@ def harang():
 
 def templom():
     g, glass, t = Geo(), Geo(), Geo()
-    tower(g, glass)
-    for k, P, a, b, cut in (("w", Plane((TX - TW, 0, 0), (0, 0, 1)), -TW, TW, [(-1.02, 1.02)]), ("s", Plane((TX, 0, TW), (1, 0, 0)), -TW, TW, [(-0.78, 0.78)]), ("n", Plane((TX, 0, -TW), (-1, 0, 0)), -TW, TW, [])):
-        foot(g, P, a - 0.05, b + 0.05, 60 + ord(k), cut)
+    tower(g, glass, t)
     nave(g, glass, t)
-    apse(g, glass, t)
-    dome(t)
-    return [build("templom", g, 46.0), build("templom_teto", t, 40.0), build("templom_uveg", glass, 30.0, recalc=False)]
+    return [build("templom", g, 45.0), build("templom_teto", t, 40.0), build("templom_uveg", glass, 30.0, recalc=False)]
 
 
 ALL = [templom, ora, harang]
@@ -515,7 +491,7 @@ def main():
             done += fn()
     names = {o.name: o for o in done}
     if "templom" in names:
-        bake_ao([names["templom"]], 0.8, 20, 0.8, 0.25, others=[names["templom_teto"]])
+        bake_ao([names["templom"]], 0.8, 24, 0.7, 0.25, others=[names["templom_teto"]])
         bake_ao([names["templom_teto"]], 0.7, 12, 0.6, 0.3, others=[names["templom"]])
     if "templom_harang" in names:
         bake_ao([names["templom_harang"]], 0.7, 20, 0.3, 0.25)

@@ -413,46 +413,34 @@ func _church() -> void:
 	var pane := put("templom_uveg", TEMPLOM, xf, 0.0, false)
 	pane.set_instance_shader_parameter("lit", 0.0)
 	_homes["templom"] = [pane, [], null]
-	_shade(xf, -4.5, 5.8, 3.6, 4.9, Vector2(0.1, 0.5), 4.6, 8.6)
-	var tower := MeshLib.box(Vector3(4.3, 13.0, 4.3), _dark(), xf * Vector3(-6.8, 6.2, 0), xf.basis.get_euler())
-	tower.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-	add_child(tower)
-	var apse := MeshLib.cyl(2.7, 2.7, 4.6, _dark(), xf * Vector3(5.9, 2.0, 0), Vector3.ZERO, 14)
-	apse.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-	add_child(apse)
-	Blinds.new().roof(-4.4, 5.7, 3.95, 4.50, 8.45, INF, 5.6, -0.4, 3.5).block(-4.6, 5.6, -3.5, 3.5, -0.4, 4.8).put(self, xf)
-	# the tower up to its bell, with its doorway left open, and the round end
-	var more := Blinds.new().wall(Vector2(-8.8, -2.0), Vector2(-4.8, -2.0), -0.4, 7.0).wall(Vector2(-8.8, 2.0), Vector2(-4.8, 2.0), -0.4, 7.0) \
-		.wall(Vector2(-4.8, -2.0), Vector2(-4.8, 2.0), -0.4, 7.0).wall(Vector2(-8.8, -0.95), Vector2(-8.8, 0.95), 3.2, 7.0) \
-		.wall(Vector2(-8.8, -2.0), Vector2(-8.8, -0.95), -0.4, 7.0).wall(Vector2(-8.8, 0.95), Vector2(-8.8, 2.0), -0.4, 7.0)
-	for i in 10:
-		var a0 := -PI / 2 + PI / 10 * i
-		more.wall(Vector2(5.9 + cos(a0) * 2.48, sin(a0) * 2.48), Vector2(5.9 + cos(a0 + PI / 10) * 2.48, sin(a0 + PI / 10) * 2.48), -0.4, 4.2)
-	more.put(self, xf)
-	# walls, buttresses, the round end, the steps
-	solid(xf, Vector3(-6.8, 3.0, 0), Vector3(4.56, 7.0, 4.56))
-	solid(xf, Vector3(0.65, 2.5, 0), Vector3(10.5, 6.0, 7.5))
-	var c := xf * Vector3(5.9, 0, 0)
-	w.solid_circle(Vector2(c.x, c.z), 2.85)
-	MeshLib.static_cyl(self, 2.85, 6.0, c + Vector3(0, 2.5, 0))
-	for s: float in [-1.0, 1.0]:
-		for x: float in [-1.1, 2.4, 5.6]:
-			solid(xf, Vector3(x, 1.7, s * 3.97), Vector3(0.68, 3.6, 0.62))
+	_shade(xf, -4.5, 5.8, 3.6, 4.3, Vector2(0.28, 0.44), 4.06, 7.30)
+	_shade(xf, 5.7, 8.0, 1.97, 3.05, Vector2(0.24, 0.34), 2.88, 4.74)
+	# the shade of the tower, of what stands on it and of the steeple
+	var turn := xf.basis.get_euler()
+	for m: MeshInstance3D in [MeshLib.box(Vector3(4.3, 8.0, 4.3), _dark(), xf * Vector3(-6.8, 3.5, 0), turn), MeshLib.box(Vector3(3.36, 3.9, 3.36), _dark(), xf * Vector3(-6.8, 9.45, 0), turn),
+			MeshLib.cyl(1.40, 2.68, 1.05, _dark(), xf * Vector3(-6.8, 11.87, 0), turn + Vector3(0, PI / 4, 0), 4), MeshLib.cyl(0.02, 1.36, 6.0, _dark(), xf * Vector3(-6.8, 15.38, 0), turn, 8)]:
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		add_child(m)
+	Blinds.new().roof(-4.4, 5.7, 3.95, 4.00, 7.18, INF, 5.6, -0.4, 3.5).block(-4.6, 5.6, -3.5, 3.5, -0.4, 4.2).put(self, xf)
+	# the tower up to its bell, and what stands behind the nave
+	Blinds.new().block(-8.7, -4.8, -2.0, 2.0, -0.4, 7.4).block(-8.35, -5.25, -1.55, 1.55, 9.35, 11.2).block(5.7, 7.95, -1.9, 1.9, -0.4, 2.95).roof(5.7, 8.0, 2.2, 2.85, 4.62, INF, 7.95, -0.4, 1.9).put(self, xf)
+	solid(xf, Vector3(-6.8, 3.4, 0), Vector3(4.54, 8.4, 4.54))
+	solid(xf, Vector3(0.65, 2.0, 0), Vector3(10.6, 5.2, 7.52))
+	solid(xf, Vector3(7.0, 1.6, 0), Vector3(2.34, 4.2, 4.24))
 	for i in 3:
 		var d := 1.02 - 0.32 * i
 		w.deck(xf, Vector2(-9.0 - d * 0.5 + 0.03, 0), Vector2(d * 0.5, 1.5 - 0.26 * i), [0.13, 0.205, 0.31][i])
-	for i in 2:
-		w.deck(xf, Vector2(-6.8, 2.2 + 0.30 - 0.12 * i), Vector2(0.85 - 0.15 * i, 0.33 - 0.12 * i), 0.12 + 0.09 * i)
-	w.shelter(xf * Vector3(0.65, 0, 0), Vector3(10.6, 7.0, 8.0), xf.basis.get_euler().y)
-	w.shelter(xf * Vector3(-6.8, 0, 0), Vector3(4.6, 14.0, 4.6), xf.basis.get_euler().y)
+	w.shelter(xf * Vector3(0.65, 0, 0), Vector3(10.9, 6.0, 8.1), turn.y)
+	w.shelter(xf * Vector3(7.0, 0, 0), Vector3(2.5, 4.2, 4.6), turn.y)
+	w.shelter(xf * Vector3(-6.8, 0, 0), Vector3(4.6, 14.0, 4.6), turn.y)
 	# the clock on three sides, and the bell under it
-	for q: Array in [[Vector3(-9.05, 9.98, 0), -PI / 2], [Vector3(-6.8, 9.98, 2.25), 0.0], [Vector3(-6.8, 9.98, -2.25), PI]]:
+	for q: Array in [[Vector3(-8.564, 9.98, 0), -PI / 2], [Vector3(-6.8, 9.98, 1.764), 0.0], [Vector3(-6.8, 9.98, -1.764), PI]]:
 		var dial := xf * Transform3D(Basis(Vector3.UP, q[1]), q[0])
 		put("templom_ora", TEMPLOM, dial, 0.0, false)
 		_hands.append([put("templom_mutato_o", TEMPLOM, dial, 0.0, false), put("templom_mutato_p", TEMPLOM, dial, 0.0, false), dial])
-	_bell = put("templom_harang", TEMPLOM, xf * Transform3D(Basis(), Vector3(-6.8, 8.36, 0)), 90.0, false)
-	put("kocsi_lampas", Gear.GLB, xf * Transform3D(Basis().scaled(Vector3.ONE * 2.2), Vector3(-9.46, 3.40, 0)), 60.0, false)
-	_homes["templom"][1].append(glow(xf * Vector3(-9.75, 3.05, 0), 0.7, 5.0, LAMP, 50.0))
+	_bell = put("templom_harang", TEMPLOM, xf * Transform3D(Basis(), Vector3(-6.8, 8.62, 0)), 90.0, false)
+	put("kocsi_lampas", Gear.GLB, xf * Transform3D(Basis().scaled(Vector3.ONE * 2.2), Vector3(-9.33, 2.60, 1.55)), 60.0, false)
+	_homes["templom"][1].append(glow(xf * Vector3(-9.62, 2.25, 1.55), 0.7, 5.0, LAMP, 50.0))
 
 func _street_lamps() -> void:
 	var at_: Array = w.J.things.lampa
@@ -513,7 +501,7 @@ func _street_lamps() -> void:
 		for i in 4:
 			rope(st, pa[i], pb[i], a.distance_to(b) * (0.022 + 0.003 * _hash(i + e[0] * 7.0)), 0.006, 14)
 	# and one from the nearest pole to every gable
-	var gables: Array = [home("bolt") * Vector3(-5.0, 4.3, 0.0), home("templom") * Vector3(-4.62, 5.2, 3.72)]
+	var gables: Array = [home("bolt") * Vector3(-5.0, 4.3, 0.0), home("templom") * Vector3(-8.55, 5.9, 2.26)]
 	for id: String in ["haz1", "haz2", "haz3", "haz4", "haz5", "haz6"]:
 		gables.append(home(id) * Vector3(-4.98, 3.72, 0.55))
 	for g: Vector3 in gables:
