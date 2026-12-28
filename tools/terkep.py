@@ -295,148 +295,386 @@ def side(p, d):
     return (p[0] + d[0], p[1] + d[1])
 
 
-def house(s, x, y, w=34, d=40, h=20, rh=17, roof=(0.80, 0.42, 0.28), wall=(0.97, 0.94, 0.86), smoke=False, long_=False):
-    """A village house: its gable towards you, its long side going away to the right."""
+def pane(s, cx, cy, q, col=(0.42, 0.46, 0.50)):
+    """A sash window with a white frame round it."""
+    F = [(cx - q * 1.45, cy - q * 1.75), (cx + q * 1.45, cy - q * 1.75), (cx + q * 1.45, cy + q * 1.70), (cx - q * 1.45, cy + q * 1.70)]
+    s.body(F, (0.99, 0.98, 0.94))
+    s.ring(np.array(F), 1.1, v=215)
+    W_ = [(cx - q, cy - q * 1.25), (cx + q, cy - q * 1.25), (cx + q, cy + q * 1.25), (cx - q, cy + q * 1.25)]
+    s.body(W_, col)
+    s.ring(np.array(W_), 1.2)
+    s.pen([(cx - q, cy), (cx + q, cy)], 1.1, (0.9, 0.9), 0.05)
+    s.pen([(cx, cy - q * 1.2), (cx, cy)], 0.9, (0.9, 0.9), 0.05)
+
+
+def laps(s, a, b, up, gap=3.2, v=165):
+    """The lines of lapped siding on a wall that stands on a-b, as high as up."""
+    a, b = np.array(a, float), np.array(b, float)
+    for i in range(1, int(up / gap)):
+        q = np.array([0, -i * gap])
+        s.pen([a + q, b + q], 0.85, (0.8, 0.8), 0.15, v, skip=0.10)
+
+
+def brick(s, cx, cy, w=3.4, h=14.0):
+    """A chimney of red brick, its head a little wider."""
+    q = [(cx - w, cy + 5), (cx - w, cy - h + 3), (cx - w - 1.2, cy - h + 3), (cx - w - 1.2, cy - h), (cx + w + 1.4, cy - h - 0.4), (cx + w + 1.4, cy - h + 2.6), (cx + w, cy - h + 2.6), (cx + w, cy + 4)]
+    s.body(q, (0.72, 0.34, 0.25))
+    s.ring(np.array(q), 1.4)
+    for i in range(1, int((h - 2) / 3)):
+        s.pen([(cx - w, cy + 2 - i * 3), (cx + w, cy + 1.8 - i * 3)], 0.8, (0.8, 0.8), 0.1, 180)
+
+
+def smoke_of(s, px, py):
+    for i in range(3):
+        s.pen([(px + i * 1.5, py), (px + 6 + i * 2, py - 9 - i * 2), (px - 1 + i * 3, py - 19), (px + 9 + i * 3, py - 31 - i * 3)], 1.2, (0.7, 0.1), 0.4, 190)
+
+
+GREY, SLATE, MOSSY, BROWN, RUST = (0.58, 0.57, 0.56), (0.44, 0.47, 0.51), (0.47, 0.54, 0.44), (0.60, 0.46, 0.35), (0.66, 0.36, 0.27)
+WHITE = (0.985, 0.975, 0.94)
+
+
+def house(s, x, y, w=34, d=40, h=20, rh=17, roof=GREY, wall=WHITE, smoke=False, porch=True, door=(0.52, 0.22, 0.18), siding=True, chimney=True):
+    """A farmhouse of lapped boards: its gable towards you, its long side with the porch going away to the right."""
     r = s.r
     e = (d * 0.92, -d * 0.30)
     A, B, C, D, T = (x, y), (x + w, y), (x + w, y - h), (x, y - h), (x + w / 2, y - h - rh)
     B2, C2, T2 = side(B, e), side(C, e), side(T, e)
     ov = 3.0
     roof_p = [(T[0] - 1, T[1] - 1), (T2[0] + ov, T2[1] - 2), (C2[0] + ov + 2, C2[1] + 3), (C[0] + 2.5, C[1] + 3.5)]
+    cx, cy = T[0] + e[0] * 0.55, T[1] + e[1] * 0.55
+    k = min(1.0, d / 34)
+    if chimney:
+        brick(s, cx, cy, 3.4 * k, 14 * k)
     if smoke:
-        cx, cy = T[0] + e[0] * 0.55, T[1] + e[1] * 0.55
-        s.body([(cx - 3, cy + 5), (cx - 3, cy - 9), (cx + 3.5, cy - 9.5), (cx + 3.5, cy + 4)], (0.78, 0.48, 0.36))
-        s.pen([(cx - 3, cy + 5), (cx - 3, cy - 9), (cx + 3.5, cy - 9.5), (cx + 3.5, cy + 4)], 1.5, curve=False)
-        px, py = cx, cy - 12
-        for i in range(3):
-            s.pen([(px + i * 1.5, py), (px + 6 + i * 2, py - 9 - i * 2), (px - 1 + i * 3, py - 19), (px + 9 + i * 3, py - 31 - i * 3)], 1.2, (0.7, 0.1), 0.4, 190)
+        smoke_of(s, cx, cy - 16 * k)
     s.body([A, B, B2, C2, C, T, D], wall)
     s.shade([B, B2, C2, C], 95)
+    if siding:
+        laps(s, A, B, h)
+        for i in range(1, int(rh / 3.2)):                     # and up into the gable, shorter and shorter
+            t = i * 3.2 / rh
+            s.pen([(D[0] + (T[0] - D[0]) * t, D[1] - i * 3.2), (C[0] + (T[0] - C[0]) * t, D[1] - i * 3.2)], 0.85, (0.8, 0.8), 0.15, 165)
+        laps(s, B, B2, h, v=185)
     s.body(roof_p, roof)
     for a, b, q in ((A, D, 1.8), (B, C, 1.8), (A, B, 1.8), (B, B2, 1.8), (B2, C2, 1.7)):
         s.pen([a, b], q, (0.8, 0.8), 0.25)
-    s.pen([(D[0] - 3.5, D[1] + 3.5), T, (C[0] + 2.5, C[1] + 3.5)], 2.3, (0.8, 0.8), 0.2, curve=False)
-    s.ring(np.array(roof_p), 1.9)
-    for i in range(1, 5):                                     # courses of tiles
-        t = i / 5
+    # shingles: the courses, and a few of the joints between the tabs
+    for i in range(1, 6):
+        t = i / 6
         a = np.array(roof_p[0]) * (1 - t) + np.array(roof_p[3]) * t
         b = np.array(roof_p[1]) * (1 - t) + np.array(roof_p[2]) * t
-        s.pen([a + (b - a) * 0.03, a + (b - a) * 0.97], 1.0, (0.5, 0.4), 0.25, 205, skip=0.18)
-    # the gable: a window or two, and a little one in the loft
-    def window(cx, cy, q, col=(0.42, 0.44, 0.44)):
-        W_ = [(cx - q, cy - q * 1.2), (cx + q, cy - q * 1.2), (cx + q, cy + q * 1.2), (cx - q, cy + q * 1.2)]
-        s.body(W_, col)
-        s.ring(np.array(W_), 1.4)
-        s.pen([(cx, cy - q), (cx, cy + q)], 1.0, (0.9, 0.9), 0.05)
-        s.pen([(cx - q, cy - q * 0.2), (cx + q, cy - q * 0.2)], 1.0, (0.9, 0.9), 0.05)
-    window(x + w * 0.29, y - h * 0.48, 3.9)
-    window(x + w * 0.71, y - h * 0.48, 3.9)
-    s.pen([(x + w * 0.5, y - h - rh * 0.42), (x + w * 0.5, y - h - rh * 0.25)], 3.2, (0.9, 0.9), 0.05)
-    # the long side: a door and a window under the eaves
-    for t in (0.34, 0.74):
+        s.pen([a + (b - a) * 0.03, a + (b - a) * 0.97], 0.9, (0.5, 0.4), 0.25, 190, skip=0.16)
+        dn = (np.array(roof_p[3]) - np.array(roof_p[0])) / 6
+        for j in range(int(d / 6)):
+            q = a + (b - a) * min(0.96, max(0.04, (j + 0.5 * (i % 2) + r.uniform(0, 0.35)) / (d / 6)))
+            if r.uniform() < 0.55:
+                s.pen([q - dn * 0.95, q], 0.8, (0.8, 0.8), 0.1, 165)
+    white = [(D[0] - 3.5, D[1] + 3.5), T, (C[0] + 2.5, C[1] + 3.5)]
+    s.pen(white, 2.3, (0.8, 0.8), 0.2, curve=False)
+    s.pen(np.array(white) + np.array([0, 3.0]), 1.0, (0.8, 0.8), 0.15, 200, curve=False)
+    s.ring(np.array(roof_p), 1.9)
+    # the gable: two windows and one in the loft
+    q = min(3.0, w * 0.10)
+    pane(s, x + w * 0.27, y - h * 0.50, q)
+    pane(s, x + w * 0.73, y - h * 0.50, q)
+    if rh > 12:
+        pane(s, x + w * 0.5, y - h - rh * 0.27, q * 0.80)
+    # the long side: the door and a window under the porch
+    for t in (0.34, 0.76):
         p = np.array(B) + np.array(e) * t
         if t < 0.5:
-            Q = [(p[0] - 3, p[1] + 1), (p[0] - 3, p[1] - h * 0.66), (p[0] + 3.4, p[1] - h * 0.66 - 2), (p[0] + 3.4, p[1] - 1)]
-            s.body(Q, (0.50, 0.36, 0.24))
+            Q = [(p[0] - 3 * k, p[1] + 1), (p[0] - 3 * k, p[1] - h * 0.62), (p[0] + 3.4 * k, p[1] - h * 0.62 - 2), (p[0] + 3.4 * k, p[1] - 1)]
+            s.body(Q, door)
             s.ring(np.array(Q), 1.3)
         else:
-            window(p[0], p[1] - h * 0.44, 3.3)
-    s.hatch((B2[0] - 2, B2[1] - 1), (B[0] + e[0] * 0.80, B[1] + e[1] * 0.80 - 1), 4, h * 0.5, 1.35, 1.0, 190)
+            pane(s, p[0], p[1] - h * 0.42, q * 0.92)
+    if porch:
+        out = np.array([6.0, 5.2]) * k
+        P, Q = np.array(B) + np.array(e) * 0.06, np.array(B) + np.array(e) * 0.98
+        up = np.array([0, -h * 0.72])
+        deck = [P, Q, Q + out, P + out]
+        s.body(deck, (0.78, 0.70, 0.60))
+        s.ring(np.array(deck), 1.2)
+        for t in (0.0, 0.5, 1.0):                             # its posts
+            f = P + (Q - P) * t + out
+            s.pen([f, f + up], 1.9, (0.95, 0.95), 0.1)
+        for j in range(9):                                    # the railing, open where one goes in
+            f = P + (Q - P) * (0.52 + 0.46 * j / 8) + out
+            s.pen([f, f + np.array([0, -h * 0.24])], 0.9, (0.9, 0.9), 0.05, 220)
+        s.pen([P + (Q - P) * 0.5 + out + np.array([0, -h * 0.26]), Q + out + np.array([0, -h * 0.26])], 1.1, (0.9, 0.9), 0.1)
+        rf = [P + up + np.array([-1.5, -3.6]), Q + up + np.array([1.5, -3.6]), Q + out + up + np.array([2.4, 0.2]), P + out + up + np.array([-0.6, 0.6])]
+        s.body(rf, tuple(c * 0.94 for c in roof))
+        s.ring(np.array(rf), 1.4)
+    s.hatch((B2[0] - 2, B2[1] - 1), (B[0] + e[0] * 0.84, B[1] + e[1] * 0.84 - 1), 3, h * 0.45, 1.35, 1.0, 180)
     for i in range(3):
         s.pen([(B2[0] + 1 + i * 2, B2[1] + 1.5 + i * 2), (B2[0] + 13 + i * 3, B2[1] + 1 + i * 2)], 1.1, (0.8, 0.2), 0.2, 180)
 
 
+def pickets(s, a, b, gap=4.2, h=8.0):
+    """A white picket fence."""
+    a, b = np.array(a, float), np.array(b, float)
+    n = max(2, int(np.linalg.norm(b - a) / gap))
+    for q in (0.30, 0.70):
+        s.pen([a + (0, -h * q), b + (0, -h * q)], 1.0, (0.9, 0.9), 0.1, 200)
+    for i in range(n + 1):
+        p = a + (b - a) * i / n
+        q = [(p[0] - 1.1, p[1]), (p[0] - 1.1, p[1] - h), (p[0], p[1] - h - 1.7), (p[0] + 1.1, p[1] - h), (p[0] + 1.1, p[1])]
+        s.body(q, WHITE)
+        s.ring(np.array(q), 0.9, v=225)
+
+
+def barn(s, x, y, k=1.0):
+    """The red barn on the hill: a roof of two slopes, white trim, a crossed door."""
+    red, w, h, d = (0.76, 0.24, 0.19), 30, 17, 40
+    e = np.array([d * 0.92, -d * 0.30]) * k
+    M = lambda P: [np.array([x + a * k, y + b * k]) for a, b in P]
+    G = M([(0, 0), (w, 0), (w, -h), (w * 0.80, -h - 11), (w * 0.5, -h - 17), (w * 0.20, -h - 11), (0, -h)])
+    s.body(G, red)
+    L = [G[1], G[1] + e, G[2] + e, G[2]]
+    s.body(L, red)
+    s.shade(L, 100)
+    for i in range(1, 8):                                     # upright boards
+        t = i / 8
+        q = G[1] + (G[2] - G[1]) * 0
+        s.pen([G[1] + e * t, G[2] + e * t], 0.8, (0.9, 0.9), 0.1, 170)
+        a = G[0] + (G[1] - G[0]) * t
+        top = np.interp(a[0], [g[0] for g in (G[6], G[5], G[4], G[3], G[2])], [g[1] for g in (G[6], G[5], G[4], G[3], G[2])])
+        s.pen([a, (a[0], top)], 0.8, (0.9, 0.9), 0.1, 170)
+    up = np.array([1.6, 0]) * k
+    for a, b, c in ((G[4], G[3], GREY), (G[3], G[2], GREY)):   # the two slopes we see of the roof
+        q = [a - up * 0.6, a + e + up, b + e + up + (1.4 * k, 1.6 * k), b + (1.6 * k, 1.6 * k)]
+        s.body(q, c)
+        s.ring(np.array(q), 1.6)
+        for t in (0.33, 0.66):
+            s.pen([q[0] + (q[3] - q[0]) * t, q[1] + (q[2] - q[1]) * t], 0.8, (0.6, 0.6), 0.15, 180, skip=0.15)
+    s.pen([G[6] + (-1.8 * k, 1.6 * k), G[5] + (-1.2 * k, 0), G[4], G[3], G[2]], 2.2, (0.8, 0.8), 0.15, curve=False)
+    s.ring(np.array(G), 1.6)
+    s.ring(np.array(L), 1.5)
+    def crossed(P):
+        s.body(P, red)
+        s.pen([P[0], P[1], P[2], P[3], P[0]], 1.5, (0.9, 0.9), 0.1, curve=False)
+        for a, b in ((0, 2), (1, 3)):
+            s.pen([P[a], P[b]], 1.2, (0.9, 0.9), 0.1)
+    crossed(M([(w * 0.28, 0), (w * 0.72, 0), (w * 0.72, -h * 0.74), (w * 0.28, -h * 0.74)]))
+    s.pen(M([(w * 0.5, 0), (w * 0.5, -h * 0.74)]), 1.2, (0.9, 0.9), 0.05)
+    crossed(M([(w * 0.40, -h - 3), (w * 0.60, -h - 3), (w * 0.60, -h - 10), (w * 0.40, -h - 10)]))
+    # the cupola and its snail
+    c = G[4] + e * 0.5
+    q = [c + np.array(p) * k for p in ((-3, 3), (3, 1.4), (3, -5), (-3, -3.6))]
+    s.body(q, WHITE)
+    s.ring(np.array(q), 1.3)
+    q = [c + np.array(p) * k for p in ((-4.4, -3), (4.4, -5), (0, -10.5))]
+    s.body(q, GREY)
+    s.ring(np.array(q), 1.3)
+    s.pen([c + (0, -10.5 * k), c + (0, -16 * k)], 1.1, (0.9, 0.9), 0.05)
+    s.pen(spiral(c[0] - 0.8 * k, c[1] - 18.4 * k, 2.9 * k, 1.6, 0.6), 1.1, (0.9, 0.5), 0.05, curve=False)
+    s.pen([c + (-4.6 * k, -15.6 * k), c + (3.6 * k, -15.8 * k), c + (5.4 * k, -19.6 * k)], 1.1, (0.7, 0.4), 0.1)
+
+
 def church(s, x, y, k=1.0):
-    roof, wall = (0.76, 0.40, 0.27), (0.985, 0.95, 0.85)
-    house(s, x + 9 * k, y - 6 * k, 38 * k, 70 * k, 31 * k, 25 * k, roof, wall)
-    w, h, e = 27 * k, 78 * k, (13 * k, -4.5 * k)
+    """White boards, a clock, and a steeple one can find one's way home by."""
+    house(s, x + 9 * k, y - 6 * k, 38 * k, 70 * k, 31 * k, 25 * k, SLATE, WHITE, porch=False, chimney=False)
+    w, h, e = 27 * k, 76 * k, (13 * k, -4.5 * k)
     A, B, C, D = (x, y), (x + w, y), (x + w, y - h), (x, y - h)
     B2, C2 = side(B, e), side(C, e)
-    s.body([A, B, B2, C2, C, D], wall)
-    s.shade([B, B2, C2, C], 115)
+    s.body([A, B, B2, C2, C, D], WHITE)
+    s.shade([B, B2, C2, C], 105)
+    laps(s, A, B, h * 0.60)
+    laps(s, B, B2, h * 0.60, v=180)
     for a, b in ((A, D), (B, C), (A, B), (B, B2), (B2, C2)):
         s.pen([a, b], 2.0, (0.8, 0.8), 0.25)
-    for q in (0.0, 0.40):
-        s.pen([(x - 2, y - h * (1 - q)), (x + w, y - h * (1 - q)), (B2[0] + 2, y - h * (1 - q) + e[1])], 1.9, (0.8, 0.8), 0.2, curve=False)
-    # an onion on top, a lantern on the onion and the cross
+    for q in (0.0, 0.385):                                     # the cornices
+        for t, v in ((0.0, 1.9), (3.0 * k, 1.1)):
+            s.pen([(x - 2.4, y - h * (1 - q) + t), (x + w, y - h * (1 - q) + t), (B2[0] + 2.4, y - h * (1 - q) + e[1] + t)], v, (0.8, 0.8), 0.2, curve=False)
+    # the belfry, eight-sided, and the spire on it
     cx, cy = x + (w + e[0]) / 2, y - h + e[1] / 2
-    prof = [(17.5, 1), (19.0, -4), (17.2, -10), (11.5, -17), (6.2, -23), (4.6, -27), (4.6, -34), (6.4, -36), (4.2, -42), (1.0, -52)]
-    P = [(cx - a * k, cy + b * k) for a, b in prof] + [(cx + a * k, cy + b * k) for a, b in prof[::-1]]
-    P = np.vstack([spline(P[:10], 40), spline(P[10:], 40)])
-    s.body(P, (0.55, 0.66, 0.60))
-    s.shade([(cx + 3 * k, cy), (cx + 6 * k, cy - 14 * k), (cx + 2 * k, cy - 50 * k), (cx + 4 * k, cy - 34 * k), (cx + 12 * k, cy - 17 * k), (cx + 18 * k, cy - 4 * k), (cx + 17 * k, cy)], 135)
-    s.ring(P, 2.0, press=lee(cx, cy - 20 * k, 18 * k, 26 * k, 0.6, 1.15))
-    for q in (0.45, 0.78):
-        s.pen([(cx + a * k * q, cy + b * k) for a, b in prof[:7]], 1.0, (0.5, 0.3), 0.1, 200)
-    s.pen([(cx, cy - 52 * k), (cx, cy - 66 * k)], 1.8, (0.9, 0.9), 0.1)
-    s.pen([(cx - 4.5 * k, cy - 61.5 * k), (cx + 4.5 * k, cy - 61.5 * k)], 1.8, (0.9, 0.9), 0.1)
-    # the clock, the bell window, the door
-    q = [(x + w / 2 + math.cos(a) * 6.5 * k, y - h * 0.82 + math.sin(a) * 6.5 * k) for a in np.linspace(0, TAU, 22)]
+    q = [(cx - 12 * k, cy + 1), (cx - 12 * k, cy - 17 * k), (cx + 12 * k, cy - 17 * k), (cx + 12 * k, cy + 1), (cx + 5 * k, cy + 3.5 * k), (cx - 5 * k, cy + 3.5 * k)]
+    s.body(q, WHITE)
+    s.shade([(cx + 5 * k, cy + 3.5 * k), (cx + 12 * k, cy + 1), (cx + 12 * k, cy - 17 * k), (cx + 5 * k, cy - 17 * k)], 110)
+    s.ring(np.array(q), 1.8)
+    for a in (-5, 5):
+        s.pen([(cx + a * k, cy + 3 * k), (cx + a * k, cy - 17 * k)], 1.3, (0.9, 0.9), 0.1)
+    q = [(cx - 3.2 * k, cy), (cx - 3.2 * k, cy - 10 * k), (cx, cy - 13.5 * k), (cx + 3.2 * k, cy - 10 * k), (cx + 3.2 * k, cy)]
+    s.body(q, (0.36, 0.40, 0.42))
+    s.ring(np.array(q), 1.3)
+    for i in range(1, 5):
+        s.pen([(cx - 2.8 * k, cy - i * 2.3 * k), (cx + 2.8 * k, cy - i * 2.3 * k)], 0.9, (0.9, 0.9), 0.05, 235)
+    tip = (cx, cy - 74 * k)
+    q = [(cx - 14.5 * k, cy - 16.5 * k), (cx - 6 * k, cy - 14 * k), (cx + 6 * k, cy - 14 * k), (cx + 14.5 * k, cy - 16.5 * k), tip]
+    s.body(q, SLATE)
+    s.shade([(cx + 6 * k, cy - 14 * k), (cx + 14.5 * k, cy - 16.5 * k), tip], 135)
+    s.ring(np.array(q), 1.9)
+    for a in (-6, 6):
+        s.pen([(cx + a * k, cy - 14 * k), tip], 1.1, (0.8, 0.4), 0.1)
+    for t in np.linspace(0.12, 0.84, 9):                        # shingles
+        g = 14.5 * k * (1 - t)
+        yy = cy - 16.5 * k - 57.5 * k * t
+        s.pen([(cx - g, yy), (cx - g * 0.41, yy + 2.0 * k * (1 - t)), (cx + g * 0.41, yy + 2.0 * k * (1 - t)), (cx + g, yy)], 0.8, (0.6, 0.6), 0.1, 175, curve=False)
+    # a golden snail turns with the wind up there
+    s.pen([tip, (cx, cy - 86 * k)], 1.6, (0.9, 0.9), 0.1)
+    s.pen([(cx - 9 * k, cy - 83 * k), (cx + 9 * k, cy - 83 * k)], 1.3, (0.9, 0.9), 0.05)
+    e2 = [(cx - 1 * k + math.cos(a) * 4.4 * k, cy - 88.5 * k + math.sin(a) * 4.2 * k) for a in np.linspace(0, TAU, 16)[:-1]]
+    s.body(e2, (0.95, 0.78, 0.34))
+    s.pen(spiral(cx - 1 * k, cy - 88.5 * k, 4.4 * k, 1.8, 0.4), 1.2, (0.9, 0.5), 0.05, curve=False)
+    s.pen([(cx + 3 * k, cy - 84 * k), (cx + 7 * k, cy - 86 * k), (cx + 9.5 * k, cy - 91 * k)], 1.3, (0.8, 0.4), 0.05)
+    # the clock, the window over the door, the door
+    q = [(x + w / 2 + math.cos(a) * 6.8 * k, y - h * 0.82 + math.sin(a) * 6.8 * k) for a in np.linspace(0, TAU, 22)]
     s.body(q, (0.99, 0.95, 0.80))
     s.ring(np.array(q), 1.6)
     s.pen([(x + w / 2, y - h * 0.82), (x + w / 2, y - h * 0.82 - 5 * k)], 1.3, (0.9, 0.9), 0.0)
     s.pen([(x + w / 2, y - h * 0.82), (x + w / 2 + 3.2 * k, y - h * 0.82 + 1 * k)], 1.4, (0.9, 0.9), 0.0)
-    for cy_, hh, col in ((y - h * 0.44, 9 * k, (0.35, 0.33, 0.32)), (y, 17 * k, (0.48, 0.33, 0.22))):
-        q = [(x + w / 2 - 5 * k, cy_), (x + w / 2 - 5 * k, cy_ - hh)] + [(x + w / 2 - math.cos(a) * 5 * k, cy_ - hh - math.sin(a) * 5 * k) for a in np.linspace(0.3, math.pi - 0.3, 7)] + [(x + w / 2 + 5 * k, cy_ - hh), (x + w / 2 + 5 * k, cy_)]
-        s.body(q, col)
-        s.ring(np.array(q), 1.4)
+    q = [(x + w / 2 - 4.4 * k, y - h * 0.38), (x + w / 2 - 4.4 * k, y - h * 0.50), (x + w / 2, y - h * 0.58), (x + w / 2 + 4.4 * k, y - h * 0.50), (x + w / 2 + 4.4 * k, y - h * 0.38)]
+    s.body(q, (0.48, 0.62, 0.72))
+    s.ring(np.array(q), 1.4)
+    s.pen([(x + w / 2, y - h * 0.38), (x + w / 2, y - h * 0.57)], 1.0, (0.9, 0.9), 0.05)
+    s.pen([(x + w / 2 - 4.4 * k, y - h * 0.47), (x + w / 2 + 4.4 * k, y - h * 0.47)], 1.0, (0.9, 0.9), 0.05)
+    q = [(x + w / 2 - 6 * k, y), (x + w / 2 - 6 * k, y - 19 * k), (x + w / 2 + 6 * k, y - 19 * k), (x + w / 2 + 6 * k, y)]
+    s.body(q, (0.70, 0.24, 0.20))
+    s.ring(np.array(q), 1.4)
+    s.pen([(x + w / 2, y), (x + w / 2, y - 19 * k)], 1.2, (0.9, 0.9), 0.05)
+    s.pen([(x + w / 2 - 8.5 * k, y - 19 * k), (x + w / 2, y - 25 * k), (x + w / 2 + 8.5 * k, y - 19 * k), (x + w / 2 - 8.5 * k, y - 19 * k)], 1.4, (0.9, 0.9), 0.1, curve=False)
 
 
-def sweep_well(s, x, y, k=1.0):
-    """A well with its long sweep, as on the plain."""
-    wood = (0.66, 0.50, 0.33)
-    def pole(a, b, w0, w1):
-        a, b = np.array(a, float), np.array(b, float)
+def store(s, x, y, k=1.0):
+    """The general store: a tall false front, its awning, somebody's bench."""
+    red = (0.78, 0.28, 0.22)
+    M = lambda P: [np.array([x + a * k, y + b * k]) for a, b in P]
+    e = np.array([26, -8.5]) * k
+    F = M([(0, 0), (46, 0), (46, -30), (36, -30), (36, -35), (10, -35), (10, -30), (0, -30)])
+    L = [F[1], F[1] + e, F[1] + e + (0, -20 * k), F[1] + (0, -24 * k)]
+    s.body(L, red)
+    s.shade(L, 100)
+    s.ring(np.array(L), 1.6)
+    q = [F[1] + (0, -26 * k), F[1] + e + (2 * k, -22 * k), F[1] + e + (2 * k, -19 * k), F[1] + (0, -22 * k)]
+    s.body(q, GREY)
+    s.ring(np.array(q), 1.3)
+    s.body(F, red)
+    for i in range(1, 10):
+        s.pen(M([(0.6, -i * 3), (45.4, -i * 3)]), 0.8, (0.8, 0.8), 0.1, 165)
+    s.ring(np.array(F), 2.0)
+    s.pen(M([(-1.6, -30.6), (10, -30.6), (10, -36), (36, -36), (36, -30.6), (47.6, -30.6)]), 1.8, (0.9, 0.9), 0.1, curve=False)
+    q = M([(5, -20.5), (41, -20.5), (41, -28.5), (5, -28.5)])
+    s.body(q, (0.98, 0.93, 0.78))
+    s.ring(np.array(q), 1.4)
+    s.words(x + 23 * k, y - 24.4 * k, "STORE", 8.6 * k, font=dr.SERIF_B, ink=True, spacing=0.6)
+    for a, b in ((3, 17), (29, 43)):
+        q = M([(a, -3.5), (b, -3.5), (b, -12.5), (a, -12.5)])
+        s.body(q, (0.52, 0.62, 0.64))
+        s.ring(np.array(q), 1.3)
+        s.pen(M([(a, -8), (b, -8)]), 0.9, (0.9, 0.9), 0.05)
+        for i in range(3):
+            c = a + 2.6 + i * 4.2
+            s.pen(M([(c, -8.4), (c, -10.8)]), 2.2, (0.9, 0.9), 0.0)
+    q = M([(19.5, 0), (26.5, 0), (26.5, -13), (19.5, -13)])
+    s.body(q, (0.24, 0.40, 0.32))
+    s.ring(np.array(q), 1.4)
+    q = M([(-3, -14.5), (49, -14.5), (46, -18.5), (0, -18.5)])   # the awning
+    s.body(q, WHITE)
+    s.ring(np.array(q), 1.5)
+    for i in range(1, 9):
+        a, b = M([(-3 + i * 52 / 9, -14.5), (i * 46 / 9, -18.5)])
+        s.pen([a, b], 1.0, (0.9, 0.9), 0.05, 220)
+    for a in (-2, 15.3, 30.6, 48):
+        s.pen(M([(a, 1.5), (a, -14.5)]), 1.5, (0.95, 0.95), 0.05)
+
+
+def wind_pump(s, x, y, k=1.0):
+    """The wind pump on the meadow: a tall trestle, a wheel of blades, the tank below it."""
+    wood = (0.68, 0.53, 0.37)
+    top = y - 118 * k
+    half = lambda t: (20 - 15.5 * t) * k                       # half its width, 0 at the ground, 1 at the top
+    P = lambda t, q: np.array([x + half(t) * q, y - 6 * k + (top - y + 6 * k) * t])
+    s.wash([P(0, -1), P(1, -1), P(1, 1), P(0, 1)], (0.90, 0.88, 0.66))
+    def leg(a, b, w):
         n = np.array([-(b - a)[1], (b - a)[0]])
-        n = n / np.linalg.norm(n)
-        q = [a - n * w0, b - n * w1, b + n * w1, a + n * w0]
-        s.body(q, wood)
-        s.pen([q[0], q[1]], 1.5, (0.9, 0.8), 0.25)
-        s.pen([q[3], q[2]], 1.9, (0.9, 0.8), 0.25)
-    piv = (x - 34 * k, y - 78 * k)
-    pole((x - 36 * k, y + 2 * k), (piv[0] + 1 * k, piv[1] + 6 * k), 3.6 * k, 2.8 * k)
-    pole((piv[0], piv[1] + 9 * k), (piv[0] - 7 * k, piv[1] - 9 * k), 2.0 * k, 1.5 * k)
-    pole((piv[0], piv[1] + 9 * k), (piv[0] + 8 * k, piv[1] - 9 * k), 2.0 * k, 1.5 * k)
-    tip = (x + 2 * k, piv[1] - 34 * k)
-    tail = (piv[0] - 62 * k, piv[1] + 50 * k)
-    pole(tail, tip, 3.0 * k, 1.5 * k)
-    q = [(tail[0] - 10 * k, tail[1] - 5 * k), (tail[0] + 9 * k, tail[1] - 11 * k), (tail[0] + 13 * k, tail[1] + 5 * k), (tail[0] - 6 * k, tail[1] + 11 * k)]
-    s.body(q, (0.72, 0.68, 0.61))
-    s.ring(np.array(q), 1.9)
-    s.pen([tip, (x + 0.5 * k, y - 34 * k)], 1.7, (0.9, 0.9), 0.2)
-    b = [(x - 7 * k, y - 34 * k), (x + 7 * k, y - 34 * k), (x + 5 * k, y - 20 * k), (x - 5 * k, y - 20 * k)]
-    s.body(b, (0.63, 0.55, 0.44))
-    s.ring(np.array(b), 1.7)
-    s.pen([(x - 7 * k, y - 34 * k), (x, y - 43 * k), (x + 7 * k, y - 34 * k)], 1.3)
-    # the curb: logs laid round
-    for i in range(3):
-        yy = y - i * 6 * k
-        q = [(x - 19 * k, yy - 6 * k), (x + 19 * k, yy - 6 * k), (x + 19 * k, yy), (x - 19 * k, yy)]
-        s.body(q, (0.74, 0.60, 0.42))
-        s.ring(np.array(q), 1.7)
-        for t in (-1, 1):
-            e = [(x + t * 19 * k + math.cos(a) * 2.6 * k, yy - 3 * k + math.sin(a) * 3.2 * k) for a in np.linspace(0, TAU, 12)]
-            s.body(e, (0.86, 0.76, 0.58))
-            s.ring(np.array(e), 1.3)
-    s.pen([(x - 48 * k, y + 3 * k), (x - 20 * k, y + 4 * k), (x + 34 * k, y + 2 * k)], 1.4, (0.2, 0.2), 0.4, 210)
+        n = n / np.linalg.norm(n) * w
+        s.body([a - n, b - n, b + n, a + n], wood)
+        s.pen([a - n, b - n], 1.2, (0.9, 0.8), 0.15)
+        s.pen([a + n, b + n], 1.6, (0.9, 0.8), 0.15)
+    for t0, t1 in ((0.03, 0.27), (0.27, 0.49), (0.49, 0.68), (0.68, 0.84)):
+        s.pen([P(t0, -1), P(t1, 1)], 1.3, (0.9, 0.9), 0.15)
+        s.pen([P(t0, 1), P(t1, -1)], 1.3, (0.9, 0.9), 0.15)
+        leg(P(t1, -1), P(t1, 1), 1.1 * k)
+    s.pen([P(0, 0), P(1, 0)], 1.2, (0.9, 0.9), 0.1)             # the rod in the middle
+    for q in (-1, 1):
+        leg(P(0, q), P(1, q), 1.7 * k)
+    c = np.array([x, top - 3 * k])
+    # its tail, with a stripe
+    T = np.array([(6, -2), (34, -4), (54, -13), (57, 9), (34, 4), (6, 2)], float) * k + c
+    s.body(T[1:5], WHITE)
+    s.wash([T[2], T[3], T[3] + (-7 * k, -1.2 * k), T[2] + (-7 * k, 2.4 * k)], (0.84, 0.28, 0.20))
+    s.ring(T[1:5], 1.6)
+    s.pen([T[0], T[1]], 1.5, (0.9, 0.9), 0.1)
+    s.pen([T[5], T[4]], 1.5, (0.9, 0.9), 0.1)
+    s.pen([T[2] + (-7 * k, 2.4 * k), T[3] + (-7 * k, -1.2 * k)], 1.1, (0.9, 0.9), 0.05)
+    # the wheel
+    R = 25 * k
+    disc = [c + (math.cos(a) * R * 0.94, math.sin(a) * R) for a in np.linspace(0, TAU, 40)[:-1]]
+    s.body(disc, (0.90, 0.91, 0.88))
+    s.shade([p for p in disc if p[0] > c[0] + R * 0.1 or p[1] > c[1] + R * 0.5], 60)
+    for i in range(18):
+        a = i * TAU / 18
+        d, n = np.array([math.cos(a) * 0.94, math.sin(a)]), np.array([-math.sin(a) * 0.94, math.cos(a)])
+        q = [c + d * R * 0.34 - n * R * 0.03, c + d * R - n * R * 0.10, c + d * R + n * R * 0.13, c + d * R * 0.34 + n * R * 0.05]
+        s.body(q, (0.96, 0.96, 0.93) if i % 2 else (0.82, 0.85, 0.85))
+        s.ring(np.array(q), 1.1)
+    s.ring(np.array([c + (math.cos(a) * R * 0.30 * 0.94, math.sin(a) * R * 0.30) for a in np.linspace(0, TAU, 22)[:-1]]), 1.1)
+    e = [c + (math.cos(a) * 3.6 * k, math.sin(a) * 3.6 * k) for a in np.linspace(0, TAU, 12)[:-1]]
+    s.body(e, (0.78, 0.30, 0.22))
+    s.ring(np.array(e), 1.4)
+    # the round tank it fills
+    tx, ty, a, b, h = x + 6 * k, y + 1 * k, 33 * k, 8.5 * k, 13 * k
+    U = np.linspace(0, math.pi, 22)
+    body = [(tx + math.cos(u) * a, ty + math.sin(u) * b) for u in U]
+    s.body([(tx + a, ty - h)] + body + [(tx - a, ty - h)], (0.80, 0.83, 0.83))
+    s.shade([(tx + a * 0.35, ty - h)] + [(tx + math.cos(u) * a, ty + math.sin(u) * b) for u in np.linspace(1.2, 0, 10)] + [(tx + a, ty - h)], 95)
+    lid = [(tx + math.cos(u) * a, ty - h + math.sin(u) * b) for u in np.linspace(0, TAU, 40)[:-1]]
+    s.body(lid, (0.55, 0.74, 0.83))
+    s.ring(np.array(lid), 1.7)
+    s.pen(body, 2.0, (0.9, 0.9), 0.15, curve=False)
+    for q in (-1, 1):
+        s.pen([(tx + q * a, ty - h), (tx + q * a, ty)], 1.8, (0.9, 0.9), 0.1)
+    for t in (0.36, 0.68):                                     # the ribs in its tin
+        s.pen([(px, py - h * t) for px, py in body[1:-1]], 1.0, (0.6, 0.6), 0.1, 200, curve=False)
+    s.pen([(tx - a * 0.5, ty - h + 1), (tx - a * 0.1, ty - h - 0.6), (tx + a * 0.3, ty - h + 1.4)], 1.1, (0.2, 0.2), 0.1, 205)
+    s.pen([P(0.10, 0), P(0.13, 0) + (9 * k, 0), (x + 10 * k, ty - h - 1)], 1.8, (0.9, 0.9), 0.05)
+    s.pen([(tx - a * 1.25, ty + b * 0.9), (tx, ty + b * 1.35), (tx + a * 1.4, ty + b * 0.7)], 1.3, (0.2, 0.2), 0.4, 205)
+    for q in (-1.05, -0.8, 1.12):
+        tuft(s, tx + a * q, ty + b * 0.9, 0.9 * k)
 
 
-def stack(s, x, y, k=1.0):
-    """A stook of hay round its pole."""
-    P = [(x - 21 * k, y), (x - 22 * k, y - 14 * k), (x - 16 * k, y - 32 * k), (x - 5 * k, y - 46 * k), (x, y - 49 * k), (x + 6 * k, y - 45 * k), (x + 17 * k, y - 30 * k), (x + 22 * k, y - 13 * k), (x + 21 * k, y)]
-    P = spline(P, 48)
-    s.pen([(x, y - 45 * k), (x + 0.5, y - 62 * k)], 2.0, (0.9, 0.8), 0.2)
-    s.body(P, (0.90, 0.75, 0.40))
-    s.shade([(x + 4 * k, y), (x + 9 * k, y - 26 * k), (x + 6 * k, y - 44 * k), (x + 17 * k, y - 30 * k), (x + 22 * k, y - 13 * k), (x + 21 * k, y)], 120)
-    s.pen(P, 2.0, curve=False, press=lee(x, y - 24 * k, 22 * k, 25 * k, 0.6, 1.2))
-    for i in range(24):
-        a = s.r.uniform(-0.95, 0.95)
-        t = s.r.uniform(0.12, 0.85)
-        px, py = x + a * 21 * k * (1 - 0.62 * t ** 1.6), y - 47 * k * t
-        L = s.r.uniform(6, 12) * k
-        s.pen([(px, py), (px + a * L * 0.55, py + L)], 1.1, (0.8, 0.2), 0.2, 225 if a > 0 else 180)
+def bale(s, x, y, R):
+    """A round bale, standing at (x, y): from the end it is a snail."""
+    e = np.array([R * 1.05, -R * 0.34])
+    c = np.array([x, y - R])
+    far_ = [c + e + (math.cos(a) * R * 0.92, math.sin(a) * R) for a in np.linspace(-math.pi / 2, math.pi / 2, 16)]
+    near = [c + (math.cos(a) * R * 0.92, math.sin(a) * R) for a in np.linspace(0, TAU, 34)[:-1]]
+    side_ = [c + (0, -R)] + far_ + [c + (0, R)]
+    s.body(side_, (0.90, 0.74, 0.38))
+    s.shade([c + e * 0.1 + (R * 0.5, R * 0.86), c + (R * 0.95, 0.1 * R)] + far_[9:], 90)
+    s.pen(side_, 1.8, (0.8, 0.8), 0.2, curve=False)
+    for t in (0.30, 0.55, 0.80):                               # the net round it
+        s.pen([c + e * t + (math.cos(a) * R * 0.92, math.sin(a) * R) for a in np.linspace(-1.45, 1.35, 12)], 0.9, (0.6, 0.6), 0.1, 175, curve=False)
+    s.body(near, (0.96, 0.83, 0.50))
+    s.ring(np.array(near), 1.8)
+    s.pen(spiral(c[0], c[1], R * 0.86, 3.2, s.r.uniform(0, TAU), 1.05), 1.3, (0.8, 0.4), 0.15, curve=False)
+    for i in range(6):                                         # straws that got away
+        a = s.r.uniform(0, TAU)
+        p = c + np.array([math.cos(a) * R * 0.92, math.sin(a) * R])
+        s.pen([p, p + np.array([math.cos(a + s.r.normal(0, 0.5)), math.sin(a + s.r.normal(0, 0.5))]) * R * s.r.uniform(0.12, 0.28)], 0.9, (0.8, 0.2), 0.1, 210)
+
+
+def stack(s, x, y, k=1.0, n=3):
+    """Round bales, one on two others, as they lie in the fields here."""
+    R = 13.5 * k
+    if n == 3:
+        bale(s, x - R * 0.98, y - R * 0.10, R)
+        bale(s, x - R * 0.02, y - R * 1.62, R * 0.98)
+        bale(s, x + R * 0.98, y + R * 0.06, R)
+    else:
+        bale(s, x, y, R)
     for i in range(7):
-        s.pen([(x + s.r.uniform(-26, 24) * k, y + s.r.uniform(-1, 3)), (x + s.r.uniform(-26, 26) * k, y + s.r.uniform(0, 3.5))], 1.0, (0.4, 0.2), 0.3, 190)
+        s.pen([(x + s.r.uniform(-30, 30) * k, y + s.r.uniform(-1, 3)), (x + s.r.uniform(-30, 34) * k, y + s.r.uniform(0, 3.5))], 1.0, (0.4, 0.2), 0.3, 190)
 
 
 def ruin(s, x, y, k=1.0):
@@ -585,8 +823,9 @@ def boardwalk(s, P, w=9.0):
         s.ring(np.array(q), 1.25)
 
 
-def field(s, P, rows, col, col2=None, kind="furrow"):
-    """A strip of land: corners in order round it, the rows running from the first side to the third."""
+def field(s, P, rows, col, col2=None, kind="furrow", word=None):
+    """A strip of land: corners in order round it, the rows running from the first side to the third.
+    word: (x, y, half its width, half its height) of something written across it, left clear."""
     P = np.asarray(P, float)
     s.body(P, col)
     s.ring(P, 1.3, v=205)
@@ -599,7 +838,15 @@ def field(s, P, rows, col, col2=None, kind="furrow"):
             n = int(np.linalg.norm(b - a) / 9)
             for j in range(n):
                 p = a + (b - a) * (j + 0.5) / n
-                if kind == "vine":
+                if word and abs(p[0] - word[0]) < word[2] and abs(p[1] - 4 - word[1]) < word[3]:
+                    continue
+                if kind == "corn":                             # tall, with its leaves hanging and a cob
+                    s.pen([(p[0], p[1] + 3), (p[0] + 0.6, p[1] - 7), (p[0] + 0.3, p[1] - 12)], 1.2, (0.9, 0.5), 0.1, 230)
+                    for q, u in ((-1, -3.5), (1, -6.0), (-1, -8.5)):
+                        s.pen([(p[0], p[1] + u), (p[0] + q * 2.6, p[1] + u - 2.6), (p[0] + q * 4.6, p[1] + u + 0.4)], 1.1, (0.8, 0.2), 0.1, 215)
+                    if j % 2 == i % 2:
+                        s.pen([(p[0] + 1.4, p[1] - 3.2), (p[0] + 2.0, p[1] - 6.6)], 2.4, (0.6, 0.6), 0.05, 235)
+                elif kind == "vine":
                     s.pen([(p[0], p[1] + 2), (p[0], p[1] - 6)], 1.1, (0.9, 0.9), 0.1, 220)
                     s.pen([(p[0] - 3, p[1] - 3.5), (p[0], p[1] - 5.5), (p[0] + 3.2, p[1] - 3)], 1.5, (0.3, 0.3), 0.2, 220)
                 else:                                          # sunflowers
@@ -806,7 +1053,7 @@ def draw_map(quality):
     for x, y, w, h, c, q in ((1090, 262, 120, 62, (0.80, 0.85, 0.64), 1), (1600, 262, 130, 70, (0.79, 0.84, 0.66), 2), (1290, 268, 190, 58, (0.86, 0.87, 0.62), 3), (1480, 300, 170, 74, (0.82, 0.86, 0.60), 4), (1160, 318, 170, 78, (0.84, 0.87, 0.60), 5)):
         hill(s, x, y, w, h, c, q)
     field(s, [(1395, 262), (1500, 252), (1545, 290), (1420, 304)], 5, (0.77, 0.82, 0.52), kind="vine")
-    house(s, 1548, 282, 20, 22, 11, 10, (0.72, 0.44, 0.30))
+    barn(s, 1544, 290, 0.86)
     for x, y, q in ((1052, 306, 15), (1078, 322, 18), (1236, 312, 16), (1262, 326, 19), (1630, 300, 17), (1328, 300, 14)):
         beech(s, x, y, q)
     # the stream, from the wood past the village into the marsh
@@ -827,7 +1074,7 @@ def draw_map(quality):
     s.body(spline(arch, 20), (0.36, 0.44, 0.48))
     s.pen(arch, 1.7)
     # fields round the village
-    field(s, [(1010, 760), (1062, 730), (1120, 832), (1046, 868)], 6, (0.93, 0.80, 0.44))
+    field(s, [(1010, 760), (1062, 730), (1120, 832), (1046, 868)], 6, (0.90, 0.83, 0.46), kind="corn", word=(1056, 803, 42, 17))
     field(s, [(1062, 730), (1112, 702), (1190, 794), (1120, 832)], 5, (0.80, 0.84, 0.50), kind="sun")
     field(s, [(1112, 702), (1160, 676), (1256, 758), (1190, 794)], 7, (0.80, 0.68, 0.50))
     field(s, [(604, 800), (668, 806), (650, 878), (572, 868)], 6, (0.82, 0.70, 0.50))
@@ -891,7 +1138,7 @@ def draw_map(quality):
     ruin(s, 868, 384, 0.92)
     for x, y, q in ((838, 372, 25), (1006, 372, 26), (984, 398, 22)):
         beech(s, x, y, q)
-    # the meadow: hay, the well with its sweep, a ditch, poppies
+    # the meadow: hay, the wind pump, a ditch, poppies
     ditch = [(70, 520), (150, 500), (230, 506), (330, 480), (450, 486), (560, 520)]
     s.pen(ditch, 2.0, wob=0.8)
     s.pen(np.array(ditch) + np.array([2, 9]), 1.5, wob=0.8)
@@ -899,9 +1146,9 @@ def draw_map(quality):
         q, _ = way(ditch, 100)
         p = q[int(r.integers(3, 97))]
         s.pen([p, p + np.array([r.normal(0, 1), 7])], 1.0, (0.8, 0.3), 0.1, 200)
-    sweep_well(s, 212, 636, 1.0)
-    for x, y, k in ((352, 566, 0.92), (418, 590, 1.05), (300, 598, 0.8)):
-        stack(s, x, y, k)
+    wind_pump(s, 196, 640, 1.0)
+    for x, y, k, n in ((348, 566, 0.92, 3), (420, 590, 1.0, 3), (306, 604, 0.9, 1)):
+        stack(s, x, y, k, n)
     for i in range(46):
         x, y = r.uniform(76, 600), r.uniform(540, 850)
         if ((x - 330) / 190) ** 2 + ((y - 795) / 52) ** 2 < 1 or (abs(x - 205) < 95 and abs(y - 595) < 60) or (abs(x - 360) < 95 and abs(y - 560) < 60) or np.min(np.hypot(*(way([(690, 762), (590, 742), (500, 716), (420, 700)], 40)[0] - np.array([x, y])).T)) < 18:
@@ -922,12 +1169,14 @@ def draw_map(quality):
     bush(s, 590, 566, 17)
     bush(s, 612, 574, 13)
     # the village, its church, and our place at the bottom
-    for q in ((905, 612, 30, 34, 17, 15), (1002, 634, 30, 32, 17, 15), (712, 634, 30, 34, 17, 15), (768, 604, 27, 30, 16, 14)):
-        house(s, *q, smoke=q[0] in (905, 712))
+    for q in ((914, 604, 30, 34, 17, 15, BROWN, (0.76, 0.82, 0.64)), (1002, 634, 30, 32, 17, 15, SLATE, (0.98, 0.90, 0.68)), (706, 634, 30, 34, 17, 15, GREY, (0.92, 0.92, 0.88)), (768, 600, 27, 30, 16, 14, BROWN, (0.86, 0.46, 0.38))):
+        house(s, *q, smoke=q[0] in (914, 706))
     church(s, 868, 672, 0.92)
-    house(s, 770, 688, 34, 40, 19, 17, (0.72, 0.44, 0.30), smoke=True)
-    house(s, 966, 700, 34, 40, 19, 17, (0.82, 0.46, 0.30))
-    for x, y, q in ((748, 690, 15), (1050, 660, 16), (694, 660, 15), (946, 662, 13)):
+    store(s, 756, 694, 1.0)
+    house(s, 966, 700, 34, 40, 19, 17, MOSSY, (0.90, 0.80, 0.62), smoke=True)
+    pickets(s, (950, 706), (964, 703))
+    pickets(s, (962, 710), (998, 709))
+    for x, y, q in ((742, 668, 14), (1056, 662, 16), (690, 662, 15), (950, 664, 12)):
         beech(s, x, y, q)
     # our yard: the fence, a lamp, the caravan
     yard = [(700, 770), (742, 742), (1000, 748), (1040, 782)]
@@ -980,11 +1229,11 @@ def draw_map(quality):
     s.words(1396, 163, "for rain, dark and rubber boots", 23, font=dr.SERIF_I, ink=True)
     frame(s)
     # what grandad wrote on it
-    s.words(454, 227, "watch your bucket!", 25, 3)
-    s.words(1050, 428, "hollow ground?", 26, 4)
-    s.words(150, 672, "good water", 25, 5)
-    s.words(1206, 408, "slippery here!", 27, 6)
-    s.words(486, 612, "full after rain", 25, 3)
+    s.words(437, 226, "watch your bucket!", 20.5, 2)
+    s.words(1048, 432, "hollow ground?", 26, 4)
+    s.words(116, 689, "good water", 24, 5)
+    s.words(1277, 391, "slippery here!", 25, 4)
+    s.words(606, 616, "full after rain", 23.5, 3)
     s.words(1056, 806, "home", 28, -6)
     # arrows from the notes
     s.mark = Image.new("L", s.ink.size, 0)
@@ -998,7 +1247,7 @@ def draw_map(quality):
             c, sn = math.cos(q * 0.55), math.sin(q * 0.55)
             s.pen([b, b - h * np.array([d[0] * c - d[1] * sn, d[0] * sn + d[1] * c])], 1.7, (0.9, 0.4))
     arrow([(1006, 420), (984, 414), (966, 402)])
-    arrow([(1236, 424), (1290, 470), (1306, 552)])
+    arrow([(1318, 406), (1346, 470), (1336, 540)])
     arrow([(1026, 812), (1000, 816), (978, 806)])
     s.note = Image.fromarray(np.maximum(np.asarray(s.note), np.asarray(s.mark)))
     s.ink = keep_ink
@@ -1077,62 +1326,149 @@ def mill_wheel(s, x, y, R):
 
 
 def castle(s, x, y, k=1.0):
-    """What is left of the castle: one tower with a tooth missing, and the wall round it in three pieces."""
-    stone = (0.86, 0.82, 0.73)
+    """The old fort: a blockhouse of squared logs, the palisade round it with its gaps, a flag that somebody still hoists."""
+    log, dark, pale = (0.70, 0.55, 0.39), (0.58, 0.44, 0.31), (0.86, 0.73, 0.54)
+    M = lambda P: np.array(P, float) * k + (x, y)
 
-    def wall(P, courses=5):
-        P = np.array(P, float) * k + (x, y)
-        s.body(P, stone)
-        s.ring(P, 2.1)
-        lo, hi = P[:, 1].min(), P[:, 1].max()
-        l, r = P[:, 0].min(), P[:, 0].max()
-        for i in range(1, courses):
-            yy = lo + (hi - lo) * (0.28 + 0.72 * i / courses)
-            q = l + s.r.uniform(2, 6)
-            while q < r - 6:
-                w = s.r.uniform(6, 13)
-                s.pen([(q, yy), (min(r - 2, q + w), yy + s.r.normal(0, 0.4))], 1.0, (0.4, 0.4), 0.1, 190)
-                if s.r.uniform() < 0.6:
-                    s.pen([(q + w * 0.5, yy), (q + w * 0.5, yy - (hi - lo) * 0.72 / courses)], 0.9, (0.6, 0.6), 0.1, 170)
-                q += w + s.r.uniform(2, 7)
+    def stakes(x0, y0, x1, y1, h, gone=(), lean=None):
+        n = int(round(abs(x1 - x0) / 5.4))
+        for i in range(n):
+            if i in gone:
+                continue
+            t = i / max(1, n - 1)
+            a, b = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t
+            g = h * s.r.uniform(0.94, 1.05)
+            q = s.r.normal(0, 0.5) + (lean.get(i, 0) if lean else 0)
+            P = M([(a - 2.6, b), (a - 2.5 + q, b - g), (a + q, b - g - 4.6), (a + 2.5 + q, b - g), (a + 2.6, b)])
+            s.body(P, [log, dark, pale][int(s.r.integers(3))])
+            s.shade(M([(a + 0.6, b), (a + 0.7 + q, b - g), (a + 2.5 + q, b - g), (a + 2.6, b)]), 85)
+            s.ring(P, 1.35)
+            s.pen(M([(a - 0.8, b - 3), (a - 0.7 + q * 0.6, b - g * 0.7)]), 0.8, (0.5, 0.3), 0.2, 160)
+
+    def rail(x0, y0, x1, y1, up):
+        P = M([(x0, y0 - up), (x1, y1 - up), (x1, y1 - up + 3.2), (x0, y0 - up + 3.2)])
+        s.body(P, pale)
+        s.ring(P, 1.2)
+
+    def logs(P, n, tone):
+        """A wall of squared timbers: P its four corners from the lower left, going round."""
+        P = M(P)
+        s.body(P, tone)
+        for i in range(1, n):
+            t = i / n
+            s.pen([P[0] + (P[3] - P[0]) * t, P[1] + (P[2] - P[1]) * t], 1.1, (0.8, 0.8), 0.2, 215)
+        s.ring(P, 1.8)
+
     # the far side of the ring
-    wall([(-96, 6), (-94, -26), (-82, -28), (-80, -20), (-70, -22), (-66, -31), (-54, -30), (-50, -12), (-44, 4)], 4)
-    wall([(52, 4), (55, -20), (66, -30), (78, -28), (82, -16), (92, -18), (98, 6)], 4)
-    # the tower
-    T = [(-34, 12), (-32, -74), (-37, -78), (-37, -93), (-27, -94), (-26, -84), (-16, -84), (-15, -95), (-4, -95), (-3, -84), (6, -80), (10, -70), (18, -66), (24, -56), (29, -54), (31, 12)]
-    wall(T, 13)
-    P = np.array([(8, 12), (9, -78), (12, -70), (18, -66), (24, -56), (29, -54), (31, 12)], float) * k + (x, y)
-    s.shade(P, 95)
-    s.hatch(np.array([12, 10]) * k + (x, y), np.array([12, -62]) * k + (x, y), 13, 15 * k, -0.35, 1.1, 190)
-    for a, b in ((-14, -50), (-4, -22)):                        # its windows
-        e = spline([(a - 4, b + 9), (a - 4, b - 2), (a, b - 7), (a + 4, b - 2), (a + 4, b + 9)], 14) * k + (x, y)
-        s.body(e, (0.30, 0.27, 0.27))
-        s.ring(e, 1.5)
-    d = spline([(-18, 12), (-18, -4), (-10, -13), (-2, -4), (-2, 12)], 18) * k + (x, y + 1)
-    s.body(d, (0.26, 0.22, 0.21))
-    s.ring(d, 1.8)
-    # and the near side, with its gateway
-    wall([(-108, 34), (-106, 6), (-98, 2), (-92, 9), (-80, 6), (-72, 15), (-62, 14), (-58, 36)], 4)
-    wall([(26, 40), (27, 16), (38, 12), (42, 18), (54, 15), (64, 7), (74, 8), (77, 36)], 4)
-    for a, b in ((-44, 38), (-34, 42), (8, 44), (86, 34), (100, 26)):
-        e = np.array([(a - 6, b + 2), (a - 4, b - 4), (a + 3, b - 5), (a + 7, b), (a + 5, b + 3)], float) * k + (x, y)
-        s.body(e, stone)
-        s.ring(e, 1.4)
-    # a flag of ivy, and the crow that lives there
-    s.pen(np.array([(30, 10), (27, -4), (31, -18), (26, -32)], float) * k + (x, y), 1.6)
-    for i in range(16):
-        a, b = 28 + s.r.normal(0, 3.4), 10 - i * 2.8
-        e = np.array([(a - 3, b), (a, b - 3), (a + 3, b), (a, b + 2.4)], float) * k + (x, y)
-        s.body(e, (0.42, 0.56, 0.28))
-        s.ring(e, 0.9, v=200)
-    c = np.array([(-34, -100), (-30, -104), (-24, -103), (-17, -98), (-24, -97), (-29, -97)], float) * k + (x, y)
+    stakes(-112, 2, -52, -14, 24, gone=(6, 7), lean={5: 3.5})
+    stakes(52, -12, 106, 4, 24, gone=(3,), lean={4: -4.0})
+    # what stands of the officers' house: a chimney and a corner of wall
+    P = M([(58, 14), (58, -34), (60, -47), (69, -47), (70, -20), (80, -16), (84, -6), (94, -3), (95, 14)])
+    s.body(P, (0.84, 0.80, 0.71))
+    s.shade(M([(69, 14), (69, -47), (70, -20), (80, -16), (84, -6), (94, -3), (95, 14)]), 60)
+    s.ring(P, 1.8)
+    for row in range(9):
+        yy = 10 - row * 6.2
+        for j in range(4):
+            a = 60 + j * 9 + (row % 2) * 4
+            if a + 5 < (69 if yy < -18 else 80 if yy < -4 else 93):
+                s.pen(M([(a, yy), (a + 5.5, yy), (a + 5.6, yy + 4.4)]), 0.9, (0.7, 0.5), 0.2, 185, curve=False)
+    # the flag
+    s.pen(M([(38, 16), (38.6, -104)]), 2.2, (0.95, 0.8), 0.15)
+    F = [M([(38.6 + 34 * u, -102 + 20 * v + 2.8 * math.sin(u * 5.0) * (0.3 + u))])[0] for v in (0, 1) for u in (np.linspace(0, 1, 12) if v == 0 else np.linspace(1, 0, 12))]
+    s.body(F, WHITE)
+    for i in range(0, 7, 2):
+        q = [M([(38.6 + 34 * u, -102 + 20 * v + 2.8 * math.sin(u * 5.0) * (0.3 + u))])[0] for v, U in ((i / 7, np.linspace(0, 1, 12)), ((i + 1) / 7, np.linspace(1, 0, 12))) for u in U]
+        s.wash(q, (0.82, 0.24, 0.20))
+    q = [M([(38.6 + 34 * u, -102 + 20 * v + 2.8 * math.sin(u * 5.0) * (0.3 + u))])[0] for v, U in ((0, np.linspace(0, 0.42, 6)), (0.57, np.linspace(0.42, 0, 6))) for u in U]
+    s.body(q, (0.22, 0.30, 0.50))
+    s.ring(np.array(F), 1.5)
+    s.ring(np.array(q), 1.0)
+    # the blockhouse: the upper floor stands out over the lower one
+    logs([(-34, 16), (12, 16), (12, -26), (-34, -26)], 7, log)
+    logs([(12, 16), (32, 8), (32, -30), (12, -26)], 7, dark)
+    s.shade(M([(12, 16), (32, 8), (32, -30), (12, -26)]), 95)
+    for i in range(7):                                         # the ends of the beams under it
+        q = M([(-37 + i * 8.2, -26), (-33.5 + i * 8.2, -26), (-33.5 + i * 8.2, -30), (-37 + i * 8.2, -30)])
+        s.body(q, pale)
+        s.ring(q, 1.1)
+    logs([(-41, -30), (17, -30), (17, -60), (-41, -60)], 5, pale)
+    logs([(17, -30), (40, -38), (40, -66), (17, -60)], 5, log)
+    s.shade(M([(17, -30), (40, -38), (40, -66), (17, -60)]), 95)
+    for q, a, b in ((-26, -47, 0), (-11, -47, 0), (4, -47, 0), (27, -53, 0)):     # loopholes
+        P = M([(q - 1.6, a + 5), (q + 1.6, a + 5), (q + 1.6, a - 4), (q - 1.6, a - 4)])
+        s.body(P, (0.22, 0.18, 0.16))
+        s.ring(P, 1.1)
+    R = M([(-48, -57), (19, -57), (-10, -86)])                  # the roof, a pyramid of shakes with a hole in it
+    s.body(R, (0.62, 0.58, 0.50))
+    s.ring(R, 1.9)
+    R2 = M([(19, -57), (47, -66), (-10, -86)])
+    s.body(R2, (0.62, 0.58, 0.50))
+    s.shade(R2, 100)
+    s.ring(R2, 1.9)
+    for t in np.linspace(0.16, 0.86, 6):
+        a, b, c = R[0] * (1 - t) + R[2] * t, R[1] * (1 - t) + R[2] * t, R2[1] * (1 - t) + R2[2] * t
+        s.pen([a, b, c], 0.9, (0.7, 0.7), 0.25, 195, curve=False, skip=0.1)
+    P = M([(-2, -66), (7, -65), (6, -71), (-1, -73)])
+    s.body(P, (0.24, 0.20, 0.18))
+    s.ring(P, 1.2)
+    P = M([(-22, 16), (-8, 16), (-8, -12), (-22, -12)])        # its door, ajar
+    s.body(P, (0.22, 0.18, 0.16))
+    s.ring(P, 1.5)
+    P = M([(-22, 16), (-30, 20), (-30, -9), (-22, -12)])
+    s.body(P, pale)
+    s.ring(P, 1.5)
+    for yy in (-3, 11):
+        s.pen(M([(-29, yy + 2), (-23, yy)]), 1.6, (0.9, 0.9), 0.1)
+    # the crow that lives there
+    c = M([(-14, -88), (-10, -92), (-4, -91), (3, -86), (-4, -85), (-9, -85)])
     s.body(c, (0.22, 0.22, 0.26))
     s.ring(c, 1.2)
+    # the near side: a gate between two tall posts, the stakes either side of it
+    stakes(-118, 38, -62, 40, 27, gone=(8,), lean={7: -3.0, 9: 5.0})
+    rail(-116, 38, -78, 39.4, 9)
+    rail(-116, 38, -78, 39.4, 21)
+    stakes(20, 42, 88, 36, 27, gone=(9, 10), lean={8: 4.5})
+    rail(22, 42, 66, 38.6, 9)
+    rail(22, 42, 66, 38.6, 21)
+    for a in (-52, 8):
+        P = M([(a - 3.4, 43), (a - 3.4, -8), (a, -12), (a + 3.4, -8), (a + 3.4, 43)])
+        s.body(P, log)
+        s.shade(M([(a + 0.8, 43), (a + 0.8, -10), (a + 3.4, -8), (a + 3.4, 43)]), 90)
+        s.ring(P, 1.6)
+    P = M([(-60, 0), (16, 0), (16, -5.5), (-60, -5.5)])
+    s.body(P, pale)
+    s.ring(P, 1.6)
+    # cannon balls, and a stone or two of the footings
+    for a, b in ((44, 26), (49, 26), (54, 26), (46.5, 22), (51.5, 22), (49, 18)):
+        e = [(x + (a + math.cos(t) * 2.7) * k, y + (b + math.sin(t) * 2.7) * k) for t in np.linspace(0, TAU, 11)[:-1]]
+        s.body(e, (0.30, 0.29, 0.31))
+        s.ring(np.array(e), 1.0)
+    for a, b in ((-74, 46), (98, 40), (106, 34)):
+        e = M([(a - 6, b + 2), (a - 4, b - 4), (a + 3, b - 5), (a + 7, b), (a + 5, b + 3)])
+        s.body(e, (0.86, 0.82, 0.73))
+        s.ring(e, 1.4)
+
+
+def crossbuck(s, x, y, h=30.0):
+    """The white cross at a railway crossing."""
+    s.pen([(x, y), (x, y - h)], 2.4, (0.95, 0.95), 0.1)
+    c = np.array([x, y - h + 3])
+    for q in (-1, 1):
+        d = np.array([math.cos(0.62), q * math.sin(0.62)])
+        n = np.array([-d[1], d[0]])
+        P = [c - d * 14 - n * 2.5, c + d * 14 - n * 2.5, c + d * 14 + n * 2.5, c - d * 14 + n * 2.5]
+        s.body(P, WHITE)
+        s.ring(np.array(P), 1.5)
+        for i in range(5):                                     # what it says, as far as one can write it so small
+            if i != 2:
+                p = c + d * (i - 2) * 4.6
+                s.pen([p - n * 1.1, p + n * 1.1], 1.2, (0.9, 0.9), 0.0, 220)
 
 
 def station(s, x, y, k=1.0):
-    """The station: a long house with a canopy on posts, its bell, and a clock that stopped."""
-    house(s, x, y, 58 * k, 44 * k, 23 * k, 19 * k, (0.70, 0.36, 0.28), (0.98, 0.90, 0.68))
+    """The depot: mustard boards with green trim, wide eaves, the signal beside the track."""
+    house(s, x, y, 58 * k, 44 * k, 23 * k, 19 * k, RUST, (0.96, 0.82, 0.50), door=(0.26, 0.42, 0.33))
     s.pen([(x - 66 * k, y + 22 * k), (x + 40 * k, y + 27 * k)], 1.6, (0.4, 0.4), 0.4)
     # the signal beside the track
     a, b = x - 92 * k, y + 27 * k
@@ -1270,12 +1606,7 @@ def draw_lower(quality):
     # the level crossing
     x, y = at("sorompo")
     for q in (-1, 1):
-        a, b = x + q * 17, y + q * 13 + 3
-        s.pen([(a, b), (a, b - 24)], 2.4, (0.9, 0.9), 0.1)
-        for i in range(5):
-            e = np.array([(a - q * (2 + i * 8), b - 20 - i * 3.2), (a - q * (10 + i * 8), b - 23.2 - i * 3.2), (a - q * (10 + i * 8), b - 19.6 - i * 3.2), (a - q * (2 + i * 8), b - 16.4 - i * 3.2)])
-            s.body(e, (0.86, 0.26, 0.18) if i % 2 == 0 else (0.99, 0.97, 0.90))
-            s.ring(e, 1.1)
+        crossbuck(s, x + q * 21, y + q * 15 + 6)
     # the trees really stand there: the thick of them drawn
     taken = [at("var"), at("malom"), at("banya"), at("halaszhaz"), at("allomas"), at("to_part")] + [low(J["houses"][h][0], J["houses"][h][2]) for h in ("haz7", "haz8", "haz9", "haz10")]
     lines = np.vstack([way(lows(q, 9), 160)[0] for q in (J["rail"], J["roads"]["also"], J["roads"]["varalja"], J["paths"]["varut"], [p[:2] for p in J["stream"] if p[1] < 190])])
@@ -1295,16 +1626,26 @@ def draw_lower(quality):
         big.append((x, y, 26 + 0.012 * y + r.normal(0, 2)))
     # the lower village and what stands round it, drawn from the back to the front with the trees
     draw = [(y, lambda x=x, y=y, q=q: beech(s, x, y, q)) for x, y, q in big]
-    for h, roof, smoke in (("haz7", (0.80, 0.42, 0.28), False), ("haz8", (0.72, 0.44, 0.30), True), ("haz9", (0.82, 0.46, 0.30), True), ("haz10", (0.66, 0.42, 0.30), False)):
+    for h, roof, wall, door, smoke in (("haz7", GREY, (0.78, 0.89, 0.82), (0.20, 0.42, 0.42), False), ("haz8", BROWN, (0.72, 0.82, 0.88), (0.66, 0.22, 0.18), True), ("haz9", SLATE, (0.60, 0.70, 0.78), (0.92, 0.74, 0.30), True), ("haz10", BROWN, (0.97, 0.82, 0.64), (0.26, 0.44, 0.34), False)):
         x, y = at(h)
-        draw.append((y + 20, lambda x=x, y=y, roof=roof, smoke=smoke: house(s, x, y + 14, 34, 40, 19, 17, roof, smoke=smoke)))
+        draw.append((y + 20, lambda x=x, y=y, roof=roof, wall=wall, door=door, smoke=smoke: house(s, x, y + 14, 34, 40, 19, 17, roof, wall, smoke=smoke, door=door)))
     x, y = at("allomas")
     draw.append((y + 10, lambda x=x, y=y: station(s, x - 12, y - 4, 0.9)))
     x, y = at("halaszhaz")
-    draw.append((y + 20, lambda x=x, y=y: house(s, x + 6, y + 6, 32, 34, 16, 17, (0.80, 0.72, 0.48), (0.90, 0.80, 0.62), smoke=True)))
+    draw.append((y + 20, lambda x=x, y=y: house(s, x + 6, y + 6, 32, 34, 16, 17, MOSSY, (0.78, 0.72, 0.64), smoke=True, door=(0.30, 0.42, 0.34))))
     mx, my = at("malom")
     def mill():
-        house(s, mx + 14, my + 10, 42, 44, 30, 20, (0.70, 0.42, 0.30), (0.92, 0.88, 0.78))
+        house(s, mx + 14, my + 10, 42, 44, 30, 20, RUST, (0.86, 0.82, 0.74), porch=False, siding=False)
+        for row in range(5):                                   # fieldstone below, red boards above
+            for j in range(6):
+                a, b = mx + 16 + j * 7 + (row % 2) * 3, my + 8 - row * 4.6
+                if a + 5 < mx + 55 and not (mx + 20 < a + 2.5 < mx + 31 and row > 0) and not (mx + 39 < a + 2.5 < mx + 50 and row > 0):
+                    s.pen([(a, b), (a + 5, b), (a + 5.2, b - 3.4)], 0.9, (0.7, 0.5), 0.2, 180, curve=False)
+        T = [(mx + 14, my - 20), (mx + 35, my - 40), (mx + 56, my - 20)]
+        s.wash(T, (0.78, 0.30, 0.24))
+        for j in range(1, 10):
+            a = mx + 14 + j * 4.2
+            s.pen([(a, my - 20), (a, my - 20 - 20 * (1 - abs(a - mx - 35) / 21))], 0.8, (0.9, 0.9), 0.1, 180)
         mill_wheel(s, mx - 26, my + 4, 25)
     draw.append((my + 24, mill))
     draw.append((cy + 40, lambda: castle(s, cx, cy + 34, 1.36)))
@@ -1541,12 +1882,12 @@ def duty(quality):
     """Who washes the buckets this week?"""
     w, h = 150, 190
     s = Sheet(w, h, OUT * quality * 1.2, 51)
-    s.words(w / 2, 24, "Bucket washing", 27)
+    s.words(w / 2, 24, "Bucket washing", 20)
     s.pen([(24, 40), (w / 2, 41), (w - 24, 39)], 1.4)
     for i, (d, n) in enumerate((("Mon", "Rusty"), ("Tue", "Rusty"), ("Wed", "Rusty"), ("Thu", "Rusty (again)"), ("Fri", "not Rusty!"))):
         y = 62 + i * 23
-        s.words(16, y, d, 19, 0, anchor="lm")
-        s.words(46, y, n, 18 if len(n) < 10 else 16.5, s.r.uniform(-1, 1), anchor="lm")
+        s.words(8, y, d, 18, 0, anchor="lm")
+        s.words(46, y, n, 17 if len(n) < 10 else 14.5, s.r.uniform(-1, 1), anchor="lm")
         if i < 4:
             s.pen([(w - 14, y - 1), (w - 10.5, y + 4), (w - 4, y - 9)], 1.7)
     s.pen([(20, 178), (52, 175), (84, 179), (120, 176)], 1.3)

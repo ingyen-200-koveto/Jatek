@@ -334,36 +334,12 @@ def festes():
     rgb = rgb[idx[0], idx[1]]
     out = np.zeros((H, W, 4))
     out[:top] = np.concatenate([rgb * (0.90 + 0.12 * noise(top, W, 30, 34, 4))[..., None], al[..., None]], -1)
-    # the number plate
-    k = 3
+    # the number plate, a small one as on a bicycle: drawn twice as wide as high, squeezed onto the whole strip
     h = H - top - 9                           # v 0..0.232
-    im = Image.new("RGB", (W * k, h * k), (236, 236, 230))
-    d = ImageDraw.Draw(im)
-    d.rounded_rectangle([6 * k, 5 * k, (W - 6) * k, (h - 5) * k], 14 * k, outline=(20, 20, 24), width=4 * k)
-    d.rounded_rectangle([12 * k, 10 * k, 98 * k, (h - 10) * k], 8 * k, fill=(24, 58, 140))
-    f = ImageFont.truetype(os.path.join(FONTS, "Nunito.ttf"), 100 * k)
-    try:
-        f.set_variation_by_axes([900])
-    except Exception:
-        pass
-    fs = f.font_variant(size=44 * k)
-    try:
-        fs.set_variation_by_axes([800])
-    except Exception:
-        pass
-    d.text((55 * k, (h - 20) * k), "H", font=fs, fill=(240, 240, 235), anchor="ms")
-    im2 = Image.new("RGBA", im.size, (0, 0, 0, 0))
-    q = Canvas(W * k, h * k, 0.168, 0.042, 1)
-    snail(q, 0.0084, 0.0300, 0.0036, 1, rgba(0.95, 0.78, 0.2), rgba(0.10, 0.22, 0.55), rgba(0.95, 0.78, 0.2), rgba(0.1, 0.2, 0.5))
-    im2 = q.img
-    im.paste(im2, (0, 0), im2)
-    t = Image.new("L", (W * k, h * k), 0)
-    ImageDraw.Draw(t).text(((98 + (W - 98 - 8) / 2) * k, h * k * 0.53), "CSI·GA 1", font=f, fill=255, anchor="mm")
-    box = t.getbbox()
-    g = t.crop(box).resize((int(640 * k), int((h - 36) * k)), Image.LANCZOS)
-    im.paste((22, 22, 26), (int((98 + (W - 98 - 8) / 2) * k - g.width / 2), int(h * k * 0.5 - g.height / 2)), g)
-    p = np.asarray(im.resize((W, h), Image.LANCZOS), float) / 255
-    dirt = noise(h, W, 60, 41, 5) ** 2 * 0.45 + ss(h * 0.55, h, np.arange(h)[:, None] + 12 * (noise(h, W, 30, 42, 3) - 0.5)) * 0.35
+    sys.path.insert(0, os.path.join(HERE, ".."))
+    from kocsi_kepek import plate
+    p = np.asarray(plate("SNL-1").convert("RGB").resize((W, h), Image.LANCZOS), float) / 255
+    dirt = noise(h, W, 60, 41, 5) ** 2 * 0.25 + ss(h * 0.55, h, np.arange(h)[:, None] + 12 * (noise(h, W, 30, 42, 3) - 0.5)) * 0.18
     p = p * (1 - dirt[..., None]) + np.array([0.36, 0.28, 0.19]) * dirt[..., None]
     out[H - h:, :, :3] = p
     out[H - h:, :, 3] = 1.0
@@ -386,8 +362,8 @@ def pecset():
         small.set_variation_by_axes([900])
     except Exception:
         pass
-    d.text((W * k / 2, 92 * k), "CSIGA", font=f, fill=255, anchor="mm")
-    d.text((W * k / 2, 424 * k), "ELSŐ OSZTÁLY", font=small, fill=255, anchor="mm")
+    d.text((W * k / 2, 92 * k), "SNAILS", font=f, fill=255, anchor="mm")
+    d.text((W * k / 2, 424 * k), "GRADE A", font=small, fill=255, anchor="mm")
     for y in (158, 372):
         d.rectangle([60 * k, y * k, (W - 60) * k, (y + 7) * k], fill=255)
     c = Canvas(W, H, 0.5, 0.5, k)

@@ -780,7 +780,7 @@ const TXT := {
 	# end of night
 	"night_end": ["Vége az éjszakának", "The night is over"],
 	"ticket": ["FELVÁSÁRLÁSI JEGY", "SALES TICKET"],
-	"t_price": ["Napi ár: %s/kg", "Today's price: %s/kg"],
+	"t_price": ["Napi ár: %s", "Today's price: %s"],
 	"t_legal": ["Csiga", "Snails"],
 	"t_clean": ["Óvatos munka (egy se taposva el)", "Careful work (none stepped on)"],
 	"t_goal": ["Éjszakai feladat", "Night job"],
@@ -797,7 +797,6 @@ const TXT := {
 	"level": ["%d. szint", "Level %d"],
 	"owned": ["Megvan", "Owned"],
 	"up_bucket": ["Tároló", "Container"],
-	"up_bucket_d": ["%s kg fér bele (most %s kg)", "Holds %s kg (now %s kg)"],
 	"up_tool": ["Szedőeszköz", "Picking tool"],
 	"ct_vodor": ["Kisvödör", "Small bucket"],
 	"ct_zomanc": ["Zománcos vödör", "Enamel bucket"],

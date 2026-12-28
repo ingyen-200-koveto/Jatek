@@ -20,7 +20,7 @@ from scipy import ndimage as nd
 import drawings as dr
 import terkep as tk
 from lettering import noise, spline
-from terkep import INK, OUT, TAU, Sheet, house, church, ruin, spiral, sweep_well, tuft
+from terkep import INK, OUT, TAU, Sheet, church, ruin, spiral, tuft, wind_pump
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TEX = os.path.join(ROOT, "assets/textures")
@@ -103,7 +103,7 @@ def brushed(s, x0, x1, y, amp=0.8, n=9):
     return spline(np.stack([np.linspace(x0, x1, n), y + s.r.normal(0, amp, n)], 1), 60)
 
 
-def sitter(s, x, y, k=1.0, hat=0, coat=(0.55, 0.60, 0.68), lean=0.0):
+def sitter(s, x, y, k=1.0, hat=0, coat=(0.55, 0.60, 0.68), lean=0.0, coat2=(0.76, 0.30, 0.24)):
     """Somebody sitting in the grass, seen from behind."""
     P = spline([(x - 9 * k, y), (x - 8.5 * k, y - 9 * k), (x - 5 * k + lean, y - 16 * k), (x + lean, y - 18 * k), (x + 5 * k + lean, y - 16 * k), (x + 8.5 * k, y - 9 * k), (x + 9 * k, y)], 40)
     s.body(P, coat)
@@ -113,25 +113,27 @@ def sitter(s, x, y, k=1.0, hat=0, coat=(0.55, 0.60, 0.68), lean=0.0):
     head = np.stack([hx + np.cos(a) * r * 0.92, hy + np.sin(a) * r], 1)
     s.body(head, (0.93, 0.78, 0.64))
     s.ring(head, 1.4)
-    if hat == 0:                                              # a brimmed one
+    if hat in (0, 1):                                         # a brimmed one, of felt or of straw with a ribbon
+        cloth = (0.62, 0.50, 0.36) if hat == 0 else (0.93, 0.80, 0.50)
         b = np.stack([hx + np.cos(a) * r * 1.9, hy - r * 0.15 + np.sin(a) * r * 0.42], 1)
-        s.body(b, (0.62, 0.50, 0.36))
+        s.body(b, cloth)
         s.ring(b, 1.3)
         c = spline([(hx - r * 1.0, hy - r * 0.2), (hx - r * 0.85, hy - r * 1.35), (hx, hy - r * 1.5), (hx + r * 0.85, hy - r * 1.35), (hx + r * 1.0, hy - r * 0.2)], 24)
-        s.body(c, (0.62, 0.50, 0.36))
+        s.body(c, cloth)
         s.pen(c, 1.4, curve=False)
+        if hat == 1:
+            s.body([(hx - r * 1.0, hy - r * 0.62), (hx, hy - r * 0.46), (hx + r * 1.0, hy - r * 0.62), (hx + r * 1.0, hy - r * 0.24), (hx, hy - r * 0.06), (hx - r * 1.0, hy - r * 0.24)], (0.84, 0.30, 0.24))
         s.pen([(hx - r * 0.95, hy - r * 0.42), (hx, hy - r * 0.24), (hx + r * 0.95, hy - r * 0.42)], 1.0)
-    elif hat == 1:                                            # a headscarf
-        c = spline([(hx - r * 1.06, hy + r * 0.5), (hx - r * 1.12, hy - r * 0.5), (hx, hy - r * 1.16), (hx + r * 1.12, hy - r * 0.5), (hx + r * 1.06, hy + r * 0.5), (hx, hy + r * 1.7)], 40)
-        s.body(c, (0.86, 0.42, 0.34))
-        s.ring(c, 1.3)
-        for i in range(7):
-            q = np.array([hx, hy]) + s.r.normal(0, r * 0.45, 2)
-            s.pen([q, q + 0.6], 1.3)
-    elif hat == 2:                                            # a flat cap
-        c = spline([(hx - r * 1.1, hy - r * 0.35), (hx - r * 0.9, hy - r * 1.1), (hx + r * 0.2, hy - r * 1.3), (hx + r * 1.1, hy - r * 0.95), (hx + r * 1.2, hy - r * 0.35)], 24)
-        s.body(np.vstack([c, c[:1]]), (0.50, 0.52, 0.50))
-        s.ring(c, 1.3)
+    elif hat == 2:                                            # a ball cap: its seams, the button, the gap above the strap
+        c = spline([(hx - r * 1.04, hy - r * 0.10), (hx - r * 0.98, hy - r * 0.86), (hx, hy - r * 1.26), (hx + r * 0.98, hy - r * 0.86), (hx + r * 1.04, hy - r * 0.10)], 24)
+        s.body(np.vstack([c, c[:1]]), coat2)
+        s.pen(c, 1.4, curve=False)
+        s.pen([(hx - r * 1.04, hy - r * 0.10), (hx, hy + r * 0.04), (hx + r * 1.04, hy - r * 0.10)], 1.3)
+        g = spline([(hx - r * 0.42, hy - r * 0.10), (hx - r * 0.34, hy - r * 0.44), (hx, hy - r * 0.56), (hx + r * 0.34, hy - r * 0.44), (hx + r * 0.42, hy - r * 0.10)], 16)
+        s.body(g, (0.93, 0.78, 0.64))
+        s.pen(g, 1.0, curve=False)
+        s.pen([(hx, hy - r * 1.24), (hx, hy - r * 0.60)], 0.9)
+        s.pen([(hx - 0.4, hy - r * 1.27), (hx + 0.4, hy - r * 1.27)], 2.2, (1, 1), 0.0)
     elif hat == 3:                                            # a bun
         c = np.stack([hx + np.cos(a) * r * 1.0, hy - r * 0.12 + np.sin(a) * r * 1.0], 1)
         s.body(c, (0.52, 0.38, 0.26))
@@ -196,7 +198,7 @@ def kut(s):
         s.pen([(112 + math.cos(q) * 19, 60 + math.sin(q) * 19), (112 + math.cos(q) * s.r.uniform(25, 31), 60 + math.sin(q) * s.r.uniform(25, 31))], 1.3, (0.8, 0.2), 0.2)
     s.pen([(8, 61), (40, 59.5), (75, 61), (110, 60), (143, 61)], 1.4)
     s.wash([(8, 61), (143, 61), (143, 106), (75, 109), (8, 106)], (0.80, 0.88, 0.62))
-    sweep_well(s, 60, 82, 0.62)
+    wind_pump(s, 56, 84, 0.50)
     for x, y in ((14, 72), (30, 90), (86, 69), (132, 73), (104, 76)):
         tuft(s, x, y, 0.8)
     trail(s, [(62, 86), (50, 93), (60, 100), (70, 101)], 14)
@@ -218,7 +220,7 @@ def rom(s):
     glitter(s, 45.5, 19, 15, 11, 1.1, 0.80)
     for x, y, k, hat, c, lean in ((30, 98, 0.86, 1, (0.72, 0.62, 0.74), 0.6), (101, 95, 0.78, 2, (0.60, 0.64, 0.56), -0.6), (57, 103, 1.0, 0, (0.55, 0.62, 0.72), 0.2),
                                   (81, 101, 0.95, 3, (0.82, 0.70, 0.52), -0.4), (119, 104, 1.05, 0, (0.66, 0.54, 0.46), -1.0), (13, 106, 0.95, 2, (0.56, 0.58, 0.50), 1.0)):
-        sitter(s, x, y, k, hat, c, lean)
+        sitter(s, x, y, k, hat, c, lean, (0.76, 0.30, 0.24) if x > 50 else (0.36, 0.50, 0.70))
     for x in (42, 70, 92, 107, 136):
         tuft(s, x, 107 + s.r.uniform(-1, 2), 0.8)
 
@@ -264,7 +266,7 @@ def kilato(s):
     for x, y in ((84, 72), (93, 75.5), (136, 74.5), (76, 76)):
         q = [(x - 4.2, y), (x - 4.2, y - 4), (x, y - 8), (x + 4.2, y - 4), (x + 4.2, y)]
         s.body(q, (0.95, 0.90, 0.80))
-        s.wash([(x - 5, y - 4), (x, y - 8.6), (x + 5, y - 4)], (0.80, 0.44, 0.32))
+        s.wash([(x - 5, y - 4), (x, y - 8.6), (x + 5, y - 4)], (0.46, 0.49, 0.56))
         s.ring(np.array(q), 1.0)
         s.pen([(x - 5, y - 3.6), (x, y - 8.6), (x + 5, y - 3.6)], 1.2, curve=False)
         s.body([(x - 1.2, y - 1), (x + 1.2, y - 1), (x + 1.2, y - 3.2), (x - 1.2, y - 3.2)], (1.0, 0.82, 0.36))

@@ -21,10 +21,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy  # noqa: E402
 import numpy as np  # noqa: E402
 import shed  # noqa: E402
-from epulet import LARCH, MOSS, TIN  # noqa: E402
+from epulet import MOSS  # noqa: E402
 from felvasarlo_bent import lath  # noqa: E402
 from pics import picture, sticker  # noqa: E402
-from shapes import S, TAU, Geo, bake_ao, box, build, export, fbm, lathe, loft, mix, mul, rod, rot, rrect, smooth, spline, tris, tube, unit, worn  # noqa: E402
+from shapes import S, TAU, Geo, bake_ao, box, build, export, fbm, lathe, loft, mix, mul, rod, rot, smooth, spline, tris, tube, unit, worn  # noqa: E402
 from soft import curtain, cushion, fringe, sheet  # noqa: E402
 
 ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
@@ -33,7 +33,8 @@ ONLY = ARGS[1:]
 
 RED = S(0.63, 0.13, 0.10)
 CREAM = S(0.90, 0.84, 0.70)
-GREEN = S(0.15, 0.33, 0.24)
+NAVY = S(0.105, 0.165, 0.335)
+WHITE = S(0.91, 0.895, 0.85)
 GOLD = S(0.86, 0.60, 0.16)
 NIGHT = S(0.13, 0.17, 0.35)
 NEW = S(0.70, 0.54, 0.35)               # a fresh board among the old ones
@@ -99,24 +100,11 @@ def bare(c, seed=0.0, left=0.35, moss=0.35):
     return col
 
 
-def fret(h, y0, y1, c, seed=0.0, notch=0.0, foot="flat", t=0.020, wear=0.25, ruined=False):
-    """One board of a fretwork row, 2h wide from y0 to y1, its front face at z = 0. notch: the height at
-    which two boards side by side leave a heart between them; foot: how its lower end is sawn."""
-    side = []
-    if notch:
-        side = [(h, notch - 0.105), (h * 0.72, notch - 0.062), (h * 0.44, notch - 0.018), (h * 0.36, notch + 0.022), (h * 0.46, notch + 0.050), (h * 0.70, notch + 0.054), (h, notch + 0.030)]
-    if foot == "flat":
-        low = [(h, y0)]
-        end = []
-    elif foot == "tongue":
-        low = [(h, y0 + h * 1.15), (h * 0.62, y0 + h * 0.98), (h * 0.80, y0 + h * 0.52), (h * 0.46, y0 + h * 0.14)]
-        end = [(0.0, y0)]
-    else:                                                   # a point
-        low = [(h, y0 + h)]
-        end = [(0.0, y0)]
-    right = low[::-1] + side + [(h, y1)]
-    poly = end + right + [(-x, y) for x, y in right[::-1]]
+def plank(h, y0, y1, c, seed=0.0, t=0.020, wear=0.25, ruined=False):
+    """One board of a row, 2h wide from y0 to y1, its front face at z = 0."""
     g = Geo()
+    ys = np.linspace(y0, y1, 3)
+    poly = [(h, y) for y in ys] + [(-h, y) for y in ys[::-1]]
     shed.slab(g.mat("beam" if ruined else "fal"), poly, -t, 0.0, bare(c, seed) if ruined else painted(c, seed, wear), 0.0018)
     return g
 
@@ -131,18 +119,20 @@ def stones(g, seed, moss=0.4):
                 lambda l, p, k=r.uniform(0.85, 1.08): mix(mul(S(0.60, 0.57, 0.51), k * (0.88 + 0.22 * fbm(p, 4))), MOSS, moss * smooth(0.0, 0.5, fbm(p, 3))))
 
 
-POST = [(0.62, 0.094, 0), (0.86, 0.094, 0), (0.90, 0.070, 1), (0.94, 0.070, 1), (0.98, 0.092, 2), (1.10, 0.092, 2), (1.14, 0.060, 1), (1.26, 0.050, 1), (1.36, 0.064, 3), (1.46, 0.086, 3), (1.52, 0.086, 3),
-        (1.60, 0.060, 3), (1.64, 0.050, 1), (1.72, 0.050, 1), (1.76, 0.080, 2), (1.84, 0.080, 2), (1.88, 0.052, 1), (2.02, 0.052, 0), (2.16, 0.068, 0), (2.22, 0.084, 3), (2.28, 0.084, 3), (2.33, 0.066, 1), (2.38, 0.092, 0), (2.80, 0.092, 0)]
+# how thick a post is where, its colour, and whether it is square there or came off the lathe
+POST = [(0.62, 0.094, 0, 1), (1.02, 0.094, 0, 1), (1.05, 0.066, 0, 0), (1.09, 0.078, 1, 0), (1.13, 0.078, 1, 0), (1.17, 0.056, 0, 0), (1.24, 0.069, 0, 0), (1.38, 0.074, 0, 0), (1.70, 0.066, 0, 0), (1.95, 0.057, 0, 0), (2.06, 0.052, 0, 0),
+        (2.10, 0.068, 2, 0), (2.14, 0.068, 2, 0), (2.18, 0.052, 0, 0), (2.22, 0.062, 0, 0), (2.27, 0.094, 0, 1), (2.80, 0.094, 0, 1)]
 
 
 def carved(g, x, z, top=2.79, seed=0.0, wear=0.22, lean=(0, 0), only=None, ruined=False):
-    """A post cut like the old grave posts: rings, bells and stars, painted. only: broken off at that height."""
-    tone = {0: S(0.52, 0.34, 0.20), 1: CREAM, 2: RED, 3: GREEN}
-    pts = [(-0.45, 0.094, 0), (0.62, 0.094, 0)] + [p for p in POST if p[0] > 0.62 and p[0] < (only or 9)]
+    """A white porch post, square where the rail and the beam meet it and turned between. only: broken off at that height."""
+    tone = {0: WHITE, 1: RED, 2: NAVY}
+    pts = [(-0.45, 0.094, 0, 1), (0.62, 0.094, 0, 1)] + [p for p in POST if p[0] > 0.62 and p[0] < (only or 9)]
     loops, cols = [], []
-    for i, (y, r, c) in enumerate(pts):
-        e = r * 0.32
-        ring = [(r, -r + e), (r, r - e), (r - e, r), (-r + e, r), (-r, r - e), (-r, -r + e), (-r + e, -r), (r - e, -r)]
+    away = lambda t: math.copysign(abs(t) ** 0.16, t)       # (a circle, blown up into a square with soft corners)
+    ang = [TAU * (i + 0.5) / 16 for i in range(16)]
+    for i, (y, r, c, sq) in enumerate(pts):
+        ring = [(r * away(math.cos(t)) * 0.985, r * away(math.sin(t)) * 0.985) if sq else (r * math.cos(t), r * math.sin(t)) for t in ang]
         q = [(x + a + lean[0] * y, min(y, top), z - b + lean[1] * y) for a, b in ring]
         loops += [q, q]                                     # twice: a new colour begins with a sharp line
         cols += [tone[pts[max(0, i - 1)][2]], tone[c]]
@@ -155,7 +145,7 @@ def carved(g, x, z, top=2.79, seed=0.0, wear=0.22, lean=(0, 0), only=None, ruine
         last = loops[-1]
         loops.append([(p[0] + r.uniform(-0.012, 0.012), p[1] + r.uniform(0.02, 0.20), p[2] + r.uniform(-0.012, 0.012)) for p in last])
         cols.append(NEW)
-        pts.append((only, 0, 0))
+        pts.append((only, 0, 0, 0))
         base = col
         col = lambda p, i, k: mul(S(0.62, 0.50, 0.35), 0.8 + 0.3 * fbm(p, 14, seed)) if i == len(loops) - 1 else base(p, i, k)
     loft(g.mat("beam" if ruined else "painted"), loops, col, True, (False, True))
@@ -221,23 +211,76 @@ def snail(g, at, k=1.0, z=0.0, col=GOLD):
         lathe(g, [(0.0, -0.019 * k), (0.014 * k, -0.012 * k), (0.019 * k, 0.0), (0.014 * k, 0.012 * k), (0.0, 0.019 * k)], 10, body, P(0.285 + dx, 0.232 + dy, 0.036), close=False)
 
 
-def pepper(g, p, L, a, out, seed):
-    """A dried pepper hanging from p."""
-    r = rng(seed)
-    o = np.array([math.cos(a), 0.0, math.sin(a)])
-    pts = spline([p, p + o * L * 0.22 + (0, -L * 0.22, 0), p + o * L * 0.34 + (0, -L * 0.62, 0), p + o * L * (0.30 + 0.12 * r.random()) + (0, -L, 0)], 6)
-    c = mul(S(0.56, 0.055, 0.035), r.uniform(0.62, 1.15))
-    tube(g.mat("glaze"), pts, [L * 0.09, L * 0.155, L * 0.165, L * 0.13, L * 0.075, L * 0.012], 6, lambda i, k, q: mul(c, 0.86 + 0.24 * ((k + i) % 2)), caps="flat")
-    tube(g.mat("bark"), [p + (0, 0.012, 0), p + o * 0.004 + (0, -0.006, 0)], 0.0035, 4, S(0.26, 0.24, 0.10), caps=None)
-
-
-def peppers(g, at, L, seed):
-    """A string of paprika, tied up to dry."""
+def fan(g, at, R, seed=0, n=13):
+    """A half round of bunting hung by its straight edge: navy with stars, white, red, gathered in the middle."""
     at = np.asarray(at, float)
-    tube(g.mat("burlap"), [at + (0, 0.10, 0), at, at - (0, L, 0)], 0.004, 5, S(0.62, 0.52, 0.36), caps="flat")
-    n = int(L / 0.024)
-    for i in range(n):
-        pepper(g, at - (0, 0.02 + i * 0.024, 0), 0.115 + 0.035 * math.sin(i * 2.3), i * 2.4 + seed, None, seed * 100 + i)
+    vs = [0.0, 0.10, 0.24, 0.375, 0.380, 0.52, 0.675, 0.680, 0.84, 0.985, 1.0]
+    r = rng(int(seed * 17) + 3)
+    ph = r.uniform(0, TAU)
+
+    def cloth(u, v):
+        k = vs[int(round(v * (len(vs) - 1)))]
+        a = math.pi * (1 - u)
+        fold = 1 - abs((u * n) % 1.0 * 2 - 1)                # a pleat: up and down again
+        q = R * (0.05 + 0.95 * k) * (1 - 0.018 * (1 - fold) * k)
+        return at + (math.cos(a) * q, -math.sin(a) * q * (1 + 0.03 * math.sin(u * math.pi)), 0.012 + (0.010 + 0.040 * k) * fold * (0.75 + 0.25 * math.sin(u * 9 + ph)))
+
+    def tone(p, u, v, sd):
+        k = vs[int(round(v * (len(vs) - 1)))]
+        c = NAVY if k < 0.378 else WHITE if k < 0.678 else RED
+        fold = 1 - abs((u * n) % 1.0 * 2 - 1)
+        return mul(c, (0.66 + 0.40 * fold) * (0.95 + 0.08 * math.sin(u * 31 + ph)) * (0.8 if sd < 0 else 1.0))
+    sheet(g, cloth, n * 4, len(vs) - 1, tone, 0.0022, "vaszon", close=False)
+    for i in range(5):                                      # stars sewn on the blue, each on the back of a fold
+        u = (int((i + 0.5) / 5 * n) + 0.5) / n
+        a, q = math.pi * (1 - u), R * 0.275
+        c = at + (math.cos(a) * q, -math.sin(a) * q, 0.012 + 0.0205 * 1.0 + 0.004)
+        star(g, c, R * 0.052, WHITE, "vaszon", a - math.pi / 2)
+    lath(g.mat("vaszon"), at + (-R - 0.012, 0.004, 0.010), at + (R + 0.012, 0.004, 0.010), 0.026, 0.012, (0, 1, 0), lambda q, x, p: WHITE, 0.003)
+
+
+def star(g, c, R, col, mat="painted", turn=0.0, out=0.0):
+    """A five-pointed star facing +z; out: how far its middle stands out."""
+    c = np.asarray(c, float)
+    g.mat(mat)
+    pts = [c + (math.cos(math.pi / 2 + turn + TAU * i / 10) * (R if i % 2 == 0 else R * 0.40), math.sin(math.pi / 2 + turn + TAU * i / 10) * (R if i % 2 == 0 else R * 0.40), 0) for i in range(10)]
+    f0 = len(g.f)
+    for i in range(10):
+        a, b = pts[i], pts[(i + 1) % 10]
+        k = (1.0 if i % 2 else 0.84) if out else 1.0
+        tri = (a, b, c + (0, 0, out))
+        g.face([g.vert(p, mul(col, k)) for p in tri], [(p[0], p[1]) for p in tri])
+    g.turn(f0, (0, 0, 1))
+    if out:                                                 # and its edge
+        f0 = len(g.f)
+        for i in range(10):
+            a, b = pts[i], pts[(i + 1) % 10]
+            q = (a, b, b - (0, 0, 0.014), a - (0, 0, 0.014))
+            g.face([g.vert(p, mul(col, 0.7)) for p in q], [(p[0], p[1]) for p in q])
+            g.turn(len(g.f) - 1, (a + b) / 2 - c)
+
+
+def rosette(g, at, R=0.155):
+    """The ribbon the best in show wins at the fair: blue, white and blue again, and what it was won with."""
+    at = np.asarray(at, float)
+    for s in (-1, 1):                                       # its two tails, notched
+        def tail(u, v, s=s):
+            w = 0.074
+            x = s * (0.012 + 0.085 * v) + (u - 0.5) * w
+            y = -0.05 - 0.40 * v + (0.045 * (1 - abs(u - 0.5) * 2) if v > 0.999 else 0.0)
+            return at + (x, y, 0.010 + 0.004 * s + 0.010 * math.sin(v * 5 + s) + 0.006 * math.sin(u * 3))
+        sheet(g, tail, 6, 10, lambda p, u, v, sd, s=s: mul(NAVY if s < 0 else S(0.14, 0.24, 0.50), 0.9 + 0.12 * math.sin(v * 7 + s)), 0.002, "vaszon", close=False)
+    for r0, r1, n, z, c in ((0.60, 1.0, 26, 0.020, NAVY), (0.44, 0.76, 22, 0.030, WHITE), (0.30, 0.54, 18, 0.038, S(0.14, 0.24, 0.50))):
+        m = n * 4
+        def ring(u, v, r0=r0, r1=r1, n=n, z=z):
+            a = -TAU * u
+            f = 1 - abs((u * n) % 1.0 * 2 - 1)
+            q = R * (r0 + (r1 - r0) * v) * (1 - 0.03 * (1 - f) * v)
+            return at + (math.cos(a) * q, math.sin(a) * q, z + 0.014 * f * v - 0.010 * v)
+        f0 = len(g.f)
+        sheet(g, ring, m, 3, lambda p, u, v, sd, n=n, c=c: mul(c, 0.68 + 0.38 * (1 - abs((u * n) % 1.0 * 2 - 1))), 0.0016, "vaszon", close=False)
+    lathe(g.mat("arany"), [(0.0, 0.012), (0.044, 0.011), (0.052, 0.006), (0.055, 0.0)], 26, GOLD, at + (0, 0, 0.034), rot((1, 0, 0), math.pi / 2), close=False)
+    snail(g, at + (0.004, -0.014, 0.046), 0.115)
 
 
 # ------------------------------------------------------------------ the stage as it is once it's mended
@@ -259,26 +302,28 @@ def szinpad():
             new = r.random() < 0.42
             c = mul(NEW if new else OLD, r.uniform(0.86, 1.10))
             lath(g.mat("deszka"), (a, DECK - 0.0185 + r.uniform(-0.0015, 0.0015), z), (b, DECK - 0.0185, z), d - 0.004, 0.037, (0, 0, 1), lambda q, x, p, c=c, s=i: mul(c, 0.93 + 0.12 * fbm((p[0] * 0.8, 0, p[2] * 9), 1.3, s)), 0.004)
-    # the row of boards in front with hearts between them, plain ones at the sides
+    # white boards all round it, and bunting over those in front
     w = 0.1445
     for i in range(42):
         x = -DX + 0.018 + w * (i + 0.5)
-        stamp(g, fret(w / 2 - 0.0015, -0.16 + r.uniform(0, 0.012), 0.520, (GREEN, GREEN)[i % 2], i, 0.330, wear=0.20), None, (x, 0, D1 - 0.010), r.uniform(0.90, 1.08))
+        stamp(g, plank(w / 2 - 0.0015, -0.16 + r.uniform(0, 0.012), 0.520, WHITE, i, wear=0.24), None, (x, 0, D1 - 0.010), r.uniform(0.90, 1.05))
+    for i, (x, q) in enumerate(((-2.70, 0.330), (-0.68, 0.405), (0.135, 0.405), (0.95, 0.405), (1.765, 0.405), (2.58, 0.405))):
+        fan(g, (x, 0.500, D1 + 0.022), q, i + 1)
     for s in (-1, 1):
         for i in range(23):
             z = D0 + 0.03 + 0.1455 * (i + 0.5)
-            lath(g.mat("fal"), (s * (DX - 0.012), -0.16 + r.uniform(0, 0.012), z), (s * (DX - 0.012), 0.585, z), 0.142, 0.020, (0, 0, 1), painted(mul(GREEN, r.uniform(0.9, 1.08)), i, 0.26))
+            lath(g.mat("fal"), (s * (DX - 0.012), -0.16 + r.uniform(0, 0.012), z), (s * (DX - 0.012), 0.585, z), 0.142, 0.020, (0, 0, 1), painted(mul(WHITE, r.uniform(0.9, 1.05)), i, 0.28))
         beam(g, (s * (DX + 0.012), 0.555, D0), (s * (DX + 0.012), 0.555, D1 + 0.012), 0.120, 0.028, (0, 1, 0), s + 4, S(0.74, 0.68, 0.56))
     s0 = len(g.f)
     g.mat("black").face([g.vert(p, S(0.02, 0.022, 0.02)) for p in ((-DX, -0.16, D1 - 0.075), (DX, -0.16, D1 - 0.075), (DX, 0.58, D1 - 0.075), (-DX, 0.58, D1 - 0.075))])
     g.turn(s0, (0, 0, 1))
-    # its cream edge with a row of red studs
+    # its white edge with a row of studs
     lath(g.mat("fal"), (-DX - 0.02, 0.555, D1 + 0.012), (DX + 0.02, 0.555, D1 + 0.012), 0.128, 0.030, (0, 1, 0), painted(CREAM, 3, 0.16), 0.005)
     for i in range(27):
         x = -2.86 + i * 0.22
         if -2.40 < x < -1.10:
             continue
-        lathe(g.mat("painted"), [(0.0, 0.013), (0.014, 0.011), (0.026, 0.005), (0.030, 0.0)], 12, painted(RED if i % 2 else GOLD, i, 0.12), (x, 0.555, D1 + 0.027), rot((1, 0, 0), math.pi / 2), close=False)
+        lathe(g.mat("painted"), [(0.0, 0.013), (0.014, 0.011), (0.026, 0.005), (0.030, 0.0)], 12, painted((RED, GOLD, NAVY)[i % 3], i, 0.12), (x, 0.555, D1 + 0.027), rot((1, 0, 0), math.pi / 2), close=False)
     # the posts and the beams they carry
     for s in (-1, 1):
         carved(g, s * W, ZF, 2.79, s + 2)
@@ -296,12 +341,11 @@ def szinpad():
         tail = spline([coil[-1], a + (-s * 0.045, 0.18, 0), a + (-s * 0.018, 0.06, 0), a + (0, -0.12, 0)], 12)
         tube(g.mat("painted"), coil + list(tail[1:]), list(0.012 + 0.014 * np.concatenate([th / th[-1], np.linspace(1, 0.7, 11)])), 8, lambda i, k, p: worn(mul(CREAM, 0.95 + 0.1 * fbm(p, 6)), 0.15), ry=0.022, up=(0, 0, 1), square=0.4)
         tube(g, spline([a + (-s * 0.09, 0.475, 0), a + (-s * 0.32, 0.445, 0), a + (-s * 0.60, 0.478, 0)], 12), [0.022 + 0.010 * math.sin(math.pi * i / 11) for i in range(12)], 8, lambda i, k, p: worn(mul(RED, 0.95 + 0.1 * fbm(p, 6)), 0.15), ry=0.020, up=(0, 0, 1), square=0.4)
-    # fretwork under the beam
-    m = 47
-    w = (2 * W - 0.18) / m
+    # bunting under the beam as well
+    m = 7
+    w = (2 * W - 0.22) / m
     for i in range(m):
-        x = -W + 0.09 + w * (i + 0.5)
-        stamp(g, fret(w / 2 - 0.0012, 2.545 + 0.035 * math.cos(i * TAU / 6), 2.80, (RED, CREAM, GREEN)[(i + 1) % 3], i * 1.3, 0.0, "tongue", 0.016, 0.16), None, (x, 0, ZF + 0.088), 1.0)
+        fan(g, (-W + 0.11 + w * (i + 0.5), 2.815, ZF + 0.082), w / 2 - 0.006, i + 11, 11)
     # the gable: boards, and the Golden Snail in the middle of it
     m = 45
     w = 2 * (EAVE - 0.22) / m
@@ -310,21 +354,15 @@ def szinpad():
         y1 = TOP - abs(x) * RAKE - 0.075
         if y1 < BEAM + 0.12:
             continue
-        lath(g.mat("fal"), (x, BEAM + 0.075, ZF + 0.035), (x, y1, ZF + 0.035), w - 0.002, 0.020, (1, 0, 0), painted(mul(NIGHT, r.uniform(0.92, 1.08)), i, 0.16))
+        lath(g.mat("fal"), (x, BEAM + 0.075, ZF + 0.035), (x, y1, ZF + 0.035), w - 0.0002, 0.020, (1, 0, 0), painted(mul(NIGHT, r.uniform(0.92, 1.08)), i, 0.16))
     c = np.array([0, 3.375, ZF + 0.050])
     X = rot((1, 0, 0), math.pi / 2)
     lathe(g.mat("painted"), [(0.0, 0.014), (0.340, 0.014), (0.342, 0.028), (0.352, 0.036), (0.395, 0.036), (0.405, 0.028), (0.408, 0.0)], 44,
           lambda t, k, p: worn(mul((S(0.96, 0.88, 0.66), S(0.93, 0.83, 0.58), RED, RED, RED, GOLD, GOLD)[k], 0.95 + 0.1 * fbm(p, 5)), 0.10), c, X, close=False)
     snail(g, c + (0.035, -0.105, 0.020), 0.92)
-    for s in (-1, 1):                                       # a tulip on either side
-        o = np.array([s * 1.02, 3.03, ZF + 0.055])
-        leaf = lambda pts, w0, col: tube(g.mat("painted"), spline([o + (s * a, b, 0.004) for a, b in pts], 12), [w0 * math.sin(math.pi * (0.10 + 0.85 * i / 11)) + 0.003 for i in range(12)], 6, col, ry=0.007, up=(0, 0, 1))
-        leaf([(0, 0), (0.015, 0.12), (0, 0.24)], 0.010, S(0.36, 0.56, 0.30))
-        leaf([(0, 0.03), (0.09, 0.07), (0.19, 0.17)], 0.028, S(0.36, 0.56, 0.30))
-        leaf([(0, 0.03), (-0.09, 0.07), (-0.19, 0.17)], 0.028, S(0.36, 0.56, 0.30))
-        leaf([(-0.012, 0.22), (-0.085, 0.29), (-0.075, 0.42)], 0.042, RED)
-        leaf([(0.012, 0.22), (0.085, 0.29), (0.075, 0.42)], 0.042, RED)
-        leaf([(0, 0.215), (0, 0.32), (0, 0.44)], 0.040, S(0.90, 0.34, 0.16))
+    for s in (-1, 1):                                       # and white tin stars either side of it
+        for x, y, q in ((0.78, 3.42, 0.115), (1.24, 3.17, 0.150), (1.78, 3.06, 0.085)):
+            star(g, (s * x, y, ZF + 0.062), q, WHITE, "painted_steel", 0.14 * s, q * 0.24)
     # the roof: shingles over boards, sawn boards along its edge
     ZR0, ZR1 = -2.06, 1.98
     n_ = {s: unit(np.array([s * RAKE, 1.0, 0.0])) for s in (-1, 1)}
@@ -393,10 +431,10 @@ def szinpad():
     # boards either side of it, and the two short walls that hide the wings
     for s in (-1, 1):
         for i in range(3):
-            lath(g.mat("fal"), (s * (2.47 + 0.135 * i), DECK, ZB + 0.085), (s * (2.47 + 0.135 * i), BEAM - 0.07, ZB + 0.085), 0.133, 0.020, (1, 0, 0), painted(mul(GREEN, r.uniform(0.92, 1.06)), i, 0.2))
+            lath(g.mat("fal"), (s * (2.47 + 0.135 * i), DECK, ZB + 0.085), (s * (2.47 + 0.135 * i), BEAM - 0.07, ZB + 0.085), 0.133, 0.020, (1, 0, 0), painted(mul(NAVY, r.uniform(0.92, 1.06)), i, 0.2))
         for i in range(7):
             z = ZB + 0.16 + 0.135 * i
-            lath(g.mat("fal"), (s * (W - 0.02), DECK, z), (s * (W - 0.02), BEAM - 0.07, z), 0.133, 0.020, (0, 0, 1), painted(mul(GREEN, r.uniform(0.92, 1.06)), i + 9, 0.2))
+            lath(g.mat("fal"), (s * (W - 0.02), DECK, z), (s * (W - 0.02), BEAM - 0.07, z), 0.133, 0.020, (0, 0, 1), painted(mul(NAVY, r.uniform(0.92, 1.06)), i + 9, 0.2))
         # the railing in front of them: two rails and crossed laths
         a, b = -0.60, ZF - 0.09
         x = s * (W - 0.01)
@@ -430,7 +468,7 @@ def szinpad():
         for q in (-1, 1):
             c = mul(NEW if (i + q) % 3 else OLD, r.uniform(0.9, 1.08))
             lath(g.mat("deszka"), (a + 0.02, y - 0.018, z + q * 0.066), (b - 0.02, y - 0.018, z + q * 0.066), 0.130, 0.036, (0, 0, 1), lambda t, x, p, c=c: mul(c, 0.94 + 0.1 * fbm((p[0], 0, p[2] * 9), 1.3, i)), 0.005)
-        lath(g.mat("fal"), (a + 0.03, y - 0.095, z + 0.112), (b - 0.03, y - 0.095, z + 0.112), 0.118, 0.016, (0, 1, 0), painted(GREEN, i, 0.3))
+        lath(g.mat("fal"), (a + 0.03, y - 0.095, z + 0.112), (b - 0.03, y - 0.095, z + 0.112), 0.118, 0.016, (0, 1, 0), painted(NAVY, i, 0.3))
     side = [(D1, -0.16), (D1 + 0.86, -0.16), (D1 + 0.86, 0.185), (D1 + 0.60, 0.185), (D1 + 0.60, 0.34), (D1 + 0.33, 0.34), (D1 + 0.33, 0.495), (D1, 0.495)]
     for x in (a, b):
         q = Geo()
@@ -442,10 +480,9 @@ def szinpad():
         lathe(g.mat("painted"), [(0.0, 0.050), (0.022, 0.042), (0.032, 0.020), (0.020, 0.0)], 12, painted(RED, x, 0.1), (x, 0.90, D1 + 0.82), close=False)
         tube(g.mat("beam"), [(x, 0.86, D1 + 0.82), (x, 1.34, D1 + 0.02)], 0.021, 8, old(NEW, x, 0.0), caps="flat")
         rod(g.mat("beam"), (x, 0.55, D1 + 0.02), (x, 1.38, D1 + 0.02), 0.026, 0.024, 9, old(OLD, x + 1, 0.1))
-    # strings of paprika on the posts
+    # and a rosette on each post
     for s in (-1, 1):
-        peppers(g, (s * (W + 0.115), 2.44, ZF + 0.07), 0.78, 3 + s)
-        peppers(g, (s * (W + 0.115), 2.44, ZF - 0.07), 0.60, 6 + s)
+        rosette(g, (s * W, 1.88, ZF + 0.062))
     return [build("szinpad", g, 45.0)]
 
 
@@ -504,14 +541,14 @@ def szinpad_regi():
     # some have fallen through, some stick up
     for a, b in (((-0.65, 0.10, 0.9), (0.35, 0.62, 0.2)), ((1.6, 0.05, -0.4), (2.1, 0.50, 0.9)), ((-2.2, 0.50, 0.75), (-1.0, 0.92, 0.35)), ((3.25, 0.02, 0.4), (3.05, 1.25, 0.15)), ((-3.4, 0.03, 1.9), (-1.9, 0.05, 2.25)), ((-2.9, 0.06, 2.35), (-1.6, 0.08, 2.0))):
         lath(g.mat("deszka"), a, b, 0.128, 0.034, (0.1, 0.2, 1), old(mul(GREY, r.uniform(0.8, 1.1)), a[0], 0.5), 0.004)
-    # what's left of the front: a few boards with hearts, their paint long gone
+    # what's left of the front: a few boards, their paint long gone
     w = 0.1445
     for i in range(42):
         if i in (3, 4, 5, 6, 9, 14, 15, 16, 21, 22, 23, 24, 25, 29, 33, 34, 38):
             continue
         x = -DX + 0.018 + w * (i + 0.5)
         lean = r.uniform(-0.03, 0.03) + (0.24 if i in (8, 28) else 0.0)
-        stamp(g, fret(w / 2 - 0.0015, 0.0, 0.500, GREEN, i, 0.330, ruined=True), rot((0, 0, 1), lean), (x + lean * 0.4, 0, D1 - 0.010), r.uniform(0.75, 1.1))
+        stamp(g, plank(w / 2 - 0.0015, 0.0, 0.500, WHITE, i, ruined=True), rot((0, 0, 1), lean), (x + lean * 0.4, 0, D1 - 0.010), r.uniform(0.75, 1.1))
     # posts: one stands, one has snapped and lies on the grass
     carved(g, W, ZF, 2.79, 7.0, 1.05, (0.010, 0.006), ruined=True)
     carved(g, -W, ZF, 2.79, 8.0, 1.05, (-0.02, 0.01), 1.27, True)
@@ -667,7 +704,7 @@ def loca():
 def zaszlo():
     """Pennants over a cord: the cord runs through the origin along x."""
     out = []
-    for name, c, dot in (("a", S(0.70, 0.12, 0.09), CREAM), ("b", CREAM, RED), ("c", S(0.16, 0.40, 0.25), CREAM), ("d", S(0.92, 0.66, 0.18), RED)):
+    for name, c, dot in (("a", S(0.70, 0.12, 0.09), CREAM), ("b", CREAM, RED), ("c", NAVY, CREAM), ("d", S(0.92, 0.66, 0.18), RED)):
         g = Geo()
         w, h = 0.215, 0.270
 

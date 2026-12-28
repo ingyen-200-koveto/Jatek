@@ -1,10 +1,10 @@
-"""Csigaszedő: the press house on the vineyard hill and what stands about it, modelled in Blender and
+"""Csigaszedő: the barn on the vineyard hill and what stands about it, modelled in Blender and
 exported to one GLB.
 
   blender -b --factory-startup --python tools/blender/hegy.py -- assets/props/hegy.glb [part ...]
 
-  preshaz        the house: lime over stone, the arched cellar door towards +z
-  preshaz_teto   its tiles
+  preshaz        the barn with the grape press's door towards +z (pajta.py)
+  preshaz_teto   its roof with the cupola
   preshaz_uveg   the panes
   lugas          the frame of the arbour beside the door (the vines on it grow in the game)
   aszok          a cask lying on its cradle, its tap towards +z
@@ -20,146 +20,27 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy  # noqa: E402
 import numpy as np  # noqa: E402
-from epulet import (EARTH, LARCH, LIME, MOSS, TIN, Plane, Slope, arch, band, chimney, circle, corner, downpipe, frame_band, gutter,  # noqa: E402
-                    lime, plank_door, rect, ridge, stone, tiles, under, wall, window)
-from falu import beam, opening  # noqa: E402
-from shapes import S, TAU, Geo, bake_ao, board, box, build, export, fbm, lathe, loft, mix, mul, rod, rot, screw, smooth, spline, tris, tube, unit, worn  # noqa: E402
+import pajta  # noqa: E402
+from epulet import MOSS, TIN, stone  # noqa: E402
+from falu import beam  # noqa: E402
+from shapes import S, TAU, Geo, bake_ao, board, build, export, fbm, lathe, loft, mix, mul, rod, rot, smooth, spline, tris, tube  # noqa: E402
 from shed import iron, wood_tone  # noqa: E402
 
 ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 OUT = ARGS[0] if ARGS else "hegy.glb"
 ONLY = ARGS[1:]
 
-PX, PZ, PP, PITCH = 3.1, 2.1, 2.26, 0.86       # half its length and width, its walls' height, the roof's slope
-RIDGE = PP + PZ * PITCH
 STONE = S(0.63, 0.585, 0.49)
-BLUE = S(0.27, 0.41, 0.56)
 OAK = S(0.45, 0.33, 0.215)
 DOOR = (-0.35, 0.72, 1.70)                     # the cellar door: its middle, half its width, its top
 
 
-def rafters(g, P, seed, col=LARCH, gap=0.82, lo=-0.02, hi=1.6):
-    n = int(P.W / gap)
-    for i in range(n + 1):
-        a = 0.10 + (P.W - 0.20) * i / n
-        beam(g, P(a, lo, -0.075), P(a, hi, -0.075), 0.075, 0.095, P.x, seed + i, col)
-
-
-def blue(seed=0.0, wear=0.45):
-    def col(p):
-        k = smooth(0.40, 0.0, p[1])
-        c = mix(mul(BLUE, 0.92 + 0.16 * fbm(p, 2.0, seed)), S(0.50, 0.46, 0.38), 0.55 * k)
-        return worn(c, wear * (0.3 + 1.1 * max(0.0, fbm(p, 1.7, seed + 3)) + 0.6 * k))
-    return col
-
-
 def preshaz():
-    g, glass, t = Geo(), Geo(), Geo()
-    col = lime(LIME, 51.0, 0.0, 0.50, 0.9, PP)
-    r = 0.060
-    F = Plane((0, 0, PZ))
-    dx, dw, dh = DOOR
-    door = arch(dx - dw, 0.06, dx + dw, dh, 18)
-    win = [opening(-2.20, 1.00, 0.52, 0.62), opening(1.95, 1.00, 0.52, 0.62)]
-    wall(g, F, rect(-PX + r, -0.45, PX - r, PP - 0.08), [door] + win, col, depth=0.30, seed=51)
-    # two leaves of thick boards, the right one a hand open: it is dark inside and smells of wine
-    green = S(0.21, 0.315, 0.235)
-    plank_door(g, F.at(dx - dw, 0.06), dw, dh, -0.17, green, 6.0, 4, True, 0.45, stop=False)
-    s0 = len(g.v)
-    Q = Plane((0, 0, 0), (-1, 0, 0))                    # hung on the right: it reaches to -x and still looks out
-    Q.n, Q.M = np.array([0.0, 0.0, 1.0]), np.eye(3)
-    plank_door(g, Q, dw, dh, 0.0, green, 9.0, 4, True, 0.45, stop=False)
-    g.move(rot((0, 1, 0), -0.62), (dx + dw, 0.06, PZ - 0.18), s0)
-    # what one sees through the gap
-    s0 = len(g.f)
-    q = [g.mat("filc").vert(F(x, y, -0.95), S(0.030, 0.022, 0.016)) for x, y in rect(dx - dw - 0.5, 0.0, dx + dw + 0.5, dh + 0.4)]
-    g.face(q)
-    g.turn(s0, F.n)
-    s0 = len(g.f)
-    g.face([g.mat("ko").vert((x, 0.058, z), S(0.16, 0.13, 0.10)) for x, z in ((dx - dw - 0.3, PZ - 0.10), (dx + dw + 0.3, PZ - 0.10), (dx + dw + 0.3, PZ - 0.95), (dx - dw - 0.3, PZ - 0.95))], [(0, 0), (2, 0), (2, 1), (0, 1)])
-    g.turn(s0, (0, 1, 0))
-    # the ring of cut stones round it: uprights, then the arch with its keystone
-    spring = dh - dw
-    rnd = np.random.default_rng(5)
-    for sx in (-1, 1):
-        y = 0.0
-        i = 0
-        while y < spring - 0.02:
-            h = min(rnd.uniform(0.24, 0.34), spring - y)
-            if spring - y - h < 0.12:
-                h = spring - y
-            w = 0.27 if i % 2 else 0.20
-            stone(g, F(dx + sx * (dw + w / 2 + 0.012), y + h / 2, -0.055), (w, h - 0.012, 0.22), None, STONE, 7.0 + i * 1.7 + sx, 0.03, 0.12, n=1, moss=0.25)
-            y += h
-            i += 1
-    n = 9
-    for i in range(n):
-        th = math.pi * (i + 0.5) / n
-        key = i == n // 2
-        ro = 0.255 if key else 0.215
-        c = np.array([dx + math.cos(th) * (dw + 0.012 + ro / 2), spring + math.sin(th) * (dw + 0.012 + ro / 2)])
-        w = math.pi * (dw + ro * 0.5) / n
-        M = np.stack([F.x * math.sin(th) - F.y * math.cos(th), F.x * math.cos(th) + F.y * math.sin(th), F.n], axis=1)
-        stone(g, F(c[0], c[1], -0.055 + (0.025 if key else 0.0)), (w - 0.012, ro, 0.22), M, mul(STONE, 1.05), 23.0 + i * 1.3, 0.03, 0.12, n=1, moss=0.15)
-    # a bunch of grapes cut into the keystone
-    k0 = F(dx, spring + dw + 0.135, 0.083)
-    for a_, b_ in ((0, 0.045), (-0.022, 0.030), (0.022, 0.030), (-0.034, 0.008), (-0.011, 0.010), (0.012, 0.010), (0.034, 0.008), (-0.022, -0.013), (0.0, -0.011), (0.022, -0.013), (-0.011, -0.034), (0.011, -0.034), (0.0, -0.054)):
-        lathe(g.mat("ko"), [(0, 0.011), (0.008, 0.0085), (0.0125, 0.0), (0.0125, -0.006)], 8, mul(STONE, 0.93), k0 + F.x * a_ + F.y * b_, np.stack([F.x, F.n, -F.y], axis=1), close=False)
-    # the windows: small, barred on the right
-    for i, o in enumerate(win):
-        window(g, glass, F.at(*o[0]), 0.52, 0.62, -0.15, S(0.36, 0.47, 0.58), bars=2, seed=61 + i, wear=0.6, style=0.75)
-        frame_band(g, F, o, 0.070, 0.015, blue(3.0 + i, 0.5), 5.0 + i)
-        for x in np.linspace(o[0][0] + 0.10, o[1][0] - 0.10, 4):
-            rod(g.mat("iron"), F(x, o[0][1] - 0.02, -0.055), F(x, o[2][1] + 0.02, -0.055), 0.0075, None, 7, lambda *q: S(0.20, 0.17, 0.15))
-        rod(g, F(o[0][0] - 0.02, o[0][1] + 0.31, -0.055), F(o[1][0] + 0.02, o[0][1] + 0.31, -0.055), 0.0065, None, 7, lambda *q: S(0.20, 0.17, 0.15))
-    PL = [(0.036, -0.45), (0.036, 0.0), (0.034, 0.44), (0.026, 0.468), (0.010, 0.485), (-0.004, 0.490)]
-    for a0, a1 in ((-PX, dx - dw - 0.26), (dx + dw + 0.26, PX)):
-        band(g, F, a0, a1, PL, blue(2.0), seed=2)
-    # the other walls: a loading hatch in one gable, a round hole in the other, nothing at the back
-    ap = RIDGE - 0.12
-    E, W_, B = Plane((PX, 0, 0), (0, 0, -1)), Plane((-PX, 0, 0), (0, 0, 1)), Plane((0, 0, -PZ), (-1, 0, 0))
-    for i, P in enumerate((E, W_)):
-        hatch = [opening(0.0, 2.10, 0.66, 0.86)] if i == 0 else [circle(0, 2.72, 0.15, 18)]
-        wall(g, P, [(-PZ + r, -0.45), (PZ - r, -0.45), (PZ - r, PP - 0.10), (0, ap), (-PZ + r, PP - 0.10)], hatch, col, seed=53 + i)
-        band(g, P, -PZ, PZ, PL, blue(5.0 + i), seed=4 + i)
-        if i == 0:
-            plank_door(g, P.at(-0.33, 2.10), 0.66, 0.86, -0.08, LARCH, 12, 4)
-        else:
-            s0 = len(g.f)
-            q = [g.mat("wood").vert(P(x, y, -0.2), S(0.02, 0.02, 0.02)) for x, y in rect(-0.3, 2.45, 0.3, 3.0)]
-            g.face(q)
-            g.turn(s0, P.n)
-    wall(g, B, rect(-PX + r, -0.45, PX - r, PP - 0.08), [], col, seed=56)
-    band(g, B, -PX, PX, PL, blue(8.0), seed=7)
-    for x, z, a, b in ((-PX, -PZ, (-1, 0, 0), (0, 0, -1)), (PX, -PZ, (1, 0, 0), (0, 0, -1)), (-PX, PZ, (-1, 0, 0), (0, 0, 1)), (PX, PZ, (1, 0, 0), (0, 0, 1))):
-        corner(g, (x, 0, z), a, b, PP + 0.33, r, col, -0.45, seed=x + z)
+    g, glass, t = pajta.barn(DOOR)
     # the threshold, hollowed by a hundred harvests
-    stone(g, (dx, -0.02, PZ + 0.16), (1.75, 0.22, 0.44), None, mul(STONE, 0.96), 3.0, 0.03, 0.08, face=(1, 1), moss=0.4)
-    stone(g, (dx, -0.02, PZ + 0.16), (1.75, 0.22, 0.44), None, mul(STONE, 0.90), 3.0, 0.03, 0.08, face=(2, 1), moss=0.4)
-    # the roof
-    ox, oz = 0.30, 0.38
-    wd, ey = 2 * (PX + ox), PP - oz * PITCH
-    d = np.array([0.0, RIDGE - ey, -(PZ + oz)])
-    L = float(np.linalg.norm(d))
-    A = Slope((-PX - ox, ey, PZ + oz), (1, 0, 0), d, wd, L, 0.06)
-    Z = Slope((PX + ox, ey, -PZ - oz), (-1, 0, 0), d * (1, 1, -1), wd, L, 0.06)
-    for i, P in enumerate((A, Z)):
-        tiles(t, P, 71 + i, moss=0.45 + 0.35 * i, old=0.8)
-        under(t, P, 0.02, wd - 0.02, 0.004)
-        under(t, P, 0.03, wd - 0.03, -0.018, lambda p: mul(LARCH, 0.55 + 0.25 * fbm((p[0] * 7, p[1], p[2]), 1.5, 3)), "beam", down=True, n=20, m=2)
-        rafters(t, P, 70 * i + 7, hi=1.2)
-        for a in (-0.012, wd + 0.012):
-            pts = [P(a, b, -0.045) for b in np.linspace(-0.10, L + 0.03, 8)]
-            for q0, q1 in zip(pts, pts[1:]):
-                board(t.mat("beam"), q0, q1 + unit(q1 - q0) * 0.003, 0.150, 0.024, P.n, lambda q, x, p: mul(S(0.36, 0.30, 0.235), 0.9 + 0.2 * fbm(p, 3, 4)), 0.003, 0, seed=a)
-    ridge(t, [A(a, L, 0.012) for a in np.linspace(0, wd, 19)], seed=8)
-    for x, s in ((-PX - ox + 0.05, 1), (PX + ox - 0.05, -1)):
-        for z, y in ((0, RIDGE - 0.23), (PZ - 0.04, PP - 0.13), (-PZ + 0.04, PP - 0.13)):
-            beam(t, (x, y, z), (x + s * 0.5, y, z), 0.12, 0.13, (0, 0, 1), x + z, LARCH)
-    gutter(t, (-PX - ox + 0.02, ey - 0.045, PZ + oz + 0.055), (PX + ox - 0.02, ey - 0.10, PZ + oz + 0.055), (0, 0, 1), seed=3)
-    downpipe(t, (PX + 0.10, ey - 0.15, PZ + oz + 0.055), (PX - 0.10, 0.0, PZ + 0.09), (0, 0, -(oz - 0.035)), seed=4)
-    chimney(t, (1.75, -0.50), 0.42, 0.42, RIDGE - 0.75, RIDGE + 0.42, 9.0)
-    return [build("preshaz", g, 48.0), build("preshaz_uveg", glass, 30.0, recalc=False), build("preshaz_teto", t, 38.0)]
+    for f in (1, 2):
+        stone(g, (DOOR[0], -0.02, 2.26), (1.75, 0.22, 0.44), None, mul(STONE, 0.96 if f == 1 else 0.90), 3.0, 0.03, 0.08, face=(f, 1), moss=0.4)
+    return [build("preshaz", g, 45.0), build("preshaz_uveg", glass, 30.0, recalc=False), build("preshaz_teto", t, 40.0)]
 
 
 # ------------------------------------------------------------------ about the house

@@ -1,4 +1,4 @@
-# Csigaszedő (Snail Pickers)
+# Snail Pickers
 
 A first-person co-op game for 1–4 players. After spring rain a team of pickers goes out from dusk until 1 am to pick snails into buckets by headlamp, and sells the night's catch to the buyer by weight. Between nights the team comes home to its own snail base.
 
@@ -10,11 +10,14 @@ Made with **Godot 4.8** (GDScript, Forward+). Everything in it is made for this 
 |---|---|
 | WASD / left stick | walk |
 | mouse / right stick | look |
-| E / left click / A | pick up a snail and keep it, eat a mushroom, open things, hand the bucket in |
+| E / left click / X | pick up a snail and keep it, eat a mushroom, open things, hand the bucket in |
 | F / Y | headlamp |
 | Ctrl / C / left stick press | careful steps (you never tread on a snail) |
 | Shift / LB | run (snails pull in, and you squash more of them) |
-| G / RB | wave |
+| Space / A | jump |
+| M | grandpa's map |
+| G | handcart |
+| H / RB | wave |
 | V / D-pad down | talk (with push-to-talk) |
 | Esc / Start | pause |
 
@@ -26,18 +29,18 @@ Every snail can go in the bucket. A snail you step on is lost and spoils the nig
 
 `scripts/tutorial.gd` teaches a new picker on their first night, on a blue-pinned paper slip under the night's job: walk, headlamp, find a snail (a pencil-style ring and arrow mark the nearest one, or an arrow at the screen edge when it is behind you), pick it, keep it, pick five in all with careful steps, hand the bucket in at the van. Each step ticks itself off whenever it is done, in whatever order the player finds, with a chime; the hedgehog and the deer wait until the lesson is over, and the hints it already covers stay quiet. Esc → "Skip the tutorial" ends it; Settings → General → "First-night tutorial" brings it back for the next night. It runs per machine (`tutorial_done` in the settings), so a newcomer joining an experienced team gets it too; players with progress from before this version are marked done. Test runs only show it with `--tut`; `--tut_play` plays it through with real key presses (`--tut_hold=aim` stops in front of the first snail for screenshots), `--pause_at=N` presses Esc and `--skip_at=N` presses the skip button.
 
-## Grandad's notebook (the story)
+## Grandpa's notebook (the story)
 
-Grandad left you his caravan and his notebook. Its seven pages are the game's chapters, each with two or three tasks (hand in so many kilos, reach a place, keep rare snails, build in the garden, buy upgrades, meet nightly goals). When every task on a page is done, the team turns the page, takes a reward from grandad's tin and reads the next chapter: *The inheritance, A garden of our own, The old beech wood, Mud on your boots, What lies beneath, New wheels* and *The Snail Festival*. The notebook is the first tab at the base and lies on the table in the caravan; the main menu shows the page you're on. At the end the Golden Snail goes on the shelf and the season goes on.
+Grandpa left you his camper and his notebook. Its ten pages are the game's chapters, each with two or three tasks (hand in so many kilos, reach a place, keep rare snails, build in the garden, buy upgrades, meet nightly goals). When every task on a page is done, the team turns the page, takes a reward from grandad's tin and reads the next chapter: *The inheritance, A garden of our own, The old beech wood, Mud on your boots, What lies beneath, New wheels* and *The Snail Festival*. The notebook is the first tab at the base and lies on the table in the caravan; the main menu shows the page you're on. At the end the Golden Snail goes on the shelf and the season goes on.
 
 ## Places
 
 The host picks where the team goes. New places are bought with the team's money; one has to be found.
 
-* **Bükkös-dűlő** (forest edge): the meadow by the village where it starts.
-* **Öreg bükkös** (old beech wood, 6 000 Ft): huge beeches, a stream with a footbridge, mossy logs and the ruin of a forester's house. Darker, more snails, and the left-coiled "snail king".
-* **Nádas-mocsár** (reed marsh, 14 000 Ft): a boardwalk through the reeds to a bird hide, mist and frogs. Off the boardwalk the water slows you down; great pond snails and red ramshorns live at the pool edges.
-* **Titkos pince** (secret cellar): open the hatch in the forester's ruin to find it. Vaulted passages, an old wine gallery, a root cellar, a spring and a cave. No rain and no moon, only your headlamp; cellar glass snails live here.
+* **Windmill Meadow** (`szel`): the meadow by the village where it starts.
+* **Old Beech Woods** (`erdo`, $80): huge beeches, a stream with a footbridge, mossy logs and the ruin of a ranger cabin. Darker, more snails, and the left-coiled "snail king".
+* **Cattail Swamp** (`mocsar`, $180): a boardwalk through the cattails to a duck blind, mist and frogs. Off the boardwalk the water slows you down; great pond snails and red ramshorns live at the pool edges.
+* **Bootleggers' Cellar** (`pince`, $300): once bought, the trapdoor in the cabin ruin is open every night. Vaulted passages, an old wine gallery, a root cellar, a spring and a cave. No rain and no moon, only your headlamp; cellar glass snails live here.
 
 Every place has deep mud patches that hold your boots.
 
@@ -49,10 +52,10 @@ Every place has deep mud patches that hold your boots.
 
 Four kinds of mushroom come up at night and grow while it rains. A ripe one can be eaten for a short power:
 
-* **Csigaszem** (Snail-eye): snails nearby glow faintly, even in the grass.
-* **Csalogató** (Lurecap): snails come out around you and crawl your way.
-* **Pihelépés** (Featherstep): you can't squash a snail and they don't hide from you.
-* **Esőhívás** (Raincaller): calls a downpour for everyone, and more snails come out. Only outdoors.
+* **Snail-eye**: snails nearby glow faintly, even in the grass.
+* **Lurecap**: snails come out around you and crawl your way.
+* **Featherstep**: you can't squash a snail and they don't hide from you.
+* **Raincaller**: calls a downpour for everyone, and more snails come out. Only outdoors.
 
 The mushrooms are made up. The game says so the first time you eat one: never eat a wild mushroom an expert hasn't identified.
 
@@ -62,7 +65,7 @@ Between nights the team is at home:
 
 * **Garden** (bought once each): lettuce bed, rain barrel, compost heap, greenhouse. Lettuce feeds the kept snails; fed pairs have young.
 * **Caravan**: the rare snails you find (albino, left-coiled, water snails, glass and golden snails) go home here instead of into the bucket, into terrariums and an aquarium. Keep them, or sell them to a collector.
-* **The Snail Bus**: from page 6 of the notebook the caravan can be traded for a painted old bus (45 000 Ft). It goes under a tarp, there's hammering, drilling and sparks, and the tarp flies off to a toot of the horn. Inside: the cab, a kitchen, a dinette with the notebook, a bed across the back, four terrariums on the counter and six places in the aquarium. You can walk round it and in.
+* **The Snail Bus**: from page 6 of the notebook the caravan can be traded for a yellow school bus ($600). It goes under a tarp, there's hammering, drilling and sparks, and the tarp flies off to a toot of the horn. Inside: the cab, a kitchen, a dinette with the notebook, a bed across the back, four terrariums on the counter and six places in the aquarium. You can walk round it and in.
 * **Team, gear and shop**: buckets, picking tools, headlamp, boots and coat.
 * **Walk**: the "Walk" button leaves the team panel so you can walk about the yard and into the caravan (bench, kitchen, logbook, the tanks on the counter). E on the map board, the shed, the garden or the tanks opens that tab; Esc goes back. Everyone sees who is walking where.
 
@@ -77,11 +80,11 @@ The shed is a workshop (bench and vice, a pegboard with painted tool outlines, a
 
 ## Awards
 
-The team screen has an Awards tab with 22 personal awards (first snail, 100 and 1000 snails, 50 and 250 kg, nights, the snail king, a rare snail, falling in the mud, waving, the deer, a run of ten, snail rushes…). They are kept on the player's own computer in `user://awards.json`, whoever they pick with.
+The team screen has an Awards tab with 33 personal awards (first snail, 100 and 1000 snails, 50 and 250 kg, nights, the snail king, a rare snail, falling in the mud, waving, the deer, a run of ten, snail rushes…). They are kept on the player's own computer in `user://awards.json`, whoever they pick with.
 
 ## Settings
 
-* **General:** language (Hungarian, English, German, Spanish, French, Polish), mouse sensitivity, field of view, invert vertical look, head bob.
+* **General:** language (English, German, Spanish, French, Polish, Hungarian), mouse sensitivity, field of view, invert vertical look, head bob.
 * **Graphics:** a preset (Low / Medium / High / Ultra, chosen from the GPU on first start) and each option on its own: display mode, window size, VSync, frame rate limit, render resolution (FSR), anti-aliasing, shadows, SSAO, glow, volumetric fog, view distance, grass density, brightness.
 * **Controls:** rebinding for every action.
 * **Audio:** volume, music, voice chat.

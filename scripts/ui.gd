@@ -2663,7 +2663,7 @@ func show_end(d: Dictionary) -> void:
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_ticket.add_child(sub)
 	_ticket.add_child(_rule())
-	_ticket_line(Game.t("t_price") % Game.fmt_money(int(d.price)), "")
+	_ticket_line(Game.t("t_price") % Game.fmt_price(float(d.price)), "")
 	_ticket_line("%s  %s" % [Game.t("t_legal"), Game.fmt_kg(float(d.kg))], Game.fmt_money(int(d.pay)))
 	if int(d.get("late_cut", 0)) > 0:
 		_ticket_line(Game.t("t_late"), "−" + Game.fmt_money(int(d.late_cut)), false, Color(0.6, 0.12, 0.08))

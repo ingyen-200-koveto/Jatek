@@ -25,7 +25,7 @@ const OPTIONS := {
 	"acc": ["nincs", "szemuveg", "hatizsak", "sal"],
 }
 ## What only the people of the village wear; no picker can choose these.
-const LOCAL := {"top": ["felolto", "kopeny", "otthonka", "polgi"], "feet": ["felcipo"], "mouth": ["szigoru"], "brows": ["szigoru"]}
+const LOCAL := {"hat": ["kalauz"], "top": ["felolto", "kopeny", "otthonka", "polgi"], "feet": ["felcipo"], "mouth": ["szigoru"], "brows": ["szigoru"]}
 const SKINS := [
 	Color("f2d0b4"), Color("e8b894"), Color("d49a73"), Color("b97a52"),
 	Color("8d5a3b"), Color("6b4128"), Color("4a2c1b"), Color("f0c9a8"),

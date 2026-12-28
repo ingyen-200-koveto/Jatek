@@ -8,6 +8,7 @@
   beret()      a felt beret pulled to one side
   cowboy()     a western hat: tall crown with three dents, wide brim rolled up at the sides, leather band
   trucker()    a cap with a tall front, a patch with a snail on it and a mesh back
+  kalauz()     the station agent's: a stiff round crown, a short black peak, brass cord, buttons and badge
 """
 import math
 import random
@@ -547,7 +548,105 @@ def trucker():
     return cap(True)
 
 
-ALL = {"kalap": felt, "sapka": beanie, "baseball": cap, "eso": souwester, "svajci": beret, "cowboy": cowboy, "trucker": trucker}
+def kalauz():
+    g = Worn().mat("filc")
+    BRASS, BLACK = S(0.80, 0.60, 0.24), S(0.030, 0.028, 0.030)
+    y0 = 1.200
+    r0 = body_r(y0) + 0.024
+    H = 0.150
+    lift = lambda a: 0.018 * math.cos(a)             # the top slopes back
+    rim = lambda a: y0 + 0.004 * math.cos(a)
+
+    def wall(a, q):
+        y = rim(a) + (H + lift(a)) * q
+        r = r0 + 0.004 + 0.012 * q ** 1.4 + 0.0022 * math.sin(a * 5 + 0.7) * smooth(0.25, 0.8, q)
+        # it holds its shape at the band and at the hoop on top, and gives a little between
+        r -= 0.0050 * math.sin(math.pi * min(1.0, max(0.0, (q - 0.30) / 0.70)))
+        return polar(a, r, y)
+
+    def shade(a, q, p):
+        d = abs((a + math.pi) % TAU - math.pi)
+        seam = math.exp(-((math.pi - d) * r0 / 0.0022) ** 2)
+        return dim(DYE, (0.97 + 0.05 * fbm(p, 9, 6)) * (1.0 - 0.35 * seam) * (0.62 + 0.38 * smooth(0.27, 0.36, q)))
+    surface(g, wall, 96, [0.0, 0.10, 0.22, 0.30, 0.38, 0.5, 0.62, 0.74, 0.86, 0.95, 1.0], shade, lambda a, q: (a * 0.2, q * 0.16))
+    # the flat top, sunk a little inside its hoop
+    surface(g, lambda a, q: wall(a, 1.0) * np.array([1 - q, 0, 1 - q]) + np.array([0, wall(a, 1.0)[1] * (1 - q) + (y0 + H + 0.006) * q - 0.0045 * math.sin(math.pi * min(1.0, q * 2.2)) * (q < 0.46), 0]),
+            96, [0.0, 0.03, 0.08, 0.16, 0.30, 0.50, 0.72, 0.94], lambda a, q, p: dim(DYE, 0.97 + 0.05 * fbm(p, 9, 6)), lambda a, q: (math.cos(a) * 0.2 * (1 - q), math.sin(a) * 0.2 * (1 - q)), close=DYE)
+    tube(g, [wall(a, 0.995) + np.array([0, 0.0012, 0]) for a in np.linspace(0, TAU, 96, endpoint=False)], 0.0042, 7, dim(DYE, 0.80), closed=True)
+    # inside: a leather sweatband
+    g.mat("leather")
+    surface(g, lambda a, q: polar(a, [r0 + 0.004, r0 + 0.001, r0 - 0.004, r0 - 0.008][int(round(q * 3))], rim(a) + [0.0, -0.0028, -0.0020, 0.022][int(round(q * 3))]), 80, 4,
+            lambda a, q, p: S(0.10, 0.060, 0.038), lambda a, q: (a * 0.2, q * 0.03), inside=True)
+    # the ribbed black band with two lines of braid
+    out = lambda a, y, d: polar(a, r0 + 0.0052 + d + 0.0008 * math.sin(a * 5), rim(a) + y)
+    prof = [(0.003, -0.001), (0.006, 0.0030), (0.0225, 0.0036), (0.039, 0.0030), (0.042, -0.001)]
+    g.mat("filc")
+    surface(g, lambda a, q: out(a, *prof[int(round(q * 4))]), 96, 5, lambda a, q, p: BLACK + (0.0,), lambda a, q: (a * 0.2, q * 0.04))
+    g.mat("steel")
+    for y in (0.0075, 0.0375):
+        tube(g, [out(a, y, 0.0040) for a in np.linspace(0, TAU, 96, endpoint=False)], 0.0015, 5, BRASS, closed=True)
+    # the peak: short, black and shining
+    A, depth = 0.98, 0.062
+
+    def peak(u, v):
+        a = u * A
+        i = polar(a, r0 + 0.004, 0)
+        w = math.sqrt(max(0.0, 1 - u * u))
+        ox = math.sin(u * 1.38) / math.sin(1.38) * r0 * math.sin(A)
+        oz = r0 * FLAT * math.cos(A) + (r0 * FLAT * (1 - math.cos(A)) + depth) * w ** 0.78
+        x, z = i[0] + (ox - i[0]) * v, i[2] + (oz - i[2]) * v
+        return np.array([x, rim(a) + 0.005 - 0.034 * w * v ** 1.25 - 0.014 * (x / (r0 * math.sin(A))) ** 2, z])
+    g.mat("leather")
+    qs = [0, 0.12, 0.26, 0.38, 0.45, 0.48, 0.5, 0.52, 0.55, 0.66, 0.82, 1.0]
+
+    def leaf(q, u):
+        th = 0.0042
+        if q <= 0.45:
+            return peak(u, q / 0.45) + np.array([0, th / 2, 0])
+        if q >= 0.55:
+            return peak(u, 1 - (q - 0.55) / 0.45) - np.array([0, th / 2, 0])
+        t = (q - 0.45) / 0.10 * math.pi
+        p = peak(u, 1.0)
+        d = unit(p - peak(u, 0.94))
+        return p + d * 0.0030 * math.sin(t) + np.array([0, th / 2 * math.cos(t), 0])
+    nu = 36
+    rows = [[g.vert(leaf(q, 0.9995 * math.sin(math.pi / 2 * (2 * i / nu - 1))), mul4(BLACK, 1.5 if 0.45 <= q <= 0.55 else 1.0)) for i in range(nu + 1)] for q in qs]
+    for j in range(len(qs) - 1):
+        for i in range(nu):
+            g.face((rows[j][i], rows[j + 1][i], rows[j + 1][i + 1], rows[j][i + 1]), [(x * 0.009, qs[y] * 0.15) for x, y in ((i, j), (i, j + 1), (i + 1, j + 1), (i + 1, j))])
+    # the brass cord across it, twisted, from button to button
+    g.mat("steel")
+    ends = 0.92
+    line = [out(a, 0.0125 - 0.0035 * math.cos(a / ends * math.pi / 2), 0.0085) for a in np.linspace(-ends, ends, 90)]
+    for s in (0.0, math.pi):
+        tube(g, [p + np.array([0, math.cos(i * 0.55 + s) * 0.0022, 0]) + unit(np.array([p[0], 0, p[2]])) * math.sin(i * 0.55 + s) * 0.0022 for i, p in enumerate(line)], 0.0025, 5, BRASS)
+    for s in (-1, 1):
+        a = s * (ends + 0.035)
+        n = unit(np.array([math.sin(a), 0, math.cos(a) * FLAT]))
+        p = out(a, 0.0125, 0.003)
+        turned(g, p, p + n * 0.0110, [(0, 0.0086), (0.35, 0.0094), (0.75, 0.0074), (1.0, 0.002)], 14, BRASS)
+    # the badge in front: a brass plate with a snail's shell on it
+    def plate(u, v, d):
+        p = wall(u * 0.165, 0.62 + v * 0.215)
+        return p + unit(np.array([p[0] * 0.6, 0.0, p[2]])) * d
+    form = [(math.copysign(abs(math.cos(t)) ** 0.55, math.cos(t)), math.copysign(abs(math.sin(t)) ** 0.62, math.sin(t)) * (1.0 + 0.16 * smooth(0.5, 0.0, abs(math.cos(t))) * (math.sin(t) > 0))) for t in np.linspace(0, TAU, 40, endpoint=False)]
+    rings = [[g.vert(plate(x * k, y * k, d), mul4(BRASS, 1.0)) for x, y in form] for k, d in ((1.0, 0.0002), (1.0, 0.0042), (0.94, 0.0054), (0.5, 0.0054))]
+    for i in range(3):
+        for j in range(40):
+            jj = (j + 1) % 40
+            g.face((rings[i][j], rings[i + 1][j], rings[i + 1][jj], rings[i][jj]), [(0, 0), (0.004, 0), (0.004, 0.004), (0, 0.004)])
+    g.face(rings[-1], [(0, 0)] * 40)
+    DARK = mul4(BRASS, 0.35)
+    tube(g, [plate(0.62 * r * math.cos(w) + 0.02, 0.62 * r * math.sin(w), 0.0058) for w, r in zip(np.linspace(-0.6, 4.2 * math.pi, 60), np.linspace(1.0, 0.08, 60))], 0.0016, 5, DARK)
+    tube(g, [plate(x * 0.86, y * 0.86, 0.0056) for x, y in form], 0.0010, 4, DARK, closed=True)
+    return g.mark("head")
+
+
+def mul4(c, k):
+    return tuple(min(1.0, x * k) for x in c)
+
+
+ALL = {"kalauz": kalauz, "kalap": felt, "sapka": beanie, "baseball": cap, "eso": souwester, "svajci": beret, "cowboy": cowboy, "trucker": trucker}
 
 
 def girth(g, y, strap, half=0.014):

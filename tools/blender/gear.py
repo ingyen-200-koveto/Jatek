@@ -472,12 +472,12 @@ def kocsi():
                 d.face(q if sx < 0 else q[::-1], uv if sx < 0 else uv[::-1])
     p = np.array([0, FLOOR + hs[1] - 0.001, wall_at(hs[1])[1]])
     tilt = rot((1, 0, 0), math.atan(LEAN * 0.6))
-    q = [p + tilt @ np.array([x, y_, 0.0105]) for x, y_ in ((-0.082, -0.019), (0.082, -0.019), (0.082, 0.019), (-0.082, 0.019))]
+    q = [p + tilt @ np.array([x, y_, 0.0105]) for x, y_ in ((-0.052, -0.026), (0.052, -0.026), (0.052, 0.026), (-0.052, 0.026))]
     ids = [d.vert(v) for v in q]
     d.face(ids, [(0.0, 0.0), (1.0, 0.0), (1.0, 0.232), (0.0, 0.232)])
     parts.append(build("kocsi_festes", d, weighted=False, recalc=False))
     e = Geo().mat("steel")
-    box(e, p + tilt @ np.array([0, 0, 0.0085]), (0.168, 0.042, 0.003), 0.0008, tilt, S(0.6, 0.6, 0.62))
+    box(e, p + tilt @ np.array([0, 0, 0.0085]), (0.107, 0.055, 0.003), 0.0008, tilt, S(0.6, 0.6, 0.62))
     for x in (-0.075, 0.075):
         screw(e, p + tilt @ np.array([x, 0, 0.0108]), tilt @ np.array([0, 0, 1]), 0.003, IRON)
     parts.append(build("kocsi_tabla", e))

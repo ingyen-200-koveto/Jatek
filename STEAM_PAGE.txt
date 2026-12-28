@@ -1,0 +1,166 @@
+SNAIL PICKERS - Steam store page (0.15)
+=======================================
+
+Minden kép és a trailer a játékból készült: a borítók a játék völgyében, a
+játék figuráival, a trailer és a képernyőképek pedig a futó játékból.
+A méretek a Steamworks leírása szerintiek:
+  https://partner.steamgames.com/doc/store/assets/standard
+  https://partner.steamgames.com/doc/store/assets/libraryassets
+  https://partner.steamgames.com/doc/store/trailer
+
+
+1) MELYIK FÁJL HOVA KERÜL (Steamworks -> Store Presence)
+--------------------------------------------------------
+Az "en" mappa az alap (English), a "hu" mappa a magyar változat: a
+Steamworksben minden képnél és videónál megadható a nyelv.
+
+ Graphical Assets -> Store Assets
+   header_capsule_920x430.png ....... Header Capsule
+   small_capsule_462x174.png ........ Small Capsule
+   main_capsule_1232x706.png ........ Main Capsule
+   vertical_capsule_748x896.png ..... Vertical Capsule
+   page_background_1438x810.png ..... Page Background (egy van, szöveg nélkül)
+ Graphical Assets -> Library Assets
+   library_capsule_600x900.png ...... Library Capsule
+   library_header_920x430.png ....... Library Header
+   library_hero_3840x1240.png ....... Library Hero (egy van, szöveg nélkül)
+   library_logo_1280x….png .......... Library Logo (átlátszó hátterű)
+ Community -> Icons
+   shortcut_icon_256x256.ico / shortcut_icon_512x512.png ... Shortcut Icon
+   app_icon_184x184.jpg ............................. App Icon
+ Screenshots
+   screenshots/ mappa, 1920x1080. A sorrend a fájlnevek szerinti: az első
+   négy látszik a keresőben is, ezért ott vannak a legerősebbek. Mindegyik
+   mehet "Suitable for all ages" jelöléssel.
+ Trailers
+   SnailPickers_trailer_en.mp4 és SnailPickers_trailer_hu.mp4 (1920x1080, 30
+   kép másodpercenként, H.264 + AAC). Az angol legyen az alap, a magyar mellé.
+   Bélyegképnek: trailer_thumbnail.jpg (a trailer egyik kockája).
+
+
+2) SHORT DESCRIPTION (at most 300 characters)
+---------------------------------------------
+EN:
+Rainy night. Headlamp on. Bucket in hand. Pick snails for cash, alone or with up to three friends! Guard your bucket from the deer, sell your haul to Earl, pay off Grandpa's debt, and bring a dark little American town back to life for one last Snail Festival.
+
+HU:
+Esős éjszaka, fejlámpa, vödör. Szedj csigát pénzért, egyedül vagy három barátoddal! Vigyázz a vödrödre, mert a szarvas elviszi, add el a fogást Earlnek, fizesd ki nagyapa adósságát, és keltsd életre az elsötétült kisvárost egy utolsó Csigafesztiválra.
+
+
+3) ABOUT THIS GAME - paste it in as it is, codes and all
+--------------------------------------------------------
+EN:
+[h2]Grandpa's last wish[/h2]
+Grandpa left you his camper, his notebook, a map he drew by hand, and his debt. Snail Hollow has gone dark: the store is closed, the church clock has stopped, and there hasn't been a Snail Festival since 1987. He asked for one thing: one more. That takes money. And around here, on rainy nights, money crawls through the grass.
+
+[h2]How a night goes[/h2]
+At dusk you walk out the gate with a headlamp and a bucket, and you have until one in the morning.
+[list]
+[*][b]Pick all you can carry.[/b] Roman snails, grove snails, and now and then something very rare. In a storm some of them glow. In fog, some of them aren't quite there.
+[*][b]Watch your step.[/b] What you step on is gone. Run in the mud and you land flat on your back, your snails fly everywhere, and your friends see it all.
+[*][b]Guard your bucket![/b] A deer walks the edge of the woods. It doesn't want your snails, it wants the bucket. If a twig snaps behind you, turn around and light it up!
+[*][b]Sell it to Earl.[/b] He buys everything out of his van, by the pound, and he always has something to say about it.
+[*][b]Snail rush![/b] Around midnight the sky opens, and for a minute there are snails crawling out of everywhere. Not the time to be standing at the van.
+[/list]
+
+[h2]1-4 players, proximity voice chat[/h2]
+You only hear whoever is picking near you, not the one at the far end of the swamp yelling about the deer. Your character's mouth moves with your voice. Give a friend a leg up onto a wall, or walk off with their bucket. At the end of the night you find out who was the Snail Magnet, who was the Mud Wrestler, and who was just a Tourist.
+
+[h2]From a bucket to a milk can[/h2]
+In Uncle Walt's shed it all hangs on the wall with a price tag: enamel bucket, wicker basket, burlap sack, pack basket; tongs, grabber, scoop, and the snail rake that clears a whole patch in one pull. Still not enough? Pull a handcart behind you: it takes five full buckets. And while the team buys the gear, everybody gets better at something of their own: strong, fast, quiet or sharp-eyed.
+
+[h2]A whole valley[/h2]
+A meadow with a windmill, a vineyard hill, old beech woods with a ruined ranger cabin, a misty swamp with a boardwalk. A lake with a boat, a frontier fort, and an old railroad with a handcar that takes two of you to pump. And somewhere a trapdoor, with a bootleggers' cellar and two caves under it. You find your way with grandpa's hand-drawn map.
+
+[h2]Bring the town back[/h2]
+Street lights, church clock, watermill, store, stage: whatever you fix helps you at night, too. The deer won't come into the light, the bell holds off the morning, Nell sells coffee at the store. Walk into any house and talk to whoever lives there: they need a hand, and they pay for it. One by one the windows light up, and people come home.
+
+[h2]Home at Snail HQ[/h2]
+A garden with lettuce and a greenhouse, a camper full of terrariums. Rare snails can live with you, and as long as they do, each of them gives you something. Later you can trade the camper for the Snail Bus: a real yellow school bus.
+
+[h2]There is only one Golden Snail[/h2]
+Do you carry it up onto the stage, or do you sell it to Earl? There are two endings.
+
+[list]
+[*]A story in ten chapters, five torn-out notebook pages, two endings
+[*]Thirteen houses to walk into, and people in them to talk to
+[*]Four odd kinds of mushrooms to eat in the rain (made up, please don't try this at home!)
+[*]Your own character: hats, coats, mustaches and glasses, all in any color
+[*]33 awards
+[*]Six languages, keys you can change, detailed graphics settings
+[/list]
+
+HU:
+[h2]Nagyapa utolsó kívánsága[/h2]
+Nagyapa rád hagyta a lakókocsiját, a naplóját, egy kézzel rajzolt térképet és az adósságát. Snail Hollow sötét: a bolt zárva, a toronyóra áll, 1987 óta nem volt Csigafesztivál. Egy dolgot kért: legyen még egy. Ahhoz pénz kell. A pénz pedig arrafelé esős éjszakákon a fűben mászik.
+
+[h2]Így megy egy éjszaka[/h2]
+Alkonyatkor kimentek a kapun fejlámpával és vödörrel, és hajnali egyig szedhettek.
+[list]
+[*][b]Szedj, amennyit bírsz.[/b] Éti csiga, ligeti csiga, és néha valami egészen ritka. Viharban némelyik világít. Ködben némelyik nincs is ott egészen.
+[*][b]Nézz a lábad elé.[/b] Amire rálépsz, annak vége. Aki a sárban rohan, hanyatt esik, a csigái szétrepülnek, a többiek meg végignézik.
+[*][b]Vigyázz a vödrödre![/b] Egy szarvas jár az erdőszélen. Nem a csiga kell neki, hanem a vödör. Ha reccsen mögötted egy ág, fordulj meg, és világíts rá!
+[*][b]Add el Earlnek.[/b] A furgonjából vesz át mindent, súlyra, és mindig van egy beszólása.
+[*][b]Csigaroham![/b] Éjfél felé leszakad az ég, és egy percig mindenhonnan csiga mászik elő. Ilyenkor ne a furgonnál ácsorogj.
+[/list]
+
+[h2]1-4 játékos, közelségi hangchat[/h2]
+Csak azt hallod, aki a közeledben szed. Aki a mocsár túlsó végén kiabál, hogy ott a szarvas, azt nem. A karaktered szája együtt mozog a hangoddal. Tarts bakot egy barátodnak a falnál, vagy sétálj el a vödrével. Az éjszaka végén pedig kiderül, ki volt a Csigamágnes, a Sárbirkózó, és ki volt csak Turista.
+
+[h2]Vödörtől a tejeskannáig[/h2]
+Walt bácsi fészerében minden ott lóg a falon, árcédulával: zománcos vödör, fonott kosár, jutazsák, puttony; csipesz, fogókar, szedőkanál, és a csigagereblye, ami egy húzással beszedi az egész foltot. Ha ez se elég, húzz magad után kiskocsit: öt teli vödör fér rá. A felszerelést a csapat veszi közösen, de mindenki másban lesz jó: erős, gyors, halk vagy éles szemű.
+
+[h2]Egy egész völgy[/h2]
+Rét szélkerékkel, szőlőhegy, öreg bükkös egy romos erdészházzal, ködös mocsár pallóúttal. Tó csónakkal, régi erőd, és egy vasút a hajtánnyal, amit ketten kell pumpálni. És valahol egy csapóajtó, ami alatt a szeszcsempészek pincéje és két barlang van. Eligazodni nagyapa rajzolt térképével lehet.
+
+[h2]Keltsd új életre a várost[/h2]
+Utcalámpák, toronyóra, vízimalom, bolt, színpad: amit megjavítotok, az éjszaka is segít. A lámpafénybe a szarvas nem mer bejönni, a harang kitolja a hajnalt, Nell kávét árul a boltban. Bármelyik házba bemehetsz, és beszélhetsz azzal, aki ott lakik: kell nekik a segítség, és meg is fizetik. Egymás után kigyulladnak az ablakok, és hazajönnek az emberek.
+
+[h2]Otthon, a Csigabázison[/h2]
+Kert salátával és üvegházzal, lakókocsi terráriumokkal. A ritka csigák nálatok lakhatnak, és amíg ott vannak, mindegyik ad valamit. Később a lakókocsit lecserélhetitek a Csigabuszra: egy igazi sárga iskolabuszra.
+
+[h2]Aranycsigából egy van[/h2]
+Felviszed a színpadra, vagy eladod Earlnek? Két befejezés van.
+
+[list]
+[*]Tízfejezetes történet, öt kitépett naplólap, két befejezés
+[*]Tizenhárom ház, amibe be lehet menni, és akikkel ott beszélgetni lehet
+[*]Négyféle különös gomba, amit esőben megehetsz (kitaláltak, a valóságban ne próbáld!)
+[*]Saját karakter: sapkák, kabátok, bajuszok, szemüvegek, mind színezhető
+[*]33 kitüntetés
+[*]Hat nyelv, átállítható gombok, részletes grafikai beállítások
+[/list]
+
+
+4) TAGS, in this order
+----------------------
+Co-op, Online Co-Op, Multiplayer, Funny, Simulation, Casual, First-Person,
+Atmospheric, Exploration, Nature, Cute, Relaxing, Collectathon, Stylized, 3D,
+Indie, Singleplayer, Story Rich
+
+
+5) FONTOS A FELTÖLTÉS ELŐTT
+---------------------------
+ * Content Survey -> AI: a Steam megkérdezi, van-e a játékban AI segítségével
+   előre elkészített tartalom, amit a játékos lát vagy hall (kép, hang, zene,
+   szöveg, fordítás). Itt a válasz: IGEN. Ne hagyd ki, mert a Valve emiatt
+   visszadobhatja vagy leveheti a játékot. Beírható szöveg:
+     "The game was made with the help of an AI assistant. It wrote the code
+     and the scripts that build the models, textures and sounds, composed the
+     music note by note, and wrote the texts and translations, all directed
+     and tested by the developer. No image or music generators were used.
+     Nothing is generated while the game is running."
+   (Élőben generált tartalom: NINCS.)
+ * Az előzetes zenéje: Bryan Teoh - Take the Ride (FreePD.com, közkincs /
+   CC0). Igazi zeneszerző igazi felvétele, eladásra szánt játékhoz is
+   szabadon használható, a nevét sem kötelező kiírni.
+ * Steam App ID kell a Steam-meghívókhoz és a Steam-hanghoz (scripts/net.gd,
+   STEAM_APP_ID), és a GodotSteam bővítmény az addons/ mappába.
+ * Korhatár-kérdőív a Steamworksben: vér, erőszak nincs. Hangchat VAN: jelöld
+   be, hogy a játékosok beszélhetnek egymással.
+ * Támogatott nyelvek: angol, német, spanyol, francia, lengyel, magyar -
+   felület és felirat, beszélt hang nélkül. A német, spanyol, francia és
+   lengyel fordítást kiadás előtt nézesd át anyanyelvivel
+   (assets/lang/*.json, sima szövegfájl).
+ * Gépigény: ezt kötelező megadni, de igazi gépeken még nem mértük ki. A
+   próbajátéknál írjátok fel, kinek milyen gépe van, és hogy ment rajta.
