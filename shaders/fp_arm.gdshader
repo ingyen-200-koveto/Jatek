@@ -20,6 +20,10 @@ uniform float bead_k = 1.0;
 uniform vec2 fat = vec2(0.0);             // fuller than the mesh was made: the hand and the forearm (metres)
 uniform vec2 band = vec2(-1.0, -1.0);     // a reflecting tape round the sleeve (millimetres from its edge)
 
+// The upper arm (FpHand._upper_mesh): a straight tube behind the forearm, bent over the elbow to the shoulder.
+// xyz: where that is, in the forearm's space; w: how long the tube is, 0 for everything else.
+instance uniform vec4 bend = vec4(0.0);
+
 varying vec4 vc;
 
 float h21(vec2 p) {
@@ -46,6 +50,21 @@ void vertex() {
 	vc = folds ? COLOR : vec4(1.0, 0.0, 0.0, 1.0);
 	// (the glove's cuff ends 66 mm behind the wrist: from there the arm swells out)
 	VERTEX += NORMAL * mix(fat.x, fat.y, smoothstep(0.066, 0.150, VERTEX.z));
+	if (bend.w > 0.0) {
+		float t = CUSTOM0.x;
+		vec3 p0 = vec3(0.0, 0.0, VERTEX.z - t * bend.w);
+		vec3 p1 = p0 + vec3(0.0, 0.0, min(0.07, 0.4 * distance(bend.xyz, p0)));
+		vec3 mid = mix(mix(p0, p1, t), mix(p1, bend.xyz, t), t);
+		vec3 on = normalize(mix(p1 - p0, bend.xyz - p1, t));
+		// the shortest turn from the forearm's way into this one
+		vec3 w = vec3(-on.y, on.x, 0.0);
+		float k = 1.0 / max(1.0 + on.z, 0.05);
+		vec3 o = vec3(VERTEX.xy, 0.0);
+		VERTEX = mid + o * on.z + cross(w, o) + w * dot(w, o) * k;
+		NORMAL = NORMAL * on.z + cross(w, NORMAL) + w * dot(w, NORMAL) * k;
+		TANGENT = TANGENT * on.z + cross(w, TANGENT) + w * dot(w, TANGENT) * k;
+		BINORMAL = BINORMAL * on.z + cross(w, BINORMAL) + w * dot(w, BINORMAL) * k;
+	}
 }
 
 void fragment() {

@@ -134,9 +134,16 @@ func reset() -> void:
 func at_once() -> void:
 	_hold = [1.0 if (cont and cont.visible) or pull else 0.0, 1.0 if tool else 0.0]
 
+var own: OwnBody                       # it is our own body, seen from above by ourselves
+
 func _process_modification_with_delta(dt: float) -> void:
 	if rig == null or not rig.is_visible_in_tree():
 		return
+	_move(dt)
+	if own and own.k > 0.0:
+		own.pose(get_skeleton())
+
+func _move(dt: float) -> void:
 	action_t += dt
 	for i in 2:
 		if came[i] != null:

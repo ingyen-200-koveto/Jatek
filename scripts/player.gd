@@ -69,6 +69,7 @@ var _roll_beat := 0.0
 
 var paper: PaperMap                    # grandpa's map, when we take it out (M)
 var view: FpView                       # our hands, the container and the tool as we see them
+var own := OwnBody.new()               # and the rest of us, when we look down
 var _insp_t := 0.0                     # how long we have had the snail in hand
 var _step_n := 0                      # how many times a foot has come down (see _bob)
 var _step_was := 0                    # which of its sounds was heard last
@@ -110,6 +111,8 @@ func setup(w: World, f: SnailField) -> void:
 	rig.build()
 	rig.set_look(Game.settings.look)
 	rig.set_first_person(true)
+	own.setup(rig)
+	own.dress()
 	_own_layers()
 	camera = Camera3D.new()
 	camera.fov = float(Game.settings.fov)
@@ -178,6 +181,7 @@ func park() -> void:
 	velocity = Vector3.ZERO
 	position = Vector3(0, -50, 0)
 	visible = false
+	own.hide()
 	set_process(false)
 
 func spawn_at(p: Vector3, facing: float) -> void:
@@ -381,6 +385,7 @@ func _process(dt: float) -> void:
 	view.update(dt)
 	paper.update(dt)
 	_update_rig()
+	own.follow(self, dt)
 	for k in fx.keys():
 		fx[k] = float(fx[k]) - dt
 		if float(fx[k]) <= 0.0:
@@ -1179,13 +1184,15 @@ func refresh_gear() -> void:
 		view.refresh_gear()
 		_update_fill()
 		rig.wear(Game.gear_all() if view.visible else {})
+		own.dress()
 		_own_layers()
 
 ## Our own body and the things in our hands never throw shadows from our own headlamp.
 func _own_layers(which := 2) -> void:
 	for m: GeometryInstance3D in rig.find_children("*", "GeometryInstance3D", true, false):
-		if not rig.unseen(m):
+		if not rig.unseen(m) and not own.has(m):
 			m.layers = which
+	own.again()
 
 ## The wagon behind us has moved: our hand goes along with its grip (null: we have let go of it).
 func hold_cart(c: Cart) -> void:
@@ -1200,6 +1207,7 @@ func is_down() -> bool:
 
 func refresh_look() -> void:
 	rig.set_look(Game.settings.look)
+	own.dress()
 	_own_layers()
 	view.refresh_look()
 	paper.refresh_look()

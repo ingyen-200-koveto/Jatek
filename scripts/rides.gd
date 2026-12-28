@@ -7,7 +7,7 @@ extends Node
 
 ## Where one sits or stands (in the vehicle's space), which way one looks, and what one does there.
 const SEATS := {
-	"boat": [[Vector3(0, 0.229, 0.12), 0.0, "row"], [Vector3(-0.21, 0.285, 1.27), 0.0, "sit"], [Vector3(0.21, 0.285, 1.27), 0.0, "sit"], [Vector3(-0.20, 0.229, -0.98), 0.0, "sit"], [Vector3(0.20, 0.229, -0.98), 0.0, "sit"]],
+	"boat": [[Vector3(0, 0.229, 0.12), 0.0, "row"], [Vector3(-0.21, 0.285, 1.27), 0.0, "sit"], [Vector3(0.21, 0.285, 1.27), 0.0, "sit"], [Vector3(-0.175, 0.229, -1.02), 0.0, "sit"], [Vector3(0.175, 0.229, -0.90), 0.0, "sit"]],
 	"car": [[Vector3(0, 0.46, 0.96), 0.0, "pump"], [Vector3(0, 0.46, -0.96), PI, "pump"], [Vector3(-0.46, 0.46, 0.40), PI / 2, "sit"], [Vector3(0.46, 0.46, -0.40), -PI / 2, "sit"], [Vector3(-0.46, 0.46, -0.36), PI / 2, "sit"]],
 }
 ## And where their bucket stands meanwhile: both hands are needed.
@@ -196,7 +196,7 @@ func on_msg(kind: String, from: int, data: Variant) -> bool:
 					Net.to_all("ride", [q[0], q[1], 0, float(data[0]), float(data[1])])
 		"ride":
 			if typeof(data) == TYPE_ARRAY and (data as Array).size() >= 5 and SEATS.has(String(data[0])):
-				var i := clampi(int(data[1]), 0, 3)
+				var i := clampi(int(data[1]), 0, (SEATS[String(data[0])] as Array).size() - 1)
 				if int(data[2]) != 0:
 					_board(String(data[0]), i, int(data[2]))
 				else:

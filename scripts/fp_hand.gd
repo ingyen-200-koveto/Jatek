@@ -20,13 +20,19 @@ const BEND_UP := 1.0
 const BEND_LITTLE := 0.72
 const BEND_THUMB := 0.40
 
+const UPPER := 0.36                     # the upper arm, as long as it is made (it is stretched to the shoulder)
+
 static var _mats := {}                  # kind and colour -> material
+static var _uppers := {}                # sleeve mesh -> the upper arm that goes on from it
+static var shoulders: Array = []        # our own (world), left first, while we see our body (OwnBody); else none
+static var _ours: Array = []            # all of these hands that we see from inside
 
 var left := false
 var quick := 11.0                      # how fast the fingers move to a new pose
 var size := 1.0                        # drawn this much bigger than life
 var _skel: Skeleton3D
 var _arm: Node3D                       # the sleeve or the bare forearm, hinged at the wrist
+var _upper: MeshInstance3D             # and on from its elbow to our shoulder, when that can be seen
 var _rest := {}                        # bone -> [index, parent's rest turn undone, own rest turn]
 var _now := {}                         # joint -> how far it is turned from its rest (hand space)
 var _goal := {}
@@ -40,6 +46,20 @@ static func make(is_left: bool, look: Dictionary) -> FpHand:
 	h.left = is_left
 	h._build(look, false)
 	return h
+
+func _enter_tree() -> void:
+	if _arm and not self in _ours:
+		_ours.append(self)
+
+func _exit_tree() -> void:
+	_ours.erase(self)
+
+## Is there a hand of ours to be seen on this side just now?
+static func drawn(is_left: bool) -> bool:
+	for h: FpHand in _ours:
+		if h.left == is_left and h.is_visible_in_tree():
+			return true
+	return false
 
 ## The glove alone, for a character's arm.
 static func make_light(is_left: bool) -> FpHand:
@@ -179,6 +199,90 @@ func _process(dt: float) -> void:
 		_bend_fingers()
 	if _dirty:
 		_bend_wrist()
+	if _arm:
+		_join()
+
+## The arm goes on to the shoulder of the body we look down on.
+func _join() -> void:
+	if shoulders.is_empty():
+		if _upper:
+			_upper.visible = false
+		return
+	if _upper == null:
+		_upper = MeshInstance3D.new()
+		_upper.mesh = _upper_mesh((_arm as MeshInstance3D).mesh)
+		_upper.material_override = (_arm as MeshInstance3D).material_override
+		_upper.extra_cull_margin = 0.6
+		_upper.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_upper.layers = (_arm as MeshInstance3D).layers
+		_arm.add_child(_upper)
+	_upper.visible = true
+	var to: Vector3 = _arm.global_transform.affine_inverse() * (shoulders[0 if left else 1] as Vector3)
+	_upper.set_instance_shader_parameter("bend", Vector4(to.x, to.y, to.z, UPPER))
+
+## A tube that begins as the open end of this sleeve and rounds out, straight on (the shader bends it). Its cloth is
+## the sleeve's, mirrored at the elbow; CUSTOM0 says how far along it each point is.
+static func _upper_mesh(sleeve: Mesh) -> ArrayMesh:
+	if _uppers.has(sleeve):
+		return _uppers[sleeve]
+	var a := sleeve.surface_get_arrays(0)
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+	var vn: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+	var vc: PackedColorArray = a[Mesh.ARRAY_COLOR] if a[Mesh.ARRAY_COLOR] != null else PackedColorArray()
+	var end := -INF
+	for p in v:
+		end = maxf(end, p.z)
+	var ring: Array = []
+	for i in v.size():
+		if v[i].z > end - 0.0015:
+			ring.append([uv[i].x, v[i], uv[i].y, vn[i], vc[i].r if i < vc.size() else 0.75])
+	ring.sort_custom(func(p, q): return p[0] < q[0])
+	var n := ring.size()
+	var r := 0.0
+	for q: Array in ring:
+		r += Vector2(q[1].x, q[1].y).length() / n
+	var out := []
+	out.resize(Mesh.ARRAY_MAX)
+	var pts := PackedVector3Array()
+	var nrm := PackedVector3Array()
+	var tan_ := PackedFloat32Array()
+	var tex := PackedVector2Array()
+	var col := PackedColorArray()
+	var far := PackedFloat32Array()
+	var idx := PackedInt32Array()
+	var steps := [0.0, 0.05, 0.11, 0.18, 0.26, 0.36, 0.48, 0.62, 0.78, 0.86, 0.92, 0.96, 0.99, 1.0]
+	for j in steps.size():
+		var t: float = steps[j]
+		var k := smoothstep(0.0, 0.4, t)
+		# (round at the shoulder)
+		var big := r * (1.0 + 0.16 * smoothstep(0.1, 0.7, t)) * sqrt(maxf(0.0, 1.0 - pow(maxf(0.0, t - 0.78) / 0.22, 2.0)))
+		for q: Array in ring:
+			var p := Vector2(q[1].x, q[1].y)
+			var d := p.normalized()
+			p = p.lerp(d * big, k)
+			pts.append(Vector3(p.x, p.y, end + t * UPPER))
+			# (it takes over from the sleeve exactly as that ends, light and folds too)
+			nrm.append((q[3] as Vector3).slerp(Vector3(d.x, d.y, 0.0), smoothstep(0.0, 0.3, t)).normalized())
+			tan_.append_array([-d.y, d.x, 0.0, 1.0])
+			tex.append(Vector2(q[0], float(q[2]) + t * UPPER * 2.2))
+			col.append(Color(lerpf(float(q[4]), 0.75, smoothstep(0.0, 0.3, t)), 0.0, 0.0))
+			far.append(t)
+	for j in steps.size() - 1:
+		for i in n - 1:
+			var p := j * n + i
+			idx.append_array([p, p + 1, p + n, p + 1, p + n + 1, p + n])
+	out[Mesh.ARRAY_VERTEX] = pts
+	out[Mesh.ARRAY_NORMAL] = nrm
+	out[Mesh.ARRAY_TANGENT] = tan_
+	out[Mesh.ARRAY_TEX_UV] = tex
+	out[Mesh.ARRAY_COLOR] = col
+	out[Mesh.ARRAY_CUSTOM0] = far
+	out[Mesh.ARRAY_INDEX] = idx
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out, [], {}, Mesh.ARRAY_CUSTOM_R_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+	_uppers[sleeve] = m
+	return m
 
 func _apply() -> void:
 	_bend_fingers()

@@ -21,6 +21,7 @@ const ELBOW_SACK := Vector3(-0.42, -0.42, -0.02)    # a sack is held up by its n
 const POUR_ELBOW := Vector3(0.52, -0.34, -0.06)     # out to the side to turn the scoop over
 const SHOULDER_R := Vector3(0.23, -0.30, 0.06)
 const ELBOW_POLE := Vector3(0.30, -1.0, 0.25)
+static var shoulder := SHOULDER_R      # it goes to our body's own when we look down on that (see update)
 const PALM_ZOOM := 2.7                 # the snail on the palm is drawn this much bigger
 const BUCKET_ZOOM := 1.7               # and this big when it drops in with the others
 ## The tool at rest: where the fist is, and which way it points. Upright, like a walking stick, so the wrist
@@ -55,6 +56,7 @@ const CAGE_FAR := 1.16                 # how far off the eye it is drawn
 const CAGE_MOST := 7                   # snails in it before it is emptied
 const CAGE_EMPTY := 0.78               # and how long that takes
 const CHEST := Vector3(0.0, -0.865, -0.215)        # where the bottom of a bag on the chest is, from the eyes
+const CHEST_OWN := -0.06               # how far back, once we look down on ourselves
 var player: Player
 var cam: Camera3D
 
@@ -294,6 +296,9 @@ func _apply_fill() -> void:
 		Gear.set_fill(cont, _fill[0], _fill[1])
 
 func update(dt: float) -> void:
+	shoulder = SHOULDER_R
+	if player.own.k > 0.0:
+		shoulder = SHOULDER_R.lerp(cam.global_transform.affine_inverse() * player.own.shoulder(1), player.own.k)
 	# up against a wall, what we carry comes in close and drops a little instead of going through it
 	var want_k := 0.0
 	if player.is_inside_tree():
@@ -401,6 +406,7 @@ func _wear(_dt: float) -> void:
 	var down := clampf(-player.pitch, 0.0, 1.2)
 	# bending over what is at our feet, the chest comes forward and the bag hangs away from it
 	var at := CHEST + Vector3(sin(step) * 0.006 * m, -absf(cos(step)) * 0.010 * m, -0.06 * down)
+	at.z = lerpf(at.z, CHEST_OWN, player.own.k)
 	var lean := Basis(Vector3.RIGHT, 0.10 + 0.012 * sin(step * 2.0) * m)
 	cont.global_transform = Transform3D((yb * Basis(Vector3.UP, PI) * lean.inverse()).scaled(Vector3.ONE * _scale), cam.global_position + yb * at)
 
@@ -501,13 +507,13 @@ func _palm_up(age: float) -> Transform3D:
 ## Where the right elbow is for a wrist at w: the arm hangs from the shoulder, the elbow as low as it can,
 ## so the sleeve always comes up from below, never across the view.
 static func _elbow_at(w: Vector3) -> Vector3:
-	var d := w - SHOULDER_R
+	var d := w - shoulder
 	var l := maxf(d.length(), 0.12)
 	d /= l
 	var a := maxf(0.30, l * 0.505)                    # an arm that is too short stretches a little
 	var c := l * 0.5
 	var p := ELBOW_POLE - d * ELBOW_POLE.dot(d)
-	return SHOULDER_R + d * c + p.normalized() * sqrt(maxf(0.0, a * a - c * c))
+	return shoulder + d * c + p.normalized() * sqrt(maxf(0.0, a * a - c * c))
 
 ## The bare hand at the end of that arm with thumb and forefinger (or `own`) at p, thumb on top, the fingers
 ## bent in from the forearm by `flex`: the wrist never twists.
@@ -520,7 +526,11 @@ static func _arm_to(p: Vector3, flex: float, back := Vector3(0.70, 0.62, 0.35), 
 	return x
 
 func _hip() -> Transform3D:
-	return _arm_to(HIP_POS, 0.1, Vector3(0.3, 1.0, 0.1), SNAIL_AT)
+	var x := _arm_to(HIP_POS, 0.1, Vector3(0.3, 1.0, 0.1), SNAIL_AT)
+	if player.own.k > 0.0:
+		# from where it hangs at our side
+		x = x.interpolate_with(cam.global_transform.affine_inverse() * player.own.hand(1), player.own.k)
+	return x
 
 ## The tool with its grip at g, pointing along u (camera space); roll turns it about its shaft.
 static func _tool_along(g: Vector3, u: Vector3, roll := 0.0) -> Transform3D:
@@ -700,7 +710,7 @@ func _right(dt: float, off: Vector3) -> void:
 		"pick":
 			x = _pick()
 			if tool:
-				elbow = SHOULDER_R + (Vector3(0.09, -0.10, -0.02) if _t < OUT + SHUT else Vector3(0.36, -0.16, -0.06))
+				elbow = shoulder + (Vector3(0.09, -0.10, -0.02) if _t < OUT + SHUT else Vector3(0.36, -0.16, -0.06))
 			else:
 				elbow = _elbow_at(x.origin)
 			if _t >= OUT + SHUT + OVER + OPEN:
@@ -714,19 +724,19 @@ func _right(dt: float, off: Vector3) -> void:
 				_act = ""
 		"scoop":
 			x = _scoop()
-			elbow = POUR_ELBOW if _t > 0.46 else SHOULDER_R + Vector3(0.09, -0.10, -0.02)
+			elbow = POUR_ELBOW if _t > 0.46 else shoulder + Vector3(0.09, -0.10, -0.02)
 		"rake":
 			x = _rake()
-			elbow = SHOULDER_R + Vector3(0.09, -0.10, -0.02)
+			elbow = shoulder + Vector3(0.09, -0.10, -0.02)
 		"net":
 			x = _net()
-			elbow = POUR_ELBOW if _t > NET_CUT + 0.1 else SHOULDER_R + Vector3(0.12, -0.10, -0.02)
+			elbow = POUR_ELBOW if _t > NET_CUT + 0.1 else shoulder + Vector3(0.12, -0.10, -0.02)
 		"roll":
 			x = _roll(dt)
-			elbow = SHOULDER_R + Vector3(0.09, -0.10, -0.02)
+			elbow = shoulder + Vector3(0.09, -0.10, -0.02)
 		"empty":
 			x = _empty()
-			elbow = SHOULDER_R + Vector3(0.30, -0.14, -0.06)
+			elbow = shoulder + Vector3(0.30, -0.14, -0.06)
 		_:
 			if tool:
 				var r := _tool_rest(off)
@@ -760,7 +770,7 @@ func _right(dt: float, off: Vector3) -> void:
 ## Where the hand (or the tool) is on its way out to the snail and over to the bucket.
 func _pick() -> Transform3D:
 	var spot := _sight(_aim, 1.0 if tool else 0.66)
-	var there := _tool_to(spot, SHOULDER_R) if tool else _arm_to(spot, 0.10)
+	var there := _tool_to(spot, shoulder) if tool else _arm_to(spot, 0.10)
 	if tool and _t < OUT + SHUT + OVER * 0.9:
 		_squeeze = move_toward(_squeeze, _grip_k(_snail_s0 if _held else Snail.VIS_K * 0.6) if _t > OUT * 0.7 else 0.0, get_process_delta_time() * 14.0)
 	if _t < OUT + SHUT:
@@ -878,15 +888,15 @@ func _scoop() -> Transform3D:
 	var near := _sight(_aim.move_toward(_ground_ahead(0.0), 0.16) + Vector3(0, 0.02, 0), 1.2)
 	var under := _sight(_aim + Vector3(0, 0.015, 0), 1.26)
 	var m := _rim_at() + Vector3(0.0, 0.065, 0.0)
-	var from := SHOULDER_R + Vector3(0.05, 0.0, 0.1)
+	var from := shoulder + Vector3(0.05, 0.0, 0.1)
 	if _t < 0.17:
-		return _from.interpolate_with(_tool_to(near, SHOULDER_R), _ease(_t / 0.17))
+		return _from.interpolate_with(_tool_to(near, shoulder), _ease(_t / 0.17))
 	if _t < 0.28:
-		return _tool_to(near.lerp(under, _ease((_t - 0.17) / 0.11)), SHOULDER_R)
+		return _tool_to(near.lerp(under, _ease((_t - 0.17) / 0.11)), shoulder)
 	if _t < 0.50:
 		var k := _ease((_t - 0.28) / 0.22)
 		var p := under.lerp(m, k) + Vector3(0, 0.12 * sin(k * PI), 0)
-		return _tool_to(p, SHOULDER_R.lerp(from, k))
+		return _tool_to(p, shoulder.lerp(from, k))
 	if _t < 0.66:
 		if _t > 0.56:
 			_land()
@@ -902,7 +912,7 @@ func _rake() -> Transform3D:
 	var p := _sight(_rake_at(h) + Vector3(0, 0.02, 0), 1.32)
 	if _t > 0.44 and _t < 0.54:
 		p.y += 0.05 * sin((_t - 0.44) / 0.1 * PI)
-	var to := _tool_to(p, SHOULDER_R, 0.07 * sin(_t * 26.0) * float(_t > 0.2 and _t < 0.8))
+	var to := _tool_to(p, shoulder, 0.07 * sin(_t * 26.0) * float(_t > 0.2 and _t < 0.8))
 	if _t < 0.18:
 		return _from.interpolate_with(to, _ease(_t / 0.18))
 	if _t > 0.84:
@@ -965,7 +975,7 @@ func _behind(first: Transform3D, q: float, roll_ := 0.0) -> Transform3D:
 	return up.interpolate_with(back, _ease((q - 0.55) / 0.45))
 
 func _net() -> Transform3D:
-	var from := SHOULDER_R + Vector3(0.10, 0.02, 0.06)
+	var from := shoulder + Vector3(0.10, 0.02, 0.06)
 	var first := _tool_to(_sight(_net_at(0.0), 1.28), from, NET_ROLL)
 	if _t < NET_BACK:
 		return _from.interpolate_with(first, _ease(_t / NET_BACK))
@@ -1016,7 +1026,7 @@ func _roll(dt: float) -> Transform3D:
 				Game.play("slide", -17.0, randf_range(1.25, 1.5))
 	_roll_was = p
 	Gear.cage_turn(tool, _turned, _caged_in())
-	var x := _tool_to(_sight(p, CAGE_FAR), SHOULDER_R)
+	var x := _tool_to(_sight(p, CAGE_FAR), shoulder)
 	return _from.interpolate_with(x, _ease(_t / 0.16)) if _t < 0.16 else x
 
 var _rattle := 0.0
