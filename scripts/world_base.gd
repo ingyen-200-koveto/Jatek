@@ -26,7 +26,8 @@ const COUNTER_Z := 0.8
 const BOARD := Vector3(6.7, 0.0, -5.7)      # at the end of the path, to the right of the shed
 const BOARD_YAW := -0.4
 const WALNUT := Vector2(-8.2, 2.2)
-const GARDEN_AT := {"bed": Vector3(6.4, 0, -1.0), "barrel": Vector3(3.75, 0, -5.55), "compost": Vector3(10.0, 0, -4.6), "glass": Vector3(9.2, 0, 2.6)}
+const GARDEN_AT := {"bed": Vector3(6.4, 0, -1.0), "barrel": Vector3(3.75, 0, -5.55), "compost": Vector3(10.0, 0, -4.6), "glass": Vector3(9.2, 0, 2.6),
+	"ranch": Vector3(4.9, 0, 2.1), "pumpkins": Vector3(7.6, 0, 7.3)}
 const GLASS_YAW := -0.15
 const KETTLE := Vector3(-6.6, 0.0, 6.3)      # the fire in front of the bench under the walnut
 
@@ -60,7 +61,13 @@ func _layout() -> void:
 	lineup_pos = [Vector3(-0.55, 0, -1.9), Vector3(0.65, 0, -1.35), Vector3(1.85, 0, -1.65), Vector3(3.0, 0, -2.15)]
 	cam_views = {
 		"team": [Vector3(-2.5, 1.55, 5.0), Vector3(-0.35, 1.2, -2.2)],
-		"garden": [Vector3(3.2, 1.75, 4.6), Vector3(7.6, 0.55, -1.6)],
+		"garden": Shed.aim(Vector3(-2.2, 3.3, 10.2), Vector3(7.2, 0.4, 4.6)),
+		"garden_bed": Shed.aim(Vector3(4.6, 1.5, 0.6), Vector3(6.4, 0.5, -1.0)),
+		"garden_barrel": Shed.aim(Vector3(2.3, 1.45, -3.0), Vector3(3.75, 0.6, -5.55)),
+		"garden_compost": Shed.aim(Vector3(8.2, 1.6, -2.2), Vector3(10.0, 0.5, -4.6)),
+		"garden_glass": Shed.aim(Vector3(6.9, 1.7, 5.9), Vector3(9.2, 0.95, 2.6)),
+		"garden_ranch": Shed.aim(Vector3(2.8, 1.85, 6.1), Vector3(4.9, 0.72, 2.3)),
+		"garden_pumpkins": Shed.aim(Vector3(5.0, 1.55, 4.4), Vector3(7.1, 0.25, 7.1)),
 		"caravan": [Vector3(-3.9, 1.85, -3.75), Vector3(-8.6, 1.42, -2.95)],
 		"board": Shed.aim(Vector3(5.0, 1.55, -2.0), Vector3(6.7, 1.30, -5.7)),
 	}
@@ -80,21 +87,24 @@ func _height(x: float, z: float) -> float:
 
 ## Where the ground is dug level for the garden's things.
 func _dug(x: float, z: float) -> float:
-	if x < 2.5 or z < -6.6 or z > 5.4 or x > 12.0:
+	if x < 2.2 or z < -6.6 or z > 9.6 or x > 12.0:
 		return 0.0
 	var k := 0.0
-	for q: Array in [["bed", 1.4, 0.8], ["barrel", 0.45, 0.45], ["compost", 0.75, 0.75], ["glass", 1.45, 1.9]]:
+	for q: Array in [["bed", 1.4, 0.8], ["barrel", 0.45, 0.45], ["compost", 0.75, 0.75], ["glass", 1.45, 1.9], ["ranch", 1.95, 1.35], ["pumpkins", 2.75, 1.35]]:
 		var at: Vector3 = GARDEN_AT[q[0]]
 		k = maxf(k, smoothstep(0.7, 0.1, maxf(absf(x - at.x) - float(q[1]), absf(z - at.z) - float(q[2]))))
 	return k
 
-## The greenhouse's plot: raked bare whether it stands there yet or not.
+## The plots of the greenhouse, the pumpkins and the ranch: raked bare whether anything is there yet or not.
 func _plot_k(x: float, z: float) -> float:
-	var d := Vector2(x - GARDEN_AT.glass.x, z - GARDEN_AT.glass.z)
-	if absf(d.x) > 2.2 or absf(d.y) > 2.6:
+	if x < 2.5 or x > 11.5 or z < 0.0 or z > 9.0:
 		return 0.0
+	var d := Vector2(x - GARDEN_AT.glass.x, z - GARDEN_AT.glass.z)
 	var l := Vector2(d.x * cos(GLASS_YAW) - d.y * sin(GLASS_YAW), d.x * sin(GLASS_YAW) + d.y * cos(GLASS_YAW))
-	return smoothstep(0.42, 0.10, maxf(absf(l.x) - 1.2, absf(l.y) - 1.5))
+	var k := smoothstep(0.42, 0.10, maxf(absf(l.x) - 1.2, absf(l.y) - 1.5))
+	k = maxf(k, smoothstep(0.35, 0.05, maxf(absf(x - GARDEN_AT.pumpkins.x) - 2.6, absf(z - GARDEN_AT.pumpkins.z) - 1.2)))
+	# the pen is trodden bare, but for its corners and along the rails
+	return maxf(k, 0.9 * smoothstep(0.10, -0.35, maxf(absf(x - GARDEN_AT.ranch.x) - 1.9, absf(z - GARDEN_AT.ranch.z) - 1.3) + 0.35 * _noise2.get_noise_2d(x * 3.0, z * 3.0)))
 
 func _path_k(x: float, z: float) -> float:
 	var k := 0.0
@@ -254,6 +264,9 @@ func _props() -> void:
 	interactables.append({"id": "board", "pos": Vector3(BOARD.x, ground_y(BOARD.x, BOARD.z) + 1.4, BOARD.z), "r": 1.0, "prompt": "use_board", "tab": "team"})
 	var gb: Vector3 = GARDEN_AT.bed
 	interactables.append({"id": "garden", "pos": Vector3(gb.x, ground_y(gb.x, gb.z) + 0.5, gb.z), "r": 1.5, "prompt": "use_garden", "tab": "garden"})
+	for q: Array in [["ranch", 1.3, 1.0], ["pumpkins", -1.2, 1.2]]:
+		var at: Vector3 = GARDEN_AT[q[0]]
+		interactables.append({"id": "garden_" + String(q[0]), "pos": Vector3(at.x, ground_y(at.x, at.z) + 0.6, at.z + float(q[1])), "r": q[2], "prompt": "use_garden", "tab": "garden"})
 
 func _plank_mat(c: Color) -> Material:
 	return MeshLib.tex("wood_fine", c)
@@ -563,6 +576,25 @@ func _garden() -> void:
 		MeshLib.static_box(glass, Vector3(0.80, 1.8, 0.07), HomeModel.DOOR + Basis(Vector3.UP, HomeModel.DOOR_OPEN) * Vector3(0.40, 0.9, 0), HomeModel.DOOR_OPEN)
 	else:
 		HomeModel.plot(glass)
+	var pumpkins := _spot(GARDEN_AT.pumpkins, PI)
+	HomeModel.pumpkins(pumpkins, Game.garden.has("pumpkins"))
+	if Game.garden.has("pumpkins"):
+		for q: Array in HomeModel.PUMPKINS:
+			MeshLib.static_cyl(pumpkins, float(q[2]) * 0.9, 1.0, Vector3(q[0], 0.3, q[1]))
+		MeshLib.static_box(pumpkins, Vector3(0.62, 1.0, 0.46), Vector3(2.34, 0.3, 0.72), -0.30)
+		MeshLib.static_box(pumpkins, Vector3(0.66, 1.2, 0.10), Vector3(0.40, 0.6, 1.24))
+	var ranch := _spot(GARDEN_AT.ranch, 0.0)
+	HomeModel.ranch(ranch, Game.garden.has("ranch"))
+	if Game.garden.has("ranch"):
+		# the pen is theirs: nobody climbs in to tread on them
+		MeshLib.static_box(ranch, Vector3(4.0, 1.5, 2.8), Vector3(0, 0.75, 0))
+		for sx: float in [-0.66, 0.66]:
+			MeshLib.static_cyl(ranch, 0.09, 2.0, Vector3(sx, 1.0, 1.3))
+		for i in HomeModel.OWN.size():
+			var q: Array = HomeModel.OWN[i]
+			var s := Snail.make_model(float(q[4]) * Snail.VIS_K, Snail.Species.ROMAN, i * 0.173)
+			ranch.add_child(s)
+			_kept.append([s, Vector3(q[0], 0.0, q[1]), Vector2(q[2], q[3]), i * 2.3])
 
 ## The tanks on the caravan's counter, and every kept snail in its own tank.
 func _tanks() -> void:

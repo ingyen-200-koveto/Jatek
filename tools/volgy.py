@@ -601,6 +601,7 @@ def platform(L):
 # ------------------------------------------------------------------ our yard (the same ground as scripts/world_base.gd)
 
 BED, BARREL, COMPOST, GLASS, WALNUT = (6.4, -1.0), (3.75, -5.55), (10.0, -4.6), (9.2, 2.6), (-8.2, 2.2)
+RANCH, PUMPKINS = (4.9, 2.1), (7.6, 7.3)
 
 
 def fences(L):
@@ -650,12 +651,15 @@ def yard(L):
     """Paths, plots and dug ground inside our fence; levels the garden's places."""
     H = L["H"]
     dug = np.zeros(X.shape)
-    for (x, z), hx, hz in ((BED, 1.4, 0.8), (BARREL, 0.45, 0.45), (COMPOST, 0.75, 0.75), (GLASS, 1.45, 1.9)):
+    for (x, z), hx, hz in ((BED, 1.4, 0.8), (BARREL, 0.45, 0.45), (COMPOST, 0.75, 0.75), (GLASS, 1.45, 1.9), (RANCH, 1.95, 1.35), (PUMPKINS, 2.75, 1.35)):
         dug = np.maximum(dug, smooth(0.7, 0.1, np.maximum(np.abs(X - x) - hx, np.abs(Z - z) - hz)))
     H *= 1 - dug
     c, s = math.cos(-0.15), math.sin(-0.15)
     dx, dz = X - GLASS[0], Z - GLASS[1]
     plot = smooth(0.42, 0.10, np.maximum(np.abs(dx * c - dz * s) - 1.2, np.abs(dx * s + dz * c) - 1.5))
+    plot = np.maximum(plot, smooth(0.35, 0.05, np.maximum(np.abs(X - PUMPKINS[0]) - 2.6, np.abs(Z - PUMPKINS[1]) - 1.2)))
+    # the pen is trodden bare, but for its corners and along the rails
+    plot = np.maximum(plot, 0.9 * smooth(0.10, -0.35, np.maximum(np.abs(X - RANCH[0]) - 1.9, np.abs(Z - RANCH[1]) - 1.3) + 0.35 * fbm(0.9, 2, 67)))
     gx, gz = P(*GATE)
     way = Line([(0.0, 10.4), (-0.15, 6.0), (0.1, 2.0), (-0.6, -1.2), (-3.0, -0.6), (-6.3, -1.6), (-6.5, -5.0), (gx, gz), (gx, -13.0)])
     d = way.grid()[0]

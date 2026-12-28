@@ -44,8 +44,8 @@ const GARDEN := [
 	{"id": "barrel", "cost": 5000},      # rain barrel: +3 heads a night
 	{"id": "compost", "cost": 8000},     # compost heap: kept snails fetch a quarter more
 	{"id": "glass", "cost": 16000},      # greenhouse: +6 heads, twice the young
-	{"id": "pumpkins", "cost": 22000, "soon": true},   # pumpkin patch: +8 heads' worth of feed
-	{"id": "ranch", "cost": 30000, "soon": true},      # snail ranch: so many of our own to sell every morning
+	{"id": "pumpkins", "cost": 22000},   # pumpkin patch: +8 heads' worth of feed
+	{"id": "ranch", "cost": 30000},      # snail ranch: so many of our own to sell every morning
 ]
 const LETTUCE := {"bed": 4, "barrel": 3, "glass": 6, "pumpkins": 8}
 const RANCH_KG := 1.2                  # what the ranch gives in a night
@@ -1101,6 +1101,7 @@ const TXT := {
 	"who_boltos": ["Nell, a boltos", "Nell, the storekeeper"],
 	"polgi_got_lampak": ["Nézzétek! Ezer éve nem láttam este a saját cipőmet.", "Look at that! I haven't seen my own shoes at night for ages."],
 	"polgi_got_ora": ["Jár! Végre nem mindig 22 óra 36 van.", "It runs! At last it isn't always 10:36."],
+	"polgi_got_malom": ["Forog! Amos megtalálta a szöget. A zsebében volt.", "It's turning! Amos found the nail. It was in his pocket."],
 	"polgi_got_bolt": ["Nell már söpri a küszöböt. Lassan falu lesz ez!", "Nell is sweeping her doorstep already. This is turning into a town!"],
 	"polgi_got_szinpad": ["Színpad! Nagyapátok most sírna. Én is, de festve vagyok.", "A stage! Your grandpa would be crying. So would I, but I'm wearing makeup."],
 	"ban_mended_t": ["Kész van!", "Fixed!"],
@@ -1166,6 +1167,10 @@ const TXT := {
 	"g_compost_d": ["Giliszta a süninek: nem eszi többé a csigát, hanem kiszagolja nektek a ritkákat. A tartott csigák is többet érnek.", "Worms for the hedgehog: it stops eating snails and sniffs out the rare ones for you. Kept snails are worth more, too."],
 	"g_glass": ["Üvegház", "Greenhouse"],
 	"g_glass_d": ["+6 fej saláta, kétszer annyi kicsinye lesz a csigáknak, és minden éjszakára egy adag paprika a bográcsba.", "+6 lettuce, twice as many young, and enough peppers for a pot of chili every night."],
+	"g_pumpkins": ["Tökágyás", "Pumpkin patch"],
+	"g_pumpkins_d": ["+8 fej salátát érő tök éjszakánként. A csiga ezt is megeszi, belülről kifelé.", "+8 lettuce's worth of pumpkin a night. Snails eat that too, from the inside out."],
+	"g_ranch": ["Csigafarm", "Snail ranch"],
+	"g_ranch_d": ["Saját csigák, akik maguktól híznak: minden reggel ennyit visz el belőlük Earl a napi áron: %s.", "Snails of your own that fatten up by themselves: every morning Earl takes this much of them at the day's price: %s."],
 	"garden_why": ["Ami itt terem, az éjszaka dolgozik nektek.", "What grows here works for you at night."],
 	"k_paprikas": ["Chilis bab a bográcsban", "Campfire chili"],
 	"k_paprikas_d": ["Tele hassal többet bírtok: egy éjszakán át negyedével több fér a vödrötökbe. Van hozzá paprika: %d adag.", "A full belly carries more: for one night you can all carry a quarter more. Peppers in store: %d."],
@@ -1185,6 +1190,7 @@ const TXT := {
 	"to_base": ["Haza", "Home"],
 	"t_found": ["Ritka lelet: %s (%s)", "Rare find: %s (%s)"],
 	"t_rare_sold": ["Gyűjtőnek eladva, nem fért el: %d", "Sold to a collector, no room: %d"],
+	"t_ranch": ["Csigafarm: %s", "Snail ranch: %s"],
 	"t_harvest": ["Kert: +%d saláta", "Garden: +%d lettuce"],
 	"t_born": ["Kicsinyek: %d", "Young: %d"],
 	"t_hungry": ["Éhes csiga: %d", "Hungry snails: %d"],

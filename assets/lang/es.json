@@ -1102,5 +1102,11 @@
 "v_malom": "Molino de agua",
 "v_malom_d": "Vuelve a moler: el salvado se echa por los bordes de los campos, y los caracoles engordan una sexta parte.",
 "v_first": "Primero los demás",
-"polgi_malom": "Amos dice que a la rueda solo le falta un clavo. Lleva quince años diciéndolo."
+"polgi_malom": "Amos dice que a la rueda solo le falta un clavo. Lleva quince años diciéndolo.",
+"g_pumpkins": "Calabazar",
+"g_pumpkins_d": "Calabaza por valor de +8 lechugas cada noche. A los caracoles también les gusta: se la comen de dentro afuera.",
+"g_ranch": "Granja de caracoles",
+"g_ranch_d": "Caracoles propios que engordan solos: cada mañana Earl se lleva esta cantidad al precio del día: %s.",
+"t_ranch": "Granja de caracoles: %s",
+"polgi_got_malom": "¡Gira! Amos encontró el clavo. Lo tenía en el bolsillo."
 }

@@ -1102,5 +1102,11 @@
 "v_malom": "Wassermühle",
 "v_malom_d": "Sie mahlt wieder: Die Kleie kommt an die Feldränder, und davon werden die Schnecken ein Sechstel schwerer.",
 "v_first": "Erst die anderen",
-"polgi_malom": "Amos sagt, am Rad fehlt nur ein Nagel. Das sagt er seit fünfzehn Jahren."
+"polgi_malom": "Amos sagt, am Rad fehlt nur ein Nagel. Das sagt er seit fünfzehn Jahren.",
+"g_pumpkins": "Kürbisbeet",
+"g_pumpkins_d": "Kürbis im Wert von +8 Salat pro Nacht. Den fressen Schnecken auch, von innen nach außen.",
+"g_ranch": "Schneckenfarm",
+"g_ranch_d": "Eigene Schnecken, die von allein dick werden: Jeden Morgen nimmt Earl euch so viel davon zum Tagespreis ab: %s.",
+"t_ranch": "Schneckenfarm: %s",
+"polgi_got_malom": "Es dreht sich! Amos hat den Nagel gefunden. Er war in seiner Tasche."
 }

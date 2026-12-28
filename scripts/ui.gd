@@ -1456,8 +1456,13 @@ func _tab_garden() -> void:
 		var id: String = g.id
 		var owned := Game.garden.has(id)
 		var cost := int(g.cost)
-		_tab_box.add_child(_info_row(String({"bed": "lettuce", "glass": "glasshouse"}.get(id, id)), Game.t("g_" + id), Game.t("g_" + id + "_d"),
-			"" if owned else Game.fmt_money(cost), not owned and Game.money >= cost, func(): buy.emit("garden:" + id), Game.t("owned")))
+		var what := Game.t("g_" + id + "_d")
+		if id == "ranch":
+			what = what % Game.fmt_kg(Game.RANCH_KG)
+		var one := _info_row(String({"bed": "lettuce", "glass": "glasshouse"}.get(id, id)), Game.t("g_" + id), what,
+			"" if owned else Game.fmt_money(cost), not owned and Game.money >= cost, func(): buy.emit("garden:" + id), Game.t("owned"))
+		_tab_box.add_child(one)
+		_looks_at(one, "garden_" + id)
 	if Game.garden.has("glass"):
 		# a kettle over the fire before setting out
 		var ready := Game.kit.has("paprikas")
@@ -2715,6 +2720,8 @@ func show_end(d: Dictionary) -> void:
 	for f in found:
 		var fl := _label(Game.t("t_found") % [Snail.species_name(int(f[0])), String(f[2])], 18, bold_font, Color(0.1, 0.32, 0.42))
 		_ticket.add_child(fl)
+	if int(home.get("ranch", 0)) > 0:
+		_ticket_line(Game.t("t_ranch") % Game.fmt_kg(Game.RANCH_KG), "+" + Game.fmt_money(int(home.ranch)), false, Color(0.1, 0.42, 0.16))
 	if int(home.get("sold_pay", 0)) > 0:
 		_ticket_line(Game.t("t_rare_sold") % (home.sold as Array).size(), "+" + Game.fmt_money(int(home.sold_pay)), false, Color(0.1, 0.42, 0.16))
 	var hl: Array = []

@@ -1102,5 +1102,11 @@
 "v_malom": "Moulin à eau",
 "v_malom_d": "Il moud de nouveau : le son est répandu au bord des champs, et les escargots y prennent un sixième de poids.",
 "v_first": "Les autres d'abord",
-"polgi_malom": "Amos dit qu'il ne manque qu'un clou à la roue. Ça fait quinze ans qu'il le dit."
+"polgi_malom": "Amos dit qu'il ne manque qu'un clou à la roue. Ça fait quinze ans qu'il le dit.",
+"g_pumpkins": "Carré de citrouilles",
+"g_pumpkins_d": "L'équivalent de +8 salades en citrouille chaque nuit. Les escargots en mangent aussi, de l'intérieur vers l'extérieur.",
+"g_ranch": "Ferme à escargots",
+"g_ranch_d": "Des escargots à vous, qui grossissent tout seuls : chaque matin, Earl en prend cette quantité au prix du jour : %s.",
+"t_ranch": "Ferme à escargots : %s",
+"polgi_got_malom": "Elle tourne ! Amos a retrouvé le clou. Il était dans sa poche."
 }

@@ -1102,5 +1102,11 @@
 "v_malom": "Młyn wodny",
 "v_malom_d": "Znowu miele: otręby trafiają na skraje pól i ślimaki są od nich o jedną szóstą cięższe.",
 "v_first": "Najpierw pozostałe",
-"polgi_malom": "Amos mówi, że w kole brakuje tylko jednego gwoździa. Mówi tak od piętnastu lat."
+"polgi_malom": "Amos mówi, że w kole brakuje tylko jednego gwoździa. Mówi tak od piętnastu lat.",
+"g_pumpkins": "Grządka dyń",
+"g_pumpkins_d": "Dynie warte +8 sałat na noc. Ślimaki też je jedzą, od środka na zewnątrz.",
+"g_ranch": "Farma ślimaków",
+"g_ranch_d": "Własne ślimaki, które same się tuczą: co rano Earl zabiera ich tyle po dziennej cenie: %s.",
+"t_ranch": "Farma ślimaków: %s",
+"polgi_got_malom": "Kręci się! Amos znalazł gwóźdź. Był w jego kieszeni."
 }

@@ -112,6 +112,7 @@ const FELV := "res://assets/props/felvasarlo.glb"   # the snail buyer's van and 
 const BUSZ := "res://assets/props/busz.glb"        # the old coach the caravan is traded up for (busz.py)
 const SZINPAD := "res://assets/props/szinpad.glb"  # the festival's stage, mended and in ruins (szinpad.py)
 const BARLANG := "res://assets/props/barlang.glb"  # the cave behind the cellar (barlang_shape.py)
+const FARM := "res://assets/props/farm.glb"        # the snail ranch and the pumpkin patch at home (farm.py)
 const KIS := "res://assets/props/aprosag.glb"      # what goes along for one night, and the kettle at home (aprosag.py)
 const STORED := ["pince_krumpli", "pince_zsak1", "pince_zsak2", "pince_polc", "pince_polc_uveg", "pince_szarny_b", "pince_szarny_j",      # dry in the damp cellar
 	"oriashordo_a", "oriashordo_b", "oriashordo_c", "hordoletra", "palacktarto", "palack_a", "palack_b", "palack_a_tav", "palack_b_tav",
@@ -241,8 +242,9 @@ static func mat(n: String, dry := false) -> Material:
 			m.normal_texture = load("res://assets/textures/gear_enamel_nrm.png")
 			m.vertex_color_use_as_albedo = true
 			out = m
-		"festes", "csigahaz", "tabla_bolt", "kocsi", "busz":
-			# the hand-painted snails on the wagon, and its number plate; the caravan's name; the buyer's van; the bus
+		"festes", "csigahaz", "tabla_bolt", "kocsi", "busz", "jelek":
+			# the hand-painted snails on the wagon, and its number plate; the caravan's name; the buyer's van; the bus;
+			# the signs of the ranch, the pumpkins, the water tower and the radio station (tools/jelek.py)
 			out = _painted({"festes": "gear_festes", "csigahaz": "tabla_csigahaz"}.get(n, n))
 		"busz_fel":
 			# the lit board over the windscreen of the bus and the clocks on its dashboard

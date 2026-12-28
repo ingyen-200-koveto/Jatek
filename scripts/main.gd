@@ -165,7 +165,7 @@ func _ready() -> void:
 	if _args.has("home"):
 		# test runs: a base with everything bought and one of each rare snail
 		Game.no_save = true
-		Game.garden = {"bed": true, "barrel": true, "compost": true, "glass": true}
+		Game.garden = {"bed": true, "barrel": true, "compost": true, "glass": true, "pumpkins": true, "ranch": true}
 		Game.tanks = 3
 		Game.aquarium = true
 		Game.lettuce = 23
@@ -3469,7 +3469,7 @@ func _test_belongings() -> void:
 		var v := String(_args.get(key, ""))
 		return everything if v == "all" else Array(v.split(",", false))
 	if _args.has("garden"):
-		for id in list.call("garden", ["bed", "barrel", "compost", "glass"]):
+		for id in list.call("garden", Game.GARDEN.map(func(g: Dictionary) -> String: return g.id)):
 			Game.garden[id] = true
 	if _args.has("lettuce"):
 		Game.lettuce = int(_args.lettuce)
@@ -3478,7 +3478,7 @@ func _test_belongings() -> void:
 	if _args.has("kit"):
 		Game.kit = list.call("kit", Village.KIT.keys())
 	if _args.has("village"):
-		Game.village = list.call("village", ["lampak", "ora", "bolt", "szinpad"])
+		Game.village = list.call("village", Village.on_offer().map(func(r: Dictionary) -> String: return r.id))
 	if _args.has("keep"):
 		for sp in list.call("keep", ["2", "3", "4", "5", "6", "7"]):
 			var r: Array = Snail.RARE[int(sp)]
@@ -3498,7 +3498,7 @@ func _test_belongings() -> void:
 	if _args.has("fest"):
 		# everything is ready for the festival (--fest=kut|rom|les|kilato: and that is where the snail is)
 		Game.story.ch = Game.CHAPTERS.size() - 1
-		Game.village = ["lampak", "ora", "bolt", "szinpad"]
+		Game.village = Village.on_offer().map(func(r: Dictionary) -> String: return r.id)
 		Game.pages = Village.PAGES.duplicate()
 		Game.maps = Maps.LIST.duplicate()
 		Game.debt.paid = Village.DEBT.size()

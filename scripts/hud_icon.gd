@@ -40,6 +40,13 @@ func _disc(x: float, y: float, rad: float, col: Color) -> void:
 func _line(x0: float, y0: float, x1: float, y1: float, col: Color, w: float) -> void:
 	draw_line(_p(x0, y0), _p(x1, y1), col, w * _r, true)
 
+## A lying egg shape: half as wide and as high as w and h.
+func _blob(x: float, y: float, w: float, h: float, col: Color) -> void:
+	var a := PackedVector2Array()
+	for i in 24:
+		a.append(_p(x + cos(TAU * i / 24.0) * w, y + sin(TAU * i / 24.0) * h))
+	draw_colored_polygon(a, col)
+
 ## A snail seen from the side: its shell, the line of its whorls, its skin. back: wound the other way.
 func _snail(shell: Color, line: Color, skin: Color, eye: Color, back := false) -> void:
 	_poly([[-0.95, 0.62], [0.85, 0.62], [0.95, 0.4], [0.62, 0.3], [-0.7, 0.38]], skin)
@@ -683,6 +690,55 @@ func _draw() -> void:
 				_line(sx, -0.20 if absf(sx) > 0.5 else -0.72, sx, 0.86, fr, 0.09)
 			_line(-0.86, -0.18, 0.86, -0.18, fr, 0.08)
 			_line(-0.92, 0.84, 0.92, 0.84, Color(0.62, 0.55, 0.46), 0.14)
+		"pumpkins":
+			var pk := Color(0.95, 0.50, 0.12)
+			for q in [[-0.60, 0.34, 0.16], [0.60, 0.34, 0.16], [-0.34, 0.44, 0.05], [0.34, 0.44, 0.05], [0.0, 0.40, -0.04]]:
+				_blob(q[0], 0.24, q[1], 0.62, pk.darkened(q[2]))
+			_line(-0.10, -0.28, -0.13, 0.70, pk.darkened(0.30), 0.05)
+			_line(0.42, -0.18, 0.46, 0.60, pk.darkened(0.34), 0.05)
+			_line(-0.44, -0.14, -0.50, 0.60, Color(1.0, 0.80, 0.52, 0.75), 0.07)
+			_poly([[-0.12, -0.34], [-0.06, -0.70], [0.10, -0.92], [0.28, -0.82], [0.13, -0.62], [0.12, -0.34]], Color(0.42, 0.50, 0.24))
+			_poly([[0.10, -0.42], [0.42, -0.74], [0.86, -0.62], [0.72, -0.28], [0.36, -0.24]], Color(0.36, 0.64, 0.26))
+			_line(0.16, -0.40, 0.70, -0.54, Color(0.24, 0.46, 0.18), 0.05)
+		"ranch":
+			var red := Color(0.74, 0.17, 0.13)
+			var wh := Color(0.96, 0.94, 0.88)
+			_poly([[-0.72, 0.90], [-0.72, -0.10], [-0.46, -0.58], [0.0, -0.84], [0.46, -0.58], [0.72, -0.10], [0.72, 0.90]], red)
+			draw_polyline(PackedVector2Array([_p(-0.90, 0.04), _p(-0.52, -0.62), _p(0.0, -0.92), _p(0.52, -0.62), _p(0.90, 0.04)]), Color(0.34, 0.36, 0.40), 0.17 * _r, true)
+			_rect(-0.40, 0.18, 0.40, 0.92, wh)
+			for sx in [-1.0, 1.0]:
+				_rect(minf(sx * 0.04, sx * 0.33), 0.26, maxf(sx * 0.04, sx * 0.33), 0.90, red.darkened(0.12))
+				_line(sx * 0.04, 0.27, sx * 0.33, 0.89, wh, 0.06)
+				_line(sx * 0.33, 0.27, sx * 0.04, 0.89, wh, 0.06)
+			_disc(0, -0.28, 0.25, wh)
+			draw_arc(_p(0, -0.28), 0.15 * _r, 0, TAU * 0.92, 20, Color(0.55, 0.34, 0.18), 0.075 * _r, true)
+			_disc(0.01, -0.29, 0.055, Color(0.55, 0.34, 0.18))
+		"watertower":
+			var tin := Color(0.80, 0.85, 0.88)
+			for sx in [-1.0, 1.0]:
+				_line(sx * 0.40, 0.10, sx * 0.62, 0.96, Color(0.56, 0.60, 0.64), 0.09)
+				_line(sx * 0.46, 0.34, -sx * 0.56, 0.72, Color(0.56, 0.60, 0.64, 0.8), 0.045)
+			_line(0, 0.10, 0, 0.96, Color(0.62, 0.66, 0.70), 0.15)
+			_poly([[-0.62, 0.10], [0.62, 0.10], [0.30, 0.32], [-0.30, 0.32]], tin.darkened(0.30))
+			_rect(-0.62, -0.46, 0.62, 0.12, tin)
+			_rect(0.26, -0.46, 0.62, 0.12, tin.darkened(0.14))
+			_poly([[-0.74, -0.44], [0.0, -0.94], [0.74, -0.44]], Color(0.74, 0.24, 0.18))
+			_rect(-0.70, 0.06, 0.70, 0.15, tin.darkened(0.34))
+			_disc(-0.10, -0.17, 0.20, Color(0.18, 0.30, 0.46))
+			draw_arc(_p(-0.10, -0.17), 0.11 * _r, 0, TAU * 0.9, 16, tin, 0.06 * _r, true)
+		"radio":
+			var st := Color(0.86, 0.30, 0.22)
+			for sx in [-1.0, 1.0]:
+				_line(0, -0.52, sx * 0.42, 0.94, st, 0.10)
+			for q in [[0.10, 0.18], [0.24, 0.52], [0.36, 0.86]]:
+				_line(-float(q[0]) * 0.92, float(q[1]) - 0.16, float(q[0]) * 0.92, float(q[1]) - 0.16, Color(0.94, 0.93, 0.90), 0.07)
+			_line(-0.10, 0.02, 0.24, 0.36, Color(0.94, 0.93, 0.90), 0.06)
+			_line(0.24, 0.36, -0.36, 0.70, Color(0.94, 0.93, 0.90), 0.06)
+			for sx in [-1.0, 1.0]:
+				var mid := 0.0 if sx > 0.0 else PI
+				for k in 3:
+					draw_arc(_p(0, -0.58), (0.36 + 0.24 * k) * _r, mid - 0.62, mid + 0.62, 14, Color(1.0, 0.84, 0.36, 0.95 - 0.25 * k), 0.09 * _r, true)
+			_disc(0, -0.58, 0.15, Color(1.0, 0.90, 0.55))
 		"tank", "aqua":
 			# what the rare ones live in: a glass box, dry or with water
 			var wet := kind == "aqua"
