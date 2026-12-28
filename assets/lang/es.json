@@ -1140,5 +1140,6 @@
 "fine_water": "Agua detallada",
 "use_bike": "[{interact}] Subir a la bici",
 "bike_off": "[{interact}] Bajar",
-"hint_bike": "[{move_forward}] pedalear, [{move_back}] frenar, [{move_left}] [{move_right}] girar, [{sprint}] pedalear más fuerte."
+"hint_bike": "[{move_forward}] pedalear, [{move_back}] frenar, [{move_left}] [{move_right}] girar, [{sprint}] pedalear más fuerte.",
+"n_birds": "¡Becadas! También andan tras los caracoles. Acércate y saldrán volando."
 }

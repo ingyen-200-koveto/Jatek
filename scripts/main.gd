@@ -47,6 +47,7 @@ var _dropped := {}              # peer -> their bucket, lying where the deer dro
 var pairs: Pairs                # what two of us do together
 var rides: Rides                # the boat on the lake, the handcar on the railway
 var bikes: Bikes                # and the bicycles
+var birds: Birds                # the woodcocks that come down among the snails
 var errands: Errands            # what the people in the houses ask for
 var talk: Talk                  # a word with somebody
 var _door_t := 0.0
@@ -269,6 +270,10 @@ func _ready() -> void:
 	bikes.m = self
 	add_child(bikes)
 	bikes.least = int(_args.get("bikes", "1"))
+	birds = Birds.new()
+	birds.process_mode = Node.PROCESS_MODE_PAUSABLE
+	birds.m = self
+	add_child(birds)
 	errands = Errands.new()
 	errands.process_mode = Node.PROCESS_MODE_PAUSABLE
 	errands.m = self
@@ -910,6 +915,12 @@ func _begin_night(d: Dictionary) -> void:
 		rides.load_state(d.rides)
 	if typeof(d.get("bikes")) == TYPE_ARRAY:
 		bikes.load_state(d.bikes)
+	if Net.is_host():
+		birds.begin(length)
+		if _args.has("birds"):
+			birds.at = float(_args.birds)
+	elif typeof(d.get("birds")) == TYPE_ARRAY:
+		birds.load_state(d.birds)
 	if d.has("errands"):
 		errands.on_msg("errand", 0, ["", "sync", 0, d.errands, "", 0])
 	for h in d.get("doors", []):
@@ -1343,6 +1354,7 @@ func _process(dt: float) -> void:
 	_fest_step(dt)
 	_hedgehog(dt, pos)
 	_deer_step(dt, pos)
+	birds.step(dt)
 	pairs.step(dt)
 	rides.step(dt)
 	bikes.step(dt)
@@ -1958,6 +1970,7 @@ func _clear_deer() -> void:
 	pairs.clear()
 	rides.clear()
 	bikes.clear()
+	birds.clear()
 	if deer:
 		deer.queue_free()
 		deer = null
@@ -2670,7 +2683,7 @@ func _on_player(kind: String, data: Variant) -> void:
 # --- messages --------------------------------------------------------------------------------
 
 func _on_msg(kind: String, from: int, data: Variant) -> void:
-	if rides.on_msg(kind, from, data) or bikes.on_msg(kind, from, data) or errands.on_msg(kind, from, data) or talk.on_msg(kind, from, data):
+	if rides.on_msg(kind, from, data) or bikes.on_msg(kind, from, data) or birds.on_msg(kind, from, data) or errands.on_msg(kind, from, data) or talk.on_msg(kind, from, data):
 		return
 	if pairs.on_msg(kind, from, data):
 		return
@@ -2755,6 +2768,7 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 					n["cart"] = _cart_state()
 				n["rides"] = rides.snapshot()
 				n["bikes"] = bikes.snapshot()
+				n["birds"] = birds.snapshot()
 				n["errands"] = errands.has
 				if world is WorldValley:
 					n["doors"] = (world as WorldValley).things.homes.open_doors()
@@ -4153,7 +4167,7 @@ func _test_hooks() -> void:
 			ui.go_home.emit()
 		if _frames == int(_args.press_home) + 150:
 			print("[home] mode=%d roam=%s screen=%s map=%s" % [mode, _roam, ui.screen, world.map_id])
-	if _args.has("walk_hold") and mode == Mode.PLAY:
+	if _args.has("walk_hold") and mode == Mode.PLAY and t >= float(_args.get("walk_from", "0")):
 		# test: keep walking forward and say what happens while a snail sits in the palm
 		Input.action_press("move_forward")
 		if player.view.busy() and _frames % 5 == 0:
@@ -4460,6 +4474,11 @@ func _photo(now: float) -> void:
 			x = world.walls[(world as WorldValley).things.places.bell_wall].x
 		elif what.begins_with("home:"):
 			x = (world as WorldValley).things.home(what.get_slice("/", 0).substr(5))
+		elif what.begins_with("bird/"):
+			var bn := int(what.get_slice("/", 1))
+			if bn < birds.list.size() and birds.list[bn]:
+				_args["_bird"] = (birds.list[bn] as Bird).global_position
+			x = Transform3D(Basis(Vector3.UP, 0.0001), _args.get("_bird", player.position))
 		elif what.begins_with("snail/"):
 			# the nearest one of the rarest kind that is out
 			var best := -1.0

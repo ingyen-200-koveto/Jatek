@@ -7,6 +7,7 @@ extends RefCounted
 var skel: Skeleton3D
 var parts := {}                # the meshes by name
 var _turns: Array = []         # [node, bone, the bone's basis at rest in the model, its own turn at rest]
+var _moves: Array = []         # [node, bone, its place at rest, model to its parent's own directions, the node's place at rest]
 var _rest := {}                # node -> where its joint is in the model at rest
 var _to_model := Transform3D.IDENTITY
 
@@ -34,6 +35,14 @@ func pivot(bone: String, parent: Node3D) -> Node3D:
 	_turns.append([p, i, g.basis.orthonormalized(), skel.get_bone_rest(i).basis.get_rotation_quaternion()])
 	return p
 
+## This one's joint may also be shifted (a neck that stretches): pose() hands that on as well.
+func slides(p: Node3D) -> void:
+	for r: Array in _turns:
+		if r[0] == p:
+			var up := skel.get_bone_parent(r[1])
+			var g := (_to_model * skel.get_bone_global_rest(up)).basis.orthonormalized() if up >= 0 else _to_model.basis.orthonormalized()
+			_moves.append([p, r[1], skel.get_bone_rest(r[1]).origin, g.inverse(), p.position])
+
 func joint(p: Node3D) -> Vector3:
 	return _rest[p]
 
@@ -42,3 +51,5 @@ func pose() -> void:
 		var g: Basis = r[2]
 		var x := (g.inverse() * (r[0] as Node3D).basis * g).get_rotation_quaternion()
 		skel.set_bone_pose_rotation(r[1], (r[3] as Quaternion) * x)
+	for r: Array in _moves:
+		skel.set_bone_pose_position(r[1], (r[2] as Vector3) + (r[3] as Basis) * ((r[0] as Node3D).position - (r[4] as Vector3)))

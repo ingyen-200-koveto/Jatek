@@ -1140,5 +1140,6 @@
 "fine_water": "Detailliertes Wasser",
 "use_bike": "[{interact}] Aufs Rad steigen",
 "bike_off": "[{interact}] Absteigen",
-"hint_bike": "[{move_forward}] treten, [{move_back}] bremsen, [{move_left}] [{move_right}] lenken, [{sprint}] kräftiger treten."
+"hint_bike": "[{move_forward}] treten, [{move_back}] bremsen, [{move_left}] [{move_right}] lenken, [{sprint}] kräftiger treten.",
+"n_birds": "Waldschnepfen! Sie sind auch hinter den Schnecken her. Geh hin, dann fliegen sie weg."
 }

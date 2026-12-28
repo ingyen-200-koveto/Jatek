@@ -1140,5 +1140,6 @@
 "fine_water": "Szczegółowa woda",
 "use_bike": "[{interact}] Wsiądź na rower",
 "bike_off": "[{interact}] Zsiądź",
-"hint_bike": "[{move_forward}] pedałuj, [{move_back}] hamuj, [{move_left}] [{move_right}] skręcaj, [{sprint}] pedałuj mocniej."
+"hint_bike": "[{move_forward}] pedałuj, [{move_back}] hamuj, [{move_left}] [{move_right}] skręcaj, [{sprint}] pedałuj mocniej.",
+"n_birds": "Słonki! One też polują na ślimaki. Podejdź, a odlecą."
 }

@@ -856,6 +856,7 @@ const TXT := {
 	"n_hog": ["Ő is csigára vadászik. Ha túl közel mész, összegömbölyödik.", "It is after the snails too. Get too close and it rolls into a ball."],
 	"n_hog_ate": ["A süni bekapott egy csigát az orrod előtt.", "The hedgehog snapped up a snail right in front of you."],
 	"n_hog_ouch": ["Au! Ez szúr.", "Ouch! Prickly."],
+	"n_birds": ["Erdei szalonkák! Ők is csigára vadásznak. Ha odamész, felröppennek.", "Woodcocks! They are after the snails too. Walk up to them and they fly off."],
 	"n_deer_t": ["Szarvas a mező szélén!", "A deer at the edge of the field!"],
 	"n_deer": ["Nem a csiga kell neki, hanem a vödröd. Ha reccsenést hallasz, fordulj meg és világíts rá!", "It isn't after the snails. It's after your bucket. If you hear a twig snap, turn around and shine your lamp on it!"],
 	"n_grab_t": ["A szarvas elvitte a vödröt!", "The deer took the bucket!"],
@@ -1322,7 +1323,8 @@ func _ready() -> void:
 		"rain_loop", "frogs_loop", "crickets_loop", "hog_sniff", "hog_huff", "hog_munch", "deer_twig", "deer_bark", "deer_thud", "drip1", "drip2", "drip3", "pop", "sizzle", "hammer", "drill", "tarp", "horn",
 		"bell", "heron", "zap", "locked", "gate", "paper_open", "paper_shut", "dog1", "dog2", "watering", "stew_loop",
 		"kolomp1", "kolomp2", "kolomp3", "salata", "ragcsal", "kurt", "szuszog", "petarda_fel", "petarda1", "petarda2", "petarda3", "fenykep",
-		"fall_slip", "fall_seat", "fall_back", "fall_up", "locsolo_loop", "radio_szignal", "bike_stand"]
+		"fall_slip", "fall_seat", "fall_back", "fall_up", "locsolo_loop", "radio_szignal", "bike_stand",
+		"bird_up", "bird_down", "peent", "peck"]
 	for on: String in Player.STEPS:
 		for i: int in Player.STEPS[on]:
 			names.append("step_%s%d" % [on, i + 1])

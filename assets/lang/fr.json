@@ -1140,5 +1140,6 @@
 "fine_water": "Eau détaillée",
 "use_bike": "[{interact}] Monter sur le vélo",
 "bike_off": "[{interact}] Descendre",
-"hint_bike": "[{move_forward}] pédaler, [{move_back}] freiner, [{move_left}] [{move_right}] tourner, [{sprint}] pédaler plus fort."
+"hint_bike": "[{move_forward}] pédaler, [{move_back}] freiner, [{move_left}] [{move_right}] tourner, [{sprint}] pédaler plus fort.",
+"n_birds": "Des bécasses ! Elles aussi chassent les escargots. Approche-toi et elles s'envolent."
 }

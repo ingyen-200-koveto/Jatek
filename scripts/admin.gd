@@ -481,7 +481,11 @@ func _page_night() -> void:
 		["Call the hedgehog", func():
 			m.beasts_now = true
 			m._hog_at = m.t
-			_fill(), room and m.hog == null and m.world.hog_ok]])
+			_fill(), room and m.hog == null and m.world.hog_ok],
+		["Call the birds", func():
+			m.beasts_now = true
+			m.birds.at = m.t
+			_fill(), m.world.hog_ok and not m.birds.any()]])
 
 # --- snails --------------------------------------------------------------------------------------------------
 
