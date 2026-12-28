@@ -1030,7 +1030,25 @@ def make_szalma(n=1024):
     save("szalma", np.clip(alb, 0.01, 1), 0.92 - 0.10 * h, h, strength=20.0, steepest=1.1)
 
 
+def make_zsindely(n=1024):
+    """Asphalt shingles, 0.6 m wide: crushed stone pressed into tar, thinner where the rain has washed it off.
+    Grey, the roof's colour comes from the model."""
+    r = np.random.default_rng(371)
+    big, _ = clods(n, 26000, 372, 2.2, 5.2)
+    grit = fbm(n, 0.35, 373, lo=60)
+    tone = ndimage.zoom(r.random((n // 4, n // 4)), 4, order=0)
+    tone = 0.6 * tone + 0.4 * ndimage.zoom(r.random((n // 8, n // 8)), 8, order=0)
+    bare = smooth(0.60, 0.84, fbm(n, 1.6, 374, lo=5, hi=120))
+    cloud = fbm(n, 2.2, 375, lo=2)
+    v = 0.46 + 0.17 * (big - 0.5) + 0.22 * (tone - 0.5) + 0.10 * (grit - 0.5) + 0.12 * (cloud - 0.5) - 0.17 * bare
+    alb = v[..., None] * mixc(col(1.03, 1.0, 0.95), col(0.97, 1.0, 1.04), tone)
+    h = 0.55 * big + 0.25 * grit - 0.22 * bare
+    print("zsindely linear mean", alb.mean((0, 1)))
+    save("zsindely", np.clip(alb, 0.02, 1), 0.93 - 0.05 * bare, h, strength=7.0, steepest=0.9)
+
+
 JOBS = {
+    "zsindely": make_zsindely,
     "szalma": make_szalma,
     "vakolat": make_vakolat, "ko": make_ko, "cserep": make_cserep,
     "litter": make_litter, "mud": make_mud, "grass": make_grass, "road": make_road, "moss": make_moss,

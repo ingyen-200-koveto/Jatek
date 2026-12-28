@@ -40,7 +40,7 @@ const TABS := [["gear", "Gear"], ["night", "Night"], ["snails", "Snails"], ["hom
 const GEAR := {"bucket": "Container", "tool": "Picking tool", "lamp": "Headlamp", "boots": "Boots", "coat": "Coat", "cart": "Handcart"}
 const PLACES := [
 	["home", "Home, at the gate"], ["van", "The buyer"], ["ter", "Town square"], ["templom", "Church"], ["bolt", "Store"], ["kut", "Windmill"],
-	["kereszt", "Roadside cross"], ["kaptarak", "Beehives"], ["rom", "Ruined cabin"], ["les", "Deer stand"], ["suni", "The hedgehog's nest"], ["pince", "Cellar entrance"],
+	["kereszt", "Historical marker"], ["kaptarak", "Beehives"], ["rom", "Ruined cabin"], ["les", "Deer stand"], ["suni", "The hedgehog's nest"], ["pince", "Cellar entrance"],
 	["kilato", "Lookout"], ["to_part", "Lakeside, boat"], ["allomas", "Train depot"], ["sorompo", "Railroad crossing"], ["gyumolcsos", "Orchard"],
 	["malom", "Watermill"], ["var", "Old fort"], ["banya", "Quarry"],
 ]

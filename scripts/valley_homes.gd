@@ -11,22 +11,23 @@ const FALU := Gear.FALU
 const BUTOR := Gear.BUTOR
 const VIDEK := Gear.VIDEK
 
-## The houses: model (a, b with a porch; c, d the station, e of reed; m the mill), the colour of the
-## woodwork outside, of the walls inside and of the furniture, and who lives there.
+## The houses: model (a the farmhouse, b the bungalow, both with a porch; c the old farmhouse, d the depot, e the
+## fisherman's shack; m the mill), the colour of its boards, of the walls inside and of the furniture, who lives
+## there, the colour of shutters and door, and of the roof.
 const HOMES := {
-	"haz1": ["a", Color(0.42, 0.52, 0.62), Color(0.90, 0.80, 0.58), Color(0.38, 0.52, 0.60), "nep1"],
-	"haz2": ["b", Color(0.60, 0.42, 0.24), Color(0.86, 0.72, 0.62), Color(0.80, 0.68, 0.46), "nep5"],
-	"haz3": ["c", Color(0.45, 0.52, 0.45), Color(0.70, 0.78, 0.68), Color(0.62, 0.56, 0.44), "lako3"],
-	"haz4": ["a", Color(0.56, 0.28, 0.22), Color(0.88, 0.74, 0.70), Color(0.62, 0.30, 0.26), "boltos"],
-	"haz5": ["b", Color(0.36, 0.48, 0.37), Color(0.72, 0.80, 0.80), Color(0.36, 0.48, 0.38), "nep3"],
-	"haz6": ["c", Color(0.72, 0.60, 0.36), Color(0.88, 0.82, 0.68), Color(0.68, 0.54, 0.30), "nep7"],
-	"haz7": ["c", Color(0.30, 0.42, 0.52), Color(0.78, 0.76, 0.70), Color(0.34, 0.46, 0.54), "nep4"],
-	"haz8": ["a", Color(0.62, 0.36, 0.38), Color(0.90, 0.80, 0.80), Color(0.72, 0.48, 0.50), "lako8"],
-	"haz9": ["b", Color(0.34, 0.50, 0.46), Color(0.94, 0.90, 0.80), Color(0.34, 0.54, 0.50), "lako9"],
-	"haz10": ["c", Color(0.33, 0.42, 0.28), Color(0.74, 0.76, 0.62), Color(0.40, 0.46, 0.30), "lako10"],
-	"allomas": ["d", Color(0.27, 0.36, 0.30), Color(0.80, 0.76, 0.60), Color(0.30, 0.42, 0.36), "bakter"],
-	"halaszhaz": ["e", Color(0.28, 0.42, 0.55), Color(0.74, 0.82, 0.84), Color(0.32, 0.46, 0.56), "halasz"],
-	"malom": ["m", Color(0.52, 0.40, 0.27), Color(0.90, 0.87, 0.80), Color(0.60, 0.48, 0.33), "nep6"],
+	"haz1": ["a", Color(0.95, 0.94, 0.90), Color(0.90, 0.80, 0.58), Color(0.38, 0.52, 0.60), "nep1", Color(0.13, 0.24, 0.18), Color(0.33, 0.34, 0.36)],
+	"haz2": ["b", Color(0.55, 0.62, 0.48), Color(0.86, 0.72, 0.62), Color(0.80, 0.68, 0.46), "nep5", Color(0.42, 0.16, 0.13), Color(0.40, 0.31, 0.25)],
+	"haz3": ["c", Color(0.86, 0.85, 0.80), Color(0.70, 0.78, 0.68), Color(0.62, 0.56, 0.44), "lako3", Color(0.40, 0.47, 0.45), Color(0.62, 0.60, 0.57)],
+	"haz4": ["a", Color(0.93, 0.84, 0.60), Color(0.88, 0.74, 0.70), Color(0.62, 0.30, 0.26), "boltos", Color(0.14, 0.19, 0.28), Color(0.30, 0.31, 0.33)],
+	"haz5": ["b", Color(0.80, 0.66, 0.45), Color(0.72, 0.80, 0.80), Color(0.36, 0.48, 0.38), "nep3", Color(0.16, 0.29, 0.21), Color(0.28, 0.36, 0.30)],
+	"haz6": ["c", Color(0.55, 0.22, 0.17), Color(0.88, 0.82, 0.68), Color(0.68, 0.54, 0.30), "nep7", Color(0.85, 0.80, 0.66), Color(0.58, 0.58, 0.57)],
+	"haz7": ["c", Color(0.68, 0.80, 0.72), Color(0.78, 0.76, 0.70), Color(0.34, 0.46, 0.54), "nep4", Color(0.16, 0.34, 0.36), Color(0.62, 0.58, 0.54)],
+	"haz8": ["a", Color(0.62, 0.72, 0.78), Color(0.90, 0.80, 0.80), Color(0.72, 0.48, 0.50), "lako8", Color(0.54, 0.16, 0.13), Color(0.38, 0.30, 0.25)],
+	"haz9": ["b", Color(0.42, 0.52, 0.60), Color(0.94, 0.90, 0.80), Color(0.34, 0.54, 0.50), "lako9", Color(0.78, 0.56, 0.22), Color(0.31, 0.32, 0.34)],
+	"haz10": ["c", Color(0.90, 0.72, 0.52), Color(0.74, 0.76, 0.62), Color(0.40, 0.46, 0.30), "lako10", Color(0.27, 0.36, 0.24), Color(0.56, 0.50, 0.46)],
+	"allomas": ["d", Color(0.88, 0.72, 0.42), Color(0.80, 0.76, 0.60), Color(0.30, 0.42, 0.36), "bakter", Color(0.22, 0.34, 0.27), Color(0.42, 0.27, 0.22)],
+	"halaszhaz": ["e", Color(1.0, 1.0, 1.0), Color(0.74, 0.82, 0.84), Color(0.32, 0.46, 0.56), "halasz", Color(0.20, 0.42, 0.56), Color(1.0, 1.0, 1.0)],
+	"malom": ["m", Color(0.46, 0.15, 0.11), Color(0.90, 0.87, 0.80), Color(0.60, 0.48, 0.33), "nep6", Color(0.20, 0.27, 0.22), Color(1.0, 1.0, 1.0)],
 }
 const FLOOR_P := 0.24                    # how high the floor is behind a porch, and without one
 const FLOOR_C := 0.20
@@ -115,7 +116,7 @@ func _one(id: String) -> void:
 	var xf := t.home(id)
 	var p := porch(kind)
 	var fy := FLOOR_P if p else FLOOR_C
-	var lights := _shell(id, kind, xf, d[1])
+	var lights := _shell(id, kind, xf, d)
 	# the hollow walls: back, street gable, the store room for a block, the front on both sides of the door, the partition
 	var front := 1.35 if p else 2.70
 	var store := 1.62 if p else 2.95
@@ -138,7 +139,7 @@ func _one(id: String) -> void:
 	# the door
 	var hinge := Vector3(dx - 0.38 + 0.066, fy, front - 0.124)
 	var leaf := t.put("haz_ajto", FALU, xf * Transform3D(Basis(), hinge), 70.0, false)
-	ValleyThings.paint(leaf, d[1])
+	ValleyThings.paint(leaf, d[5])
 	var body := t.solid(xf, Vector3(dx, 1.1, front - 0.10), Vector3(0.80, 2.2, 0.16), 0.0, false)
 	# what is only drawn when one can see it
 	var room := Node3D.new()
@@ -166,12 +167,25 @@ func _one(id: String) -> void:
 		"door": xf * Vector3(dx, fy, front - 0.1), "in": inner(kind), "furnished": false, "who": null, "lights": lights, "swing": null, "tv": null}
 
 ## The house from outside: walls, roof, panes, the porch, the light that falls out of its windows.
-func _shell(id: String, kind: String, xf: Transform3D, wood: Color) -> Array:
+func _shell(id: String, kind: String, xf: Transform3D, d: Array) -> Array:
 	var src := VIDEK if kind == "m" else FALU
 	var stem := "malom" if kind == "m" else "haz_" + kind
-	t.put("malom_teto" if kind == "m" else ("haz_nad" if kind == "e" else "haz_teto"), src, xf, 0.0, false)
+	if kind == "m":
+		t.put("malom_teto", src, xf, 0.0, false)
+	else:
+		t.put("haz_teto", src, xf, 0.0, false)
+		var skin := t.put({"c": "haz_teto_bado", "e": "haz_nad"}.get(kind, "haz_teto_szin"), src, xf, 0.0, false)
+		if kind != "e":
+			ValleyThings.paint(skin, d[6])
+		# a gutter along each side (the depot's front has the roof over its platform there)
+		for back in 2:
+			if back == 1 or kind != "d":
+				t.put("haz_csatorna", src, xf * Transform3D(Basis(Vector3.UP, PI * back), Vector3.ZERO), 60.0, false)
 	t.put(stem, src, xf, 0.0, false)
-	ValleyThings.paint(t.put(stem + "_szin", src, xf, 90.0, false), wood)
+	var boards := t.put(stem + "_szin", src, xf, 0.0, false)
+	if kind != "e":
+		ValleyThings.paint(boards, d[1])
+	ValleyThings.paint(t.put(stem + "_disz", src, xf, 110.0, false), d[5])
 	var pane := t.put(stem + "_uveg", src, xf, 0.0, false)
 	pane.set_instance_shader_parameter("lit", 1.0)
 	var p := porch(kind)
@@ -182,12 +196,13 @@ func _shell(id: String, kind: String, xf: Transform3D, wood: Color) -> Array:
 	if p:
 		# the eaves' shadow over the porch
 		t._shade(xf, -4.86, 4.86, 2.66, 0.2, Vector2(0.30, 0.38), 1.86, 4.5)
-		# the porch: its floor, the wall with the arch at one end, what closes the other, the balustrades
-		w.deck(xf, Vector2(0.0, 2.04), Vector2(4.9, 0.70), 0.245)
-		w.deck(xf, Vector2(-1.22, 2.94), Vector2(0.58, 0.18), 0.125)
-		t.solid(xf, Vector3(-4.78, 1.2, 1.49), Vector3(0.26, 2.4, 0.26))
-		t.solid(xf, Vector3(-4.78, 1.2, 2.58), Vector3(0.26, 2.4, 0.30))
-		t.solid(xf, Vector3(4.78, 1.2, 2.04), Vector3(0.26, 2.4, 1.42))
+		# the porch: its floor, a step in front and one at the street end, its corner posts, the balustrades
+		w.deck(xf, Vector2(0.0, 2.04), Vector2(4.9, 0.70), 0.245, true)
+		w.deck(xf, Vector2(-1.22, 2.94), Vector2(0.58, 0.18), 0.125, true)
+		w.deck(xf, Vector2(-5.10, 1.98), Vector2(0.18, 0.46), 0.125, true)
+		for s: float in [-1.0, 1.0]:
+			t.solid(xf, Vector3(s * 4.78, 1.2, 2.58), Vector3(0.26, 2.4, 0.30))
+		t.solid(xf, Vector3(4.82, 0.7, 1.92), Vector3(0.16, 1.3, 1.18))
 		t.solid(xf, Vector3(-3.66, 0.7, 2.60), Vector3(2.42, 1.3, 0.16))
 		t.solid(xf, Vector3(2.40, 0.7, 2.60), Vector3(4.80, 1.3, 0.16))
 		lights.append(t.glow(xf * Vector3(0.35, 1.35, 1.95), 0.35, 4.0))
@@ -197,9 +212,15 @@ func _shell(id: String, kind: String, xf: Transform3D, wood: Color) -> Array:
 		t.put("pad", FALU, xf * Transform3D(Basis(), Vector3(1.55, 0.245, 1.62)), 50.0, false)
 		t.put("tejeskanna", FALU, xf * Transform3D(Basis(Vector3.UP, 0.7), Vector3(3.85, 0.245, 1.62)), 50.0, false)
 	else:
-		w.deck(xf, Vector2(-0.55, 2.94), Vector2(0.52, 0.23), 0.19)
+		w.deck(xf, Vector2(-0.55, 2.94), Vector2(0.55, 0.23), 0.18)
 		lights.append(t.glow(xf * Vector3(1.75, 1.35, 3.35), 0.35, 4.0))
 		lights.append(t.glow(xf * Vector3(-5.6, 1.3, -0.8), 0.30, 3.6))
+	if kind == "d":
+		# the roof over the platform on its four posts
+		t._awning(xf, -4.95, 4.95, Vector2(3.0, 1.86), Vector2(5.15, 1.68))
+		w.shelter(xf * Vector3(0, 0, 4.1), Vector3(9.9, 1.8, 2.2), xf.basis.get_euler().y)
+		for x: float in [-4.55, -1.62, 1.62, 4.55]:
+			t.post(xf, Vector3(x, 0, 4.83), 0.10, 1.8)
 	if id == "haz3":
 		t._tv = lights
 	t._homes[id] = [pane, lights, t._smoke(xf * Vector3(1.15, ValleyThings.ROOF + up - 0.05, -0.42))]

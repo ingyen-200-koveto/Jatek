@@ -279,7 +279,7 @@ func _loan_buckets(world: World, at: Vector3) -> void:
 	card.rotation = Vector3(0.05, 0.06, 0.03)
 	_loan.add_child(card)
 	card.add_child(MeshLib.box(Vector3(0.36, 0.17, 0.004), MeshLib.std(Color(0.80, 0.70, 0.52), 0.95), Vector3.ZERO))
-	var l := ValleyThings.words(Game.t("sign_spare"), 0.31, 0.095, Color(0.14, 0.09, 0.06), "Fredoka")
+	var l := ValleyThings.words(Game.en("sign_spare"), 0.31, 0.095, Color(0.14, 0.09, 0.06), "Fredoka")
 	l.position = Vector3(0, 0, -0.0035)
 	l.rotation.y = PI
 	card.add_child(l)

@@ -1327,6 +1327,10 @@ func t(key: String) -> String:
 	var pair: Array = TXT.get(key, [key, key])
 	return keys_in(pick(pair, key))
 
+## What is painted on a sign stays in the language of the place.
+func en(key: String) -> String:
+	return String((TXT.get(key, [key, key]) as Array)[1])
+
 ## The same with a number in it.
 func tn(key: String, n: int) -> String:
 	return one(t(key) % n, n)

@@ -363,31 +363,48 @@ static func _puff() -> StandardMaterial3D:
 		_puff_mat.roughness = 1.0
 	return _puff_mat
 
+## The general store: a false front, a porch of boards along the whole of it (tools/blender/uzlet.py).
 func _shop() -> void:
 	var xf := home("bolt")
 	put("bolt", FALU, xf, 0.0, false)
 	put("bolt_teto", FALU, xf, 0.0, false)
-	put("bolt_felirat", FALU, xf, 60.0, false)
-	paint(put("bolt_szin", FALU, xf, 90.0, false), Color(0.33, 0.44, 0.38))
+	put("bolt_felirat", FALU, xf, 110.0, false)
+	paint(put("bolt_szin", FALU, xf, 0.0, false), Color(0.60, 0.20, 0.15))
+	paint(put("bolt_disz", FALU, xf, 90.0, false), Color(0.20, 0.30, 0.25))
 	var pane := put("bolt_uveg", FALU, xf, 0.0, false)
 	pane.set_instance_shader_parameter("lit", 0.0)
-	_shade(xf, -4.92, 4.92, 2.90, 2.9, Vector2(0.38, 0.36), 2.70, 5.30)
+	_shade(xf, -4.92, 4.92, 2.90, 2.9, Vector2(0.28, 0.34), 2.76, 5.30)
+	_awning(xf, -5.2, 5.2, Vector2(2.95, 2.60), Vector2(4.47, 2.22))
+	_awning(xf, -5.0, 5.0, Vector2(2.92, 4.10), Vector2(2.93, 2.60))
 	w.shelter(xf.origin, Vector3(10.6, 4.4, 6.6), xf.basis.get_euler().y)
-	Blinds.new().roof(-5.1, 5.1, 3.1, 2.72, 5.12, -4.85, 4.85, -0.35, 2.80).block(-4.85, 4.85, -2.80, 2.80, -0.35, 2.9).put(self, xf)
+	w.shelter(xf * Vector3(0, 0, 3.72), Vector3(10.4, 2.3, 1.5), xf.basis.get_euler().y)
+	Blinds.new().roof(-5.1, 5.1, 3.1, 2.72, 5.12, -4.85, 4.85, -0.35, 2.80).block(-4.85, 4.85, -2.80, 2.80, -0.35, 2.9).wall(Vector2(-4.85, 2.90), Vector2(4.85, 2.90), 2.7, 4.0).put(self, xf)
 	solid(xf, Vector3(0, 1.6, 0), Vector3(10.0, 3.6, 6.0))
-	w.deck(xf, Vector2(0, 3.36), Vector2(0.95, 0.36), 0.075)
-	w.deck(xf, Vector2(0, 3.18), Vector2(0.78, 0.19), 0.205)
-	for q: Array in [[0.95, 3.72, 0.3], [1.22, 3.58, 1.9]]:
-		put("tejeskanna", FALU, xf * Transform3D(Basis(Vector3.UP, q[2]), Vector3(q[0], 0, q[1])), 50.0)
-	solid(xf, Vector3(1.09, 0.3, 3.65), Vector3(0.5, 0.6, 0.36))
-	var lights: Array = [glow(xf * Vector3(-2.6, 1.6, 3.9), 0.7, 5.0), glow(xf * Vector3(2.6, 1.6, 3.9), 0.7, 5.0)]
+	w.deck(xf, Vector2(0, 3.70), Vector2(5.07, 0.75), PORCH, true)
+	w.deck(xf * Transform3D(Basis(), Vector3(2.40, 0, -3.20)), Vector2.ZERO, Vector2(0.52, 0.30), 0.12)
+	for x: float in [-4.80, -1.62, 1.62, 4.80]:
+		post(xf, Vector3(x, 0, 4.32), 0.09, 2.2)
+	for q: Vector2 in [Vector2(-4.38, 3.29), Vector2(-3.86, 3.26)]:
+		post(xf, Vector3(q.x, 0, q.y), 0.22, 0.95)
+	for q: Array in [[0.90, 3.20, 0.3], [1.20, 3.23, 1.9]]:
+		put("tejeskanna", FALU, xf * Transform3D(Basis(Vector3.UP, q[2]), Vector3(q[0], PORCH, q[1])), 50.0)
+	solid(xf, Vector3(1.05, 0.45, 3.20), Vector3(0.52, 0.7, 0.26))
+	var lights: Array = [glow(xf * Vector3(-2.6, 1.6, 3.9), 0.7, 5.0), glow(xf * Vector3(2.6, 1.6, 3.9), 0.7, 5.0), glow(xf * Vector3(0.0, 4.35, 4.1), 0.8, 4.2, LAMP, 60.0)]
 	_homes["bolt"] = [pane, lights, null]
 	# what Nell has for one night, on a crate by the door
-	var c := xf * Transform3D(Basis(Vector3.UP, -0.16), Vector3(-1.55, 0, 3.58))
-	c = _level(c, Vector3.ZERO, 0.0)
+	var c := xf * Transform3D(Basis(Vector3.UP, -0.16), Vector3(-1.10, PORCH, 3.52))
 	for q: Array in [["lada", Vector3.ZERO, 0.0], ["abrosz", Vector3.ZERO, 0.0], ["termosz", Vector3(-0.17, 0.302, -0.03), 0.6], ["kolomp", Vector3(0.0, 0.414, 0.03), 0.3], ["talp", Vector3(0.19, 0.303, 0.03), 0.25]]:
 		_goods.append(put(q[0], Gear.KIS, c * Transform3D(Basis(Vector3.UP, q[2]), q[1]), 28.0, q[0] == "lada"))
 	_goods_body = solid(c, Vector3(0, 0.22, 0), Vector3(0.7, 0.44, 0.46))
+
+const PORCH := 0.155                     # how high the boards before the store lie
+
+## A slab one only sees the shadow of, from a = (z, y) to b: the roof of a porch.
+func _awning(xf: Transform3D, x0: float, x1: float, a: Vector2, b: Vector2) -> void:
+	var m := MeshLib.box(Vector3(x1 - x0, 0.05, a.distance_to(b)), _dark())
+	m.transform = xf * Transform3D(Basis(Vector3.RIGHT, atan2(a.y - b.y, b.x - a.x)), Vector3((x0 + x1) * 0.5, (a.y + b.y) * 0.5, (a.x + b.x) * 0.5))
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	add_child(m)
 
 func _church() -> void:
 	var xf := home("templom")
@@ -463,6 +480,8 @@ func _street_lamps() -> void:
 		var lx := Transform3D(Basis(Vector3.UP, at_[i][2]), foot[i])
 		post(lx, Vector3.ZERO, 0.16, 3.0)
 		put("lampa_bura", FALU, lx, 90.0, false)
+		if i in [1, 4, 7]:
+			put("trafo", FALU, lx, 90.0, false)
 		var bulb := put("lampa_ego", FALU, lx, 120.0, false)
 		var l := SpotLight3D.new()
 		l.transform = lx * Transform3D(Basis(Vector3.RIGHT, -PI / 2), Vector3(0, 4.36, 1.18))
@@ -527,6 +546,11 @@ func _pickets() -> void:
 				runs = [Vector2(0.0, g), Vector2(g + 1.02, len)]
 				var hinge := a + d * g
 				put("kiskapu", FALU, spot(hinge.x + d.x * 0.03, hinge.y + d.y * 0.03, yaw + (1.15 if id != "haz3" else -0.9)), 60.0)
+				var out := Vector2(-d.y, d.x)
+				var h_ := home(id).origin
+				if out.dot(Vector2(h_.x, h_.z) - hinge) > 0.0:
+					out = -out
+				mailbox(hinge - d * 0.34 + out * 0.30, out, ValleyHomes.HOMES[id][5])
 			for r: Vector2 in runs:
 				var n := maxi(1, int(round((r.y - r.x) / 2.1)))
 				for k in n + 1:
@@ -563,7 +587,24 @@ func _pickets() -> void:
 			s0 += len
 	many(shape_of("kerites", FALU), stakes, 75.0, true)
 	many(shape_of("kerites_oszlop", FALU), posts, 75.0)
-	many(BoxMesh.new(), rails, 75.0, false, w._plank_mat(Color(0.52, 0.45, 0.36)))
+	many(BoxMesh.new(), rails, 75.0, false, w._plank_mat(Color(0.84, 0.83, 0.78)))
+	# where there is no gate it stands by the road
+	for id: String in MAIL:
+		var q: Array = MAIL[id]
+		mailbox(q[0], q[1], ValleyHomes.HOMES[id][5] if ValleyHomes.HOMES.has(id) else Color(0.62, 0.64, 0.64))
+
+const MAIL := {
+	"haz2": [Vector2(-4.55, -42.6), Vector2(-1, 0)], "haz7": [Vector2(5.75, 59.4), Vector2(1, 0)], "haz8": [Vector2(11.45, 63.6), Vector2(-1, 0)],
+	"haz9": [Vector2(6.70, 81.6), Vector2(1, 0)], "haz10": [Vector2(25.30, 82.6), Vector2(0.30, -0.95)], "halaszhaz": [Vector2(-49.2, 68.6), Vector2(-0.75, -0.66)],
+	"malom": [Vector2(-10.7, 119.6), Vector2(0.9, -0.4)],
+}
+
+## A mailbox on its post; its door looks towards `to`.
+func mailbox(p: Vector2, to: Vector2, col: Color) -> void:
+	var xf := spot(p.x, p.y, atan2(to.x, to.y))
+	put("leveles", FALU, xf, 60.0)
+	paint(put("leveles_szin", FALU, xf, 60.0), col)
+	post(xf, Vector3.ZERO, 0.07, 1.0)
 
 func _square() -> void:
 	var q: Array = w.J.things.kerekes[0]
@@ -572,12 +613,12 @@ func _square() -> void:
 	post(xf, Vector3.ZERO, 0.66, 1.9)
 	for p: Array in w.J.things.pad:
 		xf = spot(p[0], p[1], p[2])
+		xf.origin.y = maxf(xf.origin.y, w.floor_y(p[0], p[1]))      # (one of them stands on the store's porch)
 		put("pad", FALU, xf, 70.0)
 		solid(xf, Vector3(0, 0.3, 0), Vector3(1.45, 0.7, 0.32))
 	var c := w.place("kereszt")
 	xf = spot(c.x, c.y, 0.06)
-	put("kereszt", FALU, xf, 90.0)
-	solid(xf, Vector3(0, 1.0, 0), Vector3(0.95, 2.2, 0.95))
+	_marker(xf)
 	q = w.J.things.megallo[0]
 	xf = spot(q[0], q[1], q[2])
 	put("megallo", MEZO, xf, 100.0)
@@ -586,6 +627,25 @@ func _square() -> void:
 		solid(xf, Vector3(s * 1.45, 1.0, 0.0), Vector3(0.12, 2.2, 1.5))
 	post(xf, Vector3(2.2, 0, 0.92), 0.05)
 	w.shelter(xf.origin, Vector3(3.3, 2.2, 1.9), q[2])
+	# the farms further out fetch their mail here
+	xf = xf * Transform3D(Basis(Vector3.UP, 0.06), Vector3(-2.75, 0, 0.60))
+	xf.origin.y = w.ground_y(xf.origin.x, xf.origin.z)
+	put("postasor", FALU, xf, 60.0)
+	solid(xf, Vector3(0, 0.5, 0), Vector3(1.9, 1.1, 0.2))
+
+const MARKER := ["SNAIL HOLLOW", "Settled in 1871 by six families\nwho were on their way to Oregon\nuntil it started to rain.", "The snails were here first."]
+
+## What the plate by the road says about this place.
+func _marker(xf: Transform3D) -> void:
+	var m := put("emlektabla", FALU, xf, 90.0)
+	post(xf, Vector3.ZERO, 0.08, 2.0)
+	var gold := Color(0.90, 0.74, 0.38)
+	for s in 2:
+		var face := Transform3D(Basis(Vector3.UP, PI * s), Vector3.ZERO)
+		for q: Array in [[MARKER[0], 0.80, 0.088, 1.795, "Fredoka", 4], [MARKER[1], 0.88, 0.215, 1.590, "Nunito", 2], [MARKER[2], 0.80, 0.055, 1.385, "Nunito", 3]]:
+			var l := words(q[0], q[1], q[2], gold, q[4], q[5])
+			l.transform = face * Transform3D(Basis(), Vector3(0, q[3], 0.0185))
+			m.add_child(l)
 
 # --- the festival's stage ---------------------------------------------------------------------------------
 
@@ -818,7 +878,7 @@ func _fence_gates() -> void:
 				var board := Gear.part("tabla_badog", Vector3(0.80, 1.30, 0.034), MEZO)
 				board.rotation.z = 0.03 - 0.05 * s
 				far(board, 60.0)
-				var l := words(Game.t("sign_vad"), 0.52, 0.20, Color(0.09, 0.08, 0.08), "Nunito", 4)
+				var l := words(Game.en("sign_vad"), 0.52, 0.20, Color(0.09, 0.08, 0.08), "Nunito", 4)
 				l.position = Vector3(0, 0, 0.0055)
 				board.add_child(l)
 				(e.leaves[s][0] as Node3D).add_child(board)
@@ -1122,7 +1182,7 @@ func _signs() -> void:
 			var arm := put("utjelzo_nyil", MEZO, Transform3D(Basis(Vector3.UP, atan2(-d.y, d.x)) * Basis(Vector3.BACK, (_hash(y + i) - 0.5) * 0.09), xf.origin + Vector3(0, y, 0)), 60.0)
 			for s in 2:
 				# the arrow's tip is not for writing on
-				var l := words(Game.t(a[0]), 0.66, 0.085, Color(0.20, 0.11, 0.06), "Fredoka", 6)
+				var l := words(Game.en(a[0]), 0.66, 0.085, Color(0.20, 0.11, 0.06), "Fredoka", 6)
 				l.position = Vector3(0.38, -0.004, 0.0142 if s == 0 else -0.0142)
 				l.rotation.y = PI * s
 				arm.add_child(l)
@@ -1130,14 +1190,69 @@ func _signs() -> void:
 		i += 1
 	for q: Array in w.J.things.nevtabla:
 		var xf := spot(q[0], q[1], q[2])
-		var b := put("nevtabla", MEZO, xf, 90.0)
-		solid(xf, Vector3(0, 0.8, -0.03), Vector3(1.15, 1.7, 0.1))
-		var l := words(Game.t("sign_nev"), 1.10, 0.20, Color(0.08, 0.08, 0.09), "Nunito", 8)
-		l.position = Vector3(0, 1.335, 0.0075)
-		b.add_child(l)
-		l = words(Game.t("sign_lakos"), 1.0, 0.075, Color(0.08, 0.08, 0.09), "Nunito", 2)
-		l.position = Vector3(0, 1.125, 0.0075)
-		b.add_child(l)
+		var b := put("udvozlo", FALU, xf, 110.0)
+		solid(xf, Vector3(0, 0.8, 0), Vector3(2.4, 1.7, 0.14))
+		var cream := Color(0.93, 0.87, 0.68)
+		for s in 2:
+			var face := Transform3D(Basis(Vector3.UP, PI * s), Vector3.ZERO)
+			for l_: Array in [["Welcome to", 0.7, 0.115, 1.325, "Fredoka"], [Game.en("sign_nev"), 1.72, 0.235, 1.085, "Fredoka"], [Game.en("sign_lakos"), 1.62, 0.090, 0.770, "Nunito"]]:
+				var l := words(l_[0], l_[1], l_[2], cream, l_[4], 3)
+				l.transform = face * Transform3D(Basis(), Vector3(0, l_[3], 0.0235))
+				b.add_child(l)
+	_road_signs()
+
+## What stands on the right of whoever comes along a road: [the plate, road, its how manieth point, the other way?].
+const ROAD_SIGNS := [
+	["tabla_stop", "falu", 5, true], ["tabla_stop", "also", 5, true],
+	["tabla_csiga", "ret", 21, false], ["tabla_csiga", "ret", 66, true], ["tabla_csiga", "lap", 15, false], ["tabla_csiga", "falu", 58, true], ["tabla_csiga", "also", 72, false],
+	["tabla_feher", "ret", 36, true], ["tabla_feher", "lap", 36, true], ["tabla_feher", "falu", 70, true],
+]
+
+func _road_signs() -> void:
+	for q: Array in ROAD_SIGNS:
+		var xf := by_road(q[1], q[2], q[3], 2.25)
+		put("tabla_oszlop", FALU, xf, 80.0)
+		var b := put(q[0], FALU, xf * Transform3D(Basis(), Vector3(0, 1.69, 0.028)), 100.0)
+		post(xf, Vector3.ZERO, 0.06, 2.0)
+		var text: Array = []
+		if q[0] == "tabla_stop":
+			text = [["STOP", 0.36, 0.165, 0.0, Color(0.95, 0.95, 0.92), 9]]
+		elif q[0] == "tabla_feher":
+			text = [["SPEED\nLIMIT", 0.28, 0.165, 0.105, Color(0.07, 0.07, 0.07), 4], ["5", 0.2, 0.20, -0.115, Color(0.07, 0.07, 0.07), 8]]
+		for l_: Array in text:
+			var l := words(l_[0], l_[1], l_[2], l_[4], "Nunito", l_[5])
+			l.position = Vector3(0, l_[3], 0.0065)
+			b.add_child(l)
+	# crossed boards on both sides of the rails
+	var c: Array = w.J.places.sorompo
+	var road: Array = w.J.roads.also
+	var n := 0
+	for i in road.size():
+		if Vector2(road[i][0] - c[0], road[i][1] - c[1]).length_squared() < Vector2(road[n][0] - c[0], road[n][1] - c[1]).length_squared():
+			n = i
+	for back: bool in [false, true]:
+		var xf := by_road("also", n + (3 if back else -3), back, 2.15)
+		var b := put("tabla_vasut", FALU, xf, 100.0)
+		post(xf, Vector3.ZERO, 0.07, 2.0)
+		for s in 2:
+			var face := Transform3D(Basis(Vector3.UP, PI * s), Vector3(0, 1.92, 0))
+			for l_: Array in [["RAIL", -0.26, 0.26, -1, 0.0675], ["ROAD", 0.26, -0.26, -1, 0.0675], ["CROSSING", 0.0, 0.0, 1, 0.0885]]:
+				var l := words(l_[0], 0.62 if l_[3] == 1 else 0.25, 0.085, Color(0.07, 0.07, 0.07), "Nunito", 5)
+				var turn := Basis(Vector3.BACK, PI / 4 * l_[3])
+				l.transform = face * Transform3D(turn, Vector3(l_[1], l_[2], l_[4]))
+				b.add_child(l)
+	# and two hydrants along the village road
+	for q: Array in [["falu", 17, false], ["falu", 41, true]]:
+		var xf := by_road(q[0], q[1], q[2], 2.05)
+		put("tuzcsap", FALU, xf, 70.0)
+		post(xf, Vector3.ZERO, 0.14, 0.6)
+
+## The place `off` metres to the right of a road's i-th point, looking at whoever comes along (back: the other way).
+func by_road(road: String, i: int, back: bool, off: float) -> Transform3D:
+	var l: Array = w.J.roads[road]
+	i = clampi(i, 1, l.size() - 2)
+	var t := (Vector2(l[i + 1][0], l[i + 1][1]) - Vector2(l[i - 1][0], l[i - 1][1])).normalized() * (-1.0 if back else 1.0)
+	return spot(l[i][0] - t.y * off, l[i][1] + t.x * off, atan2(-t.x, -t.y))
 
 # --- how things stand -------------------------------------------------------------------------------------------
 

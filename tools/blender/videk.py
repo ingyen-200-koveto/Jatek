@@ -26,9 +26,10 @@ OUT, ONLY = ARGS[0], ARGS[1:]
 import bpy  # noqa: E402
 import mathutils  # noqa: E402
 import numpy as np  # noqa: E402
-import falu  # noqa: E402
-from epulet import LARCH, MOSS, TIN, Plane, courses, frame_band, panel_door, rect, wall, window  # noqa: E402
-from falu import DH, DW, HX, HZ, LOW, PLATE, SILL, WH, WHITE, WW, opening, roof_y  # noqa: E402
+from epulet import LARCH, MOSS, TIN, Plane, courses, panel_door, plank_door, rect, wall, window  # noqa: E402
+import hazak  # noqa: E402
+from hazak import DEEP, DH, DW, HX, HZ, LOW, OVER, PLATE, RIDGE, SILL, UNDER, WH, WHITE, WW, corners, frieze, opening, rakes, roof_y  # noqa: E402
+import usa  # noqa: E402
 from shapes import S, TAU, Geo, bake_ao, board, box, build, export, fbm, lathe, loft, mix, mul, rod, rot, rrect, screw, smooth, spline, tris, tube, turned, unit, worn  # noqa: E402
 from shed import iron, log, slab, wood_tone  # noqa: E402
 from things import BRASS, FACE_Z, book, ry  # noqa: E402
@@ -288,7 +289,7 @@ UP = 1.50                                 # its upper storey, of boards
 
 
 def malom():
-    g, c, glass = Geo(), Geo(), Geo()
+    g, c, dg, glass = Geo(), Geo(), Geo(), Geo()
     rnd = np.random.default_rng(31)
     door = opening(-0.55, LOW, DW, DH)
     w4 = [opening(1.75, SILL, WW, WH), opening(-3.0, SILL, WW, WH)]
@@ -319,11 +320,16 @@ def malom():
         for o in holes:                    # an oak lintel over each
             (ax, ay), (bx, by) = o[0], o[2]
             beam(g, P(ax - 0.13, by + 0.075, -0.045), P(bx + 0.13, by + 0.075, -0.045), 0.15, 0.16, P.y, ax, mul(LARCH, 0.80), 3)
-    P4, P3, P1 = sides[0][0], sides[1][0], sides[2][0]
-    panel_door(c, glass, P4.at(*door[0]), DW, DH, -0.12, WHITE, 3, pane=False, wear=0.20, style=0.35, what="frame")
-    for P, os_ in ((P4, w4), (P3, b3), (P1, st)):
+    P4, P3, P1, P2 = (q[0] for q in sides)
+    trim = usa.paint(usa.PAINT, 8.0, 0.24, -9)
+    red = usa.paint(usa.PAINT, 6.0, 0.42, PLATE + 0.1, 0.0)            # (pale: the game gives it its colour)
+    # windows and door set into the stone, a narrow white board round them on top of it
+    for P, os_, n in ((P4, w4, 2), (P3, b3, 1), (P1, st, 2)):
         for i, o in enumerate(os_):
-            window(c, glass, P.at(*o[0]), o[1][0] - o[0][0], o[2][1] - o[1][1], seed=13 + i * 3, wear=0.3, style=0.5)
+            usa.reveal(g, P, o, trim, 0.0, -DEEP)
+            usa.casing(g, P, o, trim, 0.060, 0.024, 0.024, 0.030, cap=False)
+            usa.sash(g, glass, P, o, trim, over=(n, n), under=(n, n), seed=13 + i * 3, style=0.6)
+    hazak.doorway(dg, P4, door, trim, slim=True)
     for y, w in ((0.055, 1.34), (0.150, 1.02)):       # its steps
         box(g.mat("ko"), (-0.55, y, HZ + 0.33 - y), (w, 0.13, 0.66 - y * 1.4), 0.03, None, lambda l, p: mix(mul(LIMESTONE, 0.95 + 0.2 * fbm(p, 4)), LICHEN, 0.3))
     # the beam the upper storey stands on, posts at the corners
@@ -331,46 +337,30 @@ def malom():
         beam(g, (-HX - 0.10, PLATE + 0.09, z * 1.01), (HX + 0.10, PLATE + 0.09, z * 1.01), 0.20, 0.20, (0, 1, 0), z, mul(LARCH, 0.78), 6, 0.01)
     for x in (-HX, HX):
         beam(g, (x * 1.005, PLATE + 0.09, -HZ - 0.08), (x * 1.005, PLATE + 0.09, HZ + 0.08), 0.20, 0.20, (0, 1, 0), x, mul(LARCH, 0.78), 4, 0.01)
-    # boards up to the roof; a loft door in the street gable, small windows in front
+    # boards up to the roof, a lath over every joint; a loft door in the street gable, small windows in front
     loft_door = opening(0.0, PLATE + 0.55, 0.86, 1.26)
     up4 = [opening(x, PLATE + 0.45, 0.50, 0.58) for x in (-2.4, 0.4, 2.9)]
+    under = lambda z: roof_y(z) - UNDER + UP
+    y0 = PLATE + 0.175
     for P, W, _, k in sides:
         holes = {0: up4, 2: [loft_door]}.get(k, [])
-        gable = k > 1
-        n = int(2 * W / 0.20)
-        s0 = len(g.f)                     # dark behind them
-        zt = lambda a: (roof_y(a) + UP - 0.06) if gable else PLATE + UP - 0.02
-        pts = [(-W, PLATE), (W, PLATE), (W, zt(W))] + ([(0, zt(0))] if gable else []) + [(-W, zt(-W))]
-        g.mat("beam").face([g.vert(P(a, b, -0.05), S(0.045, 0.038, 0.03)) for a, b in pts], [(b, a) for a, b in pts])
-        g.turn(s0, P.n)
-        for i in range(n):
-            a = -W + 2 * W * (i + 0.5) / n
-            tone = mul(mix(S(0.44, 0.37, 0.29), S(0.36, 0.33, 0.29), rnd.random()), rnd.uniform(0.82, 1.12))
-            spans = [(PLATE + 0.10 + rnd.uniform(-0.05, 0.02), zt(a))]
-            for o in holes:
-                (ax, ay), (bx, by) = o[0], o[2]
-                if ax - 0.08 < a < bx + 0.08:
-                    spans = [q for lo, hi in spans for q in ((lo, ay - 0.02), (by + 0.02, hi)) if q[1] - q[0] > 0.06]
-            for lo, hi in spans:
-                board(g.mat("beam"), P(a, lo, 0.0), P(a, hi, 0.0), 2 * W / n - 0.008, 0.030, P.x, lambda q, x, p, t=tone: mix(mul(t, 0.86 + 0.26 * fbm((p[0] * 9, p[1] * 1.1, p[2] * 9), 1.6, 4)), MOSS, 0.30 * smooth(0.0, 0.5, fbm(p, 1.4, 5)) * smooth(PLATE + 1.0, PLATE, p[1])), 0.004, 3, 0.003, i)
-                if i % 2:                 # a lath over every other joint
-                    board(g, P(a + W / n, lo, 0.026), P(a + W / n, min(hi, zt(a + W / n)), 0.026), 0.055, 0.020, P.x, mul(tone, 0.95), 0.003, 2, 0.002, i + 0.5)
-        for o in holes:
-            (ax, ay), (bx, by) = o[0], o[2]
+        top = under if k > 1 else lambda x: PLATE + UP - 0.10
+        battens(c, P, W, y0, top, holes, red, 60 + k)
+        for i, o in enumerate(holes):
             if k == 0:
-                window(c, glass, P.at(*o[0]), bx - ax, by - ay, -0.05, bars=2, seed=40 + ax, wear=0.4, style=0.9)
-            for a in (ax - 0.05, bx + 0.05):
-                beam(g, P(a, ay - 0.04, 0.030), P(a, by + 0.09, 0.030), 0.10, 0.035, P.x, a, mul(LARCH, 0.85), 2)
-            for b in (ay - 0.05, by + 0.05):
-                beam(g, P(ax - 0.10, b, 0.032), P(bx + 0.10, b, 0.032), 0.10, 0.035, P.y, b, mul(LARCH, 0.85), 2)
-    # the loft door's two leaves, one a hand's breadth open; the hoist over it with its rope and hook
+                hazak.window(g, glass, P, o, "e", 40 + i, trim, small=True)
+            else:
+                usa.reveal(g, P, o, trim, 0.0, -0.10)
+                usa.casing(g, P, o, trim, 0.085, head=0.100)
+        if k > 1:
+            rakes(g, P.at(0, UP), trim)
+        else:
+            frieze(g, P, -HX, HX, PLATE + UP - 0.215, PLATE + UP - 0.085, trim)
+    corners(g, trim, [(x, z, PLATE + UP - 0.10) for x in (-HX, HX) for z in (-HZ, HZ)], y0)
+    # the loft door's two leaves; the hoist over it with its rope and hook
     (ax, ay), (bx, by) = loft_door[0], loft_door[2]
-    for s in (-1, 1):
-        for i in range(3):
-            a = s * (0.075 + i * 0.140)
-            beam(g, P1(a, ay + 0.01, 0.004), P1(a, by - 0.01, 0.004), 0.134, 0.028, P1.x, 7 + s * i, S(0.40, 0.32, 0.24), 2)
-        for b in (ay + 0.25, by - 0.25):
-            beam(g, P1(s * 0.03, b, 0.028), P1(s * 0.40, b, 0.028), 0.075, 0.018, P1.y, b, IRON, 1, mat="iron")
+    for i in range(2):
+        plank_door(dg, P1.at(ax + 0.43 * i, ay), 0.43, by - ay, -0.045, S(0.90, 0.90, 0.88), 7 + i, 3, True, 0.35)
     yb = by + 0.62
     beam(g, (-HX + 0.4, yb, 0), (-HX - 1.15, yb, 0), 0.17, 0.15, (0, 1, 0), 5, mul(LARCH, 0.85), 3)
     beam(g, (-HX - 0.03, yb - 0.62, 0), (-HX - 0.70, yb - 0.07, 0), 0.10, 0.09, (0, 0, 1), 6, mul(LARCH, 0.80), 2)
@@ -382,17 +372,51 @@ def malom():
     s0 = len(g.v)
     millstone(g, 0.46, 0.15)
     g.move(rot((0, 1, 0), 0.05) @ rot((1, 0, 0), math.pi / 2 - 0.20), (0.62, 0.44, HZ + 0.24), s0)
-    return [build("malom", g, 42.0), build("malom_szin", c, 48.0), build("malom_uveg", glass, recalc=False)] + malom_teto()
+    return [build("malom", g, 42.0), build("malom_szin", c, 45.0), build("malom_disz", dg, 45.0), build("malom_uveg", glass, recalc=False)] + malom_teto()
+
+
+def battens(c, P, W, y0, top, holes, col, seed, w=0.215):
+    """Upright boards with a lath over every joint, as high as top(a) says."""
+    n = int(round(2 * W / w))
+    f = 2 * W / n
+    H = [(h[0][0], h[0][1], h[1][0], h[2][1]) for h in holes]
+    rnd = np.random.default_rng(seed)
+    c.mat("fal")
+
+    def spans(x):
+        s = [(y0, None)]
+        for h in H:
+            if h[0] - 0.005 < x < h[2] + 0.005:
+                s = [(y0, h[1]), (h[3], None)]
+        return s
+    for i in range(n):
+        a, b = -W + f * i, -W + f * (i + 1)
+        k = rnd.uniform(0.93, 1.03)
+        xs = sorted({a, b} | {x for h in H for x in (h[0], h[2]) if a < x < b} | ({0.0} if a < 0 < b else set()))
+        for q0, q1 in zip(xs, xs[1:]):
+            for lo, hi in spans((q0 + q1) / 2):
+                h0, h1 = (hi, hi) if hi is not None else (top(q0), top(q1))
+                m = 1 if max(h0, h1) - lo < 0.7 else 2 if max(h0, h1) - lo < 1.6 else 4
+                for j in range(m):
+                    e = lambda h, t: lo + (h - lo) * t / m
+                    usa.face(c, P, [(q0, e(h0, j), 0.006), (q1, e(h1, j), 0.006), (q1, e(h1, j + 1), 0.006), (q0, e(h0, j + 1), 0.006)], (0, 0, 1), col, k, uv=(1, 0), off=(i * 0.37, 0))
+        if i:
+            for lo, hi in spans(a):
+                usa.bar(c, P, a - 0.022, lo, a + 0.022, top(a) if hi is None else hi, 0.0, 0.026, col, 0.004, 0.45)
 
 
 def malom_teto():
-    old = falu.downpipe
-    falu.downpipe = lambda *a, **k: None
-    o = falu.haz_teto()[0]
-    falu.downpipe = old
-    o.name = "malom_teto"
-    o.data.transform(mathutils.Matrix.Translation((0, 0, UP)))
-    return [o]
+    """The roof of the houses in rusty tin, a storey higher."""
+    g = Geo()
+    F, B = hazak.slopes()
+    usa.eaves(g, F, B, usa.paint(usa.PAINT, 3.0, 0.45, -9), over=OVER)
+    usa.brick_chimney(g, (1.15, -0.42), 0.46, 0.46, RIDGE - 0.85, RIDGE + 0.40, 14)
+    usa.flashing(g, (1.15, -0.42), 0.46, 0.46, roof_y)
+    for i, P in enumerate((F, B)):
+        usa.tin(g, P, 15 + i, rust=0.75, tone=S(0.53, 0.51, 0.48))
+    usa.tin_ridge(g, F, B, tone=S(0.50, 0.48, 0.45), rust=0.7)
+    g.move(np.eye(3), (0, UP, 0), 0)
+    return [build("malom_teto", g, 40.0)]
 
 
 def millstone(g, R, t, col=S(0.60, 0.57, 0.52)):
@@ -987,10 +1011,10 @@ def main():
             done += fn()
     by = {o.name: o for o in done}
     for o in done:
-        if o.name.endswith(("_uveg", "_szin")):
+        if o.name.endswith(("_uveg", "_szin", "_disz")):
             continue
         if o.name == "malom":
-            bake_ao([o] + [by[n] for n in ("malom_szin",) if n in by], 0.8, 16, 0.6, 0.25, [by["malom_teto"]] if "malom_teto" in by else [])
+            bake_ao([o] + [by[n] for n in ("malom_szin", "malom_disz") if n in by], 0.8, 16, 0.6, 0.25, [by["malom_teto"]] if "malom_teto" in by else [])
         else:
             big = o.name.startswith(("var_", "malom"))
             bake_ao([o], 0.8, 16, 0.45 if big else 0.14, 0.25)

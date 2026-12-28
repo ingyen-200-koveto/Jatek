@@ -245,4 +245,10 @@ if __name__ == "__main__":
     pen_sheet()
     sign("tabla_csigabazis.png", "SNAIL HQ", (1472, 272), (134, 38, 26), (52, 40, 30), 136, 5, snails=[(0.058, 0.56, 0.205, False), (0.942, 0.56, 0.205, True)], seam=0.5)
     sign("tabla_muhely.png", "WORKSHOP", (576, 128), (226, 212, 172), None, 70, 9, down=0.055)
-    sign("tabla_bolt.png", "GENERAL STORE", (1376, 128), (232, 214, 168), (24, 34, 28), 92, 14, down=0.05)
+    # two lines on the front of the store
+    big = brushed("GENERAL STORE", (1536, 264), (232, 214, 168), (14, 20, 16), 138, 14, down=0.140)
+    small = brushed("SNAIL HOLLOW", (1536, 264), (206, 168, 92), None, 46, 15, down=-0.345, tight=0.42)
+    a, b = np.asarray(big, float), np.asarray(small, float)
+    k = (b[..., 3:] > a[..., 3:]).astype(float)
+    Image.fromarray((a * (1 - k) + b * k).astype(np.uint8), "RGBA").save(os.path.join(TEX, "tabla_bolt.png"), optimize=True)
+    print("tabla_bolt.png 1536 264")
