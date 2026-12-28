@@ -877,9 +877,9 @@ def otthonka(sash=False):
         g.face((q[3], q[0], q[2], q[5]), [(0, 0), (0.002, 0), (0.002, 0.02), (0, 0.02)])
     g.mark(skirt)
     if sash:
-        # red, white and green from the shoulder to the hip, a gold fringe where it is pinned together
+        # the white satin sash of the parade, MAYOR sewn on it, a gold fringe where it is pinned together
         g.mat("vaszon")
-        RED, WHI, GRE = S(0.70, 0.06, 0.06) + (0.0,), S(0.94, 0.93, 0.90) + (0.0,), S(0.07, 0.36, 0.15) + (0.0,)
+        RED, WHI, BLU = S(0.70, 0.06, 0.06) + (0.0,), S(0.94, 0.93, 0.90) + (0.0,), S(0.08, 0.16, 0.42) + (0.0,)
         top, low = 0.828, 0.470
 
         def where(t):
@@ -887,33 +887,49 @@ def otthonka(sash=False):
             a = -1.02 + 2.28 * t if t <= 1.0 else 1.26 + (TAU - 2.28) * (t - 1.0)
             y = top + (low - top) * (0.5 - 0.5 * math.cos(math.pi * t)) if t <= 1.0 else low + (top - low) * (0.5 - 0.5 * math.cos(math.pi * (t - 1.0)))
             return a, y
-        NT, W = 120, 0.060
+        NT, W = 120, 0.076
         rows, uvr = [], []
-        cross = [(-0.5, -0.004), (-0.498, 0.7), (-0.36, 1.0), (-0.17, 1.0), (-0.165, 1.0), (0.0, 1.05), (0.165, 1.0), (0.17, 1.0), (0.36, 1.0), (0.498, 0.7), (0.5, -0.004)]
-        cc = [RED, RED, RED, RED, WHI, WHI, WHI, GRE, GRE, GRE, GRE]
-        for i in range(NT):
-            t = 2.0 * i / NT
+        cross = [(-0.5, -0.004), (-0.498, 0.7), (-0.40, 1.0), (-0.395, 1.0), (-0.33, 1.0), (-0.325, 1.0), (0.0, 1.05), (0.325, 1.0), (0.33, 1.0), (0.395, 1.0), (0.40, 1.0), (0.498, 0.7), (0.5, -0.004)]
+        cc = [BLU, BLU, BLU, RED, RED, WHI, WHI, WHI, RED, RED, BLU, BLU, BLU]
+
+        def on_sash(t, w, h):
+            """A place on it: t along, w across (-0.5..0.5), h out of the cloth."""
             a, y = where(t)
             a2, y2 = where((t + 0.01) % 2.0)
             d = np.array([((a2 - a + math.pi) % TAU - math.pi) * 0.27, y2 - y])
             d /= np.linalg.norm(d)
-            nx, ny = -d[1], d[0]
-            row = []
-            for (w, h), c in zip(cross, cc):
-                aa, yy = a + nx * w * W / 0.27, min(0.853, y + ny * w * W)
-                p, _ = C.at(aa, C.down(yy, aa), 0.0072 * h if h > 0 else 0.0)
-                row.append(g.vert(p, dim(c, 0.92 + 0.08 * math.sin(i * 1.7))))
-            rows.append(row)
+            aa, yy = a - d[1] * w * W / 0.27, min(0.853, y + d[0] * w * W)
+            return C.at(aa, C.down(yy, aa), h)[0]
+        for i in range(NT):
+            rows.append([g.vert(on_sash(2.0 * i / NT, w, 0.0072 * h if h > 0 else 0.0), dim(c, 0.92 + 0.08 * math.sin(i * 1.7))) for (w, h), c in zip(cross, cc)])
         for i in range(NT):
             k = (i + 1) % NT
             for q in range(len(cross) - 1):
                 g.face((rows[i][q], rows[k][q], rows[k][q + 1], rows[i][q + 1]), [(i * 0.012, q * 0.006), (i * 0.012 + 0.012, q * 0.006), (i * 0.012 + 0.012, q * 0.006 + 0.006), (i * 0.012, q * 0.006 + 0.006)])
         g.mark(skirt)
+        # her office, in blue cord
+        oval = [(0.36 + 0.36 * math.cos(q), 0.5 + 0.5 * math.sin(q)) for q in np.linspace(0, TAU, 15)]
+        word = ((0.78, [[(0, 0), (0, 1), (0.39, 0.32), (0.78, 1), (0.78, 0)]]), (0.72, [[(0, 0), (0.36, 1), (0.72, 0)], [(0.13, 0.34), (0.59, 0.34)]]), (0.70, [[(0, 1), (0.35, 0.48), (0.70, 1)], [(0.35, 0.48), (0.35, 0)]]),
+                (0.72, [oval]), (0.66, [[(0, 0), (0, 1), (0.38, 1), (0.58, 0.92), (0.64, 0.75), (0.58, 0.58), (0.38, 0.50), (0, 0.50)], [(0.33, 0.50), (0.66, 0)]]))
+        high = 0.043                                 # how tall the letters are
+        long = sum(w for w, _ in word) + 0.30 * (len(word) - 1)
+        step = high / 0.72 * 0.98                    # a letter's height, as a share of the way from shoulder to hip
+        x0 = 0.50 - long * step / 2
+        for w, strokes in word:
+            for line in strokes:
+                pts = []
+                for a, b in zip(line, line[1:]):
+                    n = max(1, int(math.dist(a, b) / 0.25))
+                    pts += [(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n) for i in range(n)]
+                pts.append(line[-1])
+                tube(g, [on_sash(x0 + x * step, (y - 0.5) * high / W, 0.0080) for x, y in pts], 0.0029, 6, BLU, ry=0.0016, up=(0, 0, 1))
+            x0 += (w + 0.30) * step
+        g.mark(skirt)
         # the rosette on the hip, with a little gilded snail in its middle
         rc, rn = C.at(1.10, C.down(0.492, 1.10), 0.0090)
         e1 = unit(np.cross(rn, np.array([0, 1.0, 0])))
         e2 = np.cross(rn, e1)
-        for ring_, (r0, r1, c) in enumerate(((0.026, 0.036, RED), (0.015, 0.027, WHI), (0.004, 0.016, GRE))):
+        for ring_, (r0, r1, c) in enumerate(((0.026, 0.036, RED), (0.015, 0.027, WHI), (0.004, 0.016, BLU))):
             m = 40
             inner = [g.vert(rc + (e1 * math.cos(TAU * i / m) + e2 * math.sin(TAU * i / m)) * r0 + rn * (0.0040 + 0.0018 * ring_), dim(c, 0.75)) for i in range(m)]
             outer = [g.vert(rc + (e1 * math.cos(TAU * i / m) + e2 * math.sin(TAU * i / m)) * r1 * (1 + 0.03 * (i % 2)) + rn * (0.0012 + 0.0024 * (i % 2) + 0.0016 * ring_), dim(c, 1.0 - 0.25 * (i % 2))) for i in range(m)]

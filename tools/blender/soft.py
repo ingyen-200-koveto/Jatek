@@ -166,7 +166,7 @@ def sheet(g, fn, nu, nv, col, thick=0.0016, mat=None, uv=None, close=True):
     return P, N
 
 
-def curtain(g, x0, x1, top, low, z, col, trim, tie=None, seed=0.0, folds=None, depth=0.013, toward=0, scallop=0.010):
+def curtain(g, x0, x1, top, low, z, col, trim, tie=None, seed=0.0, folds=None, depth=0.013, toward=0, scallop=0.010, mat="vaszon"):
     """A gathered curtain in the xy plane between x0 and x1, hanging from top to low at depth z. tie:
     how far down (0..1) it is caught back towards x0 (toward = -1) or x1 (1)."""
     w, h = x1 - x0, top - low
@@ -199,8 +199,9 @@ def curtain(g, x0, x1, top, low, z, col, trim, tie=None, seed=0.0, folds=None, d
                 c = t
         s = math.sin(u * n * TAU)
         return mul(c, (0.88 + 0.12 * s) * (1 + 0.05 * fbm((u * 3, v * 2, seed), 2, seed)))
-    sheet(g, fn, nu, nv, tone, 0.0014, "vaszon")
+    sheet(g, fn, nu, nv, tone, 0.0014, mat, None if mat == "vaszon" else (lambda u, v: (u * w * 1.7, v * h)))
     if tie is not None:                   # its band
+        g.mat("vaszon")
         a, b = fn(0, tie), fn(1, tie)
         cx, rx, y = (a[0] + b[0]) / 2, abs(b[0] - a[0]) / 2 + 0.006, a[1]
         tube(g, [(cx + math.cos(t) * rx, y + 0.012 * math.cos(t) * (toward or 1), z + math.sin(t) * depth * 1.35) for t in np.linspace(0, TAU, 20, endpoint=False)], 0.0024, 6, trim[0][2] if trim else col, closed=True, ry=0.011, up=(0, 1, 0), square=0.6)
@@ -358,12 +359,12 @@ def on_hook(g, L, w, d, col, seed=0.0, mat="filc", sleeves=True, folds=5, collar
     loops = [[fn(k / n, v) for k in range(n)] for v in vs]
     f0 = len(g.f)
     loft(g, loops, lambda p, i, k: tone(p, k / n, vs[i], 1))
-    g.turn(f0, lambda q: (q[0], 0, q[2] - ring(max(0.0, min(1.0, (0.012 - q[1]) / L)))[1] * 0.9))
+    g.turn(f0, lambda q: (q[0], 0, q[2] - ring(max(0.0, min(1.0, (0.012 - q[1]) / L)))[1] * 0.9), True)
     # the hem turned in, dark behind it
     hem = loops[-1]
     f0 = len(g.f)
     loft(g, [hem, [(x * 0.96, y + 0.010, z * 0.94 + 0.004) for x, y, z in hem], [(x * 0.93, y + 0.10, z * 0.90 + 0.006) for x, y, z in hem]], lambda p, i, k: mul(col, 0.42))
-    g.turn(f0, lambda q: (-q[0], -0.2, 0.08 - q[2]))
+    g.turn(f0, lambda q: (-q[0], -0.2, 0.08 - q[2]), True)
     if sleeves:
         for sx in (-1, 1):
             a, b = ring(shoulder / L * 1.5)

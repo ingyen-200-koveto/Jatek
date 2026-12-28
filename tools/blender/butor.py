@@ -16,14 +16,15 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy  # noqa: E402
 import numpy as np  # noqa: E402
 from aprosag import bell  # noqa: E402
-from epulet import lime  # noqa: E402
+from epulet import Plane, stone  # noqa: E402
 from pics import picture  # noqa: E402
 from pince_butor import preserve, spud, zsakok  # noqa: E402,F401
-from rooms import LINEN, MOSS, MUSTARD, NAVY, OAK, PINE, RED, WALNUT, basket, bulb, clock, leaves, tone  # noqa: E402
-from shapes import S, TAU, Geo, bake_ao, board, box, build, export, fbm, lathe, lay, loft, mesh2d, mix, mul, rod, rot, rrect, screw, smooth, spline, tris, tube, turned, unit, worn  # noqa: E402
+from rooms import LINEN, MOSS, MUSTARD, NAVY, OAK, PINE, RED, WALNUT, basket, bulb, candle, clock, leaves, tone  # noqa: E402
+from shapes import S, TAU, Geo, bake_ao, board, box, build, edge_dist, export, fbm, lathe, lay, loft, mesh2d, mix, mul, rod, rot, rrect, screw, smooth, spline, tris, tube, turned, unit, worn  # noqa: E402
 from shed import beam, iron, log, slab, straw_hat  # noqa: E402
 from soft import curtain, cushion, drape, fringe, on_hook, pillow, rag_rug, rail, sheet  # noqa: E402
-from things import BRASS, FACE_Z, book, cab_door, flowerpot, jar, kettle, ladle, moka, mug, painted_flower, pan, pencil, placed, planks, plate, ry  # noqa: E402
+from usa import brickwork, fieldstone  # noqa: E402
+from things import BRASS, FACE_Z, book, cab_door, flowerpot, jar, kettle, ladle, moka, mug, pan, pencil, placed, planks, plate, ry  # noqa: E402
 
 ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else ["butor.glb"]
 OUT, ONLY = ARGS[0], ARGS[1:]
@@ -33,7 +34,7 @@ TIN = S(0.50, 0.51, 0.52)
 BRICK = S(0.60, 0.31, 0.21)
 ENAMEL = S(0.90, 0.90, 0.86)
 GREY = S(0.44, 0.42, 0.40)
-ROOFBEAM = 1.70                          # how high over the floor the big beam is that lamps hang from
+ROOFBEAM = 1.70                          # how high over the floor the lamps' upper end is, see cord()
 R90 = rot((0, 1, 0), math.pi / 2)
 
 
@@ -76,10 +77,9 @@ def asztal():
 
 
 def terito():
-    """A table cloth: white linen with bands of red cross-stitch, its corners hanging in folds."""
+    """A gingham table cloth, its corners hanging in folds."""
     g = Geo()
     hw, hd, drop = TW / 2 + 0.012, TD / 2 + 0.012, 0.155
-    rnd = random.Random(3)
     y0 = TH + 0.004
 
     def fn(u, v):
@@ -96,55 +96,69 @@ def terito():
         w = 0.012 * math.sin((x if oz > 0 else z) * 17 + 1.3) * smooth(0.0, drop, o)
         e = 0.014 * smooth(0.0, 0.03, o) + w
         return (sx * (px + (e if ox > 0 else 0)), y0 - o + 0.0012 * fbm((x * 3, z * 3, 0), 3, 5), sz * (pz + (e if oz > 0 else 0)))
-
-    def col(p, u, v, side):
-        x, z = (u - 0.5) * 2 * (hw + drop), (v - 0.5) * 2 * (hd + drop)
-        d = min(hw + drop - abs(x), hd + drop - abs(z))
-        c = LINEN
-        if 0.055 < d < 0.068 or 0.150 < d < 0.163:
-            c = RED
-        elif 0.075 < d < 0.143:
-            s = x if hd + drop - abs(z) < hw + drop - abs(x) else z
-            a, b = (s / 0.074) % 1.0 - 0.5, (d - 0.109) / 0.034
-            if abs(a) * 2.1 + abs(b) < 0.92 and not (abs(a) * 2.1 + abs(b) < 0.36):
-                c = RED
-        return mul(c, 0.97 + 0.05 * fbm((x, z, 0), 8, 2))
-    sheet(g, fn, 118, 86, col, 0.0022, "vaszon")
+    sheet(g, fn, 104, 74, lambda p, u, v, side: mul(WHITE, 1.04 + 0.05 * fbm(((u - 0.5) * 3, (v - 0.5) * 2, 0), 4, 2)), 0.0022, "kockas", lambda u, v: (u * 2 * (hw + drop), v * 2 * (hd + drop)))
     return [build("terito", g, 60.0)]
 
 
 def szek():
-    """The Hungarian peasant chair: a plank seat, four splayed legs, a sawn back with a heart in it."""
+    """A farm kitchen chair: a plank seat hollowed for sitting, turned legs with stretchers between them, and
+    spindles under a bent crest rail."""
     g = Geo()
-    hs, w, d = 0.340, 0.330, 0.310
-    seat = [(-w / 2 + 0.03, d / 2), (w / 2 - 0.03, d / 2), (w / 2, d / 2 - 0.035), (w / 2 - 0.035, -d / 2), (-w / 2 + 0.035, -d / 2), (-w / 2, d / 2 - 0.035)]
-    s0 = len(g.v)
-    slab(g.mat("deszka"), seat, -0.026, 0.0, lambda p: used(mul(WHITE, 1 + 0.05 * fbm(p, 6, 1)), 0.30), 0.006)
-    g.move(np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]], float).T @ np.diag([1, 1, 1]), (0, hs, 0), s0)
+    hs, d = 0.340, 0.320
+    half = [(0.0, d / 2), (0.110, d / 2 - 0.002), (0.160, d / 2 - 0.028), (0.172, d / 2 - 0.080), (0.160, -0.020), (0.138, -d / 2 + 0.040), (0.112, -d / 2 + 0.006), (0.0, -d / 2)]
+    P = [(float(a), float(b)) for a, b in spline(half, 22)]
+    loop = P + [(-a, b) for a, b in P[::-1][1:-1]]
+    c = lambda p, *a: used(mul(WHITE, 1 + 0.05 * fbm(p, 6, 1)), 0.24)
+    X, Z = np.meshgrid(np.linspace(-0.15, 0.15, 11), np.linspace(-0.14, 0.14, 11))
+    m = mesh2d(loop, [], list(zip(X.ravel(), Z.ravel())), (), 0.014)
+    ed = {(float(a), float(b)): float(e) for (a, b), e in zip(m[0], edge_dist(m[0], loop))}
+
+    def top(x, z):                        # a hollow for either leg, the edge rolled over
+        e = ed[(x, z)]
+        k = math.exp(-((abs(x) - 0.062) / 0.050) ** 2 - ((z - 0.005) / 0.085) ** 2) * 0.009
+        return hs - k * smooth(0.0, 0.03, e) - 0.005 * (1 - smooth(0.0, 0.008, e))
+    g.mat("deszka")
+    f0 = len(g.f)
+    lay(g, m, lambda x, z: (x, top(x, z), z), c)
+    g.turn(f0, (0, 1, 0))
+    f0 = len(g.f)
+    lay(g, m, lambda x, z: (x * 0.94, hs - 0.034, z * 0.94), lambda p, x, z: mul(WHITE, 0.72))
+    g.turn(f0, (0, -1, 0))
+    f0 = len(g.f)
+    loft(g, [[(x * k, hs - y, z * k) for x, z in loop] for y, k in ((0.005, 1.0), (0.012, 1.012), (0.022, 0.995), (0.034, 0.94))], lambda p, i, k: used(mul(WHITE, (0.98, 0.95, 0.90, 0.80)[i]), 0.35))
+    g.turn(f0, lambda q: (q[0], 0, q[2]))
+    # the legs and what holds them apart
+    prof = [(0, 0.0100), (0.10, 0.0125), (0.30, 0.0160), (0.36, 0.0115), (0.39, 0.0165), (0.42, 0.0115), (0.62, 0.0185), (0.84, 0.0125), (0.88, 0.0170), (0.92, 0.0120), (1, 0.0125)]
+    ft = lambda sx, sz: np.array([sx * 0.152, 0.0, 0.150 if sz > 0 else -0.158])
+    hd = lambda sx, sz: np.array([sx * 0.104, hs - 0.022, 0.098 if sz > 0 else -0.092])
+    q = lambda t, k, p: used(mul(WHITE, 1 + 0.05 * fbm(p, 9, 2)), 0.30)
     for sx in (-1, 1):
         for sz in (-1, 1):
-            turned(g.mat("deszka"), (sx * 0.150, 0.0, sz * 0.150), (sx * 0.105, hs - 0.020, sz * 0.100), [(0, 0.011), (0.10, 0.013), (0.50, 0.0165), (1, 0.013)], 10, lambda t, k, p: used(WHITE, 0.3))
-    # the back: a board with a sawn outline
-    half = [(0.000, 0.445), (0.030, 0.440), (0.062, 0.415), (0.080, 0.390), (0.112, 0.402), (0.142, 0.382), (0.146, 0.340), (0.122, 0.305), (0.104, 0.270), (0.112, 0.225), (0.128, 0.180), (0.112, 0.130), (0.082, 0.075), (0.070, 0.030), (0.074, -0.030)]
-    P = spline(half, 34)
-    out = [(float(a), float(b)) for a, b in P] + [(-float(a), float(b)) for a, b in P[::-1][:-1]]
-    out = out[:-1] if abs(out[-1][0]) < 1e-6 else out
-    heart = [(0.030 * math.sin(t) ** 3 * 1.1, 0.262 + 0.0024 * (13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t))) for t in np.linspace(0, TAU, 26, endpoint=False)]
+            turned(g, ft(sx, sz), hd(sx, sz), prof, 12, q)
+        a, b = (ft(sx, s) * 0.62 + hd(sx, s) * 0.38 for s in (-1, 1))
+        turned(g, a, b, [(0, 0.0070), (0.35, 0.0095), (0.5, 0.0130), (0.65, 0.0095), (1, 0.0070)], 10, q)
+    a, b = ((ft(sx, -1) + ft(sx, 1)) / 2 * 0.62 + (hd(sx, -1) + hd(sx, 1)) / 2 * 0.38 for sx in (-1, 1))
+    turned(g, a, b, [(0, 0.0070), (0.30, 0.0095), (0.44, 0.0095), (0.5, 0.0140), (0.56, 0.0095), (0.70, 0.0095), (1, 0.0070)], 10, q)
+    # the back
     s0 = len(g.v)
-    m = mesh2d(out, [heart], np.stack(np.meshgrid(np.linspace(-0.12, 0.12, 7), np.linspace(0, 0.42, 11)), -1).reshape(-1, 2), (), 0.010)
-    c = lambda p, *a: used(mul(WHITE, 1 + 0.05 * fbm(p, 6, 4)), 0.32)
-    for z, s in ((0.010, 1), (-0.010, -1)):
-        f0 = len(g.f)
-        lay(g.mat("deszka"), m, lambda x, y, z=z: (x, y, z), c)
-        g.turn(f0, (0, 0, s))
-    for loop, s in ((out, 1), (heart, -1)):
-        f0 = len(g.f)
-        loft(g, [[(x, y, z) for x, y in loop] for z in (-0.010, 0.010)], lambda p, i, k: mul(WHITE, 0.84))
-        mid = np.array([0, 0.262 if s < 0 else 0.2, 0])
-        g.turn(f0, lambda q, s=s, mid=mid: (q - mid) * (s, s, 0))
-    paint = painted_flower(S(0.70, 0.16, 0.12), S(0.24, 0.36, 0.20))
-    paint(g, np.array([0, 0.150, 0.0104]), np.array([1.0, 0, 0]), np.array([0, 1.0, 0]), np.array([0, 0, 1.0]), 0.12)
-    g.move(rot((1, 0, 0), -0.20), (0, hs - 0.004, -d / 2 + 0.030), s0)
+    bend = lambda x: -0.026 * (1 - (x / 0.165) ** 2)
+    for sx in (-1, 1):
+        turned(g, (sx * 0.112, 0.0, 0.004), (sx * 0.146, 0.345, bend(0.146)), [(0, 0.0105), (0.10, 0.0125), (0.16, 0.0095), (0.20, 0.0140), (0.24, 0.0095), (0.55, 0.0130), (0.90, 0.0095), (1, 0.0085)], 12, q)
+    for i in range(5):
+        x = (i - 2) * 0.046
+        turned(g, (x * 0.86, 0.0, -0.012 + 0.004 * abs(i - 2)), (x * 1.10, 0.345, bend(x * 1.1)), [(0, 0.0062), (0.30, 0.0098), (0.42, 0.0085), (1, 0.0052)], 9, q)
+    rows = []
+    for x in np.linspace(-0.176, 0.176, 19):
+        k = 1 - (x / 0.176) ** 2
+        lo, hi = 0.332 + 0.010 * (1 - k), 0.394 + 0.020 * k ** 0.6
+        if abs(x) > 0.17:
+            lo, hi = lo + 0.014, hi - 0.012
+        t = 0.0085
+        rows.append([(x, y, bend(x) + z) for y, z in ((lo, -t * 0.6), (lo - 0.002, 0.0), (lo, t * 0.6), (lo + 0.008, t), (hi - 0.010, t), (hi - 0.002, t * 0.6), (hi, 0.0), (hi - 0.002, -t * 0.6), (hi - 0.010, -t), (lo + 0.008, -t))])
+    f0 = len(g.f)
+    loft(g, rows, lambda p, i, k: used(mul(WHITE, 1 + 0.05 * fbm(p, 6, 4)), 0.34), caps=(True, True))
+    g.turn(f0, lambda q: (q[0] * 0.2, q[1] - 0.365, (q[2] - bend(q[0])) * 4))
+    g.move(rot((1, 0, 0), -0.20), (0, hs - 0.004, -d / 2 + 0.032), s0)
     return [build("szek", g, 45.0)]
 
 
@@ -183,79 +197,165 @@ def pad_belso():
 
 # ------------------------------------------------------------------ the bed
 
+def quilt(g, fn, nx, ny, pattern, k=4, puff=0.007, edge=None, seed=1, mat="vaszon"):
+    """Patchwork over the surface fn(u, v) (0..1 each): nx by ny patches, each a little cushion of its own.
+    pattern(i, j) -> (colour, other colour, 0 whole / 1 cut along (0,0)-(1,1) / 2 cut along (1,0)-(0,1)); a cut
+    patch has the first colour in its upper half. edge: the binding round it."""
+    rnd = random.Random(seed)
+    e = 1e-3
+
+    def place(u, v, h):
+        p = np.asarray(fn(u, v), float)
+        du = np.asarray(fn(min(1, u + e), v), float) - np.asarray(fn(max(0, u - e), v), float)
+        dv = np.asarray(fn(u, min(1, v + e)), float) - np.asarray(fn(u, max(0, v - e)), float)
+        return p + unit(np.cross(du, dv)) * h
+    for i in range(nx):
+        for j in range(ny):
+            A, B, cut = pattern(i, j)
+            tones = [mul(A, rnd.uniform(0.90, 1.06)), mul(B, rnd.uniform(0.90, 1.06))]
+            ids = {}
+
+            def vert(side, a, b, i=i, j=j, ids=ids, tones=tones, cut=cut):
+                key = (side, a, b)
+                if key not in ids:
+                    x, y = a / k, b / k
+                    # how far from the seams
+                    d = min(x, 1 - x, y, 1 - y)
+                    if cut:
+                        d = min(d, abs(x - y) / 1.42 if cut == 1 else abs(x + y - 1) / 1.42)
+                    h = puff * (1 - math.exp(-d / 0.13))
+                    u, v = (i + x) / nx, (j + y) / ny
+                    ids[key] = g.vert(place(u, v, h), mul(tones[side], (0.80 + 0.20 * smooth(0.0, 0.16, d)) * (1 + 0.05 * fbm((u * 9, v * 9, seed), 2, seed))))
+                return ids[key]
+            g.mat(mat)
+            uv = lambda a, b, i=i, j=j: ((i + a / k) * 0.08, (j + b / k) * 0.08)
+            for a in range(k):
+                for b in range(k):
+                    q = [(a, b), (a + 1, b), (a + 1, b + 1), (a, b + 1)]
+                    if cut == 1 and a == b:
+                        parts = ((0, (q[0], q[1], q[2])), (1, (q[0], q[2], q[3])))
+                    elif cut == 2 and a + b == k - 1:
+                        parts = ((0, (q[0], q[1], q[3])), (1, (q[1], q[2], q[3])))
+                    else:
+                        parts = ((0 if not cut else (0 if (b < a if cut == 1 else a + b < k - 1) else 1), q),)
+                    for side, l in parts:
+                        g.face([vert(side, *p) for p in l], [uv(*p) for p in l])
+                        g.set[len(g.f) - 1] = True
+    if edge is not None:
+        n = 26
+        rim = [(t / n, 0.0) for t in range(n)] + [(1.0, t / n) for t in range(n)] + [(1 - t / n, 1.0) for t in range(n)] + [(0.0, 1 - t / n) for t in range(n)]
+        tube(g, [place(u, v, 0.001) for u, v in rim], 0.0062, 6, edge, closed=True)
+
+
+QUILT = {"r": S(0.62, 0.12, 0.10), "b": S(0.13, 0.23, 0.42), "g": S(0.24, 0.38, 0.25), "y": S(0.78, 0.55, 0.18), "w": S(0.90, 0.87, 0.78), "c": S(0.80, 0.72, 0.56)}
+
+
+def pinwheels(i, j):
+    """Windmills of two colours, plain squares between them."""
+    bi, bj = i // 2, j // 2
+    if (bi + bj) % 2:
+        return QUILT["c" if (i + j) % 2 else "w"], QUILT["w"], 0
+    c = QUILT["rbgy"[(bi * 3 + bj) % 4]]
+    x, y = i % 2, j % 2
+    return {(0, 0): (c, QUILT["w"], 2), (1, 0): (QUILT["w"], c, 1), (1, 1): (QUILT["w"], c, 2), (0, 1): (c, QUILT["w"], 1)}[(x, y)]
+
+
 def agy():
-    """A high bed, its back against the wall, the head to the left (-x); a mountain of eiderdown on it."""
+    """A spindle bed, its back against the wall, the head to the left (-x), under a patchwork quilt."""
     g = Geo()
     L, W = 1.60, 0.80
-    for sx, H in ((-1, 0.78), (1, 0.56)):
+    q = lambda t, k, p: used(mul(WHITE, 1 + 0.05 * fbm(p, 7, 2)), 0.25)
+
+    def spool(a, b, r, n, seg=10):
+        """Turned like beads on a string, as they did it by the yard."""
+        P = [(0.0, r * 0.62)]
+        for i in range(n):
+            for t, k in ((0.15, 0.86), (0.5, 1.0), (0.85, 0.86), (1.0, 0.60)):
+                P.append(((i + t) / n, r * k))
+        turned(g.mat("deszka"), a, b, P, seg, q)
+    for sx, H in ((-1, 0.86), (1, 0.62)):
         x = sx * (L / 2 - 0.02)
         for z in (0.03, W - 0.03):
-            turned(g.mat("deszka"), (x, 0, z), (x, H, z), [(0, 0.022), (0.05, 0.030), (0.08, 0.024), (0.12, 0.030), (0.80, 0.030), (0.84, 0.020), (0.88, 0.030), (0.94, 0.036), (1.0, 0.010)], 14, lambda t, k, p: used(WHITE, 0.25))
-        top = [(0.03, H - 0.20), (0.10, H - 0.10), (0.24, H - 0.06), (0.40, H + 0.02), (0.56, H - 0.06), (0.70, H - 0.10), (0.77, H - 0.20)]
-        P = [(float(a), float(b)) for a, b in spline(top, 30)]
-        s0 = len(g.v)
-        slab(g.mat("deszka"), [(0.03, 0.20), (0.77, 0.20)] + P[::-1], -0.012, 0.012, lambda p: used(mul(WHITE, 1 + 0.05 * fbm(p, 5, 2)), 0.25), 0.004)
-        # (its outline is drawn in z and y)
-        g.move(np.array([[0, 0, 1], [0, 1, 0], [1, 0, 0]], float), (x, 0, 0), s0)
-        g.turn(len(g.f) - 0, (0, 1, 0))
+            turned(g.mat("deszka"), (x, 0, z), (x, H, z), [(0, 0.020), (0.05, 0.029), (0.08, 0.021), (0.11, 0.030), (0.52, 0.030), (0.55, 0.020), (0.58, 0.029), (0.66, 0.021), (0.80, 0.027), (0.84, 0.018), (0.87, 0.026), (0.89, 0.020), (0.92, 0.033), (0.955, 0.038), (0.985, 0.026), (1.0, 0.004)], 16, q)
+        spool((x, H - 0.135, 0.05), (x, H - 0.135, W - 0.05), 0.021, 15, 12)
+        spool((x, 0.400, 0.05), (x, 0.400, W - 0.05), 0.017, 15, 10)
+        for i in range(7):
+            z = 0.03 + (W - 0.06) * (i + 1) / 8
+            spool((x, 0.410, z), (x, H - 0.145, z), 0.0125, 7 if sx < 0 else 4, 9)
+        plank(g, (x, 0.235, 0.05), (x, 0.235, W - 0.05), 0.150, 0.024, (0, 1, 0), seed=3 + sx, n=3)
     for z in (0.03, W - 0.03):
         plank(g, (-L / 2 + 0.03, 0.235, z), (L / 2 - 0.03, 0.235, z), 0.150, 0.024, (0, 1, 0), seed=z, n=6)
-    # a tulip between two leaves on the foot and along its side
-    fl = painted_flower(S(0.72, 0.18, 0.13), S(0.22, 0.38, 0.22))
-    for x in (-0.42, 0.0, 0.42):
-        fl(g, np.array([x, 0.240, W - 0.017]), np.array([1.0, 0, 0]), np.array([0, 1.0, 0]), np.array([0, 0, 1.0]), 0.15)
-    # the straw mattress, the sheet with its lace, the eiderdown, the pillows piled up
     cushion(g, L - 0.10, W - 0.075, 0.130, LINEN, mul(LINEN, 0.92), (0, 0.330, W / 2), None, 0.020, (), 4, step=0.07)
-    R = rot((1, 0, 0), -math.pi / 2)
+    # the sheet turned back over the quilt, and the quilt itself: across the bed and down its front
+    x0, x1, yb = -0.300, L / 2 - 0.065, 0.424
+    down = 0.185
+    long = (W - 0.045) + down
+
+    def lie(u, v):
+        x, s = x0 + (x1 - x0) * u, v * long
+        z, y = 0.030 + s, yb
+        r = 0.045
+        turn = W + 0.006 - r - 0.030
+        if s > turn:                      # over the edge
+            a = min((s - turn) / r, math.pi / 2)
+            rest = max(0.0, s - turn - r * math.pi / 2)
+            z, y = 0.030 + turn + r * math.sin(a), yb - r * (1 - math.cos(a)) - rest
+            z += 0.007 * (1 + math.sin(u * 31 + 1)) * smooth(0.0, 0.12, rest)
+        y += 0.012 * math.exp(-((z - W * 0.5) / 0.26) ** 2) + 0.004 * math.sin(u * 13 + v * 4)
+        y -= 0.030 * smooth(0.93, 1.0, u)
+        return (x, y, z)
+    s0 = len(g.f)
+    quilt(g, lie, 12, 10, pinwheels, 4, 0.0075, QUILT["r"], 3)
+    g.turn(s0, lambda p: (0.0, max(0.0, p[1] - 0.36) * 9 + 0.02, max(0.0, p[2] - W + 0.06) * 9))
     s0 = len(g.v)
-    pillow(g, 1.06, W + 0.10, 0.30, S(0.72, 0.20, 0.16), LINEN, (0.21, 0.470, W / 2 + 0.020), R, 3, n=26, pattern=lambda u, v: LINEN if (abs((u * 6.5) % 1 - 0.5) < 0.10 or abs((v * 5.0) % 1 - 0.5) < 0.09) else S(0.72, 0.20, 0.16))
-    g.v[s0:] = [(x, max(y, 0.395 if abs(z - W / 2) < W / 2 - 0.02 else 0.30), z) for x, y, z in g.v[s0:]]
-    for i, (dy, a, k) in enumerate(((0.090, 0.10, 1.0), (0.205, 0.30, 0.94))):
-        pillow(g, 0.66 * k, 0.42 * k, 0.17, WHITE, RED, (-0.585 + 0.02 * i, 0.395 + dy, W / 2 + 0.01 * i), rot((0, 0, 1), -a) @ rot((0, 1, 0), math.pi / 2) @ rot((1, 0, 0), -math.pi / 2 + 0.05), 7 + i, n=20)
+    sheet(g, lambda u, v: (x0 - 0.070 + 0.150 * u, lie(0.02, v)[1] + 0.0135 + 0.004 * math.sin(u * math.pi) + 0.0015 * math.sin(v * 21), lie(0.02, v)[2] + (0.010 if v > 0.75 else 0.0)), 8, 44, mul(LINEN, 1.04), 0.004, "vaszon")
+    for i, (x, y, a) in enumerate(((-0.545, 0.470, 0.12), (-0.640, 0.555, 0.62))):
+        pillow(g, 0.60, 0.37, 0.150, mul(WHITE, 1.02), QUILT["b"] if i == 0 else QUILT["r"], (x, y, W / 2 + 0.01 * i), rot((0, 0, 1), -a) @ rot((0, 1, 0), math.pi / 2) @ rot((1, 0, 0), -math.pi / 2 + 0.05), 7 + i, n=20)
     return [build("agy", g, 48.0)]
 
 
 # ------------------------------------------------------------------ chest, wardrobe, dresser
 
 def tulipanos():
-    """The bride's chest with painted tulips."""
+    """A blanket chest: framed panels, a star painted on the middle one, a folded blanket on its lid."""
     g = Geo()
     W, D, H = 0.86, 0.40, 0.46
-    box(g.mat("deszka"), (0, 0.08 + (H - 0.10) / 2, D / 2), (W - 0.03, H - 0.10, D - 0.03), 0.004, None, lambda l, p: used(mul(WHITE, 1 + 0.05 * fbm(p, 4, 2)), 0.28))
+    box(g.mat("deszka"), (0, 0.08 + (H - 0.10) / 2, D / 2), (W - 0.03, H - 0.10, D - 0.03), 0.004, None, lambda l, p: used(mul(WHITE, 0.86 * (1 + 0.05 * fbm(p, 4, 2))), 0.22))
     for sx in (-1, 1):
         for z in (0.03, D - 0.03):
-            plank(g, (sx * (W / 2 - 0.03), 0, z), (sx * (W / 2 - 0.03), H - 0.02, z), 0.055, 0.045, (1, 0, 0), mul(WHITE, 0.92), sx + z)
-    plank(g, (-W / 2 + 0.05, 0.085, D - 0.010), (W / 2 - 0.05, 0.085, D - 0.010), 0.050, 0.014, (0, 1, 0), mul(WHITE, 0.90), 3, 4)
-    planks(g, -W / 2 - 0.015, W / 2 + 0.015, 0.0, D + 0.02, H + 0.020, 0.024, 3, lambda s: painted(mul(WHITE, 0.95), s), "deszka", 0.006, "x", 4, 6.0, wear=0.15)
-    # three cream fields with a bunch of tulips in each
-    red, leaf_, blue = S(0.72, 0.17, 0.11), S(0.20, 0.36, 0.18), S(0.17, 0.27, 0.46)
-    zf = D - 0.0135
-    for i, x in enumerate((-0.265, 0.0, 0.265)):
+            plank(g, (sx * (W / 2 - 0.03), 0, z), (sx * (W / 2 - 0.03), H - 0.02, z), 0.062, 0.046, (1, 0, 0), mul(WHITE, 0.98), sx + z)
+    zf = D - 0.013
+    for y, w in ((0.118, 0.066), (H - 0.048, 0.056)):
+        plank(g, (-W / 2 + 0.05, y, zf), (W / 2 - 0.05, y, zf), w, 0.016, (0, 1, 0), WHITE, 3 + y, 5)
+    for x in (-0.128, 0.128):
+        plank(g, (x, 0.14, zf - 0.001), (x, H - 0.07, zf - 0.001), 0.050, 0.015, (1, 0, 0), WHITE, x, 3)
+    for x, w in ((-0.262, 0.200), (0.0, 0.196), (0.262, 0.200)):
         s0 = len(g.v)
-        slab(g.mat("deszka"), rrect(0, 0, 0.225, 0.235, 0.035, 5), 0.0, 0.003, lambda p: mul(CREAM, 1.04), 0.001)
-        g.move(np.eye(3), (x, 0.262, zf), s0)
-        g.mat("glaze")
-        zz = zf + 0.0040
-        foot = np.array([x, 0.262 - 0.095, zz])
-        for a, L_ in ((-0.50, 0.135), (0.0, 0.165), (0.50, 0.135)):
-            d = np.array([math.sin(a), math.cos(a), 0.0])
-            tip = foot + d * L_
-            tube(g, spline([foot, foot + d * L_ * 0.5 + (0.008 * math.copysign(1, a) if a else 0, 0, 0), tip], 8), 0.0030, 5, leaf_, ry=0.0006, up=(0, 0, 1))
-            side = np.array([d[1], -d[0], 0.0])
-            for s in (-1, 0, 1):          # three petals make a tulip
-                q = tip + d * 0.018 + side * 0.011 * s
-                tube(g, [q - d * 0.020, q, q + d * (0.024 if s else 0.018) + side * 0.004 * s], [0.004, 0.0105, 0.0015], 6, red if s else mul(MUSTARD, 1.05), ry=[0.0006, 0.0009, 0.0004], up=(0, 0, 1))
-        for s in (-1, 1):                 # its leaves
-            tube(g, spline([foot, foot + (0.030 * s, 0.030, 0), foot + (0.046 * s, 0.075, 0), foot + (0.070 * s, 0.098, 0)], 10), np.interp(np.linspace(0, 1, 10), [0, 0.4, 1], [0.003, 0.0095, 0.001]), 6, leaf_, ry=0.0007, up=(0, 0, 1))
-        for s in (-1, 1):
-            for y in (-0.095, 0.095):
-                lathe(g, [(0.0, 0.0008), (0.0085, 0.0006), (0.0090, 0.0)], 10, blue, (x + s * 0.092, 0.262 + y, zz - 0.0004), FACE_Z, close=False)
+        slab(g, rrect(0, 0, w - 0.018, 0.216, 0.002, 1), 0.0, 0.010, lambda p: used(mul(WHITE, 1 + 0.05 * fbm(p, 5, 4)), 0.22), 0.009)
+        g.move(np.eye(3), (x, 0.267, D - 0.018), s0)
+    # the star: every point a light and a dark half
+    g.mat("glaze")
+    zz, R, r = D - 0.0066, 0.080, 0.031
+    for i in range(5):
+        a = math.pi / 2 + i * TAU / 5
+        tip = (math.cos(a) * R, 0.267 + math.sin(a) * R, zz)
+        for s, c in ((1, S(0.86, 0.80, 0.64)), (-1, S(0.66, 0.58, 0.42))):
+            b = a + s * math.pi / 5
+            f0 = len(g.f)
+            v = [g.vert(q, mul(c, 0.95 + 0.1 * fbm(q, 30, 2))) for q in ((0, 0.267, zz + 0.0022), tip, (math.cos(b) * r, 0.267 + math.sin(b) * r, zz))]
+            g.face(v, [(0, 0), (0.08, 0), (0.03, 0.03)])
+            g.turn(f0, (0, 0, 1))
+    planks(g, -W / 2 - 0.015, W / 2 + 0.015, 0.0, D + 0.02, H + 0.020, 0.024, 3, lambda s: painted(mul(WHITE, 0.95), s), "deszka", 0.006, "x", 4, 6.0, wear=0.15)
     g.mat("iron")
     for x in (-0.24, 0.24):               # its strap hinges and the lock
         box(g, (x, H + 0.022, D * 0.42), (0.022, 0.003, D * 0.7), 0.001, None, lambda l, p: iron(p, 2))
-    slab(g, rrect(0, 0, 0.050, 0.062, 0.012, 4), 0.0, 0.003, lambda p: iron(p, 4), 0.001)
-    s0 = len(g.v) - 0
-    lathe(g, [(0.0, 0.0), (0.024, 0.0), (0.026, 0.003), (0.020, 0.006), (0.0, 0.007)], 16, lambda t, k, p: iron(p, 5), (0, H - 0.040, D - 0.008), FACE_Z, close=False)
+    s0 = len(g.v)
+    slab(g, rrect(0, 0, 0.044, 0.050, 0.010, 4), 0.0, 0.003, lambda p: iron(p, 4), 0.001)
+    g.move(np.eye(3), (0, H - 0.046, D - 0.004), s0)
+    # the blanket, folded in four
+    for i in range(3):
+        y = H + 0.038 + i * 0.030
+        cushion(g, 0.420 - 0.012 * i, 0.255 - 0.006 * i, 0.022, S(0.60, 0.15, 0.12), S(0.52, 0.12, 0.10), (-0.10 + 0.006 * i, y, 0.205 - 0.004 * i), rot((0, 1, 0), 0.06 - 0.03 * i), 0.005, (), 6 + i, "gyapju", 0.022, 0.05, (), lambda x, z: S(0.90, 0.85, 0.72) if 0.030 < x + 0.15 < 0.052 or 0.066 < x + 0.15 < 0.076 else (S(0.13, 0.22, 0.38) if x > 0.120 else S(0.60, 0.15, 0.12)))
     return [build("tulipanos", g, 45.0)]
 
 
@@ -269,9 +369,6 @@ def szekreny():
         plank(g, (-W / 2 + 0.02, y, D - 0.011), (W / 2 - 0.02, y, D - 0.011), 0.060, 0.016, (0, 1, 0), seed=y, n=4)
     for s in (-1, 1):
         cab_door(g, W / 2 - 0.050, H - 0.285, mul(WHITE, 0.98), (s * (W / 4 - 0.004), (H + 0.03) / 2, D + 0.002), None, (-s * (W / 4 - 0.055), 0.02), 5 + s, 0.018, 0.058, mul(CREAM, 1.02), 0.11)
-        fl = painted_flower(S(0.72, 0.18, 0.13), S(0.20, 0.36, 0.20))
-        for y, k in ((0.99, 0.19), (0.48, 0.19)):
-            fl(g, np.array([s * (W / 4 - 0.004), y, D + 0.0050]), np.array([1.0, 0, 0]), np.array([0, 1.0, 0]), np.array([0, 0, 1.0]), k)
     # cornice and plinth
     for k, (y, h, o) in enumerate(((H - 0.045, 0.030, 0.014), (H - 0.018, 0.026, 0.032), (0.045, 0.060, 0.012))):
         box(g.mat("deszka"), (0, y, (D + o) / 2), (W + 2 * o, h, D + o), 0.007, None, lambda l, p: used(mul(WHITE, 0.92), 0.3))
@@ -299,9 +396,7 @@ def crockery(g, z, shelves, seed=1):
             x = x0 + (x1 - x0) * (i + 0.5) / m
             c = cols[(i + n) % 4]
             plate(g, (x, y + 0.074, z + 0.020), 0.070, S(0.90, 0.88, 0.81), c, rot((1, 0, 0), math.pi / 2 - 0.20))
-            fl = painted_flower(c, S(0.24, 0.38, 0.22))
-            M = rot((1, 0, 0), -0.20)
-            fl(g, np.array([x, y + 0.074, z + 0.0275]), M @ np.array([1.0, 0, 0]), M @ np.array([0, 1.0, 0]), M @ np.array([0, 0, 1.0]), 0.085)
+            lathe(g, [(0.0295, 0.0028), (0.0305, 0.0040), (0.0335, 0.0040), (0.0345, 0.0028)], 28, mul(c, 1.1), (x, y + 0.074, z + 0.0245), rot((1, 0, 0), math.pi / 2 - 0.20), close=False)
         for i in range(m - 1):
             x = x0 + (x1 - x0) * (i + 1.0) / m + rnd.uniform(-0.02, 0.02)
             if rnd.random() < 0.75:
@@ -334,14 +429,6 @@ def kredenc():
     for y in ys:
         plank(g, (-W / 2 + 0.04, y, d / 2), (W / 2 - 0.04, y, d / 2), d - 0.02, 0.018, (0, 0, 1), seed=y, n=4)
         tube(g.mat("deszka"), [(-W / 2 + 0.045, y + 0.040, d - 0.020), (W / 2 - 0.045, y + 0.040, d - 0.020)], 0.0050, 6, WHITE)
-        # a paper edging cut to points
-        n = 30
-        for i in range(n):
-            x = -W / 2 + 0.055 + (W - 0.11) * (i + 0.5) / n
-            q = (W - 0.11) / n / 2
-            f0 = len(g.f)
-            g.mat("vaszon").face([g.vert(p, c) for p, c in (((x - q, y - 0.004, d - 0.007), LINEN), ((x - q, y - 0.030, d - 0.006), LINEN), ((x, y - 0.050, d - 0.006), RED), ((x + q, y - 0.030, d - 0.006), LINEN), ((x + q, y - 0.004, d - 0.007), LINEN))], [(0, 0), (0, 0.03), (0.02, 0.05), (0.04, 0.03), (0.04, 0)])
-            g.turn(f0, (0, 0, 1))
     box(g.mat("deszka"), (0, H - 0.012, d / 2 + 0.010), (W + 0.03, 0.028, d + 0.045), 0.008, None, lambda l, p: used(mul(WHITE, 0.94), 0.3))
     crockery(g, 0.014, [(-W / 2 + 0.05, W / 2 - 0.05, ys[0] + 0.009), (-W / 2 + 0.05, W / 2 - 0.05, ys[1] + 0.009)], 3)
     # on its top: the bread bin, a jug, a coffee mill
@@ -390,8 +477,17 @@ def sparhelt():
     rnd = random.Random(2)
     # the brick plinth and the tiled wall behind it
     box(g.mat("clay"), (0, 0.035, D / 2), (W + 0.02, 0.070, D + 0.01), 0.006, None, lambda l, p: mul(BRICK, 0.85 + 0.2 * fbm(p, 12, 2)))
-    from things import tiles
-    tiles(g, -W / 2 - 0.06, W / 2 + 0.06, H, H + 0.42, 0.105, lambda u, v, o: (u, v, 0.002 + o), S(0.88, 0.87, 0.80), 5, mat="glaze", t=0.008)
+    tinc = lambda l, p: used(mul(S(0.80, 0.80, 0.76), 1 + 0.05 * fbm(p, 5, 3)), 0.28)
+    g.mat("painted_steel")
+    box(g, (0, H + 0.21, 0.004), (W + 0.10, 0.430, 0.006), 0.002, None, tinc)
+    nx, ny = 8, 4
+    for i in range(nx):
+        for j in range(ny):
+            q = 0.105
+            c0 = np.array([(i - (nx - 1) / 2) * q * (W + 0.08) / (nx * q), H + 0.052 + j * q, 0.0072])
+            e = q * 0.44
+            tube(g, [c0 + (sx * e, sy * e, 0) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))], 0.0030, 5, S(0.82, 0.82, 0.78), closed=True)
+            lathe(g, [(0.0, 0.0075), (0.007, 0.0068), (0.011, 0.0035), (0.015, 0.0030), (0.022, 0.0052), (0.027, 0.0)], 12, S(0.82, 0.82, 0.78), c0 - (0, 0, 0.001), FACE_Z, close=False)
     # the body
     box(g.mat("glaze"), (0, 0.07 + (H - 0.10) / 2, D / 2), (W - 0.02, H - 0.10, D - 0.02), 0.012, None, lambda l, p: mul(ENAMEL, 1 + 0.03 * fbm(p, 5, 2)))
     box(g.mat("iron"), (0, H - 0.014, D / 2 + 0.006), (W + 0.012, 0.028, D + 0.018), 0.006, None, lambda l, p: iron(p, 3))
@@ -458,51 +554,103 @@ def pot(g, at, r, h, col, lid=True):
 
 
 def kemence():
-    """The earthen oven, whitewashed, a warm bench round it, its mouth in front."""
+    """The hearth: a chimney of field stones, a thick shelf over the fire, logs on their irons."""
     g = Geo()
-    W, D = 1.10, 0.86
-    c = lime(S(0.93, 0.92, 0.88), 3.0, 0.0, 0.10, 0.15, 99.0)
-    cc = lambda p: used(mix(c(p) if len(c(p)) < 4 else c(p)[:3], S(0.16, 0.13, 0.11), 0.75 * math.exp(-((p[0]) / 0.17) ** 2 - ((p[1] - 0.72) / 0.14) ** 2) * smooth(D - 0.20, D - 0.05, p[2])), 0.12)
-    # the bench
-    loop = lambda k, y: [(x, y, z) for x, z in rrect(0, D / 2, W * k, D * k, 0.12, 6)]
+    W, D, body, breast = 1.10, 0.86, 0.50, 0.36
+    ow, oh, y0 = 0.60, 0.56, 0.070         # the opening, and how high the hearth stone lies
+    F = Plane((0, 0, body))
+    ym, top = 1.085, 2.02                  # the shelf, the ceiling
+    half = 0.505
+    soot = lambda p: 0.70 * math.exp(-(p[0] / 0.26) ** 2 - ((p[1] - y0 - oh) / 0.12) ** 2) * smooth(body - 0.10, body, p[2])
+    fieldstone(g, F, -half, -ow / 2, y0, ym, 2, 0.0, (0.10, 0.17), (0.12, 0.21), moss=0.0, out=0.030)
+    fieldstone(g, F, ow / 2, half, y0, ym, 5, 0.0, (0.10, 0.17), (0.12, 0.21), moss=0.0, out=0.030)
+    fieldstone(g, F, -ow / 2, ow / 2, y0 + oh + 0.135, ym, 7, 0.0, (0.10, 0.16), (0.15, 0.30), moss=0.0, out=0.030)
+    # a long stone lies over the opening
+    stone(g, (0, y0 + oh + 0.066, body - 0.06), (ow + 0.20, 0.130, 0.20), None, mix(S(0.50, 0.47, 0.42), S(0.13, 0.115, 0.105), 0.35), 4.0, 0.06, 0.20)
+    for s in (-1, 1):
+        fieldstone(g, Plane((s * half, 0, body if s > 0 else 0.0), (0, 0, -s)), 0.0, body, y0, ym, 9 + s, 0.0, (0.10, 0.17), (0.14, 0.26), moss=0.0, out=0.030)
+        fieldstone(g, Plane((s * 0.42, 0, breast if s > 0 else 0.0), (0, 0, -s)), 0.0, breast, ym, top, 12 + s, 0.0, (0.10, 0.17), (0.14, 0.26), moss=0.0, out=0.026)
+    fieldstone(g, Plane((0, 0, breast)), -0.42, 0.42, ym, top, 15, 0.0, (0.11, 0.18), (0.15, 0.32), moss=0.0, out=0.030)
+    # the firebox: brick, black with years of smoke
+    black = lambda p: 0.62 + 0.34 * smooth(y0 + 0.05, y0 + oh * 0.8, p[1]) - 0.25 * smooth(0.20, 0.0, abs(p[0])) * smooth(y0 + 0.3, y0, p[1])
+    back = 0.10
+    brickwork(g, Plane((0, 0, back)), -ow / 2, y0, ow / 2, y0 + oh, 3, 0.0, w=0.12, h=0.045, soot=black)
+    for s in (-1, 1):
+        brickwork(g, Plane((s * ow / 2, 0, back if s > 0 else body), (0, 0, s)), 0.0, y0, body - back, y0 + oh, 4 + s, 0.0, w=0.12, h=0.045, soot=black)
+    g.mat("black")
     f0 = len(g.f)
-    loft(g.mat("vakolat"), [loop(1.0, 0.0), loop(1.0, 0.29), loop(0.985, 0.315), loop(0.95, 0.325), loop(0.5, 0.325)], lambda p, i, k: cc(p), caps=(False, True))
-    g.turn(f0, lambda q: (q[0], (q[1] - 0.15) * 3, q[2] - D / 2))
-    # the oven's body: a rounded block that narrows upwards to the ceiling
-    rows = []
-    for y, k, r in ((0.30, 0.80, 0.16), (0.70, 0.79, 0.17), (0.92, 0.74, 0.18), (1.10, 0.62, 0.17), (1.24, 0.48, 0.14), (1.40, 0.40, 0.11), (1.96, 0.36, 0.10)):
-        rows.append([(x + 0.010 * fbm((x * 3, y * 3, z * 3), 1, 2), y, z) for x, z in rrect(0, 0.02 + D * k * 0.5, W * k, D * k, r * 0.9, 8)])
-    f0 = len(g.f)
-    loft(g, rows, lambda p, i, k: cc(p))
-    g.turn(f0, lambda q: (q[0], 0.05, q[2] - 0.32))
-    # its mouth: an arch, black inside, with a tin door leaning beside it
-    zf = 0.02 + D * 0.80 + 0.004
-    A = [(-0.135, 0.44), (0.135, 0.44)] + [(0.135 * math.cos(t), 0.60 + 0.12 * math.sin(t)) for t in np.linspace(0, math.pi, 14)]
-    s0 = len(g.v)
-    slab(g.mat("black"), A, 0.0, 0.004, lambda p: S(0.018, 0.015, 0.013), 0.001)
-    g.move(np.eye(3), (0, 0, zf), s0)
-    band_ = [(x * 1.12, 0.44 + (y - 0.44) * 1.10) for x, y in A[1:]]
-    tube(g.mat("vakolat"), [(0.151, 0.43, zf + 0.004)] + [(x, y, zf + 0.004) for x, y in band_[1:]] + [(-0.151, 0.43, zf + 0.004)], 0.026, 8, lambda i, j, p: cc(p), ry=0.018, up=(0, 0, 1))
-    s0 = len(g.v)
-    slab(g.mat("iron"), [(x * 0.98, y - 0.44) for x, y in A], 0.0, 0.006, lambda p: iron(p, 5), 0.002)
-    tube(g, spline([(-0.04, 0.14, 0.006), (-0.035, 0.14, 0.030), (0.035, 0.14, 0.030), (0.04, 0.14, 0.006)], 10), 0.0055, 7, iron((0, 0, 0), 4))
-    g.move(rot((0, 1, 0), 0.10) @ rot((1, 0, 0), -0.22), (0.335, 0.325, zf + 0.085), s0)
-    # embers glowing far back in it, bread cooling on the bench, a cushion for whoever feels cold
+    g.face([g.vert(p, S(0.02, 0.017, 0.015)) for p in ((-ow / 2, y0 + oh, back), (ow / 2, y0 + oh, back), (ow / 2, y0 + oh, body), (-ow / 2, y0 + oh, body))], [(0, 0), (0.6, 0), (0.6, 0.4), (0, 0.4)])
+    g.turn(f0, (0, -1, 0))
+    # flat stones for the hearth
+    rnd = random.Random(6)
+    for x, z, w, d in ((-0.37, 0.68, 0.350, 0.350), (0.0, 0.70, 0.370, 0.310), (0.37, 0.67, 0.350, 0.370), (-0.02, 0.32, 0.590, 0.430)):
+        t = mul(mix(S(0.47, 0.45, 0.42), S(0.52, 0.45, 0.37), rnd.random()), rnd.uniform(0.85, 1.05))
+        stone(g, (x, 0.030, z), (w, 0.076, d), None, t if z > 0.5 else mul(t, 0.40), 3 + x * 7, 0.03, 0.14)
+    # the shelf: a squared timber on two short ones
+    shed_beam = lambda *a, **k: beam(g.mat("beam"), *a, **k)
+    shed_beam((-0.60, ym + 0.050, body - 0.055), (0.60, ym + 0.050, body - 0.055), 0.100, 0.235, (0, 1, 0), 4, S(0.42, 0.30, 0.20), n=6, warp=0.006)
+    for s in (-1, 1):
+        shed_beam((s * 0.40, ym - 0.052, body - 0.04), (s * 0.40, ym - 0.052, body + 0.050), 0.090, 0.080, (0, 1, 0), 6 + s, S(0.38, 0.27, 0.18), n=2)
+    yt = ym + 0.101
+    candle(g, (-0.50, yt, body - 0.055), 0.110)
+    candle(g, (0.52, yt, body - 0.045), 0.085)
+    jug(g, (-0.29, yt, body - 0.050), 0.050, 0.150, S(0.42, 0.47, 0.50), 2.4)
+    s0 = len(g.v)                          # a mantel clock between them
+    P = [(-0.085, 0.0), (0.085, 0.0), (0.080, 0.022), (0.066, 0.026)] + [(0.064 * math.cos(t), 0.098 + 0.064 * math.sin(t)) for t in np.linspace(0, math.pi, 16)] + [(-0.066, 0.026), (-0.080, 0.022)]
+    slab(g.mat("wood"), P, -0.036, 0.036, lambda p: mul(WALNUT, 1 + 0.1 * fbm(p, 9, 2)), 0.004)
+    s1 = len(g.v)
+    clock(g, 0.050)
+    g.move(np.eye(3), (0, 0.094, 0.036), s1)
+    g.move(rot((0, 1, 0), 0.10), (0.10, yt, body - 0.055), s0)
+    # irons, logs, embers; the poker and the broom lean beside it
+    for s in (-1, 1):
+        x = s * 0.155
+        tube(g.mat("iron"), spline([(x, y0 + 0.010, back + 0.06), (x, y0 + 0.055, back + 0.10), (x, y0 + 0.055, body - 0.10), (x, y0 + 0.060, body - 0.045)], 14), 0.0085, 8, lambda i, j, p: iron(p, 2))
+        turned(g, (x, y0 + 0.004, body - 0.045), (x, y0 + 0.205, body - 0.045), [(0, 0.013), (0.2, 0.009), (0.45, 0.013), (0.6, 0.008), (0.78, 0.010), (0.84, 0.017), (0.92, 0.021), (0.98, 0.012), (1.0, 0.003)], 12, lambda t, k, p: iron(p, 3))
+        for q in (-1, 1):
+            tube(g, spline([(x, y0 + 0.055, body - 0.045), (x + q * 0.030, y0 + 0.040, body - 0.040), (x + q * 0.046, y0 + 0.005, body - 0.036)], 8), 0.0070, 7, lambda i, j, p: iron(p, 4))
+    for i, (y, z, r, a, L_) in enumerate(((0.108, 0.22, 0.046, 0.05, 0.47), (0.106, 0.335, 0.042, -0.07, 0.45), (0.186, 0.275, 0.040, 0.16, 0.42))):
+        s0 = len(g.v)
+        log(g, (0, 0, 0), r, L_, 3 + i, 0 if i < 2 else 1)
+        g.c[s0:] = [(*mix(c[:3], S(0.05, 0.04, 0.035), 0.62), *c[3:]) for c in g.c[s0:]]
+        g.move(rot((0, 1, 0), math.pi / 2 + a), (0.01 * i, y0 + y - 0.010, z), s0)
+    for k, (x, a) in enumerate(((0.585, 0.10), (0.625, 0.16))):
+        rod(g.mat("iron"), (x, 0.035, 0.62 + 0.03 * k), (x - 0.055, 0.64, 0.545), 0.0062, None, 8, iron((0, 0, 0), 5))
+        lathe(g, [(0.0, -0.012), (0.010, -0.008), (0.013, 0.004), (0.006, 0.016), (0.0, 0.018)], 10, BRASS, (x - 0.056, 0.650, 0.544), close=False)
+        if k:
+            lathe(g.mat("cane"), [(0.0, 0.0), (0.040, 0.0), (0.030, 0.070), (0.012, 0.120), (0.0, 0.122)], 14, S(0.66, 0.52, 0.30), (x, 0.034, 0.65), close=False)
     p = Geo().mat("parazs")
-    rnd = random.Random(5)
-    for i in range(26):
-        x, y = rnd.uniform(-0.105, 0.105), 0.452 + abs(rnd.gauss(0, 0.020))
-        box(p, (x, y, zf + 0.006), (rnd.uniform(0.012, 0.028), rnd.uniform(0.008, 0.018), 0.004), 0.002, rot((0, 0, 1), rnd.uniform(-1, 1)), mix(S(1.0, 0.55, 0.14), S(0.7, 0.14, 0.02), rnd.random()))
-    for x, z, r in ((-0.40, 0.66, 0.085), (-0.42, 0.44, 0.080)):
-        loaf(g, (x, 0.326, z), r)
-    cushion(g, 0.30, 0.22, 0.045, S(0.62, 0.20, 0.15), LINEN, (0.40, 0.350, 0.45), R90, 0.014, [(0, 0)], 5, step=0.05)
-    return [build("kemence", g, 50.0), build("kemence_parazs", p, recalc=False)]
+    for i in range(46):
+        x, z = rnd.uniform(-0.20, 0.20), rnd.uniform(0.18, 0.40)
+        r = rnd.uniform(0.010, 0.022)
+        box(p, (x, y0 + 0.008 + abs(rnd.gauss(0, 0.012)), z), (r * 1.6, r, r * 1.2), 0.004, rot((0.3, 1, 0.2), rnd.uniform(0, 3)), mix(S(1.0, 0.55, 0.14), S(0.7, 0.14, 0.02), rnd.random()))
+    return [build("kemence", g, 45.0), build("kemence_parazs", p, recalc=False)]
 
 
-def loaf(g, at, r):
-    crust, flour = S(0.52, 0.29, 0.12), S(0.86, 0.72, 0.50)
-    prof = [(0.0, 0.0), (r * 0.80, 0.0), (r * 0.97, r * 0.16), (r, r * 0.34), (r * 0.86, r * 0.62), (r * 0.55, r * 0.80), (0.0, r * 0.88)]
-    lathe(g.mat("clay"), prof, 28, lambda t, k, p: mix(mul(crust, 0.9 + 0.2 * fbm(p, 20, 1)), flour, (0.75 if abs(math.sin(t * 1.0 + 0.4)) < 0.12 and k > 2 else 0.25 * smooth(0.5, 0.8, p[1] / r))), at, sx=1.12, sz=0.92, close=False)
+def pie(g, at, r):
+    """A cherry pie in its tin, strips of pastry woven over it."""
+    s0 = len(g.v)
+    lathe(g.mat("steel"), [(0.0, 0.0), (r * 0.74, 0.0), (r * 0.98, 0.026), (r * 1.08, 0.028), (r * 1.08, 0.030), (r * 0.96, 0.029)], 36, S(0.62, 0.62, 0.60), close=False)
+    bake = lambda p, k=1.0: mul(mix(S(0.80, 0.56, 0.27), S(0.58, 0.31, 0.11), 0.5 + 0.9 * fbm(p, 30, 2)), k)
+    lathe(g.mat("glaze"), [(0.0, 0.031), (r * 0.94, 0.028)], 36, lambda t, k, p: S(0.30, 0.022, 0.020), close=False)
+    rnd = random.Random(2)
+    for i in range(40):                    # the cherries show between the strips
+        q, a = r * 0.84 * math.sqrt((i + 0.5) / 40), i * 2.4
+        lathe(g, [(0.0, 0.0), (0.0080, 0.002), (0.0070, 0.0065), (0.0, 0.0090)], 8, mul(S(0.46, 0.030, 0.028), rnd.uniform(0.75, 1.2)), (math.cos(a) * q, 0.028, math.sin(a) * q), close=False)
+    g.mat("clay")
+    for way in (0, 1):
+        for i in range(5):
+            o = (i - 2) * r * 0.36
+            L_ = math.sqrt(max(0.0, (r * 0.95) ** 2 - o * o))
+            pts = []
+            for t in np.linspace(-1, 1, 17):
+                e = t * L_
+                over = math.cos((e / (r * 0.36)) * math.pi) * (1 if (i + way) % 2 else -1)
+                pts.append((e, 0.0385 + 0.0022 * over - 0.004 * abs(t) ** 6, o) if way == 0 else (o, 0.0385 + 0.0022 * over - 0.004 * abs(t) ** 6, e))
+            tube(g, pts, 0.0078, 6, lambda i, j, p: bake(p), ry=0.0030, up=(0, 1, 0), square=0.4, caps="flat")
+    n = 72                                 # its rim, pinched with two fingers all the way round
+    tube(g, [(math.cos(t) * r * (0.99 + 0.018 * math.cos(t * 18)), 0.0355 + 0.0028 * math.sin(t * 18), math.sin(t) * r * (0.99 + 0.018 * math.cos(t * 18))) for t in np.linspace(0, TAU, n * 2, endpoint=False)], 0.0085, 7, lambda i, j, p: bake(p, 0.95), closed=True)
+    g.move(rot((0, 1, 0), 0.4), at, s0)
 
 
 def fakosar():
@@ -518,6 +666,12 @@ def fakosar():
 
 # ------------------------------------------------------------------ on the walls and from the beams
 
+def cord(g):
+    """The flex up to the ceiling, and the rose it comes out of: 1.93 to 1.97 over the floor, as the house has it."""
+    tube(g.mat("rubber"), spline([(0, ROOFBEAM, 0), (0.003, ROOFBEAM + 0.09, 0.001), (0, 1.93, 0)], 10), 0.0030, 6, S(0.14, 0.12, 0.10))
+    lathe(g.mat("steel"), [(0.0, 1.892), (0.010, 1.892), (0.014, 1.902), (0.046, 1.914), (0.052, 1.926), (0.052, 1.985)], 24, BRASS, close=False)
+
+
 def lampa():
     """Two lamps for the big beam: a pleated cloth shade, and an enamel one; the bulbs are parts of their own."""
     from rooms import lamp
@@ -525,10 +679,12 @@ def lampa():
     g = Geo()
     lamp(g, 0.150, 0.10)
     g.move(np.eye(3), (0, ROOFBEAM + 0.01, 0), 0)
+    cord(g)
     out.append(build("lampa_szoknya", g, 50.0))
     g = Geo()
     lathe(g.mat("wood"), [(0.0, 0.0), (0.030, 0.0), (0.030, -0.018), (0.012, -0.030), (0.0, -0.030)], 16, WALNUT, (0, ROOFBEAM + 0.012, 0), close=False)
     tube(g.mat("rubber"), [(0, ROOFBEAM, 0), (0.003, ROOFBEAM - 0.05, 0), (0, ROOFBEAM - 0.10, 0)], 0.0030, 6, S(0.12, 0.10, 0.09))
+    cord(g)
     y = ROOFBEAM - 0.10
     prof = [(0.012, 0.0), (0.024, -0.004), (0.028, -0.040), (0.060, -0.062), (0.150, -0.110), (0.158, -0.124), (0.155, -0.126), (0.146, -0.113), (0.056, -0.066), (0.0, -0.050)]
     lathe(g.mat("glaze"), prof, 40, lambda t, k, p: S(0.16, 0.30, 0.24) if k < 5 else (S(0.10, 0.10, 0.10) if k in (5, 6) else S(0.92, 0.91, 0.86)), (0, y, 0), close=False)
@@ -542,17 +698,17 @@ def lampa():
 def fuggony():
     """A pair of curtains tied back, for a window 0.64 wide; the window's foot is 0.64 over the floor."""
     out = []
-    for name, c, t, flower in (("fuggony_a", LINEN, RED, False), ("fuggony_b", S(0.80, 0.86, 0.88), S(0.22, 0.36, 0.52), True)):
+    for name, m, t in (("fuggony_a", "kockas", S(0.62, 0.12, 0.10)), ("fuggony_b", "kockas_kek", S(0.17, 0.28, 0.48))):
         g = Geo()
-        trim = [(0.80, 0.815, t), (0.835, 0.885, t), (0.905, 0.92, t), (0.0, 0.035, c)]
+        trim = [(0.0, 0.0, t)]             # (the band that ties them back)
         a, b = -0.44, 0.44
         rings = []
         for lo, hi, side in ((a + 0.02, a + 0.22, -1), (b - 0.22, b - 0.02, 1)):
-            curtain(g, lo, hi, 1.585, 0.60, 0.050, c, trim, 0.62, 2.0 + side, None, 0.015, side)
+            curtain(g, lo, hi, 1.585, 0.60, 0.052, mul(WHITE, 1.05), trim, 0.62, 2.0 + side, None, 0.015, side, mat=m)
             rings += [(q - a) / (b - a) for q in np.linspace(lo + 0.02, hi - 0.02, 5)]
-        rail(g, (a, 1.595, 0.050), (b, 1.595, 0.050), rings=rings)
+        rail(g, (a, 1.595, 0.052), (b, 1.595, 0.052), rings=rings)
         for q in (a + 0.03, b - 0.03):
-            rod(g, (q, 1.595, 0.0), (q, 1.595, 0.050), 0.0048, None, 8, BRASS)
+            rod(g, (q, 1.595, 0.0), (q, 1.595, 0.052), 0.0048, None, 8, BRASS)
         out.append(build(name, g, 60.0))
     return out
 
@@ -589,54 +745,33 @@ def kepek():
 
 
 def falvedo():
-    """An embroidered wall cloth: two birds and a wreath of roses in red and blue thread."""
+    """A quilt on the wall over the bed: three stars in a row."""
     g = Geo()
-    W, H, yc = 0.98, 0.50, 1.06
-    red, blue, green, gold = S(0.70, 0.13, 0.10), S(0.18, 0.28, 0.50), S(0.24, 0.40, 0.22), S(0.78, 0.55, 0.16)
+    cell = 0.076
+    nx, ny = 14, 6
+    W, H, yc = nx * cell, ny * cell, 1.10
+    bg = QUILT["w"]
 
-    def fn(u, v):
-        x, y = (u - 0.5) * W, (0.5 - v) * H
-        sag = 0.010 * math.sin(u * math.pi * 5) ** 2 * (1 - v)
-        return (x, yc + y - sag, 0.010 + 0.004 * math.sin(u * 23) * smooth(0.1, 1.0, v))
+    def star(i, j):
+        if i in (0, nx - 1) or j in (0, ny - 1):
+            return QUILT["b"], QUILT["b"], 0
+        n, i, j = (i - 1) // 4, (i - 1) % 4, j - 1
+        c, m = QUILT["ryr"[n]], QUILT["bgb"[n]]
+        if i in (1, 2) and j in (1, 2):
+            return m, m, 0
+        cut = {(1, 0): (bg, c, 1), (2, 0): (bg, c, 2), (1, 3): (c, bg, 2), (2, 3): (c, bg, 1), (0, 1): (c, bg, 1), (0, 2): (bg, c, 2), (3, 1): (c, bg, 2), (3, 2): (bg, c, 1)}
+        return cut.get((i, j), (bg, bg, 0))
 
-    def col(p, u, v, side):
-        x, y = (u - 0.5) * W, (0.5 - v) * H
-        c = S(0.90, 0.88, 0.81)
-        d = min(W / 2 - abs(x), H / 2 - abs(y))
-        if d < 0.020 or 0.034 < d < 0.040:
-            c = blue
-        elif 0.046 < d < 0.076:
-            s = x if H / 2 - abs(y) < W / 2 - abs(x) else y
-            if abs((s / 0.052) % 1.0 - 0.5) * 2 + abs(d - 0.061) / 0.015 < 0.95:
-                c = red
-        else:
-            r = math.hypot(x / 1.25, y)
-            a = math.atan2(y, x / 1.25)
-            if abs(r - 0.125) < 0.017:    # the wreath
-                q = (a / TAU * 12) % 1.0 - 0.5
-                c = red if q * q * 9 + ((r - 0.125) / 0.017) ** 2 < 0.8 else (green if abs(r - 0.125) < 0.007 else c)
-            if r < 0.052:                 # a heart in it
-                X, Y = x / 0.040, y / 0.040 + 0.15
-                if (X * X + Y * Y - 1) ** 3 - X * X * Y ** 3 < 0:
-                    c = red
-            for s in (-1, 1):             # a bird on either side
-                X, Y = (x * s - 0.275) / 0.085, (y + 0.005) / 0.085
-                body = (X * 0.75) ** 2 + ((Y + 0.05 + 0.18 * X) * 1.7) ** 2 < 0.42
-                head = (X + 0.62) ** 2 + (Y - 0.44) ** 2 < 0.075
-                neck = abs(Y - 0.15 + (X + 0.45) * 1.1) < 0.24 and -0.72 < X < -0.18
-                tail = 0.35 < X < 1.35 and abs(Y + 0.32 + 0.1 * math.sin(X * 4)) < 0.11 + 0.17 * (X - 0.35)
-                beak = -1.05 < X < -0.82 and abs(Y - 0.42) < 0.10 * (X + 1.05) / 0.23
-                if tail:
-                    c = gold if int(X * 9) % 2 else blue
-                if body or head or neck:
-                    c = blue if not (abs(X - 0.1) < 0.28 and abs(Y + 0.02) < 0.10) else red
-                if beak:
-                    c = gold
-            if abs(y + 0.135 - 0.012 * math.sin(x * 26)) < 0.004 and abs(x) < 0.40:
-                c = green
-        return mul(c, 0.96 + 0.05 * fbm((x, y, 0), 20, 2))
-    sheet(g, fn, 178, 92, col, 0.003, "vaszon")
-    rod(g.mat("wood"), (-W / 2 - 0.02, yc + H / 2 - 0.004, 0.010), (W / 2 + 0.02, yc + H / 2 - 0.004, 0.010), 0.0075, None, 10, WALNUT)
+    def hang(u, v):
+        return ((u - 0.5) * W, yc + H / 2 - v * H - 0.006 * math.sin(u * math.pi * 6) ** 2 * (1 - v), 0.016 + 0.005 * math.sin(u * 19 + 0.6) * smooth(0.1, 1.0, v))
+    s0 = len(g.f)
+    quilt(g, hang, nx, ny, star, 4, 0.0065, QUILT["r"], 5)
+    g.turn(s0, lambda p: (0, 0, 1) if p[2] > 0.0105 else (0, 0, 0.001))
+    rod(g.mat("wood"), (-W / 2 - 0.045, yc + H / 2 + 0.004, 0.014), (W / 2 + 0.045, yc + H / 2 + 0.004, 0.014), 0.0085, None, 10, WALNUT)
+    for sx in (-1, 1):
+        lathe(g, [(0.0, 0.0), (0.012, 0.002), (0.016, 0.010), (0.010, 0.020), (0.0, 0.022)], 12, WALNUT, (sx * (W / 2 + 0.045), yc + H / 2 + 0.004, 0.014), rot((0, 0, 1), -sx * math.pi / 2), close=False)
+        for x in (sx * W * 0.32,):
+            rod(g.mat("iron"), (x, yc + H / 2 + 0.018, 0.0), (x, yc + H / 2 + 0.014, 0.024), 0.0030, None, 6, S(0.24, 0.23, 0.22))
     return [build("falvedo", g, 60.0)]
 
 
@@ -679,7 +814,7 @@ def fogas():
     for i, x in enumerate((-0.34, -0.115, 0.115, 0.34)):
         turned(g.mat("wood"), (x, y - 0.010, 0.018), (x, y + 0.020, 0.090), [(0, 0.013), (0.3, 0.009), (0.8, 0.009), (0.88, 0.016), (1, 0.010)], 12, WALNUT)
     s0 = len(g.v)
-    on_hook(g, 0.74, 0.185, 0.070, S(0.24, 0.30, 0.20), 1.3, "filc", collar=S(0.16, 0.21, 0.14), buttons=S(0.62, 0.48, 0.30))
+    on_hook(g, 0.70, 0.185, 0.070, mul(WHITE, 1.05), 1.3, "mackinaw", collar=S(0.30, 0.28, 0.27), buttons=S(0.10, 0.09, 0.085))
     g.move(np.eye(3), (-0.34, y - 0.012, 0.030), s0)
     s0 = len(g.v)
     on_hook(g, 0.60, 0.145, 0.045, S(0.30, 0.42, 0.56), 4.1, "vaszon", sleeves=False, folds=4)
@@ -720,32 +855,72 @@ def mosdo():
     return [build("mosdo", g, 45.0)]
 
 
+def ear(g, at, d, L=0.150, r=0.0185, seed=1, husk=True):
+    """An ear of flint corn hanging from its husks along d: every kernel its own colour."""
+    rnd = random.Random(seed)
+    cols = rnd.choice(((S(0.50, 0.09, 0.07), S(0.30, 0.07, 0.08), S(0.78, 0.46, 0.12)), (S(0.82, 0.55, 0.16), S(0.86, 0.68, 0.32), S(0.60, 0.20, 0.10)), (S(0.16, 0.17, 0.28), S(0.30, 0.12, 0.18), S(0.84, 0.74, 0.54))))
+    seg, n = 16, 24
+    s0 = len(g.v)
+    pick = [[rnd.choices(cols, (6, 3, 1))[0] for _ in range(seg // 2)] for _ in range(n)]
+    prof = [(0.0, 0.0)] + [(r * (0.30 + 0.70 * smooth(0, 0.12, t)) * (1 - 0.55 * smooth(0.72, 1.0, t)) * (1.0 if k % 2 else 0.90), t * L) for k, t in enumerate(np.linspace(0.01, 1, n))] + [(0.0, L * 1.012)]
+    lathe(g.mat("glaze"), prof, seg, lambda t, k, p: mul(pick[min(n - 1, max(0, k - 1))][int(t / TAU * seg + 0.5) % seg // 2], 1.0 if k % 2 else 0.72), rmod=lambda t, k: -0.0016 * (int(t / TAU * seg + 0.5) % 2), close=False)
+    g.mat("card")
+    if husk:
+        for i in range(7):                # the husks turned back, dry and pale
+            a = TAU * i / 7 + rnd.uniform(-0.2, 0.2)
+            o = np.array([math.cos(a), 0, math.sin(a)])
+            l = rnd.uniform(0.09, 0.13)
+            c = mul(S(0.80, 0.69, 0.46), rnd.uniform(0.82, 1.08))
+            tube(g, spline([o * 0.006 + (0, 0.004, 0), o * 0.018 - (0, 0.016, 0), o * 0.032 - (0, l * 0.55, 0), o * rnd.uniform(0.040, 0.060) - (0, l, 0)], 9), np.interp(np.linspace(0, 1, 9), [0, 0.35, 1], [0.006, 0.0125, 0.0015]), 6, lambda i, j, p, c=c: mul(c, 0.86 if j % 2 else 1.05), ry=0.0012, up=o)
+    y = unit(d)
+    x = unit(np.cross(y, (0.3, 0.1, 1.0)))
+    g.move(np.stack([x, y, np.cross(x, y)], 1), at, s0)
+
+
 def fuzer():
-    """Strings of paprika and garlic on a nail."""
+    """Harvest things on their nails: a braid of garlic, a bunch of coloured corn, lavender hung up to dry."""
     g = Geo()
     rnd = random.Random(8)
-    for sx, kind in ((-0.10, 0), (0.10, 1), (0.0, 2)):
-        L_ = (0.56, 0.46, 0.38)[kind]
-        y0 = 1.50
+    y0 = 1.50
+    for sx in (-0.17, 0.0, 0.17):
         rod(g.mat("iron"), (sx, y0, 0.0), (sx, y0 + 0.004, 0.030), 0.0030, None, 6, S(0.30, 0.28, 0.26))
-        tube(g.mat("canvas"), [(sx, y0, 0.026), (sx + 0.004, y0 - L_ * 0.5, 0.040), (sx, y0 - L_, 0.042)], 0.0030, 5, S(0.66, 0.55, 0.36))
-        n = (46, 24, 34)[kind]
-        for i in range(n):
-            y = y0 - 0.03 - (L_ - 0.04) * i / n
-            a = i * 2.4
-            d = np.array([math.cos(a), -0.55, abs(math.sin(a)) * 0.9 + 0.12])
-            d /= np.linalg.norm(d)
-            p = np.array([sx, y, 0.036])
-            if kind in (0, 2):
-                c = mul(S(0.66, 0.06, 0.035) if kind == 0 else S(0.74, 0.20, 0.04), rnd.uniform(0.75, 1.15))
-                k = 1.0 if kind == 0 else 0.62
-                q = [p + d * 0.012, p + d * 0.030 * k + (0, -0.004, 0), p + d * 0.052 * k + (0, -0.018, 0), p + d * 0.066 * k + (0, -0.036 * k, 0)]
-                tube(g.mat("glaze"), q, [0.006, 0.0135 * k + 0.002, 0.0105 * k, 0.0014], 7, c)
-                tube(g.mat("level"), [p, p + d * 0.014], [0.0016, 0.0050], 5, S(0.34, 0.42, 0.18), caps="flat")
-            else:
-                c = mul(S(0.88, 0.83, 0.75), rnd.uniform(0.85, 1.05))
-                q = p + d * 0.022
-                lathe(g.mat("card"), [(0.0, -0.014), (0.012, -0.013), (0.0185, -0.004), (0.0165, 0.007), (0.006, 0.016), (0.003, 0.024), (0.0, 0.024)], 12, lambda t, k, p, c=c: mix(c, S(0.62, 0.42, 0.50), 0.4 * max(0, math.sin(t * 6)) ** 3), q, rmod=lambda t, k: 0.0012 * math.sin(t * 6), close=False)
+    # the garlic
+    L_ = 0.44
+    tube(g.mat("canvas"), [(-0.17, y0, 0.026), (-0.166, y0 - L_ * 0.5, 0.034), (-0.17, y0 - L_, 0.036)], 0.0085, 7, lambda i, j, p: mul(S(0.76, 0.68, 0.48), 0.85 + 0.15 * math.sin(p[1] * 210 + j)))
+    for i in range(26):
+        y = y0 - 0.06 - (L_ - 0.07) * i / 26
+        a = i * 2.4
+        d = unit((math.cos(a), -0.45, abs(math.sin(a)) * 0.9 + 0.12))
+        q = np.array([-0.17, y, 0.034]) + d * 0.022
+        c = mul(S(0.88, 0.83, 0.75), rnd.uniform(0.85, 1.05))
+        lathe(g.mat("card"), [(0.0, -0.014), (0.012, -0.013), (0.0185, -0.004), (0.0165, 0.007), (0.006, 0.016), (0.003, 0.024), (0.0, 0.024)], 12, lambda t, k, p, c=c: mix(c, S(0.62, 0.42, 0.50), 0.4 * max(0, math.sin(t * 6)) ** 3), q, rmod=lambda t, k: 0.0012 * math.sin(t * 6), close=False)
+    # the corn, four ears tied by their husks
+    tube(g.mat("canvas"), [(0.0, y0, 0.026), (0.002, y0 - 0.03, 0.036), (0.0, y0 - 0.07, 0.038)], 0.0034, 6, S(0.66, 0.55, 0.36))
+    for i, (x, dx, dz, k) in enumerate(((-0.034, -0.34, 0.16, 1.0), (0.034, 0.32, 0.18, 0.94), (-0.004, -0.04, 0.34, 1.06))):
+        at = np.array([x * 0.5, y0 - 0.175 - 0.014 * i, 0.044 + 0.010 * i])
+        s0 = len(g.v)
+        ear(g, at, (dx, -1.0, dz), 0.150 * k, 0.0195, 3 + i * 5, False)
+        g.mat("card")
+        for j in range(6):                # its husks go up to the knot and flare over it
+            a = rnd.uniform(-1.2, 1.2)
+            top = np.array([math.sin(a) * rnd.uniform(0.05, 0.10), y0 - 0.075 + rnd.uniform(0.02, 0.085), 0.040 + 0.045 * math.cos(a)])
+            c = mul(S(0.80, 0.69, 0.46), rnd.uniform(0.80, 1.08))
+            tube(g, spline([at + (rnd.uniform(-0.012, 0.012), -0.012, 0.012), at * 0.5 + np.array([0.0, y0 - 0.100, 0.040]) * 0.5 + (rnd.uniform(-0.01, 0.01), 0, 0.012), (rnd.uniform(-0.006, 0.006), y0 - 0.092, 0.046), top], 11), np.interp(np.linspace(0, 1, 11), [0, 0.35, 0.72, 0.85, 1], [0.011, 0.013, 0.006, 0.011, 0.0015]), 6, lambda i, j, p, c=c: mul(c, 0.86 if j % 2 else 1.05), ry=0.0012, up=(0, 0, 1))
+    tube(g.mat("canvas"), [(math.cos(t) * 0.013, y0 - 0.092 + 0.0015 * t, 0.044 + math.sin(t) * 0.012) for t in np.linspace(0, TAU * 2.5, 34)], 0.0022, 5, S(0.52, 0.16, 0.12))
+    # the lavender, heads down
+    tube(g.mat("canvas"), [(0.17, y0, 0.026), (0.17, y0 - 0.050, 0.034)], 0.0024, 5, S(0.66, 0.55, 0.36))
+    for i in range(30):
+        a, q = i * 2.4, math.sqrt((i + 0.5) / 30)
+        o = np.array([math.cos(a) * q, 0.0, math.sin(a) * q])
+        foot = np.array([0.17, y0 - 0.020, 0.040]) + o * 0.020
+        knot = np.array([0.17, y0 - 0.055, 0.040]) + o * 0.009
+        tip = np.array([0.17, y0 - 0.055 - rnd.uniform(0.17, 0.23), 0.054]) + o * (0.058, 0, 0.036)
+        tip[2] = max(tip[2], 0.014)
+        tube(g.mat("level"), [foot, knot, (knot + tip) / 2 + o * 0.006, tip], 0.0013, 4, mul(S(0.42, 0.46, 0.30), rnd.uniform(0.85, 1.1)))
+        d = unit(tip - knot)
+        c = mul(S(0.36, 0.29, 0.50), rnd.uniform(0.80, 1.15))
+        tube(g.mat("card"), [tip + d * t for t in np.linspace(0, 0.052, 8)], [0.0022, 0.0052, 0.0038, 0.0056, 0.0038, 0.0050, 0.0032, 0.0010], 6, c)
+    tube(g.mat("canvas"), [(0.17 + math.cos(t) * 0.012, y0 - 0.056 + 0.0015 * t, 0.040 + math.sin(t) * 0.012) for t in np.linspace(0, TAU * 2.5, 34)], 0.0022, 5, S(0.88, 0.84, 0.72))
     return [build("fuzer", g, 50.0)]
 
 
@@ -756,7 +931,7 @@ def teriteken():
     s0 = len(g.v)
     slab(g.mat("wood"), rrect(0, 0, 0.27, 0.19, 0.030, 5), 0.0, 0.016, lambda p: mul(PINE, 0.95 + 0.15 * fbm(p, 9, 3)), 0.004)
     g.move(rot((1, 0, 0), -math.pi / 2), (-0.20, y, 0.03), s0)
-    loaf(g, (-0.22, y + 0.016, 0.03), 0.088)
+    pie(g, (-0.215, y + 0.016, 0.028), 0.086)
     s0 = len(g.v)
     slab(g.mat("steel"), [(0, -0.010), (0.125, -0.004), (0.135, 0.002), (0.0, 0.011)], 0.0, 0.0020, S(0.72, 0.72, 0.70), 0.0006)
     tube(g.mat("wood"), [(0.0, 0.0005, 0.001), (-0.045, 0.002, 0.001), (-0.090, 0.0, 0.001)], [0.0085, 0.0100, 0.0085], 8, WALNUT, ry=0.0060, up=(0, 0, 1))

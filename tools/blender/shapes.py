@@ -88,16 +88,21 @@ class Geo:
             self.v[i] = tuple(M @ np.asarray(self.v[i]) + t)
 
 
-    def turn(self, start, out):
-        """Makes the faces from `start` on look towards out (a direction, or fn(middle)) for good."""
+    def turn(self, start, out, whole=False):
+        """Makes the faces from `start` on look towards out (a direction, or fn(middle)) for good. whole: they
+        already look the same way as their neighbours, so they are turned together, as most of them say."""
+        look = []
         for i in range(start, len(self.f)):
             q = np.array([self.v[k] for k in self.f[i]])
             m = q.mean(0)
             n = np.zeros(3)
             for a, b in zip(q, np.roll(q, -1, 0)):
                 n += np.cross(a - m, b - m)
-            o = np.asarray(out(m) if callable(out) else out, float)
-            if n @ o < 0:
+            look.append(n @ np.asarray(out(m) if callable(out) else out, float))
+        if whole:
+            look = [sum(look)] * len(look)
+        for i, k in zip(range(start, len(self.f)), look):
+            if k < 0:
                 self.f[i] = self.f[i][::-1]
                 if self.uv[i] is not None:
                     self.uv[i] = self.uv[i][::-1]

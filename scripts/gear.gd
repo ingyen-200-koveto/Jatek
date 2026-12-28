@@ -205,6 +205,11 @@ const MATS := {
 	"ko": ["ko", "ko", 0.49, 1.0, 1.0, 0.0, 1.0],
 	"cserep": ["cserep", "cserep", 0.508, 0.83, 1.0, 0.0, 0.9],
 	"zsindely": ["zsindely", "zsindely", 0.43, 1.667, 1.0, 0.0, 1.0],                     # asphalt shingles
+	"falfestek": ["paint", "paint", 0.78, 0.9, 1.1, 0.0, 0.5],                              # the painted walls of a kitchen
+	"tapeta": ["tapeta", "paint", 0.88, 2.0, 1.0, 0.0, 0.3],                                # wallpaper (tools/szovet_tex.py)
+	"kockas": ["kockas_piros", "twill", 1.0, 13.9, 1.0, 0.0, 0.6],                          # gingham, red and blue
+	"kockas_kek": ["kockas_kek", "twill", 1.0, 13.9, 1.0, 0.0, 0.6],
+	"mackinaw": ["kockas_fekete", "felt", 1.0, 10.0, 1.0, 0.0, 0.8],                        # a lumberjack's coat
 	"szalma": ["szalma", "szalma", 0.52, 1.25, 1.0, 0.0, 1.0],
 }
 

@@ -83,6 +83,7 @@ const SOLID := {
 	"mosdo": [0.21, 0.38, 1.0], "pad_belso": [0.60, 0.37, 0.7], "kemence": [0.56, 0.88, 1.8], "teve": [0.34, 0.38, 0.8], "konyvespolc": [0.41, 0.24, 1.4], "iroasztal": [0.50, 0.51, 0.9],
 	"mezes": [0.62, 0.46, 0.9], "varrogep": [0.37, 0.40, 0.8], "muhely": [0.54, 0.46, 0.7], "allomasi": [0.50, 0.47, 0.9], "malomko": [0.72, 1.36, 1.4], "lisztes": [0.66, 0.50, 0.6],
 }
+const RAIL := 0.028                      # how far the boards round the rooms stand out: what is as high as they are keeps clear of them
 const ROUND := {"szek": 0.17, "fakosar": 0.17, "rokka": 0.26, "festo": 0.30, "karosszek": 0.29}
 const CURTAIN := {"p": [0.0, 0.0, 0.05, 0.05], "c": [0.04, 0.04, 0.04, 0.04]}      # how much higher each window is than the first of all
 
@@ -320,6 +321,8 @@ func _thing(id: String, n: String, at: Array, i: int) -> void:
 	var d: Array = HOMES[id]
 	var room: Node3D = h.room
 	var x := Transform3D(Basis(Vector3.UP, at[2]), Vector3(at[0], 0, at[1]))
+	if SOLID.has(n) and n != "malomko":
+		x.origin += x.basis.z * RAIL
 	var glb := VIDEK if n == "malomko" else BUTOR
 	var part := n
 	if n == "fuggony_a":

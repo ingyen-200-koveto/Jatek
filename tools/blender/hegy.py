@@ -22,7 +22,7 @@ import bpy  # noqa: E402
 import numpy as np  # noqa: E402
 from epulet import (EARTH, LARCH, LIME, MOSS, TIN, Plane, Slope, arch, band, chimney, circle, corner, downpipe, frame_band, gutter,  # noqa: E402
                     lime, plank_door, rect, ridge, stone, tiles, under, wall, window)
-from falu import beam, opening, rafters  # noqa: E402
+from falu import beam, opening  # noqa: E402
 from shapes import S, TAU, Geo, bake_ao, board, box, build, export, fbm, lathe, loft, mix, mul, rod, rot, screw, smooth, spline, tris, tube, unit, worn  # noqa: E402
 from shed import iron, wood_tone  # noqa: E402
 
@@ -36,6 +36,13 @@ STONE = S(0.63, 0.585, 0.49)
 BLUE = S(0.27, 0.41, 0.56)
 OAK = S(0.45, 0.33, 0.215)
 DOOR = (-0.35, 0.72, 1.70)                     # the cellar door: its middle, half its width, its top
+
+
+def rafters(g, P, seed, col=LARCH, gap=0.82, lo=-0.02, hi=1.6):
+    n = int(P.W / gap)
+    for i in range(n + 1):
+        a = 0.10 + (P.W - 0.20) * i / n
+        beam(g, P(a, lo, -0.075), P(a, hi, -0.075), 0.075, 0.095, P.x, seed + i, col)
 
 
 def blue(seed=0.0, wear=0.45):
