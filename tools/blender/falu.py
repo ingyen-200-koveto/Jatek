@@ -81,7 +81,8 @@ def bent(kind):
     porch = kind == "p"
     y0 = FLOOR if porch else LOW
     x0, x1, z0, z1 = -HX + THICK, HX - THICK, -HZ + THICK, (ROOM if porch else HZ) - THICK
-    p1, p2 = ((-2.70, -2.54), (1.62, 1.78)) if porch else ((-2.60, -2.44), (2.95, 3.11))
+    # (without a porch the partition is a thin one: it stands between the street room's window and the kitchen's small one)
+    p1, p2 = ((-2.70, -2.54), (1.62, 1.78)) if porch else ((-2.60, -2.51), (2.95, 3.11))
     trim = S(0.90, 0.885, 0.835)
 
     def white_(p):

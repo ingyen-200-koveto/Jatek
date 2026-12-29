@@ -119,6 +119,13 @@ func seat(at: Vector3, yaw: float) -> void:
 	rig.arms.sit = true
 	minds = false
 
+## Sits in an armchair (butor.py: karosszek; at: the floor under it): leaning back, the feet on the floor, the arms
+## along its arms.
+func armchair(at: Vector3, yaw: float) -> void:
+	seat(at + Vector3(0, 0.217, 0) + Basis(Vector3.UP, yaw) * Vector3(0, 0, -0.107), yaw)
+	rig.arms.lounge = 0.24
+	rig.arms.counter = [Vector3(-0.292, 0.447, 0.037), Vector3(0.292, 0.447, 0.037)]
+
 ## Claps for so many seconds.
 func clap(secs: float) -> void:
 	rig.arms.clap = secs

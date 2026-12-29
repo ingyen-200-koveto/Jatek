@@ -23,6 +23,12 @@ func pierced(a: Vector2, b: Vector2, y0: float, y1: float, holes: Array) -> Blin
 		at = to
 	return wall(at, b, y0, y1)
 
+## A wall of logs that have come apart a little, along x: [from, to] of every stretch without a crack to look through.
+func logs(y0: float, y1: float, runs: Array) -> Blinds:
+	for r: Array in runs:
+		wall(Vector2(r[0], 0), Vector2(r[1], 0), y0, y1)
+	return self
+
 func four(a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> Blinds:
 	quads.append_array(PackedVector3Array([a, b, c, d]))
 	return self

@@ -30,6 +30,7 @@ var hooked := false                    # or it hangs from the handcart they pull
 var counter: Array = []                # somebody behind a counter: where the two hands lie on it (in the rig's space)
 var _cnt := [1.0, 1.0]
 var sit := false                       # on a bench: the thighs level, the feet dangling (the rig is moved up to it)
+var lounge := 0.0                      # or in an armchair: leaning back so far, the feet on the floor, the hands on its arms (counter)
 var clap := 0.0                        # seconds of applause left
 var clap_pace := 3.6                   # claps a second, and where in the clap they are
 var _clap_k := 0.0
@@ -175,13 +176,13 @@ func _move(dt: float) -> void:
 	var rb := rig.global_basis.orthonormalized()
 	if _fk < 1.0:
 		_lean(sk, dt)
-	if absf(bow) > 0.001 and _spine >= 0:
+	if absf(bow - lounge) > 0.001 and _spine >= 0:
 		var sp := sk.get_bone_global_pose(_spine)
-		sk.set_bone_global_pose(_spine, Transform3D(Basis((gx.basis.inverse() * rb.x).normalized(), -bow) * sp.basis, sp.origin))
-	if (rig.nod > 0.001 or absf(rig.turn) > 0.001) and _fk <= 0.0:
+		sk.set_bone_global_pose(_spine, Transform3D(Basis((gx.basis.inverse() * rb.x).normalized(), lounge - bow) * sp.basis, sp.origin))
+	if (rig.nod > 0.001 or absf(rig.turn) > 0.001 or lounge > 0.0) and _fk <= 0.0:
 		var hd := sk.get_bone_global_pose(_head)
 		var way := gx.basis.inverse()
-		hd.basis = Basis((way * rb.y).normalized(), rig.turn) * Basis((way * rb.x).normalized(), rig.nod) * hd.basis
+		hd.basis = Basis((way * rb.y).normalized(), rig.turn) * Basis((way * rb.x).normalized(), rig.nod - lounge) * hd.basis
 		sk.set_bone_global_pose(_head, hd)
 		rig.mouth_wide(hd)
 	for i in 2:
@@ -196,7 +197,7 @@ func _move(dt: float) -> void:
 	elif dip > 0.002 and _fk <= 0.0:
 		_dip(sk)
 	if sit:
-		_sit(sk)
+		_sit(sk, gx.basis.inverse() * rb)
 	clap = maxf(0.0, clap - dt)
 	_clap_k = move_toward(_clap_k, 1.0 if clap > 0.0 and action != "wave" else 0.0, dt * 3.5)
 	_hold[0] = move_toward(_hold[0], 1.0 if (cont and cont.visible) or pull else 0.0, dt * 4.0)
@@ -454,8 +455,10 @@ func _lean(sk: Skeleton3D, _dt: float) -> void:
 	var side: float = (0.03 + 0.05 * cont_full) * float(_hold[0]) if cont and not pull else 0.0
 	sk.set_bone_pose_rotation(_spine, q * Quaternion(Vector3.BACK, side))
 
-## The thighs level, the shins hanging, swinging a little: these legs do not reach the ground from a bench.
-func _sit(sk: Skeleton3D) -> void:
+## The thighs level, the shins hanging, swinging a little: these legs do not reach the ground from a bench. (From a low
+## armchair they do: the knees a little lower than the hips, the shins upright.) `way`: from the rig's axes to the
+## skeleton's, which looks the other way.
+func _sit(sk: Skeleton3D, way: Basis) -> void:
 	for i in 2:
 		var o := float(OUT[i])
 		var th: int = _legs[i][0]
@@ -465,11 +468,11 @@ func _sit(sk: Skeleton3D) -> void:
 		var rt := sk.get_bone_global_rest(th)
 		var rs := sk.get_bone_global_rest(sh)
 		var at := sk.get_bone_global_pose(th).origin
-		var turn := Basis(Vector3.UP, -o * 0.16) * Basis(Vector3.RIGHT, 1.38)
+		var turn := way * Basis(Vector3.UP, -o * 0.16) * Basis(Vector3.RIGHT, 1.07 if lounge > 0.0 else 1.38) * way.inverse()
 		sk.set_bone_global_pose(th, Transform3D(turn * rt.basis, at))
 		var knee := at + turn * (rs.origin - rt.origin)
 		var swing := 0.10 * sin(Time.get_ticks_msec() * 0.0011 * (1.0 + 0.2 * i) + float(get_instance_id() % 97) + i * 1.9)
-		sk.set_bone_global_pose(sh, Transform3D(Basis(Vector3.UP, -o * 0.10) * Basis(Vector3.RIGHT, 0.10 + swing) * rs.basis, knee))
+		sk.set_bone_global_pose(sh, Transform3D(way * Basis(Vector3.UP, -o * 0.10) * Basis(Vector3.RIGHT, 0.0 if lounge > 0.0 else 0.10 + swing) * way.inverse() * rs.basis, knee))
 
 # --- arms ----------------------------------------------------------------------------------------
 
@@ -660,7 +663,11 @@ func _at_counter(sk: Skeleton3D, gx: Transform3D, rb: Basis, dt: float) -> void:
 		var o := float(OUT[i])
 		_cnt[i] = move_toward(_cnt[i], 0.0 if i == 1 and action == "wave" and action_t < 1.7 else 1.0, dt * 3.5)
 		(hands[i] as FpHand).pose("rest")
-		var t := _facing(rb * Vector3(-o * 0.42, -0.10, -1.0), rb * Vector3(o * 0.30, 1.0, -0.05), rig.global_transform * (counter[i] as Vector3))
+		var at := rig.global_transform * (counter[i] as Vector3)
+		if lounge > 0.0:
+			_place(sk, gx, i, _facing(rb * Vector3(-o * 0.05, -0.16, -1.0), rb * Vector3(o * 0.06, 1.0, -0.16), at), _cnt[i], rb * Vector3(o * 0.35, -0.6, 0.8))
+			continue
+		var t := _facing(rb * Vector3(-o * 0.42, -0.10, -1.0), rb * Vector3(o * 0.30, 1.0, -0.05), at)
 		_place(sk, gx, i, t, _cnt[i], rb * Vector3(o * 1.0, -0.35, 0.55))
 
 ## Clapping in front of the chest: the right hand comes down on the left one.

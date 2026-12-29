@@ -948,18 +948,22 @@ def teriteken():
 # ------------------------------------------------------------------ what tells whose house it is
 
 def karosszek():
+    """A low club chair, wide enough for the people of this valley: who sits in it has his feet on the floor and his
+    forearms on its arms (scripts/villager.gd: armchair)."""
     g = Geo()
     c, p = S(0.36, 0.44, 0.30), S(0.72, 0.64, 0.42)
-    box(g.mat("filc"), (0, 0.170, 0.0), (0.56, 0.150, 0.52), 0.030, None, lambda l, q: mul(c, 0.9 + 0.1 * fbm(q, 9, 1)))
-    cushion(g, 0.40, 0.44, 0.110, c, p, (0, 0.290, 0.045), None, 0.030, (), 3, "gyapju", step=0.05, sit=((0, 0.02, 0.016),))
-    B = rot((1, 0, 0), math.pi / 2 - 0.22)
-    cushion(g, 0.42, 0.50, 0.110, c, p, (0, 0.520, -0.205), B, 0.030, [(-0.10, -0.02), (0.10, -0.02), (0, 0.12), (0, -0.14)], 5, "gyapju", step=0.05)
+    box(g.mat("filc"), (0, 0.0725, 0.005), (0.68, 0.075, 0.48), 0.026, None, lambda l, q: mul(c, 0.9 + 0.1 * fbm(q, 9, 1)))
+    cushion(g, 0.46, 0.44, 0.110, c, p, (0, 0.162, 0.035), None, 0.030, (), 3, "gyapju", step=0.05, sit=((0, 0.02, 0.016),))
+    lean, back = 0.16, (0.430, -0.170)                # the backrest: how far it leans, and its middle (y, z)
+    cushion(g, 0.47, 0.56, 0.110, c, p, (0, *back), rot((1, 0, 0), math.pi / 2 - lean), 0.030, [(-0.12, -0.02), (0.12, -0.02), (0, 0.13), (0, -0.15)], 5, "gyapju", step=0.05)
     for s in (-1, 1):
-        cushion(g, 0.44, 0.30, 0.110, c, p, (s * 0.245, 0.300, 0.03), rot((0, 0, 1), -s * math.pi / 2) @ rot((0, 1, 0), 0) @ R90 if False else rot((0, 0, 1), s * math.pi / 2) @ R90, 0.024, (), 7 + s, "gyapju", step=0.06)
-        for z in (-0.21, 0.21):
-            turned(g.mat("wood"), (s * 0.23, 0.0, z), (s * 0.22, 0.10, z), [(0, 0.013), (0.5, 0.021), (1, 0.020)], 12, WALNUT)
-    # a crocheted cloth over its back
-    drape(g, [(-0.02, -0.20), (0.012, -0.05), (0.055, 0.010), (0.100, -0.03), (0.150, -0.20)], 0.30, LINEN, (0, 0.785, -0.345), rot((0, 1, 0), -math.pi / 2), 0.004, [(a, a + 0.02, RED) for a in (0.06, 0.12, 0.84, 0.90)], 4.0, "vaszon", (True, True), 0.035, 0.002)
+        cushion(g, 0.44, 0.26, 0.110, c, p, (s * 0.295, 0.215, 0.03), rot((0, 0, 1), s * math.pi / 2) @ R90, 0.024, (), 7 + s, "gyapju", step=0.06)
+        for z in (-0.19, 0.20):
+            turned(g.mat("wood"), (s * 0.285, 0.0, z), (s * 0.275, 0.045, z), [(0, 0.015), (0.5, 0.023), (1, 0.022)], 12, WALNUT)
+    # a crocheted cloth over its back: up behind it, over the top and a hand's breadth down in front
+    at = lambda u, v: (back[1] - u * math.sin(lean) + v * math.cos(lean), back[0] + u * math.cos(lean) + v * math.sin(lean))
+    drape(g, [at(0.05, -0.084), at(0.20, -0.080), at(0.272, -0.066), at(0.296, -0.030), at(0.298, 0.030), at(0.274, 0.070), at(0.20, 0.090), at(0.09, 0.095)], 0.32, LINEN, (0, 0, 0), rot((0, 1, 0), -math.pi / 2), 0.004,
+          [(a, a + 0.02, RED) for a in (0.06, 0.12, 0.84, 0.90)], 4.0, "vaszon", (True, True), 0.035, 0.002)
     return [build("karosszek", g, 48.0)]
 
 

@@ -55,7 +55,7 @@ const SLOTS_C := {
 	"sparhelt": [1.20, -2.46, 0.0], "fakosar": [1.84, -2.20, 0.4], "kredenc": [-0.15, -2.46, 0.0], "mosdo": [-1.28, -2.46, 0.0],
 	"asztal": [0.45, -0.38, 0.0], "terito": [0.45, -0.38, 0.0], "teriteken": [0.45, -0.38, 0.0],
 	"szek": [[0.18, 0.15, PI + 0.12], [0.72, -0.94, -0.15], [-0.36, -0.38, E - 0.1]],
-	"fogas": [0.68, 2.46, PI], "ora_ingas": [2.95, 0.86, W], "kepek_konyha": [-2.44, -1.40, E], "polc": [2.95, -1.90, W], "lampa": [0.45, -0.30, 0.0],
+	"fogas": [0.68, 2.46, PI], "ora_ingas": [2.95, 0.86, W], "kepek_konyha": [-2.51, -1.40, E], "polc": [2.95, -1.90, W], "lampa": [0.45, -0.30, 0.0],
 	"nep": [1.62, 0.62, 1.0], "szonyeg_b": [-0.55, 1.62, E],
 }
 ## What everybody has, and what each has besides (or has not, or has elsewhere).
@@ -63,7 +63,7 @@ const ALL := ["agy", "falvedo", "szekreny", "tulipanos", "kepek_szoba", "szonyeg
 const OWN := {
 	"haz1": {"mezes": [0.35, 1.11, PI], "polc": null, "fogas": [-0.86, 1.11, PI]},
 	"haz2": {"festo": [0.42, 0.66, -2.3], "falvedo": null, "kep_plakat": [-3.84, -2.46, 0.0], "tulipanos": null, "terito": null, "fuggony": "b", "polc": null, "ora_ingas": null, "ora_kerek": [1.62, 0.46, W]},
-	"haz3": {"teve": [1.75, 2.46, PI], "karosszek": [1.70, 1.12, 0.0], "fogas": [0.62, 2.46, PI], "kepek_konyha": null, "ora_ingas": null, "ora_kerek": [2.95, 0.80, W], "nep": [1.70, 1.12, PI, "ul"], "fuzer": [-2.44, -1.40, E]},
+	"haz3": {"teve": [1.75, 2.46, PI], "karosszek": [1.70, 1.12, 0.0], "fogas": [0.62, 2.46, PI], "kepek_konyha": null, "ora_ingas": null, "ora_kerek": [2.95, 0.80, W], "nep": [1.70, 1.12, PI, "ul"], "fuzer": [-2.51, -1.40, E]},
 	"haz4": {"fuzer": [-2.54, 0.55, E], "pad_belso": [0.38, 1.11, PI], "fuggony": "b", "polc": null, "kepek_konyha": [-2.54, -1.72, E]},
 	"haz5": {"konyvespolc": [1.62, 0.38, W], "iroasztal": [0.30, 1.11, PI], "kep_iskola": [-2.54, -1.72, E], "kepek_konyha": null, "ora_ingas": null, "polc": null, "fuggony": "b", "nep": [0.50, 0.10, 1.75]},
 	"haz6": {"harangok": [2.95, -0.60, W], "polc": null, "pad_belso": [1.75, 2.46, PI]},
@@ -73,7 +73,7 @@ const OWN := {
 		"szek": [[-0.96, -0.28, PI + 0.12], [-0.46, -1.36, -0.15], [-1.52, -0.80, E - 0.1]], "kredenc": [-0.10, -2.46, 0.0], "polc": null, "fuzer": [-2.54, -1.72, E], "kepek_konyha": null, "ora_ingas": null, "nep": [0.28, -0.02, 1.75]},
 	"haz10": {"vadasz": [2.95, -0.62, W], "polc": null, "falvedo": null, "fogas": null, "terito": null, "pad_belso": [1.75, 2.46, PI]},
 	"allomas": {"allomasi": [2.95, -0.50, W], "polc": null, "falvedo": null, "terito": null, "ora_ingas": null, "tulipanos": null, "pad_belso": [1.75, 2.46, PI], "kep_plakat": [-3.80, -2.46, 0.0], "fuggony": "b"},
-	"halaszhaz": {"halo": [2.95, -0.62, W], "polc": null, "ora_ingas": null, "terito": null, "fuggony": "b", "fuzer": [-2.44, -1.40, E], "kepek_konyha": null, "pad_belso": [1.75, 2.46, PI]},
+	"halaszhaz": {"halo": [2.95, -0.62, W], "polc": null, "ora_ingas": null, "terito": null, "fuggony": "b", "fuzer": [-2.51, -1.40, E], "kepek_konyha": null, "pad_belso": [1.75, 2.46, PI]},
 	"malom": {"malomko": [2.95, -1.18, W], "lisztes": [1.62, 2.46, PI], "polc": null, "ora_ingas": null, "mosdo": null, "terito": null, "sparhelt": [0.42, -2.46, 0.0], "fakosar": [1.02, -2.20, 0.4], "kredenc": [-0.98, -2.46, 0.0],
 		"asztal": [-0.62, -0.38, 0.0], "teriteken": [-0.62, -0.38, 0.0], "szek": [[-0.86, 0.15, PI + 0.12], [-0.36, -0.94, -0.15]], "lampa": [-0.62, -0.30, 0.0], "fogas": [0.55, 2.46, PI], "szonyeg_b": null, "nep": [0.72, 0.62, 1.0]},
 }
@@ -84,7 +84,7 @@ const SOLID := {
 	"mezes": [0.62, 0.46, 0.9], "varrogep": [0.37, 0.40, 0.8], "muhely": [0.54, 0.46, 0.7], "allomasi": [0.50, 0.47, 0.9], "malomko": [0.72, 1.36, 1.4], "lisztes": [0.66, 0.50, 0.6],
 }
 const RAIL := 0.028                      # how far the boards round the rooms stand out: what is as high as they are keeps clear of them
-const ROUND := {"szek": 0.17, "fakosar": 0.17, "rokka": 0.26, "festo": 0.30, "karosszek": 0.29}
+const ROUND := {"szek": 0.17, "fakosar": 0.17, "rokka": 0.26, "festo": 0.30, "karosszek": 0.36}
 const CURTAIN := {"p": [0.0, 0.0, 0.05, 0.05], "c": [0.04, 0.04, 0.04, 0.04]}      # how much higher each window is than the first of all
 
 var t: ValleyThings
@@ -134,10 +134,10 @@ func _one(id: String) -> void:
 	wall.call(store, 4.94, -2.7, front)
 	wall.call(-4.92, dx - 0.38, front - 0.24, front + 0.02)
 	wall.call(dx + 0.38, store + 0.1, front - 0.24, front + 0.02)
-	var px := -2.62 if p else -2.52
+	var thin := Vector2(-2.70, -2.54) if p else Vector2(-2.60, -2.51)
 	var way := Vector2(-0.98, -0.18) if p else Vector2(-0.42, 0.38)
-	wall.call(px - 0.08, px + 0.08, -2.5, way.x)
-	wall.call(px - 0.08, px + 0.08, way.y, front - 0.2)
+	wall.call(thin.x, thin.y, -2.5, way.x)
+	wall.call(thin.x, thin.y, way.y, front - 0.2)
 	w.deck(xf, Vector2((store - 4.9) * 0.5, zm), Vector2((store + 4.9) * 0.5, deep * 0.5), fy, true)
 	if id in FLAGS:
 		t.porch_flag(xf, Vector3(2.45, 1.78, 2.665))
@@ -294,7 +294,7 @@ func _furnish(id: String) -> void:
 	var v := Villager.make(d[4])
 	room.add_child(v)
 	if q.size() > 3:
-		v.seat(Vector3(q[0], 0.345, q[1]), q[2])
+		v.armchair(Vector3(q[0], 0.0, q[1]), q[2])
 	else:
 		v.stand(Vector3(q[0], 0.0, q[1]), q[2])
 		t.solid(room.global_transform, Vector3(q[0], 0.7, q[1]), Vector3(0.36, 1.4, 0.36), 0.0, false)

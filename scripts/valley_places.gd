@@ -110,9 +110,9 @@ func _fort() -> void:
 				t.put(q[0], VIDEK, xf)
 				t.solid(xf, Vector3(0, 1.9, 0), Vector3(4.2, 4.2, 0.46))
 				if q[0] == "var_fal_a":
-					Blinds.new().wall(Vector2(-2.0, 0), Vector2(0.80, 0), -0.5, 2.25).wall(Vector2(1.15, 0), Vector2(2.0, 0), -0.5, 1.2).put(t, xf)
+					Blinds.new().logs(-0.5, 2.25, [[-2.0, -1.40], [-1.35, -1.15], [-1.10, -0.25], [-0.20, 0.22], [0.28, 0.80]]).logs(-0.5, 1.2, [[1.21, 2.0]]).put(t, xf)
 				else:                                       # (a loophole at x 0.3)
-					Blinds.new().wall(Vector2(-1.65, 0), Vector2(0.15, 0), -0.5, 2.25).wall(Vector2(0.45, 0), Vector2(2.0, 0), -0.5, 2.25).wall(Vector2(0.15, 0), Vector2(0.45, 0), -0.5, 1.15).put(t, xf)
+					Blinds.new().logs(-0.5, 2.25, [[-1.62, -0.07], [-0.02, 0.15], [0.45, 1.26], [1.31, 1.71], [1.80, 2.0]]).logs(-0.5, 1.0, [[0.15, 0.45]]).put(t, xf)
 		a -= d * 0.5
 	var px := t.spot(pole.x, pole.y, 0.4, -0.03)
 	t.put("zaszlorud", VIDEK, px, 220.0)
@@ -125,8 +125,7 @@ func _gate(xf: Transform3D) -> void:
 	t.solid(xf, Vector3(1.91, 1.8, 0), Vector3(1.60, 4.0, 0.50))
 	t.solid(xf, Vector3(-1.91, 1.8, 0.20), Vector3(1.60, 4.0, 0.90))
 	t.solid(xf, Vector3(1.10, 1.3, 0.72), Vector3(0.16, 2.6, 1.10))                    # the leaf that still hangs
-	Blinds.new().wall(Vector2(1.15, 0), Vector2(1.80, 0), -0.5, 2.25).wall(Vector2(1.80, 0), Vector2(2.25, 0), -0.5, 1.1).wall(Vector2(-2.6, 0), Vector2(-1.48, 0), -0.5, 1.9) \
-		.wall(Vector2(-1.41, 0), Vector2(-1.15, 0), -0.5, 1.9).put(t, xf)          # (there is a crack beside the post)
+	Blinds.new().logs(-0.5, 2.25, [[1.15, 1.62], [1.66, 1.80]]).logs(-0.5, 1.1, [[1.80, 2.25]]).logs(-0.5, 1.9, [[-2.6, -1.75], [-1.72, -1.48], [-1.41, -1.15]]).put(t, xf)
 
 func _cannon(xf: Transform3D) -> void:
 	# it looks out between the logs, over the valley
