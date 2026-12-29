@@ -650,6 +650,9 @@ static func body_mesh(shape := "roman", low := 0) -> ArrayMesh:
 		# height above the sole: low tail, hidden middle, the neck rising to the head
 		var h := 0.075 + 0.12 * smoothstep(0.0, 0.35, s) + 0.09 * smoothstep(0.55, 0.85, s)
 		h *= pow(sin(PI * clampf(s * 0.985 + 0.0075, 0.0, 1.0)), 0.3)
+		# both ends of the foot are closed, and round
+		var end := maxf(0.0, maxf((-z - 0.86) / 0.18, (z - 0.90) / 0.12))
+		var closed := sqrt(maxf(0.0, 1.0 - end * end))
 		var row: Array = []
 		for i in seg_v + 1:
 			var a := TAU * float(i) / seg_v
@@ -667,7 +670,7 @@ static func body_mesh(shape := "roman", low := 0) -> ArrayMesh:
 				y = sn * 0.012
 				x *= 1.0 + 0.06 * (1.0 + sn)
 				sole = smoothstep(-0.3, -0.8, sn)
-			row.append([Vector3(x, y + 0.03, z), sole])
+			row.append([Vector3(x * closed, lerpf(0.045, y + 0.03, closed), z), sole])
 		grid.append(row)
 	for j in seg_u:
 		for i in seg_v:

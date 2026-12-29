@@ -127,7 +127,7 @@ static func make_model(size_mm: float, sp: int, seed_f: float, detail := false) 
 	return n
 
 ## How finely its shell is made (along, round): in full, some steps away, and where it is a few pixels.
-const FINE := [Vector2i(90, 20), Vector2i(44, 12), Vector2i(24, 8)]
+const FINE := [Vector2i(130, 28), Vector2i(44, 12), Vector2i(24, 8)]
 const STEP_1 := 5.5
 const STEP_2 := 11.0
 var _shape := "roman"

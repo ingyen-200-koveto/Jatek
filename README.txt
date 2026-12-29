@@ -15,6 +15,7 @@ NEW IN 0.17.1
    on the grass, wherever they look.
  * Fixed: when a snail pulled in, its shell hung in the air. Now it lies down
    on the ground.
+ * Snails are rounder up close, the shell as well as the foot.
 
 NEW IN 0.17.0
 -------------

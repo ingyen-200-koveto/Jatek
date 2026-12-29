@@ -3,65 +3,65 @@ extends Node3D
 ## Somebody who lives in Snail Hollow: a character in clothes of their own who stands somewhere, walks over
 ## to somewhere else, looks at whoever is near and talks to them (speech.gd).
 
-## Who they are: voice (f a man's, n a woman's) and how high it is, gloves ("" bare hands), looks.
+## Who they are: gloves ("" bare hands), looks.
 const WHO := {
 	# the bailiff
-	"vegh": {"voice": "f", "pitch": 1.17, "glove": "3a3634", "look": {"hat": "kalap", "top": "felolto", "bottom": "farmer", "feet": "felcipo", "hair": "oldalt",
+	"vegh": {"glove": "3a3634", "look": {"hat": "kalap", "top": "felolto", "bottom": "farmer", "feet": "felcipo", "hair": "oldalt",
 		"acc": "szemuveg", "eyes": "nyugodt", "nose": "hosszu", "mouth": "szigoru", "brows": "szigoru", "fh": "bajusz",
 		"skin": "f2d0b4", "hair_color": "1d1612", "hat_color": "232428", "top_color": "2f3238", "bottom_color": "26262b"}},
 	# the master in the workshop
-	"mester": {"voice": "f", "pitch": 0.84, "glove": "", "look": {"hat": "trucker", "top": "kopeny", "bottom": "farmer", "feet": "gumicsizma", "hair": "kopasz",
+	"mester": {"glove": "", "look": {"hat": "trucker", "top": "kopeny", "bottom": "farmer", "feet": "gumicsizma", "hair": "kopasz",
 		"acc": "szemuveg", "eyes": "nyugodt", "nose": "krumpli", "mouth": "mosoly", "brows": "vastag", "fh": "bajusz",
 		"skin": "e8b894", "hair_color": "e6e2d8", "hat_color": "9c2f26", "top_color": "3f5f94", "bottom_color": "4a4a4e", "feet_color": "2b2b30"}},
 	# the mayor
-	"polgi": {"voice": "n", "pitch": 0.96, "glove": "", "look": {"hat": "nincs", "top": "polgi", "bottom": "rovid", "feet": "szandal", "hair": "konty",
+	"polgi": {"glove": "", "look": {"hat": "nincs", "top": "polgi", "bottom": "rovid", "feet": "szandal", "hair": "konty",
 		"acc": "nincs", "eyes": "eber", "nose": "gomb", "mouth": "mosoly", "brows": "vekony", "fh": "nincs",
 		"skin": "f0c9a8", "hair_color": "8c8c88", "top_color": "2f4f8f", "bottom_color": "2f3f2a", "feet_color": "8e2f4f"}},
 	# who keeps the shop once it is open
-	"boltos": {"voice": "n", "pitch": 1.10, "glove": "", "look": {"hat": "nincs", "top": "otthonka", "bottom": "rovid", "feet": "szandal", "hair": "konty",
+	"boltos": {"glove": "", "look": {"hat": "nincs", "top": "otthonka", "bottom": "rovid", "feet": "szandal", "hair": "konty",
 		"acc": "szemuveg", "eyes": "nyugodt", "nose": "krumpli", "mouth": "mosoly", "brows": "vekony", "fh": "nincs",
 		"skin": "f2d0b4", "hair_color": "6b4424", "top_color": "7a2f57", "bottom_color": "2f3f2a", "feet_color": "d8d2c2"}},
 	# who comes to the festival: the beekeeper, his wife, the schoolteacher, the tractor driver, the girl
 	# who came home from the city, the miller and the bell-ringer
-	"nep1": {"voice": "f", "pitch": 0.90, "glove": "", "look": {"hat": "kalap", "top": "ing", "bottom": "kertesz", "feet": "gumicsizma", "hair": "kopasz",
+	"nep1": {"glove": "", "look": {"hat": "kalap", "top": "ing", "bottom": "kertesz", "feet": "gumicsizma", "hair": "kopasz",
 		"acc": "nincs", "eyes": "nyugodt", "nose": "krumpli", "mouth": "mosoly", "brows": "vastag", "fh": "szakall",
 		"skin": "e8b894", "hair_color": "e6e2d8", "hat_color": "b08a5a", "top_color": "d8d2c2", "bottom_color": "4d7a32", "feet_color": "2f3f2a"}},
-	"nep2": {"voice": "n", "pitch": 0.88, "glove": "", "look": {"hat": "nincs", "top": "otthonka", "bottom": "rovid", "feet": "szandal", "hair": "konty",
+	"nep2": {"glove": "", "look": {"hat": "nincs", "top": "otthonka", "bottom": "rovid", "feet": "szandal", "hair": "konty",
 		"acc": "nincs", "eyes": "almos", "nose": "gomb", "mouth": "mosoly", "brows": "vekony", "fh": "nincs",
 		"skin": "f0c9a8", "hair_color": "e6e2d8", "top_color": "2f8f8a", "bottom_color": "2f3f2a", "feet_color": "6b4b2e"}},
-	"nep3": {"voice": "n", "pitch": 1.02, "glove": "", "look": {"hat": "nincs", "top": "melleny", "bottom": "farmer", "feet": "cipo", "hair": "copf",
+	"nep3": {"glove": "", "look": {"hat": "nincs", "top": "melleny", "bottom": "farmer", "feet": "cipo", "hair": "copf",
 		"acc": "szemuveg", "eyes": "eber", "nose": "hosszu", "mouth": "vigyor", "brows": "vekony", "fh": "nincs",
 		"skin": "d49a73", "hair_color": "3b2618", "top_color": "8e2f4f", "bottom_color": "3a4a66", "feet_color": "6b4b2e"}},
-	"nep4": {"voice": "f", "pitch": 1.02, "glove": "", "look": {"hat": "baseball", "top": "kopeny", "bottom": "farmer", "feet": "cipo", "hair": "gondor",
+	"nep4": {"glove": "", "look": {"hat": "baseball", "top": "kopeny", "bottom": "farmer", "feet": "cipo", "hair": "gondor",
 		"acc": "nincs", "eyes": "nyugodt", "nose": "krumpli", "mouth": "vigyor", "brows": "vastag", "fh": "kecske",
 		"skin": "f2d0b4", "hair_color": "b9442a", "hat_color": "4d7a32", "top_color": "8a3a20", "bottom_color": "3a3f4a", "feet_color": "2b2b30"}},
-	"nep5": {"voice": "n", "pitch": 1.20, "glove": "", "look": {"hat": "sapka", "top": "pulcsi", "bottom": "farmer", "feet": "cipo", "hair": "copf",
+	"nep5": {"glove": "", "look": {"hat": "sapka", "top": "pulcsi", "bottom": "farmer", "feet": "cipo", "hair": "copf",
 		"acc": "sal", "eyes": "eber", "nose": "gomb", "mouth": "mosoly", "brows": "vastag", "fh": "nincs",
 		"skin": "b97a52", "hair_color": "1d1612", "hat_color": "f2c230", "top_color": "e2672b", "bottom_color": "2b2b30", "feet_color": "d8d2c2"}},
-	"nep6": {"voice": "f", "pitch": 0.80, "glove": "", "look": {"hat": "cowboy", "top": "triko", "bottom": "kertesz", "feet": "cipo", "hair": "kopasz",
+	"nep6": {"glove": "", "look": {"hat": "cowboy", "top": "triko", "bottom": "kertesz", "feet": "cipo", "hair": "kopasz",
 		"acc": "nincs", "eyes": "almos", "nose": "krumpli", "mouth": "mosoly", "brows": "vastag", "fh": "bajusz",
 		"skin": "f0c9a8", "hair_color": "6b4424", "hat_color": "c9a56a", "top_color": "c53a2f", "bottom_color": "b08a5a", "feet_color": "6b4b2e"}},
-	"nep7": {"voice": "f", "pitch": 1.10, "glove": "", "look": {"hat": "nincs", "top": "felolto", "bottom": "farmer", "feet": "felcipo", "hair": "oldalt",
+	"nep7": {"glove": "", "look": {"hat": "nincs", "top": "felolto", "bottom": "farmer", "feet": "felcipo", "hair": "oldalt",
 		"acc": "nincs", "eyes": "eber", "nose": "hosszu", "mouth": "vigyor", "brows": "vastag", "fh": "nincs",
 		"skin": "8d5a3b", "hair_color": "1d1612", "top_color": "6a4a2c", "bottom_color": "33302c"}},
 	# who else has a house in the valley: the pensioner before his television, the seamstress, the old lady
 	# at her spinning wheel, the forester, the station-master and the fisherman
-	"lako3": {"voice": "f", "pitch": 0.88, "glove": "", "look": {"hat": "nincs", "top": "melleny", "bottom": "farmer", "feet": "szandal", "hair": "oldalt",
+	"lako3": {"glove": "", "look": {"hat": "nincs", "top": "melleny", "bottom": "farmer", "feet": "szandal", "hair": "oldalt",
 		"acc": "szemuveg", "eyes": "almos", "nose": "krumpli", "mouth": "mosoly", "brows": "vastag", "fh": "nincs",
 		"skin": "f2d0b4", "hair_color": "e6e2d8", "top_color": "5a6a48", "bottom_color": "6a5a48", "feet_color": "6b4b2e"}},
-	"lako8": {"voice": "n", "pitch": 1.06, "glove": "", "look": {"hat": "nincs", "top": "ing", "bottom": "rovid", "feet": "cipo", "hair": "konty",
+	"lako8": {"glove": "", "look": {"hat": "nincs", "top": "ing", "bottom": "rovid", "feet": "cipo", "hair": "konty",
 		"acc": "nincs", "eyes": "eber", "nose": "gomb", "mouth": "vigyor", "brows": "vekony", "fh": "nincs",
 		"skin": "d49a73", "hair_color": "b9442a", "top_color": "e8c0b8", "bottom_color": "3a4a66", "feet_color": "8e2f4f"}},
-	"lako9": {"voice": "n", "pitch": 0.82, "glove": "", "look": {"hat": "nincs", "top": "otthonka", "bottom": "rovid", "feet": "szandal", "hair": "konty",
+	"lako9": {"glove": "", "look": {"hat": "nincs", "top": "otthonka", "bottom": "rovid", "feet": "szandal", "hair": "konty",
 		"acc": "szemuveg", "eyes": "nyugodt", "nose": "hosszu", "mouth": "mosoly", "brows": "vekony", "fh": "nincs",
 		"skin": "e8b894", "hair_color": "e6e2d8", "top_color": "3a3f6a", "bottom_color": "2b2b30", "feet_color": "2b2b30"}},
-	"lako10": {"voice": "f", "pitch": 0.94, "glove": "", "look": {"hat": "cowboy", "top": "felolto", "bottom": "farmer", "feet": "gumicsizma", "hair": "oldalt",
+	"lako10": {"glove": "", "look": {"hat": "cowboy", "top": "felolto", "bottom": "farmer", "feet": "gumicsizma", "hair": "oldalt",
 		"acc": "nincs", "eyes": "eber", "nose": "hosszu", "mouth": "mosoly", "brows": "vastag", "fh": "szakall",
 		"skin": "f0c9a8", "hair_color": "3b2618", "hat_color": "7a5c38", "top_color": "4a5a34", "bottom_color": "4a4032", "feet_color": "2f3f2a"}},
-	"bakter": {"voice": "f", "pitch": 1.06, "glove": "", "look": {"hat": "kalauz", "top": "felolto", "bottom": "farmer", "feet": "felcipo", "hair": "oldalt",
+	"bakter": {"glove": "", "look": {"hat": "kalauz", "top": "felolto", "bottom": "farmer", "feet": "felcipo", "hair": "oldalt",
 		"acc": "nincs", "eyes": "eber", "nose": "gomb", "mouth": "mosoly", "brows": "szigoru", "fh": "bajusz",
 		"skin": "e8b894", "hair_color": "8c8c88", "hat_color": "26304a", "top_color": "26304a", "bottom_color": "26262b", "feet_color": "1d1a18"}},
-	"halasz": {"voice": "f", "pitch": 0.86, "glove": "", "look": {"hat": "sapka", "top": "pulcsi", "bottom": "kertesz", "feet": "gumicsizma", "hair": "gondor",
+	"halasz": {"glove": "", "look": {"hat": "sapka", "top": "pulcsi", "bottom": "kertesz", "feet": "gumicsizma", "hair": "gondor",
 		"acc": "nincs", "eyes": "nyugodt", "nose": "krumpli", "mouth": "vigyor", "brows": "vastag", "fh": "szakall",
 		"skin": "c08860", "hair_color": "3b2618", "hat_color": "2f4a6a", "top_color": "d8d2c2", "bottom_color": "4a5a3a", "feet_color": "b8862a"}},
 }

@@ -433,6 +433,80 @@ func snail(pos: Vector3, mm := 34.0, sp := 0, yaw := 0.0, sd := -1.0) -> Snail:
 		d.seed = sd
 	return m.field.add(d)
 
+## A snail right before the lens: a shell made of far more pieces, and a body that is round between the points it has.
+func fine(s: Snail) -> Snail:
+	var shape := Snail.shape_of(s.species)
+	s.shell.mesh = MeshLib.shell_mesh(560, 72, shape)
+	s.body.mesh = _round_body(shape)
+	return s
+
+var _bodies := {}
+
+func _round_body(shape: String) -> ArrayMesh:
+	if _bodies.has(shape):
+		return _bodies[shape]
+	const N := 4                                   # every edge becomes so many
+	var a: Array = MeshLib.body_mesh(shape).surface_get_arrays(0)
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var c: PackedColorArray = a[Mesh.ARRAY_COLOR]
+	if a[Mesh.ARRAY_INDEX] != null:
+		var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		var v2 := PackedVector3Array()
+		var c2 := PackedColorArray()
+		for i in ix:
+			v2.append(v[i])
+			c2.append(c[i])
+		v = v2
+		c = c2
+	# one normal for all that meet in a point
+	var sum := {}
+	for i in range(0, v.size(), 3):
+		var n := (v[i] - v[i + 2]).cross(v[i] - v[i + 1])
+		for j in 3:
+			var at_ := Vector3i((v[i + j] * 20000.0).round())
+			sum[at_] = (sum.get(at_, Vector3.ZERO) as Vector3) + n
+	var pv := PackedVector3Array()
+	var pn := PackedVector3Array()
+	var pc := PackedColorArray()
+	var pu := PackedVector2Array()
+	var pi := PackedInt32Array()
+	for i in range(0, v.size(), 3):
+		var n: Array[Vector3] = []
+		for j in 3:
+			n.append((sum[Vector3i((v[i + j] * 20000.0).round())] as Vector3).normalized())
+		var first := pv.size()
+		for x in N + 1:
+			for y in N + 1 - x:
+				var b := Vector3(float(N - x - y), float(x), float(y)) / N
+				var p0 := v[i] * b.x + v[i + 1] * b.y + v[i + 2] * b.z
+				var out := Vector3.ZERO
+				for j in 3:
+					out += (p0 - n[j] * (p0 - v[i + j]).dot(n[j])) * b[j]
+				pv.append(p0.lerp(out, 0.75))
+				var m2 := n[0] * b.x + n[1] * b.y + n[2] * b.z
+				pn.append(m2.normalized() if m2.length() > 0.001 else Vector3.UP)
+				pc.append(c[i] * b.x + c[i + 1] * b.y + c[i + 2] * b.z)
+				pu.append(Vector2.ZERO)
+		# (the points of column x begin after the columns before it, each one shorter than the last)
+		for x in N:
+			var c0 := first + x * (N + 1) - x * (x - 1) / 2
+			var c1 := c0 + N + 1 - x
+			for y in N - x:
+				pi.append_array([c0 + y, c1 + y, c0 + y + 1])
+				if y < N - x - 1:
+					pi.append_array([c1 + y, c1 + y + 1, c0 + y + 1])
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = pv
+	arr[Mesh.ARRAY_NORMAL] = pn
+	arr[Mesh.ARRAY_COLOR] = pc
+	arr[Mesh.ARRAY_TEX_UV] = pu
+	arr[Mesh.ARRAY_INDEX] = pi
+	var done := ArrayMesh.new()
+	done.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	_bodies[shape] = done
+	return done
+
 func clear_snails() -> void:
 	for id in m.field.snails.keys():
 		m.field.remove(id)
@@ -1397,39 +1471,13 @@ func _go_bicikli(_dt: float) -> void:
 	at(-1.98, "aboard", func() -> void:
 		q._setup()
 		for i in 5:
-			var id := fid(_list[i][0])
-			q._mount(i, id, -1)
-			var o := q.list[i]
-			o.near = o.walk
-			o.t = Bikes.ON
-			o.k = 1.0
-			o.foot = 0.0
-			o.crank = 1.3 * i
-			q._load(o))
+			_get_on(i, fid(_list[i][0])))
 	if not _done.has("aboard"):
 		return
 	for i in 5:
 		var w: Array = _list[i]
-		var o := q.list[i]
-		var s := s0 + v * t - float(w[1])
-		var sway := func(u: float) -> float: return float(w[2]) + 0.16 * sin(u * 0.9 + float(w[3]))
-		var here := _on_road(s, sway.call(s))
-		var next_ := _on_road(s + 0.4, sway.call(s + 0.4))
-		var last := _on_road(s - 0.4, sway.call(s - 0.4))
-		var a: Vector3 = here[0]
-		var d1: Vector3 = (next_[0] as Vector3) - a
-		var d0: Vector3 = a - (last[0] as Vector3)
-		var yaw := atan2(-(d0.x + d1.x), -(d0.z + d1.z))
-		var bend := angle_difference(atan2(-d0.x, -d0.z), atan2(-d1.x, -d1.z)) / 0.4
-		if not _done.has("put%d" % i):
-			_done["put%d" % i] = true
-			q._put(o, Vector2(a.x, a.z), yaw)
-		o.net = [Vector2(a.x, a.z), yaw]
-		o.v = v
-		o.steer = atan(Bike.BASE * bend)
-		o.drive = 0.95 if i % 2 else 0.8
+		var yaw := _pedal(i, s0 + v * t - float(w[1]), float(w[2]), float(w[3]), v)
 		# they look about, and at each other
-		tracks[fid(w[0])].pts = [ground(a)]
 		tracks[fid(w[0])].yaw = yaw + [-0.25, 0.55, 0.10, -0.60, 0.15][i] * ease_in(0.3 + 0.3 * i, 0.8 + 0.3 * i)
 	# the lens, backwards ahead of them and drawing aside
 	var k := ease_in(-0.4, 3.4)
@@ -1439,6 +1487,39 @@ func _go_bicikli(_dt: float) -> void:
 	var l := lights[0] as SpotLight3D
 	l.look_at_from_position(ground(c[0], 2.0), ground(e[0], 0.8), Vector3.UP)
 	l.spot_range = 13.0
+
+## Somebody is on the bicycle already, the bucket in its basket.
+func _get_on(i: int, id: int) -> void:
+	var q: Bikes = m.bikes
+	q._mount(i, id, -1)
+	var o := q.list[i]
+	o.near = o.walk
+	o.t = Bikes.ON
+	o.k = 1.0
+	o.foot = 0.0
+	o.crank = 1.3 * i
+	q._load(o)
+
+## And rides along the road, s metres along it, so far to the right of its middle; which way that is.
+func _pedal(i: int, s: float, side: float, k: float, v: float) -> float:
+	var q: Bikes = m.bikes
+	var o := q.list[i]
+	var sway := func(u: float) -> float: return side + 0.16 * sin(u * 0.9 + k)
+	var a: Vector3 = _on_road(s, sway.call(s))[0]
+	var d1: Vector3 = (_on_road(s + 0.4, sway.call(s + 0.4))[0] as Vector3) - a
+	var d0: Vector3 = a - (_on_road(s - 0.4, sway.call(s - 0.4))[0] as Vector3)
+	var yaw := atan2(-(d0.x + d1.x), -(d0.z + d1.z))
+	var bend := angle_difference(atan2(-d0.x, -d0.z), atan2(-d1.x, -d1.z)) / 0.4
+	if not _done.has("put%d" % i) or o.who == Net.me():
+		_done["put%d" % i] = true
+		q._put(o, Vector2(a.x, a.z), yaw)
+	if o.who != Net.me():
+		o.net = [Vector2(a.x, a.z), yaw]
+		tracks[o.who].pts = [ground(a)]
+	o.v = v
+	o.steer = atan(Bike.BASE * bend)
+	o.drive = 0.95 if i % 2 else 0.8
+	return yaw
 
 ## The birds of the night like snails too: one rocks up to it, has a good look with either eye, and off it goes with it.
 func _set_madar() -> void:
@@ -1453,7 +1534,7 @@ func _set_madar() -> void:
 	var f: Vector3 = u[1]
 	var r: Vector3 = u[2]
 	var way: float = u[3]
-	var s := snail(o, _num("mm", 38.0), 0, way + 0.5, 2.2)
+	var s := fine(snail(o, _num("mm", 38.0), 0, way + 0.5, 2.2))
 	s.speed = 0.001
 	# it stands to the right of it, turned a little to the lens
 	var from := (r * 0.92 + f * _num("deep", 0.38)).normalized()
@@ -1472,8 +1553,10 @@ func _go_madar(_dt: float) -> void:
 	var stand: Vector3 = _list[1]
 	var yaw: float = _list[2]
 	var from: Vector3 = _list[3]
-	if s and not m.birds.list.is_empty() and m.birds.list[0] and (m.birds.list[0] as Bird).prey:      # (now it is in its bill)
-		m.field.remove(s.id)
+	if not m.birds.list.is_empty() and m.birds.list[0] and (m.birds.list[0] as Bird).prey:      # (now it is in its bill)
+		if s:
+			m.field.remove(s.id)
+		((m.birds.list[0] as Bird).prey.find_child("Shell", true, false) as MeshInstance3D).mesh = MeshLib.shell_mesh(560, 72)
 	at(-1.95, "walks", func() -> void: m.birds._obey(0, ["walk", from, yaw, stand, from.distance_to(stand) / 1.35], 0.0))
 	at(FIRST, "pecks", func() -> void:
 		var size := s.mm * Snail.VIS_K / 1000.0
@@ -1549,7 +1632,7 @@ func _set_vihar() -> void:
 	var o: Vector3 = u[0]
 	var f: Vector3 = u[1]
 	var r: Vector3 = u[2]
-	_list = [snail(o, 47.0, Snail.Species.GLOW, 0.0, 3.3), o, _heading(r * 0.86 - f * 0.50)]
+	_list = [fine(snail(o, 47.0, Snail.Species.GLOW, 0.0, 3.3)), o, _heading(r * 0.86 - f * 0.50)]
 	friend("piros", o + f * 5.0 + r * 1.0, _heading(-f), "run", -0.1, true, 0.4)
 	walk("piros", [o + f * 6.8 + r * 1.9, o + f * 2.2 + r * 0.75], 2.2, -0.3, "run", "idle")
 	friend("sarga", o + f * 6.0 - r * 1.2, _heading(-f), "run", -0.1, true, 0.4)
@@ -1571,7 +1654,7 @@ func _set_kod() -> void:
 	var o: Vector3 = u[0]
 	var f: Vector3 = u[1]
 	var r: Vector3 = u[2]
-	_list = [snail(o, 47.0, Snail.Species.GHOST, 0.0, 3.3), o, _heading(r * -0.80 - f * 0.55)]
+	_list = [fine(snail(o, 47.0, Snail.Species.GHOST, 0.0, 3.3)), o, _heading(r * -0.80 - f * 0.55)]
 	friend("bajusz", o + f * 4.4 - r * 0.9, _heading(-f), "walk", -0.12, true, 0.4)
 	walk("bajusz", [o + f * 5.4 - r * 1.3, o + f * 2.4 - r * 0.6], 0.9, -1.0)
 	path = [[0.0, ground(o - f * 0.50 - r * 0.05, 0.062), ground(o - r * 0.01, 0.050), 38.0], [1.5, ground(o - f * 0.43 - r * 0.02, 0.060), ground(o - r * 0.02, 0.052), 37.0]]
@@ -1826,7 +1909,7 @@ func _set_arany() -> void:
 	var o: Vector3 = u[0]
 	var f: Vector3 = u[1]
 	var r: Vector3 = u[2]
-	_list = [snail(o, 49.0, Snail.Species.GOLDEN, 0.0, 5.1), o, _heading(r * 0.84 - f * 0.54), null, o, f, r]
+	_list = [fine(snail(o, 49.0, Snail.Species.GOLDEN, 0.0, 5.1)), o, _heading(r * 0.84 - f * 0.54), null, o, f, r]
 	path = [[0.0, ground(o - f * 0.50 + r * 0.05, 0.058), ground(o + r * 0.02, 0.047), 34.0], [1.5, ground(o - f * 0.43 + r * 0.03, 0.056), ground(o + r * 0.02, 0.047), 33.0], [3.0, ground(o - f * 0.36, 0.054), ground(o + r * 0.02, 0.047), 32.0]]
 	_macro(0.0, 0.56, 0.12)
 	light(ground(o + f * 0.75 + r * 0.45, 0.38), ground(o, 0.04), 2.4, Color(0.56, 0.70, 1.0), 30.0, 0.05)
@@ -1852,7 +1935,7 @@ func _set_sun() -> void:
 	var r: Vector3 = u[2]
 	# the snail looks to the right: that is where somebody comes in, and stops right before it
 	var from := (r * 0.95 + f * _num("deep", 0.22)).normalized()
-	var s := snail(o, _num("mm", 34.0), 0, _heading((r - f * 0.42).normalized()), 2.2)
+	var s := fine(snail(o, _num("mm", 34.0), 0, _heading((r - f * 0.42).normalized()), 2.2))
 	s.speed = 0.001
 	_list = [s, 1e9, o, s.yaw]
 	m._make_hog(o + from * (_num("stop", 0.36) + 0.4 * (1.9 + _num("meet", 1.0))))
@@ -2098,6 +2181,175 @@ func _set_k_pince() -> void:
 	talkers = {fid("sarga"): [-2.0, 2.0]}
 	for i in 5:
 		snail(o + f * (1.75 + 0.42 * i) + r * (0.62 * sin(i * 2.2) - 0.2), 38.0, Snail.Species.GLASS if i % 2 == 0 else 0, i * 1.7)
+
+## Out to the meadow on the bicycles, in the last light, the bucket in the basket before us.
+func _set_k_bicikli() -> void:
+	gear(1, 1)
+	_road = m.world.J.roads[String(m._args.get("road", "ret"))]
+	var a := _on_road(_num("s", 40.0))
+	_stand(a[0], (a[0] as Vector3) + Vector3(-sin(a[1]), 0, -cos(a[1])), _num("hour", 0.112), 0.0)
+	into_bucket(14)
+	# who, how far ahead of us, how far to the right, how he wanders, which way he looks
+	_list = [["", 0.0, 0.35, 0.4, 0.0], ["piros", 1.75, -0.95, 0.0, -1.05], ["sarga", 3.1, 1.25, 1.9, 0.85], ["bajusz", 5.0, -0.25, 3.1, 0.0], ["kalap", 7.2, 0.75, 4.4, 0.0]]
+	for q: Array in _list.slice(1):
+		friend(q[0], ground(a[0]), 0.0, "idle", 0.0, false, 0.6)
+	m.bikes.least = 5
+	talkers = {fid("piros"): [-1.0, 1.0], fid("sarga"): [-1.0, 1.0]}
+
+func _go_k_bicikli(_dt: float) -> void:
+	var v := _num("v", 4.6)
+	at(-1.98, "aboard", func() -> void:
+		m.bikes._setup()
+		for i in 5:
+			_get_on(i, Net.me() if i == 0 else fid(_list[i][0])))
+	if not _done.has("aboard"):
+		return
+	for i in 5:
+		var w: Array = _list[i]
+		var yaw := _pedal(i, _num("s", 40.0) + v * t + float(w[1]), float(w[2]), float(w[3]), v)
+		if i > 0:
+			tracks[fid(w[0])].yaw = yaw + float(w[4])
+		else:
+			m.bikes._was_yaw = yaw
+			p.yaw = yaw + _num("look", 0.0)
+			p.pitch = _num("pitch", -0.13)
+
+## On the lake, in the bow and looking back at who rows and who does not.
+func _set_k_csonak() -> void:
+	gear(1, 1)
+	var at_ := _spot("-76,93")
+	_stand(Vector3(-62.9, 0, 88.9), at_, _num("hour", 0.115), 0.0)
+	into_bucket(12)
+	for who: String in ["bajusz", "piros", "sarga"]:
+		friend(who, Vector3(-60, 0, 86), 0.0, "idle", 0.0, false, 0.5)
+	talkers = {fid("piros"): [-1.0, 1.0]}
+	_list = [at_, _yaw("95")]
+
+func _go_k_csonak(_dt: float) -> void:
+	var q: Rides = m.rides
+	var way: float = _list[1]
+	at(-1.98, "aboard", func() -> void:
+		q._setup()
+		var o: Vector3 = _list[0]
+		q.yaw = way
+		q.at = Vector2(o.x, o.z) - Vector2(-sin(way), -cos(way)) * 2.0
+		q.v = 1.0
+		q.stroke = _num("stroke", 0.75)
+		for i in 3:
+			q._board("boat", i, fid(["bajusz", "piros", "sarga"][i]))
+		q._board("boat", int(_num("seat", 3.0)), Net.me()))
+	if not _done.has("aboard"):
+		return
+	q.pull = [1.0, 1.0]
+	p.yaw = q._node("boat").global_basis.get_euler().y + PI + _num("look", 0.0)
+	p.pitch = _num("pitch", -0.10)
+
+## The handcar on the old railway: he pushes his end down, we push ours.
+func _set_k_hajtany() -> void:
+	gear(1, 1)
+	var x: Transform3D = m.rides.places().along(_num("s", 96.0))
+	_stand(x.origin + Vector3(0, 0, 4), x.origin, _num("hour", 0.115), 0.0)
+	into_bucket(12)
+	for who: String in ["bajusz", "sarga", "piros"]:
+		friend(who, x.origin + Vector3(0, 0, 3), 0.0, "idle", 0.0, false, 0.6)
+	talkers = {fid("sarga"): [-1.0, 1.0]}
+
+func _go_k_hajtany(_dt: float) -> void:
+	var q: Rides = m.rides
+	at(-1.98, "aboard", func() -> void:
+		q._setup()
+		q.way = 1 if _num("way", 1.0) > 0.0 else -1
+		q.s = _num("s", 96.0) - 2.0 * q.way * _num("v", 4.4)
+		q.fast = _num("v", 4.4)
+		q._board("car", int(_num("seat", 0.0)), Net.me())
+		q._board("car", 1 - int(_num("seat", 0.0)), fid("bajusz"))
+		q._board("car", 3, fid("sarga"))
+		q._board("car", 4, fid("piros")))
+	if not _done.has("aboard"):
+		return
+	for i in 2:
+		if q._up(i):
+			q._pushed(int(q.who.car[i]))
+	q.fast = _num("v", 4.4)
+	p.yaw = q._seat("car", int(_num("seat", 0.0))).basis.get_euler().y + _num("look", 0.0)
+	p.pitch = _num("pitch", -0.12)
+
+## The birds of the night in our lamp, one with a snail in its bill.
+func _set_k_madar() -> void:
+	gear(1, 1)
+	var at_ := _spot("-52,-22.5")
+	var way := _yaw("-70")
+	var q := _stand(at_, at_ + Vector3(-sin(way), 0, -cos(way)), _num("hour", 0.33), 0.25, -0.26)
+	var o: Vector3 = q[0]
+	var f: Vector3 = q[1]
+	var r: Vector3 = q[2]
+	p.set_lamp(true)
+	into_bucket(9)
+	m.running = false                      # (the birds do what the film wants)
+	for i in 9:
+		snail(o + f * (1.9 + 0.42 * i) + r * (0.95 * sin(i * 2.3)), 30.0 + 1.1 * i, i % 2, i * 1.7)
+	friend("piros", o + f * 6.2 + r * -1.7, q[3] + PI + 0.35, "crouch", -0.3)
+	friend("sarga", o + f * 7.4 + r * 1.9, q[3] + PI - 0.30, "idle", -0.15)
+	_list = [o, f, r, fine(snail(o + f * 2.45 + r * -0.10, 37.0, 0, q[3] + 0.4, 2.2))]
+
+func _go_k_madar(_dt: float) -> void:
+	var o: Vector3 = _list[0]
+	var f: Vector3 = _list[1]
+	var r: Vector3 = _list[2]
+	var s := _list[3] as Snail if is_instance_valid(_list[3]) else null
+	if not m.birds.list.is_empty() and m.birds.list[0] and (m.birds.list[0] as Bird).prey:      # (now it is in its bill)
+		if s:
+			m.field.remove(s.id)
+		((m.birds.list[0] as Bird).prey.find_child("Shell", true, false) as MeshInstance3D).mesh = MeshLib.shell_mesh(560, 72)
+	const PECKS := -1.75
+	var there := o + f * 2.45 + r * -0.10
+	var from := (r * 0.85 + f * 0.5).normalized()
+	at(PECKS, "pecks", func() -> void:
+		s.speed = 0.0
+		var size := s.mm * Snail.VIS_K / 1000.0
+		m.birds._obey(0, ["peck", ground(there + from * Bird.REACH), _heading(-from), s.position + Vector3(0, size * 0.70, 0) + from * size * 0.10, 1, s.id, [s.mm, s.species, s.seed_v, s.yaw]], 0.0))
+	at(-1.6, "walks", func() -> void:
+		var a := o + f * 3.7 + r * 0.95
+		m.birds._obey(1, ["walk", ground(a - f * 0.3 + r * 0.9), _heading(-r), ground(a - r * 0.35), 0.45], 0.0))
+	at(-1.5, "stands", func() -> void:
+		var b := ground(o + f * 3.4 - r * 0.95)
+		m.birds._obey(2, ["stand", b, _heading(-f + r * 0.5), _heading(-f + r * 0.9), 6.0, false], 0.0))
+
+## A word with somebody at home: what they ask, and what we can answer.
+func _set_k_beszel() -> void:
+	gear(1, 1)
+	t = -5.0
+	var id := String(m._args.get("house", "haz9"))
+	var x: Transform3D = m.world.things.home(id)
+	_stand(x * Vector3(-1.75, 0, 9.0), x * Vector3(0, 0, 0), _num("hour", 0.26), 0.2)
+	into_bucket(14)
+	var hs: ValleyHomes = m.world.things.homes
+	hs.set_door(id, true, false)
+	_list = [id, x]
+	friend("piros", x * Vector3(-1.75, 0, 9.0), 0.0, "idle", 0.0, false, 0.5)
+	tracks[fid("piros")]["free"] = true
+
+func _go_k_beszel(_dt: float) -> void:
+	var id: String = _list[0]
+	at(-4.6, "in", func() -> void:
+		var hs: ValleyHomes = m.world.things.homes
+		hs._furnish(id)
+		hs.homes[id].res["off"] = false
+		var v := hs.villager(id)
+		var o := String(m._args.get("me", "0.15,-1.15")).split_floats(",")
+		var q: Vector3 = v.global_transform * Vector3(o[0], 0, o[1])
+		p.spawn_at(Vector3(q.x, v.global_position.y, q.z), atan2(q.x - v.global_position.x, q.z - v.global_position.z))
+		var g := String(m._args.get("guest", "-0.95,-0.55")).split_floats(",")
+		var a: Vector3 = v.global_transform * Vector3(g[0], 0, g[1])
+		_list.append(Vector3(a.x, v.global_position.y, a.z))
+		_list.append(v))
+	if _list.size() < 4:
+		return
+	var v: Villager = _list[3]
+	var d := (_list[2] as Vector3) - v.global_position
+	(m.remotes[fid("piros")] as RemotePlayer).apply_state([_list[2], atan2(d.x, d.z) + _num("turn", 0.0), 0.0, "idle", false, 0, 0.5, false])
+	at(-4.2, "talks", func() -> void: m.talk.open("res:" + id))
+	at(-0.35, "all", func() -> void: m.talk.box._shown = 1e4)
 
 ## The night of the festival: the golden snail in the hand, the stage ahead (--fest=kut).
 func _set_k_unnep() -> void:

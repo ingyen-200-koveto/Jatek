@@ -497,6 +497,8 @@ func moon(az: float, el: float, size: float, bright := 1.05) -> void:
 # --- pictures ------------------------------------------------------------------------------------
 
 ## The wide one: main capsule, headers.
+const WHOA := [Vector3(0.24, 1.26, -0.06), Vector3(0.10, 1.0, 0.05), Vector3(0.75, 0.1, -0.6)]        # where his hand is, its fingers, its back
+
 func _wide() -> void:
 	title(0.30, 0.15)
 	var wide := 3.06 if sky.is_empty() else (float(sky.hi[0]) - float(sky.lo[0]) + 0.18) * tk        # the letters with their board
@@ -514,16 +516,16 @@ func _wide() -> void:
 	hand("piros", 1, Vector3(-1.80, 0.98, -0.08), Vector3(-0.10, 0.95, 0.20), Vector3(0.0, 0.1, -1.0), "pinch", Vector3(-0.7, -0.8, 0.0))
 	hand("piros", 0, Vector3(-1.26, top(-1.26) + 0.02, -0.03), Vector3(0.0, -0.25, 1.0), Vector3(0.0, 1.0, 0.25), "rest")
 	snail(Vector3(-1.81, 1.02, -0.06), 0.13, 0, 0.75, Vector3(0.0, 1, 0.2), 0.62)
-	# she looks over the shoulders of the two who want the same one
+	# she looks over the shoulders of the two who marvel at the big one
 	picker("kalap", Vector3(-0.98, 0, -0.66), 0.16, -1, 0, {"turn": {"spine": Vector3(0.14, 0.0, -0.10), "head": Vector3(0.02, 0.16, -0.04)}, "gaze": Vector2(0.24, 0.05), "mouth": 1.5})
 	hand("kalap", 0, Vector3(-0.83, top(-0.83) + 0.02, -0.05), Vector3(0.0, -0.25, 1.0), Vector3(0.0, 1.0, 0.25), "rest")
 	hand("kalap", 1, Vector3(-1.12, top(-1.12) + 0.02, -0.05), Vector3(0.0, -0.25, 1.0), Vector3(0.0, 1.0, 0.25), "rest")
 	picker("sarga", Vector3(-0.42, 0, -0.42), 0.36, -1, 0, {"turn": {"spine": Vector3(0.20, 0.0, -0.20), "head": Vector3(0.06, 0.10, -0.10)}, "gaze": Vector2(0.14, 0.16), "mouth": 1.7})
 	hand("sarga", 1, Vector3(-0.62, top(-0.62) + 0.02, -0.03), Vector3(0.0, -0.25, 1.0), Vector3(0.0, 1.0, 0.25), "rest")
-	hand("sarga", 0, Vector3(-0.17, top(0.05) + 0.17, 0.06), Vector3(0.93, -0.22, 0.30), Vector3(0.15, 0.98, 0.1), "reach", Vector3(-0.2, 0.3, -1.0))
+	hand("sarga", 0, Vector3(-0.19, top(-0.19) + 0.02, -0.03), Vector3(0.0, -0.25, 1.0), Vector3(0.0, 1.0, 0.25), "rest")
 	picker("bajusz", Vector3(0.52, 0, -0.42), -0.40, -1, 0, {"turn": {"spine": Vector3(0.20, 0.0, 0.22), "head": Vector3(0.06, -0.10, 0.10)}, "gaze": Vector2(-0.16, 0.14), "mouth": 1.2})
 	hand("bajusz", 0, Vector3(0.70, top(0.70) + 0.02, -0.03), Vector3(0.0, -0.25, 1.0), Vector3(0.0, 1.0, 0.25), "rest")
-	hand("bajusz", 1, Vector3(0.31, top(0.05) + 0.16, 0.10), Vector3(-0.90, -0.30, 0.32), Vector3(-0.2, 0.95, 0.1), "reach", Vector3(0.2, 0.3, -1.0))
+	hand("bajusz", 1, WHOA[0], WHOA[1], WHOA[2], "rest", Vector3(-0.7, -0.7, -0.3))
 	on_top(0.05, 0.25, 1.0, 0, 0.31, 0.04)
 	# and the last one sees where the bucket goes
 	picker("szemuveg", Vector3(1.17, 0, -0.42), 0.20, -1, 0, {"turn": {"spine": Vector3(-0.02, 0.0, 0.0), "head": Vector3(-0.02, 0.26, 0.06)}, "gaze": Vector2(0.34, -0.04), "mouth": 1.6})
@@ -669,9 +671,9 @@ func _alive(t: float, dt: float) -> void:
 		r._gaze_t = 9.0
 	# three hands go up
 	var wave := Vector3(0.05 * sin(t * 11.0), 0.0, 0.0) * up
-	_go("sarga", 0, Vector3(-0.17, top(0.05) + 0.17, 0.06), Vector3(-0.24, 1.30, -0.10) + wave, Vector3(0.93, -0.22, 0.30), Vector3(0.12, 1.0, 0.10), Vector3(0.15, 0.98, 0.1), Vector3(0.0, 0.1, -1.0), up)
-	_go("bajusz", 1, Vector3(0.31, top(0.05) + 0.16, 0.10), Vector3(0.22, 1.32, -0.12) - wave, Vector3(-0.90, -0.30, 0.32), Vector3(-0.10, 1.0, 0.10), Vector3(-0.2, 0.95, 0.1), Vector3(0.0, 0.1, -1.0), up)
+	_go("bajusz", 1, WHOA[0] + Vector3(0.014 * sin(t * 1.6 + 3.1), 0.012 * sin(t * 2.1 + 3.1), 0.0), Vector3(0.22, 1.32, -0.12) - wave, WHOA[1], Vector3(-0.10, 1.0, 0.10), WHOA[2], Vector3(0.0, 0.1, -1.0), up)
 	if up > 0.0:
+		_go("sarga", 0, Vector3(-0.19, top(-0.19) + 0.02, -0.03), Vector3(-0.24, 1.30, -0.10) + wave, Vector3(0.0, -0.25, 1.0), Vector3(0.12, 1.0, 0.10), Vector3(0.0, 1.0, 0.25), Vector3(0.0, 0.1, -1.0), up)
 		_go("kalap", 1, Vector3(-1.12, top(-1.12) + 0.02, -0.05), Vector3(-1.28, 1.42, -0.50) - wave, Vector3(0.0, -0.25, 1.0), Vector3(-0.10, 1.0, 0.10), Vector3(0.0, 1.0, 0.25), Vector3(0.0, 0.1, -1.0), up)
 	# the one who saw it all the time
 	var gone := _soft(OFF + 0.05, OFF + 0.45, t)
@@ -703,9 +705,9 @@ func _mouth(r: CharRig, kind: String) -> void:
 		if n.begins_with("mouth_"):
 			(r.meshes[n] as MeshInstance3D).visible = n == "mouth_" + kind
 
-## A hand on its way from one place to the other (in the picture's space).
+## A hand on its way from one place to the other (in the picture's space), the elbow outwards and down.
 func _go(who: String, i: int, a: Vector3, b: Vector3, fa: Vector3, fb: Vector3, ba: Vector3, bb: Vector3, k: float) -> void:
-	hand(who, i, a.lerp(b, k) + Vector3(0, 0, 0.10 * sin(k * PI)), fa.lerp(fb, k).normalized(), ba.lerp(bb, k).normalized(), "reach" if k < 0.5 else "rest", Vector3([1.0, -1.0][i] * (0.2 + 0.5 * k), 0.3 - 1.0 * k, -1.0 + 0.7 * k))
+	hand(who, i, a.lerp(b, k) + Vector3(0, 0, 0.10 * sin(k * PI)), fa.lerp(fb, k).normalized(), ba.lerp(bb, k).normalized(), "rest", Vector3([0.7, -0.7][i], -0.7, -0.3))
 
 func _process(dt: float) -> void:
 	frame += 1

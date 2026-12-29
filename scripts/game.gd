@@ -1227,8 +1227,6 @@ const TXT := {
 	"t_harvest": ["Kert: +%d saláta", "Garden: +%d lettuce"],
 	"t_born": ["Kicsinyek: %d", "Young: %d"],
 	"t_hungry": ["Éhes csiga: %d", "Hungry snails: %d"],
-	"rare_t": ["Ritka csiga: %s!", "Rare snail: %s!"],
-	"rare_sub": ["%s találta · kb. %s · hazavisszük a bázisra", "%s found it · about %s · it goes home to the base"],
 	"sp_albino": ["Albínó éti csiga", "Albino Roman snail"],
 	"sp_lefty": ["Csigakirály (balra csavarodó)", "Snail king (left-coiled)"],
 	"sp_pond": ["Nagy mocsárcsiga", "Great pond snail"],
