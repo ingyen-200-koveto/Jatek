@@ -31,6 +31,10 @@ var _n := 0
 func busy() -> bool:
 	return act != ""
 
+## 0..1: we bend down with the lettuce.
+func lays() -> float:
+	return smoothstep(0.30, 0.46, _t) * (1.0 - smoothstep(LAY_DOWN - 0.02, LAY_DOWN + 0.12, _t)) if act == "lay" else 0.0
+
 ## 0..1: how far the tool has to be out of the way.
 func aside() -> float:
 	match act:

@@ -1892,6 +1892,7 @@ func _sync_remotes() -> void:
 			add_child(rp)
 			rp.setup(id, String(info.name), info.look)
 			rp.rig.fall.knock.connect(_knocked.bind(rp))
+			rp.rig.arms.stoop.ground = world.floor_y
 			rp.position = world.spawn
 			remotes[id] = rp
 		else:
@@ -2181,6 +2182,8 @@ func _deer_dropped(who: int, p: Vector3, by := 0) -> void:
 		b.scale *= 0.67
 	holder.add_child(b)
 	_dropped[who] = holder
+	if by != 0 and by != Net.me() and remotes.has(by):
+		(remotes[by] as RemotePlayer).rig.bend_to(p + Vector3(0, 0.24, 0), world.floor_y)
 	Game.play_at("clink", p + Vector3(0, 0.2, 0), self, 0.0, 0.75)
 	if by != 0:
 		if who == Net.me():
@@ -2735,6 +2738,7 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 					rp.home = true
 					add_child(rp)
 					rp.setup(from, String(info.name), info.look)
+					rp.rig.arms.stoop.ground = world.floor_y
 					remotes[from] = rp
 			if remotes.has(from) and typeof(data) == TYPE_ARRAY:
 				(remotes[from] as RemotePlayer).apply_state(data)
@@ -2939,6 +2943,8 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 				s.visible = false
 				if s.species == Snail.Species.GOLDEN:
 					_gold_taken(s.holder, had)
+					if had == 0 and s.holder != Net.me():
+						_seen_picking(s.holder, s.data())
 				if s.holder == Net.me():
 					var sd := s.data()
 					if had != 0:
@@ -3981,6 +3987,42 @@ func _test_indoors() -> void:
 ## Test runs: --ride=SECONDS:what,... boat or car gets in, row/X/Y rows (stick to the right, astern), pump pumps
 ## when it can, stop, brake, out; bike[/N[/x/z]] walks up to a bicycle and gets on it (from there, in its own space), go/X/Y[/1]
 ## steers and pedals (astern: the brake), set/X/Z/YAW puts it somewhere, look/A/B turns the eyes by A and to the height B; says every two seconds where everything is.
+## Test: --pals=x,z,yaw[,look];... friends who are not there; --pal_picks=SEC,EVERY[,FAR[,HOW MANY]]: from then on each
+## of them picks what lies so far ahead of them.
+func _test_pals() -> void:
+	if not _args.has("pals") or mode != Mode.PLAY:
+		return
+	var list := String(_args.pals).split(";")
+	var every := String(_args.get("pal_picks", "1e9,2")).split(",")
+	for i in list.size():
+		var id := 201 + i
+		var c := list[i].split(",")
+		if not Net.players.has(id):
+			var rng := RandomNumberGenerator.new()
+			rng.seed = 5 + i * 3
+			Net.players[id] = {"name": "", "look": CharRig.ready_look(int(c[3])) if c.size() > 3 else CharRig.random_look(rng)}
+			_sync_remotes()
+		var at := Vector3(float(c[0]), 0, float(c[1]))
+		at.y = world.floor_y(at.x, at.z)
+		var yaw := float(c[2])
+		(remotes[id] as RemotePlayer).apply_state([at, yaw, -0.5, "idle", _args.has("lamp"), 0, 0.5, false, false])
+		var k := int(floor((t - float(every[0]) - 0.45 * i) / float(every[1])))
+		if k >= 0 and k >= int(_args.get("_pal%d" % i, 0)):
+			_args["_pal%d" % i] = k + 1
+			var far := float(every[2]) if every.size() > 2 else 0.95
+			var fwd := Vector3(-sin(yaw), 0, -cos(yaw))
+			var first := -1
+			for j in (int(every[3]) if every.size() > 3 else 1):
+				var d := field.make_snail(at + fwd * (far + 0.13 * j) + Vector3(fwd.z, 0, -fwd.x) * (0.05 + 0.16 * (j % 3)))
+				field.add(d)
+				if j == 0:
+					first = int(d.id)
+			buckets[id] = []
+			if Gear.sweeps():
+				_host_rake(first, id)
+			else:
+				_host_pick(first, id)
+
 func _test_rides() -> void:
 	if not _args.has("ride") or mode != Mode.PLAY and not (mode == Mode.LOBBY and _roam):
 		return
@@ -4083,6 +4125,7 @@ func _test_hooks() -> void:
 	_test_fest()
 	_test_use()
 	_test_pairs()
+	_test_pals()
 	_test_rides()
 	_test_errands()
 	_test_chat()

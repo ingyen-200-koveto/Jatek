@@ -305,7 +305,7 @@ func on_msg(kind: String, _from: int, data: Variant) -> bool:
 		"later":
 			_speak(house, Game.t("er_later_%d" % (1 + hash(house) % 2)), who)
 		"take":
-			_shoulder(who)
+			_shoulder(who, (_things[house][1].pos as Vector3) if _things.has(house) else Vector3.INF)
 		"full":
 			m.tell(Game.t("er_one"))
 			Game.play("click", -8.0, 0.7)
@@ -341,13 +341,13 @@ func _speak(house: String, said: String, who: int, note := "") -> bool:
 	v.say(said)
 	return false
 
-## They swing it onto their back.
-func _shoulder(who: int) -> void:
+## They swing it onto their back (from there on the ground, or out of somebody's hands).
+func _shoulder(who: int, at := Vector3.INF) -> void:
 	if who == Net.me():
 		Game.play("pick", -4.0, 0.9)
 	elif m.remotes.has(who):
 		var r := m.remotes[who] as RemotePlayer
-		r.rig.play("pick", 0.1)
+		r.rig.bend_to(at if at != Vector3.INF else r.global_transform.orthonormalized() * Vector3(0, 0.62, -0.56), m.world.floor_y)
 		Game.play_at("pick", r.global_position + Vector3(0, 0.6, 0), self, -6.0, 0.9)
 
 ## On whose back, and what still lies where it was lost.

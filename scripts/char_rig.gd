@@ -1020,6 +1020,15 @@ func play(n: String, blend := 0.2, speed := 1.0) -> void:
 	anim.play(n, blend)
 	anim.speed_scale = speed
 
+## They bend down to that place (world), seen from outside: a hand has something of its own to do there. Says how long
+## it takes them to get there.
+func bend_to(at: Vector3, floor_y: Callable, left := false) -> float:
+	if _first:
+		return 0.0
+	arms.stoop.ground = floor_y
+	arms.stoop.begin(at, "bow_left" if left else "bow")
+	return float(Stoop.PLAN.bow.down)
+
 func current_anim() -> String:
 	return "pick" if _picks > 0.0 else _anim
 

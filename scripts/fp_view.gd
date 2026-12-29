@@ -522,7 +522,7 @@ func _mouth_at() -> Vector3:
 		return Vector3(0.30, 0.03, 0.02)
 	if _worn:
 		return Vector3(0.0, -0.52, -0.20)
-	return Vector3(0.36, -0.40, 0.08)
+	return Vector3(0.40, -0.68, 0.34)             # (as far back as the arm goes)
 
 ## The part of the opening we can see, on our right hand's side: the left fist hangs over its middle.
 func _rim_at() -> Vector3:
@@ -619,6 +619,7 @@ const STOOP := {"kez": Vector2(0.30, 0.26), "csipesz": Vector2(0.21, 0.18), "fog
 ## How far the rest of us goes along with the hands just now (see Lean): to the right, down, ahead, the head's tilt.
 func leaning() -> Vector4:
 	var w := Vector4.ZERO
+	var spot := _aim
 	match _act:
 		"pick":
 			var a: Vector2 = STOOP[_tool_id if tool else "kez"]
@@ -634,9 +635,15 @@ func leaning() -> Vector4:
 			w = Vector4(lerpf(0.09, -0.08, k), 0.12, 0.07, lerpf(-0.035, 0.03, k)) * (1.0 - 0.7 * _ease((_t - NET_CUT) / 0.2))
 		"roll":
 			return Vector4(0.02, 0.10, 0.06 + 0.06 * _stroke(), 0.0)
+	if carry.act in ["reach", "down"]:
+		w = Vector4(0.02, 0.28, 0.24, -0.02)
+		spot = carry.aim()
+	elif garden.lays() > 0.0:
+		w = Vector4(0.02, 0.22, 0.16, -0.02) * garden.lays()
+		spot = garden.spot
 	if w == Vector4.ZERO:
 		return w
-	var to := _aim - player.global_position
+	var to := spot - player.global_position
 	# not so far ahead for what is at our feet, and hardly at all for what sits on a wall
 	w.z *= clampf((Vector2(to.x, to.z).length() - 0.45) / 1.2, 0.10, 1.0)
 	return w * clampf((1.0 - to.y) / 0.9, 0.0, 1.0)

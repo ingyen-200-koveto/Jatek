@@ -277,7 +277,6 @@ func _gone(who: int) -> void:
 	var r := _rig(who)
 	if r:
 		r.hold_second(false)
-		r.play("pick", 0.12)
 		Pair.clear(r)
 		r.arms.tug = Vector3.ZERO
 	if who == Net.me():
@@ -492,8 +491,8 @@ func _take_up(id: int) -> void:
 	_stands.erase(id)
 	var r := _rig(id)
 	if r and r.container:
-		r.arms.came[0] = [at, 1.0]
-		r.play("pick", 0.15)
+		# (it stands there until the hand is down)
+		r.arms.came[0] = [at, 1.0 + r.bend_to(at, m.world.floor_y, true) / Pair.HOME]
 	if id == Net.me():
 		m.player.view.got_back(at)
 	elif m.remotes.has(id):

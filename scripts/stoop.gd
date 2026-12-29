@@ -81,6 +81,8 @@ var _spot := Vector3.ZERO              # and where the hips go for it
 var _lead := 0.0
 var _catch: Array = []
 var _off := false                      # they have let go of the handcart's bar for it
+var _left := false                     # it is the left hand that goes down to it
+var _puts := false                     # what they hold up they lay down there
 var _spin := 0.0                       # the cage
 var _tip := Vector3.ZERO
 
@@ -93,7 +95,7 @@ func setup(a: ArmRig) -> void:
 # --- what they are told ----------------------------------------------------------------------------------
 
 ## They pick something up; `at`: there (world), else a step ahead of them. `how`: "bow" = the hands have something of
-## their own to do.
+## their own to do, "bow_left" = and it is the left one that goes down.
 func begin(at := Vector3.INF, how := "") -> void:
 	if not _may():
 		return
@@ -103,7 +105,8 @@ func begin(at := Vector3.INF, how := "") -> void:
 		if on and kind == "roll":
 			_heard = 0.30
 			return
-	_start(how if how != "" else _how())
+	_start("bow" if how == "bow_left" else how if how != "" else _how())
+	_left = how == "bow_left"
 	_known = at != Vector3.INF
 	var r := rig.global_transform.orthonormalized()
 	_goal = at if _known else _on_ground(r * Vector3(0.04, 0.0, -_reach_at_ease()))
@@ -119,6 +122,8 @@ func take(d: Dictionary) -> void:
 	if not _may() or d.is_empty():
 		return
 	var at: Vector3 = d.pos
+	if int(d.sp) == Snail.Species.GOLDEN:
+		arms.gold = true                       # (into the bare hand, whatever else they have)
 	var how := _how()
 	if how == "roll":
 		if not on or kind != "roll":
@@ -184,6 +189,8 @@ func _start(how: String) -> void:
 	_w = 0.0
 	_known = false
 	_off = false
+	_left = false
+	_puts = arms.showing and how == "hand"
 	_heard = 0.30 if how == "roll" else 0.0
 	var inv := rig.global_transform.orthonormalized().affine_inverse()
 	_hand = inv * (arms.tool.global_transform if arms.tool and how != "hand" else (arms.hands[1] as Node3D).global_transform)
@@ -253,7 +260,7 @@ func _tick(dt: float) -> void:
 			if kind == "roll":
 				_ended = 0.0
 		return
-	if c >= float(p.end) or (arms.showing and c >= float(p.up)):
+	if c >= float(p.end) or ((arms.showing or _puts) and c >= float(p.up)):
 		_ended = 0.0
 
 func _on_ground(p: Vector3) -> Vector3:
@@ -297,7 +304,7 @@ func _plan(root: Transform3D) -> void:
 	_way = Vector3(-sin(a), 0, -cos(a))
 	var p: Dictionary = PLAN[kind]
 	var l := _long()
-	var r := ARM if l <= 0.0 else l + 0.33
+	var r := l + 0.33 if l > 0.0 else ARM if kind == "hand" else 0.41      # (a fist does not reach as far as fingers)
 	_far = clampf((d - 0.70) / 0.45, 0.0, 1.0) if l <= 0.0 else 0.25
 	# down until the arm hangs to it at a comfortable angle
 	var over := 0.355 if l <= 0.0 else 0.20 + l * 0.66
@@ -316,7 +323,7 @@ func _plan(root: Transform3D) -> void:
 	var drop := s.y - t.y - 0.05
 	var want := s.x + sqrt(maxf(0.03, r * r - drop * drop))
 	var side := Vector3(-_way.z, 0, _way.x)            # to their right
-	var h := flat - _way * want - side * (0.07 if l <= 0.0 else 0.10)
+	var h := flat - _way * want - side * (0.10 if l > 0.0 else -0.12 if _left else 0.07)
 	if kind == "roll" or kind == "empty":
 		h = Vector3.ZERO
 	var ahead := h.dot(_way)
@@ -438,6 +445,8 @@ func _sway() -> Vector3:
 	match kind:
 		"hand":
 			return Vector3(0, 0, 0.24)
+		"bow":
+			return Vector3(0, 0, -0.30 if _left else 0.24)
 		"pinch":
 			return Vector3(0, 0, 0.18)
 		"scoop":
@@ -558,6 +567,20 @@ func meets() -> float:
 	if kind == "bow" or kind == "roll" or arms.showing:
 		return 0.0
 	return smoothstep(float(p.up) - 0.03, float(p.over) - 0.03, c) * (1.0 - _w)
+
+## The snail in their hand is not there yet to be looked at.
+func holds_back() -> bool:
+	return on and kind == "hand" and _ended < 0.0 and not _puts
+
+## They are laying down what they had in their hand.
+func puts_down() -> bool:
+	return on and _puts
+
+## How much of it is the hand in front of the chest already (or still), not the one down in the grass.
+func shows(k: float) -> float:
+	if _puts:
+		return maxf(1.0 - _swift(c / float(PLAN[kind].down)), _w)
+	return smoothstep(0.0, 1.0, k)
 
 ## 1 while they are at it, less when they straighten up again.
 func goes_down() -> float:
@@ -850,6 +873,9 @@ func carry(dt: float) -> void:
 	var p: Dictionary = PLAN[kind]
 	var i := 0
 	for q: Caught in _catch.duplicate():
+		if arms.gold and _ended >= 0.0 and q.fall < 0.0:
+			_free(q)                               # (from now on it lies on the palm)
+			continue
 		var b := q.n.get_node("Body") as GeometryInstance3D
 		b.set_instance_shader_parameter("retract", 1.0 if q.k > 0.0 or q.fall >= 0.0 else clampf(_since * 7.0, 0.0, 1.0))
 		if q.fall >= 0.0:

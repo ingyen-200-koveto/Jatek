@@ -33,6 +33,10 @@ func busy() -> bool:
 func has() -> bool:
 	return snail != null
 
+## What we reach for, or where we put it down (world).
+func aim() -> Vector3:
+	return _aim
+
 ## 0..1: how far the tool has to be out of the way.
 func aside() -> float:
 	match act:

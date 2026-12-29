@@ -201,7 +201,7 @@ func _move(dt: float) -> void:
 	_clap_k = move_toward(_clap_k, 1.0 if clap > 0.0 and action != "wave" else 0.0, dt * 3.5)
 	_hold[0] = move_toward(_hold[0], 1.0 if (cont and cont.visible) or pull else 0.0, dt * 4.0)
 	_hold[1] = move_toward(_hold[1], 1.0 if tool and action != "wave" else 0.0, dt * 4.0)
-	_show_k = move_toward(_show_k, 1.0 if showing else 0.0, dt * 5.0)
+	_show_k = move_toward(_show_k, 1.0 if showing and not stoop.holds_back() else 0.0, dt * 5.0)
 	var was := _read_k
 	_read_k = move_toward(_read_k, 1.0 if reading and sheet else 0.0, dt * 3.4)
 	if (was > 0.4) != (_read_k > 0.4):
@@ -232,7 +232,10 @@ func _move(dt: float) -> void:
 		_pull(sk, gx, rb)
 	else:
 		_carry(sk, gx, rb, dt)
-	var away := 1.0 if (task[1] != null or bars[1] != null or second) and _fk <= 0.0 else 0.0
+	var palm := gold and tool and (showing or _show_k > 0.0 or (stoop.on and stoop.kind == "hand"))
+	if gold and not palm:
+		gold = false
+	var away := 1.0 if (task[1] != null or bars[1] != null or second or palm) and _fk <= 0.0 else 0.0
 	tool_back = move_toward(tool_back, away, dt * 5.0)
 	if away > 0.0 or (tool and tool_back > 0.45):
 		if tool:
@@ -244,6 +247,8 @@ func _move(dt: float) -> void:
 			_bar(sk, gx, rb, 1)
 		elif task[1] != null:
 			_do(sk, gx, rb, 1)
+		elif palm:
+			_tool(sk, gx, rb, dt)
 		else:
 			(hands[1] as FpHand).pose("rest")
 			_place(sk, gx, 1, Transform3D.IDENTITY, 0.0, Vector3.ZERO)
@@ -700,7 +705,7 @@ func _tool(sk: Skeleton3D, gx: Transform3D, rb: Basis, dt: float) -> void:
 	var s := _shoulder(sk, gx, 1)
 	var show := smoothstep(0.0, 1.0, _show_k)
 	if snail:
-		snail.visible = _show_k > 0.02
+		snail.visible = _show_k > 0.02 and (showing or not stoop.puts_down())
 	if can:
 		var out := smoothstep(0.0, 0.35, can_t) * (1.0 - smoothstep(FpGarden.POUR - 0.4, FpGarden.POUR, can_t)) if can_t >= 0.0 else 0.0
 		can.visible = out > 0.35
@@ -710,18 +715,13 @@ func _tool(sk: Skeleton3D, gx: Transform3D, rb: Basis, dt: float) -> void:
 		if can.visible:
 			_water(sk, gx, rb, s, out)
 			return
-	var bare := tool == null
-	if gold and tool:
-		bare = _show_k > 0.0
-		tool.visible = not bare and _read_k <= 0.4 and not (can and can.visible)
-		if not bare and not showing:
-			gold = false
-	if bare:
+	if tool == null or gold:
+		var low := stoop.on and stoop.kind == "hand"
 		if _show_k <= 0.0 and _fk > 0.0:
 			_flung(sk, gx, rb, 1)
 			return
-		if _show_k <= 0.0 and stoop.on and stoop.kind == "hand":
-			var q := stoop.hand(s)
+		var q: Array = stoop.hand(s) if low else []
+		if _show_k <= 0.0 and low:
 			_place(sk, gx, 1, q[0], q[1], q[2])
 			return
 		if _show_k <= 0.0:
@@ -733,7 +733,13 @@ func _tool(sk: Skeleton3D, gx: Transform3D, rb: Basis, dt: float) -> void:
 		var t := _facing(rb * Vector3(-0.62, 0.3, -0.72), rb * Vector3(0.1, -1.0, 0.1), Vector3.ZERO)
 		var palm := s + rb * Vector3(-0.09, -0.075, -0.25)
 		t.origin = palm - t.basis * SNAIL_AT
-		_place(sk, gx, 1, t, _show_k, rb * Vector3(0.5, -1.0, 0.25))
+		var pole := rb * Vector3(0.5, -1.0, 0.25)
+		if low:
+			# up out of the grass with it, or down there to let it go
+			var k := stoop.shows(_show_k)
+			t = (q[0] as Transform3D).interpolate_with(t, k)
+			pole = (q[2] as Vector3).lerp(pole, k)
+		_place(sk, gx, 1, t, maxf(_show_k, float(q[1])) if low else _show_k, pole)
 		if snail:
 			var ht := h.global_transform
 			_set_snail(rb, ht * SNAIL_AT)
