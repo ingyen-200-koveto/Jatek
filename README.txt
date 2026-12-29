@@ -1,23 +1,30 @@
-SNAIL PICKERS - test version 0.16.0
+SNAIL PICKERS - test version 0.17.0
 ===================================
 
-To start: SnailPickers.exe (Windows 10/11, 64 bit). Nothing to install.
+To start: unpack the whole SnailPickers folder, open it, and double-click
+SnailPickers (Windows 10/11, 64 bit). Nothing to install.
+SnailPickers.pck beside it holds the game's data: keep the two together.
 If Windows SmartScreen speaks up: "More info" -> "Run anyway".
 (This is an unsigned test build, that is why. From Steam it won't happen.)
+Whether Windows writes ".exe" after the name is a setting of Windows itself:
+File Explorer -> View -> Show -> "File name extensions".
 
-NEW IN 0.16.0
+NEW IN 0.17.0
 -------------
- * Two more things to fix in Snail Hollow: the water tower and W-SLOW, the
-   town's own radio station.
- * Two more things to buy for the garden: a pumpkin patch, and a snail ranch
-   that pays a little every morning.
- * Every piece of gear hangs in Uncle Walt's shed now, the new ones too:
-   picking bag, milk can, grabber, sweep net, nut gatherer, the third lamp,
-   boots and coat, and the bigger wheels for the handcart.
- * Twelve ready-made pickers in the character editor: one click each.
- * Jumping works in deep mud, in water and with the handcart, too.
- * In English, how far off things are is in feet, like everything else.
- * The team screen says what a snail is worth with so many of you.
+ * Five of you can play together (it used to be four).
+ * Bicycles with a wicker basket, one for each of you, beside the camper.
+ * Birds: woodcocks come down now and then and peck up a snail.
+ * The water is new: the lake, the creek, the mill, the swamp and the cellar's
+   pond. You can see down into it, it mirrors what stands around it, and rings
+   run out from feet, oars and raindrops.
+ * Picking moves like a person does it, with bare hands and with every tool,
+   through your own eyes and when you watch the others: a step, the knees give,
+   the hand goes to the very snail, and it goes into the bucket.
+ * Look down, and you see your own body, legs and boots.
+ * Fixed: the gaps around the doors.
+ * Fixed: the crackling in the headphones.
+ * Voice chat is new: clearer, louder, and you can choose the microphone and try
+   it (Settings -> Audio).
 
 WHAT IT IS ABOUT
 ----------------
@@ -61,6 +68,8 @@ CONTROLS
  Shift / LB ................ run (snails pull in, and you crush more)
  G / D-pad left ............ handcart: pull it / let go
  H / RB .................... wave
+ on a bicycle .............. W pedals, Shift pedals harder, S brakes (standing
+                             still: backs up), A and D steer, E gets off
  V / D-pad down ............ talk (if the setting is "Push to talk")
  Esc / Start ............... pause
 All keys can be changed: Settings -> Controls (click one, press the new key;
@@ -105,6 +114,8 @@ VOICE CHAT (PROXIMITY)
    some 65 feet you hear nobody.
  * Settings -> Audio -> Voice chat: "Open mic" (starts when you speak), "Push
    to talk (V)" or "Off". Your teammates' volume is set there too.
+ * Which microphone it listens to is chosen there as well, and "Microphone test"
+   plays back what the others would hear.
  * A little green microphone at the bottom left shows that your voice is going
    out; a speaker in the team list at the bottom right shows who is talking.
    Their characters' mouths move along.
@@ -182,13 +193,16 @@ CLIMBING, TAKING BUCKETS
  * You can take a friend's bucket (E at your friend), then give it back, put it
    down, or run.
 
-BOAT AND HANDCAR
-----------------
+BICYCLES, BOAT AND HANDCAR
+--------------------------
+ * Bicycles: one for each of you stands in a row beside the camper. Get on with
+   E: your bucket goes into the basket. They are quick on the roads, slower in
+   the grass, and they stop in deep mud and at the water. Leave them anywhere.
  * Boat: get in with E at the dock. W rows, A and D turn, E gets out near the
    shore. It holds all five of you.
  * Handcar: it stands at the depot and takes two of you: when the handle is up
    on your side, push it down with W. S brakes, and turns it around when it
-   stands still. Two more can ride along.
+   stands still. Three more can ride along.
 
 SNAIL HQ (HOME)
 ---------------
@@ -244,6 +258,12 @@ THE HEDGEHOG
 It comes out at night too, and it also eats snails. Go too close, or run, and
 it rolls up. Don't step on it: it pricks!
 
+THE BIRDS
+---------
+Now and then a few woodcocks come down in the grass. They are after the snails
+too: they walk about, peck, and fly off with one or two. Walk up to them and
+they are gone.
+
 MUSHROOMS
 ---------
 Four kinds come up at night, and they grow in the rain. A big one can be eaten
@@ -275,7 +295,8 @@ Click one of the twelve little pictures to start from a ready-made picker;
 SETTINGS
 --------
  * General: language, field of view, brightness, head bob, tutorial.
- * Graphics: Low / Medium / High / Ultra, and everything one by one. On the
+ * Graphics: Low / Medium / High / Ultra, and everything one by one ("Detailed
+   water" is the first to switch off on a weak computer). On the
    first start the game chooses by your graphics card. "Lower it when frames
    drop": the game turns its own resolution down if your computer can't keep up.
  * Safe start: if the game did not close properly last time, it starts one step
