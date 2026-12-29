@@ -455,6 +455,7 @@ func build() -> void:
 	lamp.light_specular = 0.22                  # (wet ground between us and somebody who comes towards us would glare)
 	lamp.shadow_enabled = false
 	head_slot.add_child(lamp)
+	add_to_group("figure")
 	_put_on_lamp()
 	tag = NameTag.new()
 	tag.position = TAG_AT
@@ -963,11 +964,57 @@ func aim_lamp(pitch: float) -> void:
 
 func set_lamp(on: bool, energy := 2.2, angle := 26.0, reach := 16.0, shadows := false) -> void:
 	lamp_on = on
-	lamp.light_energy = energy if on else 0.0
+	_lamp_full = energy
+	lamp.light_energy = energy * _lamp_left if on else 0.0
 	lamp.spot_angle = angle
 	lamp.spot_range = reach
 	lamp.shadow_enabled = shadows and on
 	Gear.light_lens(headlamp, on)
+
+## So much of a headlamp's light may fall on somebody (its energy as it gets there): any more burns a face white.
+const FACE_LIGHT := 0.9
+## Whoever stands nearer to our own headlamp than that is in this layer, where a gentler light takes the beam's place
+## (see Player._light_faces); all others are in the first one, like the rest of the world.
+const NEAR_LAYER := 1 << 18
+
+var _lamp_full := 0.0
+var _lamp_left := 1.0
+var _near := false
+var _near_n := 0
+
+## How near one has to be to such a lamp to be burnt by it (m).
+static func burns_at(energy: float, falloff: float) -> float:
+	return pow(energy / FACE_LIGHT, 1.0 / falloff)
+
+## Into that layer, and back. (Called again and again while they are near: now and then it looks whether they
+## have something new in their hands.)
+func near_lamp(on: bool) -> void:
+	_near_n = _near_n + 1 if on else 0
+	if (not on and not _near) or (on and _near and _near_n % 5 != 0):
+		return
+	_near = on
+	var from := 1 if on else NEAR_LAYER
+	for g: GeometryInstance3D in find_children("*", "GeometryInstance3D", true, false):
+		if g.layers == from:
+			g.layers = NEAR_LAYER if on else 1
+
+## A friend's headlamp, on somebody who stands right before them, is turned down itself.
+func tone_lamp(dt: float) -> void:
+	if not lamp_on:
+		return
+	var x := lamp.global_transform
+	var cone := cos(deg_to_rad(lamp.spot_angle))
+	var near := burns_at(_lamp_full, lamp.spot_attenuation)
+	var left := 1.0
+	for f: CharRig in get_tree().get_nodes_in_group("figure"):
+		if f == self:
+			continue
+		var to := f.global_position + Vector3(0, 0.85, 0) - x.origin
+		var d := maxf(to.length(), 0.3)
+		if d < near and f.is_visible_in_tree():
+			left = minf(left, lerpf(1.0, pow(d / near, lamp.spot_attenuation), smoothstep(cone - 0.08, cone + 0.10, -x.basis.z.normalized().dot(to / d))))
+	_lamp_left = lerpf(_lamp_left, left, 1.0 - exp(-dt * 5.0))
+	lamp.light_energy = _lamp_full * _lamp_left
 
 ## What is too small, or too close to the skin, to be seen in a shadow.
 const SMALL := ["eyes", "eyelids", "brows", "mouth", "nose", "csat", "kercs"]

@@ -91,7 +91,7 @@ func _ready() -> void:
 		cam.attributes = w.cam_attr
 		w.look_far(true)
 	call("_" + String(args.get("pic", "wide")))
-	if w and args.has("title"):
+	if w and (args.has("title") or args.has("flat")):
 		_flat()
 	var f := out_of(vec("cam", _cam[0]))
 	cam.look_at_from_position(f, out_of(vec("aim", _cam[1])), Vector3.UP.rotated((basis_of() * Vector3.BACK).normalized(), arg("tilt", 0.0)))
@@ -560,9 +560,7 @@ func _tall() -> void:
 	hand("bajusz", 0, Vector3(0.14, 0.555 + up, 0.13), Vector3(-0.80, 0.10, 0.60), Vector3(-0.05, -1.0, 0.15), "palm", Vector3(0.8, -0.8, 0.0))
 	snail(Vector3(0.0, 0.60 + up, 0.16), 0.22, 0, 0.55, Vector3(0.0, 1, 0.10), 0.31)
 	picker("piros", Vector3(-0.58, 0, -0.80), 0.22, -1, 0, {"turn": {"spine": Vector3(0.10, 0.0, -0.16), "head": Vector3(0.04, 0.0, -0.10)}, "gaze": Vector2(0.18, 0.12), "mouth": 1.0})
-	hand("piros", 0, Vector3(-0.29, 0.80, -0.40), Vector3(0.70, -0.10, 0.70), Vector3(-0.3, 0.95, 0.2), "rest", Vector3(-0.4, -0.6, -0.6))
 	picker("sarga", Vector3(0.56, 0, -0.84), -0.22, -1, 0, {"look": {"mouth": "vigyor"}, "turn": {"spine": Vector3(0.10, 0.0, 0.16), "head": Vector3(0.04, 0.0, 0.10)}, "gaze": Vector2(-0.18, 0.12), "mouth": 1.5})
-	hand("sarga", 1, Vector3(0.29, 0.80, -0.42), Vector3(-0.70, -0.10, 0.70), Vector3(0.3, 0.95, 0.2), "rest", Vector3(0.4, -0.6, -0.6))
 	picker("kalap", Vector3(-0.47, arg("lift", 0.40), -1.42), 0.12, -1, 0, {"turn": {"spine": Vector3(0.16, 0.0, 0.08), "head": Vector3(0.12, 0.0, 0.10)}, "gaze": Vector2(0.10, 0.16), "mouth": 1.4})
 	picker("szemuveg", Vector3(0.50, arg("lift", 0.40), -1.50), -0.14, -1, 0, {"turn": {"spine": Vector3(0.16, 0.0, -0.08), "head": Vector3(0.12, 0.0, -0.10)}, "gaze": Vector2(-0.10, 0.16), "mouth": 1.6})
 	town([[Vector3(-9.0, 2.6, -31.0), 3.0], [Vector3(-1.0, 2.8, -25.5), 3.4], [Vector3(7.4, 2.6, -34.0), 3.4]])
@@ -590,17 +588,17 @@ func _logo() -> void:
 ## Nobody in it, only the night: behind the store page's text.
 func _land() -> void:
 	_cam = [Vector3(0.0, 0.62, 6.5), Vector3(0.0, 1.05, 0), 27.0]
-	_moon = Vector3(-9.0, 10.0, 4.2)
+	_moon = Vector3(-12.0, 10.4, 4.2)
 	town([[Vector3(-9.0, 2.6, -31.0), 3.0], [Vector3(-1.0, 2.8, -25.5), 3.4], [Vector3(7.4, 2.6, -34.0), 3.4]])
 	bulbs(Vector3(-24.0, 4.8, -27.0), Vector3(-1.5, 5.4, -30.0), 32, 1.0)
 	bulbs(Vector3(-1.5, 5.4, -30.0), Vector3(24.0, 4.4, -26.0), 36, 1.1)
-	scatter(14, Vector3(-3.0, 0, 0.9), Vector3(3.0, 0, 3.9), 3, 0.08, 0.13)
+	scatter(14, Vector3(-3.0, 0, 0.7), Vector3(3.0, 0, 2.4), 3, 0.08, 0.13)
 	hog(Vector3(1.9, 0, 1.6), -2.0)
 
 ## The very wide one without letters: the deer is off with the bucket, one runs after it, the rest have not noticed.
 func _hero() -> void:
 	_cam = [Vector3(0.0, 0.80, 8.2), Vector3(0.0, 0.86, 0), 16.4]
-	_moon = Vector3(-13.0, 5.4, 3.6)
+	_moon = Vector3(-19.5, 5.0, 3.4)
 	picker("piros", Vector3(-1.72, 0, 0.10), 0.55, 0, 0, {"anim": "crouch", "seek": 0.2, "turn": {"head": Vector3(0.10, 0.10, 0.0)}, "gaze": Vector2(0.10, 0.14), "mouth": 1.0, "fill": 0.9})
 	hand("piros", 1, Vector3(-1.55, 0.22, 0.56), Vector3(0.15, -0.55, 0.80), Vector3(0.0, 0.85, 0.5), "reach", Vector3(-0.6, 0.2, 0.0))
 	snail(Vector3(-1.51, 0.10, 0.70), 0.15, 0, 1.3, Vector3(0.0, 1, 0.1), 0.31)

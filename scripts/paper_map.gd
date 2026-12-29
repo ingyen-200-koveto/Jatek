@@ -152,6 +152,7 @@ func scribble(list: Array) -> void:
 	var at := PackedVector4Array()
 	var col := PackedVector4Array()
 	var tags := 0
+	var taken: Array[Rect2] = []
 	for m: Array in list:
 		if at.size() >= MARKS:
 			break
@@ -186,7 +187,8 @@ func scribble(list: Array) -> void:
 				_tags.append(l)
 			var tag: Label3D = _tags[tags]
 			tag.text = String(m[5]).left(14)
-			tag.set_meta("mm", p + Vector2(0, (-62 if int(m[3]) in [VAN, ASK] else -34) if p.y > 130 else 54))
+			var wide := tag.font.get_string_size(tag.text, HORIZONTAL_ALIGNMENT_LEFT, -1, tag.font_size).x * tag.pixel_size / W * MM.x
+			tag.set_meta("mm", _clear(p, 62.0 if int(m[3]) in [VAN, ASK] else 34.0, Vector2(wide + 6.0, 29.0), taken))
 			_lay(tag, tag.get_meta("mm"))
 			tag.visible = true
 			tags += 1
@@ -197,6 +199,19 @@ func scribble(list: Array) -> void:
 	col.resize(MARKS)
 	_mat.set_shader_parameter("mark", at)
 	_mat.set_shader_parameter("mark_col", col)
+
+## Where a name goes by its mark: over it, or under it near the upper edge; and when several stand close together,
+## their names one over the other instead of all in the same place.
+func _clear(p: Vector2, over: float, size: Vector2, taken: Array[Rect2]) -> Vector2:
+	for way: float in ([-1.0, 1.0] if p.y > 130.0 else [1.0]):
+		var q := p + Vector2(0, -over if way < 0.0 else 54.0)
+		while q.y > 40.0 and q.y < MM.y - 40.0:
+			var r := Rect2(q - size * 0.5, size)
+			if not taken.any(func(o: Rect2) -> bool: return o.intersects(r)):
+				taken.append(r)
+				return q
+			q.y += way * size.y
+	return p + Vector2(0, -over)
 
 var _fold := 1.0
 

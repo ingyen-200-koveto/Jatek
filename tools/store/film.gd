@@ -2058,7 +2058,7 @@ func _repaired() -> void:
 func _set_k_szeker() -> void:
 	gear(3, 1, 1, 0, 1)
 	_repaired()
-	var q := _stand(Vector3(-15.0, 0, -12.6), Vector3(-7.6, 0, -26.0), 0.28, 0.10, 0.11)
+	var q := _stand(Vector3(-13.7, 0, -19.2), Vector3(-10.9, 0, -32.4), 0.28, 0.10, 0.11)
 	var o: Vector3 = q[0]
 	var f: Vector3 = q[1]
 	var r: Vector3 = q[2]
@@ -2071,7 +2071,7 @@ func _set_k_szeker() -> void:
 	friend("piros", o + f * 5.4 + r * 1.0, w + PI, "walk", -0.05)
 	walk("piros", [o + f * 7.4 + r * 0.6, o + f * 1.0 + r * 1.4], 1.0, -2.0)
 	friend("sarga", o + f * 3.9 + r * -2.75, w + PI - 0.5, "walk", 0.0)
-	walk("sarga", [o + f * 5.6 + r * -3.6, o + f * 1.0 + r * -1.7], 1.0, -2.0)
+	walk("sarga", [o + f * 5.6 + r * -4.2, o + f * 1.0 + r * -2.3], 1.0, -2.0)
 	m._sync_cart()
 	if m.cart:
 		m.cart.stand(o + f * 7.6 + r * -4.3, w + PI - 0.75)
@@ -2154,33 +2154,82 @@ func _set_k_kocsi() -> void:
 ## And the other way: the stove and the kitchen.
 func _set_k_kocsi2() -> void:
 	_collection()
-	var q := _stand(Vector3(-9.55, 0, -2.3), Vector3(-8.62, 0, -5.5), 0.0, 0.0, -0.13)
-	friend("sarga", Vector3(-9.22, 0, -4.7), q[3] + PI + 0.12, "idle", 0.0, false, 0.0)
+	var q := _stand(Vector3(-9.22, 0, -2.92), Vector3(-9.10, 0, -5.8), 0.0, 0.0, -0.13)
+	friend("sarga", Vector3(-9.18, 0, -5.15), q[3] + PI + 0.12, "idle", 0.0, false, 0.0)
 
 ## The shed with everything that can be had.
 func _set_k_feszer() -> void:
-	var q := _stand(Vector3(-0.5, 0, -4.7), Vector3(0.7, 0, -8.0), 0.0, 0.0, 0.0)
-	long = 3.3
+	var q := _stand(Vector3(0.1, 0, -4.85), Vector3(0.2, 0, -8.0), 0.0, 0.0, 0.0)
+	long = 4.6
 	var o: Vector3 = q[0]
 	var f: Vector3 = q[1]
 	var r: Vector3 = q[2]
 	friend("sarga", o + f * 2.7 + r * 0.75, q[3] + PI - 0.35, "idle", 0.05, false, 0.0)
 	m.folk().look("shed_tool")                         # (the keeper comes over: picture it at 3 s)
 
-## In the cellar's cave.
+## Down in the bootleggers' cellar, before their still.
 func _set_k_pince() -> void:
 	gear(2, 2)
-	var q := _stand(Vector3(0.25, 0, 7.2), Vector3(0.0, 0, 0.0), 0.5, 0.0, -0.10)
-	var o: Vector3 = q[0]
-	var f: Vector3 = q[1]
-	var r: Vector3 = q[2]
+	var u := WorldValley.UNDER
+	var a := String(m._args.get("under", "5.7,-13.7,9.0,-11.6")).split_floats(",")
+	_stand(u + Vector3(a[0], 0, a[1]), u + Vector3(a[2], 0, a[3]), 0.5, 0.0, -0.10)
 	p.set_lamp(true)
 	into_bucket(12)
-	friend("sarga", o + f * 3.1 + r * 0.95, q[3] + PI + 0.35, "idle", -0.05)
-	friend("bajusz", o + f * 4.6 + r * -1.0, q[3] + PI - 0.5, "crouch", -0.5)
+	friend("bajusz", u + Vector3(8.38, 0, -10.78), 0.95, "idle", -0.12, true, 0.6)
+	friend("sarga", u + Vector3(8.72, 0, -13.30), 1.90, "idle", -0.10, true, 0.6)
 	talkers = {fid("sarga"): [-2.0, 2.0]}
-	for i in 5:
-		snail(o + f * (1.75 + 0.42 * i) + r * (0.62 * sin(i * 2.2) - 0.2), 38.0, Snail.Species.GLASS if i % 2 == 0 else 0, i * 1.7)
+	for q: Array in [[7.65, -12.62, 0.6], [7.73, -11.92, 2.4], [7.13, -12.49, -0.8], [6.75, -13.35, 1.9]]:
+		snail(u + Vector3(q[0], 0, q[1]), 40.0, Snail.Species.GLASS, q[2])
+
+## The first picture of all: picking in the last light, the others near by with a face to see.
+func _set_k_szedes() -> void:
+	_set_szedes()
+	long = 4.2
+	hour(_num("khour", 0.21), 0.2)
+	hud_quiet()
+	var o := _spot("-66,-24")
+	var way := _yaw("-90")
+	var f := Vector3(-sin(way), 0, -cos(way))
+	var r := Vector3(cos(way), 0, -sin(way))
+	friend("bajusz", o + f * 5.5 + r * 1.05, way + PI - 0.30, "crouch", -0.30)
+	friend("sarga", o + f * 6.9 + r * -1.35, way + PI + 0.35, "idle", -0.30)
+	friend("piros", o + f * 10.5 + r * 1.2, way + 2.2, "crouch", -0.6)
+	talkers = {fid("bajusz"): [2.4, 4.2], fid("sarga"): [2.4, 4.2]}
+
+func _go_k_szedes(dt: float) -> void:
+	_go_szedes(dt)
+
+## The deer is off with the bucket: earlier in the evening, and those it runs past turn after it.
+func _set_k_hajsza() -> void:
+	_set_hajsza()
+	hour(_num("khour", 0.17), 0.2)
+	hud_quiet()
+	var o := _spot("-90.0,-30.0")
+	var way := _yaw("80")
+	var f := _ahead
+	var r := Vector3(cos(way), 0, -sin(way))
+	friend("sarga", o + f * 6.4 + r * 3.85, way + PI - 0.95, "idle", -0.02)
+	friend("piros", o + f * 9.6 + r * -0.7, way + PI + 0.45, "idle", -0.05)
+	walk("piros", [o + f * 9.6 + r * -0.7, o + f * 8.3 + r * 0.75], 2.4, 0.15, "run", "idle", way + PI + 0.6)
+	talkers = {fid("sarga"): [0.0, 3.3], fid("piros"): [0.0, 3.3]}
+
+func _go_k_hajsza(dt: float) -> void:
+	_go_hajsza(dt)
+
+## The rake at work, a little earlier in the evening too.
+func _set_k_gereblye() -> void:
+	_set_gereblye()
+	hour(_num("khour", 0.24), 0.3)
+	hud_quiet()
+	var o := _spot("-62,-24")
+	var way := _yaw("-90")
+	var f := Vector3(-sin(way), 0, -cos(way))
+	var r := Vector3(cos(way), 0, -sin(way))
+	friend("piros", o + f * 5.6 + r * -1.75, way + PI + 0.45, "crouch", -0.35)
+	friend("sarga", o + f * 6.8 + r * 1.55, way + PI - 0.35, "idle", -0.25)
+
+func _go_k_gereblye(dt: float) -> void:
+	_go_gereblye(dt)
 
 ## Out to the meadow on the bicycles, in the last light, the bucket in the basket before us.
 func _set_k_bicikli() -> void:
@@ -2190,7 +2239,7 @@ func _set_k_bicikli() -> void:
 	_stand(a[0], (a[0] as Vector3) + Vector3(-sin(a[1]), 0, -cos(a[1])), _num("hour", 0.112), 0.0)
 	into_bucket(14)
 	# who, how far ahead of us, how far to the right, how he wanders, which way he looks
-	_list = [["", 0.0, 0.35, 0.4, 0.0], ["piros", 1.75, -0.95, 0.0, -1.05], ["sarga", 3.1, 1.25, 1.9, 0.85], ["bajusz", 5.0, -0.25, 3.1, 0.0], ["kalap", 7.2, 0.75, 4.4, 0.0]]
+	_list = [["", 0.0, 0.35, 0.4, 0.0], ["piros", 2.05, -0.95, 0.0, -1.05], ["sarga", 3.1, 1.25, 1.9, 0.85], ["bajusz", 5.0, -0.25, 3.1, 0.0], ["kalap", 7.2, 0.75, 4.4, 0.0]]
 	for q: Array in _list.slice(1):
 		friend(q[0], ground(a[0]), 0.0, "idle", 0.0, false, 0.6)
 	m.bikes.least = 5
@@ -2240,9 +2289,11 @@ func _go_k_csonak(_dt: float) -> void:
 		q._board("boat", int(_num("seat", 3.0)), Net.me()))
 	if not _done.has("aboard"):
 		return
+	for who: String in ["piros", "sarga"]:              # (they sit behind him: their names would be over his head)
+		(m.remotes[fid(who)] as RemotePlayer).rig.tag.visible = false
 	q.pull = [1.0, 1.0]
-	p.yaw = q._node("boat").global_basis.get_euler().y + PI + _num("look", 0.0)
-	p.pitch = _num("pitch", -0.10)
+	p.yaw = q._node("boat").global_basis.get_euler().y + PI + _num("look", 0.09)
+	p.pitch = _num("pitch", -0.23)
 
 ## The handcar on the old railway: he pushes his end down, we push ours.
 func _set_k_hajtany() -> void:
@@ -2339,7 +2390,7 @@ func _go_k_beszel(_dt: float) -> void:
 		var o := String(m._args.get("me", "0.15,-1.15")).split_floats(",")
 		var q: Vector3 = v.global_transform * Vector3(o[0], 0, o[1])
 		p.spawn_at(Vector3(q.x, v.global_position.y, q.z), atan2(q.x - v.global_position.x, q.z - v.global_position.z))
-		var g := String(m._args.get("guest", "-0.95,-0.55")).split_floats(",")
+		var g := String(m._args.get("guest", "-0.92,0.02")).split_floats(",")
 		var a: Vector3 = v.global_transform * Vector3(g[0], 0, g[1])
 		_list.append(Vector3(a.x, v.global_position.y, a.z))
 		_list.append(v))
@@ -2348,7 +2399,9 @@ func _go_k_beszel(_dt: float) -> void:
 	var v: Villager = _list[3]
 	var d := (_list[2] as Vector3) - v.global_position
 	(m.remotes[fid("piros")] as RemotePlayer).apply_state([_list[2], atan2(d.x, d.z) + _num("turn", 0.0), 0.0, "idle", false, 0, 0.5, false])
-	at(-4.2, "talks", func() -> void: m.talk.open("res:" + id))
+	at(-4.2, "talks", func() -> void:
+		p.set_lamp(true)
+		m.talk.open("res:" + id))
 	at(-0.35, "all", func() -> void: m.talk.box._shown = 1e4)
 
 ## The night of the festival: the golden snail in the hand, the stage ahead (--fest=kut).

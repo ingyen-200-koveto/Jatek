@@ -15,6 +15,17 @@ NEW IN 0.17.1
    on the grass, wherever they look.
  * Fixed: when a snail pulled in, its shell hung in the air. Now it lies down
    on the ground.
+ * Fixed: up close, your headlamp burnt your friends' and the townsfolk's faces
+   white. Now you can see them, and the grass is as bright as before.
+ * Fixed: in the boat, looking back at the rower, your own hood was in the way.
+ * On the handcar, in the boat and on the bicycle the key hints are lower, so
+   they don't cover your friends' faces, and every key is drawn on its own cap.
+ * Fixed: on the map, the names of friends who stand close together were
+   written across each other.
+ * Fixed: the row at the bottom covered a part of the map while you held it up.
+ * Fixed: the name of a friend standing right in front of you was cut off at the
+   top of the screen.
+ * Fixed: when a longer tip came, a big dark box flashed up for a moment.
  * Snails are rounder up close, the shell as well as the foot.
 
 NEW IN 0.17.0

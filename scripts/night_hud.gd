@@ -671,6 +671,11 @@ func _step_carried(p: Player) -> void:
 	m.visible = p.world.has_paper
 	m.on = p.paper.wanted
 	m.refresh()
+	# (the map held up before us is not to be covered: only its own key stays in the row)
+	var clear := 1.0 - smoothstep(0.35, 0.85, p.paper.k)
+	for id: String in _slots:
+		if id != "map":
+			(_slots[id] as Slot).modulate.a = clear
 
 ## The bucket's slot flashes when a snail drops in.
 func plop() -> void:
@@ -690,13 +695,7 @@ func _step_fx(p: Player) -> void:
 
 func _step_hint(text: String, dt: float) -> void:
 	if text != "" and text != _hint.text:
-		_hint.text = text
-		_hint.autowrap_mode = TextServer.AUTOWRAP_OFF
-		_hint.custom_minimum_size.x = 0
-		var w := ui.bold_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x
-		if w > 860.0:
-			_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			_hint.custom_minimum_size.x = minf(860.0, w * 0.58)
+		Flat.write(_hint, text, ui.bold_font, 19)
 		_hint_box.reset_size()
 	_hint_a = move_toward(_hint_a, 1.0 if text != "" else 0.0, dt * 5.0)
 	_hint_box.modulate.a = _hint_a
@@ -834,8 +833,9 @@ func update(k: float, left: float, p: Player, hint: String, dt: float) -> void:
 	_step_night(k, left)
 	var gold := p.carrying()
 	_prompt.put(p.prompt)
+	_prompt.low(p.riding())
 	_aim.hot = p.prompt != ""
-	_aim.visible = not gold and not hushed
+	_aim.visible = not gold and not hushed and not p.riding()
 	_bar_box.visible = not hushed
 	_fx_box.visible = not hushed
 	_gold.visible = gold and p._insp_t < 6.0

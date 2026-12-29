@@ -17,6 +17,7 @@ var wide := 0.0                      # lines are broken at this width, 0: never
 var stand := false                   # the words stand on the point (else their middle is there)
 var colour := Color(1.0, 0.98, 0.94)
 var edge := Color(0.05, 0.03, 0.04, 0.72)
+const TOP := 104.0                   # nothing is written higher than this: there the clock and the money are
 var _layer: CanvasLayer
 var _lbl: Label
 var _px := 0
@@ -62,7 +63,12 @@ func write(a: float) -> void:
 	var at := cam.unproject_position(global_position) - _lbl.size * Vector2(0.5, 1.0 if stand else 0.5)
 	if wide > 0.0:                                   # (what is said stays on the screen when we stand close)
 		at.x = clampf(at.x, 24.0 * k, maxf(24.0 * k, view.x - _lbl.size.x - 24.0 * k))
-		at.y = maxf(_free_of_others(at, 4.0 * k), 104.0 * k)
+		at.y = maxf(_free_of_others(at, 4.0 * k), TOP * k)
+	elif at.y < TOP * k:
+		# (a friend so near that their name would be cut off by the upper edge: it stays whole, under the clock,
+		# and is gone when their head is out of sight as well)
+		_lbl.modulate.a = a * smoothstep(-260.0 * k, -110.0 * k, at.y)
+		at.y = TOP * k
 	_lbl.position = at
 	_layer.visible = true
 	_there[get_instance_id()] = [Engine.get_process_frames(), Rect2(at, _lbl.size), wide > 0.0]

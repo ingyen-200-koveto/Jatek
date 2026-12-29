@@ -138,6 +138,7 @@ func _process(dt: float) -> void:
 		rig.play(_gait(), 0.2)
 	# the beam follows where they look
 	rig.aim_lamp(_pitch)
+	rig.tone_lamp(dt)
 	if inspecting != rig.arms.showing or (inspecting and golden != rig.shows_gold):
 		rig.show_snail(inspecting, golden)
 	rig.read_map(reading)

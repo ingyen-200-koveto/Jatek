@@ -88,13 +88,7 @@ func place(screen: String) -> void:
 
 ## A line at the bottom, for a few seconds; the next one takes its place.
 func tell(text: String, secs := 5.0) -> void:
-	_words.text = text
-	_words.autowrap_mode = TextServer.AUTOWRAP_OFF
-	_words.custom_minimum_size.x = 0
-	var w := ui.bold_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x
-	if w > 860.0:
-		_words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		_words.custom_minimum_size.x = minf(860.0, w * 0.58)
+	Flat.write(_words, text, ui.bold_font, 19)
 	_line.reset_size()
 	_line_t = secs
 

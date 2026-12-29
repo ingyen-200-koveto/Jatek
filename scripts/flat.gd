@@ -23,6 +23,17 @@ static func pane(r := 14, pad := 18, vpad := 12, col := GLASS) -> PanelContainer
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return p
 
+## Words for a label on a pane: one line, or two if it would get too long. The label has to know its width at once,
+## or for a frame the pane would stand there as tall as if every word had a line of its own.
+static func write(lbl: Label, text: String, font: Font, px: int, most := 860.0) -> void:
+	lbl.text = text
+	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	var wide := w > most
+	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if wide else TextServer.AUTOWRAP_OFF
+	lbl.custom_minimum_size.x = minf(most, w * 0.58) if wide else 0.0
+	lbl.size = Vector2(lbl.custom_minimum_size.x if wide else w, 0.0)
+	lbl.update_minimum_size()
+
 static func row(sep := 8) -> HBoxContainer:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", sep)
@@ -59,6 +70,20 @@ static func split_key(t: String) -> Array:
 	if t.begins_with("[") and close > 1 and close < 14:
 		return [t.substr(1, close - 1), t.substr(close + 1).strip_edges()]
 	return ["", t]
+
+## "Your turn…  [S] Brake  [E] Get off" -> [["", "Your turn…"], ["S", "Brake"], ["E", "Get off"]]
+static func split_keys(t: String) -> Array:
+	var out := []
+	var rest := t
+	while rest != "":
+		var q := split_key(rest)
+		var after := String(q[1])
+		var next := after.find("[")
+		while next >= 0 and String(split_key(after.substr(next))[0]) == "":
+			next = after.find("[", next + 1)
+		out.append([q[0], (after if next < 0 else after.left(next)).strip_edges()])
+		rest = "" if next < 0 else after.substr(next)
+	return out
 
 ## A sign for something far away: its picture, what it is and how far, on a small pane. put() says whether it
 ## shows, and `spot` where on a display of that size: over the thing, or at the edge if it is behind us.
@@ -106,14 +131,16 @@ class KeyCap extends PanelContainer:
 		lbl.custom_minimum_size.x = px * 0.72
 		add_child(lbl)
 
-## What E would do, under the aim: the key on its cap and the words after it.
+## What E would do, under the aim: the key on its cap and the words after it. Several keys at once stand side by side.
 class Prompt extends HBoxContainer:
-	var cap: KeyCap
-	var lbl: Label
+	const MOST := 3                      # so many keys may share their words ("[A] [D] Turn")
 	var last := "~"
+	var _ui: UI
+	var _groups: Array = []              # [the box, its caps, its words] each
 
 	func _init(ui: UI) -> void:
-		add_theme_constant_override("separation", 9)
+		_ui = ui
+		add_theme_constant_override("separation", 26)
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		alignment = BoxContainer.ALIGNMENT_CENTER
 		set_anchors_preset(Control.PRESET_CENTER)
@@ -121,20 +148,50 @@ class Prompt extends HBoxContainer:
 		offset_right = 500
 		offset_top = 26
 		offset_bottom = 62
-		cap = KeyCap.new(ui)
-		cap.visible = false
-		add_child(cap)
-		lbl = Flat.edged(ui._label("", 20, ui.bold_font), 7)
-		add_child(lbl)
+
+	## Riding there is nothing to aim at: the words go down, out of the face of whoever sits opposite.
+	func low(yes: bool) -> void:
+		offset_top = 176 if yes else 26
+		offset_bottom = offset_top + 36
 
 	func put(t: String) -> void:
 		if t == last:
 			return
 		last = t
-		var k := Flat.split_key(t)
-		cap.visible = String(k[0]) != ""
-		cap.lbl.text = k[0]
-		lbl.text = k[1]
+		var want: Array = []             # [the keys, what they do] each
+		var keys: Array = []
+		for q: Array in Flat.split_keys(t):
+			if String(q[0]) != "" and keys.size() < MOST:
+				keys.append(String(q[0]))
+			if String(q[1]) != "":
+				want.append([keys, String(q[1])])
+				keys = []
+		if not keys.is_empty():
+			want.append([keys, ""])
+		while _groups.size() < want.size():
+			_groups.append(_group())
+		for i in _groups.size():
+			(_groups[i][0] as Control).visible = i < want.size()
+			if i < want.size():
+				for j in MOST:
+					var cap: KeyCap = _groups[i][1][j]
+					cap.visible = j < (want[i][0] as Array).size()
+					if cap.visible:
+						cap.lbl.text = want[i][0][j]
+				(_groups[i][2] as Label).text = want[i][1]
+				(_groups[i][2] as Label).visible = want[i][1] != ""
+
+	func _group() -> Array:
+		var row := Flat.row(9)
+		add_child(row)
+		var caps := []
+		for j in MOST:
+			var cap := KeyCap.new(_ui)
+			row.add_child(cap)
+			caps.append(cap)
+		var lbl := Flat.edged(_ui._label("", 20, _ui.bold_font), 7)
+		row.add_child(lbl)
+		return [row, caps, lbl]
 
 ## The aim: a dot, or a ring when there is something to use under it.
 class Aim extends Control:

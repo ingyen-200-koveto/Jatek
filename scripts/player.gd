@@ -18,6 +18,8 @@ var camera: Camera3D
 var lamp: SpotLight3D
 var _insp_lamp: SpotLight3D
 var _spill: SpotLight3D
+var _near_lamp: SpotLight3D            # for whoever stands right before us, see _light_faces
+var _near_wait := 0.0
 var rig: CharRig
 var yaw := 0.0
 var pitch := -0.1
@@ -160,12 +162,21 @@ func setup(w: World, f: SnailField) -> void:
 	_spill.light_specular = 0.6
 	_spill.light_energy = 0.0
 	camera.add_child(_spill)
+	_near_lamp = SpotLight3D.new()
+	_near_lamp.position = lamp.position
+	_near_lamp.rotation = lamp.rotation
+	_near_lamp.light_color = lamp.light_color
+	_near_lamp.spot_attenuation = 0.0      # as bright on the nearest of them as on the farthest
+	_near_lamp.light_cull_mask = CharRig.NEAR_LAYER
+	_near_lamp.light_volumetric_fog_energy = 0.0
+	_near_lamp.light_energy = 0.0
+	camera.add_child(_near_lamp)
 	view = FpView.new()
 	view.setup(self, camera)
 	paper = PaperMap.new()
 	camera.add_child(paper)
 	paper.setup(self)
-	lamp.light_cull_mask &= ~PaperMap.LAYER
+	lamp.light_cull_mask &= ~(PaperMap.LAYER | CharRig.NEAR_LAYER)
 	lamp.shadow_caster_mask &= ~PaperMap.LAYER
 	Game.settings_changed.connect(func(): camera.fov = float(Game.settings.fov))
 	Game.graphics_changed.connect(_gfx)
@@ -263,6 +274,28 @@ func set_lamp(on: bool) -> void:
 	_spill.light_energy = SPILL_LIGHT if on else 0.0
 	lamp.spot_angle = l[1]
 	lamp.spot_range = l[2]
+	_near_lamp.spot_angle = l[1]
+	_near_lamp.spot_range = l[2]
+	_near_wait = 0.0
+	_light_faces(0.0)
+
+## So near, the beam would burn a face white, while the grass at their feet needs all of it. Whoever comes nearer
+## than where the two are just as strong is taken out of the beam and gets a gentler light of their own from the
+## same place, so nothing is seen of the change.
+func _light_faces(dt: float) -> void:
+	_near_wait -= dt
+	if _near_wait > 0.0:
+		return
+	_near_wait = 0.1
+	var near := CharRig.burns_at(lamp.light_energy, lamp.spot_attenuation) if lamp_on else 0.0
+	var any := false
+	for f: CharRig in get_tree().get_nodes_in_group("figure"):
+		if f == rig:
+			continue
+		var yes := near > 0.0 and f.is_visible_in_tree() and lamp.global_position.distance_to(f.global_position + Vector3(0, 0.85, 0)) < near
+		f.near_lamp(yes)
+		any = any or yes
+	_near_lamp.light_energy = CharRig.FACE_LIGHT if any else 0.0
 
 # --- two of us together (pair.gd) -----------------------------------------------------------------
 
@@ -386,6 +419,7 @@ func _process(dt: float) -> void:
 	view.update(dt)
 	paper.update(dt)
 	_update_rig()
+	_light_faces(dt)
 	own.follow(self, dt)
 	for k in fx.keys():
 		fx[k] = float(fx[k]) - dt

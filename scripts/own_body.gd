@@ -13,6 +13,7 @@ const SLIM := Vector3(0.90, 1.0, 0.50) # how much of its size is drawn: across, 
 const LEAN := 0.35                     # the chest a little further back than the belly (radians)
 const AHEAD := 0.10                    # and the legs so far out in front of it
 const ASTRIDE := 0.22                  # on a bicycle: so far behind its place
+const ROUND := 1.75                    # turned further round on a seat than this we look over our shoulder (radians)
 # how far down the lower edge of what we see has to be for our body to come into view, and from where on all of it is
 # in its place (radians): on our feet; with bent knees, which come out in front of us
 const EDGE := [Vector2(-1.00, -1.15), Vector2(-0.70, -0.88)]
@@ -107,12 +108,13 @@ func follow(p: Player, dt: float) -> void:
 	cycling = p.pair_lock == "bike"
 	var there: bool = rig._first and p.visible and p.slip_t < 0.0 and (p.pair_body == null or cycling) and not p.pair_lock in ["hold", "up"]
 	_back = move_toward(_back, 1.0 if there and not cycling else 0.0, dt * 7.0)
-	rig.position = rig.basis.orthonormalized().z * BEHIND * _back
+	# (behind the eyes, wherever they look: the seat keeps the figure itself turned its own way)
+	rig.position = Vector3(0, 0, BEHIND * _back)
 	var bent := 1.0 if p.riding() else inverse_lerp(Player.EYE, Player.EYE_CROUCH, p._eye - p.lean.at.y)
 	var e: Vector2 = (EDGE[0] as Vector2).lerp(EDGE[1], clampf(bent, 0.0, 1.0))
 	var want := smoothstep(e.x, e.y, p.camera.rotation.x - deg_to_rad(p.camera.fov) * 0.5) if there else 0.0
 	k = move_toward(k, want, dt * 8.0)
-	var now := there and k > 0.0
+	var now := there and k > 0.0 and absf(wrapf(rig.rotation.y, -PI, PI)) < ROUND
 	var free := [false, false]
 	if now:
 		for i in 2:

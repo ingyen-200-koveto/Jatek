@@ -183,7 +183,7 @@ func _close() -> void:
 	_light.omni_range = 0.55
 	_light.omni_attenuation = 1.0
 	_light.light_specular = 0.7
-	_light.light_cull_mask = FpView.LAYER | FpView.HELD_LAYER | 1 << 0
+	_light.light_cull_mask = FpView.LAYER | FpView.HELD_LAYER | 1 << 0 | CharRig.NEAR_LAYER
 	_light.light_volumetric_fog_energy = 0.0
 	v.add_child(_light)
 	_sparks = FestNight.sparks(16, 0.035, 0.125, 2.2, 0.15)
