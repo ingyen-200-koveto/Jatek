@@ -70,6 +70,7 @@ var _roll_beat := 0.0
 var paper: PaperMap                    # grandpa's map, when we take it out (M)
 var view: FpView                       # our hands, the container and the tool as we see them
 var own := OwnBody.new()               # and the rest of us, when we look down
+var lean := Lean.new()                 # our eyes go down with the hands
 var _insp_t := 0.0                     # how long we have had the snail in hand
 var _step_n := 0                      # how many times a foot has come down (see _bob)
 var _step_was := 0                    # which of its sounds was heard last
@@ -377,6 +378,7 @@ func _process(dt: float) -> void:
 	if zap_t >= 0.0:
 		_jump(dt)
 	_update_look()
+	_bend(dt)
 	_hold(dt)
 	if paper.wanted and (sprinting or inspecting() or slip_t >= 0.0 or not enabled):
 		paper.open(false)
@@ -392,6 +394,27 @@ func _process(dt: float) -> void:
 			fx.erase(k)
 			fx_len.erase(k)
 			Game.play("plop", -12.0, 0.7)
+
+## Down to what the hands do down there. (What we aim at has been found before that, from where our eyes were.)
+func _bend(dt: float) -> void:
+	if slip_t >= 0.0 or zap_t >= 0.0 or pair_body or pair_lock != "" or jump.up():
+		lean.reset()
+		return
+	var want := view.leaning() * (1.0 if Game.settings.bob else Lean.CALM)
+	want.y *= clampf((_eye - 0.42) / (EYE - 0.42), 0.0, 1.0)      # (already crouching)
+	lean.step(dt, want)
+	lean.take(camera, camera.rotation.x, 0.0, _head_room)
+
+## How much of the way (in our own space) our head can go before it is at a wall: 0..1.
+func _head_room(way: Vector3) -> float:
+	var l := way.length()
+	if l < 0.01:
+		return 1.0
+	var o := camera.global_position
+	var q := PhysicsRayQueryParameters3D.create(o, o + global_basis * way * ((l + 0.14) / l), 1)
+	q.exclude = [get_rid()]
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	return 1.0 if hit.is_empty() else clampf((o.distance_to(hit.position) - 0.14) / l, 0.0, 1.0)
 
 ## We turn to whoever we are talking with, our hands go down and we lean a little nearer; then back again.
 func _face(dt: float) -> void:

@@ -108,7 +108,7 @@ func follow(p: Player, dt: float) -> void:
 	var there: bool = rig._first and p.visible and p.slip_t < 0.0 and (p.pair_body == null or cycling) and not p.pair_lock in ["hold", "up"]
 	_back = move_toward(_back, 1.0 if there and not cycling else 0.0, dt * 7.0)
 	rig.position = rig.basis.orthonormalized().z * BEHIND * _back
-	var bent := 1.0 if p.riding() else inverse_lerp(Player.EYE, Player.EYE_CROUCH, p._eye)
+	var bent := 1.0 if p.riding() else inverse_lerp(Player.EYE, Player.EYE_CROUCH, p._eye - p.lean.at.y)
 	var e: Vector2 = (EDGE[0] as Vector2).lerp(EDGE[1], clampf(bent, 0.0, 1.0))
 	var want := smoothstep(e.x, e.y, p.camera.rotation.x - deg_to_rad(p.camera.fov) * 0.5) if there else 0.0
 	k = move_toward(k, want, dt * 8.0)

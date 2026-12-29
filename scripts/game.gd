@@ -1765,7 +1765,7 @@ func step_rows(id: String, step: int) -> Array:
 			var a: Dictionary = Gear.TOOLS[now]
 			var b: Dictionary = Gear.TOOLS[step]
 			var many := func(q: Dictionary) -> String: return t("r_one") if float(q.sweep) <= 0.0 else t("r_round") % fmt_len(float(q.sweep), 1)
-			var how := func(q: Dictionary) -> String: return t("r_rolls") if q.has("roll") else t("r_secs") % _decimal("%.2f" % (0.54 / float(q.pace)))
+			var how := func(q: Dictionary) -> String: return t("r_rolls") if q.has("roll") else t("r_secs") % _decimal("%.2f" % (FpView.PICK / float(q.pace)))
 			out.append([t("r_reach"), fmt_len(float(a.reach), 1), fmt_len(float(b.reach), 1)])
 			out.append([t("r_pick"), how.call(a), how.call(b), float(b.pace) < float(a.pace) and not b.has("roll")])
 			out.append([t("r_sweep"), many.call(a), many.call(b)])

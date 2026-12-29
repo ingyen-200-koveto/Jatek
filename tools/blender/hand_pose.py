@@ -142,6 +142,88 @@ def close(bar_p, bar_d, r, thumb="wrap", squash=2.2):
     return pose
 
 
+def pt_seg(p, a, b):
+    """Distance of a point from a segment, and where along it."""
+    d = b - a
+    t = np.clip((p - a) @ d / (d @ d), 0, 1)
+    return np.linalg.norm(p - a - d * t), t
+
+
+def ball(c, r, at, squash=1.5):
+    """Fingers and thumb round a ball at c of radius r (mm, hand space), taken from above: the fingers go over it and
+    down behind it, the thumb meets it at the point `at` of its skin (a direction from its middle)."""
+    C = np.asarray(c, float) * MM
+    pose = {}
+    pts_all = {}
+    for name in H.FINGERS:
+        rad = np.array(H.F[name]["r"]) * MM
+
+        def cost(q):
+            p = finger(name, q)
+            v = 0.0
+            for i in range(3):
+                d, s = pt_seg(C, p[i], p[i + 1])
+                gap = (d - (rad[i] + (rad[i + 1] - rad[i]) * s) - (r - squash) * MM) / MM
+                w = (0.05, 0.5, 1.0)[i]
+                v += w * gap * gap if gap > 0 else 9.0 * gap * gap
+            # the tips come down behind it as far as its middle, and touch it there
+            v += 0.10 * max(0.0, (p[3][1] - C[1]) / MM - 3.0) ** 2
+            v += 0.5 * ((np.linalg.norm(p[3] - C) - rad[3] - (r - squash) * MM) / MM) ** 2
+            # the joints share the bend like a relaxed hand's
+            v += 0.04 * (q[2] - 0.55 * q[1]) ** 2 + 0.015 * (q[0] - q[1]) ** 2
+            lo, hi = (0, 5, 2), (80, 95, 60)
+            for i in range(3):
+                v += 0.5 * max(0, lo[i] - q[i]) ** 2 + 0.5 * max(0, q[i] - hi[i]) ** 2
+            return v
+
+        best = None
+        for q0 in [(20, 40, 20), (45, 35, 18), (60, 50, 28)]:
+            s = minimize(cost, q0, method="Nelder-Mead", options=dict(maxiter=700, xatol=0.05, fatol=1e-3))
+            if best is None or s.fun < best.fun:
+                best = s
+        pose[name] = [float(v) for v in best.x]
+        pts_all[name] = finger(name, best.x)
+    # two fingers and the thumb hold it, the other two only come along
+    for name, more in (("ring", (6, 7, 4)), ("little", (12, 13, 7))):
+        pose[name] = [a + b for a, b in zip(pose["middle"], more)]
+        pts_all[name] = finger(name, pose[name])
+    rad = np.array(H.THUMB["r"]) * MM
+    aim = C + H._n(at) * (r + H.THUMB["r"][3] - squash) * MM
+
+    def tcost(q):
+        p = thumb_pts(q[:3], q[3], q[4])
+        v = 0.0
+        for i in range(3):
+            d, s = pt_seg(C, p[i], p[i + 1])
+            g = (d - (rad[i] + (rad[i + 1] - rad[i]) * s) - (r - squash) * MM) / MM
+            if g < 0:
+                v += 4.0 * g * g
+            for name in H.FINGERS[:2]:
+                fr = np.array(H.F[name]["r"]) * MM
+                for j in range(3):
+                    d2, s2, t2 = seg_seg(p[i], p[i + 1], pts_all[name][j], pts_all[name][j + 1])
+                    g2 = (d2 - (rad[i] + (rad[i + 1] - rad[i]) * s2) - (fr[j] + (fr[j + 1] - fr[j]) * t2) + 1.2 * MM) / MM
+                    if g2 < 0:
+                        v += 2.0 * g2 * g2 * (0.15 if i == 0 else 1.0)
+        v += 1.6 * np.sum(((p[3] - aim) / MM) ** 2)
+        v += 14.0 * (q[0] ** 2 + q[1] ** 2 + 2.0 * q[2] ** 2) + 0.004 * (q[3] - 22) ** 2 + 0.004 * (q[4] - 26) ** 2
+        for x, lo, hi in [(q[3], -5, 60), (q[4], -10, 70)]:
+            v += 0.5 * max(0, lo - x) ** 2 + 0.5 * max(0, x - hi) ** 2
+        for x in q[:3]:
+            v += 400 * max(0, abs(x) - 0.95) ** 2
+        return v
+
+    best = None
+    for q0 in [(0, 0, 0, 20, 30), (0.4, 0.3, 0, 25, 30), (0.5, 0.5, 0.1, 20, 20), (0.3, -0.4, 0.2, 20, 30)]:
+        s = minimize(tcost, q0, method="Nelder-Mead", options=dict(maxiter=2500, maxfev=2500, xatol=1e-3, fatol=1e-3))
+        if best is None or s.fun < best.fun:
+            best = s
+    pose["thumb"] = [float(v) for v in best.x]
+    p = thumb_pts(best.x[:3], best.x[3], best.x[4])
+    print("   the thumb ends %.1f mm from its place" % (np.linalg.norm(p[3] - aim) / MM))
+    return pose
+
+
 def rotvecs(pose):
     """Pose -> rotation vectors (model space, radians) for every finger bone, helpers at half."""
     out = {}
@@ -160,6 +242,10 @@ def rotvecs(pose):
             side = np.cross(dirs[i], H.thumb_back(dirs[i]))
             out["thumb_%d" % (i + 1)] = side * -math.radians(q[2 + i])
     return out
+
+
+# where the shell is in the hand that takes it from above, how big (mm), and which side the thumb comes to
+BALL = ((-13.0, -55.0, -117.0), 26.0, (-0.80, -0.40, 0.45))
 
 
 def main():
@@ -184,7 +270,14 @@ def main():
     P["palm"] = dict(index=[13, 16, 9], middle=[16, 19, 10], ring=[21, 23, 12], little=[27, 27, 14], thumb=[0.10, -0.25, 0.10, 4, 6])
     P["reach"] = dict(index=[34, 30, 16], middle=[38, 36, 20], ring=[46, 48, 26], little=[52, 54, 30], thumb=[0.30, 0.20, 0.10, 16, 18])
     P["pinch"] = dict(index=[52, 44, 24], middle=[54, 50, 28], ring=[58, 66, 38], little=[62, 72, 40], thumb=[0.45, 0.35, 0.10, 24, 26])
+    # half way between those two; and a sheet of paper held at its edge, the thumb on top
+    P["grab"] = dict(index=[41.6, 35.9, 19.4], middle=[44.7, 41.9, 23.4], ring=[51.0, 55.6, 31.0], little=[56.2, 61.6, 34.2], thumb=[0.363, 0.263, 0.1, 19.4, 21.4])
+    P["sheet"] = dict(index=[37.2, 6.2, 6.4], middle=[37.0, 6.0, 5.9], ring=[37.3, 6.0, 6.0], little=[38.1, 6.2, 6.6], thumb=[-0.351, -0.48, -0.219, -0.4, 16.6])
     P["rest"] = dict(index=[20, 28, 16], middle=[24, 32, 18], ring=[28, 35, 19], little=[32, 37, 20], thumb=[0.06, 0.02, 0.0, 8, 10])
+    # a snail taken from above: the hand opens wide on its way, closes round the shell, and lets go of it
+    P["wide"] = dict(index=[16, 20, 11], middle=[20, 23, 13], ring=[26, 30, 17], little=[31, 35, 19], thumb=[0.12, -0.22, 0.05, 2, 2])
+    P["claw"] = ball(BALL[0], BALL[1], BALL[2])
+    P["loose"] = dict(index=[22, 24, 13], middle=[27, 28, 15], ring=[35, 36, 20], little=[41, 42, 23], thumb=[0.22, 0.04, 0.05, 6, 8])
     lines = ["class_name FpPoses", "extends RefCounted",
              "## Finger poses for the gloved hands, worked out by tools/blender/hand_pose.py.",
              "## Rotation vectors (radians) about each joint, in the hand's own rest space.", ""]
@@ -204,6 +297,10 @@ def main():
             dr = H._n(dr)
             lines.append('\t"%s": [Vector3(%.4f, %.4f, %.4f), Vector3(%.4f, %.4f, %.4f)],' % ((k,) + tuple(np.asarray(c) * MM) + tuple(dr)))
     lines.append("}")
+    lines.append("")
+    lines.append("## The middle of a shell in the hand that has closed on it from above (the pose \"claw\"), and its radius.")
+    lines.append("const BALL := Vector3(%.4f, %.4f, %.4f)" % tuple(np.asarray(BALL[0]) * MM))
+    lines.append("const BALL_R := %.4f" % (BALL[1] * MM))
     open(sys.argv[1], "w").write("\n".join(lines) + "\n")
 
 

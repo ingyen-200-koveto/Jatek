@@ -15,10 +15,10 @@ const CONTAINERS := [
 	{"id": "kanna", "cap": 7.5, "speed": 0.94, "kind": "back", "icon": "milkcan"},
 ]
 const TOOLS := [
-	# pace: how quick one pick is (see FpView: 0.54 s at 1.0); better tools are quicker
-	{"id": "kez", "reach": 2.3, "sweep": 0.0, "icon": "glove", "pace": 0.72, "prompt": "prompt_pick"},
-	{"id": "csipesz", "reach": 2.9, "sweep": 0.0, "icon": "tongs", "pace": 1.1, "prompt": "prompt_pick"},
-	{"id": "fogo", "reach": 3.4, "sweep": 0.0, "icon": "grabber", "pace": 1.3, "prompt": "prompt_pick"},
+	# pace: how quick one pick is (see FpView.PICK, that is at 1.0); better tools are quicker
+	{"id": "kez", "reach": 2.3, "sweep": 0.0, "icon": "glove", "pace": 0.84, "prompt": "prompt_pick"},
+	{"id": "csipesz", "reach": 2.9, "sweep": 0.0, "icon": "tongs", "pace": 1.22, "prompt": "prompt_pick"},
+	{"id": "fogo", "reach": 3.4, "sweep": 0.0, "icon": "grabber", "pace": 1.45, "prompt": "prompt_pick"},
 	{"id": "kanal", "reach": 3.4, "sweep": 0.45, "icon": "scoop", "pace": 1.0, "prompt": "prompt_scoop"},     # takes the close neighbours too
 	{"id": "gereblye", "reach": 3.4, "sweep": 1.1, "icon": "rake", "pace": 1.0, "prompt": "prompt_rake"},     # sweeps in everything around
 	{"id": "halo", "reach": 3.5, "sweep": 1.6, "icon": "net", "pace": 1.0, "prompt": "prompt_net"},           # one swing takes a whole patch
