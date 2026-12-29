@@ -553,14 +553,15 @@ func _props() -> void:
 
 func _waters() -> void:
 	# the brooks are clear, the marsh is brown as tea, the lake green where it is deep
+	var brook := open_water("water", 0.42, Vector3(0.022, 0.028, 0.017), Vector3(1.30, 0.85, 1.35), 1.0, 0.34)
 	for pts: Array in [J.brook, J.stream]:
-		_run(pts, open_water("water", 0.42, Vector3(0.022, 0.028, 0.017), Vector3(1.30, 0.85, 1.35), 1.0, 0.34))
+		_run(pts, brook)
 	marsh = open_water("water_hull", 0.0, Vector3(0.036, 0.031, 0.016), Vector3(1.7, 2.6, 4.6), 0.40, 0.12)
 	marsh.set_shader_parameter("duck", 1.0)
 	_still(float(J.water), marsh)
 	lake = open_water("water_hull", 0.0, Vector3(0.018, 0.030, 0.022), Vector3(1.75, 1.05, 1.55), 1.0, 0.09)
 	_still(float(J.lake.y), lake)
-	for m: ShaderMaterial in water_mats:
+	for m: ShaderMaterial in [brook, marsh, lake]:       # (not the water in the barrel: that has no banks)
 		m.set_shader_parameter("under", _under)
 		m.set_shader_parameter("org", inner.position)
 	_shore()
