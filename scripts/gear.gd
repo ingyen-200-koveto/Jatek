@@ -41,6 +41,12 @@ const IN_CART := {
 	"taska": [0.82, PI / 2, 0.0], "puttony": [0.66, PI / 2, 0.0], "kanna": [0.80, PI / 2, 0.0],
 }
 
+## The middle of a container's opening (world).
+static func mouth_of(n: Node3D) -> Vector3:
+	if n.has_meta("open"):
+		return n.global_transform * Vector3(0.10, float(n.get_meta("grip", 0.5)) + 0.02, 0.0)
+	return n.global_transform * Vector3(0, float(n.get_meta("fill_hi", 0.25)) + 0.05, 0)
+
 static func container_tier() -> int:
 	return clampi(Game.gear_lv("bucket"), 0, CONTAINERS.size() - 1)
 
@@ -761,6 +767,7 @@ static func tool_model(tier: int) -> Node3D:
 			squeeze(n, 0.0)
 		"kanal":
 			n.add_child(part("kanal_test"))
+			n.set_meta("bowl", true)
 			n.set_meta("tip", Vector3(0, -0.03, -0.752))
 		"gereblye":
 			n.add_child(part("gereblye_test"))

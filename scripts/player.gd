@@ -65,7 +65,6 @@ var _pending_t := 0.0
 var rolling := -1.0                    # >= 0: the wire cage has been on the grass for so long
 var _rolled := {}                      # the snails it has gone over: id -> true
 var _roll_on := false                  # it was full: on with it once it is empty, if the key is still down
-var _roll_beat := 0.0
 
 var paper: PaperMap                    # grandpa's map, when we take it out (M)
 var view: FpView                       # our hands, the container and the tool as we see them
@@ -399,11 +398,13 @@ func _process(dt: float) -> void:
 func _bend(dt: float) -> void:
 	if slip_t >= 0.0 or zap_t >= 0.0 or pair_body or pair_lock != "" or jump.up():
 		lean.reset()
+		rig.arms.dip = 0.0
 		return
 	var want := view.leaning() * (1.0 if Game.settings.bob else Lean.CALM)
 	want.y *= clampf((_eye - 0.42) / (EYE - 0.42), 0.0, 1.0)      # (already crouching)
 	lean.step(dt, want)
 	lean.take(camera, camera.rotation.x, 0.0, _head_room)
+	rig.arms.dip = minf(0.19, lean.at.y * 0.62)
 
 ## How much of the way (in our own space) our head can go before it is at a wall: 0..1.
 func _head_room(way: Vector3) -> float:
@@ -722,17 +723,13 @@ func _start_roll() -> void:
 		return
 	rolling = 0.0
 	_rolled = {}
-	_roll_beat = 0.0
 	paper.open(false)
 	view.roll(true)
 	Game.play("slide", -9.0, 0.8)
 
 func _roll(dt: float) -> void:
 	rolling += dt
-	_roll_beat -= dt
-	if _roll_beat <= 0.0:
-		_roll_beat = 0.95
-		rig.play("pick", 0.1)              # (what the others see)
+	rig.play("pick")                       # (what the others see)
 	var full := false
 	var at := view.rolls_at()
 	if at != Vector3.INF:
@@ -1221,12 +1218,18 @@ func _own_layers(which := 2) -> void:
 func hold_cart(c: Cart) -> void:
 	var g: Node3D = c.grip if c and c.held else null
 	rig.arms.pull = g
+	rig.arms.stoop.cart = c
+	rig.arms.stoop.pace = Vector2(velocity.x, velocity.z).length()
 	rig.arms.hooked = c != null
 	view.set_pulling(c != null)
 	view.hold_cart(g)
 
 func is_down() -> bool:
 	return slip_t >= 0.0 and slip_t < Fall.FREE
+
+## (Seen from outside: see RemotePlayer.)
+func lets_go() -> bool:
+	return rig.arms.stoop.lets_go()
 
 func refresh_look() -> void:
 	rig.set_look(Game.settings.look)

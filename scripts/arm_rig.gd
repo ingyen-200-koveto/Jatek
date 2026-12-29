@@ -70,6 +70,8 @@ var tool_sweeps := false
 var tool_move := ""                    # how it is used: "pull" (scoop, rake), "swing" (net), "roll" (cage), or it picks one by one
 var tool_low := 0.0                    # how far its working end hangs under its shaft
 var _bag := Swing.new()                # the net's bag
+var stoop := Stoop.new()               # they pick something up
+var dip := 0.0                         # our own knees give so far (m), see Player._bend
 var snail: Node3D                      # what is held up when `showing`
 var gold := false                      # it is the golden one: on the bare palm, whatever tool there is
 
@@ -85,6 +87,8 @@ var _read_k := 0.0
 var _off := [Vector3.ZERO, Vector3.ZERO]   # the held things' own place, eased
 var _hang := Swing.new()               # how the bucket hangs from the fist
 var _face := 0.0                       # the way the bucket's handle points, a little behind the body's turn
+var _handle := 0.0                     # .. and how far it is turned out of it
+var _fore_way := Vector3.DOWN          # from the left elbow to the fist (turned like the figure)
 
 func setup(r: Node3D) -> void:
 	rig = r
@@ -110,6 +114,7 @@ func setup(r: Node3D) -> void:
 	var w := sk.get_bone_global_rest(_b[0][2]).origin
 	_l1 = u.distance_to(f)
 	_l2 = f.distance_to(w)
+	stoop.setup(self)
 
 func set_action(n: String) -> void:
 	if n != action:
@@ -140,6 +145,7 @@ func _process_modification_with_delta(dt: float) -> void:
 	if rig == null or not rig.is_visible_in_tree():
 		return
 	_move(dt)
+	stoop.carry(dt)
 	if own and own.k > 0.0:
 		own.pose(get_skeleton())
 
@@ -181,8 +187,14 @@ func _move(dt: float) -> void:
 	for i in 2:
 		if step[i] != null and _fk <= 0.0:
 			_leg(sk, gx, rb, i)
+	if stoop.on and (whole or sit or _fk > 0.0):
+		stoop.stop()
 	if whole and _fk <= 0.0:
 		_whole(sk)
+	elif stoop.on:
+		stoop.body(sk, dt)
+	elif dip > 0.002 and _fk <= 0.0:
+		_dip(sk)
 	if sit:
 		_sit(sk)
 	clap = maxf(0.0, clap - dt)
@@ -281,19 +293,39 @@ func _whole(sk: Skeleton3D) -> void:
 	fall._put(sk, "spine", w.basis, w.origin, k)
 	fall._put(sk, "head", e.basis, e.origin, k)
 	for i in 2:
-		var hip := h * Vector3(float(OUT[i]) * Fall.LEG_X, 0, 0)
-		var d := inv * (whole.ankle[i] as Vector3) - hip
-		var l := clampf(d.length(), 0.07, Fall.THIGH + Fall.SHIN - 0.0015)
-		d = d.normalized()
-		var c := clampf((Fall.THIGH * Fall.THIGH + l * l - Fall.SHIN * Fall.SHIN) / (2.0 * Fall.THIGH * l), -1.0, 1.0)
-		var pole := inv.basis * (whole.knee[i] as Vector3)
-		pole = (pole - d * pole.dot(d)).normalized()
-		var knee := hip + (d * c + pole * sqrt(1.0 - c * c)) * Fall.THIGH
-		var a := hip + d * l
-		var s := ".L" if i == 0 else ".R"
-		fall._put(sk, "thigh" + s, Fall._limb(hip, knee, pole), hip, k)
-		fall._put(sk, "shin" + s, Fall._limb(knee, a, pole), knee, k)
-		fall._put(sk, "foot" + s, inv.basis * (whole.foot[i] as Basis), a, k)
+		_leg_to(sk, h, i, inv * (whole.ankle[i] as Vector3), inv.basis * (whole.knee[i] as Vector3), inv.basis * (whole.foot[i] as Basis), k)
+
+## A leg from those hips to that ankle, its knee out towards `pole`, the boot turned like that (the character's own space).
+func _leg_to(sk: Skeleton3D, hips: Transform3D, i: int, ankle: Vector3, pole: Vector3, boot: Basis, k: float) -> void:
+	var hip := hips * Vector3(float(OUT[i]) * Fall.LEG_X, 0, 0)
+	var d := ankle - hip
+	var l := clampf(d.length(), 0.07, Fall.THIGH + Fall.SHIN - 0.0015)
+	d = d.normalized()
+	var c := clampf((Fall.THIGH * Fall.THIGH + l * l - Fall.SHIN * Fall.SHIN) / (2.0 * Fall.THIGH * l), -1.0, 1.0)
+	pole = (pole - d * pole.dot(d)).normalized()
+	var knee := hip + (d * c + pole * sqrt(1.0 - c * c)) * Fall.THIGH
+	var a := hip + d * l
+	var s := ".L" if i == 0 else ".R"
+	fall._put(sk, "thigh" + s, Fall._limb(hip, knee, pole), hip, k)
+	fall._put(sk, "shin" + s, Fall._limb(knee, a, pole), knee, k)
+	fall._put(sk, "foot" + s, boot, a, k)
+
+## The trunk in its three pieces, the ankles, which way the knees point and the boots, as Stoop has them (the
+## character's own space).
+func stands(sk: Skeleton3D, trunk: Array, ankles: Array, knees: Array, boots: Array) -> void:
+	for i in 3:
+		var t: Transform3D = trunk[i]
+		fall._put(sk, ["hips", "spine", "head"][i], t.basis, t.origin, 1.0)
+	for i in 2:
+		_leg_to(sk, trunk[0], i, ankles[i], knees[i], boots[i], 1.0)
+
+## Our own knees give when our eyes go down to something (see Lean); the boots stay where they are.
+func _dip(sk: Skeleton3D) -> void:
+	var trunk := [stoop.bone(sk, "hips"), stoop.bone(sk, "spine"), stoop.bone(sk, "head")]
+	var soles := [stoop.bone(sk, "foot.L"), stoop.bone(sk, "foot.R")]
+	for i in 3:
+		trunk[i].origin.y -= dip
+	stands(sk, trunk, [soles[0].origin, soles[1].origin], [Vector3(-0.25, 0.15, -1.0), Vector3(0.25, 0.15, -1.0)], [soles[0].basis, soles[1].basis])
 
 ## Closes a hand round a bar and lets the arm follow.
 func _bar(sk: Skeleton3D, gx: Transform3D, rb: Basis, i: int) -> void:
@@ -409,14 +441,11 @@ func _fist(sk: Skeleton3D, gx: Transform3D, rb: Basis, i: int, g: Vector3, t: Tr
 
 # --- the body ------------------------------------------------------------------------------------
 
-## A full bucket pulls the shoulder down: the body leans the other way. Someone raking bends less
-## than someone picking by hand.
+## A full bucket pulls the shoulder down: the body leans the other way.
 func _lean(sk: Skeleton3D, _dt: float) -> void:
 	if _spine < 0:
 		return
 	var q := sk.get_bone_pose_rotation(_spine)
-	if action == "pick" and tool_sweeps and tool:
-		q = sk.get_bone_rest(_spine).basis.get_rotation_quaternion().slerp(q, 0.45)
 	var side: float = (0.03 + 0.05 * cont_full) * float(_hold[0]) if cont and not pull else 0.0
 	sk.set_bone_pose_rotation(_spine, q * Quaternion(Vector3.BACK, side))
 
@@ -525,11 +554,15 @@ func _carry(sk: Skeleton3D, gx: Transform3D, rb: Basis, dt: float) -> void:
 	var arm := rb.inverse() * (gx * sk.get_bone_global_pose(_b[0][2]).origin - s)
 	var want := Vector3(-cont_out, -0.405, clampf(arm.z * 0.42, -0.09, 0.09) - 0.012)
 	var sack := cont_bar == "neck"
+	# it comes round to the other hand when something goes in
+	var meet := stoop.meets() if stoop.on else 0.0
 	if sack:
-		# a sack: by its neck, the elbow bent; its mouth comes round to the other hand when something goes in
-		var meet := _meets()
-		want = _held_up(-1.0, arm.z).lerp(_bent(sk, gx, rb) * Vector3(0.050, -0.190, -0.255), meet)
+		# a sack: by its neck, the elbow bent
+		want = _held_up(-1.0, arm.z)
 		Gear.open_mouth(cont, smoothstep(0.35, 1.0, meet))
+	if meet > 0.0:
+		# (round the knee in front and over it, not through it)
+		want = want.lerp(stoop.holds(sack), meet) + Vector3(-1.0, 0.75, -0.20) * (0.14 if cont_out > 0.13 else 0.075) * sin(PI * meet) * stoop.goes_down()
 	want += Vector3(-0.075, 0.105, -0.030) * fly
 	_off[0] = want if _hang.resting() else (_off[0] as Vector3).lerp(want, 1.0 - exp(-18.0 * dt))
 	var g: Vector3 = s + rb * (_off[0] as Vector3)
@@ -545,10 +578,12 @@ func _carry(sk: Skeleton3D, gx: Transform3D, rb: Basis, dt: float) -> void:
 		var f := fall.hand(0, fall.t)
 		g = g.lerp(rig.global_transform * (f[0] as Vector3), _fk)
 		pole = pole.lerp(rb * (f[1] as Vector3), _fk)
-	_hang.limit = lerpf(0.62, 2.2, _fk)
+	# (somebody bending down for something does not let it swing)
+	_hang.limit = lerpf(0.30 if stoop.on else 0.62, 2.2, _fk)
+	_hang.damp = 6.0 if stoop.on else 1.9
 	g.y = maxf(g.y, floor_y + hang)
 	g = _coming(0, g + tug)
-	var t := _swing(g, hang, rb, dt, floor_y)
+	var t := _swing(g, hang, rb, dt, floor_y, false, _across(rb, dt))
 	var axis := -t.basis.x.normalized() if not sack else -t.basis.y.normalized()
 	var e := s + rb * Vector3(-0.04, -0.2, 0.05)
 	for n in 3:
@@ -558,28 +593,27 @@ func _carry(sk: Skeleton3D, gx: Transform3D, rb: Basis, dt: float) -> void:
 			g += (s - h.global_position).normalized() * far
 		e = _elbow(s, h.global_position, pole)
 	h.hold(g, axis, e, cont_bar)
+	_fore_way = rb.inverse() * (g - e)
 	t.origin = g - t.basis.y.normalized() * hang
 	cont.global_transform = t
 	_place(sk, gx, 0, h.global_transform, k, pole)
+
+## Bringing the bucket round to the other hand they turn it as they go, so that its handle always lies across the
+## forearm: nobody bends the wrist sideways for it.
+func _across(rb: Basis, dt: float) -> float:
+	var want := 0.0
+	if stoop.on:
+		var flat := Vector2(_fore_way.x, -_fore_way.z)
+		want = clampf(PI * 0.5 - atan2(flat.x, flat.y), 0.0, 1.5) * smoothstep(0.30, 0.75, flat.length() / maxf(0.01, _fore_way.length()))
+	_handle = lerpf(_handle, want, 1.0 - exp(-16.0 * dt))
+	return _handle
 
 ## Where a fist holds a sack up beside the belly, from its shoulder (o: which side; swing: how far the arm swings fore and aft).
 func _held_up(o: float, swing: float) -> Vector3:
 	return Vector3(o * cont_out, -0.170, -0.165 + clampf(swing * 0.22, -0.04, 0.04))
 
-## 0..1: a snail is on its way from the grass into the sack, the two hands come together in front of the belly.
-func _meets() -> float:
-	if action != "pick" or cont == null or not cont.visible or cont_bar != "neck":
-		return 0.0
-	return smoothstep(0.46, 0.70, action_t) * (1.0 - smoothstep(0.86, 1.04, action_t))
-
-## How the trunk leans now, in the character's own space: what is before the belly stays before it when they bend down.
-func _bent(sk: Skeleton3D, gx: Transform3D, rb: Basis) -> Basis:
-	if _spine < 0:
-		return Basis()
-	return (rb.inverse() * gx.basis * sk.get_bone_global_pose(_spine).basis * sk.get_bone_global_rest(_spine).basis.inverse() * gx.basis.inverse() * rb).orthonormalized()
-
 ## How the container hangs from the fist now.
-func _swing(g: Vector3, hang: float, rb: Basis, dt: float, floor_y: float, other := false) -> Transform3D:
+func _swing(g: Vector3, hang: float, rb: Basis, dt: float, floor_y: float, other := false, more := 0.0) -> Transform3D:
 	var sw := _hang2 if other else _hang
 	var face := _face2 if other else _face
 	if sw.resting():
@@ -591,7 +625,7 @@ func _swing(g: Vector3, hang: float, rb: Basis, dt: float, floor_y: float, other
 	else:
 		_face = face
 	var y := -dir
-	var turn := cont_yaw
+	var turn := cont_yaw + more            # (the fist lies across the forearm, wherever that comes from)
 	if cont_bar == "neck":
 		turn = PI - 0.5 if other else 0.5      # the side of the mouth that opens: towards the other hand
 	var f := Vector3(sin(face), 0, cos(face)).rotated(Vector3.UP, turn - PI / 2)
@@ -686,18 +720,12 @@ func _tool(sk: Skeleton3D, gx: Transform3D, rb: Basis, dt: float) -> void:
 		if _show_k <= 0.0 and _fk > 0.0:
 			_flung(sk, gx, rb, 1)
 			return
+		if _show_k <= 0.0 and stoop.on and stoop.kind == "hand":
+			var q := stoop.hand(s)
+			_place(sk, gx, 1, q[0], q[1], q[2])
+			return
 		if _show_k <= 0.0:
-			var picking := action == "pick"
-			var meet := _meets()
-			h.pose("reach" if picking and (action_t < 0.35 or action_t > 0.80) else ("pinch" if picking else "rest"))
-			if meet > 0.0:
-				# over the open mouth, and let go
-				var m := cont.global_transform * Vector3(0.15, float(cont.get_meta("grip")) + 0.04, 0.0)
-				var b := rb * _bent(sk, gx, rb)
-				var x := _facing(b * Vector3(-0.72, -0.42, -0.45), b * Vector3(0.15, 0.75, -0.62), Vector3.ZERO)
-				x.origin = m + b * Vector3(0.01, 0.045, -0.02) - x.basis * Vector3(-0.022, -0.052, -0.135)
-				_place(sk, gx, 1, x, meet, b * Vector3(0.9, -0.5, -0.1))
-				return
+			h.pose("rest")
 			_place(sk, gx, 1, Transform3D.IDENTITY, 0.0, Vector3.ZERO)
 			return
 		# the palm up in front of the chest, the snail on it
@@ -718,47 +746,14 @@ func _tool(sk: Skeleton3D, gx: Transform3D, rb: Basis, dt: float) -> void:
 	var want := Vector3(0.095, -0.385, clampf(arm.z * 0.4, -0.08, 0.08) - 0.045)
 	var turn := 0.1
 	var roll := 0.0
-	var spin := 0.0
 	var steep := 0.95 if tool_bar == "tongs" else 0.0
 	var lift := 0.06 + 0.05 * clampf(absf(arm.z) * 4.0, 0.0, 1.0)
 	lift += tool_low
-	if action == "pick":
-		if tool_move == "swing":
-			# back to the right, across to the left low over the grass, and up to the bucket
-			var u := clampf(action_t / 1.0, 0.0, 1.0)
-			var cut := smoothstep(0.20, 0.50, u)
-			var up := smoothstep(0.52, 0.72, u) * (1.0 - smoothstep(0.88, 1.0, u))
-			turn = lerpf(lerpf(turn, -0.85, smoothstep(0.0, 0.18, u)), 0.95, cut)
-			turn = lerpf(turn, 0.1, smoothstep(0.88, 1.0, u))
-			want += Vector3(0.05 - 0.10 * cut, 0.10, -0.10) * smoothstep(0.0, 0.2, u) * (1.0 - smoothstep(0.88, 1.0, u))
-			want.y += 0.12 * up
-			lift = 0.03 + 0.42 * up
-			roll = -PI * 0.5 * smoothstep(0.0, 0.18, u) - 0.95 * smoothstep(0.70, 0.80, u)
-			roll *= 1.0 - smoothstep(0.88, 1.0, u)
-		elif tool_move == "roll":
-			# pushed out over the grass and pulled back
-			var u := clampf(action_t / 0.95, 0.0, 1.0)
-			want += Vector3(-0.05, 0.10, -0.10 - 0.10 * sin(u * TAU)) * smoothstep(0.0, 0.12, u) * (1.0 - smoothstep(0.92, 1.0, u))
-			lift = tool_low
-			spin = sin(u * TAU) * 0.9
-		elif tool_sweeps:
-			# the head goes out over the snails and comes back to the feet in two short pulls
-			var u := clampf(action_t / 0.9, 0.0, 1.0)
-			var out := smoothstep(0.0, 0.28, u) * (1.0 - smoothstep(0.32, 1.0, u))
-			var scrape := sin(clampf((u - 0.3) / 0.7, 0.0, 1.0) * TAU)
-			want += Vector3(-0.05, 0.11, -0.2) * out + Vector3(0.0, 0.05, 0.05) * smoothstep(0.35, 1.0, u) * (1.0 - smoothstep(0.92, 1.0, u))
-			turn += 0.1 * scrape
-			lift = 0.02 + tool_low
-		else:
-			var u := sin(clampf(action_t / 0.55, 0.0, 1.0) * PI)
-			want += Vector3(-0.06, 0.06, -0.16) * u
-			steep = lerpf(steep, 0.75, u)
-			lift = lerpf(lift, 0.01, u)
 	want += Vector3(0.070, 0.110, -0.020) * fly
 	lift += 0.16 * maxf(0.0, fly)
 	if show > 0.0:
 		want = want.lerp(Vector3(-0.02, -0.2, -0.17), show)
-	_off[1] = (_off[1] as Vector3).lerp(want, 1.0 - exp(-(22.0 if action == "pick" else 14.0) * dt)) if _off[1] != Vector3.ZERO else want
+	_off[1] = (_off[1] as Vector3).lerp(want, 1.0 - exp(-14.0 * dt)) if _off[1] != Vector3.ZERO else want
 	var g: Vector3 = s + rb * (_off[1] as Vector3)
 	var down := asin(clampf((g.y - ground - lift) / reach, -0.15, 0.97))
 	if steep > 0.0:
@@ -768,6 +763,17 @@ func _tool(sk: Skeleton3D, gx: Transform3D, rb: Basis, dt: float) -> void:
 	turn = lerpf(turn, 0.75, show)
 	var dir := rb * (Basis(Vector3.UP, turn) * Vector3(0, -sin(down), -cos(down)))
 	var pole := rb * Vector3(0.5, -0.1, 1.0)
+	var shut := 0.42 * show if tool_bar == "tongs" else 0.0
+	var slide := 0.0
+	if stoop.on and not stoop.kind in ["hand", "bow"] and show <= 0.0:
+		var q := stoop.tool(s)
+		var k: float = q.k
+		g = g.lerp(q.g, k)
+		dir = dir.slerp(q.dir, k).normalized()
+		pole = pole.lerp(q.pole, k)
+		roll = q.roll
+		shut = q.shut
+		slide = float(q.slide) * k
 	if _fk > 0.0:
 		var f := fall.hand(1, fall.t)
 		g = g.lerp(rig.global_transform * (f[0] as Vector3), _fk)
@@ -790,20 +796,16 @@ func _tool(sk: Skeleton3D, gx: Transform3D, rb: Basis, dt: float) -> void:
 	var sc := tool.scale.x
 	if tool_bar == "tongs":
 		up = h.palm_side(tool_bar).cross(ax).normalized()
-		var k := 0.42 * show
-		if action == "pick" and action_t < 0.6:
-			k = maxf(k, 0.9 * smoothstep(0.2, 0.3, action_t))
-		Gear.squeeze(tool, k)
-	elif tool.has_meta("jaws"):
-		Gear.squeeze(tool, 0.9 * smoothstep(0.2, 0.3, action_t) if action == "pick" and action_t < 0.6 else 0.0)
+	Gear.squeeze(tool, shut)
 	if roll != 0.0:
 		up = up.rotated(ax, roll)
-	tool.global_transform = Transform3D(Basis(ax.cross(up).normalized(), up, -ax).scaled(Vector3.ONE * sc), bar[0])
+	tool.global_transform = Transform3D(Basis(ax.cross(up).normalized(), up, -ax).scaled(Vector3.ONE * sc), (bar[0] as Vector3) - ax * slide)
 	if tool.has_meta("net"):
 		var hoop := tool.global_transform * Vector3(0, 0, -0.80)
 		Gear.net_hang(tool, tool.global_basis.orthonormalized().inverse() * _bag.step(hoop, 0.30, dt, ground))
 	elif tool.has_meta("cage"):
-		Gear.cage_turn(tool, spin, 0)
+		var in_it := stoop.cage()
+		Gear.cage_turn(tool, in_it[0], in_it[1])
 	if snail:
 		_set_snail(rb, tool.global_transform * (tool.get_meta("tip", Vector3(0, 0, -0.4)) as Vector3) + Vector3(0, -0.012, 0))
 

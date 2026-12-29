@@ -106,6 +106,7 @@ var _jaw_rest := Vector3.ZERO
 var _jaw := 0.0
 var nod := 0.0                 # how far the head is tipped back by speaking (see ArmRig): the mouth opens above the collar
 const TURN := 1.05             # so far a head goes round to the side
+const TAG_AT := Vector3(0, 1.72, 0)     # the name over it
 var turn := 0.0                # the head turned to the side (somebody who sits or leans on a counter looks at us)
 var _said := 0.0
 var _syl := 0.0
@@ -117,6 +118,7 @@ var _gaze_to := Vector2.ZERO
 var _gaze_t := 1.0
 var _anim := ""
 var _oneshot := false
+var _picks := 0.0                      # so long the others still hear of it
 
 static var _scene: PackedScene
 static var _mat: ShaderMaterial
@@ -454,7 +456,7 @@ func build() -> void:
 	head_slot.add_child(lamp)
 	_put_on_lamp()
 	tag = NameTag.new()
-	tag.position = Vector3(0, 1.72, 0)
+	tag.position = TAG_AT
 	tag.visible = false
 	add_child(tag)
 	set_look(default_look())
@@ -998,7 +1000,13 @@ func show_legs(on: bool) -> void:
 		if n.get_slice("_", 0) in ["bot", "botl", "feet"]:
 			(meshes[n] as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on else GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 
+## "pick" is no animation: how somebody bends down for something is Stoop's. (Our own figure only tells the others.)
 func play(n: String, blend := 0.2, speed := 1.0) -> void:
+	if n == "pick":
+		_picks = 0.35
+		if not _first:
+			arms.stoop.begin()
+		return
 	if anim == null or not anim.has_animation(n):
 		return
 	if _oneshot and n in LOOPS:
@@ -1013,6 +1021,10 @@ func play(n: String, blend := 0.2, speed := 1.0) -> void:
 	anim.speed_scale = speed
 
 func current_anim() -> String:
+	return "pick" if _picks > 0.0 else _anim
+
+## What the legs do.
+func gait() -> String:
 	return _anim
 
 func _lin(html: String) -> Vector3:
@@ -1056,6 +1068,7 @@ func _dozing(dt: float) -> bool:
 	return not up
 
 func _process(dt: float) -> void:
+	_picks -= dt
 	if _dozing(dt):
 		return
 	_blink_t -= dt

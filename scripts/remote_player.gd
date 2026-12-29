@@ -13,6 +13,7 @@ var _pitch := 0.0
 var _anim := "idle"
 var _have := false
 var _last := 0.0
+var _pace := 0.0                # how fast they are (m/s)
 var lamp_on := false
 var inspecting := false
 var golden := false             # what they hold up is the golden snail
@@ -59,9 +60,14 @@ func refresh_gear() -> void:
 func apply_state(s: Array) -> void:
 	if s.size() < 8:
 		return
+	var now := Time.get_ticks_msec() / 1000.0
+	if now - _last > 0.02:
+		var v := (_target as Vector3).distance_to(s[0]) / (now - _last)
+		_pace = lerpf(_pace, minf(v, 6.0), 0.5) if now - _last < 0.5 else 0.0
 	_target = s[0]
 	_target_yaw = float(s[1])
 	_pitch = float(s[2])
+	var was := _anim
 	_anim = String(s[3])
 	var lamp_was := lamp_on
 	lamp_on = bool(s[4])
@@ -84,7 +90,20 @@ func apply_state(s: Array) -> void:
 		rotation.y = _yaw
 		rig.arms.reset()
 		_have = true
-	_last = Time.get_ticks_msec() / 1000.0
+	_last = now
+	if _anim == "pick" and not fixed:
+		if was != "pick":
+			rig.arms.stoop.begin()
+		else:
+			rig.arms.stoop.hear()
+
+## What the legs do under it when they bend down for something.
+func _gait() -> String:
+	if _anim != "pick":
+		return _anim
+	if crouching:
+		return "crouch_walk" if _pace > 0.3 else "crouch"
+	return "walk" if _pace > 0.4 else "idle"
 
 func _process(dt: float) -> void:
 	if not _have:
@@ -115,8 +134,8 @@ func _process(dt: float) -> void:
 	jump.follow(dt)
 	if not fixed:
 		jump.dress(rig)
-	if _anim != "" and _anim != rig.current_anim() and not fixed:
-		rig.play(_anim, 0.2)
+	if _anim != "" and _gait() != rig.gait() and not fixed:
+		rig.play(_gait(), 0.2)
 	# the beam follows where they look
 	rig.lamp.rotation.x = -PI / 2 + 0.25 + clampf(_pitch, -1.2, 0.8) * 0.9
 	if inspecting != rig.arms.showing or (inspecting and golden != rig.shows_gold):
@@ -163,6 +182,10 @@ func fall() -> void:
 func jolt() -> void:
 	_jolt_t = 0.0
 
+## They have let the handcart's bar drop for a moment: the snail lies too far away.
+func lets_go() -> bool:
+	return rig.arms.stoop.lets_go()
+
 ## Waters the grass from the little green can.
 func pour() -> void:
 	rig.pour()
@@ -173,6 +196,8 @@ func is_down() -> bool:
 ## The wagon behind them has moved: their hand goes along with its grip (null: they have let go of it).
 func hold_cart(c: Cart) -> void:
 	rig.arms.pull = c.grip if c and c.held else null
+	rig.arms.stoop.cart = c
+	rig.arms.stoop.pace = _pace
 	if rig.arms.hooked != (c != null):
 		rig.arms.hooked = c != null
 		_show_container()

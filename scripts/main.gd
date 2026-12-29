@@ -3031,8 +3031,10 @@ func _on_msg(kind: String, from: int, data: Variant) -> void:
 					Game.bump("picked")
 				elif String(data[1]) == "squash":
 					Game.bump("squashed")
-			if host and String(data[1]) == "keep" and not d.is_empty():
-				errands.picked(int(d.sp))
+			if String(data[1]) == "keep" and not d.is_empty():
+				_seen_picking(by, d)
+				if host:
+					errands.picked(int(d.sp))
 			if String(data[1]) == "squash" and not d.is_empty() and by != Net.me():
 				world.splat(d.pos, randf() * TAU)
 				Game.play_at("crunch", d.pos, self, -2.0)
@@ -3282,6 +3284,17 @@ static func _kg(b: Array) -> float:
 	for e in b:
 		kg += Snail.weight_g(float(e[0]), int(e[1])) / 1000.0
 	return kg
+
+## Whoever sees them sees them bend down for just this one (Stoop); we ourselves see our own hand (FpView).
+func _seen_picking(by: int, d: Dictionary) -> void:
+	var r: CharRig = null
+	if by == Net.me():
+		r = player.rig if not player.rig._first else null
+	elif remotes.has(by) and not (remotes[by] as RemotePlayer).fixed:
+		r = (remotes[by] as RemotePlayer).rig
+	if r:
+		r.arms.stoop.ground = world.floor_y
+		r.arms.stoop.take(d)
 
 func _host_pick(id: int, from: int) -> void:
 	var s := field.get_snail(id)

@@ -219,6 +219,12 @@ func set_hung(k: float, n: int) -> void:
 		if on:
 			Gear.set_fill(_hung.get_meta("box"), k, n)
 
+## The middle of the opening of the bucket that hangs in front, for whoever pulls it (or over the bed). World.
+func mouth() -> Vector3:
+	if _hung and _hung.visible:
+		return Gear.mouth_of(_hung.get_meta("box"))
+	return model.global_transform * Vector3(0, Gear.BED_Y + 0.40, -0.30)
+
 ## What somebody looking from `from` along `dir` could use: "bar" (take the handle), "bed", or "".
 ## Returns [what, how far away].
 func aimed(from: Vector3, dir: Vector3) -> Array:
@@ -302,7 +308,7 @@ func _process(dt: float) -> void:
 			_place_behind()
 			was_f = _f
 			was_r = _r
-		held = not aloft and not (puller.has_method("is_down") and bool(puller.call("is_down")))
+		held = not aloft and not (puller.has_method("is_down") and bool(puller.call("is_down"))) and not (puller.has_method("lets_go") and bool(puller.call("lets_go")))
 		if not aloft:
 			_left = _hand_point()
 	elif not _have:
