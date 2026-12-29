@@ -1,5 +1,5 @@
-SNAIL PICKERS - Steam store page (0.17)
-=======================================
+SNAIL PICKERS - Steam store page (0.17.1)
+=========================================
 
 Minden kép és a trailer a játékból készült: a borítók a játék völgyében, a
 játék figuráival, a trailer és a képernyőképek pedig a futó játékból.
@@ -11,31 +11,29 @@ A méretek a Steamworks leírása szerintiek:
 
 1) MELYIK FÁJL HOVA KERÜL (Steamworks -> Store Presence)
 --------------------------------------------------------
-Az "en" mappa az alap (English), a "hu" mappa a magyar változat: a
-Steamworksben minden képnél és videónál megadható a nyelv.
+Minden kép és a videó angol: ugyanazt töltsd fel minden nyelvhez.
 
- Graphical Assets -> Store Assets
+ Graphical Assets -> Store Assets                              ("store" mappa)
    header_capsule_920x430.png ....... Header Capsule
    small_capsule_462x174.png ........ Small Capsule
    main_capsule_1232x706.png ........ Main Capsule
    vertical_capsule_748x896.png ..... Vertical Capsule
-   page_background_1438x810.png ..... Page Background (egy van, szöveg nélkül)
- Graphical Assets -> Library Assets
+   page_background_1438x810.png ..... Page Background (szöveg nélkül)
+ Graphical Assets -> Library Assets                          ("library" mappa)
    library_capsule_600x900.png ...... Library Capsule
    library_header_920x430.png ....... Library Header
-   library_hero_3840x1240.png ....... Library Hero (egy van, szöveg nélkül)
-   library_logo_1280x….png .......... Library Logo (átlátszó hátterű)
- Community -> Icons
-   shortcut_icon_256x256.ico / shortcut_icon_512x512.png ... Shortcut Icon
-   app_icon_184x184.jpg ............................. App Icon
- Screenshots
-   screenshots/ mappa, 1920x1080. A sorrend a fájlnevek szerinti: az első
-   négy látszik a keresőben is, ezért ott vannak a legerősebbek. Mindegyik
-   mehet "Suitable for all ages" jelöléssel.
- Trailers
-   SnailPickers_trailer_en.mp4 és SnailPickers_trailer_hu.mp4 (1920x1080, 30
-   kép másodpercenként, H.264 + AAC). Az angol legyen az alap, a magyar mellé.
-   Bélyegképnek: trailer_thumbnail.jpg (a trailer egyik kockája).
+   library_hero_3840x1240.png ....... Library Hero (szöveg nélkül)
+   library_logo_1280x241.png ........ Library Logo (átlátszó hátterű)
+ Community -> Icons                                            ("icons" mappa)
+   shortcut_icon_256x256.ico ........ Shortcut Icon (512-es png-ben is ott van)
+   app_icon_184x184.jpg ............. App Icon
+ Screenshots                                             ("screenshots" mappa)
+   1920x1080. A sorrend a fájlnevek szerinti: az első négy látszik a keresőben
+   is, ezért ott vannak a legerősebbek. Mindegyik mehet "Suitable for all
+   ages" jelöléssel.
+ Trailers                                                    ("trailer" mappa)
+   SnailPickers_trailer_en.mp4 (1920x1080, 30 kép másodpercenként, H.264 +
+   AAC). Bélyegképnek: trailer_thumbnail.jpg (a trailer egyik kockája).
 
 
 2) SHORT DESCRIPTION (at most 300 characters)

@@ -64,7 +64,7 @@ SHOTS = [
 VEGE = 150                                                          # frames of the end card: the tune stops on its eighth beat
 SHOTS = [(q[0], q[1] * BEAT if q[1] else VEGE) + q[2:] for q in SHOTS]
 FIRST_TAKE = ("szedes", "gereblye", "hajsza")                       # filmed again later for the told trailer: here it is the first one
-BEGINS = {"csuszas": 0, "szem": 12}                                             # so many of its frames are left out, to have the thud on the beat
+BEGINS = {"csuszas": 1, "szem": 12}                                             # so many of its frames are left out, to have the thud on the beat
 PLOP = 9 * BEAT / FPS                                               # one more snail lands in a bucket, when the tune is over (s of the end card)
 # a list that grows by a word with every cut, each word staying where it is
 LIFT = {"szedes": 1.18, "gereblye": 1.24, "hajsza": 1.26, "csuszas": 1.14, "szarvas": 1.10, "sun": 1.12, "raketa": 1.14, "arany": 1.06}

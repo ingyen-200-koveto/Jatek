@@ -1,4 +1,4 @@
-SNAIL PICKERS - test version 0.17.0
+SNAIL PICKERS - test version 0.17.1
 ===================================
 
 To start: unpack the whole SnailPickers folder, open it, and double-click
@@ -8,6 +8,13 @@ If Windows SmartScreen speaks up: "More info" -> "Run anyway".
 (This is an unsigned test build, that is why. From Steam it won't happen.)
 Whether Windows writes ".exe" after the name is a setting of Windows itself:
 File Explorer -> View -> Show -> "File name extensions".
+
+NEW IN 0.17.1
+-------------
+ * Fixed: your friends' headlamps lit up their own noses. Now the light falls
+   on the grass, wherever they look.
+ * Fixed: when a snail pulled in, its shell hung in the air. Now it lies down
+   on the ground.
 
 NEW IN 0.17.0
 -------------

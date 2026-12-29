@@ -5,10 +5,11 @@ Renders (all of them larger than what comes out):
   hu_main hu_header hu_small hu_vertical hu_library  and the same with en_   - with the title in the grass
   hu_logo en_logo                                                            - cut out by kivag.py
   hero land                                                                  - no letters in them
-  ikon                                                                       - the snail, cut out
+  ikon/                                                                      - the game's icon from tools/ikon/ikon.py
 Sizes: partner.steamgames.com/doc/store/assets/standard, .../libraryassets, .../community"""
 import json
 import os
+import shutil
 import sys
 
 import numpy as np
@@ -175,8 +176,9 @@ def hero():
     a = load("hero")
     if a is None:
         return
-    # the one who runs after the bucket has it in his lamp
-    a = beam(a, (0.7000, 0.381), (0.905, 0.585), 1, 1, wide=0.17, amount=0.30)
+    # the one who runs after the bucket has it in the lamp (art.gd writes down where the lamp is and where it shines)
+    p = json.load(open(os.path.join(SRC, "hero.json")))["beams"]["szemuveg"]
+    a = beam(a, p[:2], p[2:4], 1, 1, wide=0.17, amount=0.30)
     a = glow(a, 0.16, 0.006)
     a = rain(a, 700, 9, 0.075, 0.18)
     a = grade(a, 1.18, 1.11, 1.0, 0.04, 0.14)
@@ -199,79 +201,14 @@ def land():
 
 
 def icon():
-    p = os.path.join(SRC, "ikon.png")
+    """The game's own icon (tools/ikon/ikon.py made it) in Steam's sizes. SRC/ikon: its big one and the square one."""
+    p = os.path.join(SRC, "ikon", "icon_1024.png")
     if not os.path.exists(p):
         return
-    N = 1024
-    y, x = np.mgrid[0:N, 0:N] / N
-    top, low = np.array([0.075, 0.085, 0.235]), np.array([0.235, 0.185, 0.395])
-    a = top + (low - top) * np.clip(y / 0.72, 0, 1)[..., None] ** 1.3
-    # the moon and its light in the damp air
-    mx, my, R = 0.545, 0.415, 0.335
-    d = np.hypot(x - mx, y - my)
-    a = a + np.array([0.62, 0.66, 0.95]) * (0.50 * np.exp(-np.clip(d - R, 0, 9) / 0.055) + 0.34 * np.exp(-np.clip(d - R, 0, 9) / 0.20))[..., None]
-    n = int(2 * R * N / 0.94)
-    moon = Image.open(os.path.join(SRC, "hold.png")).convert("RGBA").resize((n, n), Image.LANCZOS)
-    im = Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8)).convert("RGBA")
-    im.alpha_composite(moon, (int(mx * N - n / 2), int(my * N - n / 2)))
-    # the meadow it crawls over: a dark hill with blades of grass
-    r = np.random.default_rng(4)
-    hill = Image.new("L", (N, N), 0)
-    dr = ImageDraw.Draw(hill)
-    top_y = lambda q: 0.815 - 0.035 * np.sin(q * 3.0 + 0.3)
-    dr.polygon([(0, N)] + [(i, top_y(i / N) * N) for i in range(0, N + 8, 8)] + [(N, N)], fill=255)
-    blades = Image.new("RGBA", (N, N), (0, 0, 0, 0))
-    db = ImageDraw.Draw(blades)
-    soil = Image.new("RGBA", (N, N), (12, 30, 30, 255))
-    im.paste(soil, (0, 0), hill)
-    s = Image.open(p).convert("RGBA")
-    s = s.crop(s.getchannel("A").point(lambda v: 255 if v > 8 else 0).getbbox())
-    q = np.asarray(s).astype(np.float32) / 255
-    rgb = grade(q[..., :3], 1.45, 1.16, 1.0, 0.10, 0.0)
-    s = Image.fromarray((np.dstack([np.clip(rgb * 1.06, 0, 1), q[..., 3:]]) * 255 + 0.5).astype(np.uint8), "RGBA")
-    w = int(N * 0.90)
-    s = s.resize((w, round(s.height * w / s.width)), Image.LANCZOS)
-    at = (int(N * 0.045), int(N * 0.862) - s.height)
-    sh = Image.new("RGBA", (N, N), (0, 0, 0, 0))
-    ImageDraw.Draw(sh).ellipse([at[0] + w * 0.06, N * 0.800, at[0] + w * 0.97, N * 0.905], fill=(4, 10, 14, 210))
-    im.alpha_composite(sh.filter(ImageFilter.GaussianBlur(16)))
-    im.alpha_composite(s, at)
-    for i in range(330):
-        q0 = r.uniform(-0.02, 1.02)
-        z = r.random()
-        y0 = (0.865 + 0.16 * z) * N
-        l = (0.06 + 0.07 * r.random()) * N * (0.7 + 0.7 * z)
-        b = r.uniform(-0.35, 0.35)
-        c = np.array([20, 58, 44]) * (0.70 + 0.5 * r.random()) + np.array([44, 46, 2]) * r.random() * (1 if 0.1 < q0 < 0.8 else 0.35)
-        wd = N * (0.007 + 0.008 * z)
-        px = q0 * N
-        tip, mid = (px + b * l, y0 - l), px + b * l * 0.4
-        # folded along its middle: one half catches the moon
-        db.polygon([(px - wd, y0), (mid - wd * 0.7, y0 - l * 0.55), tip, (mid, y0 - l * 0.5), (px, y0)], fill=tuple(int(v) for v in c * 0.72) + (255,))
-        db.polygon([(px, y0), (mid, y0 - l * 0.5), tip, (mid + wd * 0.7, y0 - l * 0.55), (px + wd, y0)], fill=tuple(int(v) for v in np.minimum(c * 1.22, 255)) + (255,))
-    # it is dark down between them
-    q = np.asarray(blades).astype(np.float32)
-    q[..., :3] *= np.clip(1.25 - 1.15 * np.clip((y - 0.80) / 0.20, 0, 1), 0.1, 2)[..., None]
-    blades = Image.fromarray(np.clip(q, 0, 255).astype(np.uint8), "RGBA")
-    im.alpha_composite(blades)
-    a = np.asarray(im.convert("RGB")).astype(np.float32) / 255
-    a = grade(glow(a, 0.10, 0.012, 0.8), 1.10, 1.06, 1.0, 0.0, 0.30)
-    sq = Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8))
-    sq.resize((184, 184), Image.LANCZOS).filter(ImageFilter.UnsharpMask(0.6, 60, 1)).save(os.path.join(OUT, "app_icon_184x184.jpg"), quality=95, subsampling=0)
-    mask = Image.new("L", (N, N), 0)
-    ImageDraw.Draw(mask).rounded_rectangle([12, 12, N - 13, N - 13], int(N * 0.21), fill=255)
-    ic = sq.convert("RGBA")
-    ic.putalpha(mask)
-    ic = ic.resize((512, 512), Image.LANCZOS)
-    ic.save(os.path.join(OUT, "shortcut_icon_512x512.png"))
-    ic.resize((256, 256), Image.LANCZOS).save(os.path.join(OUT, "shortcut_icon_256x256.ico"), sizes=[(256, 256), (128, 128), (64, 64), (48, 48), (32, 32), (16, 16)])
-    strip = Image.new("RGB", (512 + 256 + 64 + 32 + 60, 512), (27, 40, 56))
-    xx = 0
-    for z in (512, 256, 64, 32):
-        q = ic.resize((z, z), Image.LANCZOS)
-        strip.paste(q, (xx, 0), q)
-        xx += z + 15
-    strip.save(os.path.join(SRC, "ikon_proba.png"))
+    big = Image.open(p).convert("RGBA")
+    big.resize((512, 512), Image.LANCZOS).save(os.path.join(OUT, "shortcut_icon_512x512.png"))
+    shutil.copyfile(os.path.join(SRC, "ikon", "icon.ico"), os.path.join(OUT, "shortcut_icon_256x256.ico"))
+    shutil.copyfile(os.path.join(SRC, "ikon", "icon_square.jpg"), os.path.join(OUT, "app_icon_184x184.jpg"))
 
 
 os.makedirs(OUT, exist_ok=True)

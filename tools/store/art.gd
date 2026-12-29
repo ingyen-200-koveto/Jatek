@@ -28,6 +28,7 @@ var sky := {}                          # the title's outline from above (cim_szi
 var tk := 0.30                         # the title's size and how high its baseline is
 var tl := 0.15
 var animals: Array = []
+var birds: Array = []                  # and what else the moon lights from behind
 var furs: Array = []
 var crawlers: Array = []               # [snail, how far it gets in a second]
 var _from := Vector3.ZERO              # the lens, for a shot
@@ -358,6 +359,36 @@ func hog(p: Vector3, turn_y: float) -> Hedgehog:
 	animals.append(h)
 	return h
 
+## One of the birds of the night; prey: [mm, species, seed] in its bill.
+func woodcock(p: Vector3, turn_y: float, prey: Array = [], seed_v := 3) -> Bird:
+	var b := Bird.new()
+	add_child(b)
+	b.setup(w, null, seed_v)
+	var q := put(p)
+	b.obey(["stand", q, yaw + PI + turn_y, yaw + PI + turn_y, 60.0, false], 0.0)
+	if not prey.is_empty():
+		b.hold(prey)
+	for i in 20:
+		b.step(0.03)
+	birds.append(b)
+	return b
+
+## A bicycle on its stand; pail: whose bucket (its step) is in the basket.
+func bicycle(p: Vector3, turn_y: float, color: int, pail := -1, turned := 0.30) -> Bike:
+	var b := Bike.new()
+	b.build(color)
+	add_child(b)
+	b.pose(Transform3D(Basis(Vector3.UP, yaw + PI + turn_y), put(p)), Bike.REST, turned, 0.0, 1.0, 1.0)
+	if pail >= 0:
+		var g := Gear.tied_model(pail)
+		Gear.set_fill(g, 0.8, 40)
+		b.load_basket(g)
+		g.rotation.y = PI / 2
+		if g.has_meta("handle"):
+			(g.get_meta("handle") as Node3D).rotation.x = 1.62
+	birds.append(b)
+	return b
+
 ## One more lamp from somewhere out of the picture.
 func spot(from: Vector3, to: Vector3, angle: float, energy: float, col := Color(1.0, 0.90, 0.74)) -> SpotLight3D:
 	var l := SpotLight3D.new()
@@ -411,7 +442,7 @@ func _lights() -> void:
 		for g: VisualInstance3D in (who[0] as Node).find_children("*", "VisualInstance3D", true, false):
 			if not (g is Light3D):
 				g.layers = 4 | 8
-	for a in animals:
+	for a in animals + birds:
 		for g: VisualInstance3D in (a as Node).find_children("*", "VisualInstance3D", true, false):
 			if not (g is Light3D):
 				g.layers = 4 | 8
@@ -509,7 +540,8 @@ func _wide() -> void:
 	hog(Vector3(1.42, 0, 0.62), -1.15)
 	on_top(-0.46, 0.13, 1.0, 0, 0.12, 0.03)
 
-## The tall one: one big face, a snail held out to you, his friends behind him, the moon over his hat.
+## The tall one: one big face, a snail held out to you, two friends at his shoulders, two more craning their
+## necks from behind (they stand on something), the moon over his hat.
 func _tall() -> void:
 	var lines := 1 if sky.is_empty() or float(sky.hi[0]) > 4.0 else 2
 	match String(args.get("crop", "library")):
@@ -529,6 +561,11 @@ func _tall() -> void:
 	hand("piros", 0, Vector3(-0.29, 0.80, -0.40), Vector3(0.70, -0.10, 0.70), Vector3(-0.3, 0.95, 0.2), "rest", Vector3(-0.4, -0.6, -0.6))
 	picker("sarga", Vector3(0.56, 0, -0.84), -0.22, -1, 0, {"look": {"mouth": "vigyor"}, "turn": {"spine": Vector3(0.10, 0.0, 0.16), "head": Vector3(0.04, 0.0, 0.10)}, "gaze": Vector2(-0.18, 0.12), "mouth": 1.5})
 	hand("sarga", 1, Vector3(0.29, 0.80, -0.42), Vector3(-0.70, -0.10, 0.70), Vector3(0.3, 0.95, 0.2), "rest", Vector3(0.4, -0.6, -0.6))
+	picker("kalap", Vector3(-0.47, arg("lift", 0.40), -1.42), 0.12, -1, 0, {"turn": {"spine": Vector3(0.16, 0.0, 0.08), "head": Vector3(0.12, 0.0, 0.10)}, "gaze": Vector2(0.10, 0.16), "mouth": 1.4})
+	picker("szemuveg", Vector3(0.50, arg("lift", 0.40), -1.50), -0.14, -1, 0, {"turn": {"spine": Vector3(0.16, 0.0, -0.08), "head": Vector3(0.12, 0.0, -0.10)}, "gaze": Vector2(-0.10, 0.16), "mouth": 1.6})
+	town([[Vector3(-9.0, 2.6, -31.0), 3.0], [Vector3(-1.0, 2.8, -25.5), 3.4], [Vector3(7.4, 2.6, -34.0), 3.4]])
+	bulbs(Vector3(-13.0, 4.6, -27.0), Vector3(-1.5, 5.4, -30.0), 17, 0.9)
+	bulbs(Vector3(-1.5, 5.4, -30.0), Vector3(12.0, 4.4, -26.0), 19, 1.0)
 
 ## The icon: one big snail before the moon.
 func _icon() -> void:
@@ -552,6 +589,7 @@ func _logo() -> void:
 func _land() -> void:
 	_cam = [Vector3(0.0, 0.62, 6.5), Vector3(0.0, 1.05, 0), 27.0]
 	_moon = Vector3(-9.0, 10.0, 4.2)
+	town([[Vector3(-9.0, 2.6, -31.0), 3.0], [Vector3(-1.0, 2.8, -25.5), 3.4], [Vector3(7.4, 2.6, -34.0), 3.4]])
 	bulbs(Vector3(-24.0, 4.8, -27.0), Vector3(-1.5, 5.4, -30.0), 32, 1.0)
 	bulbs(Vector3(-1.5, 5.4, -30.0), Vector3(24.0, 4.4, -26.0), 36, 1.1)
 	scatter(14, Vector3(-3.0, 0, 0.9), Vector3(3.0, 0, 3.9), 3, 0.08, 0.13)
@@ -564,6 +602,9 @@ func _hero() -> void:
 	picker("piros", Vector3(-1.72, 0, 0.10), 0.55, 0, 0, {"anim": "crouch", "seek": 0.2, "turn": {"head": Vector3(0.10, 0.10, 0.0)}, "gaze": Vector2(0.10, 0.14), "mouth": 1.0, "fill": 0.9})
 	hand("piros", 1, Vector3(-1.55, 0.22, 0.56), Vector3(0.15, -0.55, 0.80), Vector3(0.0, 0.85, 0.5), "reach", Vector3(-0.6, 0.2, 0.0))
 	snail(Vector3(-1.51, 0.10, 0.70), 0.15, 0, 1.3, Vector3(0.0, 1, 0.1), 0.31)
+	# she has just come on her bicycle, and leans over to see what he has there
+	picker("kalap", Vector3(-1.20, 0, -1.02), 0.26, 1, 0, {"turn": {"spine": Vector3(0.10, 0.0, 0.05), "head": Vector3(0.06, 0.10, -0.04)}, "gaze": Vector2(0.20, 0.02), "mouth": 1.4, "fill": 0.6})
+	bicycle(Vector3(0.70, 0, -1.30), 1.05, 1, 6)
 	picker("sarga", Vector3(-0.72, 0, -0.45), 0.12, 2, 1, {"turn": {"spine": Vector3(0.05, 0.0, 0.0), "head": Vector3(0.0, 0.12, 0.05)}, "gaze": Vector2(0.14, -0.05), "mouth": 1.0, "fill": 0.8})
 	picker("bajusz", Vector3(0.05, 0, 0.0), -0.20, -1, 0, {"turn": {"spine": Vector3(0.02, 0.0, 0.0), "head": Vector3(-0.08, -0.10, 0.06)}, "gaze": Vector2(-0.24, -0.10), "mouth": 1.4})
 	hand("bajusz", 1, Vector3(-0.29, 0.98, 0.24), Vector3(-0.10, 0.92, 0.10), Vector3(0.0, 0.1, -1.0), "pinch", Vector3(-0.7, -0.8, 0.0))
@@ -580,10 +621,13 @@ func _hero() -> void:
 		d.animate(0.02)
 	animals.erase(d)
 	spot(Vector3(1.2, 1.4, 1.6), Vector3(2.75, 0.62, -0.7), 20.0, 2.4)
+	town([[Vector3(-9.0, 2.6, -31.0), 3.0], [Vector3(-1.0, 2.8, -25.5), 3.4], [Vector3(7.4, 2.6, -34.0), 3.4]])
 	bulbs(Vector3(-24.0, 4.8, -27.0), Vector3(-1.5, 5.4, -30.0), 32, 1.0)
 	bulbs(Vector3(-1.5, 5.4, -30.0), Vector3(24.0, 4.4, -26.0), 36, 1.1)
 	scatter(16, Vector3(-3.4, 0, 0.75), Vector3(3.4, 0, 2.2), 8, 0.07, 0.11)
 	hog(Vector3(0.78, 0, 0.90), 1.9)
+	# and it is not only the deer
+	woodcock(Vector3(1.86, 0, 0.72), 1.25, [38.0, 0, 0.31])
 
 # --- frames --------------------------------------------------------------------------------------
 
