@@ -445,13 +445,14 @@ func build() -> void:
 	# headlamp beam from the lens, pointing where the face points
 	lamp = SpotLight3D.new()
 	lamp.position = Vector3(0, 0.40, 0.24)      # in head-bone space: up the bone, out the front
-	lamp.rotation = Vector3(-PI / 2 + 0.25, 0, 0)
+	lamp.rotation.x = -PI + LAMP_DOWN
 	lamp.spot_range = 16.0
 	lamp.spot_angle = 26.0
 	lamp.spot_attenuation = 0.8
 	lamp.light_energy = 0.0
 	lamp.light_color = Color(1.0, 0.95, 0.85)
 	lamp.light_volumetric_fog_energy = 1.4
+	lamp.light_specular = 0.22                  # (wet ground between us and somebody who comes towards us would glare)
 	lamp.shadow_enabled = false
 	head_slot.add_child(lamp)
 	_put_on_lamp()
@@ -640,12 +641,14 @@ func _put_on_lamp() -> void:
 	if _first:
 		set_first_person(true)
 
-## The strap goes round whatever is on the head, and the lamp sits on the strap.
+## The strap goes round whatever is on the head, and the lamp sits on the strap. Its light begins this much before it.
+const LAMP_OUT := 0.075
+
 func _fit_lamp() -> void:
 	if headlamp and not look.is_empty():
 		var f: Vector3 = LAMP_FIT.get(look.hat, Vector3(1.03, 0.0, 1.03))
 		Gear.fit_headlamp(headlamp, f)
-		lamp.position = Vector3(0, Gear.STRAP_Y + f.y, Gear.STRAP_Z * f.z + 0.055)
+		lamp.position = Vector3(0, Gear.STRAP_Y + f.y, Gear.STRAP_Z * f.z + LAMP_OUT)
 
 ## Puts a container (index in Gear.CONTAINERS, -1 = none) and a picking tool (0 = bare hands) in
 ## this character's hands. The handcart is not one of them: it rolls behind and sets `arms.pull`.
@@ -944,6 +947,19 @@ func pull_straps(trunk: Transform3D, hips: Transform3D, at: Vector3, bar: Vector
 		var y := d.normalized()
 		var x := (bar - y * bar.dot(y)).normalized()
 		(_ties[i] as MeshInstance3D).global_transform = Transform3D(Basis(x, d, x.cross(y)), (a + b) * 0.5)
+
+## The beam goes where they look (pitch: up is more than 0), a little below it, however the head hangs just now.
+## Never steeper than STEEP from the face: their own nose would glare in it.
+const LAMP_DOWN := 0.40
+const STEEP := 0.85
+
+func aim_lamp(pitch: float) -> void:
+	if not head_slot.is_inside_tree():
+		return
+	var a := LAMP_DOWN - pitch * (0.7 if pitch < 0.0 else 1.0)
+	var q := head_slot.global_basis.orthonormalized().inverse() * (global_basis.orthonormalized() * Vector3(0, -sin(a), -cos(a)))
+	var down := clampf(atan2(-q.y, q.z), -0.8, STEEP)          # (in the head's own space the face is towards +z)
+	lamp.basis = Basis.looking_at(Vector3(clampf(q.x, -0.5, 0.5), -sin(down), cos(down)), Vector3.UP)
 
 func set_lamp(on: bool, energy := 2.2, angle := 26.0, reach := 16.0, shadows := false) -> void:
 	lamp_on = on

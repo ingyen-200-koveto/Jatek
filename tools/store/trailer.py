@@ -40,19 +40,21 @@ SHOTS = [
     ("gereblye", 7, 1, 1.0, None, None),
     ("szarvas", 7, 0, 1.0, ("Vigyázz a *vödrödre!*", "Watch your *bucket!*"), (0.2, 9.0)),
     ("hajsza", 7, 1, 1.1, None, None),
-    ("suni", 4, 0, 1.2, None, None),
+    ("sun", 5, 0, 1.2, ("Mindenki *imádja a csigát…*", "Everybody *loves snails…*"), (0.15, 9.0)),
+    ("madar", 6, 0, 1.1, ("…*még a madarak is!*", "…*even the birds!*"), (0.10, 9.0)),
     ("ret", 4, 0, 0.6, 1, (0.03, 9.0)),                             # (so many words of LIST)
     ("erdo", 4, 0, 0.6, 2, (0.03, 9.0)),
     ("nadas", 4, 0, 0.6, 3, (0.03, 9.0)),
     ("pince", 4, 0, 0.6, 4, (0.03, 9.0)),
-    ("csonak", 4, 0, 1.0, ("Evezzetek ki *a tóra!*", "Row out *on the lake!*"), (0.03, 9.0)),
-    ("hajtany", 5, 0, 1.0, ("A hajtányhoz *ketten kelletek!*", "The handcar *takes two!*"), (0.05, 9.0)),
-    ("lako", 4, 0, 1.0, ("Minden házban *vár valaki*", "*Someone's home* in every house"), (0.05, 9.0)),
+    ("lako", 5, 0, 1.0, ("Minden házban *vár valaki*", "*Someone's home* in every house"), (0.05, 9.0)),
     ("bak", 9, 0, 1.0, ("Tarts *bakot* a társadnak!", "Give your friend *a leg up!*"), (0.2, 9.0)),
     ("elvesz", 4, 0, 1.1, ("…vagy vidd el *a vödrét!*", "…or walk off with *their bucket!*"), (0.03, 9.0)),
     ("vihar", 4, 0, 1.1, ("Viharban *világító csiga*…", "*Glowing snails* in a storm…"), (0.03, 9.0)),
     ("kod", 3, 0, 1.0, ("…ködben *szellemcsiga!*", "…*ghost snails* in the fog!"), (0.03, 9.0)),
-    ("gyujtemeny", 3, 0, 0.8, ("Gyűjtsd össze *mindet!*", "Collect *every one!*"), (0.03, 9.0)),
+    ("gyujtemeny", 4, 0, 0.8, ("Gyűjtsd össze *mindet!*", "Collect *every one!*"), (0.03, 9.0)),
+    ("bicikli", 7, 0, 1.0, ("Pattanjatok *biciklire!*", "Hop on *your bikes!*"), (0.10, 9.0)),       # (beat 128: the tune's last part)
+    ("csonak", 4, 0, 1.0, ("Evezzetek ki *a tóra!*", "Row out *on the lake!*"), (0.03, 9.0)),
+    ("hajtany", 5, 0, 1.0, ("A hajtányhoz *ketten kelletek!*", "The handcar *takes two!*"), (0.05, 9.0)),
     ("falu", 10, 0, 0.8, ("Keltsd *új életre* a várost!", "Bring the town *back to life!*"), (0.3, 9.0)),
     ("arany", 4, 0, 0.9, ("…és találd meg az *Aranycsigát!*", "…and find the *Golden Snail!*"), (0.05, 9.0)),
     ("dobogo", 4, 0, 0.8, ("…és találd meg az *Aranycsigát!*", "…and find the *Golden Snail!*"), (-9.0, 9.0)),   # (it is still there)
@@ -62,10 +64,10 @@ SHOTS = [
 VEGE = 150                                                          # frames of the end card: the tune stops on its eighth beat
 SHOTS = [(q[0], q[1] * BEAT if q[1] else VEGE) + q[2:] for q in SHOTS]
 FIRST_TAKE = ("szedes", "gereblye", "hajsza")                       # filmed again later for the told trailer: here it is the first one
-BEGINS = {"csuszas": 2}                                             # so many of its frames are left out, to have the thud on the beat
+BEGINS = {"csuszas": 0, "szem": 12}                                             # so many of its frames are left out, to have the thud on the beat
 PLOP = 9 * BEAT / FPS                                               # one more snail lands in a bucket, when the tune is over (s of the end card)
 # a list that grows by a word with every cut, each word staying where it is
-LIFT = {"szedes": 1.18, "gereblye": 1.24, "hajsza": 1.26, "csuszas": 1.14, "szarvas": 1.10, "suni": 1.12, "raketa": 1.14, "arany": 1.06}
+LIFT = {"szedes": 1.18, "gereblye": 1.24, "hajsza": 1.26, "csuszas": 1.14, "szarvas": 1.10, "sun": 1.12, "raketa": 1.14, "arany": 1.06}
 LIST = (("Rét,", "erdő,", "mocsár,", "*szeszcsempészpince*"), ("Meadow,", "woods,", "swamp,", "*bootleggers' cellar*"))
 
 

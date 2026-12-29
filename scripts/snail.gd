@@ -253,6 +253,17 @@ func correct(p: Vector3, y: float) -> void:
 	_fix = p
 	_fix_yaw = y
 
+## The body carries its house high and aslant. Once it has drawn itself in, the house lies on the ground, on its mouth.
+var _lies := 0.0
+
+func _lie() -> void:
+	if absf(_retract - _lies) < 0.002 and (_retract > 0.0 or _lies == 0.0):
+		return
+	_lies = _retract
+	var k := smoothstep(0.0, 1.0, _retract)
+	var flat := MeshLib.shell_lying(_shape)
+	shell.transform = Transform3D(Basis(Quaternion.IDENTITY.slerp(flat.basis.get_rotation_quaternion(), k)), MeshLib.shell_pos(_shape).lerp(flat.origin, k))
+
 var _up := 1.0                         # below 1 it is still pushing up out of the wet soil
 
 ## The shell heaves up through the soil, tilted, and settles; only then does the snail look out.
@@ -265,6 +276,7 @@ func _come_up(dt: float, world: World) -> void:
 	var s := mm * VIS_K / 1000.0
 	var g := world.ground_y(position.x, position.z)
 	position.y = g - (1.0 - k) * s * 0.95
+	_lie()
 	var rock := sin(_up * 19.0) * 0.22 * (1.0 - k)
 	basis = (Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, (1.0 - k) * 0.7 + rock) * Basis(Vector3.BACK, rock * 0.8)).scaled(Vector3.ONE * s)
 
@@ -289,6 +301,7 @@ func _tumble(dt: float, world: World) -> void:
 	var u := minf(1.0, _air / AIR)
 	var s := mm * VIS_K / 1000.0
 	_to.y = world.ground_y(_to.x, _to.z)
+	_lie()
 	position = _from.lerp(_to, u) + Vector3(0, (0.35 + 0.15 * sin(seed_v * 9.0)) * 4.0 * u * (1.0 - u), 0)
 	basis = (Basis(Vector3.UP, yaw) * Basis(Vector3(cos(seed_v), 0, sin(seed_v)), (1.0 - u) * (7.0 + 3.0 * sin(seed_v * 5.0)))).scaled(Vector3.ONE * s)
 	if u >= 1.0:
@@ -323,6 +336,7 @@ func step(dt: float, t: float, world: World, lures: Array = []) -> void:
 	_retract = move_toward(_retract, want_retract, dt * (2.5 if want_retract > _retract else 0.9))
 	body.set_instance_shader_parameter("retract", _retract)
 	body.set_instance_shader_parameter("crawl", 1.0 - _retract)
+	_lie()
 	if perch >= 0:
 		_on_wall(t, world)
 		return

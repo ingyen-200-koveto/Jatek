@@ -12,6 +12,7 @@ const LOOKS := {
 	"sarga": {"skin": "8d5a3b", "top": "esokabat", "top_color": "f2c230", "hat": "trucker", "hat_color": "e2672b", "hair": "copf", "hair_color": "1d1612", "eyes": "eber", "mouth": "vigyor", "brows": "vekony"},
 	"bajusz": {"skin": "d49a73", "top": "ing", "top_color": "4d7a32", "bottom": "kertesz", "bottom_color": "3d6fb6", "hat": "cowboy", "hat_color": "b08a5a", "hair": "kopasz", "hair_color": "8c8c88", "fh": "bajusz", "eyes": "eber", "mouth": "vigyor"},
 	"szemuveg": {"skin": "e6b48e", "top": "esokabat", "top_color": "d9542b", "hat": "eso", "hat_color": "f2c230", "hair": "konty", "hair_color": "b9442a", "acc": "szemuveg", "nose": "hosszu", "eyes": "eber", "mouth": "o", "brows": "vekony"},
+	"kalap": {"skin": "b97a52", "top": "pulcsi", "top_color": "8e2f4f", "bottom": "rovid", "bottom_color": "b08a5a", "hat": "kalap", "hat_color": "e0bd6c", "hair": "gondor", "hair_color": "3b2618", "nose": "gomb", "eyes": "eber", "mouth": "vigyor", "brows": "vekony", "feet": "gumicsizma", "feet_color": "2f8f8a"},
 }
 
 var args := {}
@@ -49,7 +50,7 @@ func _ready() -> void:
 		var p := a.trim_prefix("--").split("=", true, 1)
 		args[p[0]] = p[1] if p.size() > 1 else "1"
 	Game.no_save = true
-	Game.village = ["lampak", "ora", "bolt", "szinpad"]
+	Game.village = Array(String(args.get("village", "lampak,ora,bolt,szinpad,radio,viztorony")).split(","))
 	Game.settings.vfog = not args.has("novfog")
 	Game.settings.ssao = not args.has("nossao")
 	Game.settings.grass = arg("grass", 1.0)
@@ -89,6 +90,8 @@ func _ready() -> void:
 		cam.attributes = w.cam_attr
 		w.look_far(true)
 	call("_" + String(args.get("pic", "wide")))
+	if w and args.has("title"):
+		_flat()
 	var f := out_of(vec("cam", _cam[0]))
 	cam.look_at_from_position(f, out_of(vec("aim", _cam[1])), Vector3.UP.rotated((basis_of() * Vector3.BACK).normalized(), arg("tilt", 0.0)))
 	cam.fov = arg("fov", float(_cam[2]))
@@ -153,6 +156,24 @@ func bulbs(from: Vector3, to: Vector3, n: int, sag: float, size := 0.055, energy
 	mi.multimesh = mm
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
+
+## No tall stalks before the letters (the flowering grass is a layer of its own, see Cover).
+func _flat() -> void:
+	for n in w.find_children("*", "MultiMeshInstance3D", true, false):
+		if String(n.get_meta("kind", "")).begins_with("cover2."):
+			(n as MultiMeshInstance3D).layers = 0
+
+## Warm lamps before the houses back there; each: where (in the picture's space), how strong.
+func town(at_: Array) -> void:
+	for q in at_:
+		var l := OmniLight3D.new()
+		l.light_color = Color(1.0, 0.64, 0.32)
+		l.light_energy = float(q[1]) * arg("town", 1.0)
+		l.omni_range = 12.0
+		l.omni_attenuation = 1.1
+		l.light_specular = 0.15
+		add_child(l)
+		l.position = out_of(q[0])
 
 ## Snails going about in the grass in front.
 func scatter(n: int, from: Vector3, to: Vector3, seed_v: int, small := 0.09, big := 0.13) -> void:
@@ -458,13 +479,16 @@ func _wide() -> void:
 			_cam = [Vector3(0.0, 0.80, 5.6), Vector3(0.0, 0.52, 0), rad_to_deg(2.0 * atan(wide / 0.94 / 2.655 / 11.2))]
 			_moon = Vector3(0, -30, 1)
 	# grins into the lens with the one he has
-	picker("piros", Vector3(-1.30, 0, -0.40), 0.06, -1, 0, {"turn": {"spine": Vector3(0.10, 0.0, 0.06), "head": Vector3(0.02, 0.04, 0.10)}, "gaze": Vector2(0.03, 0.02), "mouth": 1.0})
-	hand("piros", 1, Vector3(-1.66, 0.98, -0.12), Vector3(-0.10, 0.95, 0.20), Vector3(0.0, 0.1, -1.0), "pinch", Vector3(-0.7, -0.8, 0.0))
-	hand("piros", 0, Vector3(-1.03, top(-1.03) + 0.02, -0.03), Vector3(0.0, -0.25, 1.0), Vector3(0.0, 1.0, 0.25), "rest")
-	snail(Vector3(-1.67, 1.02, -0.10), 0.13, 0, 0.75, Vector3(0.0, 1, 0.2), 0.62)
-	# the two in the middle want the same one
-	picker("sarga", Vector3(-0.50, 0, -0.42), 0.36, -1, 0, {"turn": {"spine": Vector3(0.20, 0.0, -0.20), "head": Vector3(0.06, 0.10, -0.10)}, "gaze": Vector2(0.14, 0.16), "mouth": 1.7})
-	hand("sarga", 1, Vector3(-0.72, top(-0.72) + 0.02, -0.03), Vector3(0.0, -0.25, 1.0), Vector3(0.0, 1.0, 0.25), "rest")
+	picker("piros", Vector3(-1.52, 0, -0.38), 0.10, -1, 0, {"turn": {"spine": Vector3(0.10, 0.0, 0.06), "head": Vector3(0.02, 0.04, 0.10)}, "gaze": Vector2(0.03, 0.02), "mouth": 1.0})
+	hand("piros", 1, Vector3(-1.80, 0.98, -0.08), Vector3(-0.10, 0.95, 0.20), Vector3(0.0, 0.1, -1.0), "pinch", Vector3(-0.7, -0.8, 0.0))
+	hand("piros", 0, Vector3(-1.26, top(-1.26) + 0.02, -0.03), Vector3(0.0, -0.25, 1.0), Vector3(0.0, 1.0, 0.25), "rest")
+	snail(Vector3(-1.81, 1.02, -0.06), 0.13, 0, 0.75, Vector3(0.0, 1, 0.2), 0.62)
+	# she looks over the shoulders of the two who want the same one
+	picker("kalap", Vector3(-0.98, 0, -0.66), 0.16, -1, 0, {"turn": {"spine": Vector3(0.14, 0.0, -0.10), "head": Vector3(0.02, 0.16, -0.04)}, "gaze": Vector2(0.24, 0.05), "mouth": 1.5})
+	hand("kalap", 0, Vector3(-0.83, top(-0.83) + 0.02, -0.05), Vector3(0.0, -0.25, 1.0), Vector3(0.0, 1.0, 0.25), "rest")
+	hand("kalap", 1, Vector3(-1.12, top(-1.12) + 0.02, -0.05), Vector3(0.0, -0.25, 1.0), Vector3(0.0, 1.0, 0.25), "rest")
+	picker("sarga", Vector3(-0.42, 0, -0.42), 0.36, -1, 0, {"turn": {"spine": Vector3(0.20, 0.0, -0.20), "head": Vector3(0.06, 0.10, -0.10)}, "gaze": Vector2(0.14, 0.16), "mouth": 1.7})
+	hand("sarga", 1, Vector3(-0.62, top(-0.62) + 0.02, -0.03), Vector3(0.0, -0.25, 1.0), Vector3(0.0, 1.0, 0.25), "rest")
 	hand("sarga", 0, Vector3(-0.17, top(0.05) + 0.17, 0.06), Vector3(0.93, -0.22, 0.30), Vector3(0.15, 0.98, 0.1), "reach", Vector3(-0.2, 0.3, -1.0))
 	picker("bajusz", Vector3(0.52, 0, -0.42), -0.40, -1, 0, {"turn": {"spine": Vector3(0.20, 0.0, 0.22), "head": Vector3(0.06, -0.10, 0.10)}, "gaze": Vector2(-0.16, 0.14), "mouth": 1.2})
 	hand("bajusz", 0, Vector3(0.70, top(0.70) + 0.02, -0.03), Vector3(0.0, -0.25, 1.0), Vector3(0.0, 1.0, 0.25), "rest")
@@ -477,12 +501,13 @@ func _wide() -> void:
 	deer(Vector3(2.18, 0, -1.10), -0.85, Vector3(0.2, 1.0, 5.6))
 	spot(Vector3(0.6, 1.9, 3.6), Vector3(2.35, 0.75, -1.1), 13.0, 2.2)
 	on_top(-1.38, 0.12, -1.0, 0, 0.77, 0.03)
+	town([[Vector3(-9.0, 2.6, -31.0), 3.0], [Vector3(-1.0, 2.8, -25.5), 3.4], [Vector3(7.4, 2.6, -34.0), 3.4]])
 	bulbs(Vector3(-13.0, 4.6, -27.0), Vector3(-1.5, 5.4, -30.0), 17, 0.9)
 	bulbs(Vector3(-1.5, 5.4, -30.0), Vector3(12.0, 4.4, -26.0), 19, 1.0)
 	bulbs(Vector3(-16.0, 3.4, -21.0), Vector3(-2.5, 4.0, -23.0), 19, 0.8, 0.045)
 	scatter(9, Vector3(-2.0, 0, 0.55), Vector3(2.1, 0, 2.3), 5)
 	hog(Vector3(1.42, 0, 0.62), -1.15)
-	on_top(-0.93, 0.13, 1.0, 0, 0.12, 0.03)
+	on_top(-0.46, 0.13, 1.0, 0, 0.12, 0.03)
 
 ## The tall one: one big face, a snail held out to you, his friends behind him, the moon over his hat.
 func _tall() -> void:
@@ -584,7 +609,7 @@ func _alive(t: float, dt: float) -> void:
 		if not people[who][1].has_meta("rest"):
 			people[who][1].set_meta("rest", turn.duplicate())
 		var rest: Dictionary = people[who][1].get_meta("rest")
-		var k: float = {"piros": 0.0, "sarga": 1.7, "bajusz": 3.1, "szemuveg": 4.4}[who]
+		var k: float = {"piros": 0.0, "sarga": 1.7, "bajusz": 3.1, "szemuveg": 4.4, "kalap": 5.5}[who]
 		var s: Vector3 = rest.spine
 		var h: Vector3 = rest.head
 		s = s.lerp(Vector3(0.0, 0.0, s.z * 0.3), up)
@@ -595,13 +620,15 @@ func _alive(t: float, dt: float) -> void:
 		if not r.has_meta("gaze"):
 			r.set_meta("gaze", r._gaze_to)
 			r.set_meta("mouth", r.mouth_force)
-			r._blink_t = {"piros": 0.55, "sarga": 1.35, "bajusz": 0.95, "szemuveg": 1.75}[who]
+			r._blink_t = {"piros": 0.55, "sarga": 1.35, "bajusz": 0.95, "szemuveg": 1.75, "kalap": 1.15}[who]
 		r._gaze_to = (r.get_meta("gaze") as Vector2).lerp(Vector2(0.0, 0.03), up)
 		r._gaze_t = 9.0
-	# two hands go up
+	# three hands go up
 	var wave := Vector3(0.05 * sin(t * 11.0), 0.0, 0.0) * up
 	_go("sarga", 0, Vector3(-0.17, top(0.05) + 0.17, 0.06), Vector3(-0.24, 1.30, -0.10) + wave, Vector3(0.93, -0.22, 0.30), Vector3(0.12, 1.0, 0.10), Vector3(0.15, 0.98, 0.1), Vector3(0.0, 0.1, -1.0), up)
 	_go("bajusz", 1, Vector3(0.31, top(0.05) + 0.16, 0.10), Vector3(0.22, 1.32, -0.12) - wave, Vector3(-0.90, -0.30, 0.32), Vector3(-0.10, 1.0, 0.10), Vector3(-0.2, 0.95, 0.1), Vector3(0.0, 0.1, -1.0), up)
+	if up > 0.0:
+		_go("kalap", 1, Vector3(-1.12, top(-1.12) + 0.02, -0.05), Vector3(-1.28, 1.42, -0.50) - wave, Vector3(0.0, -0.25, 1.0), Vector3(-0.10, 1.0, 0.10), Vector3(0.0, 1.0, 0.25), Vector3(0.0, 0.1, -1.0), up)
 	# the one who saw it all the time
 	var gone := _soft(OFF + 0.05, OFF + 0.45, t)
 	if gone > 0.0:
@@ -652,8 +679,9 @@ func _process(dt: float) -> void:
 		# (what is in the viewport now is the frame before this one; --start=N: nothing is drawn before that one)
 		var n := frame - settle - draw - 1
 		var start := int(args.get("start", "0"))
-		RenderingServer.render_loop_enabled = frame <= 3 or n >= start - 3
-		if n >= start and n % int(args.get("every", "1")) == 0:
+		var every := int(args.get("every", "1"))
+		RenderingServer.render_loop_enabled = frame <= 3 or (n >= start - 3 and (every < 4 or (n + 3) % every < 4))
+		if n >= start and n % every == 0:
 			var pic := get_viewport().get_texture().get_image()
 			pic.convert(Image.FORMAT_RGB8)
 			pic.save_png("%s/%03d.png" % [args.film, n])

@@ -505,6 +505,30 @@ const SHAPES := {
 static func shell_pos(shape := "roman") -> Vector3:
 	return SHAPES.get(shape, SHAPES.roman)[6]
 
+## The same house lying on the ground by itself, on its mouth: how it is turned and where it is then. The middle of the
+## mouth stays where it was, so it only goes down, rocks a little and settles in the wet soil. For every shape: about which
+## level axis it turns (degrees from the right) and how far, for its lip to come as near the ground as it can.
+const LYING := {"roman": [185.0, 10.0], "lefty": [175.0, 10.0], "pond": [228.0, 6.0], "ram": [182.0, 21.0], "glass": [215.0, 22.0]}
+
+static func shell_lying(shape := "roman") -> Transform3D:
+	var key := "lying_" + shape
+	if _cache.has(key):
+		return _cache[key]
+	var mesh := shell_mesh(44, 12, shape)
+	var rim: PackedVector3Array = _cache["lip12_" + shape][0]
+	var mid := Vector3.ZERO
+	for p: Vector3 in rim:
+		mid += p / rim.size()
+	var how: Array = LYING.get(shape, LYING.roman)
+	var az := deg_to_rad(float(how[0]))
+	var b := Basis(Vector3(cos(az), 0, sin(az)), deg_to_rad(float(how[1])))
+	var low := INF
+	for v: Vector3 in mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		low = minf(low, (b * v).y)
+	var at: Vector3 = shell_pos(shape) + mid - b * mid
+	_cache[key] = Transform3D(b, Vector3(at.x, -low - 0.03, at.z))
+	return _cache[key]
+
 ## One point of the shell's tube: [place, normal, uv]. u along the coil, a round the tube, k its width,
 ## out how far it sticks out of the mouth, roll how far the lip's normal has turned over (0..2).
 static func _shell_point(theta_end: float, u: float, a: float, expand: float, tube_k: float, drop: float, ell: float, slant: Vector2, k: float, out: float, roll: float, uv: Vector2, basis: Basis) -> Array:

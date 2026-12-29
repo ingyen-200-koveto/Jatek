@@ -41,10 +41,10 @@ Steamworksben minden képnél és videónál megadható a nyelv.
 2) SHORT DESCRIPTION (at most 300 characters)
 ---------------------------------------------
 EN:
-Rainy night. Headlamp on. Bucket in hand. Pick snails for cash, alone or with up to three friends! Guard your bucket from the deer, sell your haul to Earl, pay off Grandpa's debt, and bring a dark little American town back to life for one last Snail Festival.
+Rainy night. Headlamp on. Bucket in hand. Pick snails for cash, alone or with up to four friends! Guard your bucket from the deer, sell your haul to Earl, pay off Grandpa's debt, and bring a dark little American town back to life for one last Snail Festival.
 
 HU:
-Esős éjszaka, fejlámpa, vödör. Szedj csigát pénzért, egyedül vagy három barátoddal! Vigyázz a vödrödre, mert a szarvas elviszi, add el a fogást Earlnek, fizesd ki nagyapa adósságát, és keltsd életre az elsötétült kisvárost egy utolsó Csigafesztiválra.
+Esős éjszaka, fejlámpa, vödör. Szedj csigát pénzért, egyedül vagy négy barátoddal! Vigyázz a vödrödre, mert a szarvas elviszi, add el a fogást Earlnek, fizesd ki nagyapa adósságát, és keltsd életre az elsötétült kisvárost egy utolsó Csigafesztiválra.
 
 
 3) ABOUT THIS GAME - paste it in as it is, codes and all
@@ -59,6 +59,7 @@ At dusk you walk out the gate with a headlamp and a bucket, and you have until o
 [*][b]Pick all you can carry.[/b] Roman snails, grove snails, and now and then something very rare. In a storm some of them glow. In fog, some of them aren't quite there.
 [*][b]Watch your step.[/b] What you step on is gone. Run in the mud and you land flat on your back, your snails fly everywhere, and your friends see it all.
 [*][b]Guard your bucket![/b] A deer walks the edge of the woods. It doesn't want your snails, it wants the bucket. If a twig snaps behind you, turn around and light it up!
+[*][b]Beat the birds to it.[/b] Woodcocks come down in the grass now and then, and they are after the same snails you are. Walk up to them and off they go, sometimes with one in the bill.
 [*][b]Sell it to Earl.[/b] He buys everything out of his van, by the pound, and he always has something to say about it.
 [*][b]Snail rush![/b] Around midnight the sky opens, and for a minute there are snails crawling out of everywhere. Not the time to be standing at the van.
 [/list]
@@ -67,7 +68,7 @@ At dusk you walk out the gate with a headlamp and a bucket, and you have until o
 You only hear whoever is picking near you, not the one at the far end of the swamp yelling about the deer. Your character's mouth moves with your voice. Give a friend a leg up onto a wall, or walk off with their bucket. At the end of the night you find out who was the Snail Magnet, who was the Mud Wrestler, and who was just a Tourist.
 
 [h2]From a bucket to a milk can[/h2]
-In Uncle Walt's shed it all hangs on the wall with a price tag: enamel bucket, wicker basket, burlap sack, picking bag, pack basket; tongs, grabber, scoop, the snail rake that clears a whole patch in one pull, and a net that beats even that. Still not enough? Pull a handcart behind you: it takes five full buckets. And while the team buys the gear, everybody gets better at something of their own: strong, fast, quiet or sharp-eyed.
+In Uncle Walt's shed it all hangs on the wall with a price tag: enamel bucket, wicker basket, burlap sack, picking bag, pack basket; tongs, grabber, scoop, the snail rake that clears a whole patch in one pull, and a net that beats even that. Still not enough? Pull a handcart behind you: it takes five full buckets. In a hurry? A bicycle stands ready for each of you beside the camper, and your bucket rides in the wicker basket up front. And while the team buys the gear, everybody gets better at something of their own: strong, fast, quiet or sharp-eyed.
 
 [h2]A whole valley[/h2]
 A meadow with a windmill, a vineyard hill, old beech woods with a ruined ranger cabin, a misty swamp with a boardwalk. A lake with a boat, a frontier fort, and an old railroad with a handcar that takes two of you to pump. And somewhere a trapdoor, with a bootleggers' cellar and two caves under it. You find your way with grandpa's hand-drawn map.
@@ -100,6 +101,7 @@ Alkonyatkor kimentek a kapun fejlámpával és vödörrel, és hajnali egyig sze
 [*][b]Szedj, amennyit bírsz.[/b] Éti csiga, ligeti csiga, és néha valami egészen ritka. Viharban némelyik világít. Ködben némelyik nincs is ott egészen.
 [*][b]Nézz a lábad elé.[/b] Amire rálépsz, annak vége. Aki a sárban rohan, hanyatt esik, a csigái szétrepülnek, a többiek meg végignézik.
 [*][b]Vigyázz a vödrödre![/b] Egy szarvas jár az erdőszélen. Nem a csiga kell neki, hanem a vödör. Ha reccsen mögötted egy ág, fordulj meg, és világíts rá!
+[*][b]Előzd meg a madarakat.[/b] Néha erdei szalonkák szállnak le a fűbe, és ugyanazokra a csigákra pályáznak, mint te. Ha odamész, felröppennek, néha egy csigával a csőrükben.
 [*][b]Add el Earlnek.[/b] A furgonjából vesz át mindent, súlyra, és mindig van egy beszólása.
 [*][b]Csigaroham![/b] Éjfél felé leszakad az ég, és egy percig mindenhonnan csiga mászik elő. Ilyenkor ne a furgonnál ácsorogj.
 [/list]
@@ -108,7 +110,7 @@ Alkonyatkor kimentek a kapun fejlámpával és vödörrel, és hajnali egyig sze
 Csak azt hallod, aki a közeledben szed. Aki a mocsár túlsó végén kiabál, hogy ott a szarvas, azt nem. A karaktered szája együtt mozog a hangoddal. Tarts bakot egy barátodnak a falnál, vagy sétálj el a vödrével. Az éjszaka végén pedig kiderül, ki volt a Csigamágnes, a Sárbirkózó, és ki volt csak Turista.
 
 [h2]Vödörtől a tejeskannáig[/h2]
-Walt bácsi fészerében minden ott lóg a falon, árcédulával: zománcos vödör, fonott kosár, jutazsák, szedőtáska, puttony; csipesz, fogókar, szedőkanál, a csigagereblye, ami egy húzással beszedi az egész foltot, és a háló, ami még azon is túltesz. Ha ez se elég, húzz magad után kiskocsit: öt teli vödör fér rá. A felszerelést a csapat veszi közösen, de mindenki másban lesz jó: erős, gyors, halk vagy éles szemű.
+Walt bácsi fészerében minden ott lóg a falon, árcédulával: zománcos vödör, fonott kosár, jutazsák, szedőtáska, puttony; csipesz, fogókar, szedőkanál, a csigagereblye, ami egy húzással beszedi az egész foltot, és a háló, ami még azon is túltesz. Ha ez se elég, húzz magad után kiskocsit: öt teli vödör fér rá. Sietős? A lakókocsi mellett mindenkit vár egy bicikli, a vödör pedig elöl, a fonott kosárban utazik. A felszerelést a csapat veszi közösen, de mindenki másban lesz jó: erős, gyors, halk vagy éles szemű.
 
 [h2]Egy egész völgy[/h2]
 Rét szélkerékkel, szőlőhegy, öreg bükkös egy romos erdészházzal, ködös mocsár pallóúttal. Tó csónakkal, régi erőd, és egy vasút a hajtánnyal, amit ketten kell pumpálni. És valahol egy csapóajtó, ami alatt a szeszcsempészek pincéje és két barlang van. Eligazodni nagyapa rajzolt térképével lehet.

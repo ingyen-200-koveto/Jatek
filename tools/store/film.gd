@@ -16,8 +16,9 @@ const LOOKS := {
 	"sarga": {"skin": "8d5a3b", "top": "esokabat", "top_color": "f2c230", "hat": "trucker", "hat_color": "e2672b", "hair": "copf", "hair_color": "1d1612", "eyes": "eber", "mouth": "vigyor", "brows": "vekony"},
 	"bajusz": {"skin": "d49a73", "top": "ing", "top_color": "4d7a32", "bottom": "kertesz", "bottom_color": "3d6fb6", "hat": "cowboy", "hat_color": "b08a5a", "hair": "kopasz", "hair_color": "8c8c88", "fh": "bajusz", "eyes": "eber", "mouth": "vigyor"},
 	"szemuveg": {"skin": "e6b48e", "top": "esokabat", "top_color": "d9542b", "hat": "eso", "hat_color": "f2c230", "hair": "konty", "hair_color": "b9442a", "acc": "szemuveg", "nose": "hosszu", "eyes": "eber", "mouth": "mosoly", "brows": "vekony"},
+	"kalap": {"skin": "b97a52", "top": "pulcsi", "top_color": "8e2f4f", "bottom": "rovid", "bottom_color": "b08a5a", "hat": "kalap", "hat_color": "e0bd6c", "hair": "gondor", "hair_color": "3b2618", "nose": "gomb", "eyes": "eber", "mouth": "vigyor", "brows": "vekony", "feet": "gumicsizma", "feet_color": "2f8f8a"},
 }
-const NAMES := {"piros": "Cody", "sarga": "Sadie", "bajusz": "Hank", "szemuveg": "Betsy"}
+const NAMES := {"piros": "Cody", "sarga": "Sadie", "bajusz": "Hank", "szemuveg": "Betsy", "kalap": "June"}
 
 var m: Node                            # main.gd
 var shot := ""
@@ -29,6 +30,7 @@ var path: Array = []                   # of the camera: [t, from, to, fov]
 var shake := 0.006
 var tracks := {}                       # friend -> how it walks
 var talkers := {}                      # friend -> [from, till]
+var dim := 1.0                         # the crew's headlamps in this shot, against what they are in the game
 var poses := {}                        # friend -> the two Pose modifiers of its rig (made when asked for)
 var lights: Array = []                 # the crew's own lamps
 var paw: FpHand                        # the hand that reaches into the lens
@@ -149,6 +151,7 @@ func _clear() -> void:
 	_list.clear()
 	tracks.clear()
 	talkers.clear()
+	dim = 1.0
 	path = []
 	_yv = 0.0
 	_pv = 0.0
@@ -166,6 +169,8 @@ func _clear() -> void:
 	m._sync_remotes()
 	m._clear_hog()
 	m._clear_deer()
+	m.bikes.clear()
+	m.birds.clear()
 	m.cart_by = 0
 	m.running = true
 	clear_snails()
@@ -187,13 +192,20 @@ func _save() -> void:
 	print("[film] %s %d at %.1f s" % [shot, _saved - 1, Time.get_ticks_msec() / 1000.0])
 
 func _step(dt: float) -> void:
+	m._hint = ""                           # (no advice at the lower edge, and W-SLOW has nothing to say)
+	m._hint_t = 0.0
+	m._on_air = null
+	if m.world is WorldValley:
+		(m.world as WorldValley).things.works._air.hush()
+	if m.buyer and m.buyer._news:
+		m.buyer._news.hush()
 	for id: int in tracks:
 		_walk_friend(id)
 	if not _moments.is_empty():
 		for rp in m.remotes.values():                         # nobody blinks into a picture
 			(rp as RemotePlayer).rig._blink_t = 9.0
 			(rp as RemotePlayer).rig._blink_age = 9.0
-	if cam:
+	if cam or shot in ["dobogo", "raketa"]:
 		for rp in m.remotes.values():
 			(rp as RemotePlayer).rig.tag.visible = false      # names only where there is a display as well
 	if has_method("_go_" + shot):
@@ -235,6 +247,8 @@ func hour(k: float, rain := 0.3) -> void:
 	m._deer_at = -1.0
 	m._hog_at = 1e9
 	m._rush_at = -1.0
+	m.birds.clear()
+	m.birds.at = 1e9
 
 ## Only the picture, no HUD; the lens is ours.
 func bare() -> void:
@@ -406,6 +420,8 @@ func _walk_friend(id: int) -> void:
 		yaw = float(tr.end_yaw)
 	var anim := String(tr.anim) if moving else String(tr.still)
 	rp.apply_state([ground(pos), yaw, float(tr.pitch), anim, bool(tr.lamp), int(tr.get("hold", 0)), float(tr.fill), anim.begins_with("crouch")])
+	if dim != 1.0 and bool(tr.lamp):
+		rp.rig.lamp.light_energy = float(Game.beam()[0]) * 0.8 * dim
 
 func snail(pos: Vector3, mm := 34.0, sp := 0, yaw := 0.0, sd := -1.0) -> Snail:
 	var d: Dictionary = m.field.make_snail(ground(pos))
@@ -615,27 +631,28 @@ func _go_szem(_dt: float) -> void:
 		paw.aim(shoulder.lerp(at_, 0.35))
 		(pose("bajusz")[1]).hand[1] = {"grab": at_, "fingers": way, "back": Vector3(0, 1, 0), "pose": "reach"}
 
-## Out through the gate, all four, with the handcart.
+## Out through the gate, all five, with the handcart.
 func _set_kapu() -> void:
 	long = 4.0
+	dim = _num("dim", 0.55)
 	gear(1, 1, 1, 0, 1)
 	hour(0.16, 0.12)
 	clear_snails()
 	bare()
 	p.spawn_at(ground(Vector3(-40, 0, -18)), 0.0)
 	var g := Vector3(-6.3, 0, -10.0)
-	var o := [["bajusz", Vector3(-0.55, 0, 2.5), -1.35], ["piros", Vector3(0.05, 0, 4.0), -0.15], ["sarga", Vector3(0.55, 0, 1.9), 0.95], ["szemuveg", Vector3(0.62, 0, 3.3), 2.15]]
+	var o := [["bajusz", Vector3(-0.55, 0, 2.5), -1.35], ["piros", Vector3(0.05, 0, 4.0), -0.15], ["sarga", Vector3(0.55, 0, 1.9), 0.95], ["szemuveg", Vector3(0.62, 0, 3.3), 2.15], ["kalap", Vector3(-0.35, 0, 1.2), -2.6]]
 	for q in o:
 		var from: Vector3 = g + (q[1] as Vector3)
 		friend(q[0], from, 0.0, "walk", -0.05, true, 0.0)
-		walk(q[0], [from, g + Vector3(q[1].x, 0, -0.35), g + Vector3(q[2], 0, -3.4), g + Vector3(q[2], 0, -9.0)], 1.18, -2.0)
+		walk(q[0], [from, g + Vector3(q[1].x, 0, -0.35), g + Vector3(q[2], 0, -3.4 if q[0] != "kalap" else -3.0), g + Vector3(q[2], 0, -9.0)], 1.18 if q[0] != "kalap" else 1.07, -2.0)
 	m._sync_cart()
 	if m.cart:
 		m.cart.stand(g + Vector3(-0.55, 0, 4.1), 0.0)
 		m.cart_by = fid("bajusz")
 		m.cart.take(m.remotes[fid("bajusz")])
-	path = [[0.0, ground(g + Vector3(0.9, 0, -5.4), 0.62), ground(g + Vector3(0.0, 0, 0.6), 0.80), 40.0], [4.2, ground(g + Vector3(1.3, 0, -8.0), 0.85), ground(g + Vector3(-0.1, 0, -2.6), 0.78), 42.0]]
-	talkers = {fid("sarga"): [0.2, 1.9], fid("piros"): [1.7, 3.4], fid("szemuveg"): [2.9, 4.2]}
+	path = [[0.0, ground(g + Vector3(0.9, 0, -5.4), 0.62), ground(g + Vector3(0.0, 0, 0.6), 0.80), 40.0], [4.2, ground(g + Vector3(1.3, 0, -8.0), 0.85), ground(g + Vector3(-0.1, 0, -2.6), 0.78), 45.0]]
+	talkers = {fid("sarga"): [0.2, 1.9], fid("piros"): [1.7, 3.4], fid("kalap"): [2.3, 3.6], fid("szemuveg"): [2.9, 4.2]}
 
 ## Mud.
 func _set_csuszas() -> void:
@@ -822,7 +839,7 @@ func _set_szarvas() -> void:
 func _go_szarvas(dt: float) -> void:
 	if m.deer == null:
 		return
-	const GRAB := 2.5                      # on the beat (zene.py)
+	const GRAB := 2.333                    # on the beat (trailer.py: 14 frames each)
 	var d: Deer = m.deer
 	if t < GRAB:
 		# in on tiptoe, down with the neck, a look at us, and its teeth round the handle
@@ -846,12 +863,12 @@ func _go_szarvas(dt: float) -> void:
 		var y := lerpf(_deer_way, _deer_way + wrapf(_lens_way + 0.06 - _deer_way, -PI, PI), turn)
 		var out := Vector3(-sin(_lens_way + 0.06), 0, -cos(_lens_way + 0.06))
 		deer_at(_deer_to + out * gone_, y, speed, lerpf(-1.15, -0.25, ease_in(GRAB, GRAB + 0.2)), lerpf(0.5, 0.1, turn))
-	var up := ease_in(2.5, 2.62) * (1.0 - 0.6 * ease_in(2.62, 2.9))
-	var see := ease_in(2.62, 2.9)
+	var up := ease_in(GRAB, GRAB + 0.12) * (1.0 - 0.6 * ease_in(GRAB + 0.12, GRAB + 0.4))
+	var see := ease_in(GRAB + 0.12, GRAB + 0.4)
 	(pose("bajusz")[0]).turn = {"spine": Vector3(0.05 * up, 0.12 * up, 0.16 * up), "head": Vector3(0.05 * see, 0.62 * see, 0.0)}
 	look_at_("bajusz", 0.5 * see, -0.1 * see)
-	at(2.62, "oh", func() -> void: mouth("bajusz", "o"))
-	rig("bajusz").mouth_force = 1.6 * ease_in(2.62, 2.75) if t > 2.6 else -1.0
+	at(GRAB + 0.12, "oh", func() -> void: mouth("bajusz", "o"))
+	rig("bajusz").mouth_force = 1.6 * ease_in(GRAB + 0.12, GRAB + 0.25) if t > GRAB + 0.1 else -1.0
 
 ## ... and off it goes with it: after it!
 var _ahead := Vector3.ZERO
@@ -926,7 +943,7 @@ func _set_suni() -> void:
 	night_light(path[0][1], ground(o + f * 0.1, 0.1), 0.9, 1.8)
 
 ## The places, one after the other.
-func _place(from: String, to: String, fov := 50.0, k := 0.42, rain := 0.25, secs := 1.67, sharp := false) -> void:
+func _place(from: String, to: String, fov := 50.0, k := 0.42, rain := 0.25, secs := 1.9, sharp := false) -> void:
 	long = secs
 	hour(float(m._args.get("hour", k)), rain)
 	clear_snails()
@@ -953,17 +970,23 @@ func _file(who: Array, pts: Array, gap: float, speed := 1.1, pitch := -0.30) -> 
 		friend(who[i], from, 0.0, "walk", pitch, true, 0.6)
 		walk(who[i], [from] + pts.slice(1, -1) + [b + (b - pts[pts.size() - 2] as Vector3).normalized() * 6.0], speed, -2.0)
 
-## At the ruined forester's house in the old wood.
+## On the wood road, under the old beeches and past the pile of logs.
 func _set_erdo() -> void:
+	long = 1.9
+	dim = _num("dim", 0.4)
 	gear(1, 1)
-	_place("-2.7,2.35,-82.7", "2.3,2.75,-89.2", 56.0, 0.29, 0.1)
-	friend("sarga", Vector3(1.0, 0, -85.2), 1.1, "walk", -0.10, true, 0.6)
-	walk("sarga", [Vector3(2.9, 0, -84.6), Vector3(-0.9, 0, -85.9)], 0.85, -1.3, "walk", "idle")
-	friend("bajusz", Vector3(3.5, 0, -86.0), PI - 0.85, "idle", 0.0, true, 0.6)
-	friend("piros", Vector3(-1.5, 0, -87.2), PI - 0.15, "idle", -0.12, true, 0.6)
-	talkers = {fid("bajusz"): [0.0, 2.0]}
-	light(Vector3(6.5, 6.0, -93.0), Vector3(0.8, 2.0, -87.0), 4.2, Color(0.56, 0.68, 1.0), 46.0)
-	light(Vector3(-5.6, 4.6, -81.6), Vector3(0.8, 2.0, -87.2), 1.2, Color(1.0, 0.82, 0.62), 38.0)
+	hour(_num("hour", 0.235), 0.05)
+	clear_snails()
+	bare()
+	var a := Vector3(-44.4, 0, -86.0)
+	var b := Vector3(-52.6, 0, -91.6)
+	var side := (b - a).cross(Vector3.UP).normalized()
+	path = [[0.0, ground(a - side * 0.22, _num("h", 0.74)), ground(b, _num("ah", 0.98)), _num("fov", 46.0)], [1.9, ground(a + side * 0.22, _num("h", 0.74)), ground(b, _num("ah", 0.98)), _num("fov", 46.0) - 1.5]]
+	p.spawn_at(ground(a + Vector3(0, 0, 60)), 0.0)
+	_file(["bajusz", "kalap", "piros"], [Vector3(-50.7, 0, -89.5), Vector3(-49.1, 0, -87.9), Vector3(-46.6, 0, -86.2)], 1.35, 1.1, -0.12)
+	talkers = {fid("kalap"): [0.0, 2.0]}
+	light(ground(Vector3(-59.0, 0, -92.5), 5.5), ground(Vector3(-49.5, 0, -88.6), 0.8), 4.0, Color(0.56, 0.68, 1.0), 40.0).light_specular = 0.12
+	light(ground(Vector3(-45.4, 0, -82.6), 2.6), ground(Vector3(-49.2, 0, -88.2), 0.8), _num("front", 1.0), Color(1.0, 0.82, 0.60), 40.0)
 
 ## Along the boardwalk through the reeds.
 func _set_nadas() -> void:
@@ -978,7 +1001,7 @@ func _set_nadas() -> void:
 func _set_ret() -> void:
 	gear(1, 1)
 	mended(_village.filter(func(id: String) -> bool: return id != "radio"))      # (its mast would stand right before the steeple)
-	_place("-97.0,1.55,-27.2", "-84.8,1.40,-22.9", 46.0, 0.215, 0.0, 1.67, true)
+	_place("-97.0,1.55,-27.2", "-84.8,1.40,-22.9", 46.0, 0.215, 0.0, 1.9, true)
 	_file(["sarga", "piros", "bajusz"], [Vector3(-91.6, 0, -23.3), Vector3(-86.8, 0, -24.7)], 1.25, 1.1, -0.05)
 	talkers = {fid("piros"): [0.0, 2.0]}
 	light(Vector3(-97.4, 3.0, -25.4), Vector3(-89.4, 0.7, -23.8), 0.9, Color(1.0, 0.80, 0.58), 36.0)
@@ -1001,7 +1024,7 @@ func _set_pince() -> void:
 		snail(u + Vector3(q[0], 0, q[1]), 40.0, Snail.Species.GLASS, q[2])
 	light(u + Vector3(6.2, 1.75, -14.3), u + Vector3(8.8, 0.8, -11.7), 0.9, Color(1.0, 0.84, 0.64), 44.0)
 
-## The village comes alive again, lamp by lamp, and the four who did it stand and watch.
+## The village comes alive again, lamp by lamp, and the five who did it stand and watch.
 func _set_falu() -> void:
 	long = 5.0
 	hour(float(m._args.get("hour", "0.30")), 0.05)
@@ -1017,16 +1040,16 @@ func _set_falu() -> void:
 	var fov := float(m._args.get("fov", 66.0))
 	path = [[0.0, Vector3(c[0], c[1], c[2]), Vector3(d[0], d[1], d[2]), fov], [5.0, Vector3(c[0], c[1] + 0.12, c[2]) + (Vector3(d[0], 0, d[2]) - Vector3(c[0], 0, c[2])).normalized() * 0.6, Vector3(d[0], d[1] - 0.12, d[2]), fov - 1.0]]
 	var i := 0
-	for who: String in ["sarga", "bajusz", "piros", "szemuveg"]:
-		var side: float = [-1.75, -0.75, 0.55, 1.6][i]
-		var deep: float = [4.9, 5.2, 5.1, 4.8][i]
+	for who: String in ["sarga", "bajusz", "kalap", "piros", "szemuveg"]:
+		var side: float = [-2.0, -1.05, -0.05, 0.90, 1.85][i]
+		var deep: float = [4.9, 5.25, 5.0, 5.3, 4.85][i]
 		var q := Vector3(-14.6, 0, -13.0) + Vector3(0.524, 0, -0.852) * deep + Vector3(0.852, 0, 0.524) * side
-		friend(who, q, -0.50 + [-0.12, 0.10, -0.14, 0.16][i], "idle", 0.10, false, 0.3)
+		friend(who, q, -0.50 + [-0.14, 0.10, -0.06, 0.12, 0.18][i], "idle", 0.10, false, 0.3)
 		i += 1
 	light(ground(Vector3(-16.6, 0, -14.2), 2.4), ground(Vector3(-12.0, 0, -17.2), 0.8), 0.7, Color(0.62, 0.72, 1.0), 44.0)
 
 func _go_falu(_dt: float) -> void:
-	var when := {"lampak": 0.83, "bolt": 1.67, "ora": 2.5, "szinpad": 3.33}   # on the beat (zene.py)
+	var when := {"lampak": 0.933, "bolt": 1.867, "ora": 2.80, "szinpad": 3.267}   # on the beat (2, 4, 6 and 7)
 	for id: String in when:
 		at(when[id], id, func() -> void:
 			Game.village.append(id)
@@ -1037,7 +1060,7 @@ func _go_falu(_dt: float) -> void:
 	for q in [["bajusz", 1.9, 0.55], ["piros", 2.1, 0.55]]:
 		var k: float = ease_in(q[1], q[1] + 0.3) * (1.0 - ease_in(q[1] + 0.9, q[1] + 1.2))
 		(pose(q[0])[0]).turn = {"head": Vector3(0, (-1.0 if q[0] == "bajusz" else 1.0) * float(q[2]) * k, 0)}
-	for q in [["sarga", 3.42], ["bajusz", 3.62], ["szemuveg", 3.50]]:
+	for q in [["sarga", 3.36], ["bajusz", 3.62], ["kalap", 3.42], ["szemuveg", 3.50]]:
 		at(q[1], "up" + String(q[0]), func() -> void: tracks[fid(q[0])]["still"] = "wave")
 
 ## In the shed: the rake comes down from the wall.
@@ -1097,7 +1120,7 @@ func _fest_from(at_: float, secs: float) -> void:
 	p.set_look_of_film() if p.has_method("set_look_of_film") else null
 	var st: Transform3D = m.world.things.stage
 	var i := 1
-	for who: String in ["bajusz", "sarga", "piros"]:
+	for who: String in ["bajusz", "sarga", "piros", "kalap"]:
 		var q: Vector3 = st * (FestShow.STAND[i] as Vector3)
 		friend(who, q, PI, "wave" if i != 2 else "idle", 0.0, false, 0.0)
 		tracks[fid(who)]["free"] = true
@@ -1139,7 +1162,7 @@ func _collection() -> void:
 	(m.world as WorldBase).refresh_home()
 
 func _set_gyujtemeny() -> void:
-	long = 1.67
+	long = 1.9
 	bare()
 	_collection()
 	var a := String(m._args.get("from", "-9.22,1.62,-4.75")).split_floats(",")
@@ -1150,7 +1173,7 @@ func _set_gyujtemeny() -> void:
 	d.y = m.world.ground_y(b[0], b[2]) + b[1]
 	var on := Vector3(0, 0, 1.05)
 	var fov := float(m._args.get("fov", 44.0))
-	path = [[0.0, c, d, fov], [1.67, c + on, d + on, fov]]
+	path = [[0.0, c, d, fov], [1.9, c + on, d + on, fov]]
 
 # --- what has come into the valley since: the leg up, each other's buckets, the handcar, the boat, who lives there,
 # and what only a storm and the fog bring out ---------------------------------------------------------------
@@ -1290,7 +1313,7 @@ func _go_hajtany(_dt: float) -> void:
 	l.look_at_from_position(c * Vector3(3.6, 2.4, -2.2), c * Vector3(0, 1.0, 0), Vector3.UP)
 	l.spot_range = 11.0
 
-## Out on the lake, one at the oars and three who know better.
+## Out on the lake, one at the oars and four who know better.
 func _set_csonak() -> void:
 	long = 1.87
 	gear(1, 1)
@@ -1299,7 +1322,7 @@ func _set_csonak() -> void:
 	bare()
 	var at_ := _spot("-84,96")
 	p.spawn_at(ground(Vector3(-58, 0, 80)), 0.0)
-	for who: String in ["bajusz", "piros", "sarga", "szemuveg"]:
+	for who: String in CREW:
 		friend(who, Vector3(-58, 0, 82), 0.0, "idle", 0.0, false, 0.5)
 	talkers = {fid("piros"): [0.0, 1.0], fid("sarga"): [0.8, 1.9]}
 	path = [[0.0, at_ + Vector3(3, 1, 3), at_, 46.0]]
@@ -1315,8 +1338,8 @@ func _go_csonak(_dt: float) -> void:
 		q.at = Vector2(o.x, o.z) - Vector2(-sin(way), -cos(way)) * 2.0
 		q.v = 1.0
 		q.stroke = _num("stroke", 0.75)
-		for i in 4:
-			q._board("boat", i, fid(["bajusz", "piros", "sarga", "szemuveg"][i])))
+		for i in 5:
+			q._board("boat", i, fid(CREW[i])))
 	if not _done.has("aboard"):
 		return
 	q.pull = [1.0, 1.0]
@@ -1331,9 +1354,139 @@ func _go_csonak(_dt: float) -> void:
 	l.look_at_from_position(c * Vector3(3.4, 2.2, -3.4), c * Vector3(0, 0.7, 0.2), Vector3.UP)
 	l.spot_range = 11.0
 
+const CREW := ["bajusz", "piros", "sarga", "szemuveg", "kalap"]
+
+## On their bicycles, all five, out to the meadow while there is some light left. The lens rides ahead of them.
+var _road: Array = []
+
+## A spot on the road, s metres along it and so far to the right: [where, which way it goes there].
+func _on_road(s: float, side := 0.0) -> Array:
+	var at_ := func(u: float) -> Vector3:
+		var q := Vector3.ZERO
+		for k in 7:                            # (the road's corners rounded off)
+			var x := clampf(u + (k - 3) * 0.8, 0.0, _road.size() - 1.001)
+			var i := int(x)
+			q += Vector3(_road[i][0], 0, _road[i][1]).lerp(Vector3(_road[i + 1][0], 0, _road[i + 1][1]), x - i)
+		return q / 7.0
+	var a: Vector3 = at_.call(s)
+	var d: Vector3 = (at_.call(s + 0.6) - at_.call(s - 0.6)).normalized()
+	return [a + Vector3(-d.z, 0, d.x) * side, atan2(-d.x, -d.z)]
+
+func _set_bicikli() -> void:
+	long = 3.4
+	gear(1, 1)
+	hour(_num("hour", 0.115), 0.0)
+	clear_snails()
+	bare()
+	_road = m.world.J.roads[String(m._args.get("road", "ret"))]
+	p.spawn_at(ground(Vector3(-58, 0, 60)), 0.0)
+	# who, how far behind the first one, how far to the right, how he wanders
+	_list = [["piros", 0.0, -0.55, 0.0], ["sarga", 1.9, 0.20, 1.9], ["bajusz", 2.7, -1.05, 3.1], ["kalap", 4.6, 0.90, 4.4], ["szemuveg", 5.6, -0.10, 5.6]]
+	for q: Array in _list:
+		friend(q[0], ground(_on_road(_num("s", 27.0))[0]), 0.0, "idle", 0.0, false, 0.6)
+	m.bikes.least = 5
+	talkers = {fid("sarga"): [0.2, 1.6], fid("bajusz"): [1.5, 3.2]}
+	path = [[0.0, Vector3(0, 1, 0), Vector3(1, 1, 0), 46.0]]
+	lights.clear()
+	light(Vector3.ZERO, Vector3.ONE, _num("lamp", 0.7), Color(1.0, 0.84, 0.64), 44.0)
+
+func _go_bicikli(_dt: float) -> void:
+	var q: Bikes = m.bikes
+	var v := _num("v", 4.4)
+	var s0 := _num("s", 27.0)
+	at(-1.98, "aboard", func() -> void:
+		q._setup()
+		for i in 5:
+			var id := fid(_list[i][0])
+			q._mount(i, id, -1)
+			var o := q.list[i]
+			o.near = o.walk
+			o.t = Bikes.ON
+			o.k = 1.0
+			o.foot = 0.0
+			o.crank = 1.3 * i
+			q._load(o))
+	if not _done.has("aboard"):
+		return
+	for i in 5:
+		var w: Array = _list[i]
+		var o := q.list[i]
+		var s := s0 + v * t - float(w[1])
+		var sway := func(u: float) -> float: return float(w[2]) + 0.16 * sin(u * 0.9 + float(w[3]))
+		var here := _on_road(s, sway.call(s))
+		var next_ := _on_road(s + 0.4, sway.call(s + 0.4))
+		var last := _on_road(s - 0.4, sway.call(s - 0.4))
+		var a: Vector3 = here[0]
+		var d1: Vector3 = (next_[0] as Vector3) - a
+		var d0: Vector3 = a - (last[0] as Vector3)
+		var yaw := atan2(-(d0.x + d1.x), -(d0.z + d1.z))
+		var bend := angle_difference(atan2(-d0.x, -d0.z), atan2(-d1.x, -d1.z)) / 0.4
+		if not _done.has("put%d" % i):
+			_done["put%d" % i] = true
+			q._put(o, Vector2(a.x, a.z), yaw)
+		o.net = [Vector2(a.x, a.z), yaw]
+		o.v = v
+		o.steer = atan(Bike.BASE * bend)
+		o.drive = 0.95 if i % 2 else 0.8
+		# they look about, and at each other
+		tracks[fid(w[0])].pts = [ground(a)]
+		tracks[fid(w[0])].yaw = yaw + [-0.25, 0.55, 0.10, -0.60, 0.15][i] * ease_in(0.3 + 0.3 * i, 0.8 + 0.3 * i)
+	# the lens, backwards ahead of them and drawing aside
+	var k := ease_in(-0.4, 3.4)
+	var c := _on_road(s0 + v * t + lerpf(_num("near", 3.3), _num("near2", 1.6), k), lerpf(_num("side", 0.55), _num("side2", 2.3), k))
+	var e := _on_road(s0 + v * t - lerpf(_num("aim", 1.4), _num("aim2", 1.9), k), lerpf(0.0, -0.1, k))
+	path = [[0.0, ground(c[0], lerpf(_num("h", 0.62), _num("h2", 0.95), k)), ground(e[0], _num("ah", 0.80)), _num("fov", 50.0)]]
+	var l := lights[0] as SpotLight3D
+	l.look_at_from_position(ground(c[0], 2.0), ground(e[0], 0.8), Vector3.UP)
+	l.spot_range = 13.0
+
+## The birds of the night like snails too: one rocks up to it, has a good look with either eye, and off it goes with it.
+func _set_madar() -> void:
+	long = 2.84
+	gear(1, 1)
+	hour(_num("hour", 0.36), 0.25)
+	clear_snails()
+	bare()
+	m.running = false                      # (the bird does what the film wants)
+	var u := _on_mud("-50.0,-23.0", "-68")
+	var o: Vector3 = u[0]
+	var f: Vector3 = u[1]
+	var r: Vector3 = u[2]
+	var way: float = u[3]
+	var s := snail(o, _num("mm", 38.0), 0, way + 0.5, 2.2)
+	s.speed = 0.001
+	# it stands to the right of it, turned a little to the lens
+	var from := (r * 0.92 + f * _num("deep", 0.38)).normalized()
+	var stand := ground(o + from * Bird.REACH)
+	_list = [s, stand, _heading(-from), ground(stand + (from + f * 0.35).normalized() * 0.42), f, r]
+	path = [[0.0, ground(o - f * 0.86 + r * 0.10, _num("h", 0.17)), ground(o + r * 0.13, 0.125), _num("fov", 36.0)], [2.84, ground(o - f * 0.74 + r * 0.06, _num("h", 0.17) - 0.01), ground(o + r * 0.12, 0.135), _num("fov", 36.0) - 1.0]]
+	_macro(0.0, 1.05, 0.10)
+	light(ground(o - f * 0.9 - r * 0.7, 0.75), ground(o + r * 0.12, 0.08), _num("front", 1.7), Color(1.0, 0.86, 0.66), 28.0, 0.06, true)
+	light(ground(o + f * 1.5 + r * 0.8, 0.9), ground(o + r * 0.1, 0.10), 3.2, Color(0.56, 0.70, 1.0), 30.0).light_specular = 0.12
+	light(ground(o + f * 1.2 - r * 1.2, 0.7), ground(o + r * 0.1, 0.10), 1.3, Color(1.0, 0.78, 0.52), 30.0).light_specular = 0.20
+
+func _go_madar(_dt: float) -> void:
+	const FIRST := 0.467 - Bird.LOOKS - 0.40 * Bird.PECK      # its bill comes down on the first beat, and on the second
+	const OFF := 2.333
+	var s := _list[0] as Snail if is_instance_valid(_list[0]) else null
+	var stand: Vector3 = _list[1]
+	var yaw: float = _list[2]
+	var from: Vector3 = _list[3]
+	if s and not m.birds.list.is_empty() and m.birds.list[0] and (m.birds.list[0] as Bird).prey:      # (now it is in its bill)
+		m.field.remove(s.id)
+	at(-1.95, "walks", func() -> void: m.birds._obey(0, ["walk", from, yaw, stand, from.distance_to(stand) / 1.35], 0.0))
+	at(FIRST, "pecks", func() -> void:
+		var size := s.mm * Snail.VIS_K / 1000.0
+		var to := (s.position - stand) * Vector3(1, 0, 1)
+		m.birds._obey(0, ["peck", stand, yaw, s.position + Vector3(0, size * 0.70, 0) - to.normalized() * size * 0.10, 2, s.id, [s.mm, s.species, s.seed_v, s.yaw]], t - FIRST))
+	at(OFF, "off", func() -> void:
+		var b := m.birds.list[0] as Bird
+		var out: Vector3 = b.position + (_list[4] as Vector3) * 9.0 - (_list[5] as Vector3) * 16.0 + Vector3(0, 9.0, 0)
+		m.birds._obey(0, ["out", b.position, b.rotation.y, out, 2.2, b.prey_of], 0.0))
+
 ## Somebody lives in every house, and has something to ask of us.
 func _set_lako() -> void:
-	long = 1.87
+	long = 2.4
 	gear(1, 1)
 	hour(_num("hour", 0.26), 0.2)
 	clear_snails()
@@ -1350,7 +1503,7 @@ func _set_lako() -> void:
 	var e := x * Vector3(b[0], b[1], b[2])
 	var side := x.basis.x.normalized()
 	var fov := _num("fov", 60.0)
-	path = [[0.0, c - side * 0.05, e, fov], [1.9, c + side * 0.05, e + side * 0.03, fov - 2.0]]
+	path = [[0.0, c - side * 0.06, e, fov], [2.4, c + side * 0.06, e + side * 0.03, fov - 2.0]]
 	friend("sarga", x * Vector3(g[0], 0, g[1]), 0.0, "idle", 0.0, false, 0.5)
 	tracks[fid("sarga")]["free"] = true
 	pose("sarga")
@@ -1449,7 +1602,7 @@ func _num(key: String, k: float) -> float:
 ## A snail that goes where the film wants: at `at_` when t is t0, that way, so fast.
 func _creep(s: Snail, at_: Vector3, way: float, v: float, t0: float) -> void:
 	var q := at_ + Vector3(-sin(way), 0, -cos(way)) * v * (t - t0)
-	q.y = m.world.ground_y(q.x, q.z) - 0.013 * s._retract        # (drawn in, its house sits down on the ground)
+	q.y = m.world.ground_y(q.x, q.z)
 	s.yaw = way
 	s.position = q
 	var n: Vector3 = m.world.ground_normal(q.x, q.z)
@@ -1599,12 +1752,16 @@ func _set_futas() -> void:
 	talkers = {fid("piros"): [0.0, 2.6], fid("sarga"): [0.6, 2.2]}
 
 func _go_sun(_dt: float) -> void:
-	if m.hog and is_instance_valid(_list[0]):
-		var b: Basis = m.hog.global_basis.orthonormalized()
-		var q: Vector3 = m.hog.global_position - b.z * _num("nose", 0.27)
-		if m.hog.state == Hedgehog.S.EAT:
-			_creep(_list[0], Vector3(q.x, 0, q.z), _yaw("-68") + 1.9, 0.0, 0.0)
-			(_list[0] as Snail).scare(1.0)
+	var hog: Hedgehog = m.hog
+	if hog == null:
+		return
+	if hog.state == Hedgehog.S.SEEK and Vector2(hog.position.x - _list[0].position.x, hog.position.z - _list[0].position.z).length() < _num("stop", 0.36):
+		hog._set_state(Hedgehog.S.EAT, 20.0)
+		_list[1] = t
+		print("[film] nose to nose at %.2f s" % t)
+	if t > float(_list[1]) + 0.12:
+		(_list[0] as Snail).scare(1.0)
+	_creep(_list[0], _list[2], _list[3], 0.0, 0.0)      # (it does not turn away)
 
 ## The rare ones, one after the other.
 func _set_ritka() -> void:
@@ -1684,26 +1841,30 @@ func _go_arany(_dt: float) -> void:
 
 ## The hedgehog at supper, face to face.
 func _set_sun() -> void:
-	long = 2.4
+	long = 2.6
 	gear(1, 1)
 	hour(_num("hour", 0.36), 0.25)
 	clear_snails()
 	bare()
-	var o := ground(_spot("-50.6,-22.4"))
-	var way := _yaw("-68")
-	var f := Vector3(-sin(way), 0, -cos(way))
-	var r := Vector3(cos(way), 0, -sin(way))
-	p.spawn_at(ground(o - f * 40.0), way)
-	_list = [snail(o, 40.0, 0, way + 1.9, 2.2)]
-	_list[0].speed = 0.001
-	m._make_hog(o + f * 0.95 + r * 0.30)
-	m.hog._snail_id = (_list[0] as Snail).id
+	var u := _on_mud("-50.6,-22.4", "-68")
+	var o: Vector3 = u[0]
+	var f: Vector3 = u[1]
+	var r: Vector3 = u[2]
+	# the snail looks to the right: that is where somebody comes in, and stops right before it
+	var from := (r * 0.95 + f * _num("deep", 0.22)).normalized()
+	var s := snail(o, _num("mm", 34.0), 0, _heading((r - f * 0.42).normalized()), 2.2)
+	s.speed = 0.001
+	_list = [s, 1e9, o, s.yaw]
+	m._make_hog(o + from * (_num("stop", 0.36) + 0.4 * (1.9 + _num("meet", 1.0))))
+	m.hog.rotation.y = _heading(-from)
+	m.hog._snail_id = s.id
 	m.hog._set_state(Hedgehog.S.SEEK, 20.0)
-	path = [[0.0, ground(o - f * 0.56 - r * 0.20, _num("h", 0.115)), ground(o + f * 0.10, 0.085), 40.0], [2.4, ground(o - f * 0.48 - r * 0.16, _num("h", 0.115) * 0.95), ground(o + f * 0.10, 0.085), 38.0]]
-	_macro(0.0, 0.95, 0.10)
-	light(ground(o - f * 0.9 - r * 0.8, 0.75), ground(o + f * 0.12, 0.08), 1.7, Color(1.0, 0.86, 0.66), 28.0, 0.06, true)
-	light(ground(o + f * 1.5 + r * 0.8, 0.9), ground(o + f * 0.15, 0.10), 3.6, Color(0.56, 0.70, 1.0), 30.0)
-	light(ground(o + f * 1.2 - r * 1.2, 0.7), ground(o + f * 0.15, 0.10), 1.8, Color(1.0, 0.74, 0.44), 30.0)
+	var mid := _num("mid", 0.21)
+	path = [[0.0, ground(o - f * 0.74 + r * (mid + 0.05), _num("h", 0.15)), ground(o + r * mid, 0.095), _num("fov", 38.0)], [2.6, ground(o - f * 0.64 + r * (mid + 0.01), _num("h", 0.15) - 0.01), ground(o + r * mid, 0.095), _num("fov", 38.0) - 1.0]]
+	_macro(0.0, 1.05, 0.10)
+	light(ground(o - f * 0.9 - r * 0.5, 0.75), ground(o + r * mid, 0.08), 1.7, Color(1.0, 0.86, 0.66), 30.0, 0.06, true)
+	light(ground(o + f * 1.5 + r * 0.9, 0.9), ground(o + r * mid, 0.10), 3.2, Color(0.56, 0.70, 1.0), 32.0).light_specular = 0.12
+	light(ground(o + f * 1.2 - r * 1.2, 0.7), ground(o + r * mid, 0.10), 1.6, Color(1.0, 0.74, 0.44), 32.0).light_specular = 0.20
 
 ## The kit, one thing at a time. The bucket drops into the picture and its handle clatters after it.
 func _set_vodor() -> void:

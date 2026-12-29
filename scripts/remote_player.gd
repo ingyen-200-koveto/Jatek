@@ -137,7 +137,7 @@ func _process(dt: float) -> void:
 	if _anim != "" and _gait() != rig.gait() and not fixed:
 		rig.play(_gait(), 0.2)
 	# the beam follows where they look
-	rig.lamp.rotation.x = -PI / 2 + 0.25 + clampf(_pitch, -1.2, 0.8) * 0.9
+	rig.aim_lamp(_pitch)
 	if inspecting != rig.arms.showing or (inspecting and golden != rig.shows_gold):
 		rig.show_snail(inspecting, golden)
 	rig.read_map(reading)
